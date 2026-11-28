@@ -13,7 +13,7 @@ export const vulnScanApi = {
 	app: async name => (await client()).get(`${PREFIX}/apps/${encodeURIComponent(name)}`),
 	status: async opts => (await client()).get(`${PREFIX}/status`, ...(opts ? [opts] : [])),
 	scan: async () => (await client()).post(`${PREFIX}/scan`),
-	// the images of one app only; a module before v0.2.2 has no such route and answers 404
+	// the images of one app only; a module up to v0.2.2 has no such route and answers 400 "no matching operation was found"
 	scanApp: async name => (await client()).post(`${PREFIX}/apps/${encodeURIComponent(name)}/scan`),
 }
 
