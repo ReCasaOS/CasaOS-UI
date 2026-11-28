@@ -176,7 +176,9 @@ export default {
 			try {
 				await vulnScanApi.scanApp(this.app)
 			} catch (e) {
-				if (e?.response?.status !== 404) {
+				const { status, data } = e?.response || {}
+				// a module up to v0.2.2 has no such route: its request validator answers 400, a router would answer 404
+				if (!(status === 404 || (status === 400 && typeof data?.message === 'string' && data.message.includes('no matching operation')))) {
 					throw e
 				}
 				await vulnScanApi.scan()

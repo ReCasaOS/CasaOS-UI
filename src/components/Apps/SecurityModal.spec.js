@@ -192,6 +192,29 @@ describe('the Security window of an app', () => {
 		wrapper.unmount()
 	})
 
+	// what the modules up to v0.2.2 really answer: their request validator knows no such route
+	it('scans every image with a module whose request validator answers 400 to that route', async () => {
+		const wrapper = await open()
+		vulnScanApi.scanApp.mockImplementation(() => Promise.reject(Object.assign(new Error('bad request'), { response: { status: 400, data: { message: 'no matching operation was found' } } })))
+		vulnScanApi.scan.mockImplementation(() => body(null))
+		vulnScanApi.status.mockImplementation(() => body({ running: true, last_error: '' }))
+		await wrapper.find('[data-action="scan"]').trigger('click')
+		await flushPromises()
+		expect(vulnScanApi.scan).toHaveBeenCalledTimes(1)
+		expect(wrapper.find('[data-error]').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('shows an error, and scans nothing else, when the module refuses the scan of this app', async () => {
+		const wrapper = await open()
+		vulnScanApi.scanApp.mockImplementation(() => Promise.reject(Object.assign(new Error('bad request'), { response: { status: 400, data: { message: 'parameter "app" in path has an error: maximum string length is 255' } } })))
+		await wrapper.find('[data-action="scan"]').trigger('click')
+		await flushPromises()
+		expect(vulnScanApi.scan).not.toHaveBeenCalled()
+		expect(wrapper.find('[data-error]').exists()).toBe(true)
+		wrapper.unmount()
+	})
+
 	it('joins a scan that already runs instead of failing', async () => {
 		const wrapper = await open()
 		vulnScanApi.scanApp.mockImplementation(() => Promise.reject(Object.assign(new Error('conflict'), { response: { status: 409 } })))
