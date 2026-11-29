@@ -366,6 +366,10 @@ export default {
 		},
 
 		async signOutElsewhere() {
+			// two requests answered out of order would leave an ended pair in the browser
+			if (this.isLoading || !this.oriPassword) {
+				return
+			}
 			this.isLoading = true
 			try {
 				const res = await this.$api.users.endSessions({ password: this.oriPassword })
