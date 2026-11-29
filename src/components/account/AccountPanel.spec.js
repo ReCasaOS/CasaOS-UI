@@ -17,6 +17,7 @@ function panel(changePassword) {
 		isLoading: false,
 		notificationShow: false,
 		message: '',
+		keepSession: AccountPanel.methods.keepSession,
 	}
 	return { ctx, commits, save: () => AccountPanel.methods.savePassword.call(ctx) }
 }
@@ -53,6 +54,36 @@ describe('changing the password', () => {
 		expect(localStorage.getItem('refresh_token')).toBe('r1')
 		expect(commits).toEqual([])
 		expect(ctx.goto).toHaveBeenCalledWith(1)
+	})
+})
+
+describe('signing out everywhere else', () => {
+	it('sends the password and keeps the tokens of the answer', async () => {
+		const token = { access_token: 'a3', refresh_token: 'r3', expires_at: 3 }
+		const endSessions = vi.fn(() => Promise.resolve({ data: { success: 200, data: { token } } }))
+		const toast = vi.fn()
+		const { ctx, commits } = panel()
+		Object.assign(ctx, { $api: { users: { endSessions } }, $t: key => key, $buefy: { toast: { open: toast } }, keepSession: AccountPanel.methods.keepSession })
+
+		await AccountPanel.methods.signOutElsewhere.call(ctx)
+
+		expect(endSessions).toHaveBeenCalledWith({ password: 'old one' })
+		expect(localStorage.getItem('refresh_token')).toBe('r3')
+		expect(commits).toEqual([['SET_ACCESS_TOKEN', 'a3'], ['SET_REFRESH_TOKEN', 'r3']])
+		expect(toast).toHaveBeenCalled()
+		expect(ctx.goto).toHaveBeenCalledWith(1)
+	})
+
+	it('says why when the password is refused, and stays', async () => {
+		const endSessions = vi.fn(() => Promise.reject(Object.assign(new Error('x'), { response: { data: { message: 'Invalid old password' } } })))
+		const { ctx } = panel()
+		ctx.$api = { users: { endSessions } }
+
+		await AccountPanel.methods.signOutElsewhere.call(ctx)
+
+		expect(ctx.message).toBe('Invalid old password')
+		expect(ctx.notificationShow).toBe(true)
+		expect(ctx.goto).not.toHaveBeenCalled()
 	})
 })
 

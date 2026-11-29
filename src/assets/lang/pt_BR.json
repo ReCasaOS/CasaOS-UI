@@ -3950,5 +3950,8 @@
   "Warning (orange)": "Aviso (laranja)",
   "Danger (red)": "Perigo (vermelho)",
   "The recipe is refused: {field} is not a field of a recipe.": "A receita foi recusada: {field} não é um campo de uma receita.",
-  "The recipe is refused: {field} has a value of the wrong kind.": "A receita foi recusada: {field} tem um valor do tipo errado."
+  "The recipe is refused: {field} has a value of the wrong kind.": "A receita foi recusada: {field} tem um valor do tipo errado.",
+  "Sign out everywhere else": "Sair de todos os outros lugares",
+  "Enter your password to sign out every other session. One already open keeps working for up to 3 hours.": "Digite sua senha para encerrar todas as outras sessões. Uma sessão já aberta continua funcionando por até 3 horas.",
+  "The other sessions are signed out.": "As outras sessões foram encerradas."
 }

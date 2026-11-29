@@ -3963,5 +3963,8 @@
   "Share a folder…": "Partager un dossier…",
   "The tag is 1 to 36 letters, digits, dots, dashes or underscores.": "L'étiquette fait de 1 à 36 lettres, chiffres, points, tirets ou tirets bas.",
   "Another shared folder has this tag.": "Un autre dossier partagé a déjà cette étiquette.",
-  "This folder is shared already.": "Ce dossier est déjà partagé."
+  "This folder is shared already.": "Ce dossier est déjà partagé.",
+  "Sign out everywhere else": "Se déconnecter partout ailleurs",
+  "Enter your password to sign out every other session. One already open keeps working for up to 3 hours.": "Saisissez votre mot de passe pour fermer toutes les autres sessions. Une session déjà ouverte reste active jusqu'à 3 heures.",
+  "The other sessions are signed out.": "Les autres sessions sont fermées."
 }

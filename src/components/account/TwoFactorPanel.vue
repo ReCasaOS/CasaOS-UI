@@ -60,7 +60,7 @@ import copy from 'clipboard-copy'
 
 export default {
 	name: 'TwoFactorPanel',
-	emits: ['change', 'done'],
+	emits: ['change', 'done', 'token'],
 	data() {
 		return {
 			step: this.$store.state.user.totp_enabled ? 'disable' : 'password',
@@ -121,6 +121,7 @@ export default {
 			try {
 				const res = await this.$api.users.enable2FA({ code: this.code })
 				this.recoveryCodes = res.data.data.recovery_codes
+				this.handOn(res)
 				this.error = ''
 				this.$emit('change', true)
 				this.step = 'codes'
@@ -140,7 +141,8 @@ export default {
 			}
 			this.busy = true
 			try {
-				await this.$api.users.disable2FA(this.useCode ? { code: this.code } : { password: this.password })
+				const res = await this.$api.users.disable2FA(this.useCode ? { code: this.code } : { password: this.password })
+				this.handOn(res)
 				this.$emit('change', false)
 				this.$emit('done')
 			} catch (err) {
@@ -151,6 +153,14 @@ export default {
 				}
 			}
 			this.busy = false
+		},
+		// Turning the second factor on or off ends the other sessions, and this one goes on
+		// with the tokens of the answer. An older user service answers with none.
+		handOn(res) {
+			const token = res?.data?.data?.token
+			if (token) {
+				this.$emit('token', token)
+			}
 		},
 		fail(err) {
 			this.error = err.response?.data?.message || err.message

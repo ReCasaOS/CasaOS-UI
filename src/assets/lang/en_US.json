@@ -3961,5 +3961,8 @@
   "Share a folder…": "Share a folder…",
   "The tag is 1 to 36 letters, digits, dots, dashes or underscores.": "The tag is 1 to 36 letters, digits, dots, dashes or underscores.",
   "Another shared folder has this tag.": "Another shared folder has this tag.",
-  "This folder is shared already.": "This folder is shared already."
+  "This folder is shared already.": "This folder is shared already.",
+  "Sign out everywhere else": "Sign out everywhere else",
+  "Enter your password to sign out every other session. One already open keeps working for up to 3 hours.": "Enter your password to sign out every other session. One already open keeps working for up to 3 hours.",
+  "The other sessions are signed out.": "The other sessions are signed out."
 }
