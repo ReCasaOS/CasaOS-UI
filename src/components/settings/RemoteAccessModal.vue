@@ -1,7 +1,12 @@
 <template>
-	<div class="modal-card fleet-settings-modal touch-targets">
-		<header class="modal-card-head">
-			<h3 class="title is-header">{{ $t('Remote access') }}</h3>
+	<div class="modal-card fleet-settings-modal touch-targets remote-access">
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="access-point" /></span>
+			<div class="_text">
+				<h3 class="title is-header">{{ $t('Remote access') }}</h3>
+				<p class="is-size-7 _has-text-gray">{{ $t('Reach this box from your phone or PC, from anywhere, through the official Tailscale app. Nothing is opened on the internet.') }}</p>
+			</div>
+			<span v-if="remote && !remote.error" :class="remote.connected ? 'is-ok' : 'is-warn'" class="_chip">{{ remote.connected ? $t('Connected to the private network') : $t('Not connected to the private network') }}</span>
 		</header>
 
 		<section class="modal-card-body">
@@ -10,93 +15,135 @@
 			<template v-if="view">
 				<!-- on -->
 				<template v-if="remote">
-					<div class="settings-card">
-						<p class="mb-1">{{ $t('Relay server') }}: <span class="has-text-weight-medium">{{ remote.relay }}</span></p>
-						<p v-if="remote.addr" class="mb-1">
-							{{ $t('Address of this box') }}: <a :href="boxUrl(remote.addr, true)" target="_blank" rel="noopener noreferrer">{{ boxUrl(remote.addr, true) }}</a>
-							<b-button class="ml-1" size="is-small" type="is-text" :aria-label="$t(`Copy this box's address`)" @click="copyValue(boxUrl(remote.addr, true))">{{ copied === boxUrl(remote.addr, true) ? $t('Copied (one)') : $t('Copy') }}</b-button>
-						</p>
-						<p v-if="remote.error">{{ $t('Not connected: {error}', { error: remote.error }) }}</p>
-						<p v-else-if="remote.connected">{{ $t('Connected to the private network') }}</p>
-						<p v-else>{{ $t('Not connected to the private network') }}</p>
-					</div>
-					<b-button v-if="remote.alone" :disabled="busy" outlined rounded size="is-small" type="is-danger" @click="confirmOff">{{ $t('Turn remote access off') }}</b-button>
-					<p v-else class="is-size-7">{{ $t('Remote access comes with the master role: disabling the master turns it off.') }}</p>
-
-					<div class="settings-card">
-						<div class="is-flex is-flex-wrap-wrap is-align-items-center is-justify-content-space-between mb-2">
-							<p class="has-text-weight-medium">{{ $t('Phones and PCs') }}</p>
-							<span>
-								<b-button v-if="!adding" :disabled="busy" size="is-small" type="is-text" @click="addDevice">{{ $t('Add a phone or PC') }}</b-button>
-								<b-button :disabled="busy" size="is-small" type="is-text" @click="refresh">{{ $t('Refresh') }}</b-button>
-							</span>
-						</div>
-						<div v-if="adding" class="remote-add mb-3">
-							<p class="remote-code">{{ adding.code }}
-								<b-button class="remote-code-copy" size="is-small" type="is-text" :aria-label="$t('Copy the code')" @click="copyValue(adding.code)">{{ copied === adding.code ? $t('Copied (one)') : $t('Copy') }}</b-button>
-							</p>
-							<template v-if="remaining > 0">
-								<p class="is-size-7 mb-2">{{ $t('valid for {time}', { time: countdown }) }}</p>
-								<div class="buttons mb-2">
-									<b-button v-for="p in platforms" :key="p.id" size="is-small" rounded :aria-pressed="String(platform === p.id)" :type="platform === p.id ? 'is-primary' : ''" @click="platform = p.id">{{ p.label }}</b-button>
-								</div>
-								<ol class="remote-steps">
-									<li v-for="(step, i) in steps" :key="platform + i">{{ step }}</li>
-								</ol>
-								<p class="remote-command">
-									<code>{{ platform === 'windows' ? loginCommand : addingRelay }}</code>
-									<b-button class="remote-relay-copy" size="is-small" type="is-text" :aria-label="platform === 'windows' ? $t('Copy the command') : $t('Copy the relay address')" @click="copyValue(platform === 'windows' ? loginCommand : addingRelay)">{{ copied === (platform === 'windows' ? loginCommand : addingRelay) ? $t('Copied (one)') : $t('Copy') }}</b-button>
-								</p>
-								<p class="is-size-7 mt-2">{{ $t('A page then opens in the browser: type the code shown above.') }}</p>
-								<p class="is-size-7 mt-1">{{ $t('Already using the Tailscale app for another network? Add an account in the app first: one network is active at a time.') }}</p>
-							</template>
-							<template v-else>
-								<p class="mb-2" role="status">{{ $t('This code has expired.') }}</p>
-								<b-button :disabled="busy" size="is-small" rounded @click="addDevice">{{ $t('New code') }}</b-button>
-							</template>
-							<div class="mt-2">
-								<b-button size="is-small" rounded type="is-primary" @click="doneAdding">{{ $t('Done adding') }}</b-button>
+					<section class="settings-card has-anatomy">
+						<div class="_head">
+							<span class="_tile is-plain" aria-hidden="true"><b-icon icon="server-network" /></span>
+							<div class="_text">
+								<p class="_name">{{ $t('Relay server') }}</p>
+								<p class="_hint _mono">{{ remote.relay }}</p>
 							</div>
 						</div>
-						<p v-if="!devices.length" class="is-size-7">{{ $t('No phone or PC yet.') }}</p>
-						<ul v-else>
-							<li v-for="d in devices" :key="d.id" class="mb-2 remote-item">
-								<span class="has-text-weight-medium">{{ d.hostname }}</span>
-								<span class="is-size-7 ml-1">{{ d.online ? $t('Online') : $t('Offline') }}</span>
-								<span v-if="lastSeen(d)" class="is-size-7 ml-1">{{ $t('last seen {time}', { time: lastSeen(d) }) }}</span>
-								<b-button class="ml-1" :disabled="busy" size="is-small" type="is-text" @click="confirmRemove(d)">{{ $t('Remove device') }}</b-button>
-							</li>
-						</ul>
-					</div>
-					<div v-if="boxes.length" class="settings-card">
-						<p class="has-text-weight-medium mb-2">{{ $t('Boxes') }}</p>
-						<ul>
-							<li v-for="b in boxes" :key="b.id" class="mb-2 remote-item">
-								<span class="has-text-weight-medium">{{ b.name }}</span>
-								<span v-if="!b.online" class="is-size-7 ml-1">{{ $t('Offline') }}</span>
-								<template v-if="b.addr">
-									<a class="ml-1" :href="boxUrl(b.addr, b.addr === remote.addr, b.url)" target="_blank" rel="noopener noreferrer">{{ boxUrl(b.addr, b.addr === remote.addr, b.url) }}</a>
-									<b-button class="ml-1 box-copy" size="is-small" type="is-text" :aria-label="$t(`Copy {name}'s address`, { name: b.name })" @click="copyValue(boxUrl(b.addr, b.addr === remote.addr, b.url))">{{ copied === boxUrl(b.addr, b.addr === remote.addr, b.url) ? $t('Copied (one)') : $t('Copy') }}</b-button>
+						<div v-if="remote.addr || remote.error" class="_body">
+							<p v-if="remote.addr" class="_line">
+								<span class="_grow">{{ $t('Address of this box') }}: <a class="_mono" :href="boxUrl(remote.addr, true)" target="_blank" rel="noopener noreferrer">{{ boxUrl(remote.addr, true) }}</a></span>
+								<b-button rounded size="is-small" :aria-label="$t(`Copy this box's address`)" @click="copyValue(boxUrl(remote.addr, true))">{{ copied === boxUrl(remote.addr, true) ? $t('Copied (one)') : $t('Copy') }}</b-button>
+							</p>
+							<p v-if="remote.error" class="is-size-7 has-text-danger">{{ $t('Not connected: {error}', { error: remote.error }) }}</p>
+						</div>
+						<div class="_foot">
+							<template v-if="remote.alone">
+								<span class="is-flex-grow-1"></span>
+								<b-button :disabled="busy" outlined rounded size="is-small" type="is-danger" @click="confirmOff">{{ $t('Turn remote access off') }}</b-button>
+							</template>
+							<p v-else class="is-size-7 _has-text-gray">{{ $t('Remote access comes with the master role: disabling the master turns it off.') }}</p>
+						</div>
+					</section>
+
+					<section class="settings-card has-anatomy">
+						<div class="_head">
+							<span class="_tile" aria-hidden="true"><b-icon icon="cellphone" /></span>
+							<div class="_text">
+								<p class="_name">{{ $t('Phones and PCs') }}</p>
+								<p v-if="devices.length" class="_hint">{{ devices.length === 1 ? $t('{count} device', { count: 1 }) : $t('{count} devices', { count: devices.length }) }} · {{ $t('{online} online', { online: onlineCount }) }}</p>
+							</div>
+							<b-button :disabled="busy" rounded size="is-small" @click="refresh">{{ $t('Refresh') }}</b-button>
+							<b-button v-if="!adding" :disabled="busy" rounded size="is-small" type="is-primary" @click="addDevice">{{ $t('Add a phone or PC') }}</b-button>
+						</div>
+						<div class="_body">
+							<div v-if="adding" class="remote-add">
+								<div class="_line">
+									<p class="remote-code">{{ adding.code }}</p>
+									<b-button class="remote-code-copy" rounded size="is-small" :aria-label="$t('Copy the code')" @click="copyValue(adding.code)">{{ copied === adding.code ? $t('Copied (one)') : $t('Copy') }}</b-button>
+									<template v-if="remaining > 0">
+										<span class="_chip">{{ $t('valid for {time}', { time: countdown }) }}</span>
+										<div class="buttons has-addons mb-0 _platforms">
+											<b-button v-for="p in platforms" :key="p.id" size="is-small" :aria-pressed="String(platform === p.id)" :type="platform === p.id ? 'is-primary' : ''" @click="platform = p.id">{{ p.label }}</b-button>
+										</div>
+									</template>
+								</div>
+								<template v-if="remaining > 0">
+									<ol class="remote-steps">
+										<li v-for="(step, i) in steps" :key="platform + i">{{ step }}</li>
+									</ol>
+									<p class="remote-command">
+										<code>{{ platform === 'windows' ? loginCommand : addingRelay }}</code>
+										<b-button class="remote-relay-copy" rounded size="is-small" :aria-label="platform === 'windows' ? $t('Copy the command') : $t('Copy the relay address')" @click="copyValue(platform === 'windows' ? loginCommand : addingRelay)">{{ copied === (platform === 'windows' ? loginCommand : addingRelay) ? $t('Copied (one)') : $t('Copy') }}</b-button>
+									</p>
+									<p class="is-size-7 _has-text-gray">{{ $t('A page then opens in the browser: type the code shown above.') }}</p>
+									<p class="is-size-7 _has-text-gray">{{ $t('Already using the Tailscale app for another network? Add an account in the app first: one network is active at a time.') }}</p>
 								</template>
-								<span v-else class="is-size-7 ml-1">{{ $t('not on the private network') }}</span>
-							</li>
-						</ul>
-					</div>
+								<template v-else>
+									<p role="status">{{ $t('This code has expired.') }}</p>
+									<div>
+										<b-button :disabled="busy" size="is-small" rounded @click="addDevice">{{ $t('New code') }}</b-button>
+									</div>
+								</template>
+								<div class="_line is-justify-content-flex-end">
+									<b-button size="is-small" rounded type="is-primary" @click="doneAdding">{{ $t('Done adding') }}</b-button>
+								</div>
+							</div>
+							<p v-if="!devices.length" class="is-size-7 _has-text-gray">{{ $t('No phone or PC yet.') }}</p>
+							<ul v-else class="_rows">
+								<li v-for="d in devices" :key="d.id" class="_row remote-item">
+									<span :class="{ 'is-ok': d.online }" class="_dot" aria-hidden="true"></span>
+									<span class="has-text-weight-medium _grow">{{ d.hostname }}</span>
+									<span :class="{ 'is-ok': d.online }" class="_chip">{{ d.online ? $t('Online') : $t('Offline') }}</span>
+									<span v-if="lastSeen(d)" class="is-size-7 _has-text-gray">{{ $t('last seen {time}', { time: lastSeen(d) }) }}</span>
+									<b-button :disabled="busy" size="is-small" type="is-text" @click="confirmRemove(d)">{{ $t('Remove device') }}</b-button>
+								</li>
+							</ul>
+						</div>
+					</section>
+
+					<section v-if="boxes.length" class="settings-card has-anatomy">
+						<div class="_head">
+							<span class="_tile is-plain" aria-hidden="true"><b-icon icon="cube-outline" /></span>
+							<div class="_text">
+								<p class="_name">{{ $t('Boxes') }}</p>
+								<p class="_hint">{{ $t('The boxes of the fleet, at their address on the private network.') }}</p>
+							</div>
+						</div>
+						<div class="_body">
+							<ul class="_rows">
+								<li v-for="b in boxes" :key="b.id" class="_row remote-item">
+									<span :class="{ 'is-ok': b.online }" class="_dot" aria-hidden="true"></span>
+									<span class="_box-name">
+										<span class="has-text-weight-medium">{{ b.name }}</span>
+										<span v-if="b.addr && b.addr === remote.addr" class="is-size-7 _has-text-gray"> · {{ $t('This box') }}</span>
+									</span>
+									<span v-if="!b.online" class="_chip">{{ $t('Offline') }}</span>
+									<template v-if="b.addr">
+										<a class="_mono _grow is-size-7" :href="boxUrl(b.addr, b.addr === remote.addr, b.url)" target="_blank" rel="noopener noreferrer">{{ boxUrl(b.addr, b.addr === remote.addr, b.url) }}</a>
+										<b-button class="box-copy" rounded size="is-small" :aria-label="$t(`Copy {name}'s address`, { name: b.name })" @click="copyValue(boxUrl(b.addr, b.addr === remote.addr, b.url))">{{ copied === boxUrl(b.addr, b.addr === remote.addr, b.url) ? $t('Copied (one)') : $t('Copy') }}</b-button>
+									</template>
+									<span v-else class="is-size-7 _has-text-gray _grow">{{ $t('not on the private network') }}</span>
+								</li>
+							</ul>
+						</div>
+					</section>
 				</template>
 
-				<p v-else-if="view.role === 'member'">{{ $t("Phones and PCs are added on the master's dashboard.") }}</p>
-				<p v-else-if="view.role === 'master' && !view.master?.relay">{{ $t('The master runs at an address typed by hand: move it onto a relay (Fleet settings) to get remote access.') }}</p>
+				<p v-else-if="view.role === 'member'" class="settings-card">{{ $t("Phones and PCs are added on the master's dashboard.") }}</p>
+				<p v-else-if="view.role === 'master' && !view.master?.relay" class="settings-card">{{ $t('The master runs at an address typed by hand: move it onto a relay (Fleet settings) to get remote access.') }}</p>
 
 				<!-- off -->
-				<template v-else>
-					<p class="settings-intro mb-3">{{ $t('Reach this box from your phone or PC, from anywhere, through the official Tailscale app. Nothing is opened on the internet.') }}</p>
-					<b-field :label="$t('Relay server')">
-						<b-input v-model="relay" name="relay" placeholder="https://" type="url" />
-					</b-field>
-					<b-button v-if="notOfficial" class="mb-2 px-0" size="is-small" type="is-text" @click="relay = officialRelay">{{ $t('Use the official relay') }}</b-button>
-					<p class="is-size-7 mb-3">{{ $t('The relay sees which devices connect and when, never what they exchange.') }}</p>
-					<b-button :disabled="busy" :loading="busy" rounded size="is-small" type="is-primary" @click="enable">{{ $t('Turn remote access on') }}</b-button>
-				</template>
+				<section v-else class="settings-card has-anatomy">
+					<div class="_head">
+						<span class="_tile is-plain" aria-hidden="true"><b-icon icon="server-network" /></span>
+						<div class="_text">
+							<p class="_name">{{ $t('Relay server') }}</p>
+							<p class="_hint">{{ $t('The relay sees which devices connect and when, never what they exchange.') }}</p>
+						</div>
+						<span class="_chip">{{ $t('Off (remote access)') }}</span>
+					</div>
+					<div class="_body">
+						<div class="_line">
+							<b-input v-model="relay" class="_grow" name="relay" placeholder="https://" type="url" :aria-label="$t('Relay server')" />
+							<b-button v-if="notOfficial" size="is-small" type="is-text" @click="relay = officialRelay">{{ $t('Use the official relay') }}</b-button>
+							<b-button :disabled="busy" :loading="busy" rounded size="is-small" type="is-primary" @click="enable">{{ $t('Turn remote access on') }}</b-button>
+						</div>
+					</div>
+				</section>
 
 				<share-section />
 				<share-guard-section />
@@ -147,6 +194,9 @@ export default {
 		},
 		devices() {
 			return this.list?.devices || []
+		},
+		onlineCount() {
+			return this.devices.filter(d => d.online).length
 		},
 		boxes() {
 			return this.list?.boxes || []
@@ -408,30 +458,63 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.remote-code {
-	font-family: monospace;
-	font-size: 2rem;
-	letter-spacing: 0.1em;
-}
-.remote-command {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0 0.5rem;
-	code {
-		overflow-wrap: anywhere;
+.remote-access {
+	._line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.75rem;
 	}
-}
-.remote-steps {
-	list-style: decimal;
-	padding-left: 1.25rem;
-	margin-bottom: 0.5rem;
-}
-.remote-item {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0 0.25rem;
-	overflow-wrap: anywhere;
+
+	// the code being shown and how to use it: the one block of the window to act on now
+	.remote-add {
+		display: flex;
+		flex-direction: column;
+		gap: 0.625rem;
+		padding: 0.875rem;
+		border: 1px solid $primary;
+		border-radius: 0.75rem;
+		background: rgba($primary, 0.06);
+	}
+
+	.remote-code {
+		font-family: ui-monospace, sfmono-regular, menlo, consolas, monospace;
+		font-size: 1.875rem;
+		font-weight: 700;
+		line-height: 1.2;
+		letter-spacing: 0.1em;
+		color: var(--casa-text-strong);
+	}
+
+	.remote-command {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+
+		code {
+			flex: 1 1 12rem;
+			padding: 0.5rem 0.75rem;
+			border: 1px solid var(--casa-divider-soft);
+			border-radius: 0.625rem;
+			background: var(--casa-hover-tint);
+			color: inherit;
+			overflow-wrap: anywhere;
+		}
+	}
+
+	.remote-steps {
+		list-style: decimal;
+		padding-left: 1.25rem;
+	}
+
+	// the device picker sits at the right of the code's line, under it when there is no room
+	._platforms {
+		margin-left: auto;
+	}
+
+	._box-name {
+		flex: 0 0 10rem;
+	}
 }
 </style>

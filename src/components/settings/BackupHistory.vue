@@ -1,19 +1,25 @@
 <template>
-	<div>
-		<div class="is-flex is-align-items-center mb-2">
-			<p class="settings-intro is-flex-grow-1 mr-2">
-				{{ $t('The last few hundred runs, newest first. Failures are kept too — a record that only showed successes would hide a box backing nothing up.') }}
-			</p>
+	<section class="backup-history settings-card has-anatomy">
+		<div class="_head">
+			<span class="_tile is-plain" aria-hidden="true"><b-icon icon="history" /></span>
+			<div class="_text">
+				<p class="_name">{{ $t('History') }}</p>
+				<p class="_hint">
+					{{ $t('The last few hundred runs, newest first. Failures are kept too — a record that only showed successes would hide a box backing nothing up.') }}
+				</p>
+			</div>
 			<b-button :loading="isLoading" rounded size="is-small" @click="load">{{ $t('Refresh') }}</b-button>
+		</div>
+
+		<div v-if="error" class="_body">
+			<b-message class="mb-0" size="is-small" type="is-danger">{{ error }}</b-message>
 		</div>
 
 		<!-- Destination moves under the app, Copied and Stopped drop out on a phone: the Restore
 			button is the last column, and off the screen the table is a list nobody can act on -->
-		<b-message v-if="error" class="mb-0" size="is-small" type="is-danger">{{ error }}</b-message>
-
 		<b-table v-else :data="runs" :loading="isLoading" :mobile-cards="false" class="is-size-7">
 			<b-table-column v-slot="{ row }" :label="$t('App')" field="app">
-				{{ row.app === 'casaos-system' ? $t('This box') : row.app }}
+				<span class="has-text-weight-medium">{{ row.app === 'casaos-system' ? $t('This box') : row.app }}</span>
 				<span class="is-hidden-tablet is-block _has-text-gray">{{ row.destination }}</span>
 			</b-table-column>
 
@@ -26,12 +32,14 @@
 			</b-table-column>
 
 			<b-table-column v-slot="{ row }" :label="$t('Result')" field="error">
-				<b-tag v-if="row.restore" class="mr-1" type="is-info">{{ $t('Restore') }}</b-tag>
-				<b-tag v-if="!row.error" type="is-success">{{ $t('Done') }}</b-tag>
-				<b-tag v-else-if="wasStopped(row.error)" type="is-warning">{{ $t('Stopped from the interface') }}</b-tag>
-				<b-tooltip v-else :label="row.error" multilined position="is-left" type="is-dark">
-					<b-tag type="is-danger">{{ $t('Failed') }}</b-tag>
-				</b-tooltip>
+				<span v-if="row.restore" class="_chip is-info mr-1">{{ $t('Restore') }}</span>
+				<span v-if="!row.error" class="_chip is-ok">{{ $t('Done') }}</span>
+				<span v-else-if="wasStopped(row.error)" class="_chip is-warn">{{ $t('Stopped from the interface') }}</span>
+				<template v-else>
+					<span class="_chip is-bad">{{ $t('Failed') }}</span>
+					<!-- under the chip rather than in a tooltip: a finger cannot hover -->
+					<span class="_error has-text-danger" :title="row.error">{{ row.error }}</span>
+				</template>
 			</b-table-column>
 
 			<b-table-column v-slot="{ row }" :label="$t('Copied')" cell-class="is-hidden-mobile" field="copied" header-class="is-hidden-mobile" numeric>
@@ -60,7 +68,7 @@
 				</p>
 			</template>
 		</b-table>
-	</div>
+	</section>
 </template>
 
 <script>
@@ -129,11 +137,69 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-// five columns have to fit a phone: the default cell padding takes the Restore button off the screen
-@media screen and (max-width: 768px) {
-	:deep(.table td),
-	:deep(.table th) {
-		padding: 0.5em 0.35em;
+.backup-history {
+	// the table is the card's body: no ground of its own, edges on the card's padding
+	:deep(.table) {
+		background: transparent;
+
+		th {
+			border-width: 0 0 1px;
+			color: var(--casa-text-secondary);
+			font-size: 0.75rem;
+			font-weight: 600;
+		}
+
+		td {
+			border-color: var(--casa-divider-soft);
+			vertical-align: middle;
+		}
+
+		tr:last-child td {
+			border-bottom-width: 0;
+		}
+
+	}
+
+	@media screen and (min-width: 769px) {
+		:deep(.table) th:first-child,
+		:deep(.table) td:first-child {
+			padding-left: 1rem;
+		}
+
+		:deep(.table) th:last-child,
+		:deep(.table) td:last-child {
+			padding-right: 1rem;
+		}
+	}
+
+	._error {
+		display: -webkit-box;
+		max-width: 22rem;
+		margin-top: 0.25rem;
+		overflow: hidden;
+		overflow-wrap: anywhere;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
+	}
+
+	// four columns have to fit a phone, and the Restore button is the last: the default cell padding,
+	// a result on one line or a long error would take it off the screen
+	@media screen and (max-width: 768px) {
+		:deep(.table td),
+		:deep(.table th) {
+			padding: 0.5em 0.35em;
+		}
+
+		:deep(.table) ._chip {
+			height: auto;
+			min-height: 1.375rem;
+			padding-block: 0.125rem;
+			white-space: normal;
+		}
+
+		._error {
+			max-width: 6rem;
+		}
 	}
 }
 </style>
