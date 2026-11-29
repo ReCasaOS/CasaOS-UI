@@ -1,5 +1,12 @@
 <template>
 	<div class="two-factor">
+		<!-- where the setup stands: three steps, none to turn it off -->
+		<ol v-if="stepIndex >= 0" class="_steps mb-3">
+			<li v-for="(label, index) in stepLabels" :key="label" :aria-current="index === stepIndex ? 'step' : null" :class="{ 'is-current': index === stepIndex, 'is-done': index < stepIndex }" class="is-size-7">
+				<span class="_mark" aria-hidden="true">{{ index < stepIndex ? '✓' : index + 1 }}</span>
+				<span>{{ $t(label) }}</span>
+			</li>
+		</ol>
 		<template v-if="step === 'password'">
 			<p class="has-text-emphasis-04 has-text-gray-font mb-3">
 				{{ $t('Confirm your password to start setting up two-factor authentication.') }}
@@ -14,15 +21,16 @@
 			<p class="has-text-emphasis-04 has-text-gray-font mb-3">
 				{{ $t('Scan this QR code with your authenticator app, then enter the 6-digit code it shows.') }}
 			</p>
-			<div class="has-text-centered mb-3">
+			<!-- the code and, beside it, the key for who cannot scan; one under the other when there is no room -->
+			<div class="_scan mb-3">
 				<img :src="qr" :alt="$t('QR code for your authenticator app')" class="qr" width="192" height="192">
-			</div>
-			<p class="has-text-emphasis-04 has-text-gray-font mb-1">
-				{{ $t("Can't scan? Enter this key instead") }}
-			</p>
-			<div class="is-flex is-align-items-center mb-3">
-				<pre class="secret is-flex-grow-1 mr-2">{{ secret }}</pre>
-				<b-button :label="$t('Copy')" rounded size="is-small" @click="copyText(secret)" />
+				<div class="_key">
+					<p class="has-text-emphasis-04 has-text-gray-font mb-1">
+						{{ $t("Can't scan? Enter this key instead") }}
+					</p>
+					<pre class="secret mb-2">{{ secret }}</pre>
+					<b-button :label="$t('Copy')" rounded size="is-small" @click="copyText(secret)" />
+				</div>
 			</div>
 			<b-field :message="error" :type="{ 'is-danger': error }" class="mb-3 has-text-light">
 				<b-input v-model="code" :has-counter="false" :placeholder="$t('Authentication code')" autocomplete="one-time-code" autofocus inputmode="numeric" maxlength="6" @keyup.enter="enable" />
@@ -76,6 +84,15 @@ export default {
 	},
 	mounted() {
 		this.focusInput()
+	},
+	computed: {
+		// the three steps of the setup, as text keys; turning it off has no steps
+		stepLabels() {
+			return ['Password', 'QR code', 'Recovery codes']
+		},
+		stepIndex() {
+			return ['password', 'qr', 'codes'].indexOf(this.step)
+		},
 	},
 	methods: {
 		// A field swapped in after a click never gets the browser's autofocus.
@@ -179,6 +196,60 @@ export default {
 
 <style lang="scss" scoped>
 // The account panel sits in the top bar's dropdown, whose items are nowrap.
+._steps {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem 0.875rem;
+	margin: 0;
+	list-style: none;
+	color: var(--casa-text-secondary);
+
+	li {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+	}
+
+	._mark {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.375rem;
+		height: 1.375rem;
+		border-radius: 50%;
+		background: var(--casa-hover-tint);
+		font-weight: 600;
+	}
+
+	.is-current {
+		color: var(--casa-text-strong);
+		font-weight: 600;
+
+		._mark {
+			background: $primary;
+			color: #fff;
+		}
+	}
+
+	.is-done ._mark {
+		background: rgba($success, 0.16);
+		color: $success;
+	}
+}
+
+._scan {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: center;
+	gap: 0.75rem;
+}
+
+._key {
+	flex: 1 1 8rem;
+	min-width: 0;
+}
+
 .two-factor {
 	white-space: normal;
 }

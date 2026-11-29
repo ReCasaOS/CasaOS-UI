@@ -1,19 +1,29 @@
 <template>
-	<div class="modal-card touch-targets">
+	<div class="modal-card update-modal touch-targets">
 		<!-- Modal-Card Header Start -->
-		<header class="modal-card-head">
-			<div class="is-flex-grow-1">
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon :custom-class="isUpdating ? 'mdi-spin' : ''" :icon="isUpdating ? 'loading' : 'arrow-up-circle-outline'" /></span>
+			<div class="_text">
 				<h3 class="title is-header">{{ $t('ReCasaOS update') }}</h3>
+				<p v-if="currentVersion && !logOnly" class="is-size-7 _has-text-gray">{{ $t('Current version') }} v{{ currentVersion }}</p>
 			</div>
+			<span v-if="isUpdating" class="_chip is-info">{{ $t('In progress') }}</span>
+			<span v-else-if="newVersion && !logOnly" class="_chip is-info">{{ newVersion }}</span>
+			<span v-else-if="logFailed" class="_chip is-bad">{{ $t('Failed') }}</span>
 			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close');" />
 		</header>
 		<!-- Modal-Card Header End -->
 		<!-- Modal-Card Body Start -->
 		<section class="modal-card-body ">
-			<div ref="log" class="node-card fixed-height">
-				<div v-if="!isUpdating && !logOnly" v-dompurify-html="markdownToHtml" class="update-info-container  is-size-14px"></div>
-				<pre v-else class="update-log is-size-14px">{{ updateLogText }}</pre>
-			</div>
+			<section class="settings-card has-anatomy">
+				<div v-if="!isUpdating && !logOnly" class="_head">
+					<p class="_name _text">{{ $t('What changes') }}</p>
+				</div>
+				<div ref="log" class="fixed-height">
+					<div v-if="!isUpdating && !logOnly" v-dompurify-html="markdownToHtml" class="update-info-container  is-size-14px"></div>
+					<pre v-else class="update-log is-size-14px">{{ updateLogText }}</pre>
+				</div>
+			</section>
 		</section>
 		<!-- Modal-Card Body End -->
 		<!-- Modal-Card Footer Start -->
@@ -33,6 +43,15 @@ import escape from 'lodash/escape'
 export default {
 	props: {
 		changeLog: {
+			type: String,
+			default: '',
+		},
+		// the version this box runs and the one on offer, for the head; the window works without them
+		currentVersion: {
+			type: String,
+			default: '',
+		},
+		newVersion: {
 			type: String,
 			default: '',
 		},
@@ -75,6 +94,10 @@ export default {
 	computed: {
 		markdownToHtml() {
 			return marked.parse(this.changeLog)
+		},
+		// the log of an update that failed ends on the installer's own words for it
+		logFailed() {
+			return this.logOnly && this.updateLogText.includes('CasaOS upgrade failed')
 		},
 		updateLogText() {
 			// The installer writes plain text; drop the colour codes a sub-command may leave behind.

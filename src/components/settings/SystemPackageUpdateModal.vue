@@ -1,9 +1,12 @@
 <template>
 	<div class="modal-card system-package-update-modal touch-targets">
-		<header class="modal-card-head">
-			<div class="is-flex-grow-1">
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="package-variant-closed" /></span>
+			<div class="_text">
 				<h3 class="title is-header">{{ $t('System packages') }}</h3>
+				<p class="is-size-7 _has-text-gray">{{ $t('The updates of the packages of this machine\'s system.') }}</p>
 			</div>
+			<span v-if="info.count > 0 && !dockerConfirming" class="_chip is-info">{{ info.count }}</span>
 			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close')" />
 		</header>
 
@@ -23,7 +26,7 @@
 			</b-message>
 
 			<!-- every value below is a text node: container names are third-party strings, never HTML -->
-			<div v-if="dockerConfirming" class="docker-confirm">
+			<div v-if="dockerConfirming" class="docker-confirm settings-card">
 				<h4 ref="dockerConfirmTitle" class="docker-title" tabindex="-1">{{ $t('Update Docker') }}</h4>
 				<p class="mt-1">{{ dockerPlanLine }}</p>
 
@@ -121,11 +124,18 @@
 			</div>
 
 			<template v-else>
-				<div v-if="dockerShowsJob" class="docker-job mb-4">
+				<div v-if="dockerShowsJob" :class="{ 'is-running': dockerRunning }" class="docker-job settings-card">
 					<h4 ref="dockerJobTitle" class="docker-title" tabindex="-1">{{ $t('Docker update') }}</h4>
 
 					<template v-if="dockerRunning">
 						<p class="has-text-info-on-scheme">{{ dockerRunningText }}</p>
+						<!-- where the run is among its steps, once the core names one -->
+						<ol v-if="dockerSteps.length" class="docker-steps">
+							<li v-for="(step, index) in dockerSteps" :key="step.id" :aria-current="step.mark === 'current' ? 'step' : null" :class="`is-${step.mark}`">
+								<span class="docker-step-mark" aria-hidden="true">{{ step.mark === 'done' ? '✓' : index + 1 }}</span>
+								<span>{{ $t(step.label) }}</span>
+							</li>
+						</ol>
 						<p v-if="dockerVersions" class="docker-versions is-size-7 _has-text-gray">{{ dockerVersions }}</p>
 						<p v-if="dockerUnknown" class="docker-unknown mt-1 is-size-7 has-text-danger-on-scheme">{{ $t('Status unknown, reopen this window.') }}</p>
 						<p v-else-if="dockerLost" class="docker-lost mt-1 is-size-7 has-text-warning-on-scheme">{{ $t('Connection lost, retrying...') }}</p>
@@ -224,7 +234,7 @@
 						{{ $t(dockerHasUpdates ? 'No other system package updates are available.' : 'No system package updates are available.') }}
 					</div>
 
-					<div v-else-if="info.count > 0" class="package-summary">
+					<div v-else-if="info.count > 0" class="package-summary settings-card">
 						<p class="mb-3">
 							<strong>{{ info.count }}</strong> {{ $t('updates available') }}
 						</p>
@@ -248,7 +258,7 @@
 						</div>
 					</div>
 
-					<div v-if="info.docker" class="docker-line mt-4">
+					<div v-if="info.docker" class="docker-line settings-card">
 						<h4 class="docker-title">
 							{{ $t('Docker') }}
 							<span v-if="info.docker.version" class="ml-1 _has-text-gray">{{ info.docker.version }}</span>
@@ -392,6 +402,14 @@ const DOCKER_PHASES = {
 	installing: 'Installing Docker... apps restart briefly.',
 	waiting_docker: 'Waiting for Docker to come back...',
 	waiting_containers: 'Waiting for your apps to come back...',
+}
+// the same phases, in a word or two, for the list of steps
+const DOCKER_STEPS = {
+	preparing: 'Preparation',
+	downloading: 'Downloading',
+	installing: 'Installation',
+	waiting_docker: 'Docker comes back',
+	waiting_containers: 'The apps come back',
 }
 // what a run says before it installs is true of any plan: the apps keep running
 const DOCKER_PHASES_BEFORE_INSTALL = ['preparing', 'downloading']
@@ -620,6 +638,16 @@ export default {
 		dockerShowsReason() {
 			const code = this.dockerRefusal?.code
 			return !pick(DOCKER_REFUSALS, code) || DOCKER_REASON_CODES.includes(code)
+		},
+		// the steps of a Docker update, each done, under way or to come; none while the core names no phase.
+		// An update that leaves Docker running has nothing to wait for: its last two steps are left out.
+		dockerSteps() {
+			const ids = Object.keys(DOCKER_PHASES).slice(0, this.dockerQuiet ? 3 : 5)
+			const at = ids.indexOf(this.dockerStatus.phase)
+			if (at < 0 || this.dockerChecking || this.dockerFinalizing) {
+				return []
+			}
+			return ids.map((id, index) => ({ id, label: DOCKER_STEPS[id], mark: index < at ? 'done' : index === at ? 'current' : 'todo' }))
 		},
 		dockerRunningText() {
 			if (this.dockerChecking) {
@@ -1232,9 +1260,73 @@ export default {
 	font-weight: 600;
 }
 
+// Docker's own card: its button sits at the top right, though it comes after the hold notice in the page
 .docker-line {
-	padding-top: 1rem;
-	border-top: 1px solid rgba(128, 128, 128, 0.25);
+	position: relative;
+
+	.docker-update-button {
+		position: absolute;
+		top: 0.625rem;
+		right: 1rem;
+	}
+
+	.docker-title {
+		// room for the button beside the title
+		padding-right: 11rem;
+	}
+}
+
+.docker-steps {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem 0.875rem;
+	margin: 0.5rem 0 0;
+	list-style: none;
+	color: var(--casa-text-secondary);
+	font-size: 0.8125rem;
+
+	li {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+	}
+
+	.docker-step-mark {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.375rem;
+		height: 1.375rem;
+		border-radius: 50%;
+		background: var(--casa-hover-tint);
+		font-size: 0.75rem;
+		font-weight: 600;
+	}
+
+	.is-current {
+		color: var(--casa-text-strong);
+		font-weight: 600;
+
+		.docker-step-mark {
+			background: $primary;
+			color: #fff;
+		}
+	}
+
+	.is-done .docker-step-mark {
+		background: rgba($success, 0.16);
+		color: $success;
+	}
+}
+
+// the Docker job while it runs: the one card to watch
+.docker-job.is-running {
+	border-color: $primary;
+}
+
+// the lists sit on the card: no ground of their own
+.package-list table {
+	background: transparent;
 }
 
 .docker-title {

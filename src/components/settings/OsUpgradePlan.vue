@@ -1,5 +1,5 @@
 <template>
-	<section v-if="visible" aria-labelledby="os-plan-title" class="os-plan mt-5">
+	<section v-if="visible" aria-labelledby="os-plan-title" class="os-plan mt-3">
 		<h4 id="os-plan-title" class="os-plan-title has-text-weight-semibold">
 			{{ $t('What would the upgrade do?') }}
 		</h4>
@@ -173,24 +173,14 @@
 				</h5>
 				<!-- a table scrolls sideways in its own box when a phone's width is too narrow for it, and its words are not cut -->
 				<div class="os-plan-scroll mt-1">
-					<table class="table is-narrow os-plan-counts">
-						<thead>
-							<tr>
-								<th :aria-label="$t('Packages')"></th>
-								<th>{{ $t('Full upgrade') }}</th>
-								<th>{{ $t('First, minimal upgrade') }}</th>
-							</tr>
-						</thead>
-						<tbody>
-							<tr v-for="row in countRows" :key="row.key">
-								<th scope="row">
-									{{ row.label }}
-								</th>
-								<td>{{ row.full }}</td>
-								<td>{{ row.first }}</td>
-							</tr>
-						</tbody>
-					</table>
+					<!-- one tile per count: the full upgrade in large, the first, minimal one under it -->
+					<ul :aria-label="$t('Packages')" class="os-plan-counts">
+						<li v-for="row in countRows" :key="row.key" class="os-plan-count">
+							<span class="os-plan-count-label">{{ row.label }}</span>
+							<span class="os-plan-count-full"><span class="os-plan-count-which">{{ $t('Full upgrade') }}</span> <span class="os-plan-count-value">{{ row.full }}</span></span>
+							<span class="os-plan-count-first"><span class="os-plan-count-which">{{ $t('First, minimal upgrade') }}</span> <span class="os-plan-count-value">{{ row.first }}</span></span>
+						</li>
+					</ul>
 				</div>
 
 				<h6 class="has-text-weight-medium mt-2">
@@ -963,7 +953,42 @@ summary {
 	cursor: pointer;
 }
 
-.os-plan-counts,
+.os-plan-counts {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+	gap: 0.5rem;
+	margin: 0;
+	list-style: none;
+}
+
+.os-plan-count {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	padding: 0.625rem 0.75rem;
+	border: 1px solid var(--casa-divider-soft);
+	border-radius: 0.75rem;
+	background: var(--casa-surface-card);
+	font-size: 0.75rem;
+}
+
+.os-plan-count-label {
+	font-weight: 600;
+	color: var(--casa-text-strong);
+}
+
+.os-plan-count-which {
+	color: var(--casa-text-secondary);
+}
+
+.os-plan-count-full .os-plan-count-value {
+	display: block;
+	color: var(--casa-text-strong);
+	font-size: 1.25rem;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
 .os-plan-removals,
 .os-plan-disk {
 	background: transparent;

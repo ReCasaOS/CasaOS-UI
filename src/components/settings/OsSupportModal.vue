@@ -1,47 +1,51 @@
 <template>
 	<div class="modal-card os-support-modal touch-targets">
-		<header class="modal-card-head">
-			<!-- takes the focus when the window opens, to be read; nobody types into it -->
-			<h3 ref="title" class="title is-header os-title" tabindex="-1">
-				{{ $t('Operating system') }}
-			</h3>
+		<!-- every value below is a text node: the names come from the machine and from the core, never HTML -->
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="monitor" /></span>
+			<div class="_text">
+				<!-- takes the focus when the window opens, to be read; nobody types into it -->
+				<h3 ref="title" class="title is-header os-title" tabindex="-1">
+					{{ $t('Operating system') }}
+				</h3>
+				<p class="is-size-7 _has-text-gray">
+					<span class="os-name">{{ name }}</span><template v-if="os.arch"> · <span class="os-arch">{{ os.arch }}</span></template>
+				</p>
+			</div>
 		</header>
 
-		<!-- every value below is a text node: the names come from the machine and from the core, never HTML -->
 		<section class="modal-card-body">
-			<p class="os-name has-text-weight-semibold">
-				{{ name }}
-			</p>
-			<p v-if="os.arch" class="os-arch is-size-7 _has-text-gray">
-				{{ os.arch }}
-			</p>
-
 			<b-message v-if="statusText"
 				:type="{ security_ended: 'is-danger', ending_soon: 'is-warning' }[os.support.state] || 'is-success'"
-				class="os-status mt-3"
+				class="os-status"
 				size="is-small">
 				{{ statusText }}
 			</b-message>
 
-			<p v-if="extendedText" class="os-extended _has-text-gray mt-3">
+			<p v-if="extendedText" class="os-extended _has-text-gray mb-3">
 				{{ extendedText }}
 			</p>
 
-			<template v-if="nextName">
-				<p class="os-next mt-3">
-					{{ $t('{name} is the next release.', { name: nextName }) }}
-				</p>
-				<!-- true while nothing below can do it: not said above a section that can -->
-				<p v-if="!runUsable" class="os-cannot mt-1">
-					{{ $t('ReCasaOS cannot upgrade the operating system for you yet.') }}
-				</p>
-				<p class="os-snapshot mt-1">
-					{{ $t('There is no automatic way back from an upgrade: a snapshot of the machine is what lets you go back, and console access is for when the machine does not start. Take a snapshot before any upgrade.') }}
-				</p>
-				<p v-if="link" class="os-link mt-2">
-					<a :href="link.href" rel="noopener noreferrer" target="_blank">{{ $t(link.label) }}</a>
-				</p>
-			</template>
+			<!-- the release that comes next, and what an upgrade asks of the owner -->
+			<section v-if="nextName" class="settings-card has-anatomy">
+				<div class="_head">
+					<div class="_text">
+						<p class="os-next _name">
+							{{ $t('{name} is the next release.', { name: nextName }) }}
+						</p>
+						<!-- true while nothing below can do it: not said above a section that can -->
+						<p v-if="!runUsable" class="os-cannot">
+							{{ $t('ReCasaOS cannot upgrade the operating system for you yet.') }}
+						</p>
+						<p class="os-snapshot _hint">
+							{{ $t('There is no automatic way back from an upgrade: a snapshot of the machine is what lets you go back, and console access is for when the machine does not start. Take a snapshot before any upgrade.') }}
+						</p>
+					</div>
+					<p v-if="link" class="os-link">
+						<a :href="link.href" rel="noopener noreferrer" target="_blank">{{ $t(link.label) }}</a>
+					</p>
+				</div>
+			</section>
 
 			<!-- the guide of the upgrade: the report, the plan and the run are its steps. Outside the block above, because the run that ended still has to be read and closed after the upgrade, when the next release is another one -->
 			<os-upgrade-wizard :can-check="canCheck" :locale="locale" @usable="runUsable = $event" />
@@ -121,10 +125,6 @@ export default {
 .os-support-modal .modal-card-body {
 	font-size: 0.875rem;
 	overflow-wrap: anywhere;
-}
-
-.os-support-modal .os-name {
-	font-size: 1rem;
 }
 
 .os-support-modal .os-status {

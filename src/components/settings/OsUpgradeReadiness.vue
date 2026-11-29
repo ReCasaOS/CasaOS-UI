@@ -1,5 +1,5 @@
 <template>
-	<section aria-labelledby="os-readiness-title" class="os-readiness mt-5">
+	<section aria-labelledby="os-readiness-title" class="os-readiness mt-3">
 		<h4 id="os-readiness-title" class="os-readiness-title has-text-weight-semibold">
 			{{ $t('Can this machine be upgraded?') }}
 		</h4>

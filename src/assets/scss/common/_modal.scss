@@ -192,6 +192,16 @@
                 background: rgba($warning, .16);
                 color: $warning;
             }
+
+            &.is-ok {
+                background: rgba($success, .16);
+                color: $success;
+            }
+
+            &.is-bad {
+                background: rgba($danger, .16);
+                color: $danger;
+            }
         }
 
         ._text {

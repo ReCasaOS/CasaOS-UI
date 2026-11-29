@@ -1,9 +1,12 @@
 <template>
 	<div class="modal-card telemetry-preview-modal touch-targets">
-		<header class="modal-card-head">
-			<h3 class="title is-header">
-				{{ $t('What is sent') }}
-			</h3>
+		<header class="modal-card-head has-tile">
+			<span class="_tile is-plain" aria-hidden="true"><b-icon icon="chart-box-outline" /></span>
+			<div class="_text">
+				<h3 class="title is-header">
+					{{ $t('What is sent') }}
+				</h3>
+			</div>
 		</header>
 
 		<section class="modal-card-body">
@@ -17,7 +20,9 @@
 			<b-message v-if="loadError" size="is-small" type="is-warning">
 				{{ loadError }}
 			</b-message>
-			<pre v-else-if="properties">{{ json }}</pre>
+			<section v-else-if="properties" class="settings-card has-anatomy">
+				<pre class="_json">{{ json }}</pre>
+			</section>
 		</section>
 
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
@@ -62,5 +67,15 @@ export default {
 .telemetry-preview-modal .modal-card-body {
   position: relative;
   min-height: 8rem;
+}
+
+// the card is the frame: the text block has no ground of its own
+.telemetry-preview-modal ._json {
+  margin: 0;
+  padding: 0.875rem 1rem;
+  background: transparent;
+  color: inherit;
+  font-size: 0.8125rem;
+  overflow-x: auto;
 }
 </style>

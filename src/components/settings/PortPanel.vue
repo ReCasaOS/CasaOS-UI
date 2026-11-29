@@ -1,8 +1,9 @@
 <template>
-	<div class="modal-card touch-targets">
+	<div class="modal-card port-panel touch-targets">
 		<!-- Modal-Card Header Start -->
-		<header class="modal-card-head">
-			<div class="is-flex-grow-1">
+		<header class="modal-card-head has-tile">
+			<span class="_tile is-plain" aria-hidden="true"><b-icon icon="web" /></span>
+			<div class="_text">
 				<h3 class="title is-header">{{ $t('Edit Web UI port') }}</h3>
 			</div>
 			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close');" />
@@ -10,15 +11,24 @@
 		<!-- Modal-Card Header End -->
 		<!-- Modal-Card Body Start -->
 		<section class="modal-card-body ">
-			<b-field :message="errors" :type="errorType" class="has-text-light mb-0" expanded>
-				<b-input ref="finput" v-model="port" type="number" @keyup.enter="savePort" @update:model-value="checkPort"></b-input>
-			</b-field>
-			<template v-if="httpsInit !== null">
-				<b-field :label="$t('HTTPS port')" :message="httpsErrors || (httpsLockout ? $t('This page was opened over HTTPS and will stop answering on this port. The plain HTTP port stays, and you will be taken to it after saving.') : '')" :type="httpsErrors ? 'is-danger' : httpsLockout ? 'is-warning' : ''" class="has-text-light mt-4 mb-0" expanded>
-					<b-input v-model="httpsPort" :disabled="httpsOff" type="number" @keyup.enter="savePort"></b-input>
-				</b-field>
-				<b-checkbox v-model="httpsOff" class="mt-2">{{ $t('Off') }}</b-checkbox>
-			</template>
+			<!-- one card per port, side by side when there is room -->
+			<div class="_ports">
+				<section class="settings-card has-anatomy">
+					<div class="_body pt-3">
+						<b-field :message="errors" :type="errorType" class="has-text-light mb-0" expanded label="HTTP">
+							<b-input ref="finput" v-model="port" type="number" @keyup.enter="savePort" @update:model-value="checkPort"></b-input>
+						</b-field>
+					</div>
+				</section>
+				<section v-if="httpsInit !== null" class="settings-card has-anatomy">
+					<div class="_body pt-3">
+						<b-field :label="$t('HTTPS port')" :message="httpsErrors || (httpsLockout ? $t('This page was opened over HTTPS and will stop answering on this port. The plain HTTP port stays, and you will be taken to it after saving.') : '')" :type="httpsErrors ? 'is-danger' : httpsLockout ? 'is-warning' : ''" class="has-text-light mb-0" expanded>
+							<b-input v-model="httpsPort" :disabled="httpsOff" type="number" @keyup.enter="savePort"></b-input>
+						</b-field>
+						<b-checkbox v-model="httpsOff">{{ $t('Off') }}</b-checkbox>
+					</div>
+				</section>
+			</div>
 		</section>
 		<!-- Modal-Card Body End -->
 		<!-- Modal-Card Footer Start -->
@@ -176,3 +186,16 @@ export default {
 	},
 }
 </script>
+
+<style lang="scss" scoped>
+.port-panel ._ports {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+	gap: 0.75rem;
+	align-items: start;
+
+	.settings-card {
+		margin-bottom: 0;
+	}
+}
+</style>
