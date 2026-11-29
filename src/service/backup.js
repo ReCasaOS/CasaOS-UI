@@ -1,4 +1,4 @@
-import { api } from './service.js'
+import { api, instance } from './service.js'
 
 const PREFIX = '/v2/app_management'
 
@@ -177,8 +177,9 @@ const backup = {
 
 	// Rebuilding the box: the check reads the destination and writes nothing; one
 	// rebuild at a time, followed until its report is closed.
+	// A manifest is read for each app: waited for longer than the other calls.
 	checkRebuild(destination) {
-		return api.get(`${PREFIX}/backup/rebuild/check`, { destination })
+		return instance.get(`${PREFIX}/backup/rebuild/check`, { params: { destination }, timeout: 600000 })
 	},
 
 	getRebuild() {

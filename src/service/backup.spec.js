@@ -104,6 +104,8 @@ describe('rebuilding the box', () => {
 			'delete /v2/app_management/backup/rebuild',
 		])
 		expect(adapter.mock.calls[0][0].params).toEqual({ destination: 'my nas' })
+		// a manifest is read for each app: longer than the other calls are waited for
+		expect(adapter.mock.calls[0][0].timeout).toBeGreaterThanOrEqual(600000)
 		expect(JSON.parse(adapter.mock.calls[2][0].data).box_stamp).toBe('s')
 	})
 })

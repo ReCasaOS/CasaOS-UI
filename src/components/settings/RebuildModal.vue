@@ -74,10 +74,12 @@
 
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
 			<b-button rounded @click="$emit('close')">{{ $t('Hide') }}</b-button>
-			<b-button v-if="!job && check" :disabled="tooBig || !boxStamp" :loading="busy" rounded type="is-primary" @click="start">
+			<b-button v-if="!job && check" :disabled="tooBig || !boxStamp" :loading="busy" rounded type="is-primary" @click="confirmStart">
 				{{ $t('Rebuild') }}
 			</b-button>
 			<b-button v-if="underWay" :loading="busy" rounded type="is-danger" @click="abort">{{ $t('Stop after this step') }}</b-button>
+			<!-- a document nobody can read holds everything: closing it is the way out -->
+			<b-button v-if="unreadable" :loading="busy" rounded type="is-primary" @click="confirmClose">{{ $t('Close the report') }}</b-button>
 			<template v-if="job && !underWay">
 				<b-button v-if="canResume" :loading="busy" rounded @click="resume">
 					{{ job.phase === 'report' ? $t('Try the missing ones again') : $t('Resume') }}
@@ -102,7 +104,7 @@ export default {
 	},
 	emits: ['close'],
 	data() {
-		return { job: null, check: null, boxStamp: '', picked: [], allowed: [], isLoading: false, busy: false, error: '', hint: '' }
+		return { job: null, check: null, boxStamp: '', picked: [], allowed: [], isLoading: false, busy: false, error: '', hint: '', unreadable: false }
 	},
 	computed: {
 		underWay() {
@@ -177,6 +179,7 @@ export default {
 				this.allowed = []
 			} catch (error) {
 				this.error = this.message(error)
+				this.unreadable = !this.check && !!error.response && error.response.status === 500
 			} finally {
 				this.isLoading = false
 			}
@@ -243,6 +246,21 @@ export default {
 			} finally {
 				this.busy = false
 			}
+		},
+		// on a box in use a restore deletes what is newer than the backup: said first
+		confirmStart() {
+			let message = this.$t('Rebuild this box from the backup taken on {when}? Accounts, shares, fleet and settings are replaced.', { when: this.when(this.boxStamp) })
+			const here = this.check.apps.filter(app => app.installed && this.picked.includes(app.name)).map(app => app.name)
+			if (here.length)
+				message += ` ${this.$t('The data of {names} is replaced by their backups, and newer files are removed.', { names: here.join(', ') })}`
+			this.$buefy.dialog.confirm({
+				message: escape(message),
+				confirmText: this.$t('Rebuild'),
+				cancelText: this.$t('Cancel'),
+				type: 'is-danger',
+				hasIcon: true,
+				onConfirm: () => this.start(),
+			})
 		},
 		start() {
 			const apps = this.check.apps.filter(app => this.picked.includes(app.name))

@@ -4010,5 +4010,7 @@
   "Close the report? Scheduled tasks run again, except those listed as staying off.": "Close the report? Scheduled tasks run again, except those listed as staying off.",
   "A rebuild of this box is open.": "A rebuild of this box is open.",
   "See the rebuild": "See the rebuild",
-  "Accounts, shares, fleet and settings go back to what they were on {when}. You may have to sign in again.": "Accounts, shares, fleet and settings go back to what they were on {when}. You may have to sign in again."
+  "Accounts, shares, fleet and settings go back to what they were on {when}. You may have to sign in again.": "Accounts, shares, fleet and settings go back to what they were on {when}. You may have to sign in again.",
+  "Rebuild this box from the backup taken on {when}? Accounts, shares, fleet and settings are replaced.": "Rebuild this box from the backup taken on {when}? Accounts, shares, fleet and settings are replaced.",
+  "The data of {names} is replaced by their backups, and newer files are removed.": "The data of {names} is replaced by their backups, and newer files are removed."
 }

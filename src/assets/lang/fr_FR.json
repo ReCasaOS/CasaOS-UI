@@ -4012,5 +4012,7 @@
   "Close the report? Scheduled tasks run again, except those listed as staying off.": "Fermer le bilan ? Les tâches planifiées reprennent, sauf celles indiquées comme restant désactivées.",
   "A rebuild of this box is open.": "Une reconstruction de cette machine est ouverte.",
   "See the rebuild": "Voir la reconstruction",
-  "Accounts, shares, fleet and settings go back to what they were on {when}. You may have to sign in again.": "Les comptes, les partages, la flotte et les réglages reviennent à leur état du {when}. Il faudra peut-être vous reconnecter."
+  "Accounts, shares, fleet and settings go back to what they were on {when}. You may have to sign in again.": "Les comptes, les partages, la flotte et les réglages reviennent à leur état du {when}. Il faudra peut-être vous reconnecter.",
+  "Rebuild this box from the backup taken on {when}? Accounts, shares, fleet and settings are replaced.": "Reconstruire cette machine depuis la sauvegarde du {when} ? Les comptes, les partages, la flotte et les réglages sont remplacés.",
+  "The data of {names} is replaced by their backups, and newer files are removed.": "Les données de {names} sont remplacées par leurs sauvegardes, et les fichiers plus récents sont supprimés."
 }

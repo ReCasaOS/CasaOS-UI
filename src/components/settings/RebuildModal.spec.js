@@ -56,7 +56,7 @@ const button = (wrapper, text) => wrapper.findAll('button').find(b => b.text().i
 describe('the check before a rebuild', () => {
 	it('ticks the apps that can be restored, and leaves the others out', async () => {
 		const startRebuild = vi.fn(answer(null))
-		const wrapper = await open({ getRebuild: none, checkRebuild: answer(check), startRebuild })
+		const wrapper = await open({ getRebuild: none, checkRebuild: answer(check), startRebuild }, options => options.onConfirm())
 		expect(wrapper.vm.picked).toEqual(['wiki'])
 		expect(wrapper.text()).toContain('/mnt/gone/films')
 		expect(wrapper.text()).toContain('no manifest')
@@ -95,6 +95,22 @@ describe('the check before a rebuild', () => {
 		expect(button(wrapper, 'Rebuild').attributes('disabled')).toBeUndefined()
 	})
 
+	// on a box in use, a restore deletes what is newer than the backup
+	it('asks before rebuilding, naming the apps whose data is replaced', async () => {
+		let confirmed
+		const startRebuild = vi.fn(answer(null))
+		const installed = { ...check, apps: [{ ...check.apps[0], installed: true }] }
+		const wrapper = await open({ getRebuild: none, checkRebuild: answer(installed), startRebuild }, options => (confirmed = options))
+
+		await button(wrapper, 'Rebuild').trigger('click')
+		expect(startRebuild).not.toHaveBeenCalled()
+		expect(confirmed.message).toContain('wiki')
+		expect(confirmed.message).toContain('newer files are removed')
+		confirmed.onConfirm()
+		await flushPromises()
+		expect(startRebuild).toHaveBeenCalledTimes(1)
+	})
+
 	it('says a repository needs its password', async () => {
 		const wrapper = await open({ getRebuild: none, checkRebuild: answer({ ...check, needs_password: true }) })
 		expect(wrapper.text()).toContain('enter its password')
@@ -122,6 +138,20 @@ describe('a rebuild under way', () => {
 		const wrapper = await open({ getRebuild })
 		await vi.advanceTimersByTimeAsync(5000)
 		expect(wrapper.text()).toContain('old box')
+	})
+})
+
+describe('a rebuild nobody can read', () => {
+	// everything stays held until it is closed, so the way to close it must be there
+	it('can still be closed', async () => {
+		let confirmed
+		const closeRebuild = vi.fn(answer([]))
+		const wrapper = await open({ getRebuild: refused(500), closeRebuild }, options => (confirmed = options))
+		expect(wrapper.text()).toContain('boom')
+		await button(wrapper, 'Close the report').trigger('click')
+		await confirmed.onConfirm()
+		await flushPromises()
+		expect(closeRebuild).toHaveBeenCalled()
 	})
 })
 
