@@ -65,6 +65,9 @@
 							</div>
 						</div>
 					</div>
+					<div class="mt-5 has-text-centered">
+						<b-button :label="$t('Sign out everywhere else')" rounded size="is-small" @click.stop="goto(6)" />
+					</div>
 				</template>
 
 				<template v-else-if="state === 2">
@@ -113,7 +116,17 @@
 				</template>
 
 				<template v-else-if="state === 5">
-					<TwoFactorPanel @change="setTotp" @done="goto(1)" />
+					<TwoFactorPanel @change="setTotp" @done="goto(1)" @token="keepSession" />
+				</template>
+
+				<template v-else-if="state === 6">
+					<b-notification v-model="notificationShow" aria-close-label="Close notification" auto-close role="alert" type="is-danger">
+						{{ message }}
+					</b-notification>
+					<p class="mb-4">
+						{{ $t('Enter your password to sign out every other session. One already open keeps working for up to 3 hours.') }}
+					</p>
+					<b-input v-model="oriPassword" :placeholder="$t('Password')" password-reveal type="password" @keyup.enter="signOutElsewhere" />
 				</template>
 			</section>
 			<!-- Modal-Card Body End -->
@@ -124,6 +137,7 @@
 				<b-button v-if="state === 2" :label="$t('Submit')" expaned rounded type="is-dark" @click="handleSubmit(saveUser)" />
 				<b-button v-else-if="state === 3" :label="$t('Submit')" expaned rounded type="is-dark" @click="handleSubmit(savePassword)" />
 				<b-button v-else-if="state === 4" :label="$t('Submit')" expaned rounded type="is-dark" @click="handleSubmit(saveAvatar)" />
+				<b-button v-else-if="state === 6" :disabled="!oriPassword" :label="$t('Submit')" expaned rounded type="is-dark" @click="signOutElsewhere" />
 			</footer>
 			<!-- Modal-Card Footer End -->
 		</VeeForm>
@@ -220,6 +234,9 @@ export default {
 					break
 				case 5:
 					val = this.$t('Two-factor authentication')
+					break
+				case 6:
+					val = this.$t('Sign out everywhere else')
 					break
 				default:
 					break
@@ -323,14 +340,7 @@ export default {
 				})
 				// The change ends every session of the account, this one too, and answers with the
 				// tokens this one goes on with. An older user service answers with the user alone.
-				const token = res?.data?.data?.token
-				if (token) {
-					localStorage.setItem('access_token', token.access_token)
-					localStorage.setItem('refresh_token', token.refresh_token)
-					localStorage.setItem('expires_at', token.expires_at)
-					this.$store.commit('SET_ACCESS_TOKEN', token.access_token)
-					this.$store.commit('SET_REFRESH_TOKEN', token.refresh_token)
-				}
+				this.keepSession(res?.data?.data?.token)
 				this.oriPassword = ''
 				this.password = ''
 				this.confirmation = ''
@@ -340,6 +350,38 @@ export default {
 				this.isLoading = false
 				this.notificationShow = true
 				this.message = error.response.data.message
+			}
+		},
+
+		// the tokens this session goes on with, once the others have ended
+		keepSession(token) {
+			if (!token) {
+				return
+			}
+			localStorage.setItem('access_token', token.access_token)
+			localStorage.setItem('refresh_token', token.refresh_token)
+			localStorage.setItem('expires_at', token.expires_at)
+			this.$store.commit('SET_ACCESS_TOKEN', token.access_token)
+			this.$store.commit('SET_REFRESH_TOKEN', token.refresh_token)
+		},
+
+		async signOutElsewhere() {
+			// two requests answered out of order would leave an ended pair in the browser
+			if (this.isLoading || !this.oriPassword) {
+				return
+			}
+			this.isLoading = true
+			try {
+				const res = await this.$api.users.endSessions({ password: this.oriPassword })
+				this.keepSession(res?.data?.data?.token)
+				this.oriPassword = ''
+				this.isLoading = false
+				this.$buefy.toast.open({ message: this.$t('The other sessions are signed out.'), type: 'is-success' })
+				this.goto(1)
+			} catch (error) {
+				this.isLoading = false
+				this.notificationShow = true
+				this.message = error.response?.data?.message || error.message
 			}
 		},
 
