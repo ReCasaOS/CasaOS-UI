@@ -1,26 +1,42 @@
 <template>
-	<div class="modal-card">
-		<header class="modal-card-head">
-			<h3 class="title is-header is-flex-grow-1">{{ $t('Add a disk to {name}', { name: array.name }) }}</h3>
+	<div class="modal-card raid-add-disk">
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="harddisk-plus" /></span>
+			<div class="_text">
+				<h3 class="title is-header">{{ $t('Add a disk to {name}', { name: array.name }) }}</h3>
+			</div>
 			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close')" />
 		</header>
 		<section class="modal-card-body">
 			<b-loading v-model="isLoading" :is-full-page="false"></b-loading>
-			<p v-if="!isLoading && !candidates.length">
-				{{ $t('No blank disk is big enough: it must hold at least {size}.', { size: renderSize(array.component_size) }) }}
-			</p>
+			<section v-if="!isLoading && !candidates.length" class="settings-card has-anatomy">
+				<div class="_head">
+					<span class="_tile is-plain" aria-hidden="true"><b-icon icon="harddisk" /></span>
+					<p class="_text _hint">
+						{{ $t('No blank disk is big enough: it must hold at least {size}.', { size: renderSize(array.component_size) }) }}
+					</p>
+				</div>
+			</section>
 			<template v-else-if="!isLoading">
-				<b-field :label="$t('Drive')">
-					<b-select v-model="path" expanded>
-						<option v-for="disk in candidates" :key="disk.path" :value="disk.path">
-							{{ disk.name }} ({{ disk.model }} - {{ renderSize(disk.size) }})
-						</option>
-					</b-select>
-				</b-field>
+				<section class="settings-card has-anatomy">
+					<div class="_body pt-3">
+						<b-field :label="$t('Drive')" class="mb-0">
+							<b-select v-model="path" expanded>
+								<option v-for="disk in candidates" :key="disk.path" :value="disk.path">
+									{{ disk.name }} ({{ disk.model }} - {{ renderSize(disk.size) }})
+								</option>
+							</b-select>
+						</b-field>
+					</div>
+				</section>
 				<p class="has-text-danger mb-3">{{ $t('Everything on {disk} is erased, then {name} rebuilds onto it.', { disk: name, name: array.name }) }}</p>
-				<b-field :label="$t('Type {disk} to confirm', { disk: name })">
-					<b-input v-model="typed" autocomplete="off"></b-input>
-				</b-field>
+				<section class="settings-card has-anatomy">
+					<div class="_body pt-3">
+						<b-field :label="$t('Type {disk} to confirm', { disk: name })" class="mb-0">
+							<b-input v-model="typed" autocomplete="off"></b-input>
+						</b-field>
+					</div>
+				</section>
 			</template>
 		</section>
 		<footer class="modal-card-foot is-justify-content-flex-end">

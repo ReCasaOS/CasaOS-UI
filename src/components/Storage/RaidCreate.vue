@@ -1,36 +1,62 @@
 <template>
-	<div class="modal-card">
-		<header class="modal-card-head">
-			<h3 class="title is-header is-flex-grow-1">{{ $t('Create a RAID storage') }}</h3>
+	<div class="modal-card raid-create">
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="database-outline" /></span>
+			<div class="_text">
+				<h3 class="title is-header">{{ $t('Create a RAID storage') }}</h3>
+			</div>
 			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close')" />
 		</header>
 		<section class="modal-card-body">
 			<b-loading v-model="isLoading" :is-full-page="false"></b-loading>
-			<p v-if="!isLoading && candidates.length < 2">{{ $t('Plug at least two blank drives to make a RAID.') }}</p>
-			<template v-else-if="!isLoading">
-				<b-field :label="$t('Name of the storage')" :message="$t('Letters, digits and underscores, 16 at most')" :type="name && !validName ? 'is-danger' : ''">
-					<b-input v-model="name" autocomplete="off"></b-input>
-				</b-field>
-				<b-field :label="$t('RAID level')">
-					<b-select v-model="level" expanded>
-						<option v-for="option in levels" :key="option" :value="option">{{ levelLabel(option) }}</option>
-					</b-select>
-				</b-field>
-				<div class="field">
-					<label class="label">{{ $t('Drives to use') }}</label>
-					<div v-for="disk in candidates" :key="disk.path" class="mb-1">
-						<b-checkbox v-model="selected" :native-value="disk.path">{{ disk.name }} ({{ disk.model }} - {{ renderSize(disk.size) }})</b-checkbox>
-					</div>
-					<p v-if="selected.length < least" class="help">{{ $t('This level needs at least {count} drives.', { count: least }) }}</p>
+			<section v-if="!isLoading && candidates.length < 2" class="settings-card has-anatomy">
+				<div class="_head">
+					<span class="_tile is-plain" aria-hidden="true"><b-icon icon="harddisk" /></span>
+					<p class="_text _hint">{{ $t('Plug at least two blank drives to make a RAID.') }}</p>
 				</div>
-				<p v-if="estimate" class="mb-3">{{ estimateText }}</p>
+			</section>
+			<template v-else-if="!isLoading">
+				<section class="settings-card has-anatomy">
+					<div class="_body pt-3">
+						<b-field :label="$t('Name of the storage')" :message="$t('Letters, digits and underscores, 16 at most')" :type="name && !validName ? 'is-danger' : ''" class="mb-0">
+							<b-input v-model="name" autocomplete="off"></b-input>
+						</b-field>
+						<b-field :label="$t('RAID level')" class="mb-0">
+							<b-select v-model="level" expanded>
+								<option v-for="option in levels" :key="option" :value="option">{{ levelLabel(option) }}</option>
+							</b-select>
+						</b-field>
+					</div>
+				</section>
+				<section class="settings-card has-anatomy">
+					<div class="_head pb-0">
+						<p class="_text _name">{{ $t('Drives to use') }}</p>
+					</div>
+					<div class="_body _lines pt-2">
+						<div v-for="disk in candidates" :key="disk.path">
+							<b-checkbox v-model="selected" :native-value="disk.path">{{ disk.name }} ({{ disk.model }} - {{ renderSize(disk.size) }})</b-checkbox>
+						</div>
+						<p v-if="selected.length < least" class="help">{{ $t('This level needs at least {count} drives.', { count: least }) }}</p>
+					</div>
+				</section>
+				<!-- what the RAID will hold: green when a failed drive loses nothing, yellow when it loses everything -->
+				<section v-if="estimate" class="settings-card has-anatomy">
+					<div class="_head">
+						<span :class="estimate.survives ? 'is-ok' : 'is-warn'" class="_tile" aria-hidden="true"><b-icon :icon="estimate.survives ? 'shield-check-outline' : 'alert-outline'" /></span>
+						<p class="_text _name">{{ estimateText }}</p>
+					</div>
+				</section>
 				<p class="has-text-danger mb-3">{{ erasedText }}</p>
 				<b-checkbox v-if="noProtection" v-model="acceptLoss" class="mb-3" type="is-danger">
 					{{ $t('I understand that if one drive fails, everything on {name} is lost.', { name: name || '…' }) }}
 				</b-checkbox>
-				<b-field :label="$t('Type {name} to confirm', { name: name || '…' })">
-					<b-input v-model="typed" autocomplete="off"></b-input>
-				</b-field>
+				<section class="settings-card has-anatomy">
+					<div class="_body pt-3">
+						<b-field :label="$t('Type {name} to confirm', { name: name || '…' })" class="mb-0">
+							<b-input v-model="typed" autocomplete="off"></b-input>
+						</b-field>
+					</div>
+				</section>
 			</template>
 		</section>
 		<footer class="modal-card-foot is-justify-content-flex-end">
@@ -149,3 +175,10 @@ export default {
 	},
 }
 </script>
+
+<style lang="scss" scoped>
+// one drive per line, close together
+.raid-create ._lines {
+	gap: 0.25rem;
+}
+</style>
