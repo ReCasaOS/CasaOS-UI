@@ -78,6 +78,28 @@ describe('the restore dialog', () => {
 	})
 })
 
+describe('rebuilding from a destination', () => {
+	const box = { app: 'casaos-system', installed: true, stamps: ['2026-09-24T03-00-12Z'] }
+	const app = { app: 'blog', installed: false, stamps: ['2026-09-24T03-00-12Z'] }
+
+	it('is offered only where the destination holds a backup of the box', async () => {
+		let wrapper = await open(RestoreFromDestinationModal, { getDestinationRuns: answer([app]) }, { destination: 'nas' })
+		expect(wrapper.text()).not.toContain('Rebuild this box')
+		wrapper.unmount()
+		wrapper = await open(RestoreFromDestinationModal, { getDestinationRuns: answer([box, app]) }, { destination: 'nas' })
+		expect(wrapper.text()).toContain('Rebuild this box')
+		wrapper.unmount()
+	})
+
+	it('words a restore of the box alone as what it is', async () => {
+		const wrapper = await open(RestoreFromDestinationModal, { getDestinationRuns: answer([box]) }, { destination: 'nas' })
+		const confirm = vi.spyOn(wrapper.vm.$buefy.dialog, 'confirm')
+		wrapper.vm.confirmRestore(box)
+		expect(confirm.mock.calls[0][0].message).toContain('Accounts, shares, fleet and settings')
+		wrapper.unmount()
+	})
+})
+
 describe('the destination form', () => {
 	it('is never filled with the dashboard password', async () => {
 		const wrapper = await open(BackupDestinations, { getDestinations: answer([]) })

@@ -110,6 +110,11 @@
 							</div>
 							<p v-if="backup.status === 'failed' && canWrite" class="panel-error" :title="backup.error">{{ backup.error }}</p>
 							<p v-if="nextBackup" class="tile-detail">{{ $t('Next: {when}', { when: nextBackup }) }}</p>
+							<!-- scheduled tasks wait until its report is closed: said where they are -->
+							<template v-if="rebuildOpen">
+								<p class="tile-detail">{{ $t('A rebuild of this box is open.') }}</p>
+								<button v-if="canWrite" class="tile-detail is-underlined live-details" type="button" @click="openRebuild">{{ $t('See the rebuild') }}</button>
+							</template>
 						</div>
 						<div v-if="canWrite" class="panel-foot">
 							<button v-if="backupDestination" class="panel-action is-primary" type="button" @click="backupNow">{{ $t('Back up') }}</button>
@@ -287,6 +292,10 @@ export default {
 		health() {
 			return this.mayRead('system') ? this.smartHealth(this.disk) : ''
 		},
+		rebuildOpen() {
+			return this.operations.some(o => o.kind === 'rebuild')
+		},
+
 		backup() {
 			return backupTile(this.runs)
 		},
@@ -599,6 +608,18 @@ export default {
 			this.$buefy.modal.open({
 				component: defineAsyncComponent(() => import('@/components/settings/BackupDestinations.vue')),
 				props: typeof tab === 'string' ? { initialTab: tab } : {},
+				hasModalCard: true,
+				customClass: 'backup-modal',
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+			})
+		},
+
+		openRebuild() {
+			this.$buefy.modal.open({
+				component: defineAsyncComponent(() => import('@/components/settings/RebuildModal.vue')),
 				hasModalCard: true,
 				customClass: 'backup-modal',
 				trapFocus: true,

@@ -1137,3 +1137,22 @@ describe('the API widgets on the new dashboard', () => {
 		wrapper.unmount()
 	})
 })
+
+describe('the backups panel during a rebuild', () => {
+	it('says a rebuild is open and opens it', async () => {
+		const open = vi.fn()
+		const wrapper = strip({ operations: [{ app: 'casaos-system', kind: 'rebuild' }], buefy: { modal: { open } } })
+		await settle()
+
+		const panel = wrapper.find('.backups')
+		expect(panel.text()).toContain('A rebuild of this box is open.')
+		await panel.findAll('button').find(b => b.text().includes('See the rebuild')).trigger('click')
+		expect(open).toHaveBeenCalledTimes(1)
+	})
+
+	it('says nothing without one', async () => {
+		const wrapper = strip({ operations: [{ app: 'seerr', kind: 'backup' }] })
+		await settle()
+		expect(wrapper.find('.backups').text()).not.toContain('rebuild')
+	})
+})

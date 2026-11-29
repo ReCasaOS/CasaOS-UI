@@ -175,6 +175,32 @@ const backup = {
 		return api.post(`${PREFIX}/backup/system`, { destination, hold_still: holdStill })
 	},
 
+	// Rebuilding the box: the check reads the destination and writes nothing; one
+	// rebuild at a time, followed until its report is closed.
+	checkRebuild(destination) {
+		return api.get(`${PREFIX}/backup/rebuild/check`, { destination })
+	},
+
+	getRebuild() {
+		return api.get(`${PREFIX}/backup/rebuild`)
+	},
+
+	startRebuild(request) {
+		return api.post(`${PREFIX}/backup/rebuild`, request)
+	},
+
+	resumeRebuild() {
+		return api.post(`${PREFIX}/backup/rebuild/resume`)
+	},
+
+	abortRebuild() {
+		return api.post(`${PREFIX}/backup/rebuild/abort`)
+	},
+
+	closeRebuild() {
+		return api.delete(`${PREFIX}/backup/rebuild`)
+	},
+
 	// Removes one backup from the destination. The run log keeps its record.
 	deleteRun(name, app, stamp) {
 		return api.delete(`${PREFIX}/backup/destinations/${encodeURIComponent(name)}/runs/${encodeURIComponent(app)}/${encodeURIComponent(stamp)}`)

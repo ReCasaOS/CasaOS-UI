@@ -83,3 +83,27 @@ describe('the backups that run', () => {
 		expect(config.url).toBe('/v2/app_management/backup/running/b%207/stop')
 	})
 })
+
+describe('rebuilding the box', () => {
+	beforeEach(() => adapter.mockClear())
+
+	it('asks, starts, follows and closes on its own routes', async () => {
+		await backup.checkRebuild('my nas')
+		await backup.getRebuild()
+		await backup.startRebuild({ destination: 'nas', box_stamp: 's', apps: [], allow_missing: [] })
+		await backup.resumeRebuild()
+		await backup.abortRebuild()
+		await backup.closeRebuild()
+		const sent = adapter.mock.calls.map(([request]) => `${request.method} ${request.url}`)
+		expect(sent).toEqual([
+			'get /v2/app_management/backup/rebuild/check',
+			'get /v2/app_management/backup/rebuild',
+			'post /v2/app_management/backup/rebuild',
+			'post /v2/app_management/backup/rebuild/resume',
+			'post /v2/app_management/backup/rebuild/abort',
+			'delete /v2/app_management/backup/rebuild',
+		])
+		expect(adapter.mock.calls[0][0].params).toEqual({ destination: 'my nas' })
+		expect(JSON.parse(adapter.mock.calls[2][0].data).box_stamp).toBe('s')
+	})
+})

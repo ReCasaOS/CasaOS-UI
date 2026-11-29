@@ -1,0 +1,291 @@
+<template>
+	<div class="modal-card rebuild-modal touch-targets">
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="backup-restore" /></span>
+			<div class="_text">
+				<h3 class="title is-header">{{ $t('Rebuild this box') }}</h3>
+				<p class="is-size-7 _has-text-gray">
+					{{ $t('Settings first, then each app, from {name}.', { name: job ? job.destination : destination }) }}
+				</p>
+			</div>
+		</header>
+
+		<section class="modal-card-body">
+			<b-loading v-model="isLoading" :is-full-page="false" />
+			<b-message v-if="error" class="mb-3" size="is-small" type="is-danger">{{ error }}</b-message>
+			<b-message v-if="hint" class="mb-3" size="is-small" type="is-warning">{{ hint }}</b-message>
+
+			<!-- before: what would be restored, and what is missing -->
+			<template v-if="!job && check">
+				<b-message class="mb-3" size="is-small" type="is-warning">
+					{{ $t('Accounts, shares and fleet of the old box replace the ones here: you will have to sign in again with an account of the old box. Make sure the old box is off.') }}
+				</b-message>
+				<b-message v-if="check.needs_password" class="mb-3" size="is-small" type="is-warning">
+					{{ $t('This destination keeps backups in a repository: enter its password in Backups first, or they are not read.') }}
+				</b-message>
+				<p class="is-size-7 _has-text-gray mb-3">
+					{{ $t('If /DATA was merged from several disks on the old box, merge them again before rebuilding.') }}
+				</p>
+				<b-field :label="$t('Backup of the box')">
+					<b-select v-model="boxStamp" expanded size="is-small">
+						<option v-for="stamp in check.box_stamps" :key="stamp" :value="stamp">{{ when(stamp) }}</option>
+					</b-select>
+				</b-field>
+				<div v-for="app in check.apps" :key="app.name" class="mb-2">
+					<b-checkbox :disabled="!!app.unreadable" :model-value="picked.includes(app.name)" @update:model-value="toggle(app)">
+						<span class="has-text-weight-medium">{{ app.name }}</span>
+						<span class="is-size-7 _has-text-gray"> · {{ when(app.stamp) }} · {{ app.bytes ? size(app.bytes) : $t('size unknown') }}</span>
+					</b-checkbox>
+					<p v-if="app.unreadable" class="is-size-7 has-text-danger">{{ app.unreadable }}</p>
+					<p v-if="app.missing" class="is-size-7 has-text-warning">
+						{{ $t('Not mounted: {paths}', { paths: app.missing.join(', ') }) }}
+					</p>
+				</div>
+				<p class="is-size-7 mt-3" :class="{ 'has-text-danger': tooBig }">
+					{{ $t('About {need} needed, {free} free.', { need: size(need), free: size(check.free_bytes) }) }}
+					<template v-if="check.unknown_sizes">{{ $t('Some backups do not say their size.') }}</template>
+				</p>
+			</template>
+
+			<!-- under way, then the report -->
+			<template v-if="job">
+				<p class="mb-3">{{ phaseText }}</p>
+				<b-message v-if="job.error" class="mb-3" size="is-small" type="is-danger">{{ job.error }}</b-message>
+				<div v-for="app in job.apps" :key="app.name" class="mb-2">
+					<span class="has-text-weight-medium">{{ app.name }}</span>
+					<span class="is-size-7"> · {{ stateText(app.state) }}</span>
+					<p v-if="app.reason" class="is-size-7 _has-text-gray">{{ app.reason }}</p>
+					<p v-for="(item, i) in app.missing || []" :key="i" class="is-size-7 _has-text-gray">
+						{{ $t('Missing: {what}', { what: item.volume || item.source || item.destination }) }}
+					</p>
+				</div>
+				<template v-if="job.shared && job.shared.length">
+					<p class="is-size-7 mt-3">{{ $t('Folders two apps share, left as the newer backup has them:') }}</p>
+					<p v-for="folder in job.shared" :key="folder" class="is-size-7 _has-text-gray">{{ folder }}</p>
+				</template>
+				<template v-if="job.planned_pauses && job.planned_pauses.length">
+					<p class="is-size-7 mt-3">{{ $t('These stay off when you close the report:') }}</p>
+					<p v-for="(paused, i) in job.planned_pauses" :key="i" class="is-size-7 _has-text-gray">
+						{{ paused.kind === 'sync' ? $t('Cloud sync') : $t('Scheduled backup') }} · {{ paused.name }} → {{ paused.destination }} — {{ paused.reason }}
+					</p>
+				</template>
+			</template>
+		</section>
+
+		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
+			<b-button rounded @click="$emit('close')">{{ $t('Hide') }}</b-button>
+			<b-button v-if="!job && check" :disabled="tooBig || !boxStamp" :loading="busy" rounded type="is-primary" @click="start">
+				{{ $t('Rebuild') }}
+			</b-button>
+			<b-button v-if="underWay" :loading="busy" rounded type="is-danger" @click="abort">{{ $t('Stop after this step') }}</b-button>
+			<template v-if="job && !underWay">
+				<b-button v-if="canResume" :loading="busy" rounded @click="resume">
+					{{ job.phase === 'report' ? $t('Try the missing ones again') : $t('Resume') }}
+				</b-button>
+				<b-button :loading="busy" rounded type="is-primary" @click="confirmClose">{{ $t('Close the report') }}</b-button>
+			</template>
+		</footer>
+	</div>
+</template>
+
+<script>
+import escape from 'lodash/escape'
+import { renderSize } from '@/mixins/file_utils'
+
+const POLL_MS = 5000
+
+export default {
+	name: 'rebuild-modal',
+	props: {
+		// empty when the window is opened on a rebuild already there
+		destination: { type: String, default: '' },
+	},
+	emits: ['close'],
+	data() {
+		return { job: null, check: null, boxStamp: '', picked: [], allowed: [], isLoading: false, busy: false, error: '', hint: '' }
+	},
+	computed: {
+		underWay() {
+			return !!this.job && (this.job.phase === 'box' || this.job.phase === 'apps')
+		},
+		canResume() {
+			return this.job.phase !== 'report' || this.job.apps.some(app => app.state === 'failed' || app.state === 'partial')
+		},
+		need() {
+			return this.check.apps.filter(app => this.picked.includes(app.name)).reduce((sum, app) => sum + (app.bytes || 0), 0)
+		},
+		tooBig() {
+			return !!this.check && this.need > this.check.free_bytes
+		},
+		phaseText() {
+			const texts = {
+				box: this.$t('Restoring the settings of the box…'),
+				apps: this.$t('Restoring the apps, one after the other…'),
+				interrupted: this.$t('The rebuild was cut short. Nothing resumes by itself.'),
+				failed: this.$t('The rebuild stopped.'),
+				report: this.$t('The rebuild is over. Scheduled tasks wait until you close this report.'),
+			}
+
+			return texts[this.job.phase] || this.job.phase
+		},
+	},
+	mounted() {
+		this.load()
+	},
+	beforeUnmount() {
+		clearTimeout(this.timer)
+	},
+	methods: {
+		size(bytes) {
+			return renderSize(bytes)
+		},
+		when(stamp) {
+			const date = new Date(stamp.replace(/^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})Z$/, '$1T$2:$3:$4Z'))
+
+			return Number.isNaN(date.getTime()) ? stamp : date.toLocaleString()
+		},
+		message(error) {
+			const data = error.response && error.response.data
+
+			return (data && data.message) || error.message
+		},
+		stateText(state) {
+			const texts = {
+				todo: this.$t('waiting'),
+				running: this.$t('being restored'),
+				done: this.$t('restored'),
+				partial: this.$t('restored in part'),
+				failed: this.$t('failed'),
+				skipped: this.$t('left out'),
+			}
+
+			return texts[state] || state
+		},
+		async load() {
+			this.isLoading = true
+			this.error = ''
+			try {
+				if (await this.read())
+					return
+				if (!this.destination) {
+					this.$emit('close')
+					return
+				}
+				this.check = (await this.$api.backup.checkRebuild(this.destination)).data.data
+				this.boxStamp = this.check.box_stamps[0]
+				this.picked = this.check.apps.filter(app => !app.unreadable && !app.missing).map(app => app.name)
+				this.allowed = []
+			} catch (error) {
+				this.error = this.message(error)
+			} finally {
+				this.isLoading = false
+			}
+		},
+		// read takes the rebuild there is, and looks again while it is under way.
+		async read() {
+			const res = await this.$api.backup.getRebuild()
+			this.job = res.status === 204 ? null : res.data.data
+			this.hint = ''
+			this.again()
+
+			return !!this.job
+		},
+		again() {
+			clearTimeout(this.timer)
+			if (!this.underWay)
+				return
+			this.timer = setTimeout(async () => {
+				try {
+					await this.read()
+				} catch (error) {
+					// the box restore restarts the gateway and replaces the accounts:
+					// what is shown stays, and it is looked for again
+					if (error.response && error.response.status === 401)
+						this.hint = this.$t('Sign in again with an account of the old box to follow the rebuild.')
+					this.again()
+				}
+			}, POLL_MS)
+		},
+		toggle(app) {
+			if (this.picked.includes(app.name)) {
+				this.picked = this.picked.filter(name => name !== app.name)
+				return
+			}
+			const pick = () => {
+				const all = this.check.apps.map(a => a.name)
+				this.picked = all.filter(name => name === app.name || this.picked.includes(name))
+			}
+			if (!app.missing) {
+				pick()
+				return
+			}
+			this.$buefy.dialog.confirm({
+				message: escape(this.$t('{app} would be written on the system disk, since its disk is not mounted. Continue?', { app: app.name })),
+				confirmText: this.$t('Continue'),
+				cancelText: this.$t('Cancel'),
+				type: 'is-warning',
+				hasIcon: true,
+				onConfirm: () => {
+					this.allowed = [...this.allowed, app.name]
+					pick()
+				},
+			})
+		},
+		// act runs one call, then reads what the box says now.
+		async act(call) {
+			this.busy = true
+			this.error = ''
+			try {
+				await call()
+				await this.read()
+			} catch (error) {
+				this.error = this.message(error)
+			} finally {
+				this.busy = false
+			}
+		},
+		start() {
+			const apps = this.check.apps.filter(app => this.picked.includes(app.name))
+
+			return this.act(() => this.$api.backup.startRebuild({
+				destination: this.destination,
+				box_stamp: this.boxStamp,
+				apps: apps.map(app => ({ name: app.name, stamp: app.stamp })),
+				allow_missing: this.allowed.filter(name => this.picked.includes(name)),
+			}))
+		},
+		resume() {
+			return this.act(() => this.$api.backup.resumeRebuild())
+		},
+		abort() {
+			return this.act(() => this.$api.backup.abortRebuild())
+		},
+		confirmClose() {
+			this.$buefy.dialog.confirm({
+				message: escape(this.$t('Close the report? Scheduled tasks run again, except those listed as staying off.')),
+				confirmText: this.$t('Close the report'),
+				cancelText: this.$t('Cancel'),
+				type: 'is-warning',
+				hasIcon: true,
+				onConfirm: async () => {
+					this.busy = true
+					try {
+						await this.$api.backup.closeRebuild()
+						this.$emit('close')
+					} catch (error) {
+						this.error = this.message(error)
+					} finally {
+						this.busy = false
+					}
+				},
+			})
+		},
+	},
+}
+</script>
+
+<style lang="scss" scoped>
+.rebuild-modal .modal-card-body {
+	min-height: 12rem;
+}
+</style>
