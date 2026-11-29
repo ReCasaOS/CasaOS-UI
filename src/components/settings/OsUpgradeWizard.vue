@@ -6,67 +6,75 @@
 		</p>
 
 		<!-- every sentence below is a language-file key: nothing of the core is put in them -->
-		<section v-if="canCheck || usable" aria-labelledby="os-wizard-title" class="os-wizard-guide mt-5">
-			<h4 id="os-wizard-title" class="os-wizard-title has-text-weight-semibold">
-				{{ $t(TEXT.heading) }}
-			</h4>
+		<section v-if="canCheck || usable" aria-labelledby="os-wizard-title" class="os-wizard-guide">
+			<!-- the guide's own card: its title, the steps, then what to do now -->
+			<div class="settings-card has-anatomy os-wizard-card" :class="{ 'is-usable': usable }">
+				<div class="_head">
+					<span class="_tile" aria-hidden="true"><b-icon icon="arrow-up-bold-circle-outline" /></span>
+					<h4 id="os-wizard-title" class="os-wizard-title _name _text">
+						{{ $t(TEXT.heading) }}
+					</h4>
+				</div>
 
-			<!-- the steps and what to do next need the state of the machine: a core that does not say it leaves the report and the plan, as they were -->
-			<nav v-if="usable" :aria-label="$t(TEXT.stepsLabel)" class="mt-2">
-				<ol class="os-wizard-steps">
-					<li v-for="(step, index) in view.steps"
-						:key="step.id"
-						:aria-current="step.id === view.current ? 'step' : null"
-						class="os-wizard-step"
-						:class="[`is-${step.state}`, { 'is-current': step.id === view.current }]">
-						<b-icon aria-hidden="true" class="os-wizard-mark" :icon="ICONS[step.state]" size="is-small" />
-						<span class="os-wizard-step-text">
-							<span class="os-wizard-step-title has-text-weight-semibold">{{ index + 1 }}. {{ $t(TEXT.steps[step.id].title) }}</span>
-							<span class="os-wizard-step-state is-size-7">{{ $t(TEXT.states[step.state]) }}</span>
-							<span v-if="step.reason" class="os-wizard-step-reason is-size-7 _has-text-gray">{{ $t(step.reason) }}</span>
-						</span>
-					</li>
-				</ol>
-			</nav>
+				<!-- the steps and what to do next need the state of the machine: a core that does not say it leaves the report and the plan, as they were -->
+				<nav v-if="usable" :aria-label="$t(TEXT.stepsLabel)" class="os-wizard-nav">
+					<ol class="os-wizard-steps">
+						<li v-for="(step, index) in view.steps"
+							:key="step.id"
+							:aria-current="step.id === view.current ? 'step' : null"
+							class="os-wizard-step"
+							:class="[`is-${step.state}`, { 'is-current': step.id === view.current }]">
+							<b-icon aria-hidden="true" class="os-wizard-mark" :icon="ICONS[step.state]" size="is-small" />
+							<span class="os-wizard-step-text">
+								<span class="os-wizard-step-title has-text-weight-semibold">{{ index + 1 }}. {{ $t(TEXT.steps[step.id].title) }}</span>
+								<span class="os-wizard-step-state is-size-7">{{ $t(TEXT.states[step.state]) }}</span>
+								<span v-if="step.reason" class="os-wizard-step-reason is-size-7 _has-text-gray">{{ $t(step.reason) }}</span>
+							</span>
+						</li>
+					</ol>
+				</nav>
 
-			<p v-if="usable && position" class="os-wizard-position has-text-weight-semibold mt-3">
-				{{ position }}
-			</p>
-			<p v-if="usable" id="os-wizard-next" ref="next" class="os-wizard-next mt-1" tabindex="-1">
-				{{ $t(view.next.key, view.next.params) }}
-			</p>
-			<!-- why nothing is offered, and what the person can do -->
-			<p v-if="usable && view.why" class="os-wizard-why is-size-7 mt-1">
-				{{ $t(view.why) }}
-			</p>
+				<div v-if="usable" class="_foot os-wizard-now">
+					<p v-if="usable && position" class="os-wizard-position has-text-weight-semibold">
+						{{ position }}
+					</p>
+					<p v-if="usable" id="os-wizard-next" ref="next" class="os-wizard-next mt-1" tabindex="-1">
+						{{ $t(view.next.key, view.next.params) }}
+					</p>
+					<!-- why nothing is offered, and what the person can do -->
+					<p v-if="usable && view.why" class="os-wizard-why is-size-7 mt-1">
+						{{ $t(view.why) }}
+					</p>
 
-			<div v-if="usable && (view.primary || view.secondary)" class="os-wizard-actions is-flex is-flex-wrap-wrap mt-3">
-				<b-button v-if="view.primary"
-					aria-describedby="os-wizard-next"
-					class="os-wizard-primary"
-					:class="`is-${view.primary.action}`"
-					:disabled="disabled"
-					:label="$t(view.primary.label)"
-					rounded
-					type="is-primary"
-					@click="go(view.primary.action, $event)" />
-				<b-button v-if="view.secondary"
-					aria-describedby="os-wizard-secondary-note"
-					class="os-wizard-secondary"
-					:class="`is-${view.secondary.action}`"
-					:disabled="disabled"
-					:label="$t(view.secondary.label)"
-					rounded
-					@click="go(view.secondary.action, $event)" />
+					<div v-if="usable && (view.primary || view.secondary)" class="os-wizard-actions is-flex is-flex-wrap-wrap mt-3">
+						<b-button v-if="view.primary"
+							aria-describedby="os-wizard-next"
+							class="os-wizard-primary"
+							:class="`is-${view.primary.action}`"
+							:disabled="disabled"
+							:label="$t(view.primary.label)"
+							rounded
+							type="is-primary"
+							@click="go(view.primary.action, $event)" />
+						<b-button v-if="view.secondary"
+							aria-describedby="os-wizard-secondary-note"
+							class="os-wizard-secondary"
+							:class="`is-${view.secondary.action}`"
+							:disabled="disabled"
+							:label="$t(view.secondary.label)"
+							rounded
+							@click="go(view.secondary.action, $event)" />
+					</div>
+					<p v-if="usable && view.secondary && view.secondary.action === 'already'" id="os-wizard-secondary-note" class="os-wizard-note is-size-7 _has-text-gray mt-1">
+						{{ $t(TEXT.alreadyNote) }}
+					</p>
+				</div>
 			</div>
-			<p v-if="usable && view.secondary && view.secondary.action === 'already'" id="os-wizard-secondary-note" class="os-wizard-note is-size-7 _has-text-gray mt-1">
-				{{ $t(TEXT.alreadyNote) }}
-			</p>
 
 			<!-- the sections that exist, under the step they belong to: the step that is current is open -->
 			<details v-for="id in shownSteps"
 				:key="id"
-				class="os-wizard-body mt-3"
+				class="os-wizard-body settings-card"
 				:class="`is-${id}`"
 				:open="opened[id]"
 				@toggle="opened[id] = $event.target.open">
@@ -386,19 +394,40 @@ export default {
 	list-style: none;
 }
 
+// the card of the guide: the steps between its head and what to do now
+.os-wizard-card {
+	&.is-usable {
+		border-color: $primary;
+	}
+
+	.os-wizard-nav {
+		padding: 0 1rem 0.875rem;
+	}
+
+	// what to do now is a column of sentences, then the buttons
+	.os-wizard-now {
+		display: block;
+	}
+}
+
 .os-wizard-step {
 	display: flex;
 	align-items: flex-start;
 	gap: 0.5rem;
-	padding: 0.5rem;
-	border: 1px solid var(--casa-border-hairline);
-	border-radius: 0.5rem;
+	padding: 0.5rem 0.625rem;
+	border: 1px solid var(--casa-divider-soft);
+	border-radius: 0.625rem;
 	overflow-wrap: anywhere;
 
 	// the current step is told in words and by the frame; the colour is only a help
 	&.is-current {
-		border-width: 2px;
-		border-color: var(--casa-text);
+		border-color: $primary;
+		background: rgba($primary, 0.08);
+	}
+
+	&.is-done .os-wizard-mark,
+	&.is-done_findings .os-wizard-mark {
+		color: $success;
 	}
 
 	&.is-blocked .os-wizard-mark,

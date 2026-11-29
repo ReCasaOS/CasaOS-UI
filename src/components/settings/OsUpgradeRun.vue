@@ -6,7 +6,7 @@
 		</p>
 
 		<!-- every value below is a text node: the lines, the names and the codes come from the machine and from the core, never HTML -->
-		<section v-if="visible" aria-labelledby="os-run-title" class="os-run mt-5">
+		<section v-if="visible" aria-labelledby="os-run-title" class="os-run settings-card">
 			<h4 id="os-run-title" ref="title" class="os-run-title has-text-weight-semibold" tabindex="-1">
 				{{ $t(TEXT.heading) }}
 			</h4>
@@ -1097,6 +1097,36 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+// the state of the operation is a card: its frame says how it goes, its ground is the window's
+.os-run-state {
+	border: 1px solid var(--casa-divider-soft);
+	border-radius: 12px;
+	background: var(--casa-surface-card);
+
+	&.is-info {
+		border-color: $primary;
+	}
+
+	&.is-success {
+		border-color: $success;
+	}
+
+	&.is-warning {
+		border-color: $warning;
+	}
+
+	&.is-danger {
+		border-color: $danger;
+	}
+
+	:deep(.message-body) {
+		padding: 0.75rem 1rem;
+		border: 0;
+		background: transparent;
+		color: inherit;
+	}
+}
+
 .os-run {
 	font-size: 0.875rem;
 }

@@ -1,12 +1,22 @@
 <template>
-	<div class="modal-card w-424">
+	<div class="modal-card account-panel w-424">
 		<VeeForm v-slot="{ handleSubmit }" as="span">
 			<!-- Modal-Card Header Start -->
-			<header class="modal-card-head">
-				<div class="is-flex-grow-1">
+			<header class="modal-card-head has-tile">
+				<!-- the account itself: its picture, to change by a click -->
+				<div v-if="state === 1" class="_avatar is-relative">
+					<div class="edit-avatar is-absolute">
+						<b-icon icon="edit-outline" pack="casa" />
+						<input type="file" class="file-input" accept="image/*" @change="loadImage($event)">
+					</div>
+					<b-image :src="avatarUrl" :src-fallback="require('@/assets/img/account/default-avatar.svg')" class="is-64x64" rounded />
+				</div>
+				<span v-else class="_tile is-plain" aria-hidden="true"><b-icon :icon="state === 5 ? 'shield-check-outline' : state === 4 ? 'image-outline' : state === 2 ? 'account-outline' : 'lock-outline'" /></span>
+				<div class="_text">
 					<h3 class="title is-header">
 						{{ title }}
 					</h3>
+					<p v-if="state === 1" class="is-size-7 _has-text-gray">{{ userInfo.username }} · {{ $store.getters.canWrite ? $t('Owner') : $t('Account') }}</p>
 				</div>
 				<div>
 					<b-button :label="$t('Logout')" rounded type="is-danger is-light" @click="logout" />
@@ -16,58 +26,40 @@
 			<!-- Modal-Card Body Start -->
 			<section class="modal-card-body " :class="bodyPadding">
 				<template v-if="state === 1">
-					<div class="is-flex is-justify-content-center mb-5">
-						<div class=" is-relative ">
-							<div class="edit-avatar is-absolute">
-								<b-icon icon="edit-outline" pack="casa" />
-								<input type="file" class="file-input" accept="image/*" @change="loadImage($event)">
-							</div>
-							<b-image :src="avatarUrl" :src-fallback="require('@/assets/img/account/default-avatar.svg')" class="is-80x80" rounded />
-						</div>
-					</div>
-					<div class="mb-55">
-						<div class="has-text-emphasis-04 has-text-gray-font mb-2">
-							{{ $t('Name') }}
-						</div>
-						<div class="is-flex is-align-items-center account-item">
-							<div class="has-text-emphasis-02 is-flex-grow-1">
-								{{ userInfo.username }}
-							</div>
-							<!-- the login name of an account is the owner's to choose -->
-							<div v-if="$store.getters.canWrite" class="edit-button" @click.stop="goto(2);">
-								<b-icon class="close-button ml-2 has-text-gray-font" icon="edit-outline" pack="casa" />
-							</div>
-						</div>
-					</div>
-					<div class="mb-55">
-						<div class="has-text-emphasis-04 has-text-gray-font mb-2">
-							{{ $t('Password') }}
-						</div>
-						<div class="is-flex is-align-items-center account-item">
-							<div class="has-text-emphasis-02 is-flex-grow-1 has-text-gray-font">
-								••••••
-							</div>
-							<div class="edit-button" @click.stop="goto(3);">
-								<b-icon class="close-button ml-2 has-text-gray-font" icon="edit-outline" pack="casa" />
+					<section class="settings-card has-anatomy">
+						<div class="_body pt-2">
+							<div class="_rows">
+								<div class="_row account-item">
+									<span class="_tile is-plain _small" aria-hidden="true"><b-icon icon="account-outline" size="is-small" /></span>
+									<div class="_grow">
+										<p class="_hint">{{ $t('Name') }}</p>
+										<p class="has-text-weight-medium">{{ userInfo.username }}</p>
+									</div>
+									<!-- the login name of an account is the owner's to choose -->
+									<b-button v-if="$store.getters.canWrite" :label="$t('Edit')" class="edit-button" rounded size="is-small" @click.stop="goto(2);" />
+								</div>
+								<div class="_row account-item">
+									<span class="_tile is-plain _small" aria-hidden="true"><b-icon icon="lock-outline" size="is-small" /></span>
+									<div class="_grow">
+										<p class="_hint">{{ $t('Password') }}</p>
+										<p class="_has-text-gray">••••••</p>
+									</div>
+									<b-button :label="$t('Edit')" class="edit-button" rounded size="is-small" @click.stop="goto(3);" />
+								</div>
+								<div class="_row account-item">
+									<span :class="userInfo.totp_enabled ? 'is-ok' : 'is-plain'" class="_tile _small" aria-hidden="true"><b-icon icon="shield-check-outline" size="is-small" /></span>
+									<div class="_grow">
+										<p class="_hint">{{ $t('Two-factor authentication') }}</p>
+										<p><span :class="{ 'is-ok': userInfo.totp_enabled }" class="_chip">{{ userInfo.totp_enabled ? $t('On') : $t('Off') }}</span></p>
+									</div>
+									<b-button :label="$t('Edit')" class="edit-button" rounded size="is-small" @click.stop="goto(5);" />
+								</div>
 							</div>
 						</div>
-					</div>
-					<div>
-						<div class="has-text-emphasis-04 has-text-gray-font mb-2">
-							{{ $t('Two-factor authentication') }}
+						<div class="_foot is-justify-content-flex-end">
+							<b-button :label="$t('Sign out everywhere else')" rounded size="is-small" @click.stop="goto(6)" />
 						</div>
-						<div class="is-flex is-align-items-center account-item">
-							<div class="has-text-emphasis-02 is-flex-grow-1">
-								{{ userInfo.totp_enabled ? $t('On') : $t('Off') }}
-							</div>
-							<div class="edit-button" @click.stop="goto(5);">
-								<b-icon class="close-button ml-2 has-text-gray-font" icon="edit-outline" pack="casa" />
-							</div>
-						</div>
-					</div>
-					<div class="mt-5 has-text-centered">
-						<b-button :label="$t('Sign out everywhere else')" rounded size="is-small" @click.stop="goto(6)" />
-					</div>
+					</section>
 				</template>
 
 				<template v-else-if="state === 2">
@@ -83,12 +75,12 @@
 						{{ message }}
 					</b-notification>
 					<VeeField v-slot="{ errors, meta }" :model-value="oriPassword" name="oriPassword" rules="required|min:5">
-						<b-field :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }" class="mb-5 has-text-light">
+						<b-field :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }" class="mb-3 has-text-light">
 							<b-input v-model="oriPassword" :placeholder="$t('Original password')" password-reveal type="password" />
 						</b-field>
 					</VeeField>
 					<VeeField v-slot="{ errors, meta }" :model-value="password" name="password" rules="required|min:5">
-						<b-field :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }" class="mb-5 has-text-light">
+						<b-field :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }" class="mb-3 has-text-light">
 							<b-input v-model="password" :placeholder="$t('New password')" password-reveal type="password" />
 						</b-field>
 					</VeeField>
@@ -247,7 +239,8 @@ export default {
 			return this.$store.state.user
 		},
 		bodyPadding() {
-			return this.state === 1 || this.state === 4 || this.state === 5 ? 'px-40 py-24' : ''
+			// the account's own view is a card: it takes the window's usual padding
+			return this.state === 4 ? 'px-40 py-24' : ''
 		},
 		buttonAlign() {
 			return this.state === 1 ? 'is-justify-content-center' : 'is-justify-content-end'
@@ -423,10 +416,37 @@ export default {
   }
 }
 
+// the tile of a line is smaller than a card's
+._tile._small {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.625rem;
+}
+
+// a long title (two-factor authentication, in French) wraps beside the Logout button instead of running under it
+.modal-card-head .title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+// the picture in the head: Bulma caps the images of a navbar item at 1.75rem, and this panel opens in the top bar
+._avatar {
+  flex-shrink: 0;
+  width: 4rem;
+  height: 4rem;
+
+  :deep(img) {
+    width: 4rem;
+    height: 4rem;
+    max-height: none;
+    object-fit: cover;
+  }
+}
+
+// over the picture, whatever its size
 .edit-avatar {
   cursor: pointer;
-  width: 80px;
-  height: 80px;
+  inset: 0;
   border-radius: 50%;
   background-color: rgba(0, 0, 0, 0.5);
   transition: all 0.3s;

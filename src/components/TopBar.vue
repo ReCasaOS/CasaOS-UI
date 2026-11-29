@@ -1727,6 +1727,8 @@ export default {
 				animation: 'zoom-in',
 				props: {
 					changeLog: this.updateInfo.version.change_log,
+					currentVersion: String(this.updateInfo.current_version || ''),
+					newVersion: String(this.updateInfo.version.version || ''),
 				},
 			})
 		},

@@ -1,50 +1,69 @@
 <template>
 	<div class="modal-card app-launch-modal touch-targets">
-		<header class="modal-card-head">
-			<h3 class="title is-header">
-				{{ $t('App launching') }}
-			</h3>
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="application-outline" /></span>
+			<div class="_text">
+				<h3 class="title is-header">
+					{{ $t('App launching') }}
+				</h3>
+			</div>
 		</header>
 
 		<section class="modal-card-body">
-			<b-field>
-				<b-switch v-model="inIframe">
-					{{ $t('Open apps inside CasaOS') }}
-				</b-switch>
-			</b-field>
+			<section class="settings-card has-anatomy">
+				<div class="_body pt-3">
+					<b-field class="mb-0">
+						<b-switch v-model="inIframe">
+							{{ $t('Open apps inside CasaOS') }}
+						</b-switch>
+					</b-field>
 
-			<p class="is-size-7 _has-text-gray mb-4">
-				{{ $t('When this is off, every app opens in a new browser tab.') }}
-			</p>
+					<p class="is-size-7 _has-text-gray">
+						{{ $t('When this is off, every app opens in a new browser tab.') }}
+					</p>
+				</div>
+			</section>
 
-			<template v-if="inIframe">
-				<p class="settings-intro mb-2">
-					{{ $t('Always open these apps in a new tab:') }}
-				</p>
-
-				<!-- the dashboard's own apps first: they are always there -->
-				<div v-for="app in builtins" :key="app.id" class="app-launch-modal__row">
-					<b-checkbox :model-value="isExcepted(app.id)" @update:model-value="toggleException(app.id)">
-						{{ app.title }}
-					</b-checkbox>
+			<section v-if="inIframe" class="settings-card has-anatomy">
+				<div class="_head">
+					<p class="_name _text">
+						{{ $t('Always open these apps in a new tab:') }}
+					</p>
+					<span v-if="tickedCount" class="_chip is-info">{{ tickedCount === 1 ? $t('{count} ticked (one)', { count: 1 }) : $t('{count} ticked', { count: tickedCount }) }}</span>
 				</div>
 
-				<b-message v-if="loadError" size="is-small" type="is-warning">
-					{{ loadError }}
-				</b-message>
+				<div class="_body">
+					<!-- the dashboard's own apps first: they are always there -->
+					<p class="_group">{{ $t('Built-in apps') }}</p>
+					<div class="_apps">
+						<div v-for="app in builtins" :key="app.id" class="app-launch-modal__row">
+							<b-checkbox :model-value="isExcepted(app.id)" @update:model-value="toggleException(app.id)">
+								{{ app.title }}
+							</b-checkbox>
+						</div>
+					</div>
 
-				<b-loading v-model="isLoading" :is-full-page="false" />
+					<p class="_group">{{ $t('Installed apps') }}</p>
 
-				<div v-if="!isLoading && !loadError && apps.length === 0" class="is-size-7 _has-text-gray">
-					{{ $t('No other app is installed yet.') }}
+					<b-message v-if="loadError" size="is-small" type="is-warning">
+						{{ loadError }}
+					</b-message>
+
+					<b-loading v-model="isLoading" :is-full-page="false" />
+
+					<div v-if="!isLoading && !loadError && apps.length === 0" class="is-size-7 _has-text-gray">
+						{{ $t('No other app is installed yet.') }}
+					</div>
+
+					<div class="_apps">
+						<div v-for="app in apps" :key="app.id" class="app-launch-modal__row">
+							<b-checkbox :model-value="isExcepted(app.id)" @update:model-value="toggleException(app.id)">
+								{{ app.title }}
+							</b-checkbox>
+						</div>
+					</div>
 				</div>
-
-				<div v-for="app in apps" :key="app.id" class="app-launch-modal__row">
-					<b-checkbox :model-value="isExcepted(app.id)" @update:model-value="toggleException(app.id)">
-						{{ app.title }}
-					</b-checkbox>
-				</div>
-			</template>
+			</section>
 		</section>
 
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
@@ -75,6 +94,10 @@ export default {
 		}
 	},
 	computed: {
+		// how many of the apps listed are ticked; an exception kept for an app that is gone is not counted
+		tickedCount() {
+			return [...this.builtins, ...this.apps].filter(app => this.isExcepted(app.id)).length
+		},
 		// the account's own: the dialog is also mounted without the store's getters (its specs), the owner's then
 		canWrite() {
 			return this.$store.getters.canWrite
@@ -168,6 +191,21 @@ export default {
   .modal-card-body {
     position: relative;
     min-height: 8rem;
+  }
+
+  ._group {
+    color: var(--casa-text-secondary);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  // as many columns as the window has room for
+  ._apps {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: 0 1rem;
   }
 }
 </style>

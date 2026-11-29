@@ -110,6 +110,8 @@ const text = selector => wrapper.find(selector).text()
 const texts = selector => wrapper.findAll(selector).map(item => item.text())
 const buttons = () => wrapper.findAll('button').map(button => button.text())
 const cells = row => row.findAll('th, td').map(cell => cell.text())
+// a tile of the packages counts: its label, the figure of the full upgrade, the figure of the first one
+const counts = tile => [tile.find('.os-plan-count-label').text(), ...tile.findAll('.os-plan-count-value').map(value => value.text())]
 
 async function openRunbook() {
 	const details = wrapper.find('.os-plan-runbook')
@@ -898,8 +900,9 @@ describe('the plan that is shown', () => {
 	it('counts the packages of the full upgrade and of the first one, and lists the removals with their badges', async () => {
 		await opened(planWith({ removals: [{ name: 'fuse', version: '2.9.9-5', manual: true, protected: false, essential: false }, { name: 'sudo', version: '1.9', manual: true, protected: true, essential: true }, { name: 'dpkg', version: '1', manual: false, protected: false, essential: false }] }))
 
-		expect(texts('.os-plan-counts thead th')).toEqual(['', 'Full upgrade', 'First, minimal upgrade'])
-		expect(wrapper.findAll('.os-plan-counts tbody tr').map(cells)).toEqual([
+		// one tile per count, each saying which upgrade a figure is of
+		expect(texts('.os-plan-counts .os-plan-count:first-child .os-plan-count-which')).toEqual(['Full upgrade', 'First, minimal upgrade'])
+		expect(wrapper.findAll('.os-plan-counts .os-plan-count').map(counts)).toEqual([
 			['Upgraded', '384', '274'],
 			['Newly installed', '75', '0'],
 			['Removed', '2', '0'],
@@ -1180,7 +1183,7 @@ describe('a machine that could not be asked, a plan that is blocked, and a folde
 
 		expect(text('.os-plan-result')).toBe('The plan found something that blocks the upgrade.')
 		expect(texts('.os-plan-item-sentence')).toEqual(['After the full upgrade, some packages would still stay at the version they have now, and apt counts them without naming them (how many: 1). A package on hold for which the next release has only an older version than the installed one is counted this way. The upgrade would not be complete with them, so it is blocked.'])
-		expect(wrapper.findAll('.os-plan-counts tbody tr').map(cells).find(row => row[0] === 'Kept back')).toEqual(['Kept back', '1', '1'])
+		expect(wrapper.findAll('.os-plan-counts .os-plan-count').map(counts).find(row => row[0] === 'Kept back')).toEqual(['Kept back', '1', '1'])
 		expect(wrapper.find('.os-plan-names.is-kept-back').exists()).toBe(false)
 		expect(text('.os-plan-estimates-unknown')).toBe('apt did not say how much it would download, so the disk space is not checked.')
 		expect(wrapper.find('.os-plan-download').exists()).toBe(false)
@@ -1289,7 +1292,7 @@ describe('a box with nothing to do', () => {
 		expect(rows.map(cells)).toEqual([['/var/cache/apt/archives', '512 MiB', '8 GiB'], ['/usr', '1 GiB', '8 GiB'], ['/', '512 MiB', '20 GiB']])
 		expect(rows.map(row => row.classes().includes('is-short'))).toEqual([false, false, false])
 		expect(wrapper.find('.os-plan-no-removals').exists()).toBe(true)
-		expect(wrapper.findAll('.os-plan-counts tbody tr').map(cells)).toEqual([['Upgraded', '0', '0'], ['Newly installed', '0', '0'], ['Removed', '0', '0'], ['Kept back', '0', '0']])
+		expect(wrapper.findAll('.os-plan-counts .os-plan-count').map(counts)).toEqual([['Upgraded', '0', '0'], ['Newly installed', '0', '0'], ['Removed', '0', '0'], ['Kept back', '0', '0']])
 		expect(wrapper.find('.os-plan-runbook').exists()).toBe(true)
 		expect(wrapper.find('.os-plan-no-runbook').exists()).toBe(false)
 	})
@@ -2493,7 +2496,7 @@ describe('in French', () => {
 		expect(text('.os-plan-item-sentence')).toBe('La mise à niveau supprimerait fuse (2.9.9-5), un paquet installé à la main, pour autant que ReCasaOS puisse le dire. Vous devriez l\'accepter.')
 		expect(texts('.os-plan-file > summary')[0]).toBe('sources.list : Réécrit pour la version suivante')
 		expect(text('.os-plan-docker')).toBe('La source de paquets de Docker (docker.list) est mise de côté pendant la mise à niveau. Elle est remise en place ensuite si Docker a publié la nouvelle version ; sinon elle reste de côté jusqu\'à ce que vous la remettiez.')
-		expect(wrapper.findAll('.os-plan-counts tbody tr').map(cells)[0]).toEqual(['Mis à niveau', '384', '274'])
+		expect(wrapper.findAll('.os-plan-counts .os-plan-count').map(counts)[0]).toEqual(['Mis à niveau', '384', '274'])
 		expect(text('.os-plan-download')).toBe('Téléchargement : 133 Mio')
 		expect(wrapper.findAll('.os-plan-disk tbody tr').map(cells)[1]).toEqual(['/usr', '1,5 Gio', '8 Gio'])
 		expect(buttons()).toEqual(expect.arrayContaining(['Refaire le plan', 'Copier le plan']))
@@ -2554,11 +2557,12 @@ describe('for a screen reader and for the keyboard', () => {
 	it('gives every column of the tables a name, the empty ones by a label', async () => {
 		await opened()
 
+		// the removals and the disk space are tables; the counts are a list of tiles, named as a whole
 		const headers = wrapper.findAll('table th')
-		expect(headers.length).toBeGreaterThan(8)
+		expect(headers.length).toBeGreaterThan(5)
 		for (const header of headers)
 			expect(header.text() || header.attributes('aria-label'), header.html()).toBeTruthy()
-		expect(wrapper.find('.os-plan-counts thead th').attributes('aria-label')).toBe('Packages')
+		expect(wrapper.find('.os-plan-counts').attributes('aria-label')).toBe('Packages')
 		expect(wrapper.findAll('.os-plan-removals thead th')[2].attributes('aria-label')).toBe('Notes')
 	})
 
@@ -2566,7 +2570,7 @@ describe('for a screen reader and for the keyboard', () => {
 		i18n.global.locale = 'fr_fr'
 		await open(done(), { props: { locale: 'fr_fr' } })
 
-		expect(wrapper.find('.os-plan-counts thead th').attributes('aria-label')).toBe('Paquets')
+		expect(wrapper.find('.os-plan-counts').attributes('aria-label')).toBe('Paquets')
 		expect(wrapper.findAll('.os-plan-removals thead th')[2].attributes('aria-label')).toBe('Remarques')
 	})
 

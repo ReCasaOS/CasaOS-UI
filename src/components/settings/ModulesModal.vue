@@ -1,10 +1,13 @@
 <template>
 	<div class="modal-card modules-modal touch-targets" tabindex="-1" @keydown.tab="onTab">
-		<header class="modal-card-head">
-			<!-- takes the focus when the window opens, to be read; nobody types into it -->
-			<h3 ref="title" class="title is-header modules-title" tabindex="-1">
-				{{ $t(TEXT.heading) }}
-			</h3>
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="puzzle-outline" /></span>
+			<div class="_text">
+				<!-- takes the focus when the window opens, to be read; nobody types into it -->
+				<h3 ref="title" class="title is-header modules-title" tabindex="-1">
+					{{ $t(TEXT.heading) }}
+				</h3>
+			</div>
 		</header>
 
 		<!-- every value below is a text node: the names, the descriptions and the lines of the log come from the core and from the module, never HTML -->
@@ -104,11 +107,15 @@
 				<ul v-if="cards.length" class="modules-list">
 					<li v-for="card in cards" :key="card.module.name" class="modules-card mt-3" :data-module="card.module.name">
 						<div class="modules-card-head">
+							<!-- a module has no icon of its own: its initial stands for it; darker once it is installed -->
+							<span :class="{ 'is-installed': card.module.installed }" class="modules-card-tile" aria-hidden="true">{{ String(card.module.title || card.module.name || '?').charAt(0).toUpperCase() }}</span>
 							<h4 class="modules-card-title has-text-weight-semibold" tabindex="-1">
 								{{ card.module.title }}
 							</h4>
 							<code class="modules-card-name is-size-7">{{ card.module.name }}</code>
 							<span v-if="card.module.tier" class="modules-tier tag is-light" :class="`is-${card.module.tier.id}`">{{ $t(card.module.tier.label) }}</span>
+							<!-- what the facts below say in full, at a glance: not read twice by a screen reader -->
+							<span v-if="card.module.installed" class="modules-card-state" aria-hidden="true">{{ $t('Installed') }}</span>
 						</div>
 						<p v-if="card.module.description" class="modules-description mt-1">
 							{{ card.module.description }}
@@ -298,12 +305,14 @@
 								:disabled="disabled"
 								:label="$t('Install')"
 								rounded
+								type="is-primary"
 								@click="pressInstall(card.module, $event)" />
 							<b-button v-if="card.module.canUpdate"
 								class="modules-update-button"
 								:disabled="disabled"
 								:label="$t('Update')"
 								rounded
+								type="is-primary"
 								@click="pressUpdate(card.module, $event)" />
 							<b-button v-if="card.module.canRemove"
 								class="modules-remove"
@@ -1479,6 +1488,26 @@ export default {
 	border-radius: 12px;
 }
 
+// the initial of the module, in the tile every card of the settings windows has
+.modules-card-tile {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	align-self: center;
+	justify-content: center;
+	width: 2rem;
+	height: 2rem;
+	border-radius: 0.625rem;
+	background: var(--casa-hover-tint);
+	color: var(--casa-text-secondary);
+	font-weight: 600;
+
+	&.is-installed {
+		background: var(--casa-surface-sunken);
+		color: var(--casa-text-strong);
+	}
+}
+
 .modules-card-head {
 	display: flex;
 	flex-wrap: wrap;
@@ -1554,8 +1583,91 @@ export default {
 	columns: 12rem;
 }
 
+// what is installed, or what is offered: a chip, as the other windows write a state
+.modules-installed,
+.modules-offered {
+	display: inline-flex;
+	align-items: center;
+	min-height: 1.375rem;
+	padding: 0.125rem 0.5625rem;
+	border-radius: 0.6875rem;
+	background: var(--casa-hover-tint);
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+
+// the steps of a job side by side when the window has the room
+.modules-steps {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+	gap: 0 1rem;
+}
+
+// the night update and the actions close the card
+.modules-auto-update,
+.modules-buttons {
+	padding-top: 0.75rem;
+	border-top: 1px solid var(--casa-divider-soft);
+}
+
+.modules-auto-update + .modules-buttons {
+	padding-top: 0;
+	border-top: 0;
+}
+
+.modules-card-state {
+	display: inline-flex;
+	align-items: center;
+	align-self: center;
+	min-height: 1.375rem;
+	margin-left: auto;
+	padding: 0.125rem 0.5625rem;
+	border-radius: 0.6875rem;
+	background: var(--casa-surface-sunken);
+	color: $success;
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+
+// a job is a card of its own in the module's card: its frame says how it goes, its ground stays the card's
+.modules-job {
+	border: 1px solid var(--casa-divider-soft);
+	border-radius: 12px;
+	background: var(--casa-surface-card);
+
+	&.is-info {
+		border-color: $primary;
+	}
+
+	&.is-success {
+		border-color: $success;
+	}
+
+	&.is-warning {
+		border-color: $warning;
+	}
+
+	&.is-danger {
+		border-color: $danger;
+	}
+
+	:deep(.message-body) {
+		padding: 0.75rem 1rem;
+		border: 0;
+		background: transparent;
+		color: inherit;
+	}
+}
+
+.modules-job-title {
+	font-weight: 600;
+	color: var(--casa-text-strong);
+}
+
 .modules-buttons,
 .modules-job-buttons {
+	// the actions close the card, at its right
+	justify-content: flex-end;
 	gap: 0.5rem;
 }
 

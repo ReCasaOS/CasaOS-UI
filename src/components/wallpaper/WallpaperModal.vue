@@ -1,17 +1,13 @@
 <template>
-	<div class="modal-card">
+	<div class="modal-card wallpaper-modal">
 		<!-- Modal-Card Header Start -->
-		<header class="modal-card-head">
-			<div class="is-flex-grow-1">
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="image-outline" /></span>
+			<div class="_text">
 				<h3 class="title is-header">{{ $t('Change wallpaper') }}</h3>
 			</div>
-
-		</header>
-		<!-- Modal-Card Header End -->
-		<!-- Modal-Card Body Start -->
-		<section class="modal-card-body ">
 			<!-- which wallpaper: the dashboard's, or the login screen's -->
-			<b-field class="mb-0" position="is-centered">
+			<b-field class="mb-0">
 				<b-radio-button :model-value="target" native-value="desktop" size="is-small" @update:model-value="switchTarget">
 					{{ $t('Dashboard') }}
 				</b-radio-button>
@@ -19,42 +15,52 @@
 					{{ $t('Login screen') }}
 				</b-radio-button>
 			</b-field>
-			<!-- the login page reads the first account's folder: another account's file would never show -->
-			<p v-if="!canSetLogin" class="is-size-7 has-text-centered login-note">
-				{{ $t('Only the first account can choose the login screen\'s wallpaper.') }}
-			</p>
-
-			<div class="preview-card">
-				<div :style="backgroundStyleObj" class="preview-image">
-					<b-image v-if="target === 'desktop'" :src="require('@/assets/background/preview-widget.svg')" class="preview-widget"></b-image>
-					<div v-else class="preview-login"></div>
-					<b-image :src="require('@/assets/background/blank.png')"></b-image>
-				</div>
-			</div>
-			<p v-if="target === 'login'" class="is-size-7 has-text-centered login-note">
-				{{ $t('Shown behind the login box. The first wallpaper is the default one.') }}
-			</p>
-
-			<div class="columns is-mobile mt-5 mb-5 is-variable is-2">
-				<div v-for="(item, index) in wallpaperItems" :key="`wallpaper${index}`" class="column">
-					<div :class="{ active: checkActive(item.path) }" class="image-list-item is-clickable"
-						@click="changeWallpaper(item.path)">
-						<b-image :src="item.path"></b-image>
+		</header>
+		<!-- Modal-Card Header End -->
+		<!-- Modal-Card Body Start -->
+		<section class="modal-card-body ">
+			<section class="settings-card has-anatomy">
+				<div class="_body pt-3">
+					<div class="preview-card">
+						<div :style="backgroundStyleObj" class="preview-image">
+							<b-image v-if="target === 'desktop'" :src="require('@/assets/background/preview-widget.svg')" class="preview-widget"></b-image>
+							<div v-else class="preview-login"></div>
+							<b-image :src="require('@/assets/background/blank.png')"></b-image>
+						</div>
 					</div>
-				</div>
 
-				<div class="column is-relative is-one-quarter">
-					<div :class="{ active: checkActiveFrom('Upload') }" class="upload-button-container is-clickable">
-						<div id="upload-wallpaper"
-							class="upload-button is-flex is-align-items-center is-justify-content-center ">
-							<b-icon icon="picture-upload-outline" pack="casa" size="is-large"></b-icon>
+					<div class="columns is-mobile mt-1 mb-0 is-variable is-2">
+						<div v-for="(item, index) in wallpaperItems" :key="`wallpaper${index}`" class="column">
+							<div :class="{ active: checkActive(item.path) }" class="image-list-item is-clickable"
+								@click="changeWallpaper(item.path)">
+								<b-image :src="item.path"></b-image>
+							</div>
+						</div>
+
+						<div class="column is-relative is-one-quarter">
+							<div :class="{ active: checkActiveFrom('Upload') }" class="upload-button-container is-clickable">
+								<div id="upload-wallpaper"
+									class="upload-button is-flex is-flex-direction-column is-align-items-center is-justify-content-center has-text-centered">
+									<b-icon icon="picture-upload-outline" pack="casa" size="is-large"></b-icon>
+									<span class="is-size-7">{{ $t('Upload a picture') }}</span>
+
+								</div>
+								<b-loading v-model="isUpLoading" :can-cancel="false" :is-full-page="false"></b-loading>
+							</div>
 
 						</div>
-						<b-loading v-model="isUpLoading" :can-cancel="false" :is-full-page="false"></b-loading>
 					</div>
-
 				</div>
-			</div>
+				<div v-if="!canSetLogin || target === 'login'" class="_foot">
+					<!-- the login page reads the first account's folder: another account's file would never show -->
+					<p v-if="!canSetLogin" class="is-size-7 login-note">
+						{{ $t('Only the first account can choose the login screen\'s wallpaper.') }}
+					</p>
+					<p v-if="target === 'login'" class="is-size-7 login-note">
+						{{ $t('Shown behind the login box. The first wallpaper is the default one.') }}
+					</p>
+				</div>
+			</section>
 		</section>
 		<!-- Modal-Card Body End -->
 		<!-- Modal-Card Footer Start -->
@@ -380,9 +386,9 @@ export default {
 	}
 }
 
+// in the card's foot now: no margin of its own
 .login-note {
-	margin-top: -2rem;
-	margin-bottom: 1rem;
+	margin: 0;
 	color: var(--casa-text-hint);
 }
 
