@@ -1,178 +1,110 @@
 <template>
-	<div :class="{ '_max-width-320': currentStep === 1 || currentStep === 3 || currentStep === 4 }" class="modal-card">
-		<!--    head -->
-		<header :class="{ 'pri-head': currentStep <= 2 }" class="modal-card-head ">
-			<b-icon v-if="currentStep === 1" class="mr-2 has-text-red" custom-class="_has-text-red-default"
-				icon="danger"
-				pack="casa" size="is-20"></b-icon>
-			<div class="is-flex-grow-1">
-				<h3 class=" title is-3">{{ $t(title) }}
-					<cToolTip v-if="currentStep === 0" modal="is-success"></cToolTip>
-				</h3>
+	<div :class="{ '_max-width-320': currentStep === 1 || currentStep === 3 || currentStep === 4 }" class="modal-card merge-storages">
+		<header class="modal-card-head has-tile">
+			<!-- one tile per step: the merge, a warning, the typed confirmation, the apps to restart -->
+			<span :class="stepTile.tone" class="_tile" aria-hidden="true"><b-icon :icon="stepTile.icon" /></span>
+			<div class="_text">
+				<h3 class="title is-header">{{ $t(title) }}</h3>
+				<p v-if="currentStep === 0" class="is-size-7 _has-text-gray">
+					{{ isPool ? $t('Selected external storage will be merged into CasaOS HD.') : $t('Selected storage will be merged in {folder}.', { folder: mountPoint }) }}
+					<template v-if="isPool">{{ $t('System AppData remains available at /DATA/AppData.') }}</template>
+				</p>
 			</div>
+			<span v-if="currentStep === 0" class="_chip is-ok">{{ $t('Beta') }}</span>
 			<button class="delete" type="button" @click="cancel"></button>
 		</header>
-		<!-- remind -->
 
-		<section v-if="currentStep === 0"
-			class="notification is-overlay mr-5 ml-5 mb-0 pr-0 pl-0 pt-5 pb-3 non-backgroud">
-			<div v-if="currentStep === 0" class="_is-normal _has-text-gray-600 mb-4">
-				{{ isPool ? $t('Selected external storage will be merged into CasaOS HD.') : $t('Selected storage will be merged in {folder}.', { folder: mountPoint }) }}
-				<div v-if="isPool" class="mt-1">{{ $t('System AppData remains available at /DATA/AppData.') }}</div>
-			</div>
+		<section class="modal-card-body">
+			<template v-if="currentStep === 0">
+				<section v-if="systemStorage" class="settings-card has-anatomy">
+					<div class="_head">
+						<span class="_tile is-plain" aria-hidden="true"><b-icon icon="storage-other" pack="casa" /></span>
+						<div class="_text">
+							<p class="_name is-uppercase">{{ $t('System Storage') }}</p>
+							<p class="_hint">{{ $t('Excluded from merged storage') }} · <span class="_mono">{{ systemStorage.displayPath }}</span></p>
+						</div>
+						<span class="_hint">{{ renderSize(systemStorage.usedSize) }}/{{ renderSize(systemStorage.size) }}</span>
+						<b-checkbox v-model="systemStorageSelected" class="mr-0" disabled></b-checkbox>
+					</div>
+				</section>
 
-			<div v-if="systemStorage" class="is-flex mb-1 radius system-storage-row">
-				<div class="ml-2 mr-1 is-flex is-align-items-center _has-text-gray-600">
-					<b-icon icon="storage-other" pack="casa" size="is-20"></b-icon>
-				</div>
-				<div class="is-flex is-flex-grow-1 is-flex-direction-column is-justify-content-center">
-					<span class="is-uppercase one-line _is-text-emphasis-03 _has-text-gray-800">
-						{{ $t('System Storage') }}
-					</span>
-					<span class="one-line small-font _has-text-gray-600">
-						{{ $t('Excluded from merged storage') }} · {{ systemStorage.displayPath }}
-					</span>
-				</div>
-				<div class="is-flex is-flex-shrink-0 is-flex-direction-column is-justify-content-center mr-2">
-					<span class="is-uppercase _is-text-full-03 _has-text-gray-600">{{
-						renderSize(systemStorage.usedSize)
-					}}/{{ renderSize(systemStorage.size) }}</span>
-				</div>
-				<b-checkbox v-model="systemStorageSelected" disabled class="mr-2"></b-checkbox>
-			</div>
+				<section v-if="storageData.length || storageMissData.length" class="settings-card has-anatomy">
+					<div class="_head pb-0">
+						<p class="_text _name">{{ $t('Storages') }}</p>
+					</div>
+					<div class="_body _list pt-1">
+						<div v-for="(item, index) in storageData" :key="item.path + index" class="_row">
+							<span class="_tile is-plain _small" aria-hidden="true"><b-icon icon="storage-other" pack="casa" size="is-small" /></span>
+							<span class="_grow _name">{{ item.name || item.path || $t('undefined') }}</span>
+							<span class="_hint">{{ renderSize(item.usedSize) }}/{{ renderSize(item.size) }}</span>
+							<b-checkbox v-model="checkBoxGroup" :disabled="item.persistedIn !== 'casaos' || item.isSystem"
+								:native-value="item.uuid" class="mr-0"></b-checkbox>
+						</div>
+						<!-- a storage of the merge that is unplugged: it stays ticked, and says so -->
+						<div v-for="(item, index) in storageMissData" :key="item.path + index" class="_row">
+							<span class="_tile is-bad _small" aria-hidden="true"><b-icon icon="alert-circle-outline" size="is-small" /></span>
+							<span class="_grow _name _mono">{{ item.name || item.path || $t('undefined') }}</span>
+							<span class="_chip is-bad">{{ $t('Missing') }}</span>
+							<b-checkbox v-model="checkBoxMissGroup" :native-value="item.path" class="mr-0"></b-checkbox>
+						</div>
+					</div>
+				</section>
 
-			<div v-for="(item, index) in storageData" :key="item.path + index" class="is-flex mb-1 radius _height-40">
-				<div class="ml-2 mr-1 is-flex is-align-items-center _has-text-gray-600">
-					<b-icon icon="storage-other" pack="casa" size="is-20"></b-icon>
-				</div>
-				<div class="is-flex is-flex-grow-1 is-flex-direction-column is-justify-content-center ">
-					<span class="is-uppercase one-line _is-text-emphasis-03 _has-text-gray-800">{{
-						item.name || item.path || $t('undefined')
-					}}</span>
-				</div>
-				<div class="is-flex is-flex-shrink-0 is-flex-direction-column is-justify-content-center mr-2">
-					<span class="is-uppercase _is-text-full-03 _has-text-gray-600">{{
-						renderSize(item.usedSize)
-					}}/{{ renderSize(item.size) }}</span>
-				</div>
-				<b-checkbox v-model="checkBoxGroup" :disabled="item.persistedIn !== 'casaos' || item.isSystem"
-					:native-value="item.uuid" class="mr-2"></b-checkbox>
-			</div>
-
-			<div v-for="(item, index) in storageMissData" :key="item.path + index"
-				class="is-flex mb-1 radius _height-40">
-				<div class="ml-2 mr-1 is-flex is-align-items-center _has-text-gray-600">
-					<b-icon icon="storage-other" pack="casa" size="is-20"></b-icon>
-				</div>
-				<div class="is-flex is-flex-grow-1 is-flex-direction-column is-justify-content-center ">
-					<span class="is-uppercase one-line  _is-text-emphasis-03 _has-text-gray-800">{{
-						item.name || item.path || $t('undefined')
-					}}</span>
-				</div>
-				<div class="is-flex is-flex-shrink-0 is-flex-direction-column is-justify-content-center mr-2">
-					<span class="is-flex is-align-items-center has-text-danger small-font">
-						<b-icon class="warn" custom-size="casa-16px" icon="danger" pack="casa"></b-icon>
-						{{ $t('Missing') }}
-					</span>
-				</div>
-				<b-checkbox v-model="checkBoxMissGroup" :native-value="item.path" class="mr-2"></b-checkbox>
-			</div>
-		</section>
-
-		<div v-if="currentStep === 0 && externalStorageCount < 1"
-			class="_has-background-yellow-default _has-text-white _is-normal is-flex is-align-items-center font ml-5 mr-5 mb-4 pt-2 pb-2 _radius-line">
-			<div class="is-flex left ml-3 mr-2 is-align-items-center">
-				<b-icon class="is-16x16" custom-size="casa-19px" icon="danger" pack="casa"></b-icon>
-			</div>
-			{{ $t('At least one extra hard drive is needed for this feature.') }}
-		</div>
-		<div v-if="currentStep === 0 && storageMissData.length > 0"
-			class="_has-background-yellow-default _has-text-white _is-normal is-flex is-align-items-center font ml-5 mr-5 mb-4 pt-2 pb-2 _radius-line">
-			<div class="is-flex left ml-3 mr-2 is-align-items-center">
-				<b-icon class="is-16x16" custom-size="casa-19px" icon="danger" pack="casa"></b-icon>
-			</div>
-			{{ $t('Missing storage will be excluded while disconnected and rejoined when available.') }}
-		</div>
-		<div v-if="currentStep === 0 && isRemovingMerge"
-			class="_has-background-yellow-default _has-text-white _is-normal is-flex is-align-items-center font ml-5 mr-5 mb-4 pt-2 pb-2 _radius-line">
-			<div class="is-flex left ml-3 mr-2 is-align-items-center">
-				<b-icon class="is-16x16" custom-size="casa-19px" icon="danger" pack="casa"></b-icon>
-			</div>
-			{{ isPool ? $t('Removing merged storage hides external files from /DATA but does not delete them. System AppData will be restored.') : $t('Removing the merged storage empties {folder}. The files stay on their drives.', { folder: mountPoint }) }}
-		</div>
-		<div v-if="currentStep === 0 && checkBoxGroup.length > 0"
-			class="_has-background-yellow-default _has-text-white _is-normal is-flex is-align-items-center font ml-5 mr-5 mb-4 pt-2 pb-2 _radius-line">
-			<div class="is-flex left ml-3 mr-2 is-align-items-center">
-				<b-icon class="is-16x16" custom-size="casa-19px" icon="danger" pack="casa"></b-icon>
-			</div>
-			{{ $t('If the chosen storage is not empty, format better first.') }}
-		</div>
-		<div v-if="currentStep === 0 && isSplit"
-			class="_has-background-red-default _has-text-white _is-normal is-flex is-align-items-center ml-5 mr-5 mb-4 pt-2 pb-2 _radius-line">
-			<div class="is-flex left ml-3 mr-2 is-align-items-center">
-				<b-icon custom-size="casa-19px" icon="danger" pack="casa"></b-icon>
-			</div>
-			{{ $t('Please back up your data in storage, otherwise the data may be lost.') }}
-		</div>
-		<div v-if="currentStep === 0 && isPool"
-			class="_has-background-red-default _has-text-white _is-normal is-flex is-align-items-center ml-5 mr-5 mb-4 pt-2 pb-2 _radius-line">
-			<div class="is-flex left ml-3 mr-2 is-align-items-center">
-				<b-icon custom-size="casa-19px" icon="danger" pack="casa"></b-icon>
-			</div>
-			{{ $t('Existing data outside AppData may be hidden while merged storage is active. Back up important files before continuing.') }}
-		</div>
-
-		<section v-if="currentStep > 0"
-			class="notification is-overlay mr-5 ml-5 mb-0 pr-0 pl-0 pt-5 pb-4 non-backgroud">
-			<div v-if="currentStep === 1" class="is-flex is-align-items-center _is-normal">
-				{{ isRemovingMerge ? $t('The merged view will be removed. External disk data will not be deleted.')
-					: $t('Existing data outside AppData may be hidden while merged storage is active. AppData remains on system storage.') }}
-			</div>
-			<template v-if="currentStep === 2">
-				<div class="font">
-					{{ $t('Enter "I AM SURE" to proceed with the operation.') }}
-				</div>
-				<b-input ref="inputPassword" v-model="password" class="mt-4" password-reveal
-					@keyup.enter="verifyOperate(password)"></b-input>
+				<b-message v-if="externalStorageCount < 1" size="is-small" type="is-warning">
+					{{ $t('At least one extra hard drive is needed for this feature.') }}
+				</b-message>
+				<b-message v-if="storageMissData.length > 0" size="is-small" type="is-warning">
+					{{ $t('Missing storage will be excluded while disconnected and rejoined when available.') }}
+				</b-message>
+				<b-message v-if="isRemovingMerge" size="is-small" type="is-warning">
+					{{ isPool ? $t('Removing merged storage hides external files from /DATA but does not delete them. System AppData will be restored.') : $t('Removing the merged storage empties {folder}. The files stay on their drives.', { folder: mountPoint }) }}
+				</b-message>
+				<b-message v-if="checkBoxGroup.length > 0" size="is-small" type="is-warning">
+					{{ $t('If the chosen storage is not empty, format better first.') }}
+				</b-message>
+				<b-message v-if="isSplit" size="is-small" type="is-danger">
+					{{ $t('Please back up your data in storage, otherwise the data may be lost.') }}
+				</b-message>
+				<b-message v-if="isPool" size="is-small" type="is-danger">
+					{{ $t('Existing data outside AppData may be hidden while merged storage is active. Back up important files before continuing.') }}
+				</b-message>
 			</template>
-			<div v-if="currentStep === 3" class="is-flex is-align-items-center font">
-				<div class="message-danger left mr-2 is-flex is-align-items-center">
-					<b-icon class="is-38x38" custom-size="is-size-2" icon="danger" pack="casa"></b-icon>
-				</div>
-				{{ `${$t('APPs is running')} , ${$t('restart APPs to continue.')}` }}
-			</div>
-			<div v-if="currentStep === 4" class="is-flex is-align-items-center font">
-				<div class="message-danger left mr-2 is-flex is-align-items-center">
-					<b-icon class="is-38x38" custom-size="is-size-2" icon="danger" pack="casa"></b-icon>
-				</div>
-				{{ runName + $t(' is running, restart ') + runName + $t(' to continue.') }}
-			</div>
+
+			<template v-else>
+				<p v-if="currentStep === 1">
+					{{ isRemovingMerge ? $t('The merged view will be removed. External disk data will not be deleted.')
+						: $t('Existing data outside AppData may be hidden while merged storage is active. AppData remains on system storage.') }}
+				</p>
+				<section v-if="currentStep === 2" class="settings-card has-anatomy">
+					<div class="_body pt-3">
+						<p>{{ $t('Enter "I AM SURE" to proceed with the operation.') }}</p>
+						<b-input ref="inputPassword" v-model="password" password-reveal
+							@keyup.enter="verifyOperate(password)"></b-input>
+					</div>
+				</section>
+				<p v-if="currentStep === 3">
+					{{ `${$t('APPs is running')} , ${$t('restart APPs to continue.')}` }}
+				</p>
+				<p v-if="currentStep === 4">
+					{{ runName + $t(' is running, restart ') + runName + $t(' to continue.') }}
+				</p>
+			</template>
 		</section>
 
-		<footer :class="{ 't-line': currentStep <= 2 }" class="modal-card-foot is-flex is-align-items-center ">
-			<div class="is-flex-grow-1"></div>
-			<div v-if="currentStep === 0 && mergeStorageList.length > 0" class="mr-4">
-				<b-button :label="$t('Remove Merged Storage')" :loading="isConnecting"
-					class="_has-background-red-default _radius-line _has-text-white" expaned
-					@click="removeMergedStorage" />
-			</div>
-			<div class="mr-4">
-				<b-button v-show="currentStep > 2 || currentStep === 1" :label="$t('Cancel')"
-					class="_has-background-gray-100 _radius-line" expaned @click="currentStep = 0" />
-			</div>
-			<div>
-				<b-button v-show="currentStep === 0" :label="$t(affirm)" :loading="isConnecting" expaned rounded
-					type="is-primary" @click="test" />
-				<b-button v-show="currentStep === 1" :label="$t(affirm)" :loading="isConnecting"
-					class="_has-background-red-default _radius-line _has-text-white" expaned
-					@click="currentStep = 2" />
-				<b-button v-show="currentStep === 2" :label="$t(affirm)" :loading="isConnecting" expaned rounded
-					type="is-primary" @click="verifyOperate(password)" />
-				<b-button v-show="currentStep === 3" :label="$t(affirm)" :loading="isConnecting" expaned rounded
-					type="is-primary" @click="restart" />
-				<b-button v-show="currentStep === 4" :label="$t(affirm)" :loading="isConnecting" expaned rounded
-					type="is-primary" @click="restart" />
-			</div>
+		<footer class="modal-card-foot is-flex is-align-items-center is-justify-content-flex-end">
+			<b-button v-if="currentStep === 0 && mergeStorageList.length > 0" :label="$t('Remove Merged Storage')" :loading="isConnecting"
+				rounded type="is-danger" @click="removeMergedStorage" />
+			<b-button v-show="currentStep > 2 || currentStep === 1" :label="$t('Cancel')" rounded @click="currentStep = 0" />
+			<b-button v-show="currentStep === 0" :label="$t(affirm)" :loading="isConnecting" rounded
+				type="is-primary" @click="test" />
+			<b-button v-show="currentStep === 1" :label="$t(affirm)" :loading="isConnecting" rounded
+				type="is-danger" @click="currentStep = 2" />
+			<b-button v-show="currentStep === 2" :label="$t(affirm)" :loading="isConnecting" rounded
+				type="is-primary" @click="verifyOperate(password)" />
+			<b-button v-show="currentStep === 3" :label="$t(affirm)" :loading="isConnecting" rounded
+				type="is-primary" @click="restart" />
+			<b-button v-show="currentStep === 4" :label="$t(affirm)" :loading="isConnecting" rounded
+				type="is-primary" @click="restart" />
 		</footer>
 	</div>
 </template>
@@ -182,7 +114,6 @@ import filter from 'lodash/filter'
 import escape from 'lodash/escape'
 import { mixin } from '@/mixins/mixin'
 import events from '@/events/events'
-import cToolTip from '@/components/basicComponents/tooltip/tooltip.vue'
 import { ice_i18n } from '@/mixins/base/common-i18n'
 
 // What the box says is used. Size minus free counts the space ext4 keeps for root as used:
@@ -206,9 +137,6 @@ export default {
 			type: String,
 			default: '/DATA',
 		},
-	},
-	components: {
-		CToolTip: cToolTip,
 	},
 	mounted() {
 		this.checkBoxGroup.push(...this.mergeStorageList)
@@ -262,6 +190,16 @@ export default {
 				return storage ? !storage.isSystem : this.checkBoxMissGroup.includes(uuid)
 			}) || this.checkBoxMissGroup.length > 0
 			return this.mergeStorageList.length > 0 && !hasExternalSelection
+		},
+		// the tile of the head, by step: the merge, a warning, the typed confirmation, the apps to restart
+		stepTile() {
+			return [
+				{ icon: 'call-merge', tone: '' },
+				{ icon: 'alert-outline', tone: 'is-bad' },
+				{ icon: 'lock-outline', tone: 'is-warn' },
+				{ icon: 'restart', tone: 'is-warn' },
+				{ icon: 'restart', tone: 'is-warn' },
+			][this.currentStep]
 		},
 		isSplit() {
 			return !this.mergeStorageList.every(item => this.checkBoxGroup.includes(item) || this.checkBoxMissGroup.includes(item))
@@ -428,7 +366,7 @@ export default {
 				}))
 
 				this.$buefy.toast.open({
-					message: 'Merge Storages Success',
+					message: this.$t('Merge Storages Success'),
 					type: 'is-success',
 					position: 'is-top',
 					duration: 5000,
@@ -594,192 +532,28 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.system-storage-row {
-	min-height: 3rem;
-}
-
-.non-backgroud {
-	background: none;
-}
-
-.pri-head {
-	line-height: 1.875rem;
-	border-bottom: var(--casa-border-subtle) 1px solid !important;
-}
-
-.pri-margin {
-	margin: 2rem;
-}
-
-.pri-mrl-2rem {
-	margin-left: 2rem;
-	margin-right: 2rem;
-
-	.pri-mtr-3px {
-		margin-top: 0.1875rem;
-		margin-bottom: 0.1875rem;
-		min-height: 2.75rem;
-		border-radius: 0.25rem;
-	}
-
-	div:hover {
-		background: hsla(215, 89%, 93%, 1);
-	}
-}
-
-._is-normal {
-	/* Text 400Regular/Text03 */
-
-	font-family: $family-sans-serif;
-	font-style: normal;
-	font-weight: 400;
-	font-size: 14px;
-	line-height: 20px;
-	/* identical to box height, or 143% */
-
-	font-feature-settings: 'pnum' on, 'lnum' on;
-}
-
-._is-text-emphasis-03 {
-	/* Text 500Medium/Text03 */
-
-	font-family: $family-sans-serif;
-	font-style: normal;
-	font-weight: 500;
-	font-size: 14px;
-	line-height: 20px;
-	/* identical to box height, or 143% */
-
-	font-feature-settings: 'pnum' on, 'lnum' on;
-}
-
-._is-text-full-03 {
-	/* Text 400Regular/Text03 */
-
-	font-family: $family-sans-serif;
-	font-style: normal;
-	font-weight: 400;
-	font-size: 14px;
-	line-height: 20px;
-	/* identical to box height, or 143% */
-
-	text-align: right;
-	font-feature-settings: 'pnum' on, 'lnum' on;
-}
-
-._has-text-gray-800 {
-	/* Gary/800 */
-
-	color: var(--casa-text);
-}
-
-._has-text-gray-600 {
-	/* Gary/600 */
-	color: var(--casa-text-muted);
-}
-
-._has-text-red-default {
-	/* Red/Default */
-	color: hsla(18, 98%, 55%, 1);
-}
-
-._has-text-white {
-	/* White/White */
-	color: hsla(0, 0%, 100%, 1);
-}
-
-._has-background-red-default {
-	/* Red/Default */
-	background: hsla(18, 98%, 55%, 1);
-}
-
-._has-background-yellow-default {
-	/* Red/Default */
-	background: hsla(44, 98%, 46%, 1)
-}
-
-._has-background-gray-100 {
-	/* Gray/100 */
-	background: var(--casa-hover);
-}
-
-._height-40 {
-	height: 2.5rem;
-}
-
-//._is-20x20 {
-//	width: 1.25rem;
-//	height: 1.25rem;
-//}
-
-.small-font {
-	font-family: $family-sans-serif;
-	font-size: 12px;
-	font-weight: 400;
-	line-height: 18px;
-	letter-spacing: 0;
-}
-
-.radius {
-	box-sizing: border-box;
-	border: 1px solid var(--casa-border-subtle);
-	border-radius: 0.375rem;
-}
-
-._radius-line {
-	border-radius: 0.375rem;
-	border: 0 solid rgba(0, 0, 0, 0);
-}
-
-.pri-text-color {
-	color: hsla(0, 0%, 0%, 0.4);
-}
-
-.message-danger {
-	color: hsla(348, 86%, 61%, 1);
-}
-
-.message-alert {
-	height: 2rem;
-	margin-top: 0;
-	margin-bottom: 1rem;
-	margin-left: 2rem;
-	margin-right: 2rem;
-	border-radius: 0.25rem;
-	color: hsla(40, 100%, 43%, 1);
-	font-size: 0.875rem;
-	font-style: normal;
-	background: hsla(40, 100%, 95%, 1);
-}
-
-.pri-message-danger {
-	height: 2rem;
-	margin-top: 0;
-	margin-bottom: 1rem;
-	margin-left: 2rem;
-	margin-right: 2rem;
-	border-radius: 0.25rem;
-	color: hsla(348, 86%, 61%, 1);
-	font-size: 0.875rem;
-	font-style: normal;
-	background: hsla(348, 100%, 95%, 1);
-}
-
-.t-line {
-	border-top: var(--casa-border-subtle) 1px solid !important;
-}
-
-.warn {
-	color: hsla(348, 86%, 61%, 1);
-}
-
-.is-38x38 {
-	width: 2.375rem;
-	height: 2.375rem;
-}
-
+// a warning, or apps to restart: one sentence in a narrow window
 ._max-width-320 {
 	max-width: 20rem;
+}
+
+.merge-storages {
+	// one storage per line, the card's rule between them
+	._list {
+		gap: 0;
+		padding-bottom: 0.25rem;
+	}
+
+	// the tile of a line is smaller than a card's
+	._list ._tile._small {
+		width: 2rem;
+		height: 2rem;
+		border-radius: 0.625rem;
+	}
+
+	.message {
+		margin-bottom: 0.75rem;
+	}
 }
 </style>
 
