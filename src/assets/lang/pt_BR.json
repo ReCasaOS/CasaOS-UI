@@ -1086,7 +1086,7 @@
   "Or, on a computer that has a browser, run rclone authorize \"dropbox\", sign in, and paste the token it prints.": "Ou, em um computador com navegador, execute rclone authorize \"dropbox\", faça login e cole o token exibido.",
   "Sign in with {provider}": "Entrar com {provider}",
   "Open the sign-in page again": "Abrir a página de login novamente",
-  "When you are done, your browser shows a page that does not load (127.0.0.1:53682). That is expected: copy the whole address of that page from the address bar and paste it below.": "Quando terminar, seu navegador mostrará uma página que não carrega (127.0.0.1:53682). Isso é esperado: copie o endereço completo dessa página na barra de endereços e cole abaixo.",
+  "When you are done, your browser shows a page that does not load ({address}). That is expected: copy the whole address of that page from the address bar and paste it below.": "Quando terminar, seu navegador mostrará uma página que não carrega ({address}). Isso é esperado: copie o endereço completo dessa página na barra de endereços e cole abaixo.",
   "Address of the page that did not load": "Endereço da página que não carregou",
   "Finish sign-in": "Concluir login",
   "Signed in: the token is filled in below. Save the destination to keep it.": "Login realizado: o token foi preenchido abaixo. Salve o destino para mantê-lo.",

@@ -155,7 +155,7 @@
 							<template v-if="signIn.url">
 								<a :href="signIn.url" class="is-size-7 ml-2" rel="noopener noreferrer" target="_blank">{{ $t('Open the sign-in page again') }}</a>
 								<p class="_has-text-gray is-size-7 mt-2 mb-1">
-									{{ $t('When you are done, your browser shows a page that does not load (127.0.0.1:53682). That is expected: copy the whole address of that page from the address bar and paste it below.') }}
+									{{ $t('When you are done, your browser shows a page that does not load ({address}). That is expected: copy the whole address of that page from the address bar and paste it below.', { address: landingAddress(signIn.url) }) }}
 								</p>
 								<div class="is-flex">
 									<b-input v-model="signIn.redirected" :placeholder="$t('Address of the page that did not load')" autocomplete="off"
@@ -382,6 +382,16 @@ export default {
 		backendLabel(id) {
 			const backend = BACKUP_BACKENDS.find(candidate => candidate.id === id)
 			return backend ? backend.label : id
+		},
+
+		// Where the provider sends the browser back, as the sign-in link names it:
+		// Microsoft's is localhost, Google's and Dropbox's 127.0.0.1.
+		landingAddress(url) {
+			try {
+				return new URL(new URL(url).searchParams.get('redirect_uri')).host
+			} catch {
+				return '127.0.0.1:53682'
+			}
 		},
 
 		// The box runs rclone authorize and gives back the provider's address.
