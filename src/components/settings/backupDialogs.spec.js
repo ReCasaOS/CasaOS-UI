@@ -504,7 +504,8 @@ describe('the running tab of the backups dialog', () => {
 
 	it('opens on what runs when asked to', async () => {
 		const wrapper = await open(BackupDestinations, { getDestinations: answer([]), getRunning }, { initialTab: 'running' })
-		expect(activeTab(wrapper)).toBe('Running')
+		// the tab also says how many run: one here
+		expect(activeTab(wrapper)).toBe('Running1')
 		expect(wrapper.text()).toContain('GDrive')
 		wrapper.unmount()
 	})

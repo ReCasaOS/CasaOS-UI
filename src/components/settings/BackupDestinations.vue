@@ -5,7 +5,11 @@
 		</header>
 		<section class="modal-card-body">
 			<b-tabs v-model="tab">
-				<b-tab-item v-if="showRunning" value="running" :label="$t('Running')">
+				<b-tab-item v-if="showRunning" value="running">
+					<!-- how many run now, read on the tab without opening it -->
+					<template #header>
+						{{ $t('Running') }}<span v-if="running.backups.length" class="_tab-count">{{ running.backups.length }}</span>
+					</template>
 					<BackupRunning :running="running" @refresh="readRunning" />
 				</b-tab-item>
 
@@ -710,6 +714,19 @@ export default {
 
 <style lang="scss" scoped>
 .backup-destinations {
+  ._tab-count {
+    display: inline-flex;
+    align-items: center;
+    height: 1.125rem;
+    margin-left: 0.375rem;
+    padding: 0 0.375rem;
+    border-radius: 0.5625rem;
+    background: rgba($primary, 0.14);
+    color: $primary;
+    font-size: 0.6875rem;
+    font-weight: 600;
+  }
+
   // a destination, the box itself: one row of tile, text, controls; the controls
   // take a line of their own on a phone
   .destination,
