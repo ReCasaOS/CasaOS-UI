@@ -12,7 +12,7 @@
 		<!-- Header End -->
 		<section id="ss-content" class="modal-card-body">
 			<!-- App Info Header Start -->
-			<div class="app-header is-flex pb-4 b-line">
+			<section class="app-header is-flex settings-card has-chip">
 				<div class="header-icon mr-5">
 					<b-image :key="appDetailData.icon"
 						:src="appDetailData.icon"
@@ -67,91 +67,77 @@
 							</b-button>
 						</p>
 
-						<p v-if="unusable"
-							class="has-background-red-tertiary has-text-red has-text-full-04 _is-normal is-flex is-align-items-center font pr-2"
-							style="width: fit-content; height: 1.5rem; border-radius: 0.25rem">
-							<label class="is-flex ml-2 mr-1">
-								<b-icon class="is-16x16"
-									custom-size="casa-19px"
-									icon="close-outline"
-									pack="casa" />
-							</label>
-							{{ $t('Not compatible with {arch} devices.', { arch: archTitle }) }}
+						<p v-if="unusable">
+							<span class="_chip is-bad _incompatible">{{ $t('Not compatible with {arch} devices.', { arch: archTitle }) }}</span>
 						</p>
 					</div>
 				</div>
-			</div>
+			</section>
 			<!-- App Info Header End -->
 			<!-- App Info Table Start -->
-			<nav class="level is-mobile mt-4">
-				<div class="level-item has-text-centered">
-					<div>
-						<p class="heading">
-							{{ $t('CATEGORY') }}
-						</p>
-						<p class="title">
-							<b-icon :icon="getCateIcon(appDetailData.category)" custom-size="mdi-36px" />
-						</p>
-						<p class="footing is-size-14px">
-							{{ appDetailData.category }}
-						</p>
+			<div class="_facts">
+				<section class="settings-card has-anatomy">
+					<div class="_head">
+						<span class="_tile is-plain" aria-hidden="true"><b-icon :icon="getCateIcon(appDetailData.category)" /></span>
+						<div class="_text">
+							<p class="_hint">{{ $t('CATEGORY') }}</p>
+							<p class="_name">{{ appDetailData.category }}</p>
+						</div>
 					</div>
-				</div>
-				<div class="level-item has-text-centered">
-					<div>
-						<p class="heading">
-							{{ $t('DEVELOPER') }}
-						</p>
-						<p class="title">
-							<b-icon custom-size="mdi-36px" icon="account-circle-outline" />
-						</p>
-						<p class="footing is-size-14px">
-							{{ appDetailData.developer }}
-						</p>
+				</section>
+				<section class="settings-card has-anatomy">
+					<div class="_head">
+						<span class="_tile is-plain" aria-hidden="true"><b-icon icon="account-circle-outline" /></span>
+						<div class="_text">
+							<p class="_hint">{{ $t('DEVELOPER') }}</p>
+							<p class="_name">{{ appDetailData.developer }}</p>
+						</div>
 					</div>
-				</div>
-				<div class="level-item has-text-centered">
-					<div>
-						<p class="heading">
-							<span class="is-hidden-mobile">{{ $t('REQUIRE') }} </span>{{ $t('MEMORY') }}
-						</p>
-						<p class="title has-text-weight-normal">
-							{{ appDetailData.min_memory }}
-						</p>
-						<p class="footing is-size-14px">
-							MB
-						</p>
+				</section>
+				<section class="settings-card has-anatomy">
+					<div class="_head">
+						<span class="_tile is-plain" aria-hidden="true"><b-icon icon="memory" /></span>
+						<div class="_text">
+							<p class="_hint">{{ $t('MEMORY REQUIRED') }}</p>
+							<p class="_name">{{ appDetailData.min_memory }} MB</p>
+						</div>
 					</div>
-				</div>
-			</nav>
+				</section>
+			</div>
 			<!-- App Info Table End -->
 
 			<!-- App Info Slider Start -->
-			<div v-if="showDetailSwiper" class="is-relative">
-				<Swiper v-bind="swiperOptions"
-					@observer-update="updateSwiper"
-					@swiper="handleSwiperReadied">
-					<SwiperSlide v-for="item in appDetailData.screenshot_link" :key="`sc${item}`">
-						<div class="gap">
-							<b-image :src="item"
-								:src-fallback="require('@/assets/img/app/swiper_placeholder.png')"
-								class="border-8 is-clickable"
-								placeholder
-								ratio="16by9"
-								@click="zoomScreenshot(item)" />
-						</div>
-					</SwiperSlide>
-				</Swiper>
-				<div class="swiper-button-prev"></div>
-				<div class="swiper-button-next"></div>
-			</div>
-
+			<section v-if="showDetailSwiper" class="settings-card has-anatomy">
+				<div class="_head pb-0">
+					<p class="_text _name">{{ $t('Screenshots') }}</p>
+				</div>
+				<div class="_body pt-2">
+					<div class="is-relative">
+						<Swiper v-bind="swiperOptions"
+							@observer-update="updateSwiper"
+							@swiper="handleSwiperReadied">
+							<SwiperSlide v-for="item in appDetailData.screenshot_link" :key="`sc${item}`">
+								<div class="gap">
+									<b-image :src="item"
+										:src-fallback="require('@/assets/img/app/swiper_placeholder.png')"
+										class="border-8 is-clickable"
+										placeholder
+										ratio="16by9"
+										@click="zoomScreenshot(item)" />
+								</div>
+							</SwiperSlide>
+						</Swiper>
+						<div class="swiper-button-prev"></div>
+						<div class="swiper-button-next"></div>
+					</div>
+				</div>
+			</section>
 			<!-- App Info Slider End -->
 
 			<!-- App Info  Start -->
-			<div class="app-desc mt-4 mb-6 is-size-14px">
+			<section class="app-desc settings-card is-size-14px">
 				<div v-dompurify-html:markdown="descriptionHtml" class="app-desc-body content"></div>
-			</div>
+			</section>
 			<!-- App Info  End -->
 		</section>
 	</div>
@@ -312,9 +298,37 @@ export default {
 }
 
 .app-detial .modal-card-body .app-desc-body {
-    padding: 1rem 0 0 0;
     font-size: 0.875rem;
     line-height: 1.25rem;
+}
+
+.app-detial {
+    // beside the icon the name, the tagline and the button wrap rather than run out of the card
+    .app-header > .is-flex-grow-1,
+    .app-header > .is-flex-grow-1 > div {
+        min-width: 0;
+    }
+
+    // category, developer, memory: three tiles side by side, one under the other on a phone
+    ._facts {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+        gap: 0.75rem;
+        margin-bottom: 0.75rem;
+
+        .settings-card.settings-card {
+            margin-bottom: 0;
+        }
+    }
+
+    // a whole sentence: it wraps on a phone, where a chip otherwise never does
+    .app-header ._chip._incompatible {
+        height: auto;
+        min-height: 1.375rem;
+        padding-top: 0.125rem;
+        padding-bottom: 0.125rem;
+        white-space: normal;
+    }
 }
 
 // version dropdown css

@@ -1,39 +1,33 @@
 <template>
-	<div class="modal-card">
-		<!-- Modal-Card Header Start -->
-		<header class="modal-card-head">
-			<div class="is-flex-grow-1">
+	<div class="modal-card tips-modal">
+		<header class="modal-card-head has-tile">
+			<span class="_tile is-warn" aria-hidden="true"><b-icon icon="lightbulb-outline" /></span>
+			<div class="_text">
 				<h3 class="title is-header">{{ $t('Tips') }}</h3>
 			</div>
-			<div>
-				<div class="is-flex is-align-items-center">
-					<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close');" />
-				</div>
-			</div>
+			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close');" />
 		</header>
-		<!-- Modal-Card Header End -->
 
-		<!-- Modal-Card Body Start -->
 		<section class="modal-card-body">
-			<textarea v-if="isEditing" v-model="tips" class="tips" :placeholder="$t('Something to remember eg. password')"></textarea>
-			<div v-else v-dompurify-html:markdown="tipsHtml" class="tips content"></div>
-			<div v-if="name" class="is-flex is-flex-direction-row-reverse mt-2">
-				<b-icon class="is-clickable"
-					:class="{ 'has-text-grey-800': !isEditing, 'has-text-green-default': isDifferentiation, 'has-text-grey-400': !isDifferentiation && isEditing }"
-					:icon="icon" pack="casa" @click="toggle"></b-icon>
-			</div>
+			<section class="settings-card has-anatomy">
+				<div class="_body pt-3">
+					<textarea v-if="isEditing" v-model="tips" class="tips" :placeholder="$t('Something to remember eg. password')"></textarea>
+					<div v-else v-dompurify-html:markdown="tipsHtml" class="tips content"></div>
+				</div>
+				<!-- the tips of an installed app can be rewritten; before an install they are only read -->
+				<div v-if="name" class="_foot is-justify-content-flex-end">
+					<b-button :icon-left="isEditing ? 'check' : 'pencil-outline'" :type="isEditing && isDifferentiation ? 'is-primary' : ''" rounded size="is-small" @click="toggle">
+						{{ isEditing ? $t('Save') : $t('Edit') }}
+					</b-button>
+				</div>
+			</section>
 		</section>
-		<!-- Modal-Card Body End -->
 
-		<!-- Modal-Card Footer Start -->
-		<footer v-if="!name" class="modal-card-foot is-flex is-align-items-center">
-			<div class="is-flex-grow-1"></div>
-			<div class="is-flex is-flex-direction-row-reverse">
-				<b-button rounded size="is-small" type="is-primary" @click="$emit('submit') && $emit('close')">{{ $t('Next Steps') }}
-				</b-button>
-			</div>
+		<footer v-if="!name" class="modal-card-foot is-flex is-justify-content-flex-end">
+			<b-button rounded size="is-small" type="is-primary" @click="$emit('submit') && $emit('close')">
+				{{ $t('Next Steps') }}
+			</b-button>
 		</footer>
-		<!-- Modal-Card Footer End -->
 	</div>
 </template>
 
@@ -46,14 +40,6 @@ import { ice_i18n } from '@/mixins/base/common-i18n'
 
 export default {
 	name: 'TipEditorModal',
-	data() {
-		return {
-			isEditing: false,
-			tips: '',
-			tempTips: '',
-			icon: 'edit-outline',
-		}
-	},
 	props: {
 		composeData: {
 			type: Object,
@@ -63,6 +49,13 @@ export default {
 			type: String,
 			// required: true
 		},
+	},
+	data() {
+		return {
+			isEditing: false,
+			tips: '',
+			tempTips: '',
+		}
 	},
 	computed: {
 		isDifferentiation() {
@@ -76,10 +69,6 @@ export default {
 		},
 	},
 	watch: {
-		isEditing(val) {
-			this.icon = val ? 'check-outline' : 'edit-outline'
-			return this.isEditing
-		},
 		composeData: {
 			handler() {
 				// Get tips in compose.
@@ -104,7 +93,6 @@ export default {
 		* */
 		toggle() {
 			this.isEditing = !this.isEditing
-			console.log('isDifferentiaation', this.isDifferentiation)
 			if (this.isDifferentiation) {
 				this.save()
 			}
@@ -159,57 +147,35 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.modal-card {
+.tips-modal {
+	.tips {
+		display: block;
+		width: 100%;
+		// Bulma's .content would otherwise push the card's foot 1.5rem down.
+		margin: 0;
 
-	.modal-card-head {
-		padding-top: 1.25rem;
-		border-bottom: 1px solid var(--casa-border-faint) !important;
+		overflow: auto;
+		max-height: 20.25rem;
+		min-height: 5.25rem;
 
-		.close {
-			height: 2rem;
-			width: 2rem;
-			border-radius: 0.375rem;
-		}
+		font-size: 14px;
+		line-height: 20px;
 	}
 
-	.modal-card-body {
-		padding: 1.5rem;
+	textarea.tips {
+		border: 1px solid $primary;
+		border-radius: 0.625rem;
+		padding: 0.75rem 1rem;
+		background: transparent;
+		color: inherit;
+		outline: none;
+		resize: vertical;
+		min-height: 8rem;
 
-		.tips {
-			display: block;
-			width: 100%;
-			// Bulma's .content would otherwise push the edit icon 1.5rem down.
-			margin: 0;
-			border: 1px solid var(--casa-border-faint);
-			border-radius: 0.375rem;
-			padding: 0.75rem 1rem;
-
-			overflow: auto;
-			resize: vertical;
-			max-height: 20.25rem;
-			min-height: 5.25rem;
-
-			font-size: 14px;
-			line-height: 20px;
-		}
-
-		textarea.tips {
-			border-color: hsla(208, 100%, 53%, 1);
-			border-radius: 0.625rem;
-			background: transparent;
-			color: inherit;
-			outline: none;
-
-			font-family: $family-sans-serif;
-			font-style: normal;
-			font-weight: 400;
-			font-feature-settings: 'pnum' on, 'lnum' on;
-		}
-
-		/*textarea {
-				resize: none;
-				height: 5.25rem;
-		}*/
+		font-family: $family-sans-serif;
+		font-style: normal;
+		font-weight: 400;
+		font-feature-settings: 'pnum' on, 'lnum' on;
 	}
 }
 </style>

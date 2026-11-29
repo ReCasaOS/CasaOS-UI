@@ -1,7 +1,10 @@
 <template>
 	<div class="modal-card backup-app">
-		<header class="modal-card-head">
-			<h3 class="title is-header">{{ $t('Backup of {name}', { name: appName }) }}</h3>
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="cloud-upload-outline" /></span>
+			<div class="_text">
+				<h3 class="title is-header">{{ $t('Backup of {name}', { name: appName }) }}</h3>
+			</div>
 		</header>
 
 		<section class="modal-card-body">
@@ -9,33 +12,49 @@
 				{{ error }}
 			</b-message>
 
-			<p v-if="!isLoading && !error && !destinations.length" class="_has-text-gray is-size-7">
-				{{ $t('No destination is configured. Add one under Settings, then come back.') }}
-			</p>
+			<section v-if="!isLoading && !error && !destinations.length" class="settings-card has-anatomy">
+				<div class="_head">
+					<p class="_text _hint">
+						{{ $t('No destination is configured. Add one under Settings, then come back.') }}
+					</p>
+				</div>
+			</section>
 
 			<template v-else-if="hasForm">
-				<b-field :label="$t('Destination')" label-position="on-border">
-					<b-select v-model="destination" :loading="isLoading" expanded size="is-small">
-						<option v-for="name in destinations" :key="name" :value="name">{{ name }}</option>
-					</b-select>
-				</b-field>
+				<section class="settings-card has-anatomy">
+					<div class="_body pt-3">
+						<b-field :label="$t('Destination')" class="mb-0">
+							<b-select v-model="destination" :loading="isLoading" expanded size="is-small">
+								<option v-for="name in destinations" :key="name" :value="name">{{ name }}</option>
+							</b-select>
+						</b-field>
+					</div>
+				</section>
 
-				<b-switch v-model="holdStill" class="mt-2" size="is-small">
-					{{ $t('Stop the app while it is copied') }}
-				</b-switch>
+				<section class="settings-card has-anatomy">
+					<div class="_body pt-3">
+						<b-switch v-model="holdStill" class="_wide" left-label size="is-small">
+							{{ $t('Stop the app while it is copied') }}
+						</b-switch>
+						<!-- left running, the copy may not restore: said in the warning's colour -->
+						<p :class="holdStill ? '_has-text-gray' : 'has-text-warning-on-scheme'" class="is-size-7">
+							{{ holdStill
+								? $t('The app will be unavailable until the copy finishes, and comes back on its own afterwards.')
+								: $t('The app keeps running. Anything writing while it is copied — a database above all — may not restore.') }}
+						</p>
+					</div>
+				</section>
 
-				<p class="_has-text-gray is-size-7 mt-2">
-					{{ holdStill
-						? $t('The app will be unavailable until the copy finishes, and comes back on its own afterwards.')
-						: $t('The app keeps running. Anything writing while it is copied — a database above all — may not restore.') }}
-				</p>
-
-				<b-field :label="$t('Backups to keep here')" class="mt-4" label-position="on-border">
-					<b-input v-model="keep" :placeholder="$t('every one')" min="1" size="is-small" type="number"></b-input>
-				</b-field>
-				<p class="_has-text-gray is-size-7">
-					{{ $t('Once this one has landed, older backups of this app at this destination beyond this number are deleted. Empty keeps everything.') }}
-				</p>
+				<section class="settings-card has-anatomy">
+					<div class="_body pt-3">
+						<b-field :label="$t('Backups to keep here')" class="mb-0">
+							<b-input v-model="keep" :placeholder="$t('every one')" min="1" size="is-small" type="number"></b-input>
+						</b-field>
+						<p class="_has-text-gray is-size-7">
+							{{ $t('Once this one has landed, older backups of this app at this destination beyond this number are deleted. Empty keeps everything.') }}
+						</p>
+					</div>
+				</section>
 			</template>
 		</section>
 
@@ -121,3 +140,19 @@ export default {
 	},
 }
 </script>
+
+<style lang="scss" scoped>
+// the switch at the right of its card, what it does at the left
+._wide {
+	display: flex;
+	justify-content: space-between;
+	width: 100%;
+
+	:deep(.control-label) {
+		padding-left: 0;
+		color: var(--casa-text-strong);
+		font-size: 0.875rem;
+		font-weight: 600;
+	}
+}
+</style>
