@@ -1,7 +1,16 @@
 <template>
 	<div class="modal-card update-all">
-		<header class="modal-card-head">
-			<h3 class="title is-header">{{ $t('App updates') }}</h3>
+		<header class="modal-card-head has-tile">
+			<!-- not a b-icon: the first one of the window is the state of the first app -->
+			<span class="_tile" aria-hidden="true"><i class="mdi mdi-24px mdi-update"></i></span>
+			<div class="_text">
+				<h3 class="title is-header">{{ $t('App updates') }}</h3>
+				<p v-if="!isPlanning && !run && plan.length" class="is-size-7 _has-text-gray">
+					{{ $t('Each app is pulled and restarted with what is listed, one after another, on this box: closing this page does not stop it.') }}
+				</p>
+			</div>
+			<span v-if="!isPlanning && !run && plan.length" class="_chip is-info">{{ plan.length === 1 ? $t('{count} app', { count: 1 }) : $t('{count} apps', { count: plan.length }) }}</span>
+			<span v-else-if="!isPlanning && run && !run.finished_at" class="_chip is-info">{{ $t(summary.message, summary.params) }}</span>
 		</header>
 
 		<section class="modal-card-body">
@@ -17,38 +26,44 @@
 
 			<!-- the run: what became of each app, as it goes -->
 			<template v-else-if="run">
-				<p class="is-size-7 _has-text-gray mb-3">{{ $t(summary.message, summary.params) }}</p>
-				<div v-for="app in run.apps" :key="app.id" class="is-flex is-align-items-flex-start mb-2">
-					<b-icon :class="stateClass(app.state)" :custom-class="app.state === 'updating' ? 'mdi-spin' : ''" :icon="stateIcon(app.state)" class="mr-2 mt-1" size="is-small"></b-icon>
-					<div class="is-flex-grow-1">
-						<p class="is-size-7">
-							<span class="has-text-weight-bold">{{ titleOf(app.id) }}</span>
-							<span class="_has-text-gray"> · {{ $t(stateLabels[app.state] || app.state) }}</span>
-						</p>
-						<p v-if="app.message" class="is-size-7 _has-text-gray">{{ app.message }}</p>
+				<p v-if="run.finished_at" class="is-size-7 _has-text-gray mb-3">{{ $t(summary.message, summary.params) }}</p>
+				<section class="settings-card has-anatomy">
+					<div class="_body _rows">
+						<div v-for="app in run.apps" :key="app.id" class="_row">
+							<b-icon :class="stateClass(app.state)" :custom-class="app.state === 'updating' ? 'mdi-spin' : ''" :icon="stateIcon(app.state)" size="is-small"></b-icon>
+							<div class="_grow">
+								<p class="_name">{{ titleOf(app.id) }}</p>
+								<p v-if="app.message" class="_hint">{{ app.message }}</p>
+							</div>
+							<span :class="{ updated: 'is-ok', failed: 'is-bad', blocked: 'is-warn', updating: 'is-info' }[app.state]" class="_chip">{{ $t(stateLabels[app.state] || app.state) }}</span>
+						</div>
 					</div>
-				</div>
+				</section>
 			</template>
 
 			<!-- the plan: what an update would do, to confirm as a list and not a word -->
 			<template v-else>
-				<p v-if="!plan.length && !error" class="_has-text-gray is-size-7">
-					{{ $t('Every app is current, as far as the catalogue and the registries say.') }}
-				</p>
-				<template v-else-if="plan.length">
-					<p class="is-size-7 _has-text-gray mb-3">
-						{{ $t('Each app is pulled and restarted with what is listed, one after another, on this box: closing this page does not stop it.') }}
-					</p>
-					<div v-for="app in plan" :key="app.id" class="is-flex is-align-items-flex-start mb-3">
-						<b-checkbox v-model="selected" :native-value="app.id" class="mr-1 mt-1" size="is-small"></b-checkbox>
-						<img :src="iconOf(app)" alt="" class="app-icon mr-2" @error="failedIcons[app.id] = true" />
-						<div class="is-flex-grow-1">
-							<p class="is-size-7 has-text-weight-bold">{{ app.title }}</p>
-							<p v-for="service in app.services" :key="service.name" class="is-size-7 _has-text-gray service-line">
-								{{ $t(describe(app, service).message, describe(app, service).params) }}
-							</p>
-						</div>
+				<section v-if="!plan.length && !error" class="settings-card has-anatomy">
+					<div class="_head">
+						<span class="_tile is-ok" aria-hidden="true"><b-icon icon="check" /></span>
+						<p class="_text _hint">
+							{{ $t('Every app is current, as far as the catalogue and the registries say.') }}
+						</p>
 					</div>
+				</section>
+				<template v-else-if="plan.length">
+					<section v-for="app in plan" :key="app.id" class="settings-card has-anatomy">
+						<div class="_head">
+							<b-checkbox v-model="selected" :native-value="app.id" class="mr-0" size="is-small"></b-checkbox>
+							<img :src="iconOf(app)" alt="" class="app-icon" @error="failedIcons[app.id] = true">
+							<div class="_text">
+								<p class="_name">{{ app.title }}</p>
+								<p v-for="service in app.services" :key="service.name" class="_hint service-line">
+									{{ $t(describe(app, service).message, describe(app, service).params) }}
+								</p>
+							</div>
+						</div>
+					</section>
 				</template>
 			</template>
 		</section>
@@ -211,5 +226,12 @@ export default {
 
 .service-line {
 	word-break: break-all;
+}
+
+// the apps of a run: one line each, the card's rule between them
+._rows {
+	gap: 0;
+	padding-top: 0.25rem;
+	padding-bottom: 0.25rem;
 }
 </style>

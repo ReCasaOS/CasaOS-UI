@@ -1,10 +1,24 @@
 <template>
 	<div class="modal-card git-app">
-		<header class="modal-card-head">
-			<h3 class="title is-header">{{ $t('An app from a git repository') }}</h3>
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="source-branch" /></span>
+			<div class="_text">
+				<h3 class="title is-header">{{ $t('An app from a git repository') }}</h3>
+				<p v-if="step === 'review'" class="is-size-7 _has-text-gray">{{ $t('Read from {files}.', { files: app.compose.files.join(', ') }) }}</p>
+			</div>
+			<!-- while it runs, where the deployment stands; its end is said in full under the steps -->
+			<span v-if="step === 'deploy' && !outcome" class="_chip is-info">{{ status }}</span>
 		</header>
 
 		<section class="modal-card-body">
+			<!-- where the three steps stand -->
+			<ol class="_steps mb-3">
+				<li v-for="(label, index) in stepLabels" :key="label" :aria-current="index === stepIndex ? 'step' : null" :class="{ 'is-current': index === stepIndex, 'is-done': index < stepIndex }" class="is-size-7">
+					<span class="_mark" aria-hidden="true">{{ index < stepIndex ? '✓' : index + 1 }}</span>
+					<span>{{ $t(label) }}</span>
+				</li>
+			</ol>
+
 			<b-message v-if="error" class="mb-3" size="is-small" type="is-danger">
 				<p>{{ error }}</p>
 				<!-- a repository without a compose file: what to add, as the server wrote it -->
@@ -13,49 +27,58 @@
 
 			<!-- 1. the repository, and how to reach it -->
 			<template v-if="step === 'repository'">
-				<b-field :label="$t('Repository URL')">
-					<b-input v-model="url" :disabled="!!app" placeholder="https://github.com/owner/app.git"></b-input>
-				</b-field>
-				<b-field :label="$t('Mode')">
-					<b-select v-model="follow" :disabled="!!app" expanded>
-						<option value="branch">{{ $t('Follow a branch') }}</option>
-						<option value="tags">{{ $t('Follow tags') }}</option>
-					</b-select>
-				</b-field>
-				<b-field v-if="follow === 'branch'" :label="$t('Branch')" :message="$t('Empty: the branch the repository names as its default.')">
-					<b-input v-model="branch" :disabled="!!app"></b-input>
-				</b-field>
-				<template v-else>
-					<b-field :label="$t('Tag pattern')" :message="$t('For example v2.* to stay on version 2; empty for every version tag.')">
-						<b-input v-model="tagPattern" :disabled="!!app"></b-input>
-					</b-field>
-					<b-field>
-						<b-checkbox v-model="prereleases" :disabled="!!app">{{ $t('Include pre-releases (-rc, -beta)') }}</b-checkbox>
-					</b-field>
-				</template>
-				<b-field :label="$t('App name')">
-					<b-input v-model="name" :disabled="!!app"></b-input>
-				</b-field>
-				<b-field :label="$t('Access')">
-					<b-select v-model="access" :disabled="!!app" expanded>
-						<option value="none">{{ $t('Public repository, nothing needed') }}</option>
-						<option value="key">{{ $t('Deploy key') }}</option>
-						<option value="token">{{ $t('Access token') }}</option>
-					</b-select>
-				</b-field>
-				<b-field v-if="access === 'token'" :label="$t('Token')">
-					<b-input v-model="token" :disabled="!!app" autocomplete="off" password-reveal type="password"></b-input>
-				</b-field>
-
-				<!-- The key is made as the app is registered, and nothing is cloned until
-					the owner has added it to the repository. -->
-				<template v-if="app && app.public_key">
-					<p class="is-size-7 mb-2">{{ $t('Add this key to the repository as a read-only deploy key, then continue.') }}</p>
-					<div class="is-flex is-align-items-flex-start">
-						<pre class="git-app__text is-flex-grow-1 mr-2">{{ app.public_key }}</pre>
-						<b-button :label="$t('Copy')" rounded size="is-small" @click="copyKey"></b-button>
+				<section class="settings-card has-anatomy">
+					<div class="_body pt-3">
+						<b-field :label="$t('Repository URL')">
+							<b-input v-model="url" :disabled="!!app" placeholder="https://github.com/owner/app.git"></b-input>
+						</b-field>
+						<b-field :label="$t('Mode')">
+							<b-select v-model="follow" :disabled="!!app" expanded>
+								<option value="branch">{{ $t('Follow a branch') }}</option>
+								<option value="tags">{{ $t('Follow tags') }}</option>
+							</b-select>
+						</b-field>
+						<b-field v-if="follow === 'branch'" :label="$t('Branch')" :message="$t('Empty: the branch the repository names as its default.')">
+							<b-input v-model="branch" :disabled="!!app"></b-input>
+						</b-field>
+						<template v-else>
+							<b-field :label="$t('Tag pattern')" :message="$t('For example v2.* to stay on version 2; empty for every version tag.')">
+								<b-input v-model="tagPattern" :disabled="!!app"></b-input>
+							</b-field>
+							<b-field>
+								<b-checkbox v-model="prereleases" :disabled="!!app">{{ $t('Include pre-releases (-rc, -beta)') }}</b-checkbox>
+							</b-field>
+						</template>
+						<b-field :label="$t('App name')" class="mb-0">
+							<b-input v-model="name" :disabled="!!app"></b-input>
+						</b-field>
 					</div>
-				</template>
+				</section>
+
+				<section class="settings-card has-anatomy">
+					<div class="_body pt-3">
+						<b-field :label="$t('Access')" class="mb-0">
+							<b-select v-model="access" :disabled="!!app" expanded>
+								<option value="none">{{ $t('Public repository, nothing needed') }}</option>
+								<option value="key">{{ $t('Deploy key') }}</option>
+								<option value="token">{{ $t('Access token') }}</option>
+							</b-select>
+						</b-field>
+						<b-field v-if="access === 'token'" :label="$t('Token')" class="mb-0">
+							<b-input v-model="token" :disabled="!!app" autocomplete="off" password-reveal type="password"></b-input>
+						</b-field>
+
+						<!-- The key is made as the app is registered, and nothing is cloned until
+							the owner has added it to the repository. -->
+						<template v-if="app && app.public_key">
+							<p class="is-size-7">{{ $t('Add this key to the repository as a read-only deploy key, then continue.') }}</p>
+							<div class="is-flex is-align-items-flex-start">
+								<pre class="git-app__text is-flex-grow-1 mr-2">{{ app.public_key }}</pre>
+								<b-button :label="$t('Copy')" rounded size="is-small" @click="copyKey"></b-button>
+							</div>
+						</template>
+					</div>
+				</section>
 
 				<!-- the check runs on the server, and Cancel waits for it: say what takes the time -->
 				<p v-if="cloning" class="is-size-7 _has-text-gray mt-2">{{ $t('Cloning the repository…') }}</p>
@@ -63,42 +86,53 @@
 
 			<!-- 2. what the repository will run, before anything runs -->
 			<template v-else-if="step === 'review'">
-				<p class="is-size-7 _has-text-gray mb-3">{{ $t('Read from {files}.', { files: app.compose.files.join(', ') }) }}</p>
-				<div v-for="service in app.compose.services" :key="service.name" class="mb-3 git-app__service">
-					<p class="is-size-7">
-						<span class="has-text-weight-bold">{{ service.name }}</span>
-						<span class="_has-text-gray"> · {{ service.build ? $t('built from the repository') : service.image }}</span>
-					</p>
-					<p v-if="service.ports && service.ports.length" class="is-size-7 _has-text-gray">
-						{{ $t('Published ports: {ports}', { ports: service.ports.join(', ') }) }}
-					</p>
-					<p v-if="service.volumes && service.volumes.length" class="is-size-7 _has-text-gray">
-						{{ $t('Volumes: {volumes}', { volumes: service.volumes.join(', ') }) }}
-					</p>
-				</div>
+				<section v-for="service in app.compose.services" :key="service.name" class="git-app__service settings-card has-anatomy">
+					<div class="_head">
+						<div class="_text">
+							<p class="_name">{{ service.name }}</p>
 
-				<b-message v-if="sensitive.length" size="is-small" type="is-warning">
+							<p v-if="service.ports && service.ports.length" class="_hint">
+								{{ $t('Published ports: {ports}', { ports: service.ports.join(', ') }) }}
+							</p>
+							<p v-if="service.volumes && service.volumes.length" class="_hint">
+								{{ $t('Volumes: {volumes}', { volumes: service.volumes.join(', ') }) }}
+							</p>
+						</div>
+						<span v-if="service.build" class="_chip is-info">{{ $t('built from the repository') }}</span>
+						<span v-else class="_chip _mono _image">{{ service.image }}</span>
+					</div>
+				</section>
+
+				<b-message v-if="sensitive.length" class="mb-3" size="is-small" type="is-warning">
 					<p>{{ $t('These services reach beyond their own container. Deploy them only from a repository you trust.') }}</p>
 					<p v-for="service in sensitive" :key="service.name">
 						{{ service.name }}: {{ service.sensitive.map(option => $t(sensitiveLabel(option))).join(', ') }}
 					</p>
 				</b-message>
 
-				<p class="has-text-weight-bold is-size-7 mt-4 mb-2">.env</p>
-				<p class="is-size-7 _has-text-gray mb-2">
-					{{ $t('As with docker compose, COMPOSE_FILE names the compose file to deploy (docker-compose.prod.yml) and COMPOSE_PROFILES turns profiles on. The summary above shows the default file until the first deployment.') }}
-				</p>
-				<p v-if="app.env_tracked" class="is-size-7 _has-text-gray mb-2">
-					{{ $t('The repository tracks its .env file, so it cannot be edited here: an edit would modify a tracked file and block every later deployment.') }}
-				</p>
-				<Codemirror :options="envOptions" :value="env" class="git-app__env" @input="env = $event"></Codemirror>
+				<section class="settings-card has-anatomy">
+					<div class="_head pb-0">
+						<p class="_text _name">.env</p>
+					</div>
+					<div class="_body pt-2">
+						<p class="is-size-7 _has-text-gray">
+							{{ $t('As with docker compose, COMPOSE_FILE names the compose file to deploy (docker-compose.prod.yml) and COMPOSE_PROFILES turns profiles on. The summary above shows the default file until the first deployment.') }}
+						</p>
+						<p v-if="app.env_tracked" class="is-size-7 _has-text-gray">
+							{{ $t('The repository tracks its .env file, so it cannot be edited here: an edit would modify a tracked file and block every later deployment.') }}
+						</p>
+						<Codemirror :options="envOptions" :value="env" class="git-app__env" @input="env = $event"></Codemirror>
+					</div>
+				</section>
 			</template>
 
 			<!-- 3. the deployment, and the build as it goes -->
-			<template v-else>
-				<p :class="statusClass" class="is-size-7 mb-2">{{ status }}</p>
-				<pre ref="log" class="git-app__text git-app__log">{{ log }}</pre>
-			</template>
+			<section v-else class="settings-card has-anatomy">
+				<div class="_body pt-3">
+					<p v-if="outcome" :class="statusClass" class="is-size-7 has-text-weight-semibold">{{ status }}</p>
+					<pre ref="log" class="git-app__text git-app__log">{{ log }}</pre>
+				</div>
+			</section>
 		</section>
 
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
@@ -172,6 +206,13 @@ export default {
 		}
 	},
 	computed: {
+		// the three steps, as the head of the window names them
+		stepLabels() {
+			return ['Repository', 'Review (step)', 'Deployment']
+		},
+		stepIndex() {
+			return ['repository', 'review', 'deploy'].indexOf(this.step)
+		},
 		canRegister() {
 			return Boolean(this.url.trim() && this.name.trim() && (this.access !== 'token' || this.token))
 		},
@@ -406,5 +447,57 @@ export default {
 	height: 12rem;
 	border-radius: 0.5rem;
 	font-size: 0.8125rem;
+}
+
+// an image reference can be long: its chip wraps on a phone, where a chip otherwise never does
+.git-app__service ._chip._image {
+	height: auto;
+	min-height: 1.375rem;
+	max-width: 100%;
+	padding-top: 0.125rem;
+	padding-bottom: 0.125rem;
+	white-space: normal;
+}
+
+// the three steps, as the two-factor setup writes its own
+._steps {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem 0.875rem;
+	margin: 0;
+	list-style: none;
+	color: var(--casa-text-secondary);
+
+	li {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+	}
+
+	._mark {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.375rem;
+		height: 1.375rem;
+		border-radius: 50%;
+		background: var(--casa-hover-tint);
+		font-weight: 600;
+	}
+
+	.is-current {
+		color: var(--casa-text-strong);
+		font-weight: 600;
+
+		._mark {
+			background: $primary;
+			color: #fff;
+		}
+	}
+
+	.is-done ._mark {
+		background: rgba($success, 0.16);
+		color: $success;
+	}
 }
 </style>

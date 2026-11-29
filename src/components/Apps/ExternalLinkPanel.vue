@@ -1,19 +1,19 @@
 <template>
-	<div class="modal-card">
-		<!-- Modal-Card Header Start -->
-		<header class="modal-card-head">
-			<div class="is-flex-grow-1">
+	<div class="modal-card external-link">
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="link-variant" /></span>
+			<div class="_text">
 				<h3 class="title is-header">
 					{{ panelTitle }}
 				</h3>
+				<p class="is-size-7 _has-text-gray">{{ $t('A tile on the dashboard that opens an address, with nothing to install.') }}</p>
 			</div>
 			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close');" />
 		</header>
-		<!-- Modal-Card Header End -->
-		<!-- Modal-Card Body Start -->
+
 		<section class="modal-card-body ">
-			<div class="node-card">
-				<div class="mb-0">
+			<section class="settings-card has-anatomy">
+				<div class="_body pt-3">
 					<VeeForm ref="ob1" as="span">
 						<VeeField v-slot="{ errors, meta }" :model-value="hostname" name="hostname" rules="required">
 							<b-field :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }"
@@ -23,7 +23,7 @@
 									<label style="color:red">*</label>
 								</template>
 								<b-autocomplete ref="inputs" v-model="hostname" :data="filteredDataObj"
-									:placeholder="$t('Local URL,Pblic URL')" append-to-body field="hostname"
+									:placeholder="$t('Local URL, public URL')" append-to-body field="hostname"
 									max-height="120px" open-on-focus />
 							</b-field>
 						</VeeField>
@@ -49,7 +49,7 @@
 							</b-field>
 						</VeeField>
 
-						<b-field :label="$t('Icon URL')">
+						<b-field :label="$t('Icon URL')" class="mb-0">
 							<p class="control">
 								<span class="button is-static container-icon">
 									<b-image :key="icon" :src="icon" :src-fallback="require('@/assets/img/app/default.svg')"
@@ -60,17 +60,12 @@
 						</b-field>
 					</VeeForm>
 				</div>
-			</div>
+			</section>
 		</section>
-		<!-- Modal-Card Body End -->
-		<!-- Modal-Card Footer Start -->
-		<footer class="modal-card-foot is-flex is-align-items-center">
-			<div class="is-flex-grow-1"></div>
-			<div>
-				<b-button :label="$t('Connect')" :loading="isLoading" expaned rounded type="is-primary" @click="connect" />
-			</div>
+
+		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
+			<b-button :label="$t('Connect')" :loading="isLoading" rounded type="is-primary" @click="connect" />
 		</footer>
-		<!-- Modal-Card Footer End -->
 	</div>
 </template>
 
@@ -237,7 +232,7 @@ export default {
 
 .message-alert {
     padding: 0.4rem 1rem;
-    margin-bottom: 1.75rem;
+    margin-bottom: 0.75rem;
     background: var(--casa-warning-tint);
     border-radius: 4px;
     color: #d99000;

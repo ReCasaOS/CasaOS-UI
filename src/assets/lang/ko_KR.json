@@ -149,6 +149,7 @@
   "CATEGORY": "카테고리",
   "DEVELOPER": "개발자",
   "REQUIRE": "필수",
+  "MEMORY REQUIRED": "필수 메모리",
   "MEMORY": "메모리",
   "DISK": "디스크",
   "App Store": "앱스토어",

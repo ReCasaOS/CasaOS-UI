@@ -1,176 +1,190 @@
 <template>
 	<section class="modal-card-body containers-tab">
-		<div class="is-flex is-align-items-center mb-2">
-			<p class="has-text-full-03 is-size-7 is-flex-grow-1">
-				{{ $t('One row per container of this app, as Docker sees it right now.') }}
-			</p>
-			<b-button :loading="isLoading" rounded size="is-small" @click="load">
-				{{ $t('Refresh') }}
-			</b-button>
-		</div>
-
-		<b-message v-if="error" class="mb-0" size="is-small" type="is-danger">
-			{{ error }}
-		</b-message>
-
-		<b-table v-else :data="rows" :loading="isLoading" :mobile-cards="false" :opened-detailed="opened"
-			:show-detail-icon="false" class="is-size-7" custom-row-key="key" detail-key="key" detailed>
-			<b-table-column v-slot="{ row }" :label="$t('Service')" field="service">
-				<span class="has-text-weight-medium">{{ row.service }}</span>
-				<!-- Almost every service holds a single container and naming it would say
-					nothing; a scaled one needs the name to tell its replicas apart. -->
-				<div v-if="row.replicas > 1" class="containers-tab__mono has-text-full-03">
-					{{ row.name }}
-				</div>
-			</b-table-column>
-
-			<b-table-column v-slot="{ row }" :label="$t('State')" field="state">
-				<b-tag v-if="stateOf(row)" :title="$t(stateOf(row).hint)" :type="stateOf(row).type">
-					{{ $t(stateOf(row).label) }}
-				</b-tag>
-				<span v-else>{{ row.state }}</span>
-			</b-table-column>
-
-			<b-table-column v-slot="{ row }" :label="$t('Health')" field="health">
-				<!-- The chip opens what it stands for: the command, how often it runs and
-					what it last answered. -->
-				<button v-if="healthOf(row).tag" :aria-expanded="isOpen(row)" :title="isOpen(row) ? $t('Hide the health check') : $t('Show the health check')"
-					class="containers-tab__health" data-action="health" type="button" @click="toggle(row)">
-					<b-tag :type="healthOf(row).tag.type">
-						{{ $t(healthOf(row).tag.label) }}
-					</b-tag>
-					<b-icon :icon="isOpen(row) ? 'chevron-up' : 'chevron-down'" custom-size="mdi-18px" />
-				</button>
-				<span v-else class="has-text-full-03">{{ healthOf(row).text ? $t(healthOf(row).text) : '-' }}</span>
-			</b-table-column>
-
-			<b-table-column v-slot="{ row }" :label="$t('Image')" field="image">
-				<span class="containers-tab__mono">{{ row.image }}</span>
-			</b-table-column>
-
-			<b-table-column v-slot="{ row }" :label="$t('CPU')" field="cpu" numeric>
-				<span v-if="statsOf(row)">{{ cpuText(statsOf(row)) }}</span>
-				<span v-else class="has-text-full-03">-</span>
-			</b-table-column>
-
-			<b-table-column v-slot="{ row }" :label="$t('Memory')" field="memory">
-				<span v-if="statsOf(row)" class="containers-tab__mono">{{ memoryText(statsOf(row)) }}</span>
-				<span v-else class="has-text-full-03">-</span>
-			</b-table-column>
-
-			<b-table-column v-slot="{ row }" :label="$t('Published ports')" field="ports">
-				<span v-if="!row.ports.length" class="has-text-full-03">{{ $t('None') }}</span>
-				<template v-else>
-					<div v-for="port in row.ports" :key="port" class="containers-tab__port">
-						{{ port }}
-					</div>
-				</template>
-			</b-table-column>
-
-			<b-table-column v-slot="{ row }" :label="$t('Uptime')" field="uptime">
-				<span v-if="row.uptime">{{ row.uptime }}</span>
-				<span v-else class="has-text-full-03">-</span>
-			</b-table-column>
-
-			<b-table-column v-slot="{ row }" :label="$t('Exit code')" field="exitCode" numeric>
-				<span v-if="row.exitCode !== null">{{ row.exitCode }}</span>
-				<span v-else class="has-text-full-03">-</span>
-			</b-table-column>
-
-			<b-table-column v-slot="{ row }" :label="$t('Actions')">
-				<div class="containers-tab__actions">
-					<!-- One service at a time: the app-level buttons take the whole stack
-						down, which is a bigger outage than the fault they usually fix. -->
-					<b-tooltip v-for="act in actionsFor(row)" :key="act.action" :label="$t(act.label)"
-						position="is-left" type="is-dark">
-						<b-button :data-action="act.action"
-							:disabled="!!busy[row.id]"
-							:icon-left="act.icon"
-							:loading="busy[row.id] === act.action"
-							class="mr-1"
-							rounded
-							size="is-small"
-							@click="run(row, act.action)" />
-					</b-tooltip>
-					<b-tooltip :label="logsTooltip(row)" position="is-left" type="is-dark">
-						<b-button :disabled="!row.id"
-							class="mr-1"
-							data-action="logs"
-							icon-left="text-box-outline"
-							rounded
-							size="is-small"
-							@click="open(row, 'logs')" />
-					</b-tooltip>
-					<b-tooltip :label="terminalTooltip(row)" position="is-left" type="is-dark">
-						<b-button :disabled="row.state !== 'running'"
-							data-action="terminal"
-							icon-left="console"
-							rounded
-							size="is-small"
-							@click="open(row, 'terminal')" />
-					</b-tooltip>
-					<!-- the container's files are read through its running process -->
-					<b-tooltip :label="filesTooltip(row)" position="is-left" type="is-dark">
-						<b-button :disabled="row.state !== 'running'"
-							class="ml-1"
-							data-action="files"
-							icon-left="folder-outline"
-							rounded
-							size="is-small"
-							@click="open(row, 'files')" />
-					</b-tooltip>
-				</div>
-			</b-table-column>
-
-			<template #detail="{ row }">
-				<div class="containers-tab__check" data-health-detail>
-					<b-message v-if="healthError[row.id]" class="mb-0" size="is-small" type="is-danger">
-						{{ healthError[row.id] }}
-					</b-message>
-					<p v-else-if="!health[row.id]" class="has-text-full-03">
-						{{ $t('Loading…') }}
+		<section class="settings-card has-anatomy">
+			<div class="_head">
+				<span class="_tile is-plain" aria-hidden="true"><b-icon icon="layers-outline" /></span>
+				<div class="_text">
+					<p class="_name">{{ $t('Containers') }}</p>
+					<p class="_hint">
+						{{ $t('One row per container of this app, as Docker sees it right now.') }}
 					</p>
+				</div>
+				<span v-if="withContainer.length" class="_chip">{{ countText }}</span>
+				<b-button :loading="isLoading" rounded size="is-small" @click="load">
+					{{ $t('Refresh') }}
+				</b-button>
+			</div>
+
+			<b-message v-if="error" class="mx-4 mb-4" size="is-small" type="is-danger">
+				{{ error }}
+			</b-message>
+
+			<b-table v-else :data="rows" :loading="isLoading" :mobile-cards="false" :opened-detailed="opened"
+				:show-detail-icon="false" class="is-size-7" custom-row-key="key" detail-key="key" detailed>
+				<b-table-column v-slot="{ row }" :label="$t('Service')" field="service">
+					<span class="has-text-weight-medium">{{ row.service }}</span>
+					<!-- Almost every service holds a single container and naming it would say
+					nothing; a scaled one needs the name to tell its replicas apart. -->
+					<div v-if="row.replicas > 1" class="containers-tab__mono has-text-full-03">
+						{{ row.name }}
+					</div>
+				</b-table-column>
+
+				<b-table-column v-slot="{ row }" :label="$t('State')" field="state">
+					<span v-if="stateOf(row)" :class="toneOf(stateOf(row).type)" :title="$t(stateOf(row).hint)" class="_chip">
+						{{ $t(stateOf(row).label) }}
+					</span>
+					<span v-else>{{ row.state }}</span>
+				</b-table-column>
+
+				<b-table-column v-slot="{ row }" :label="$t('Health')" field="health">
+					<!-- The chip opens what it stands for: the command, how often it runs and
+					what it last answered. -->
+					<button v-if="healthOf(row).tag" :aria-expanded="isOpen(row)" :title="isOpen(row) ? $t('Hide the health check') : $t('Show the health check')"
+						class="containers-tab__health" data-action="health" type="button" @click="toggle(row)">
+						<span :class="toneOf(healthOf(row).tag.type)" class="_chip">
+							{{ $t(healthOf(row).tag.label) }}
+						</span>
+						<b-icon :icon="isOpen(row) ? 'chevron-up' : 'chevron-down'" custom-size="mdi-18px" />
+					</button>
+					<span v-else class="has-text-full-03">{{ healthOf(row).text ? $t(healthOf(row).text) : '-' }}</span>
+				</b-table-column>
+
+				<b-table-column v-slot="{ row }" :label="$t('Image')" field="image">
+					<span class="containers-tab__mono">{{ row.image }}</span>
+				</b-table-column>
+
+				<b-table-column v-slot="{ row }" :label="$t('CPU')" field="cpu" numeric>
+					<span v-if="statsOf(row)">{{ cpuText(statsOf(row)) }}</span>
+					<span v-else class="has-text-full-03">-</span>
+				</b-table-column>
+
+				<b-table-column v-slot="{ row }" :label="$t('Memory')" field="memory">
+					<span v-if="statsOf(row)" class="containers-tab__mono">{{ memoryText(statsOf(row)) }}</span>
+					<span v-else class="has-text-full-03">-</span>
+				</b-table-column>
+
+				<b-table-column v-slot="{ row }" :label="$t('Published ports')" field="ports">
+					<span v-if="!row.ports.length" class="has-text-full-03">{{ $t('None') }}</span>
 					<template v-else>
-						<template v-if="health[row.id].command">
+						<div v-for="port in row.ports" :key="port" class="containers-tab__port">
+							{{ port }}
+						</div>
+					</template>
+				</b-table-column>
+
+				<b-table-column v-slot="{ row }" :label="$t('Uptime')" field="uptime">
+					<span v-if="row.uptime">{{ row.uptime }}</span>
+					<span v-else class="has-text-full-03">-</span>
+				</b-table-column>
+
+				<b-table-column v-slot="{ row }" :label="$t('Exit code')" field="exitCode" numeric>
+					<span v-if="row.exitCode !== null">{{ row.exitCode }}</span>
+					<span v-else class="has-text-full-03">-</span>
+				</b-table-column>
+
+				<b-table-column v-slot="{ row }" :label="$t('Actions')">
+					<div class="containers-tab__actions">
+						<!-- One service at a time: the app-level buttons take the whole stack
+						down, which is a bigger outage than the fault they usually fix. -->
+						<b-tooltip v-for="act in actionsFor(row)" :key="act.action" :label="$t(act.label)"
+							position="is-left" type="is-dark">
+							<b-button :data-action="act.action"
+								:disabled="!!busy[row.id]"
+								:icon-left="act.icon"
+								:loading="busy[row.id] === act.action"
+								class="mr-1"
+								rounded
+								size="is-small"
+								@click="run(row, act.action)" />
+						</b-tooltip>
+						<b-tooltip :label="logsTooltip(row)" position="is-left" type="is-dark">
+							<b-button :disabled="!row.id"
+								class="mr-1"
+								data-action="logs"
+								icon-left="text-box-outline"
+								rounded
+								size="is-small"
+								@click="open(row, 'logs')" />
+						</b-tooltip>
+						<b-tooltip :label="terminalTooltip(row)" position="is-left" type="is-dark">
+							<b-button :disabled="row.state !== 'running'"
+								data-action="terminal"
+								icon-left="console"
+								rounded
+								size="is-small"
+								@click="open(row, 'terminal')" />
+						</b-tooltip>
+						<!-- the container's files are read through its running process -->
+						<b-tooltip :label="filesTooltip(row)" position="is-left" type="is-dark">
+							<b-button :disabled="row.state !== 'running'"
+								class="ml-1"
+								data-action="files"
+								icon-left="folder-outline"
+								rounded
+								size="is-small"
+								@click="open(row, 'files')" />
+						</b-tooltip>
+					</div>
+				</b-table-column>
+
+				<template #detail="{ row }">
+					<div class="containers-tab__check" data-health-detail>
+						<div class="containers-tab__check-head">
+							<div class="containers-tab__check-text">
+								<p class="has-text-weight-semibold">
+									{{ $t('Health check') }}
+								</p>
+								<p v-if="health[row.id] && !healthError[row.id]" class="has-text-full-03">
+									{{ timingOf(health[row.id]) }}
+								</p>
+							</div>
+							<!-- the Compose tab of an app built from a repository only says where its file is edited -->
+							<b-button v-if="canEditCompose" data-action="edit-check" rounded size="is-small" @click="$emit('compose')">
+								{{ $t('Edit in Compose') }}
+							</b-button>
+							<b-button data-action="check-logs" rounded size="is-small" @click="open(row, 'logs')">
+								{{ $t('Logs') }}
+							</b-button>
+						</div>
+						<b-message v-if="healthError[row.id]" class="mb-0" size="is-small" type="is-danger">
+							{{ healthError[row.id] }}
+						</b-message>
+						<p v-else-if="!health[row.id]" class="has-text-full-03">
+							{{ $t('Loading…') }}
+						</p>
+						<template v-else>
+							<template v-if="health[row.id].command">
+								<p class="has-text-full-03">
+									{{ $t('Command') }}
+								</p>
+								<p class="containers-tab__mono containers-tab__command mb-2">
+									{{ health[row.id].command }}
+								</p>
+							</template>
+
 							<p class="has-text-full-03">
-								{{ $t('Command') }}
+								{{ $t('Last checks') }}
 							</p>
-							<p class="containers-tab__mono mb-2">
-								{{ health[row.id].command }}
+							<p v-if="!runsOf(row).length" class="has-text-full-03">
+								{{ $t('The check has not run yet.') }}
+							</p>
+							<p v-for="(check, index) in runsOf(row)" :key="index" :class="check.passed ? 'has-text-success' : 'has-text-danger'"
+								class="containers-tab__mono">
+								{{ check.at }} {{ check.passed ? $t('passed') : $t('failed ({code})', { code: check.exitCode }) }}<template v-if="check.output"> — {{ check.output }}</template>
 							</p>
 						</template>
-						<p class="has-text-full-03 mb-2">
-							{{ timingOf(health[row.id]) }}
-						</p>
-						<p class="has-text-full-03">
-							{{ $t('Last checks') }}
-						</p>
-						<p v-if="!runsOf(row).length" class="has-text-full-03">
-							{{ $t('The check has not run yet.') }}
-						</p>
-						<p v-for="(check, index) in runsOf(row)" :key="index" :class="check.passed ? 'has-text-success' : 'has-text-danger'"
-							class="containers-tab__mono">
-							{{ check.at }} {{ check.passed ? $t('passed') : $t('failed ({code})', { code: check.exitCode }) }}<template v-if="check.output"> — {{ check.output }}</template>
-						</p>
-					</template>
-					<div class="mt-2">
-						<!-- the Compose tab of an app built from a repository only says where its file is edited -->
-						<b-button v-if="canEditCompose" class="mr-1" data-action="edit-check" rounded size="is-small" @click="$emit('compose')">
-							{{ $t('Edit in Compose') }}
-						</b-button>
-						<b-button data-action="check-logs" rounded size="is-small" @click="open(row, 'logs')">
-							{{ $t('Logs') }}
-						</b-button>
-					</div>
-				</div>
-			</template>
 
-			<template #empty>
-				<p class="has-text-centered has-text-full-03 is-size-7 py-4">
-					{{ $t('Docker knows no container for this app.') }}
-				</p>
-			</template>
-		</b-table>
+					</div>
+				</template>
+
+				<template #empty>
+					<p class="has-text-centered has-text-full-03 is-size-7 py-4">
+						{{ $t('Docker knows no container for this app.') }}
+					</p>
+				</template>
+			</b-table>
+		</section>
 	</section>
 </template>
 
@@ -207,6 +221,18 @@ export default {
 			healthError: {},
 		}
 	},
+	computed: {
+		// a service the compose file declares with no container has a line, and is not counted
+		withContainer() {
+			return this.rows.filter(row => row.id)
+		},
+		// "5 containers · 4 services": a scaled service holds several
+		countText() {
+			const containers = this.withContainer.length
+			const services = new Set(this.rows.map(row => row.service)).size
+			return `${this.$t(containers === 1 ? '{count} container' : '{count} containers', { count: containers })} · ${this.$t(services === 1 ? '{count} service' : '{count} services', { count: services })}`
+		},
+	},
 	mounted() {
 		this.load()
 		// Numbers nobody refreshes are not worth a column. Cleared below -- an
@@ -218,6 +244,10 @@ export default {
 		clearInterval(this.statsTimer)
 	},
 	methods: {
+		// a state or a health as the chip of the cards: the light tag cannot be read on a dark card
+		toneOf(type) {
+			return { 'is-success': 'is-ok', 'is-warning': 'is-warn', 'is-danger': 'is-bad' }[type] || ''
+		},
 		actionsFor(row) {
 			return containerActions(row)
 		},
@@ -411,8 +441,79 @@ export default {
     cursor: pointer;
   }
 
+  // the health check a line opens: a card of its own inside the table
   &__check {
-    padding: 0.25rem 0.5rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid $primary;
+    border-radius: 12px;
+    background: var(--casa-surface-card);
+  }
+
+  // what the check is and how often it runs, its two buttons at the right
+  &__check-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  &__check-text {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  &__command {
+    padding: 0.375rem 0.625rem;
+    border-radius: 0.5rem;
+    background: var(--casa-hover-tint);
+  }
+
+  // the table is the card's body: no ground of its own, edges on the card's padding
+  .settings-card {
+    overflow: hidden;
+  }
+
+  :deep(.table) {
+    background: transparent;
+
+    th {
+      border-width: 0 0 1px;
+      color: var(--casa-text-secondary);
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    td {
+      border-color: var(--casa-divider-soft);
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom-width: 0;
+    }
+
+    // the line a health check opens under: no ground nor shadow of its own, the card inside frames it
+    tr.detail {
+      background: transparent;
+      box-shadow: none;
+
+      .detail-container {
+        padding: 0.25rem 0;
+      }
+    }
+  }
+
+  @media screen and (min-width: 769px) {
+    :deep(.table) th:first-child,
+    :deep(.table) td:first-child {
+      padding-left: 1rem;
+    }
+
+    :deep(.table) th:last-child,
+    :deep(.table) td:last-child {
+      padding-right: 1rem;
+    }
   }
 }
 </style>

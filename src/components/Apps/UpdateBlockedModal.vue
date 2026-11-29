@@ -1,7 +1,11 @@
 <template>
 	<div aria-labelledby="update-blocked-title" aria-modal="true" class="modal-card update-blocked" role="dialog">
-		<header class="modal-card-head">
-			<h3 id="update-blocked-title" class="title is-header">{{ $t('Update of {name} blocked', { name: title }) }}</h3>
+		<header class="modal-card-head has-tile">
+			<span class="_tile is-warn" aria-hidden="true"><i class="mdi mdi-24px mdi-shield-alert-outline"></i></span>
+			<div class="_text">
+				<h3 id="update-blocked-title" class="title is-header">{{ $t('Update of {name} blocked', { name: title }) }}</h3>
+				<p class="is-size-7 _has-text-gray">{{ sentence }}</p>
+			</div>
 		</header>
 
 		<section class="modal-card-body">
@@ -10,19 +14,23 @@
 				<p class="is-size-7">{{ error }}</p>
 			</b-message>
 
-			<p class="is-size-7 mb-3">{{ sentence }}</p>
-
 			<!-- everything below comes from the box's scan: text only, never markup -->
-			<div v-for="(vuln, index) in shown" :key="index" class="vuln-line is-size-7 mb-2">
-				<p>
-					<a v-if="safeUrl(vuln.url)" :href="safeUrl(vuln.url)" rel="noopener noreferrer" target="_blank">{{ vuln.id }}</a>
-					<span v-else>{{ vuln.id }}</span>
-					<span v-if="vuln.package"> · {{ vuln.package }}</span>
-					<span v-if="vuln.fixed"> · {{ $t('fixed in {version}', { version: vuln.fixed }) }}</span>
-				</p>
-				<p v-if="vuln.title" class="_has-text-gray">{{ vuln.title }}</p>
-			</div>
-			<p v-if="hidden" class="is-size-7 _has-text-gray mb-2">{{ $t('and {count} more', { count: hidden }) }}</p>
+			<section v-if="shown.length" class="settings-card has-anatomy">
+				<div class="_body _vulns">
+					<div v-for="(vuln, index) in shown" :key="index" class="vuln-line is-size-7">
+						<p>
+							<a v-if="safeUrl(vuln.url)" :href="safeUrl(vuln.url)" rel="noopener noreferrer" target="_blank">{{ vuln.id }}</a>
+							<span v-else>{{ vuln.id }}</span>
+							<span v-if="vuln.package"> · {{ vuln.package }}</span>
+							<span v-if="vuln.fixed"> · {{ $t('fixed in {version}', { version: vuln.fixed }) }}</span>
+						</p>
+						<p v-if="vuln.title" class="_has-text-gray">{{ vuln.title }}</p>
+					</div>
+				</div>
+				<div v-if="hidden" class="_foot">
+					<p class="is-size-7 _has-text-gray">{{ $t('and {count} more', { count: hidden }) }}</p>
+				</div>
+			</section>
 
 			<p class="is-size-7 _has-text-gray mt-3">{{ $t('The app stays on the version it had. Nothing was changed.') }}</p>
 		</section>
@@ -100,3 +108,21 @@ export default {
 	},
 }
 </script>
+
+<style lang="scss" scoped>
+// one vulnerability per line, the card's rule between them
+._vulns {
+	gap: 0;
+	padding-top: 0.25rem;
+	padding-bottom: 0.25rem;
+}
+
+.vuln-line {
+	padding: 0.5rem 0;
+	overflow-wrap: anywhere;
+
+	& + .vuln-line {
+		border-top: 1px solid var(--casa-divider-soft);
+	}
+}
+</style>

@@ -22,209 +22,251 @@
 			</b-button>
 		</b-message>
 
-		<table class="table is-narrow is-fullwidth is-size-7">
-			<tbody>
-				<tr>
-					<th>{{ $t('Remote') }}</th>
-					<td class="git-repo-tab__mono">{{ gitApp.remote || '-' }}</td>
-				</tr>
-				<!-- an AppManagement older than tags sends no `follow`: the branch, as it was -->
-				<tr v-if="!gitApp.follow">
-					<th>{{ $t('Branch') }}</th>
-					<td>{{ gitApp.branch || '-' }}</td>
-				</tr>
-				<tr v-else class="git-repo-tab__follow">
-					<th>{{ $t('Mode') }}</th>
-					<td>
+		<!-- two columns on a wide window: the repository and how it is reached, then what calls it and what it last built -->
+		<div class="_columns">
+			<div>
+				<section class="settings-card has-anatomy">
+					<div class="_head pb-0">
+						<p class="_text _name">{{ $t('Repository') }}</p>
+					</div>
+					<div class="_body pt-2">
+						<table class="table is-narrow is-fullwidth is-size-7">
+							<tbody>
+								<tr>
+									<th>{{ $t('Remote') }}</th>
+									<td class="git-repo-tab__mono">{{ gitApp.remote || '-' }}</td>
+								</tr>
+								<!-- an AppManagement older than tags sends no `follow`: the branch, as it was -->
+								<tr v-if="!gitApp.follow">
+									<th>{{ $t('Branch') }}</th>
+									<td>{{ gitApp.branch || '-' }}</td>
+								</tr>
+								<tr v-else class="git-repo-tab__follow">
+									<th>{{ $t('Mode') }}</th>
+									<td>
+										<div class="is-flex is-align-items-center is-flex-wrap-wrap">
+											<b-select v-model="follow" :disabled="!canAct" class="mr-2 mb-1" size="is-small">
+												<option value="branch">{{ $t('Follow a branch') }}</option>
+												<option value="tags">{{ $t('Follow tags') }}</option>
+											</b-select>
+											<template v-if="follow === 'tags'">
+												<b-input v-model="tagPattern" :disabled="!canAct" :placeholder="$t('Every version tag')" class="mr-2 mb-1" size="is-small"></b-input>
+												<b-checkbox v-model="prereleases" :disabled="!canAct" class="mr-2 mb-1" size="is-small">
+													{{ $t('Include pre-releases (-rc, -beta)') }}
+												</b-checkbox>
+											</template>
+											<!-- the branch of a cloned app is the one its folder is on -->
+											<span v-else-if="gitApp.follow === 'branch'" class="mr-2 mb-1">{{ gitApp.branch || '-' }}</span>
+											<b-input v-else v-model="branch" :disabled="!canAct" :placeholder="$t('Default branch')" class="mr-2 mb-1" size="is-small"></b-input>
+											<b-button v-if="followChanged" :disabled="!canAct" :loading="busy === 'follow'" class="mb-1" rounded size="is-small" @click="saveFollow">
+												{{ $t('Save') }}
+											</b-button>
+										</div>
+										<p v-if="firstInMode" class="_has-text-gray">{{ $t('The first deployment in this mode is manual; automatic deployment resumes after it.') }}</p>
+									</td>
+								</tr>
+								<tr>
+									<th>{{ $t('Deployed') }}</th>
+									<td>
+										<template v-if="gitApp.deployed">
+											<span class="git-repo-tab__mono">{{ version(gitApp.deployed) }}</span>
+											{{ gitApp.deployed.subject }} · {{ when(gitApp.deployed.at) }}
+										</template>
+										<span v-else class="_has-text-gray">{{ $t('Not deployed yet.') }}</span>
+									</td>
+								</tr>
+								<tr v-if="gitApp.head">
+									<th>{{ $t('In the folder') }}</th>
+									<td>
+										<span class="git-repo-tab__mono">{{ short(gitApp.head.commit) }}</span>
+										{{ gitApp.head.subject }}
+										<p v-if="!gitApp.head.tracked_files_clean" class="has-text-danger-on-scheme">
+											{{ $t('Tracked files were modified in the folder. Every deployment is refused until they are restored.') }}
+										</p>
+									</td>
+								</tr>
+								<tr>
+									<th>{{ $t('Last check') }}</th>
+									<td>
+										<span v-if="gitApp.check">{{ when(gitApp.check.at) }} · </span>{{ $t(checkLine.message, checkLine.params) }}
+									</td>
+								</tr>
+								<tr v-if="stateTag">
+									<th>{{ $t('State') }}</th>
+									<td><b-tag :type="stateTag.type">{{ $t(stateTag.label) }}</b-tag></td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+					<!-- what is done with the repository, under what is known of it -->
+					<div class="_foot">
+						<b-button :disabled="!canAct" :loading="busy === 'check'" rounded size="is-small" @click="check('check')">
+							{{ $t('Check now') }}
+						</b-button>
+						<b-button :disabled="!canAct" :loading="busy === 'deploy'" rounded size="is-small" type="is-primary" @click="deploy">
+							{{ $t('Fetch and rebuild') }}
+						</b-button>
+						<b-button v-if="tagMode" :disabled="!canAct" :loading="busy === 'tags'" rounded size="is-small" @click="listTags">
+							{{ $t('Deploy a tag…') }}
+						</b-button>
+					</div>
+					<!-- the remote's eligible tags, highest first, as the server answered them -->
+					<div v-if="tags && tagMode" class="_body pt-3">
+						<p v-if="!tags.length" class="is-size-7 _has-text-gray">{{ $t('No tag to deploy.') }}</p>
+						<table v-else class="table is-narrow is-fullwidth is-size-7">
+							<tbody>
+								<tr v-for="(tag, index) in tags" :key="tag.name" class="git-repo-tab__tag">
+									<td>
+										<span class="git-repo-tab__mono">{{ tag.name }}</span> <span class="git-repo-tab__mono _has-text-gray">{{ short(tag.commit) }}</span>
+									</td>
+									<td>
+										<b-tag v-for="label in labelsOf(tag, index)" :key="label" class="mr-1">{{ $t(label) }}</b-tag>
+									</td>
+									<td class="has-text-right">
+										<b-button v-if="!labelsOf(tag, index).includes('deployed')" :disabled="!canAct" :loading="busy === `tag:${tag.name}`"
+											rounded size="is-small" @click="pickTag(tag)">
+											{{ $t('Deploy') }}
+										</b-button>
+									</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+				</section>
+
+				<section class="settings-card has-anatomy">
+					<div class="_head pb-0">
+						<p class="_text _name">{{ $t('Access') }}</p>
+					</div>
+					<div class="_body pt-2">
 						<div class="is-flex is-align-items-center is-flex-wrap-wrap">
-							<b-select v-model="follow" :disabled="!canAct" class="mr-2 mb-1" size="is-small">
-								<option value="branch">{{ $t('Follow a branch') }}</option>
-								<option value="tags">{{ $t('Follow tags') }}</option>
+							<b-select v-model="access" :disabled="!canAct" class="mr-2 mb-2" size="is-small">
+								<option value="none">{{ $t('Public repository, nothing needed') }}</option>
+								<option value="key">{{ $t('Deploy key') }}</option>
+								<option value="token">{{ $t('Access token') }}</option>
 							</b-select>
-							<template v-if="follow === 'tags'">
-								<b-input v-model="tagPattern" :disabled="!canAct" :placeholder="$t('Every version tag')" class="mr-2 mb-1" size="is-small"></b-input>
-								<b-checkbox v-model="prereleases" :disabled="!canAct" class="mr-2 mb-1" size="is-small">
-									{{ $t('Include pre-releases (-rc, -beta)') }}
-								</b-checkbox>
-							</template>
-							<!-- the branch of a cloned app is the one its folder is on -->
-							<span v-else-if="gitApp.follow === 'branch'" class="mr-2 mb-1">{{ gitApp.branch || '-' }}</span>
-							<b-input v-else v-model="branch" :disabled="!canAct" :placeholder="$t('Default branch')" class="mr-2 mb-1" size="is-small"></b-input>
-							<b-button v-if="followChanged" :disabled="!canAct" :loading="busy === 'follow'" class="mb-1" rounded size="is-small" @click="saveFollow">
+							<!-- write-only: a saved token never comes back -->
+							<b-input v-if="access === 'token'" v-model="token" :disabled="!canAct"
+								:placeholder="gitApp.token_set ? $t('A token is saved. Type one to replace it.') : $t('Token')"
+								autocomplete="off" class="mr-2 mb-2 _token" password-reveal size="is-small" type="password"></b-input>
+							<b-button :disabled="!canAct" :loading="busy === 'access'" class="mr-2 mb-2" rounded size="is-small" @click="saveAccess">
 								{{ $t('Save') }}
 							</b-button>
-						</div>
-						<p v-if="firstInMode" class="_has-text-gray">{{ $t('The first deployment in this mode is manual; automatic deployment resumes after it.') }}</p>
-					</td>
-				</tr>
-				<tr>
-					<th>{{ $t('Deployed') }}</th>
-					<td>
-						<template v-if="gitApp.deployed">
-							<span class="git-repo-tab__mono">{{ version(gitApp.deployed) }}</span>
-							{{ gitApp.deployed.subject }} · {{ when(gitApp.deployed.at) }}
-						</template>
-						<span v-else class="_has-text-gray">{{ $t('Not deployed yet.') }}</span>
-					</td>
-				</tr>
-				<tr v-if="gitApp.head">
-					<th>{{ $t('In the folder') }}</th>
-					<td>
-						<span class="git-repo-tab__mono">{{ short(gitApp.head.commit) }}</span>
-						{{ gitApp.head.subject }}
-						<p v-if="!gitApp.head.tracked_files_clean" class="has-text-danger-on-scheme">
-							{{ $t('Tracked files were modified in the folder. Every deployment is refused until they are restored.') }}
-						</p>
-					</td>
-				</tr>
-				<tr>
-					<th>{{ $t('Last check') }}</th>
-					<td>
-						<span v-if="gitApp.check">{{ when(gitApp.check.at) }} · </span>{{ $t(checkLine.message, checkLine.params) }}
-					</td>
-				</tr>
-				<tr v-if="stateTag">
-					<th>{{ $t('State') }}</th>
-					<td><b-tag :type="stateTag.type">{{ $t(stateTag.label) }}</b-tag></td>
-				</tr>
-			</tbody>
-		</table>
-
-		<p class="has-text-weight-bold is-size-7 mb-2">{{ $t('Access') }}</p>
-		<div class="is-flex is-align-items-center is-flex-wrap-wrap">
-			<b-select v-model="access" :disabled="!canAct" class="mr-2 mb-2" size="is-small">
-				<option value="none">{{ $t('Public repository, nothing needed') }}</option>
-				<option value="key">{{ $t('Deploy key') }}</option>
-				<option value="token">{{ $t('Access token') }}</option>
-			</b-select>
-			<!-- write-only: a saved token never comes back -->
-			<b-input v-if="access === 'token'" v-model="token" :disabled="!canAct"
-				:placeholder="gitApp.token_set ? $t('A token is saved. Type one to replace it.') : $t('Token')"
-				autocomplete="off" class="mr-2 mb-2" password-reveal size="is-small" type="password"></b-input>
-			<b-button :disabled="!canAct" :loading="busy === 'access'" class="mr-2 mb-2" rounded size="is-small" @click="saveAccess">
-				{{ $t('Save') }}
-			</b-button>
-			<b-button :disabled="!canAct" :loading="busy === 'test'" class="mb-2" rounded size="is-small" @click="check('test')">
-				{{ $t('Test access') }}
-			</b-button>
-		</div>
-		<div v-if="gitApp.access === 'key' && gitApp.public_key" class="is-flex is-align-items-flex-start mb-2">
-			<pre class="git-repo-tab__text is-flex-grow-1 mr-2">{{ gitApp.public_key }}</pre>
-			<b-button :aria-label="$t('Copy the public key')" :label="$t('Copy')" rounded size="is-small" @click="copyText(gitApp.public_key)"></b-button>
-		</div>
-
-		<p class="has-text-weight-bold is-size-7 mt-3 mb-2">{{ $t('Automatic rebuild') }}</p>
-		<b-switch :disabled="!canAct" :model-value="autoDeploy" size="is-small" @update:model-value="setAutoDeploy">
-			{{ tagMode ? $t('Deploy a newer tag as soon as a check finds it') : $t('Deploy a new commit as soon as a check finds it') }}
-		</b-switch>
-		<p class="is-size-7 has-text-danger-on-scheme mt-1">
-			{{ tagMode ? $t('It runs whatever is tagged with a higher version.') : $t('It runs whatever is pushed to the branch.') }}
-		</p>
-
-		<!-- an AppManagement older than webhooks sends no `webhook`: nothing to show -->
-		<template v-if="webhook">
-			<p class="has-text-weight-bold is-size-7 mt-3 mb-2">{{ $t('Webhook') }}</p>
-			<b-switch :disabled="!canAct" :model-value="webhookOn" size="is-small" @update:model-value="setWebhook">
-				{{ $t('Check on every push') }}
-			</b-switch>
-			<p v-if="!webhook.enabled" class="is-size-7 _has-text-gray mt-1">
-				{{ $t('Off: new commits wait for the five-minute check. A restored app comes back with its webhook off; turning it on makes a new secret to give the forge.') }}
-			</p>
-			<div v-else class="is-size-7 mt-2">
-				<p class="has-text-weight-bold mb-1">{{ $t('URL') }}</p>
-				<div class="is-flex is-align-items-center mb-1">
-					<span class="git-repo-tab__mono is-flex-grow-1 mr-2">{{ webhookUrl }}</span>
-					<b-button :aria-label="$t('Copy the URL')" :label="$t('Copy')" rounded size="is-small" @click="copyText(webhookUrl)"></b-button>
-				</div>
-				<p class="is-size-7 _has-text-gray mb-2">{{ $t('If your forge reaches the box by another address (a domain, a tunnel), use that one instead.') }}</p>
-
-				<p class="has-text-weight-bold mb-1">{{ $t('Secret') }}</p>
-				<div class="is-flex is-align-items-center is-flex-wrap-wrap mb-2">
-					<!-- hidden until asked: the screen may be shared -->
-					<span v-if="showSecret" class="git-repo-tab__mono is-flex-grow-1 mr-2 mb-1">{{ webhook.secret }}</span>
-					<span v-else :aria-label="$t('Hidden')" class="git-repo-tab__mono is-flex-grow-1 mr-2 mb-1" role="img">••••••••••••••••</span>
-					<b-button :label="showSecret ? $t('Hide') : $t('Show')" class="mr-2 mb-1" rounded size="is-small" @click="showSecret = !showSecret"></b-button>
-					<b-button :aria-label="$t('Copy the secret')" :label="$t('Copy')" class="mr-2 mb-1" rounded size="is-small" @click="copyText(webhook.secret)"></b-button>
-					<b-button :disabled="!canAct" :label="$t('Regenerate')" :loading="busy === 'secret'" class="mb-1" rounded size="is-small" @click="confirmRegenerate"></b-button>
-				</div>
-
-				<p class="has-text-weight-bold mb-1">{{ $t('How to set it up') }}</p>
-				<b-tabs v-model="howTo" :animated="false" size="is-small">
-					<b-tab-item v-for="guide in howTos" :key="guide.forge" :label="guide.forge" :value="guide.forge">
-						<ol class="git-repo-tab__steps">
-							<li v-for="step in guide.steps" :key="step">{{ $t(step) }}</li>
-						</ol>
-					</b-tab-item>
-				</b-tabs>
-
-				<p class="has-text-weight-bold mb-1">{{ $t('Last delivery') }}</p>
-				<p v-if="webhook.last_delivery">{{ deliveryLine }}</p>
-				<p v-else class="is-size-7 _has-text-gray">
-					{{ $t('No delivery yet.') }} {{ $t('The forge must be able to reach the box. GitHub sends a ping as the webhook is saved: that is enough to check.') }}
-				</p>
-			</div>
-		</template>
-
-		<div class="is-flex is-flex-wrap-wrap mt-4">
-			<b-button :disabled="!canAct" :loading="busy === 'check'" class="mr-2 mb-1" rounded size="is-small" @click="check('check')">
-				{{ $t('Check now') }}
-			</b-button>
-			<b-button :disabled="!canAct" :loading="busy === 'deploy'" class="mr-2 mb-1" rounded size="is-small" type="is-primary" @click="deploy">
-				{{ $t('Fetch and rebuild') }}
-			</b-button>
-			<b-button v-if="tagMode" :disabled="!canAct" :loading="busy === 'tags'" class="mb-1" rounded size="is-small" @click="listTags">
-				{{ $t('Deploy a tag…') }}
-			</b-button>
-		</div>
-
-		<!-- the remote's eligible tags, highest first, as the server answered them -->
-		<template v-if="tags && tagMode">
-			<p v-if="!tags.length" class="is-size-7 _has-text-gray mt-2">{{ $t('No tag to deploy.') }}</p>
-			<table v-else class="table is-narrow is-fullwidth is-size-7 mt-2">
-				<tbody>
-					<tr v-for="(tag, index) in tags" :key="tag.name" class="git-repo-tab__tag">
-						<td>
-							<span class="git-repo-tab__mono">{{ tag.name }}</span> <span class="git-repo-tab__mono _has-text-gray">{{ short(tag.commit) }}</span>
-						</td>
-						<td>
-							<b-tag v-for="label in labelsOf(tag, index)" :key="label" class="mr-1">{{ $t(label) }}</b-tag>
-						</td>
-						<td class="has-text-right">
-							<b-button v-if="!labelsOf(tag, index).includes('deployed')" :disabled="!canAct" :loading="busy === `tag:${tag.name}`"
-								rounded size="is-small" @click="pickTag(tag)">
-								{{ $t('Deploy') }}
+							<b-button :disabled="!canAct" :loading="busy === 'test'" class="mb-2" rounded size="is-small" @click="check('test')">
+								{{ $t('Test access') }}
 							</b-button>
-						</td>
-					</tr>
-				</tbody>
-			</table>
-		</template>
+						</div>
+						<div v-if="gitApp.access === 'key' && gitApp.public_key" class="is-flex is-align-items-flex-start">
+							<pre class="git-repo-tab__text is-flex-grow-1 mr-2">{{ gitApp.public_key }}</pre>
+							<b-button :aria-label="$t('Copy the public key')" :label="$t('Copy')" rounded size="is-small" @click="copyText(gitApp.public_key)"></b-button>
+						</div>
+					</div>
+				</section>
 
-		<p class="has-text-weight-bold is-size-7 mt-4 mb-2">{{ $t('Last build') }}</p>
-		<pre ref="log" class="git-repo-tab__text git-repo-tab__log">{{ log || $t('No build yet.') }}</pre>
+				<section class="settings-card has-anatomy">
+					<div class="_head pb-0">
+						<p class="_text _name">{{ $t('Automatic rebuild') }}</p>
+					</div>
+					<div class="_body pt-2">
+						<b-switch :disabled="!canAct" :model-value="autoDeploy" size="is-small" @update:model-value="setAutoDeploy">
+							{{ tagMode ? $t('Deploy a newer tag as soon as a check finds it') : $t('Deploy a new commit as soon as a check finds it') }}
+						</b-switch>
+						<p class="is-size-7 has-text-danger-on-scheme">
+							{{ tagMode ? $t('It runs whatever is tagged with a higher version.') : $t('It runs whatever is pushed to the branch.') }}
+						</p>
+					</div>
+				</section>
+			</div>
 
-		<p class="has-text-weight-bold is-size-7 mt-4 mb-2">{{ $t('Last deployments') }}</p>
-		<p v-if="!history.length" class="is-size-7 _has-text-gray">{{ $t('No deployment yet.') }}</p>
-		<table v-else class="table is-narrow is-fullwidth is-size-7">
-			<tbody>
-				<tr v-for="entry in history" :key="`${entry.commit}-${entry.at}`" class="git-repo-tab__deployment">
-					<td>
-						<span class="git-repo-tab__mono">{{ version(entry) }}</span> {{ entry.subject }}
-						<p class="_has-text-gray">{{ when(entry.at) }}</p>
-					</td>
-					<td>
-						<b-tag :type="outcomeTag(entry.outcome).type">{{ $t(outcomeTag(entry.outcome).label) }}</b-tag>
-						<p v-if="entry.reason" class="_has-text-gray">{{ entry.reason }}</p>
-					</td>
-					<td class="has-text-right">
-						<b-button v-if="canRevert(gitApp, entry)" :disabled="!canAct" :loading="busy === entry.commit" rounded
-							size="is-small" @click="confirmRevert(entry)">
-							{{ $t('Revert to this version') }}
-						</b-button>
-					</td>
-				</tr>
-			</tbody>
-		</table>
+			<div>
+				<!-- an AppManagement older than webhooks sends no `webhook`: nothing to show -->
+				<section v-if="webhook" class="settings-card has-anatomy">
+					<div class="_head pb-0">
+						<p class="_text _name">{{ $t('Webhook') }}</p>
+					</div>
+					<div class="_body pt-2">
+						<b-switch :disabled="!canAct" :model-value="webhookOn" size="is-small" @update:model-value="setWebhook">
+							{{ $t('Check on every push') }}
+						</b-switch>
+						<p v-if="!webhook.enabled" class="is-size-7 _has-text-gray">
+							{{ $t('Off: new commits wait for the five-minute check. A restored app comes back with its webhook off; turning it on makes a new secret to give the forge.') }}
+						</p>
+						<div v-else class="is-size-7">
+							<p class="has-text-weight-bold mb-1">{{ $t('URL') }}</p>
+							<div class="is-flex is-align-items-center mb-1">
+								<span class="git-repo-tab__mono is-flex-grow-1 mr-2">{{ webhookUrl }}</span>
+								<b-button :aria-label="$t('Copy the URL')" :label="$t('Copy')" rounded size="is-small" @click="copyText(webhookUrl)"></b-button>
+							</div>
+							<p class="is-size-7 _has-text-gray mb-2">{{ $t('If your forge reaches the box by another address (a domain, a tunnel), use that one instead.') }}</p>
+
+							<p class="has-text-weight-bold mb-1">{{ $t('Secret') }}</p>
+							<div class="is-flex is-align-items-center is-flex-wrap-wrap mb-2">
+								<!-- hidden until asked: the screen may be shared -->
+								<span v-if="showSecret" class="git-repo-tab__mono is-flex-grow-1 mr-2 mb-1">{{ webhook.secret }}</span>
+								<span v-else :aria-label="$t('Hidden')" class="git-repo-tab__mono is-flex-grow-1 mr-2 mb-1" role="img">••••••••••••••••</span>
+								<b-button :label="showSecret ? $t('Hide') : $t('Show')" class="mr-2 mb-1" rounded size="is-small" @click="showSecret = !showSecret"></b-button>
+								<b-button :aria-label="$t('Copy the secret')" :label="$t('Copy')" class="mr-2 mb-1" rounded size="is-small" @click="copyText(webhook.secret)"></b-button>
+								<b-button :disabled="!canAct" :label="$t('Regenerate')" :loading="busy === 'secret'" class="mb-1" rounded size="is-small" @click="confirmRegenerate"></b-button>
+							</div>
+
+							<p class="has-text-weight-bold mb-1">{{ $t('How to set it up') }}</p>
+							<b-tabs v-model="howTo" :animated="false" size="is-small">
+								<b-tab-item v-for="guide in howTos" :key="guide.forge" :label="guide.forge" :value="guide.forge">
+									<ol class="git-repo-tab__steps">
+										<li v-for="step in guide.steps" :key="step">{{ $t(step) }}</li>
+									</ol>
+								</b-tab-item>
+							</b-tabs>
+						</div>
+					</div>
+					<div v-if="webhook.enabled" class="_foot is-size-7">
+						<p class="has-text-weight-bold">{{ $t('Last delivery') }}</p>
+						<p v-if="webhook.last_delivery" class="_grow">{{ deliveryLine }}</p>
+						<p v-else class="_grow _has-text-gray">
+							{{ $t('No delivery yet.') }} {{ $t('The forge must be able to reach the box. GitHub sends a ping as the webhook is saved: that is enough to check.') }}
+						</p>
+					</div>
+				</section>
+
+				<section class="settings-card has-anatomy">
+					<div class="_head pb-0">
+						<p class="_text _name">{{ $t('Last build') }}</p>
+					</div>
+					<div class="_body pt-2">
+						<pre ref="log" class="git-repo-tab__text git-repo-tab__log">{{ log || $t('No build yet.') }}</pre>
+					</div>
+				</section>
+			</div>
+		</div>
+
+		<section class="settings-card has-anatomy">
+			<div class="_head pb-0">
+				<p class="_text _name">{{ $t('Last deployments') }}</p>
+			</div>
+			<div class="_body pt-2">
+				<p v-if="!history.length" class="is-size-7 _has-text-gray">{{ $t('No deployment yet.') }}</p>
+				<table v-else class="table is-narrow is-fullwidth is-size-7">
+					<tbody>
+						<tr v-for="entry in history" :key="`${entry.commit}-${entry.at}`" class="git-repo-tab__deployment">
+							<td>
+								<span class="git-repo-tab__mono">{{ version(entry) }}</span> {{ entry.subject }}
+								<p class="_has-text-gray">{{ when(entry.at) }}</p>
+							</td>
+							<td>
+								<b-tag :type="outcomeTag(entry.outcome).type">{{ $t(outcomeTag(entry.outcome).label) }}</b-tag>
+								<p v-if="entry.reason" class="_has-text-gray">{{ entry.reason }}</p>
+							</td>
+							<td class="has-text-right">
+								<b-button v-if="canRevert(gitApp, entry)" :disabled="!canAct" :loading="busy === entry.commit" rounded
+									size="is-small" @click="confirmRevert(entry)">
+									{{ $t('Revert to this version') }}
+								</b-button>
+							</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+		</section>
 	</section>
 </template>
 
@@ -648,5 +690,50 @@ export default {
 .git-repo-tab__steps {
 	list-style: decimal;
 	padding-left: 1.5rem;
+}
+
+.git-repo-tab {
+	// side by side when the window has the room, one under the other on a phone
+	._columns {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+		gap: 0 0.75rem;
+		align-items: start;
+
+		> div {
+			min-width: 0;
+		}
+
+		.settings-card {
+			margin-bottom: 0.75rem;
+		}
+	}
+
+	// a table is its card's body: no ground of its own
+	.table {
+		margin-bottom: 0;
+		background: transparent;
+
+		th {
+			color: var(--casa-text-secondary);
+			font-weight: 600;
+			white-space: nowrap;
+		}
+
+		td,
+		th {
+			border-color: var(--casa-divider-soft);
+		}
+
+		tr:last-child td,
+		tr:last-child th {
+			border-bottom-width: 0;
+		}
+	}
+
+	// the placeholder of a saved token is a sentence: the field takes the line
+	._token {
+		flex: 1 1 14rem;
+	}
 }
 </style>
