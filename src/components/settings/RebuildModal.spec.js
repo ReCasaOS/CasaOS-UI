@@ -1,0 +1,203 @@
+// @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import Buefy from 'buefy'
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import RebuildModal from './RebuildModal.vue'
+import en from '@/assets/lang/en_US.json'
+import fr from '@/assets/lang/fr_FR.json'
+
+// keys are shown as they are, with their values put in, so the assertions read the English
+const $t = (key, values) => key.replace(/\{(\w+)\}/g, (_, name) => values?.[name] ?? `{${name}}`)
+
+const answer = (data, status = 200) => () => Promise.resolve({ status, data: { data } })
+const none = () => Promise.resolve({ status: 204, data: '' })
+const refused = status => () => Promise.reject(Object.assign(new Error('x'), { response: { status, data: { message: 'boom' } } }))
+
+const check = {
+	box_stamps: ['2026-11-28T02-00-00Z'],
+	need_bytes: 300,
+	free_bytes: 1000,
+	unknown_sizes: 0,
+	apps: [
+		{ name: 'wiki', stamp: '2026-11-10T02-00-00Z', bytes: 100 },
+		{ name: 'film', stamp: '2026-11-20T02-00-00Z', bytes: 200, missing: ['/mnt/gone/films'] },
+		{ name: 'odd', stamp: '2026-11-21T02-00-00Z', bytes: 0, unreadable: 'no manifest' },
+	],
+}
+
+let wrappers = []
+async function open(backup, confirm = vi.fn()) {
+	const wrapper = mount(RebuildModal, {
+		props: { destination: 'nas' },
+		attachTo: document.body,
+		global: {
+			plugins: [Buefy],
+			mocks: {
+				$t,
+				$api: { backup },
+				$buefy: { toast: { open() {} }, dialog: { confirm } },
+			},
+		},
+	})
+	wrappers.push(wrapper)
+	await flushPromises()
+	return wrapper
+}
+afterEach(() => {
+	wrappers.forEach(w => w.unmount())
+	wrappers = []
+	vi.useRealTimers()
+})
+
+const button = (wrapper, text) => wrapper.findAll('button').find(b => b.text().includes(text))
+
+describe('the check before a rebuild', () => {
+	it('ticks the apps that can be restored, and leaves the others out', async () => {
+		const startRebuild = vi.fn(answer(null))
+		const wrapper = await open({ getRebuild: none, checkRebuild: answer(check), startRebuild }, options => options.onConfirm())
+		expect(wrapper.vm.picked).toEqual(['wiki'])
+		expect(wrapper.text()).toContain('/mnt/gone/films')
+		expect(wrapper.text()).toContain('no manifest')
+
+		await button(wrapper, 'Rebuild').trigger('click')
+		await flushPromises()
+		expect(startRebuild).toHaveBeenCalledWith({
+			destination: 'nas',
+			box_stamp: '2026-11-28T02-00-00Z',
+			apps: [{ name: 'wiki', stamp: '2026-11-10T02-00-00Z' }],
+			allow_missing: [],
+		})
+	})
+
+	it('asks before writing an app of a missing disk on the system disk', async () => {
+		let confirmed
+		const confirm = vi.fn(options => (confirmed = options))
+		const startRebuild = vi.fn(answer(null))
+		const wrapper = await open({ getRebuild: none, checkRebuild: answer(check), startRebuild }, confirm)
+
+		wrapper.vm.toggle(check.apps[1])
+		expect(wrapper.vm.picked).toEqual(['wiki'])
+		expect(confirm).toHaveBeenCalledTimes(1)
+		expect(confirmed.message).toContain('film')
+		confirmed.onConfirm()
+		await wrapper.vm.start()
+		expect(startRebuild.mock.calls[0][0].allow_missing).toEqual(['film'])
+		expect(startRebuild.mock.calls[0][0].apps.map(a => a.name)).toEqual(['wiki', 'film'])
+	})
+
+	it('does not start when the room is missing, until enough is left out', async () => {
+		const wrapper = await open({ getRebuild: none, checkRebuild: answer({ ...check, free_bytes: 50 }) })
+		expect(button(wrapper, 'Rebuild').attributes('disabled')).toBeDefined()
+		wrapper.vm.toggle(check.apps[0])
+		await flushPromises()
+		expect(button(wrapper, 'Rebuild').attributes('disabled')).toBeUndefined()
+	})
+
+	// on a box in use, a restore deletes what is newer than the backup
+	it('asks before rebuilding, naming the apps whose data is replaced', async () => {
+		let confirmed
+		const startRebuild = vi.fn(answer(null))
+		const installed = { ...check, apps: [{ ...check.apps[0], installed: true }] }
+		const wrapper = await open({ getRebuild: none, checkRebuild: answer(installed), startRebuild }, options => (confirmed = options))
+
+		await button(wrapper, 'Rebuild').trigger('click')
+		expect(startRebuild).not.toHaveBeenCalled()
+		expect(confirmed.message).toContain('wiki')
+		expect(confirmed.message).toContain('newer files are removed')
+		confirmed.onConfirm()
+		await flushPromises()
+		expect(startRebuild).toHaveBeenCalledTimes(1)
+	})
+
+	it('says a repository needs its password', async () => {
+		const wrapper = await open({ getRebuild: none, checkRebuild: answer({ ...check, needs_password: true }) })
+		expect(wrapper.text()).toContain('enter its password')
+	})
+})
+
+describe('a rebuild under way', () => {
+	const running = { phase: 'apps', destination: 'nas', apps: [{ name: 'wiki', state: 'running' }] }
+
+	it('keeps what it shows while the gateway restarts', async () => {
+		vi.useFakeTimers()
+		const getRebuild = vi.fn().mockImplementationOnce(answer(running)).mockImplementation(refused(502))
+		const wrapper = await open({ getRebuild })
+		expect(wrapper.text()).toContain('wiki')
+		await vi.advanceTimersByTimeAsync(5000)
+		expect(getRebuild).toHaveBeenCalledTimes(2)
+		expect(wrapper.text()).toContain('wiki')
+		await vi.advanceTimersByTimeAsync(5000)
+		expect(getRebuild).toHaveBeenCalledTimes(3)
+	})
+
+	it('says to sign in with the old box account once the accounts are replaced', async () => {
+		vi.useFakeTimers()
+		const getRebuild = vi.fn().mockImplementationOnce(answer(running)).mockImplementation(refused(401))
+		const wrapper = await open({ getRebuild })
+		await vi.advanceTimersByTimeAsync(5000)
+		expect(wrapper.text()).toContain('old box')
+	})
+})
+
+describe('a rebuild nobody can read', () => {
+	// everything stays held until it is closed, so the way to close it must be there
+	it('can still be closed', async () => {
+		let confirmed
+		const closeRebuild = vi.fn(answer([]))
+		const wrapper = await open({ getRebuild: refused(500), closeRebuild }, options => (confirmed = options))
+		expect(wrapper.text()).toContain('boom')
+		await button(wrapper, 'Close the report').trigger('click')
+		await confirmed.onConfirm()
+		await flushPromises()
+		expect(closeRebuild).toHaveBeenCalled()
+	})
+})
+
+describe('the report of a rebuild', () => {
+	const report = {
+		phase: 'report',
+		destination: 'nas',
+		apps: [
+			{ name: 'wiki', state: 'done' },
+			{ name: 'blog', state: 'partial', missing: [{ volume: 'db' }] },
+			{ name: 'film', state: 'skipped', reason: 'not mounted: /mnt/gone' },
+		],
+		shared: ['/DATA/Media'],
+		planned_pauses: [{ kind: 'sync', name: 'photos', destination: 'drive', reason: 'half back' }],
+	}
+
+	it('says what came back, what did not, and what stays paused', async () => {
+		const resumeRebuild = vi.fn(answer(null))
+		const wrapper = await open({ getRebuild: answer(report), resumeRebuild })
+		const text = wrapper.text()
+		for (const part of ['blog', 'db', 'not mounted: /mnt/gone', '/DATA/Media', 'photos'])
+			expect(text).toContain(part)
+		await button(wrapper, 'Try the missing ones again').trigger('click')
+		expect(resumeRebuild).toHaveBeenCalled()
+	})
+
+	it('closes only once confirmed', async () => {
+		let confirmed
+		const closeRebuild = vi.fn(answer([]))
+		const wrapper = await open({ getRebuild: answer(report), closeRebuild }, options => (confirmed = options))
+		await button(wrapper, 'Close the report').trigger('click')
+		expect(closeRebuild).not.toHaveBeenCalled()
+		await confirmed.onConfirm()
+		await flushPromises()
+		expect(closeRebuild).toHaveBeenCalled()
+		expect(wrapper.emitted('close')).toBeTruthy()
+	})
+})
+
+describe('the rebuild texts', () => {
+	const KEY = /\$?\bt\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g
+	const text = readFileSync(resolve(__dirname, 'RebuildModal.vue'), 'utf8')
+	const keys = [...new Set([...text.matchAll(KEY)].map(m => m[2].replace(/\\(['"`])/g, '$1')))]
+
+	it('has each of them in English and in French', () => {
+		expect(keys.length).toBeGreaterThan(5)
+		expect(keys.filter(key => !(key in en) || !(key in fr))).toEqual([])
+	})
+})

@@ -1,4 +1,4 @@
-import { api } from './service.js'
+import { api, instance } from './service.js'
 
 const PREFIX = '/v2/app_management'
 
@@ -173,6 +173,33 @@ const backup = {
 	// "This box". The services holding those files are stopped for the copy.
 	backupSystem(destination, holdStill = true) {
 		return api.post(`${PREFIX}/backup/system`, { destination, hold_still: holdStill })
+	},
+
+	// Rebuilding the box: the check reads the destination and writes nothing; one
+	// rebuild at a time, followed until its report is closed.
+	// A manifest is read for each app: waited for longer than the other calls.
+	checkRebuild(destination) {
+		return instance.get(`${PREFIX}/backup/rebuild/check`, { params: { destination }, timeout: 600000 })
+	},
+
+	getRebuild() {
+		return api.get(`${PREFIX}/backup/rebuild`)
+	},
+
+	startRebuild(request) {
+		return api.post(`${PREFIX}/backup/rebuild`, request)
+	},
+
+	resumeRebuild() {
+		return api.post(`${PREFIX}/backup/rebuild/resume`)
+	},
+
+	abortRebuild() {
+		return api.post(`${PREFIX}/backup/rebuild/abort`)
+	},
+
+	closeRebuild() {
+		return api.delete(`${PREFIX}/backup/rebuild`)
 	},
 
 	// Removes one backup from the destination. The run log keeps its record.

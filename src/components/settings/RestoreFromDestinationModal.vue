@@ -58,6 +58,10 @@
 		</section>
 
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
+			<!-- a fresh install after a dead box: the settings, then every app -->
+			<b-button v-if="held.some(entry => entry.app === 'casaos-system')" class="mr-auto" rounded type="is-primary" @click="rebuild">
+				{{ $t('Rebuild this box') }}
+			</b-button>
 			<b-button rounded @click="$emit('close')">{{ $t('Close') }}</b-button>
 		</footer>
 	</div>
@@ -65,6 +69,7 @@
 
 <script>
 import escape from 'lodash/escape'
+import RebuildModal from './RebuildModal.vue'
 import RestoreFilesModal from './RestoreFilesModal.vue'
 
 export default {
@@ -108,16 +113,32 @@ export default {
 
 		confirmRestore(entry) {
 			const stamp = this.chosen[entry.app]
+			let message = entry.installed
+				? this.$t('The app will be stopped and its data replaced by the backup taken on {when}. Files added since then are removed. This cannot be undone.', { when: this.when(stamp) })
+				: this.$t('{app} is not installed here. It will be installed from the compose file the backup kept, then its data put back from the backup taken on {when}.', { app: entry.app, when: this.when(stamp) })
+			if (entry.app === 'casaos-system')
+				message = this.$t('Accounts, shares, fleet and settings go back to what they were on {when}. You may have to sign in again.', { when: this.when(stamp) })
 			this.$buefy.dialog.confirm({
 				title: this.$t('Restore {app} from this backup?', { app: entry.app }),
-				message: escape(entry.installed
-					? this.$t('The app will be stopped and its data replaced by the backup taken on {when}. Files added since then are removed. This cannot be undone.', { when: this.when(stamp) })
-					: this.$t('{app} is not installed here. It will be installed from the compose file the backup kept, then its data put back from the backup taken on {when}.', { app: entry.app, when: this.when(stamp) })),
+				message: escape(message),
 				confirmText: this.$t('Restore'),
 				cancelText: this.$t('Cancel'),
 				type: 'is-danger',
 				hasIcon: true,
 				onConfirm: () => this.restore(entry, stamp),
+			})
+		},
+
+		rebuild() {
+			this.$buefy.modal.open({
+				component: RebuildModal,
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+				customClass: 'backup-modal',
+				props: { destination: this.destination },
 			})
 		},
 
