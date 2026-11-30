@@ -10,52 +10,49 @@
 -->
 <template>
 	<div class="modal-card">
-		<!-- Modal-Card Header Start -->
-		<header class="modal-card-head">
-			<div class="is-flex-grow-1">
-				<h3 class="title is-3">{{ $t('Folder has been shared') }}</h3>
+		<header class="modal-card-head has-tile">
+			<span class="_tile is-ok" aria-hidden="true"><b-icon icon="folder-check-outline" /></span>
+			<div class="_text">
+				<h3 class="title is-header">{{ $t('Folder has been shared') }}</h3>
 			</div>
-			<div>
-				<button class="delete" type="button" @click="$emit('close')"></button>
-			</div>
+			<button :aria-label="$t('Close')" class="close-button" type="button" @click="$emit('close')">
+				<b-icon icon="close-outline" pack="casa" />
+			</button>
 		</header>
-		<!-- Modal-Card Header End -->
-		<!-- Modal-Card Body Start -->
-		<section class="modal-card-body ">
-			<div class="node-card">
-				<div class="is-size-14px mt-5 mb-5">
-					{{ $t('Enter the following link to access the shared folder ( Samba ) .') }}
-				</div>
-				<!-- Only when the caller knows: the shared-folders list carries the
-					accounts, and a share just created is told which ones it got. A file
-					item from the browser carries nothing, and guessing "everyone" from
-					nothing is the lie this line exists to prevent. -->
-				<b-message v-if="Array.isArray(item.members)" :type="item.members.length ? 'is-light' : 'is-warning'"
-					class="mb-5" size="is-small">
-					{{ item.members.length
-						? $t('Opens only with the accounts {names}.', { names: item.members.map(m => m.username).join(', ') })
-						: $t('Anyone on the network can read and write this folder.') }}
-				</b-message>
-				<b-field :label="$t('PC ( Windows explorer )')" class="mb-5" horizontal>
-					<b-input :model-value="pcPath" expanded icon-pack="casa" icon-right="copy" icon-right-clickable name="subject"
+
+		<section class="modal-card-body">
+			<div class="is-size-14px mb-3">
+				{{ $t('Enter the following link to access the shared folder ( Samba ) .') }}
+			</div>
+			<!-- Only when the caller knows: the shared-folders list carries the
+				accounts, and a share just created is told which ones it got. A file
+				item from the browser carries nothing, and guessing "everyone" from
+				nothing is the lie this line exists to prevent. -->
+			<b-message v-if="Array.isArray(item.members)" :type="item.members.length ? 'is-light' : 'is-warning'"
+				class="mb-3" size="is-small">
+				{{ item.members.length
+					? $t('Opens only with the accounts {names}.', { names: item.members.map(m => m.username).join(', ') })
+					: $t('Anyone on the network can read and write this folder.') }}
+			</b-message>
+			<!-- the two ways to write the address, each with its copy icon -->
+			<section class="settings-card">
+				<b-field :label="$t('PC ( Windows explorer )')" class="mb-3">
+					<b-input :model-value="pcPath" expanded icon-pack="casa" icon-right="copy-outline" icon-right-clickable name="subject"
 						readonly @icon-right-click="copyToClipboard(pcPath)"></b-input>
 				</b-field>
-				<b-field :label="$t('Mac ( Finder )')" class="mb-5" horizontal>
-					<b-input :model-value="macPath" expanded icon-pack="casa" icon-right="copy" icon-right-clickable name="subject"
+				<b-field :label="$t('Mac ( Finder )')" class="mb-0">
+					<b-input :model-value="macPath" expanded icon-pack="casa" icon-right="copy-outline" icon-right-clickable name="subject"
 						readonly @icon-right-click="copyToClipboard(macPath)"></b-input>
 				</b-field>
-			</div>
-
+			</section>
 		</section>
-		<!-- Modal-Card Body End -->
-		<!-- Modal-Card Footer Start -->
+
 		<footer class="modal-card-foot is-flex is-align-items-center">
 			<div class="is-flex-grow-1"></div>
 			<div>
 				<b-button :label="$t('I Got it')" expaned rounded type="is-primary" @click="$emit('close')" />
 			</div>
 		</footer>
-		<!-- Modal-Card Footer End -->
 	</div>
 </template>
 
@@ -95,18 +92,10 @@ export default {
 </script>
 
 <style lang="scss">
+// an address to copy, not a field to fill
 .share-detial-panel {
-	.field-label {
-		flex-grow: 9 !important;
-		text-align: left;
-	}
-
-	.field-body {
-		flex-grow: 15 !important;
-
-		input {
-			background-color: var(--casa-surface-sunken);
-		}
+	input[readonly] {
+		background-color: var(--casa-surface-sunken);
 	}
 }
 </style>

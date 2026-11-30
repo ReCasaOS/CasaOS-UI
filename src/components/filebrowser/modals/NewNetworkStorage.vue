@@ -1,67 +1,62 @@
 <template>
 	<div class="modal-card">
-		<!-- Modal-Card Header Start -->
-		<header class="modal-card-head">
-			<div class="is-flex-grow-1">
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="server-network" /></span>
+			<div class="_text">
 				<h3 class="title is-header">{{ $t('Connect Network Storage') }}</h3>
 			</div>
-			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close');" />
+			<button :aria-label="$t('Close')" class="close-button" type="button" @click="$emit('close')">
+				<b-icon icon="close-outline" pack="casa" />
+			</button>
 		</header>
-		<!-- Modal-Card Header End -->
 
-		<!-- Modal-Card Body Start -->
-		<section class="modal-card-body ">
-			<div class="node-card">
-				<div>
-					<b-field :label="$t('Server Address')">
-						<b-autocomplete ref="inputs" v-model="host" :data="filteredDataObj"
-							:placeholder="$t('eg : smb://192.168.1.1')" append-to-body field="host" max-height="120px"
-							open-on-focus @select="option => selected = option">
-							<template #default="props">
-								<div class="media is-align-items-center smb-media">
-									<div class="media-left is-flex is-align-items-center">
-										<b-icon icon="history"></b-icon>
-									</div>
-									<div class="media-content">
-										{{ props.option.host }}
-
-									</div>
+		<section class="modal-card-body">
+			<!-- where: the address, and what an address looks like -->
+			<section class="settings-card">
+				<b-field :label="$t('Server Address')">
+					<b-autocomplete ref="inputs" v-model="host" :data="filteredDataObj"
+						:placeholder="$t('eg : smb://192.168.1.1')" append-to-body field="host" max-height="120px"
+						open-on-focus @select="option => selected = option">
+						<template #default="props">
+							<div class="media is-align-items-center smb-media">
+								<div class="media-left is-flex is-align-items-center">
+									<b-icon icon="history"></b-icon>
 								</div>
-							</template>
-
-						</b-autocomplete>
-
-					</b-field>
-					<div class="message-alert is-flex is-align-items-center">
-						<div class="left mr-2 is-flex is-align-items-center">
-							<b-icon icon="danger" pack="casa"></b-icon>
-						</div>
-						<div class="main is-flex is-align-items-center">
-							{{ $t('Support Samba Address eg : smb://192.168.1.1') }}
-						</div>
+								<div class="media-content">
+									{{ props.option.host }}
+								</div>
+							</div>
+						</template>
+					</b-autocomplete>
+				</b-field>
+				<div class="message-alert is-flex is-align-items-center">
+					<div class="left mr-2 is-flex is-align-items-center">
+						<b-icon icon="alert-outline" pack="casa"></b-icon>
 					</div>
-
-					<div class="field is-flex ">
-						<label class="label is-flex-grow-1">{{ $t('Connect As Guest') }}</label>
-						<b-switch v-model="isGuest" type="is-dark"></b-switch>
+					<div class="main is-flex is-align-items-center">
+						{{ $t('Support Samba Address eg : smb://192.168.1.1') }}
 					</div>
+				</div>
+			</section>
 
-					<div v-if="!isGuest" class="mt-5">
-						<b-field :label="$t('Name')" class="mb-5" horizontal>
-							<b-input v-model="username" expanded name="username"></b-input>
-						</b-field>
-						<b-field :label="$t('Password')" class="mb-5" horizontal>
-							<b-input v-model="password" expanded name="password" type="password"></b-input>
-						</b-field>
-					</div>
-
+			<!-- as whom: a guest, or a name and its password -->
+			<section class="settings-card">
+				<div class="field is-flex mb-0">
+					<label class="label is-flex-grow-1">{{ $t('Connect As Guest') }}</label>
+					<b-switch v-model="isGuest" type="is-dark"></b-switch>
 				</div>
 
-			</div>
-
+				<div v-if="!isGuest" class="mt-4">
+					<b-field :label="$t('Name')" class="mb-4" horizontal>
+						<b-input v-model="username" expanded name="username"></b-input>
+					</b-field>
+					<b-field :label="$t('Password')" class="mb-0" horizontal>
+						<b-input v-model="password" expanded name="password" type="password"></b-input>
+					</b-field>
+				</div>
+			</section>
 		</section>
-		<!-- Modal-Card Body End -->
-		<!-- Modal-Card Footer Start -->
+
 		<footer class="modal-card-foot is-flex is-align-items-center">
 			<div class="is-flex-grow-1"></div>
 			<div>
@@ -69,7 +64,6 @@
 					@click="connect" />
 			</div>
 		</footer>
-		<!-- Modal-Card Footer End -->
 	</div>
 </template>
 
@@ -204,11 +198,15 @@ export default {
 <style lang="scss" scoped>
 .modal-card-body {
 	overflow-y: hidden;
+
+	// on a low screen the name and the password would be cut with no way to reach them
+	@media (max-height: 560px) {
+		overflow-y: auto;
+	}
 }
 
 .message-alert {
 	padding: 0.4rem 1rem;
-	margin-bottom: 1.75rem;
 	background: var(--casa-warning-tint);
 	border-radius: 4px;
 	color: #d99000;

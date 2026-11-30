@@ -1,31 +1,22 @@
 <template>
+	<!-- a file CasaOS has no viewer for: what it is, and the way to take it -->
 	<div class="modal-card">
-		<!-- Header Start -->
-		<header class="modal-card-head">
-			<div class="is-flex-grow-1 is-flex ">
+		<header class="modal-card-head has-tile">
+			<span class="_tile is-plain" aria-hidden="true"><img :src="getIconFile(item)" alt=""></span>
+			<div class="_text">
+				<h3 class="title is-header _name-of-file">{{ item.name }}</h3>
 			</div>
-			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close');" />
+			<button :aria-label="$t('Close')" class="close-button" type="button" @click="$emit('close')">
+				<b-icon icon="close-outline" pack="casa" />
+			</button>
 		</header>
-		<!-- Header End -->
-		<!-- Modal-Card Body Start -->
-		<section class="modal-card-body is-flex is-justify-content-center is-align-items-center mb-5">
-			<div class="node-card ">
-				<div class="cover is-unselectable is-flex is-justify-content-center is-align-items-center">
-					<div :class="coverType(item)">
-						<img :class="iconType(item)" :src="getIconFile(item)" alt="folder">
-					</div>
-				</div>
-				<div class="info mt-3 is-flex is-flex-direction-column is-justify-content-center">
-					<p class="title">{{ item.name }}</p>
-					<div class="buttons is-justify-content-center">
-						<b-button type="is-primary" @click="download">{{ $t('Download') }}
-							{{ renderSize(item.size) }}
-						</b-button>
-					</div>
-				</div>
-			</div>
-		</section>
-		<!-- Modal-Card Body End -->
+
+		<footer class="modal-card-foot is-flex is-align-items-center">
+			<div class="is-flex-grow-1"></div>
+			<b-button icon-left="download" rounded type="is-primary" @click="download">{{ $t('Download') }}
+				{{ renderSize(item.size) }}
+			</b-button>
+		</footer>
 	</div>
 </template>
 

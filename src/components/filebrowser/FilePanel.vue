@@ -1046,7 +1046,7 @@ export default {
 				this.$buefy.modal.open({
 					component: DetailModal,
 					hasModalCard: true,
-					customClass: 'detail-panel file-modal',
+					customClass: 'file-modal',
 					trapFocus: true,
 					canCancel: [],
 					scroll: 'keep',

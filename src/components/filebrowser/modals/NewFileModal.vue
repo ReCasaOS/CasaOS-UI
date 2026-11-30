@@ -1,38 +1,33 @@
 <template>
 	<div class="modal-card">
-		<!-- Modal-Card Header Start -->
-		<header class="modal-card-head">
-			<div class="is-flex-grow-1">
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="file-plus-outline" /></span>
+			<div class="_text">
 				<h3 class="title is-header">{{ $t('New File') }}</h3>
 			</div>
-			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close');" />
+			<button :aria-label="$t('Close')" class="close-button" type="button" @click="$emit('close')">
+				<b-icon icon="close-outline" pack="casa" />
+			</button>
 		</header>
-		<!-- Modal-Card Header End -->
-		<!-- Modal-Card Body Start -->
-		<section class="modal-card-body ">
-			<div class="node-card">
-				<div class="cover is-flex is-justify-content-center is-align-items-center">
-					<div class="folder-cover">
-						<img :src="require('@/assets/img/filebrowser/text-x-generic.svg')" alt="folder"
-							class="folder-icon">
-					</div>
-				</div>
-				<b-field :message="errors" :type="errorType" class="mb-0 mt-5 has-text-light" expanded>
-					<b-input v-model="fileName" @keyup.enter="createFolder" ref="inputs"
-						@update:model-value="fileName = fileName.replace(/\//g, '')"></b-input>
-				</b-field>
-			</div>
 
+		<section class="modal-card-body">
+			<section class="settings-card has-anatomy">
+				<div class="_head">
+					<span class="_tile is-plain" aria-hidden="true"><img :src="require('@/assets/img/filebrowser/text-x-generic.svg')" alt=""></span>
+					<b-field :message="errors" :type="errorType" class="_grow mb-0" expanded>
+						<b-input v-model="fileName" @keyup.enter="createFolder" ref="inputs"
+							@update:model-value="fileName = fileName.replace(/\//g, '')"></b-input>
+					</b-field>
+				</div>
+			</section>
 		</section>
-		<!-- Modal-Card Body End -->
-		<!-- Modal-Card Footer Start -->
+
 		<footer class="modal-card-foot is-flex is-align-items-center">
 			<div class="is-flex-grow-1"></div>
 			<div>
 				<b-button :label="$t('Submit')" expaned rounded type="is-primary" @click="createFolder" />
 			</div>
 		</footer>
-		<!-- Modal-Card Footer End -->
 	</div>
 </template>
 
@@ -48,7 +43,7 @@ export default {
 	data() {
 		return {
 			fileName: 'New File',
-			errorType: 'is-success',
+			errorType: '',
 			errors: '',
 		}
 	},
