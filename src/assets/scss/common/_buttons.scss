@@ -215,6 +215,15 @@
     }
 }
 
+// The same control as a real button, where the keyboard has to reach it: nothing of a button's own.
+// The states above outrank this rule, so they still show.
+button.close-button {
+    padding: 0;
+    border: 0;
+    color: inherit;
+    background-color: transparent;
+}
+
 // On a phone or a touch screen the controls of a page reach 44 px; a mouse keeps the compact size.
 // Put the class on the page's root. shortcut: opt-in per page, move to the base rules once every page has been checked.
 @media (max-width: 768px), (pointer: coarse) {

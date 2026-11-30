@@ -1,7 +1,8 @@
 <template>
 	<div class="modal-card vm-page touch-targets">
 		<!-- the terminal panel's header: title, add, close -->
-		<header class="modal-card-head">
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="monitor" /></span>
 			<div class="is-flex is-align-items-center is-flex-grow-1">
 				<h3 class="title is-header mb-0 mr-2">{{ $t('Virtual Machines') }}</h3>
 				<b-icon v-if="available && canWrite" class="close-button" icon="plus-outline" pack="casa"
@@ -9,7 +10,7 @@
 				<b-icon v-if="available && canWrite" class="close-button ml-2" icon="cog-outline"
 					:title="$t('Virtual machine settings')" @click="openSettings" />
 			</div>
-			<span v-if="available" class="kvm-badge" :class="[host.kvm ? 'is-on' : 'is-off']">
+			<span v-if="available" class="_chip" :class="[host.kvm ? 'is-ok' : 'is-warn']">
 				QEMU / KVM {{ host.kvm ? $t('active') : $t('not available') }}
 			</span>
 			<NewTabButton :params="{ vm: selectedId }" page="vms" />
@@ -22,24 +23,28 @@
 			<b-loading :active="loading && !vms.length" :is-full-page="false"></b-loading>
 
 			<!-- libvirt missing: say what to install, from what the service found -->
-			<div v-if="!loading && !available" class="vm-empty has-text-centered">
-				<b-image :src="require('@/assets/img/app/vms.svg')" class="is-64x64 mx-auto mb-4" />
-				<p class="title is-5">{{ $t('Virtual machines are not available on this system.') }}</p>
-				<p class="has-text-full-03 mb-3">{{ host.reason || error }}</p>
-				<p class="is-size-7 has-text-full-03">
-					{{ $t('They need libvirt and QEMU. On Debian or Ubuntu:') }}
-				</p>
-				<pre class="is-size-7 mt-2">sudo apt install qemu-system libvirt-daemon-system ovmf</pre>
-			</div>
+			<section v-if="!loading && !available" class="settings-card has-anatomy vm-empty">
+				<div class="_head">
+					<span class="_tile is-bad" aria-hidden="true"><b-icon icon="alert-circle-outline" /></span>
+					<div class="_text">
+						<p class="_name">{{ $t('Virtual machines are not available on this system.') }}</p>
+						<p class="_hint">{{ host.reason || error }}</p>
+						<p class="_hint">{{ $t('They need libvirt and QEMU. On Debian or Ubuntu:') }}</p>
+						<pre class="is-size-7 mt-2">sudo apt install qemu-system libvirt-daemon-system ovmf</pre>
+					</div>
+				</div>
+			</section>
 
-			<div v-else-if="!loading && !vms.length" class="vm-empty has-text-centered">
-				<b-image :src="require('@/assets/img/app/vms.svg')" class="is-64x64 mx-auto mb-4" />
-				<p class="title is-5">{{ $t('No virtual machines yet') }}</p>
-				<p class="has-text-full-03 mb-4">
-					{{ $t('Create one from an ISO or a disk image. Put images in /DATA/VM/iso with Files.') }}
-				</p>
-				<b-button v-if="canWrite" rounded type="is-primary" @click="create">{{ $t('New virtual machine') }}</b-button>
-			</div>
+			<section v-else-if="!loading && !vms.length" class="settings-card has-anatomy vm-empty">
+				<div class="_head">
+					<span class="_tile is-plain" aria-hidden="true"><b-icon icon="monitor" /></span>
+					<div class="_text">
+						<p class="_name">{{ $t('No virtual machines yet') }}</p>
+						<p class="_hint">{{ $t('Create one from an ISO or a disk image. Put images in /DATA/VM/iso with Files.') }}</p>
+					</div>
+					<b-button v-if="canWrite" rounded type="is-primary" @click="create">{{ $t('New virtual machine') }}</b-button>
+				</div>
+			</section>
 
 			<template v-else-if="vms.length">
 				<p v-if="host.kvm === false" class="is-size-7 vm-warning mb-3">
@@ -474,6 +479,18 @@ export default {
 
 <style lang="scss" scoped>
 .vm-page {
+	// when the head wraps on a phone, the state and the close button stay at the right
+	.modal-card-head {
+		justify-content: flex-end;
+
+		// a phone has no room for it beside the title and the four controls
+		@media (max-width: 600px) {
+			._tile {
+				display: none;
+			}
+		}
+	}
+
 	.modal-card-body {
 		position: relative;
 		min-height: 16rem;
@@ -496,24 +513,6 @@ export default {
 		}
 	}
 
-	.kvm-badge {
-		flex-shrink: 0;
-		padding: 0.15rem 0.6rem;
-		border-radius: 1rem;
-		font-size: 0.75rem;
-		font-weight: 500;
-
-		&.is-on {
-			color: #1f9d4c;
-			background: rgba(61, 210, 107, 0.15);
-		}
-
-		&.is-off {
-			color: #b86e00;
-			background: rgba(245, 166, 35, 0.15);
-		}
-	}
-
 	.vm-split {
 		display: grid;
 		grid-template-columns: 16rem minmax(0, 1fr);
@@ -528,21 +527,19 @@ export default {
 	.vm-list {
 		display: flex;
 		flex-direction: column;
-		gap: 0.375rem;
-		padding: 0.5rem;
-		border-radius: 0.75rem;
-		background: var(--casa-surface-sunken);
-		border: 1px solid var(--casa-border);
+		gap: 0.5rem;
 	}
 
+	// each machine on its own card, the chosen one framed
 	.vm-item {
 		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 0.625rem;
-		padding: 0.5rem 0.625rem;
-		border-radius: 0.5rem;
-		border: 1px solid transparent;
+		padding: 0.625rem 0.75rem;
+		border-radius: 0.75rem;
+		border: 1px solid var(--casa-divider-soft);
+		background: var(--casa-surface-card);
 		cursor: pointer;
 
 		&:hover {
@@ -555,7 +552,7 @@ export default {
 		}
 
 		:deep(.loading-overlay) {
-			border-radius: 0.5rem;
+			border-radius: 0.75rem;
 		}
 	}
 
@@ -641,23 +638,35 @@ export default {
 		padding: 1rem 1.25rem;
 		border-radius: 0.75rem;
 		border: 1px solid var(--casa-border);
+
+		// on a phone a frame around the cards leaves their fields no room
+		@media (max-width: 600px) {
+			min-height: 0;
+			padding: 0;
+			border: 0;
+		}
 	}
 
+	// at the width of a sentence, in the middle, as before the cards
 	.vm-empty {
-		max-width: 28rem;
-		margin: 3rem auto;
+		max-width: 34rem;
+		margin: 2rem auto;
 
 		pre {
 			display: inline-block;
+			max-width: 100%;
+			// on a phone the command folds rather than scrolling sideways
+			white-space: pre-wrap;
+			overflow-wrap: anywhere;
 			border-radius: 0.375rem;
 			background: var(--casa-surface-sunken);
 			color: var(--casa-text-strong);
 		}
 	}
 
-	// the warning yellow is unreadable on a light card
+	// the warning colour each theme can read
 	.vm-warning {
-		color: #a15c00;
+		color: var(--bulma-warning-on-scheme, #a15c00);
 	}
 }
 </style>

@@ -106,6 +106,23 @@ describe('twoFactorPanel', () => {
 		wrapper.unmount()
 	})
 
+	it('hands on the tokens the change answers with, the other sessions having ended', async () => {
+		const token = { access_token: 'a4', refresh_token: 'r4', expires_at: 4 }
+		const disable2FA = () => Promise.resolve({ data: { success: 200, data: { token } } })
+		const off = mountPanel(true, { disable2FA })
+		await fill(off, 'secret')
+		expect(off.emitted('token')).toEqual([[token]])
+		off.unmount()
+
+		const setup2FA = () => Promise.resolve({ data: { success: 200, data: { secret: 'ABC', otpauth_url: 'otpauth://x' } } })
+		const enable2FA = () => Promise.resolve({ data: { success: 200, data: { recovery_codes: codes, token } } })
+		const on = mountPanel(false, { setup2FA, enable2FA })
+		await fill(on, 'secret')
+		await fill(on, '123456')
+		expect(on.emitted('token')).toEqual([[token]])
+		on.unmount()
+	})
+
 	it('disables with the password', async () => {
 		const disable2FA = vi.fn(() => Promise.resolve({ data: { success: 200 } }))
 		const wrapper = mountPanel(true, { disable2FA })

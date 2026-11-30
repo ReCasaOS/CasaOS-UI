@@ -1,19 +1,19 @@
 <template>
 	<div class="vm-detail">
 		<!-- who it is and what it does now -->
-		<div class="detail-head">
+		<div class="detail-head has-chip">
 			<os-icon :os="current.os" class="mr-3" size="lg" />
 			<div class="is-flex-grow-1 head-text">
 				<div class="is-flex is-align-items-center">
 					<h4 class="title is-5 mb-0 mr-2 one-line" :title="current.title">{{ current.title }}</h4>
-					<span :class="`state-badge state-${dot}`">{{ $t(label) }}</span>
+					<span class="_chip" :class="[{ 'is-ok': dot === 'start', 'is-warn': dot === 'busy' }]">{{ $t(label) }}</span>
 				</div>
 				<p class="is-size-7 has-text-full-03 one-line">
 					{{ current.name }} · {{ current.vcpus }} vCPU · {{ formatMemory(current.memory_mib, $i18n.locale) }}
 					<template v-if="current.network && current.network.ip"> · {{ current.network.ip }}</template>
 				</p>
 			</div>
-			<b-button :disabled="!actions.console || busy" icon-left="console" size="is-small" type="is-primary"
+			<b-button rounded :disabled="!actions.console || busy" icon-left="console" size="is-small" type="is-primary"
 				@click="$emit('action', 'console', current)">
 				{{ $t('Console') }}
 			</b-button>
@@ -21,21 +21,21 @@
 
 		<!-- power: the buttons the state allows, the rest in a menu -->
 		<div class="power-bar">
-			<b-button v-if="actions.start" :loading="busy" icon-left="play" size="is-small" class="power-btn is-go"
+			<b-button rounded v-if="actions.start" :loading="busy" icon-left="play" size="is-small" class="power-btn is-go"
 				@click="power('start')">{{ $t('Start') }}</b-button>
-			<b-button v-if="actions.resume" :loading="busy" icon-left="play" size="is-small" class="power-btn is-go"
+			<b-button rounded v-if="actions.resume" :loading="busy" icon-left="play" size="is-small" class="power-btn is-go"
 				@click="power('resume')">{{ $t('Resume') }}</b-button>
-			<b-button v-if="actions.shutdown" :disabled="busy" icon-left="power" size="is-small" class="power-btn is-stop"
+			<b-button rounded v-if="actions.shutdown" :disabled="busy" icon-left="power" size="is-small" class="power-btn is-stop"
 				@click="power('shutdown')">{{ $t('Shut down') }}</b-button>
-			<b-button v-if="actions.reboot" :disabled="busy" icon-left="restart" size="is-small" class="power-btn is-restart"
+			<b-button rounded v-if="actions.reboot" :disabled="busy" icon-left="restart" size="is-small" class="power-btn is-restart"
 				@click="power('reboot')">{{ $t('Restart') }}</b-button>
-			<b-button v-if="actions.forceOff" :disabled="busy" icon-left="alert-outline" size="is-small"
+			<b-button rounded v-if="actions.forceOff" :disabled="busy" icon-left="alert-outline" size="is-small"
 				class="power-btn is-force" @click="power('force-off')">{{ $t('Force off') }}</b-button>
 
 			<div class="ml-auto is-flex">
 				<b-dropdown v-if="actions.pause || actions.reset" :mobile-modal="false" aria-role="list" position="is-bottom-left">
 					<template #trigger>
-						<b-button :disabled="busy" icon-left="dots-horizontal" size="is-small" :title="$t('More')" />
+						<b-button rounded :disabled="busy" icon-left="dots-horizontal" size="is-small" :title="$t('More')" />
 					</template>
 					<b-dropdown-item v-if="actions.pause" aria-role="listitem" @click="power('pause')">{{ $t('Pause') }}</b-dropdown-item>
 					<b-dropdown-item v-if="actions.reset" aria-role="listitem" class="has-text-danger" @click="power('reset')">
@@ -43,7 +43,7 @@
 					</b-dropdown-item>
 				</b-dropdown>
 				<!-- asks first: the delete dialog says what goes and what stays -->
-				<b-button v-if="actions.remove" :disabled="busy" :title="$t('Delete')" icon-left="delete-outline"
+				<b-button rounded v-if="actions.remove" :disabled="busy" :title="$t('Delete')" icon-left="delete-outline"
 					size="is-small" class="power-btn is-force ml-2" @click="$emit('action', 'delete', current)" />
 			</div>
 		</div>
@@ -53,152 +53,158 @@
 		<b-tabs v-model="tab" :animated="false" class="detail-tabs" size="is-small">
 			<!-- General: the name, what it runs, CPU and memory -->
 			<b-tab-item :label="$t('General')" value="general">
-				<b-field :label="$t('Name')">
-					<b-input v-model="form.title" :has-counter="false" maxlength="128"
-						size="is-small"></b-input>
-				</b-field>
+				<section class="settings-card">
+					<b-field :label="$t('Name')">
+						<b-input v-model="form.title" :has-counter="false" maxlength="128"
+							size="is-small"></b-input>
+					</b-field>
 
-				<os-field v-if="current.managed" v-model="form.os" class="mt-4" />
+					<os-field v-if="current.managed" v-model="form.os" class="mt-4" />
 
-				<resources-fields v-model:memory-mib="form.memory_mib" v-model:vcpus="form.vcpus" :host="host" class="mt-3" />
+					<resources-fields v-model:memory-mib="form.memory_mib" v-model:vcpus="form.vcpus" :host="host" class="mt-3" />
 
-				<p v-if="running && (form.vcpus !== current.vcpus || form.memory_mib !== current.memory_mib)"
-					class="is-size-7 pending-note">
-					{{ $t('CPU and memory changes take effect the next time the VM starts.') }}
-				</p>
+					<p v-if="running && (form.vcpus !== current.vcpus || form.memory_mib !== current.memory_mib)"
+						class="is-size-7 pending-note">
+						{{ $t('CPU and memory changes take effect the next time the VM starts.') }}
+					</p>
 
-				<!-- absent on a module older than autostart -->
-				<b-field v-if="current.autostart !== undefined" class="mt-3"
-					:message="$t('Without it, the VM stays off after a power cut or a restart of this machine until someone starts it.')">
-					<b-switch v-model="form.autostart" size="is-small">{{ $t('Start it when this machine starts') }}</b-switch>
-				</b-field>
+					<!-- absent on a module older than autostart -->
+					<b-field v-if="current.autostart !== undefined" class="mt-3"
+						:message="$t('Without it, the VM stays off after a power cut or a restart of this machine until someone starts it.')">
+						<b-switch v-model="form.autostart" size="is-small">{{ $t('Start it when this machine starts') }}</b-switch>
+					</b-field>
 
-				<div class="columns is-mobile is-size-7 mt-2 facts">
-					<div class="column">
-						<p class="has-text-full-03">{{ $t('Firmware') }}</p>
-						<p>{{ current.firmware === 'uefi' ? 'UEFI' : 'BIOS' }}</p>
+					<div class="card-foot facts is-size-7">
+						<p><span class="has-text-full-03">{{ $t('Firmware') }}</span> {{ current.firmware === 'uefi' ? 'UEFI' : 'BIOS' }}</p>
+						<p>
+							<span class="has-text-full-03">{{ $t('Network') }}</span>
+							{{ networkLabel(current.network) }}<template v-if="current.network && current.network.ip"> · {{ current.network.ip }}</template>
+						</p>
 					</div>
-					<div class="column">
-						<p class="has-text-full-03">{{ $t('Network') }}</p>
-						<p>{{ networkLabel(current.network) }}<template v-if="current.network && current.network.ip"> · {{ current.network.ip }}</template></p>
-					</div>
-				</div>
+				</section>
 			</b-tab-item>
 
 			<!-- Storage: the disks, noted for Save, and the CD-ROM, at once -->
 			<b-tab-item :label="$t('Storage & CD')" value="storage">
-				<p class="label mb-1">{{ $t('Disks') }}</p>
-				<div v-for="disk in current.disks || []" :key="disk.target" class="disk-row is-size-7">
-					<div class="is-flex is-align-items-center">
-						<div :class="{ 'is-removed': disk.target in plan.remove }" :title="disk.path" class="is-flex-grow-1 disk-info">
-							<span class="has-text-weight-semibold">{{ disk.target }}</span>
-							<span v-if="disk.boot" class="has-text-full-03"> · {{ $t('boot') }}</span>
-							· {{ formatBytes(disk.capacity_bytes, $i18n.locale) }}
-							<template v-if="plan.grow[disk.target] && !(disk.target in plan.remove)">
-								→ <span class="has-text-weight-semibold">{{ plan.grow[disk.target] }} GB</span>
+				<section class="settings-card">
+					<p class="label mb-1">{{ $t('Disks') }}</p>
+					<div v-for="disk in current.disks || []" :key="disk.target" class="disk-row is-size-7">
+						<div class="is-flex is-align-items-center">
+							<div :class="{ 'is-removed': disk.target in plan.remove }" :title="disk.path" class="is-flex-grow-1 disk-info">
+								<span class="has-text-weight-semibold">{{ disk.target }}</span>
+								<span v-if="disk.boot" class="has-text-full-03"> · {{ $t('boot') }}</span>
+								· {{ formatBytes(disk.capacity_bytes, $i18n.locale) }}
+								<template v-if="plan.grow[disk.target] && !(disk.target in plan.remove)">
+									→ <span class="has-text-weight-semibold">{{ plan.grow[disk.target] }} GB</span>
+								</template>
+								<span v-else-if="disk.allocation_bytes !== undefined" class="has-text-full-03">
+									({{ $t('{size} used', { size: formatBytes(disk.allocation_bytes, $i18n.locale) }) }})
+								</span>
+							</div>
+
+							<template v-if="disk.target in plan.remove || plan.grow[disk.target]">
+								<span class="pending-note ml-1">
+									{{ disk.target in plan.remove
+										? (plan.remove[disk.target] ? $t('removed, file deleted') : $t('removed'))
+										: $t('grown') }}
+								</span>
+								<b-button rounded :disabled="saving" class="ml-1" size="is-small" @click="undoDisk(disk)">{{ $t('Undo') }}</b-button>
 							</template>
-							<span v-else-if="disk.allocation_bytes !== undefined" class="has-text-full-03">
-								({{ $t('{size} used', { size: formatBytes(disk.allocation_bytes, $i18n.locale) }) }})
-							</span>
+							<template v-else>
+								<b-button rounded v-if="diskActions(current, disk).resize" :disabled="saving" class="ml-1" size="is-small"
+									@click="openDisk(disk, 'resize')">{{ $t('Grow…') }}</b-button>
+								<b-button rounded v-if="!disk.boot && current.managed"
+									:disabled="saving || !diskActions(current, disk).remove || hasSnapshots"
+									:title="removeTitle(disk)" class="ml-1" size="is-small"
+									@click="openDisk(disk, 'remove')">{{ $t('Remove…') }}</b-button>
+							</template>
 						</div>
 
-						<template v-if="disk.target in plan.remove || plan.grow[disk.target]">
-							<span class="pending-note ml-1">
-								{{ disk.target in plan.remove
-									? (plan.remove[disk.target] ? $t('removed, file deleted') : $t('removed'))
-									: $t('grown') }}
-							</span>
-							<b-button :disabled="saving" class="ml-1" size="is-small" @click="undoDisk(disk)">{{ $t('Undo') }}</b-button>
-						</template>
-						<template v-else>
-							<b-button v-if="diskActions(current, disk).resize" :disabled="saving" class="ml-1" size="is-small"
-								@click="openDisk(disk, 'resize')">{{ $t('Grow…') }}</b-button>
-							<b-button v-if="!disk.boot && current.managed"
-								:disabled="saving || !diskActions(current, disk).remove || hasSnapshots"
-								:title="removeTitle(disk)" class="ml-1" size="is-small"
-								@click="openDisk(disk, 'remove')">{{ $t('Remove…') }}</b-button>
-						</template>
-					</div>
+						<div v-if="editing === disk.target && mode === 'resize'" class="disk-edit">
+							<b-field grouped group-multiline :message="$t('The guest sees the larger disk; growing its partition is done inside the guest.')">
+								<b-numberinput v-model="newSize" :aria-minus-label="$t('Decrease')" :aria-plus-label="$t('Increase')" :min="diskGiB(disk.capacity_bytes) + 1" controls-position="compact"
+									expanded size="is-small"></b-numberinput>
+								<p class="control unit">GB</p>
+							</b-field>
+							<div class="is-flex is-justify-content-flex-end">
+								<b-button rounded class="mr-2" size="is-small" @click="editing = ''">{{ $t('Cancel') }}</b-button>
+								<b-button rounded :disabled="!(newSize > diskGiB(disk.capacity_bytes))" size="is-small" type="is-primary"
+									@click="noteGrow(disk)">{{ $t('OK') }}</b-button>
+							</div>
+						</div>
 
-					<div v-if="editing === disk.target && mode === 'resize'" class="disk-edit">
-						<b-field :message="$t('The guest sees the larger disk; growing its partition is done inside the guest.')">
-							<b-numberinput v-model="newSize" :aria-minus-label="$t('Decrease')" :aria-plus-label="$t('Increase')" :min="diskGiB(disk.capacity_bytes) + 1" controls-position="compact"
-								expanded size="is-small"></b-numberinput>
-							<p class="control"><span class="button is-small is-static">GB</span></p>
-						</b-field>
-						<div class="is-flex is-justify-content-flex-end">
-							<b-button class="mr-2" size="is-small" @click="editing = ''">{{ $t('Cancel') }}</b-button>
-							<b-button :disabled="!(newSize > diskGiB(disk.capacity_bytes))" size="is-small" type="is-primary"
-								@click="noteGrow(disk)">{{ $t('OK') }}</b-button>
+						<div v-if="editing === disk.target && mode === 'remove'" class="disk-edit">
+							<b-checkbox v-if="disk.managed" v-model="deleteFile" size="is-small">{{ $t('Also delete its file') }}</b-checkbox>
+							<p class="has-text-full-03 mt-1">
+								{{ deleteFile && disk.managed
+									? $t('The disk and everything on it are deleted. This cannot be undone.')
+									: $t('The file stays in place: you can keep it or delete it later with Files.') }}
+							</p>
+							<div class="is-flex is-justify-content-flex-end mt-2">
+								<b-button rounded class="mr-2" size="is-small" @click="editing = ''">{{ $t('Cancel') }}</b-button>
+								<b-button rounded size="is-small" type="is-danger" @click="noteRemove(disk)">{{ $t('Remove') }}</b-button>
+							</div>
 						</div>
 					</div>
 
-					<div v-if="editing === disk.target && mode === 'remove'" class="disk-edit">
-						<b-checkbox v-if="disk.managed" v-model="deleteFile" size="is-small">{{ $t('Also delete its file') }}</b-checkbox>
-						<p class="has-text-full-03 mt-1">
-							{{ deleteFile && disk.managed
-								? $t('The disk and everything on it are deleted. This cannot be undone.')
-								: $t('The file stays in place: you can keep it or delete it later with Files.') }}
+					<div v-for="(sizeGib, index) in plan.add" :key="`new-${index}`" class="disk-row is-size-7">
+						<div class="is-flex is-align-items-center">
+							<div class="is-flex-grow-1 disk-info">
+								<span class="has-text-weight-semibold">{{ $t('new disk') }}</span> · {{ sizeGib }} GB
+							</div>
+							<span class="pending-note ml-1">{{ $t('added') }}</span>
+							<b-button rounded :disabled="saving" class="ml-1" size="is-small" @click="plan.add.splice(index, 1)">{{ $t('Undo') }}</b-button>
+						</div>
+					</div>
+
+					<b-field grouped group-multiline v-if="canAddDisk(current)" class="mt-2" :message="addMessage">
+						<b-numberinput v-model="addSize" :aria-minus-label="$t('Decrease')" :aria-plus-label="$t('Increase')" :disabled="hasSnapshots" :min="1" controls-position="compact" expanded
+							size="is-small"></b-numberinput>
+						<p class="control unit">GB</p>
+						<p class="control">
+							<b-button rounded :disabled="!(addSize >= 1) || saving || hasSnapshots" size="is-small" @click="plan.add.push(addSize)">
+								{{ $t('Add disk') }}
+							</b-button>
 						</p>
-						<div class="is-flex is-justify-content-flex-end mt-2">
-							<b-button class="mr-2" size="is-small" @click="editing = ''">{{ $t('Cancel') }}</b-button>
-							<b-button size="is-small" type="is-danger" @click="noteRemove(disk)">{{ $t('Remove') }}</b-button>
-						</div>
-					</div>
-				</div>
+					</b-field>
 
-				<div v-for="(sizeGib, index) in plan.add" :key="`new-${index}`" class="disk-row is-size-7">
-					<div class="is-flex is-align-items-center">
-						<div class="is-flex-grow-1 disk-info">
-							<span class="has-text-weight-semibold">{{ $t('new disk') }}</span> · {{ sizeGib }} GB
-						</div>
-						<span class="pending-note ml-1">{{ $t('added') }}</span>
-						<b-button :disabled="saving" class="ml-1" size="is-small" @click="plan.add.splice(index, 1)">{{ $t('Undo') }}</b-button>
-					</div>
-				</div>
+					<p v-if="!diskPlanIsEmpty(plan)" class="is-size-7 pending-note mt-2">{{ $t('Disk changes are made when you save.') }}</p>
+				</section>
 
-				<b-field v-if="canAddDisk(current)" class="mt-2" :message="addMessage">
-					<b-numberinput v-model="addSize" :aria-minus-label="$t('Decrease')" :aria-plus-label="$t('Increase')" :disabled="hasSnapshots" :min="1" controls-position="compact" expanded
-						size="is-small"></b-numberinput>
-					<p class="control"><span class="button is-small is-static">GB</span></p>
-					<p class="control">
-						<b-button :disabled="!(addSize >= 1) || saving || hasSnapshots" size="is-small" @click="plan.add.push(addSize)">
-							{{ $t('Add disk') }}
-						</b-button>
-					</p>
-				</b-field>
+				<section class="settings-card">
 
-				<p v-if="!diskPlanIsEmpty(plan)" class="is-size-7 pending-note mt-2">{{ $t('Disk changes are made when you save.') }}</p>
-
-				<b-field :label="$t('CD-ROM')" :message="$t('Inserting or ejecting a disc takes effect at once.')" class="mt-5">
-					<b-select :model-value="current.cdrom || ''" :disabled="cdBusy" expanded size="is-small"
-						@update:model-value="setCD">
-						<option value="">{{ $t('Empty') }}</option>
-						<option v-for="iso in isoChoices" :key="iso" :value="iso">{{ iso.split('/').pop() }}</option>
-					</b-select>
-					<p class="control">
-						<b-button :loading="cdBusy" size="is-small" @click="browseISO">{{ $t('Browse…') }}</b-button>
-					</p>
-					<p class="control">
-						<b-button icon-left="download" size="is-small" :title="$t('Download from a URL')" @click="downloadISO" />
-					</p>
-				</b-field>
+					<b-field grouped group-multiline :label="$t('CD-ROM')" :message="$t('Inserting or ejecting a disc takes effect at once.')" class="mb-0">
+						<b-select :model-value="current.cdrom || ''" :disabled="cdBusy" expanded size="is-small"
+							@update:model-value="setCD">
+							<option value="">{{ $t('Empty') }}</option>
+							<option v-for="iso in isoChoices" :key="iso" :value="iso">{{ iso.split('/').pop() }}</option>
+						</b-select>
+						<p class="control">
+							<b-button rounded :loading="cdBusy" size="is-small" @click="browseISO">{{ $t('Browse…') }}</b-button>
+						</p>
+						<p class="control">
+							<b-button rounded icon-left="download" size="is-small" :title="$t('Download from a URL')" @click="downloadISO" />
+						</p>
+					</b-field>
+				</section>
 			</b-tab-item>
 
 			<!-- Network: where the card goes, its address, the forwards -->
 			<b-tab-item :label="$t('Network & ports')" value="network">
-				<template v-if="current.network && current.managed">
-					<network-field v-model="network" v-model:address="address" :disabled="saving" :host="host" :options="networks" />
+				<section class="settings-card">
+					<template v-if="current.network && current.managed">
+						<network-field v-model="network" v-model:address="address" :disabled="saving" :host="host" :options="networks" />
 
-					<p v-if="networkChanged" class="is-size-7 pending-note mt-2">
-						{{ networkModeChanged && running ? $t('The network changes at the next start.') : $t('The network changes when you save.') }}
-						<template v-if="dropsPorts">{{ $t('Its port forwards are removed.') }}</template>
-					</p>
-				</template>
-				<p v-else class="is-size-7 has-text-full-03">{{ networkLabel(current.network) }}</p>
+						<p v-if="networkChanged" class="is-size-7 pending-note mt-2">
+							{{ networkModeChanged && running ? $t('The network changes at the next start.') : $t('The network changes when you save.') }}
+							<template v-if="dropsPorts">{{ $t('Its port forwards are removed.') }}</template>
+						</p>
+					</template>
+					<p v-else class="is-size-7 has-text-full-03">{{ networkLabel(current.network) }}</p>
+				</section>
 
-				<template v-if="showPorts">
-					<p class="label mt-5 mb-1">{{ $t('Port forwards') }}</p>
+				<section v-if="showPorts" class="settings-card">
+					<p class="label mb-1">{{ $t('Port forwards') }}</p>
 					<p class="is-size-7 has-text-full-03 mb-1">
 						{{ $t('Containers reach this VM at {ip}; it reaches them at {gateway} on their published ports. A forward lets the LAN reach it at {address}:<port of this machine>.', { ip: current.network.ip || '', gateway: host.network_gateway || '', address: boxAddress }) }}
 					</p>
@@ -208,10 +214,10 @@
 							<div :class="{ 'is-removed': removedPorts.includes(portKey(port)) }" class="is-flex-grow-1">{{ portLabel(port) }}</div>
 							<template v-if="removedPorts.includes(portKey(port))">
 								<span class="pending-note ml-1">{{ $t('removed') }}</span>
-								<b-button :disabled="saving" class="ml-1" size="is-small"
+								<b-button rounded :disabled="saving" class="ml-1" size="is-small"
 									@click="removedPorts = removedPorts.filter(k => k !== portKey(port))">{{ $t('Undo') }}</b-button>
 							</template>
-							<b-button v-else :disabled="saving" class="ml-1" size="is-small" @click="removedPorts.push(portKey(port))">
+							<b-button rounded v-else :disabled="saving" class="ml-1" size="is-small" @click="removedPorts.push(portKey(port))">
 								{{ $t('Remove') }}
 							</b-button>
 						</div>
@@ -220,52 +226,104 @@
 						<div class="is-flex is-align-items-center">
 							<div class="is-flex-grow-1">{{ portLabel(port) }}</div>
 							<span class="pending-note ml-1">{{ $t('added') }}</span>
-							<b-button :disabled="saving" class="ml-1" size="is-small" @click="addedPorts.splice(index, 1)">{{ $t('Undo') }}</b-button>
+							<b-button rounded :disabled="saving" class="ml-1" size="is-small" @click="addedPorts.splice(index, 1)">{{ $t('Undo') }}</b-button>
 						</div>
 					</div>
 
-					<b-field :message="portError ? $t(portError) : ''" :type="portError ? 'is-danger' : ''" class="mt-2">
+					<b-field grouped group-multiline :message="portError ? $t(portError) : ''" :type="portError ? 'is-danger' : ''" class="mt-2 mb-0">
 						<b-select v-model="newPort.protocol" size="is-small">
 							<option value="tcp">TCP</option>
 							<option value="udp">UDP</option>
 						</b-select>
 						<b-input v-model.number="newPort.host_port" :placeholder="$t('this machine')" expanded size="is-small"
 							type="number"></b-input>
-						<p class="control"><span class="button is-small is-static">→</span></p>
+						<p class="control unit">→</p>
 						<b-input v-model.number="newPort.guest_port" :placeholder="$t('VM')" expanded size="is-small"
 							type="number"></b-input>
 						<p class="control">
-							<b-button :disabled="saving" size="is-small" @click="addPort">{{ $t('Add') }}</b-button>
+							<b-button rounded :disabled="saving" size="is-small" @click="addPort">{{ $t('Add') }}</b-button>
 						</p>
 					</b-field>
 
 					<p v-if="portsChanged" class="is-size-7 pending-note">{{ $t('Port forwards change when you save.') }}</p>
-				</template>
+				</section>
 			</b-tab-item>
 
 			<!-- USB: the host's devices, given and taken back at once -->
 			<b-tab-item v-if="current.managed" :label="$t('USB')" value="usb">
-				<div class="is-flex is-align-items-center mb-3">
-					<p class="is-size-7 has-text-full-03 is-flex-grow-1">
-						{{ $t('A device given to the VM leaves this machine while the VM runs, and comes back when it stops. It stays the VM\'s when unplugged and plugged in again.') }}
-					</p>
-					<b-button :loading="usbLoading" class="ml-2" icon-left="refresh" size="is-small" :title="$t('Refresh')" @click="loadUSB" />
-				</div>
-
-				<div v-for="row in usbRows" :key="row.id" class="disk-row is-size-7">
-					<div class="is-flex is-align-items-center">
-						<b-icon class="mr-2 has-text-full-03" icon="usb" size="is-small" />
-						<div class="is-flex-grow-1 disk-info">
-							<span class="has-text-weight-semibold">{{ row.name }}</span>
-							<span class="has-text-full-03"> · {{ row.id }}</span>
-							<span v-if="!row.connected" class="pending-note"> · {{ $t('not plugged in') }}</span>
-							<p v-if="row.blocked" class="has-text-full-03">{{ $t(row.blocked.key, row.blocked.params) }}</p>
-						</div>
-						<b-switch :disabled="!!row.blocked || usbBusy" :model-value="row.attached" size="is-small"
-							@update:model-value="setUSB(row, $event)" />
+				<section class="settings-card">
+					<div class="is-flex is-align-items-center mb-3">
+						<p class="is-size-7 has-text-full-03 is-flex-grow-1">
+							{{ $t('A device given to the VM leaves this machine while the VM runs, and comes back when it stops. It stays the VM\'s when unplugged and plugged in again.') }}
+						</p>
+						<b-button rounded :loading="usbLoading" class="ml-2" icon-left="refresh" size="is-small" :title="$t('Refresh')" @click="loadUSB" />
 					</div>
-				</div>
-				<p v-if="!usbLoading && !usbRows.length" class="is-size-7 has-text-full-03">{{ $t('No USB devices are plugged into this machine.') }}</p>
+
+					<div v-for="row in usbRows" :key="row.id" class="disk-row is-size-7">
+						<div class="is-flex is-align-items-center">
+							<b-icon class="mr-2 has-text-full-03" icon="usb" size="is-small" />
+							<div class="is-flex-grow-1 disk-info">
+								<span class="has-text-weight-semibold">{{ row.name }}</span>
+								<span class="has-text-full-03"> · {{ row.id }}</span>
+								<span v-if="!row.connected" class="pending-note"> · {{ $t('not plugged in') }}</span>
+								<p v-if="row.blocked" class="has-text-full-03">{{ $t(row.blocked.key, row.blocked.params) }}</p>
+							</div>
+							<b-switch :disabled="!!row.blocked || usbBusy" :model-value="row.attached" size="is-small"
+								@update:model-value="setUSB(row, $event)" />
+						</div>
+					</div>
+					<p v-if="!usbLoading && !usbRows.length" class="is-size-7 has-text-full-03">{{ $t('No USB devices are plugged into this machine.') }}</p>
+				</section>
+			</b-tab-item>
+
+			<!-- Shared folders: host folders over virtiofs, at the next start; absent on a module without them -->
+			<b-tab-item v-if="current.managed && current.shares !== undefined" :label="$t('Shared folders')" value="shares">
+				<p class="is-size-7 has-text-full-03 mb-3">
+					{{ $t('Folders of this machine the VM mounts by their tag, as it would a disk. The VM reads and writes them with this machine\'s file rights. Changes take effect the next time the VM starts.') }}
+				</p>
+
+				<b-message v-if="!host.virtiofs" class="mb-3" size="is-small" type="is-warning">
+					{{ $t('This machine has no virtiofsd, which sharing folders needs. Install it with:') }}
+					<code class="is-block mt-1">sudo apt install virtiofsd</code>
+				</b-message>
+
+				<section class="settings-card">
+					<div>
+						<div v-for="share in current.shares" :key="share.tag" class="disk-row is-size-7">
+							<div class="is-flex is-align-items-center">
+								<b-icon class="mr-2 has-text-full-03" icon="folder-network-outline" size="is-small" />
+								<div class="is-flex-grow-1 disk-info">
+									<span class="has-text-weight-semibold">{{ share.tag }}</span>
+									<span class="has-text-full-03"> · {{ share.source }}</span>
+									<p class="has-text-full-03">{{ $t('In the VM\'s /etc/fstab:') }} <code>{{ fstabLine(share) }}</code></p>
+								</div>
+								<b-button rounded :disabled="shareBusy" class="ml-1 power-btn is-force" size="is-small"
+									@click="removeShare(share)">{{ $t('Remove') }}</b-button>
+							</div>
+						</div>
+					</div>
+					<p v-if="!(current.shares || []).length && !newShare" class="is-size-7 has-text-full-03">{{ $t('No folders are shared with this VM.') }}</p>
+
+					<div class="card-foot">
+						<div v-if="newShare">
+							<p class="is-size-7 mb-1">{{ newShare.source }}</p>
+							<b-field grouped group-multiline :message="newShareProblem ? $t(newShareProblem) : $t('The VM mounts the folder by this name.')"
+								:type="newShareProblem ? 'is-danger' : ''">
+								<b-input v-model="newShare.tag" :placeholder="$t('Tag')" expanded maxlength="36" :has-counter="false"
+									size="is-small" @keyup.enter="addShare"></b-input>
+								<p class="control">
+									<b-button rounded :disabled="!!newShareProblem" :loading="shareBusy" size="is-small" type="is-primary"
+										@click="addShare">{{ $t('Share') }}</b-button>
+								</p>
+								<p class="control">
+									<b-button rounded :disabled="shareBusy" size="is-small" @click="newShare = null">{{ $t('Cancel') }}</b-button>
+								</p>
+							</b-field>
+						</div>
+						<b-button rounded v-else :disabled="!host.virtiofs || shareBusy" icon-left="folder-plus-outline"
+							size="is-small" @click="pickShareFolder">{{ $t('Share a folder…') }}</b-button>
+					</div>
+				</section>
 			</b-tab-item>
 
 			<!-- Snapshots: taken with the VM on or off, restored and deleted with it off -->
@@ -274,30 +332,36 @@
 					{{ $t('A snapshot keeps the disks and the firmware settings as they are, to go back to later. It can be taken with the VM on, and does not keep what was in memory. Going back to it or deleting it needs the VM off.') }}
 				</p>
 
-				<div v-for="snap in snapshotsNewestFirst" :key="snap.id" class="disk-row is-size-7">
-					<div class="is-flex is-align-items-center">
-						<b-icon class="mr-2 has-text-full-03" icon="camera-outline" size="is-small" />
-						<div class="is-flex-grow-1 disk-info">
-							<span class="has-text-weight-semibold">{{ snap.name }}</span>
-							<span class="has-text-full-03"> · {{ formatDate(snap.created_at, $i18n.locale) }}</span>
+				<section class="settings-card">
+					<div>
+						<div v-for="snap in snapshotsNewestFirst" :key="snap.id" class="disk-row is-size-7">
+							<div class="is-flex is-align-items-center">
+								<b-icon class="mr-2 has-text-full-03" icon="camera-outline" size="is-small" />
+								<div class="is-flex-grow-1 disk-info">
+									<span class="has-text-weight-semibold">{{ snap.name }}</span>
+									<span class="has-text-full-03"> · {{ formatDate(snap.created_at, $i18n.locale) }}</span>
+								</div>
+								<b-button rounded :disabled="!off || snapBusy" class="ml-1" size="is-small" @click="revertSnapshot(snap)">
+									{{ $t('Go back') }}
+								</b-button>
+								<b-button rounded :disabled="!off || snapBusy" class="ml-1 power-btn is-force" size="is-small"
+									@click="deleteSnapshot(snap)">{{ $t('Delete') }}</b-button>
+							</div>
 						</div>
-						<b-button :disabled="!off || snapBusy" class="ml-1" size="is-small" @click="revertSnapshot(snap)">
-							{{ $t('Go back') }}
-						</b-button>
-						<b-button :disabled="!off || snapBusy" class="ml-1 power-btn is-force" size="is-small"
-							@click="deleteSnapshot(snap)">{{ $t('Delete') }}</b-button>
 					</div>
-				</div>
-				<p v-if="!(current.snapshots || []).length" class="is-size-7 has-text-full-03">{{ $t('No snapshots yet.') }}</p>
+					<p v-if="!(current.snapshots || []).length" class="is-size-7 has-text-full-03">{{ $t('No snapshots yet.') }}</p>
 
-				<b-field :message="off ? '' : $t('The VM pauses for an instant while the snapshot is taken.')" class="mt-3">
-					<b-input v-model="snapName" :disabled="!snapshotReady || snapBusy" :placeholder="$t('Snapshot name')" expanded
-						maxlength="128" :has-counter="false" size="is-small" @keyup.enter="takeSnapshot"></b-input>
-					<p class="control">
-						<b-button :disabled="!snapshotReady || !snapName.trim()" :loading="snapBusy" icon-left="camera-outline"
-							size="is-small" type="is-primary" @click="takeSnapshot">{{ $t('Take snapshot') }}</b-button>
-					</p>
-				</b-field>
+					<div class="card-foot">
+						<b-field grouped group-multiline :message="off ? '' : $t('The VM pauses for an instant while the snapshot is taken.')" class="mb-0">
+							<b-input v-model="snapName" :disabled="!snapshotReady || snapBusy" :placeholder="$t('Snapshot name')" expanded
+								maxlength="128" :has-counter="false" size="is-small" @keyup.enter="takeSnapshot"></b-input>
+							<p class="control">
+								<b-button rounded :disabled="!snapshotReady || !snapName.trim()" :loading="snapBusy" icon-left="camera-outline"
+									size="is-small" type="is-primary" @click="takeSnapshot">{{ $t('Take snapshot') }}</b-button>
+							</p>
+						</b-field>
+					</div>
+				</section>
 			</b-tab-item>
 		</b-tabs>
 
@@ -334,6 +398,7 @@ import {
 	formatBytes,
 	formatDate,
 	formatMemory,
+	fstabLine,
 	isUnderData,
 	networkChoice,
 	networkLabel,
@@ -342,6 +407,9 @@ import {
 	portKey,
 	portLabel,
 	samePorts,
+	shareProblem,
+	shareTagFor,
+	sharesRequest,
 	stateDot,
 	stateLabel,
 	updateRequest,
@@ -377,6 +445,9 @@ export default {
 			hostUSB: [],
 			usbLoading: false,
 			usbBusy: false,
+			shareBusy: false,
+			// { source, tag } while a folder is being added
+			newShare: null,
 			error: '',
 			plan: emptyDiskPlan(),
 			editing: '',
@@ -468,6 +539,9 @@ export default {
 			return Object.keys(updateRequest(this.current, this.form)).length > 0 || this.osChanged
 				|| !diskPlanIsEmpty(this.plan) || this.networkChanged || (this.showPorts && this.portsChanged)
 		},
+		newShareProblem() {
+			return this.newShare ? shareProblem(this.current, this.newShare) : ''
+		},
 		isoChoices() {
 			const isos = this.images.filter(img => img.kind === 'iso' && isUnderData(img.path)).map(img => img.path)
 			if (this.current.cdrom && !isos.includes(this.current.cdrom)) {
@@ -519,6 +593,44 @@ export default {
 		formatBytes,
 		formatDate,
 		formatMemory,
+		fstabLine,
+		pickShareFolder() {
+			const modal = this.$buefy.modal.open({
+				component: PathPicker,
+				hasModalCard: true,
+				trapFocus: true,
+				props: { folderOnly: true, start: '/media' },
+				events: {
+					select: (path) => {
+						modal.close()
+						this.newShare = { source: path, tag: shareTagFor(path) }
+					},
+				},
+			})
+		},
+		async addShare() {
+			if (!this.newShare || this.newShareProblem) {
+				return
+			}
+			await this.changeShares({ add: this.newShare })
+			if (!this.error) {
+				this.newShare = null
+			}
+		},
+		removeShare(share) {
+			return this.changeShares({ removeTag: share.tag })
+		},
+		async changeShares(change) {
+			this.shareBusy = true
+			this.error = ''
+			try {
+				await this.send(() => vmApi.setShares(this.current.id, sharesRequest(this.current, change)))
+			} catch (e) {
+				this.error = e.response?.data?.message || e.message
+			} finally {
+				this.shareBusy = false
+			}
+		},
 		diskGiB,
 		diskActions,
 		diskPlanIsEmpty,
@@ -746,61 +858,55 @@ export default {
 		flex-wrap: wrap;
 		gap: 0.5rem;
 		align-items: center;
-		padding: 0.5rem;
 		margin-bottom: 0.75rem;
-		border-radius: 0.5rem;
-		background: var(--casa-surface-sunken);
 	}
 
 	// tinted like the mockup, in both themes
 	.power-btn {
-		border: none;
+		// A thin frame in the button's own colour. From --tone, not from the text colour: a button that
+		// waits has its text made transparent, and its frame would go with it.
+		border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
 		font-weight: 500;
+		color: var(--tone);
+		background: transparent;
 
 		&.is-go {
-			color: #1f9d4c;
-			background: rgba(61, 210, 107, 0.16);
+			--tone: #1f9d4c;
 		}
 
 		&.is-stop {
-			color: #d9480f;
-			background: rgba(229, 72, 77, 0.14);
+			--tone: #d9480f;
 		}
 
 		&.is-restart {
-			color: #b86e00;
-			background: rgba(245, 166, 35, 0.16);
+			--tone: #b86e00;
 		}
 
 		&.is-force {
-			color: #e5484d;
-			background: rgba(229, 72, 77, 0.2);
+			--tone: #e5484d;
 		}
 
 		&:hover {
-			filter: brightness(0.95);
+			background: color-mix(in srgb, var(--tone) 14%, transparent);
 		}
 	}
 
-	.state-badge {
-		flex-shrink: 0;
-		padding: 0.05rem 0.5rem;
-		border-radius: 0.25rem;
-		font-size: 0.75rem;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.02em;
-		color: var(--casa-text-dim);
-		background: var(--casa-surface-sunken);
+	// the last block of a card, under a line that runs from edge to edge
+	.card-foot {
+		margin: 0.75rem -1rem 0;
+		padding: 0.75rem 1rem 0;
+		border-top: 1px solid var(--casa-divider-soft);
+	}
 
-		&.state-start {
-			color: #1f9d4c;
-			background: rgba(61, 210, 107, 0.15);
-		}
+	// the firmware and the network, read only: one at each end of the General card's foot
+	.facts {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0.25rem 1rem;
 
-		&.state-busy {
-			color: #b86e00;
-			background: rgba(245, 166, 35, 0.15);
+		span {
+			margin-right: 0.375rem;
 		}
 	}
 
@@ -826,14 +932,20 @@ export default {
 		white-space: nowrap;
 	}
 
-	// the warning yellow is unreadable on a light card
+	// the warning colour each theme can read on a card
 	.pending-note {
-		color: #a15c00;
+		color: var(--bulma-warning-on-scheme, #a15c00);
 	}
 
 	.disk-row {
 		padding: 0.375rem 0;
-		border-bottom: 1px solid var(--casa-border);
+		border-bottom: 1px solid var(--casa-divider-soft);
+
+		// the last thing on its card: the card's own edge closes it
+		&:last-child {
+			padding-bottom: 0;
+			border-bottom: 0;
+		}
 	}
 
 	.disk-info {
@@ -850,6 +962,18 @@ export default {
 	.is-removed {
 		text-decoration: line-through;
 		opacity: 0.6;
+	}
+
+	// a number field leaves room beside it for its unit, on a phone too
+	.b-numberinput {
+		flex: 1 1 8rem;
+	}
+
+	// the unit of a number, or the arrow between two ports: plain text beside its field
+	.unit {
+		align-self: center;
+		font-size: 0.75rem;
+		color: var(--casa-text-hint);
 	}
 }
 </style>

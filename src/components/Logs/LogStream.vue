@@ -37,7 +37,9 @@
 		<div v-if="expanded" class="log-expanded" role="dialog">
 			<div class="log-expanded-head">
 				<span>{{ expanded.at.toLocaleString() }} · {{ labelOf(expanded) }}</span>
-				<button :aria-label="$t('Close')" class="delete" type="button" @click="expanded = null"></button>
+				<button :aria-label="$t('Close')" class="close-button" type="button" @click="expanded = null">
+					<b-icon icon="close-outline" pack="casa" />
+				</button>
 			</div>
 			<pre>{{ expanded.json ? JSON.stringify(expanded.json, null, 2) : expanded.text }}</pre>
 		</div>
@@ -74,6 +76,7 @@ const ICONS = {
 	'started': 'play-circle-outline',
 	'stopped': 'stop-circle-outline',
 	'restarting': 'restart',
+	'auto-restarted': 'restart-alert',
 	'unhealthy': 'heart-broken',
 	'healthy': 'heart-pulse',
 	'installed': 'download',
@@ -609,21 +612,25 @@ export default {
 	height: 100%;
 }
 
+// what stands in for the lines, or above them: a card, as the blocks around the stream are
 .log-note {
-	padding: 1rem;
-	text-align: center;
-	color: var(--casa-text-hint);
+	margin-bottom: 0.5rem;
+	padding: 0.75rem 1rem;
+	border-radius: 12px;
+	color: var(--casa-text-secondary);
+	background: var(--casa-surface-card);
+	border: 1px solid var(--casa-divider-soft);
 }
 
 .log-scroller {
 	flex: 1 1 auto;
 	min-height: 0;
 	overflow: auto;
-	border-radius: 0.5rem;
+	border-radius: 12px;
 	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	font-size: 0.75rem;
 	background: var(--casa-surface-sunken);
-	border: 1px solid var(--casa-border);
+	border: 1px solid var(--casa-divider-soft);
 }
 
 .log-row {
@@ -723,14 +730,16 @@ $hues: #e6194b, #3cb44b, #c9a300, #4363d8, #f58231, #911eb4, #1fa8b8, #d03fd0, #
 	z-index: 2;
 	display: flex;
 	flex-direction: column;
-	padding: 0.75rem;
-	border-radius: 0.5rem;
+	padding: 0.75rem 1rem;
+	border-radius: 12px;
 	background: var(--casa-surface, #fff);
+	border: 1px solid var(--casa-divider-soft);
 	box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
 
 	pre {
 		flex: 1 1 auto;
 		overflow: auto;
+		border-radius: 0.5rem;
 		white-space: pre-wrap;
 		word-break: break-word;
 		font-size: 0.75rem;
@@ -743,6 +752,7 @@ $hues: #e6194b, #3cb44b, #c9a300, #4363d8, #f58231, #911eb4, #1fa8b8, #d03fd0, #
 	align-items: center;
 	margin-bottom: 0.5rem;
 	font-size: 0.75rem;
-	color: var(--casa-text-hint);
+	font-weight: 600;
+	color: var(--casa-text-strong);
 }
 </style>

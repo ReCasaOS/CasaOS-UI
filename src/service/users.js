@@ -131,6 +131,11 @@ const users = {
 		return api.post(`${PREFIX}/2fa/enable`, data)
 	},
 
+	// signs the account out everywhere but here; answers as a login
+	endSessions(data) {
+		return api.post(`${PREFIX}/current/sessions/end`, data)
+	},
+
 	disable2FA(data) {
 		return api.post(`${PREFIX}/2fa/disable`, data)
 	},

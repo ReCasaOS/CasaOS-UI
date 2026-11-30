@@ -48,6 +48,17 @@ describe('automatic update client', () => {
 	})
 })
 
+describe('update channel client', () => {
+	beforeEach(() => adapter.mockClear())
+
+	it('sends the channel the Update button follows', async () => {
+		await sys.setUpdateChannel('prerelease')
+		expect(sent().method).toBe('put')
+		expect(sent().url).toBe('/v1/sys/update-channel')
+		expect(JSON.parse(sent().data)).toEqual({ channel: 'prerelease' })
+	})
+})
+
 describe('push alerts client', () => {
 	beforeEach(() => adapter.mockClear())
 
@@ -69,6 +80,41 @@ describe('push alerts client', () => {
 		expect(sent().method).toBe('post')
 		expect(sent().url).toBe('/v1/sys/alerts/test')
 		expect(JSON.parse(sent().data)).toEqual({ channel_id: 'a1' })
+	})
+})
+
+describe('weather client', () => {
+	beforeEach(() => adapter.mockClear())
+
+	it('reads, sets and searches the weather in the core\'s v1 sys group', async () => {
+		await sys.getWeather()
+		expect(sent().method).toBe('get')
+		expect(sent().url).toBe('/v1/sys/weather')
+		adapter.mockClear()
+		await sys.setWeather({ enabled: true, place: null, units: 'metric' })
+		expect(sent().method).toBe('put')
+		expect(JSON.parse(sent().data)).toEqual({ enabled: true, place: null, units: 'metric' })
+		adapter.mockClear()
+		await sys.findWeatherPlaces('São Paulo', 'pt')
+		expect(sent().url).toBe('/v1/sys/weather/places')
+		expect(sent().params).toEqual({ name: 'São Paulo', language: 'pt' })
+	})
+})
+
+describe('footer feeds client', () => {
+	beforeEach(() => adapter.mockClear())
+
+	it('reads the feeds and their headlines from the core\'s v1 sys group', async () => {
+		await sys.getFeeds()
+		expect(sent().method).toBe('get')
+		expect(sent().url).toBe('/v1/sys/feeds')
+	})
+
+	it('sends the switch and the feeds', async () => {
+		await sys.setFeeds({ enabled: true, feeds: ['https://example.org/feed'] })
+		expect(sent().method).toBe('put')
+		expect(sent().url).toBe('/v1/sys/feeds')
+		expect(JSON.parse(sent().data)).toEqual({ enabled: true, feeds: ['https://example.org/feed'] })
 	})
 })
 
@@ -255,6 +301,22 @@ describe('modules client', () => {
 		expect(sent().data).toBeUndefined()
 		expect(sent().params).toBeUndefined()
 		expect(sent().timeout).toBe(35000)
+		expect(sent().signal).toBeUndefined()
+	})
+
+	it('asks the box to look for a newer catalogue when it is told to, and waits as long', async () => {
+		await sys.getModules(true)
+		expect(sent().url).toBe('/v1/sys/modules')
+		expect(sent().params).toEqual({ refresh: 1 })
+		expect(sent().timeout).toBe(35000)
+		expect(sent().signal).toBeUndefined()
+	})
+
+	it('passes the cancel signal of the look on', async () => {
+		const controller = new AbortController()
+		await sys.getModules(true, controller.signal)
+		expect(sent().params).toEqual({ refresh: 1 })
+		expect(sent().signal).toBe(controller.signal)
 	})
 
 	it('asks for the plan with an empty object, waits longer than the minute the core takes, and passes the cancel signal on', async () => {
@@ -312,6 +374,17 @@ describe('modules client', () => {
 		expect(sent().url).toBe('/v1/sys/modules/virt/remove')
 		expect(sent().data).toBe('{}')
 		expect(sent().timeout).toBe(70000)
+	})
+
+	it('sets the switch of the night with the one field, and the timeout of the other module calls', async () => {
+		await sys.setModuleAutoUpdate('virt', true)
+		expect(sent().method).toBe('put')
+		expect(sent().url).toBe('/v1/sys/modules/virt/auto-update')
+		expect(JSON.parse(sent().data)).toEqual({ enabled: true })
+		expect(sent().timeout).toBe(70000)
+		await sys.setModuleAutoUpdate('virt', 'yes')
+		expect(JSON.parse(adapter.mock.calls[1][0].data)).toEqual({ enabled: false })
+		expect(() => sys.setModuleAutoUpdate('../x', true)).toThrow('not the name of a module')
 	})
 
 	it('asks how the job is going from the status of the module, sends nothing, waits longer than the 30 seconds the core takes to read it, and passes the cancel signal on', async () => {

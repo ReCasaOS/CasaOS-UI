@@ -1,7 +1,10 @@
 <template>
 	<div class="modal-card vm-path-picker">
-		<header class="modal-card-head b-line">
-			<h3 class="title is-5 has-text-black">{{ folderOnly ? $t('Choose a folder') : (isoOnly ? $t('Choose an ISO') : $t('Choose an image')) }}</h3>
+		<header class="modal-card-head has-tile b-line">
+			<span class="_tile is-plain" aria-hidden="true"><b-icon :icon="folderOnly ? 'folder-outline' : (isoOnly ? 'disc' : 'harddisk')" /></span>
+			<div class="_text">
+				<h3 class="title is-5 has-text-black">{{ folderOnly ? $t('Choose a folder') : (isoOnly ? $t('Choose an ISO') : $t('Choose an image')) }}</h3>
+			</div>
 		</header>
 
 		<section class="modal-card-body">
@@ -21,21 +24,23 @@
 
 			<b-loading :active="loading" :is-full-page="false"></b-loading>
 
-			<ul v-if="!loading" class="entries">
-				<li v-if="path !== root" class="entry is-clickable" @click="open(parent)">
-					<b-icon icon="folder-arrow-up-outline" size="is-small" class="mr-2" />..
-				</li>
-				<li v-for="entry in entries" :key="entry.path" :class="{ 'is-selected': entry.path === selected }"
-					class="entry is-clickable" @click="pick(entry)" @dblclick="entry.is_dir ? null : $emit('select', entry.path)">
-					<b-icon :icon="entry.is_dir ? 'folder' : (entry.kind === 'iso' ? 'disc' : 'harddisk')" class="mr-2"
-						size="is-small" />
-					<span class="is-flex-grow-1 one-line">{{ entry.name }}</span>
-					<span v-if="!entry.is_dir" class="has-text-full-03 is-size-7 ml-2">{{ formatBytes(entry.size, $i18n.locale) }}</span>
-				</li>
-				<li v-if="!entries.length" class="has-text-full-03 is-size-7 py-2">
-					{{ folderOnly ? $t('No folders here.') : (isoOnly ? $t('No ISO in this folder.') : $t('No image in this folder.')) }}
-				</li>
-			</ul>
+			<section v-if="!loading" class="settings-card">
+				<ul class="entries">
+					<li v-if="path !== root" class="entry is-clickable" @click="open(parent)">
+						<b-icon icon="folder-arrow-up-outline" size="is-small" class="mr-2" />..
+					</li>
+					<li v-for="entry in entries" :key="entry.path" :class="{ 'is-selected': entry.path === selected }"
+						class="entry is-clickable" @click="pick(entry)" @dblclick="entry.is_dir ? null : $emit('select', entry.path)">
+						<b-icon :icon="entry.is_dir ? 'folder' : (entry.kind === 'iso' ? 'disc' : 'harddisk')" class="mr-2"
+							size="is-small" />
+						<span class="is-flex-grow-1 one-line">{{ entry.name }}</span>
+						<span v-if="!entry.is_dir" class="has-text-full-03 is-size-7 ml-2">{{ formatBytes(entry.size, $i18n.locale) }}</span>
+					</li>
+					<li v-if="!entries.length" class="has-text-full-03 is-size-7 py-2">
+						{{ folderOnly ? $t('No folders here.') : (isoOnly ? $t('No ISO in this folder.') : $t('No image in this folder.')) }}
+					</li>
+				</ul>
+			</section>
 		</section>
 
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
@@ -146,6 +151,11 @@ export default {
 	.modal-card-body {
 		position: relative;
 		min-height: 18rem;
+	}
+
+	// the rows carry their own padding
+	.settings-card {
+		padding: 0.5rem;
 	}
 
 	.crumb {

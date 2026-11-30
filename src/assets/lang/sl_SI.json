@@ -149,6 +149,7 @@
   "CATEGORY": "Kategorijel",
   "DEVELOPER": "Izdelovalec",
   "REQUIRE": "Obvezno",
+  "MEMORY REQUIRED": "Obvezno Pomnilnik",
   "MEMORY": "Pomnilnik",
   "DISK": "Disk",
   "App Store": "Trgovina z aplikacijami",

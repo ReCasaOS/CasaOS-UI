@@ -1,196 +1,221 @@
 <template>
-	<section style="height: calc(100vh - 12.8125rem)">
-		<b-tabs class="has-text-full-03" style="height: 100%" :model-value="firstAppName">
+	<section class="compose-config">
+		<b-tabs class="has-text-full-03" style="height: 100%" :model-value="tabInView" @update:model-value="shown = $event">
 			<b-tab-item v-for="(service, key) in configData.services" :key="key" :label="key" :value="key" @click="current_service = key">
-				<VeeForm :ref="`${key}valida`" as="span">
-					<!-- A service with a build section runs the image built on this box from its
+				<VeeForm :ref="`${key}valida`" v-slot="{ errors: refused }" as="span">
+					<!-- the fields in cards that fold, one under the other, in the order they always had -->
+					<div class="_form">
+						<fold-card v-bind="card(key, 'image', service, refused)" @update:open="setOpen(key, 'image', $event)">
+							<!-- A service with a build section runs the image built on this box from its
 						Dockerfile. It may name no image at all, and CasaOS never builds, so there
 						is no image or tag to pick here, and none to require: required, it blocked
 						every save of such an app before a request was even sent. -->
-					<b-field v-if="service.build" :label="$t('Docker Image')" class="mb-3">
-						<p class="has-text-full-03">
-							{{ service.image ? `${service.image} · ` : '' }}{{ $t('Built on this box from its Dockerfile.') }}
-						</p>
-					</b-field>
-					<b-field v-else grouped>
-						<VeeField v-slot="{ errors, meta }" :model-value="getFirstField(service.image)" name="Image0" rules="required">
-							<b-field :label="`${$t('Docker Image')} *`" :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }" class="mb-3 is-flex-grow-1 mr-3">
-								<b-input :key="service.image" :readonly="state === 'update' || serviceStableVersion !== ''" :model-value="getFirstField(service.image)" :placeholder="$t('e.g.,hello-world:latest')" @update:model-value="(V) => changeIcon(V)" @blur="
-									(E) => {
-										return (service.image = service.image.split(':')[1]
-											? `${E.target.value}:${service.image.split(':')[1]}`
-											: E.target.value);
-									}
-								" />
+							<b-field v-if="service.build" :label="$t('Docker Image')" class="mb-3">
+								<p class="has-text-full-03">
+									{{ service.image ? `${service.image} · ` : '' }}{{ $t('Built on this box from its Dockerfile.') }}
+								</p>
 							</b-field>
-						</VeeField>
-
-						<b-dropdown aria-role="menu" trap-focus>
-							<template #trigger>
-								<VeeField v-slot="{ errors, meta }" :model-value="getLateField(service.image)" name="Image1" rules="required">
-									<b-field :label="$t('Tag')"
-										:message="errors"
-										:type="{ 'is-danger': errors[0], 'is-success': meta.valid }">
-										<b-input icon-pack="casa"
-											icon-right="down-outline"
-											class="is-flex-grow-1"
-											:model-value="getLateField(service.image)"
-											@update:model-value="
-												(V) => {
-													service.image = `${service.image.split(':')[0]}:${V}`;
-												}
-											" />
+							<b-field v-else class="mb-0" group-multiline grouped>
+								<VeeField v-slot="{ errors, meta }" :model-value="getFirstField(service.image)" name="Image0" rules="required">
+									<b-field :label="`${$t('Docker Image')} *`" :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }" class="mb-3 is-flex-grow-1 mr-3">
+										<b-input :key="service.image" :readonly="state === 'update' || serviceStableVersion !== ''" :model-value="getFirstField(service.image)" :placeholder="$t('e.g.,hello-world:latest')" @update:model-value="(V) => changeIcon(V)" @blur="
+											(E) => {
+												return (service.image = service.image.split(':')[1]
+													? `${E.target.value}:${service.image.split(':')[1]}`
+													: E.target.value);
+											}
+										" />
 									</b-field>
 								</VeeField>
+
+								<b-dropdown aria-role="menu" trap-focus>
+									<template #trigger>
+										<VeeField v-slot="{ errors, meta }" :model-value="getLateField(service.image)" name="Image1" rules="required">
+											<b-field :label="$t('Tag')"
+												:message="errors"
+												:type="{ 'is-danger': errors[0], 'is-success': meta.valid }">
+												<b-input icon-pack="casa"
+													icon-right="down-outline"
+													class="is-flex-grow-1"
+													:model-value="getLateField(service.image)"
+													@update:model-value="
+														(V) => {
+															service.image = `${service.image.split(':')[0]}:${V}`;
+														}
+													" />
+											</b-field>
+										</VeeField>
+									</template>
+									<b-dropdown-item key="latest"
+										@click="
+											() => {
+												service.image = `${service.image.split(':')[0]}:latest`;
+											}
+										">
+										latest
+									</b-dropdown-item>
+									<b-dropdown-item v-show="serviceStableVersion !== '' && firstAppName === key"
+										key="stable"
+										@click="
+											() => {
+												service.image = `${service.image.split(':')[0]}:${serviceStableVersion}`;
+											}
+										">
+										stable({{ serviceStableVersion }})
+									</b-dropdown-item>
+									<!-- what the box found in the registry: chosen here, never applied by itself -->
+									<b-dropdown-item v-for="version in newerVersions(key)" :key="`newer-${version.tag}`" :data-newer="version.tag"
+										@click="service.image = `${repoOf(service.image)}:${version.tag}`">
+										{{ version.tag }} ({{ $t(version.label) }})
+									</b-dropdown-item>
+								</b-dropdown>
+							</b-field>
+							<p v-if="newerVersions(key).length" class="is-size-7 _has-text-gray mb-3" data-newer-hint>
+								{{ $t('Newer versions of this image: {list}. Choose one in the Tag list; a major version can change how the app works.', { list: newerVersions(key).map(version => `${version.tag} (${$t(version.label)})`).join(', ') }) }}
+							</p>
+
+						</fold-card>
+						<fold-card v-bind="card(key, 'general', service, refused)" @update:open="setOpen(key, 'general', $event)">
+							<VeeField v-slot="{ errors, meta }" :model-value="ice_i18n(configData['x-casaos'].title)" name="composeAppName" rules="required">
+								<b-field :label="`${$t('App Name')} *`" :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }">
+									<b-input :placeholder="$t('e.g.,Your App Name')" :model-value="ice_i18n(configData['x-casaos'].title)" @blur="(E) => (configData['x-casaos'].title.custom = E.target.value)" />
+								</b-field>
+							</VeeField>
+
+							<b-field v-if="key === firstAppName" :label="$t('Icon URL')">
+								<p class="control">
+									<span class="button is-static container-icon">
+										<b-image :key="appIcon" :src="appIcon" :src-fallback="require('@/assets/img/app/default.svg')" class="is-32x32" ratio="1by1" />
+									</span>
+								</p>
+								<b-input v-model="configData['x-casaos'].icon" :placeholder="$t('Your custom icon URL')" expanded />
+							</b-field>
+
+							<b-field v-if="key === firstAppName" label="Web UI">
+								<b-select v-model="configData['x-casaos'].scheme">
+									<option value="http">
+										http://
+									</option>
+									<option value="https">
+										https://
+									</option>
+								</b-select>
+								<b-input v-model="configData['x-casaos'].hostname" :placeholder="baseUrl" expanded />
+								<b-autocomplete v-model="configData['x-casaos'].port_map" :data="bridgePorts(configData.services)" :open-on-focus="true" :placeholder="$t('Port')" class="has-colon" field="hostname" @select="(option) => (portSelected = option)" />
+								<b-input v-model="configData['x-casaos'].index" :placeholder="`/index.html ${$t('[Optional]')}`" expanded />
+							</b-field>
+
+						</fold-card>
+						<fold-card v-bind="card(key, 'network', service, refused)" @update:open="setOpen(key, 'network', $event)">
+							<b-field :label="$t('Network')">
+								<b-select :model-value="networkOf(service)" expanded placeholder="Select" @update:model-value="(v) => patchNetworkValue(v, service, key)">
+									<!-- the network the file of the app names ("default", one of its own): the box lists its networks under
+										their Docker names, and the field stayed empty. It stays in the list once another one is picked,
+										so the way back is there. -->
+									<option v-if="ownNetworks[key]?.name && !listsNetwork(ownNetworks[key].name)" :value="ownNetworks[key].name">
+										{{ ownNetworks[key].name }}
+									</option>
+									<optgroup v-for="net in appendNetworks" :key="net.driver" :label="net.driver">
+										<option v-for="(option, index) in net.networks" :key="option.name + index" :value="option.name">
+											{{ option.name }}
+										</option>
+									</optgroup>
+								</b-select>
+							</b-field>
+
+							<Ports v-if="showPorts(service)" v-model="service.ports" :ports_in_use="ports_in_use" :show-host-post="showHostPort(service)" />
+
+						</fold-card>
+						<fold-card v-bind="card(key, 'volumes', service, refused)" @update:open="setOpen(key, 'volumes', $event)">
+							<VolumesInputGroup v-model="service.volumes" :label="$t('Volumes')" :message="$t('No volumes now, click “+” to add one.')" type="volume" />
+						</fold-card>
+						<fold-card v-bind="card(key, 'environment', service, refused)" @update:open="setOpen(key, 'environment', $event)">
+							<EnvInputGroup v-model="service.environment" :label="$t('Environment Variables')" :message="$t('No environment variables now, click “+” to add one.')" />
+							<template v-if="labelsSupported && service.labels">
+								<EnvInputGroup v-model="service.labels" :label="$t('Labels')" :message="$t('No labels now, click “+” to add one.')" />
+								<p v-for="(problem, index) in labelProblemsOf(key, service)" :key="index" class="help is-danger mb-2">
+									{{ $t(problem.text, problem.params || {}) }}
+								</p>
 							</template>
-							<b-dropdown-item key="latest"
-								@click="
-									() => {
-										service.image = `${service.image.split(':')[0]}:latest`;
-									}
-								">
-								latest
-							</b-dropdown-item>
-							<b-dropdown-item v-show="serviceStableVersion !== '' && firstAppName === key"
-								key="stable"
-								@click="
-									() => {
-										service.image = `${service.image.split(':')[0]}:${serviceStableVersion}`;
-									}
-								">
-								stable({{ serviceStableVersion }})
-							</b-dropdown-item>
-							<!-- what the box found in the registry: chosen here, never applied by itself -->
-							<b-dropdown-item v-for="version in newerVersions(key)" :key="`newer-${version.tag}`" :data-newer="version.tag"
-								@click="service.image = `${repoOf(service.image)}:${version.tag}`">
-								{{ version.tag }} ({{ $t(version.label) }})
-							</b-dropdown-item>
-						</b-dropdown>
-					</b-field>
-					<p v-if="newerVersions(key).length" class="is-size-7 _has-text-gray mb-3" data-newer-hint>
-						{{ $t('Newer versions of this image: {list}. Choose one in the Tag list; a major version can change how the app works.', { list: newerVersions(key).map(version => `${version.tag} (${$t(version.label)})`).join(', ') }) }}
-					</p>
+						</fold-card>
+						<fold-card v-bind="card(key, 'devices', service, refused)" @update:open="setOpen(key, 'devices', $event)">
+							<InputGroup :devices="service.devices" :label="$t('Devices')" :message="$t('No devices now, click “+” to add one.')" type="device" />
+							<CommandsInput v-model="service.command" :label="$t('Container Command')" :message="$t('No commands now, click “+” to add one.')" />
 
-					<VeeField v-slot="{ errors, meta }" :model-value="ice_i18n(configData['x-casaos'].title)" name="composeAppName" rules="required">
-						<b-field :label="`${$t('App Name')} *`" :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }">
-							<b-input :placeholder="$t('e.g.,Your App Name')" :model-value="ice_i18n(configData['x-casaos'].title)" @blur="(E) => (configData['x-casaos'].title.custom = E.target.value)" />
-						</b-field>
-					</VeeField>
+						</fold-card>
+						<fold-card v-bind="card(key, 'resources', service, refused)" @update:open="setOpen(key, 'resources', $event)">
+							<b-field :label="$t('Privileged')">
+								<b-switch v-model="service.privileged" />
+							</b-field>
 
-					<b-field v-if="key === firstAppName" :label="$t('Icon URL')">
-						<p class="control">
-							<span class="button is-static container-icon">
-								<b-image :key="appIcon" :src="appIcon" :src-fallback="require('@/assets/img/app/default.svg')" class="is-32x32" ratio="1by1" />
-							</span>
-						</p>
-						<b-input v-model="configData['x-casaos'].icon" :placeholder="$t('Your custom icon URL')" expanded />
-					</b-field>
+							<b-field :label="$t('Memory Limit')" class="mb-5">
+								<b-slider :custom-formatter="(v) => markData[v]" :max="markData.length - 1" :min="0" :step="1" :model-value="memoryIndex(service)" class="mx-2" @update:model-value="(v) => (service.deploy.resources.limits.memory = markData[v])">
+									<b-slider-tick v-for="(mark, index) in markData" :key="mark" :value="index">
+										{{ mark }}
+									</b-slider-tick>
+								</b-slider>
+							</b-field>
 
-					<b-field v-if="key === firstAppName" label="Web UI">
-						<b-select v-model="configData['x-casaos'].scheme">
-							<option value="http">
-								http://
-							</option>
-							<option value="https">
-								https://
-							</option>
-						</b-select>
-						<b-input v-model="configData['x-casaos'].hostname" :placeholder="baseUrl" expanded />
-						<b-autocomplete v-model="configData['x-casaos'].port_map" :data="bridgePorts(configData.services)" :open-on-focus="true" :placeholder="$t('Port')" class="has-colon" field="hostname" @select="(option) => (portSelected = option)" />
-						<b-input v-model="configData['x-casaos'].index" :placeholder="`/index.html ${$t('[Optional]')}`" expanded />
-					</b-field>
+							<b-field :label="$t('CPU Limit')" :message="$t('Cores this app may use at most. Empty means no limit.')">
+								<b-input v-model="service.deploy.resources.limits.cpus" :placeholder="$t('No limit')" min="0" step="0.5" type="number" />
+							</b-field>
 
-					<b-field :label="$t('Network')">
-						<b-select :model-value="service.network_mode || service?.networks?.[0]" expanded placeholder="Select" @update:model-value="(v) => patchNetworkValue(v, service)">
-							<optgroup v-for="net in appendNetworks" :key="net.driver" :label="net.driver">
-								<option v-for="(option, index) in net.networks" :key="option.name + index" :value="option.name">
-									{{ option.name }}
-								</option>
-							</optgroup>
-						</b-select>
-					</b-field>
+							<b-field :label="$t('CPU Shares')" :message="$t('Relative weight when the CPU is busy, not a cap.')">
+								<b-select v-model="service.cpu_shares" :placeholder="$t('Select')" expanded>
+									<option :value="10">
+										{{ $t("Low") }}
+									</option>
+									<option :value="50">
+										{{ $t("Medium") }}
+									</option>
+									<option :value="90">
+										{{ $t("High") }}
+									</option>
+								</b-select>
+							</b-field>
 
-					<Ports v-if="showPorts(service)" v-model="service.ports" :ports_in_use="ports_in_use" :show-host-post="showHostPort(service)" />
+						</fold-card>
+						<fold-card v-bind="card(key, 'container', service, refused)" @update:open="setOpen(key, 'container', $event)">
+							<b-field :label="$t('Restart Policy')">
+								<b-select v-model="service.restart" :placeholder="$t('Select')" expanded>
+									<option value="no">
+										no
+									</option>
+									<option value="on-failure">
+										on-failure
+									</option>
+									<option value="always">
+										always
+									</option>
+									<option value="unless-stopped">
+										unless-stopped
+									</option>
+								</b-select>
+							</b-field>
 
-					<VolumesInputGroup v-model="service.volumes" :label="$t('Volumes')" :message="$t('No volumes now, click “+” to add one.')" type="volume" />
-					<EnvInputGroup v-model="service.environment" :label="$t('Environment Variables')" :message="$t('No environment variables now, click “+” to add one.')" />
-					<template v-if="labelsSupported && service.labels">
-						<EnvInputGroup v-model="service.labels" :label="$t('Labels')" :message="$t('No labels now, click “+” to add one.')" />
-						<p v-for="(problem, index) in labelProblemsOf(key, service)" :key="index" class="help is-danger mb-2">
-							{{ $t(problem.text, problem.params || {}) }}
-						</p>
-					</template>
-					<InputGroup :devices="service.devices" :label="$t('Devices')" :message="$t('No devices now, click “+” to add one.')" type="device" />
-					<CommandsInput v-model="service.command" :label="$t('Container Command')" :message="$t('No commands now, click “+” to add one.')" />
+							<b-field :label="$t('Container Capabilities (cap-add)')">
+								<b-taginput ref="taginput" v-model="service.cap_add" :allow-new="false" :data="capArray" :open-on-focus="false" autocomplete @typing="getFilteredTags">
+									<template #default="props">
+										{{ props.option }}
+									</template>
+									<template #empty>
+										There are no items
+									</template>
+									<template #portSelected="props">
+										<b-tag v-for="(tag, index) in props.tags" :key="index" :tabstop="false" closable @close="$refs.taginput.removeTag(index, $event)">
+											{{ tag }}
+										</b-tag>
+									</template>
+								</b-taginput>
+							</b-field>
 
-					<b-field :label="$t('Privileged')">
-						<b-switch v-model="service.privileged" />
-					</b-field>
-
-					<b-field :label="$t('Memory Limit')" class="mb-5">
-						<b-slider :custom-formatter="(v) => markData[v]" :max="markData.length - 1" :min="0" :step="1" :model-value="memoryIndex(service)" class="mx-2" @update:model-value="(v) => (service.deploy.resources.limits.memory = markData[v])">
-							<b-slider-tick v-for="(mark, index) in markData" :key="mark" :value="index">
-								{{ mark }}
-							</b-slider-tick>
-						</b-slider>
-					</b-field>
-
-					<b-field :label="$t('CPU Limit')" :message="$t('Cores this app may use at most. Empty means no limit.')">
-						<b-input v-model="service.deploy.resources.limits.cpus" :placeholder="$t('No limit')" min="0" step="0.5" type="number" />
-					</b-field>
-
-					<b-field :label="$t('CPU Shares')" :message="$t('Relative weight when the CPU is busy, not a cap.')">
-						<b-select v-model="service.cpu_shares" :placeholder="$t('Select')" expanded>
-							<option :value="10">
-								{{ $t("Low") }}
-							</option>
-							<option :value="50">
-								{{ $t("Medium") }}
-							</option>
-							<option :value="90">
-								{{ $t("High") }}
-							</option>
-						</b-select>
-					</b-field>
-
-					<b-field :label="$t('Restart Policy')">
-						<b-select v-model="service.restart" :placeholder="$t('Select')" expanded>
-							<option value="no">
-								no
-							</option>
-							<option value="on-failure">
-								on-failure
-							</option>
-							<option value="always">
-								always
-							</option>
-							<option value="unless-stopped">
-								unless-stopped
-							</option>
-						</b-select>
-					</b-field>
-
-					<b-field :label="$t('Container Capabilities (cap-add)')">
-						<b-taginput ref="taginput" v-model="service.cap_add" :allow-new="false" :data="capArray" :open-on-focus="false" autocomplete @typing="getFilteredTags">
-							<template #default="props">
-								{{ props.option }}
-							</template>
-							<template #empty>
-								There are no items
-							</template>
-							<template #portSelected="props">
-								<b-tag v-for="(tag, index) in props.tags" :key="index" :tabstop="false" closable @close="$refs.taginput.removeTag(index, $event)">
-									{{ tag }}
-								</b-tag>
-							</template>
-						</b-taginput>
-					</b-field>
-
-					<VeeField v-slot="{ errors, meta }" :model-value="service.container_name" name="Name" rules="ContainerName">
-						<b-field :label="$t('Container Name')" :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid && service.container_name }">
-							<b-input v-model="service.container_name" :placeholder="$t('Name of app container')" />
-						</b-field>
-					</VeeField>
+							<VeeField v-slot="{ errors, meta }" :model-value="service.container_name" name="Name" rules="ContainerName">
+								<b-field :label="$t('Container Name')" :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid && service.container_name }">
+									<b-input v-model="service.container_name" :placeholder="$t('Name of app container')" />
+								</b-field>
+							</VeeField>
+						</fold-card>
+					</div>
 				</VeeForm>
 			</b-tab-item>
 		</b-tabs>
@@ -215,6 +240,7 @@ import InputGroup from '../forms/InputGroup.vue'
 import EnvInputGroup from '../forms/EnvInputGroup.vue'
 import CommandsInput from '../forms/CommandsInput.vue'
 import Ports from '../forms/Ports.vue'
+import FoldCard from './FoldCard.vue'
 import { newerVersionsOf, repoOf } from './newerTags'
 import { joinLabels, labelProblems, splitLabels } from './composeLabels'
 import { normalizeVolume, resolveAppID } from './composeVolumes'
@@ -294,9 +320,29 @@ const data = [
 	'WAKE_ALARM',
 ]
 
+// The cards of the form, in their order. `fields`: the names of the checked fields a card holds.
+const CARDS = {
+	image: { icon: 'cube-outline', open: true, fields: ['Image0', 'Image1'] },
+	general: { icon: 'card-text-outline', open: true, fields: ['composeAppName'] },
+	network: { icon: 'lan', open: true },
+	volumes: { icon: 'database-outline', open: true },
+	environment: { icon: 'code-braces', open: true },
+	devices: { icon: 'chip', open: false },
+	resources: { icon: 'gauge', open: false },
+	container: { icon: 'package-variant-closed', open: false, fields: ['Name'] },
+}
+const SHARES = { 10: 'Low', 50: 'Medium', 90: 'High' }
+// The card that holds a checked field, by the name the field has in its form; the ports name theirs by their row.
+function cardOf(field) {
+	if (/^(?:host|container)-\d+$/.test(field))
+		return 'network'
+	return Object.keys(CARDS).find(id => (CARDS[id].fields || []).includes(field))
+}
+
 export default {
 	name: 'ComposeConfig',
 	components: {
+		FoldCard,
 		VeeField,
 		VeeForm,
 		Ports,
@@ -340,11 +386,19 @@ export default {
 	data() {
 		return {
 			current_service: '',
+			// the service whose tab was chosen, by the person or by a check that found a refused field there
+			shown: '',
+			// 'service/card' -> open or not, once the person has folded or opened it
+			folds: {},
+			// on a phone only the first card starts open
+			narrow: typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 768px)').matches,
 			// whether this AppManagement checks labels (GET /info); without it the form has no
 			// Labels field and leaves the labels of the file alone
 			labelsSupported: false,
 			// key -> value of the labels each service had when the form was opened, for the checks
 			knownLabels: {},
+			// service -> the network it was on when its file was read: { name, asMode, networks }
+			ownNetworks: {},
 			baseUrl: '',
 			portSelected: null,
 			serviceStableVersion: '',
@@ -420,6 +474,10 @@ export default {
 					return item
 				}
 			})
+		},
+		// the tab in view: the one chosen while its service exists, else the first
+		tabInView() {
+			return Object.hasOwn(this.configData.services || {}, this.shown) ? this.shown : this.firstAppName
 		},
 		markData() {
 			const data = []
@@ -506,6 +564,109 @@ export default {
 	},
 
 	methods: {
+		// What a card shows: its name, its icon, a line that says what it holds, and whether it is open.
+		// A card that holds a refused field is red; checkStep opens it, and it then stays as the person leaves it:
+		// it does not fold under the fingers once the field is right. Privileged shows on a folded card.
+		card(key, id, service, refused) {
+			const def = CARDS[id]
+			const wrong = Object.keys(refused).filter(field => cardOf(field) === id).length
+				+ (id === 'environment' && this.labelsSupported && service.labels ? this.labelProblemsOf(key, service).length : 0)
+			const newer = id === 'image' ? this.newerVersions(key).length : 0
+			const chosen = this.folds[`${key}/${id}`]
+			const start = this.narrow ? id === 'image' : def.open
+			// beside the name: what is wrong in the card, or else what the box found for its image
+			let chip = null
+			if (wrong)
+				chip = { text: this.$t(wrong === 1 ? '{count} field to correct' : '{count} fields to correct', { count: wrong }), tone: 'is-bad' }
+			else if (newer)
+				chip = { text: this.$t(newer === 1 ? '{count} newer version' : '{count} newer versions', { count: newer }), tone: 'is-info' }
+			return {
+				name: this.cardName(id),
+				icon: def.icon,
+				summary: this.cardSummary(id, key, service),
+				open: chosen === undefined ? start : chosen,
+				tone: wrong ? 'is-bad' : (id === 'resources' && service.privileged ? 'is-warn' : ''),
+				chip,
+			}
+		},
+		setOpen(key, id, open) {
+			this.folds = { ...this.folds, [`${key}/${id}`]: open }
+		},
+		cardName(id) {
+			switch (id) {
+				case 'image': return this.$t('Image')
+				case 'general': return this.$t('General')
+				case 'network': return this.$t('Network')
+				case 'volumes': return this.$t('Volumes')
+				case 'environment': return this.$t('Environment')
+				case 'devices': return this.$t('Devices and command')
+				case 'resources': return this.$t('Resources')
+				default: return this.$t('Container')
+			}
+		},
+		// "2 volumes", "1 volume", "no volume": the sentence for how many rows a list has.
+		counted(items, one, many, none) {
+			const count = [].concat(items || []).length
+			return count === 0 ? this.$t(none) : this.$t(count === 1 ? one : many, { count })
+		},
+		// The lists say how many rows they have, never what the rows hold: a variable or a command may be a password.
+		cardSummary(id, key, service) {
+			const casaos = this.configData['x-casaos'] || {}
+			const limits = service.deploy?.resources?.limits || {}
+			// megabytes, as the form holds them once the file is read
+			const megabytes = Math.round(Number(String(limits.memory || '').replace(/m$/i, ''))) || 0
+			const size = megabytes % 1024 === 0 ? `${megabytes / 1024} GB` : `${megabytes} MB`
+			let parts = []
+			switch (id) {
+				case 'image':
+					parts = [service.image || (service.build ? this.$t('Built on this box from its Dockerfile.') : '')]
+					break
+				case 'general':
+					parts = [
+						ice_i18n(casaos.title),
+						key === this.firstAppName && casaos.port_map ? `${casaos.scheme || 'http'}://${casaos.hostname || this.baseUrl}:${casaos.port_map}${casaos.index || ''}` : '',
+					]
+					break
+				case 'network':
+					parts = [
+						service.network_mode || service.networks?.[0],
+						this.showPorts(service) ? this.counted(service.ports, '{count} port', '{count} ports', 'no port') : '',
+					]
+					break
+				case 'volumes':
+					parts = [this.counted(service.volumes, '{count} volume', '{count} volumes', 'no volume')]
+					break
+				case 'environment':
+					parts = [
+						this.counted(service.environment, '{count} variable', '{count} variables', 'no variable'),
+						this.labelsSupported && service.labels ? this.counted(service.labels, '{count} label', '{count} labels', 'no label') : '',
+					]
+					break
+				case 'devices':
+					parts = [
+						this.counted(service.devices, '{count} device (container)', '{count} devices (container)', 'no device (container)'),
+						// the rows of the command are its words: one command, however many rows
+						[].concat(service.command || []).length > 0 ? this.$t('{count} command', { count: 1 }) : this.$t('no command'),
+					]
+					break
+				case 'resources':
+					parts = [
+						service.privileged ? this.$t('Privileged') : '',
+						// the whole memory of the box is what an app has when nothing was set
+						this.$t('Memory {value}', { value: megabytes && megabytes < this.totalMemory ? size : this.$t('no limit') }),
+						this.$t('CPU {value}', { value: limits.cpus || this.$t('no limit') }),
+						SHARES[service.cpu_shares] ? this.$t('shares: {value}', { value: this.$t(SHARES[service.cpu_shares]) }) : '',
+					]
+					break
+				default:
+					parts = [
+						service.restart ? this.$t('Restart: {value}', { value: service.restart }) : '',
+						this.counted(service.cap_add, '{count} capability', '{count} capabilities', 'no capability'),
+						service.container_name,
+					]
+			}
+			return parts.filter(Boolean).join(' · ') || '-'
+		},
 		ice_i18n,
 		// ****** migration !!! start !!!
 		/**
@@ -582,7 +743,30 @@ export default {
 			}
 			// Same defensive shape, per entry: the callers in AppPanel test
 			// `valid.every(v => v === true)`, which no vee-validate 4 object satisfies.
-			const results = (await Promise.all(promises)).map(result => result?.valid ?? result)
+			const answers = await Promise.all(promises)
+			// a card that holds a refused field opens, on the tab of every service
+			const opened = {}
+			const refusedIn = []
+			Object.keys(this.configData.services).forEach((key, index) => {
+				const refused = Object.keys(answers[index]?.errors || {})
+				const cards = refused.map(cardOf)
+				if (this.labelsSupported && this.labelProblemsOf(key, this.configData.services[key]).length > 0)
+					cards.push('environment')
+				cards.filter(Boolean).forEach(id => (opened[`${key}/${id}`] = true))
+				// a refused field no card is known for still counts: its tab is where to look
+				if (refused.length > 0 || cards.length > 0)
+					refusedIn.push(key)
+			})
+			// nothing to correct on the tab in view: go to the first service that has something
+			if (refusedIn.length > 0 && !refusedIn.includes(this.tabInView))
+				this.shown = refusedIn[0]
+			if (Object.keys(opened).length > 0) {
+				this.folds = { ...this.folds, ...opened }
+				// the card may open below what the window shows: bring in the first one of the tab in view (the tab of
+				// another service stays in the page, hidden, and has no place to go to)
+				this.$nextTick(() => Array.from(this.$el?.querySelectorAll?.('.fold-card.is-flagged') || []).find(card => card.offsetParent)?.scrollIntoView({ block: 'nearest' }))
+			}
+			const results = answers.map(result => result?.valid ?? result)
 			if (this.labelsSupported)
 				results.push(Object.keys(this.configData.services).every(key => this.labelProblemsOf(key, this.configData.services[key]).length === 0))
 			return results
@@ -600,6 +784,7 @@ export default {
 		async parseComposeYaml(val) {
 			try {
 				this.knownLabels = {}
+				this.ownNetworks = {}
 				// merge keys too: a stack that shares its settings through an anchor (`<<: *php`)
 				// otherwise reached the form with no image, environment or volumes
 				const yaml = YAML.parse(val, { merge: true })
@@ -631,7 +816,13 @@ export default {
 					this.configData['x-casaos'].title.custom = this.configData.name || this.current_service
 
 				for (const serviceKey in yaml.services) {
-					this.configData.services[serviceKey] = this.parseComposeItem(yaml.services[serviceKey])
+					const parsed = this.parseComposeItem(yaml.services[serviceKey])
+					this.configData.services[serviceKey] = parsed
+					this.ownNetworks[serviceKey] = {
+						name: parsed.network_mode || parsed.networks?.[0],
+						asMode: Boolean(parsed.network_mode),
+						networks: parsed.networks ? [...parsed.networks] : undefined,
+					}
 					if (this.labelsSupported)
 						this.knownLabels[serviceKey] = Object.fromEntries(this.configData.services[serviceKey].labels.map(row => [row.container, row.host]))
 				}
@@ -1032,8 +1223,24 @@ export default {
 				return port.host.includes(service.port_map)
 			})
 		},
+		// the network a service is on, as the form holds it
+		networkOf(service) {
+			return service.network_mode || service.networks?.[0]
+		},
+		// whether the list of the box's networks has one of that name
+		listsNetwork(name) {
+			return this.appendNetworks.some(group => (group.networks || []).some(network => network.name === name))
+		},
 		// networks or network_mode
-		patchNetworkValue(value, service) {
+		patchNetworkValue(value, service, key) {
+			// Back to the network the file names: as the file has it, every network it listed, and its definition
+			// at the top of the file left alone (written below, it would rename a network the file defines).
+			const own = this.ownNetworks?.[key]
+			if (own && value === own.name && !own.asMode) {
+				delete service.network_mode
+				service.networks = [...own.networks]
+				return
+			}
 			if (value === 'host' || value === 'bridge') {
 				delete service.networks
 				service.network_mode = value
@@ -1062,6 +1269,14 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+// The form is as tall as the window allows, and gives way when the window has more above it (the row of tabs of an
+// installed app): without that the window was taller than its frame and scrolled, around a form that scrolls too.
+.compose-config {
+  flex: 0 1 auto;
+  height: calc(100vh - 12.8125rem);
+  min-height: 0;
+}
+
 .b-tabs {
   margin-bottom: 0;
 
@@ -1094,6 +1309,23 @@ export default {
     .container-icon {
       height: 2.5rem;
     }
+  }
+}
+
+// one column of cards, as wide as the window
+.b-tabs ._form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+
+  .settings-card {
+    margin-bottom: 0;
+  }
+
+  // the fields keep their own margins: no gap of the card on top of them
+  :deep(.fold-card ._body) {
+    gap: 0;
   }
 }
 

@@ -165,6 +165,181 @@
         }
     }
 
+    // The anatomy shared by the cards of the settings windows: a head (tile, name and
+    // hint, state or control at the right), a body, a foot. Opt-in (.has-anatomy on the
+    // card, .has-tile on a window's own head, .has-chip on a foot): the windows that carry scoped rules
+    // for these names are left alone.
+    .has-tile,
+    .has-chip,
+    .has-anatomy {
+        ._tile {
+            display: flex;
+            flex-shrink: 0;
+            align-items: center;
+            justify-content: center;
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: .75rem;
+            background: rgba($primary, .12);
+            color: $primary;
+
+            &.is-plain {
+                background: var(--casa-hover-tint);
+                color: var(--casa-text-secondary);
+            }
+
+            &.is-warn {
+                background: rgba($warning, .16);
+                color: $warning;
+            }
+
+            &.is-ok {
+                background: rgba($success, .16);
+                color: $success;
+            }
+
+            &.is-bad {
+                background: rgba($danger, .16);
+                color: $danger;
+            }
+        }
+
+        ._text {
+            // narrow enough to stay beside the tile on a phone
+            flex: 1 1 10rem;
+            min-width: 0;
+        }
+
+        ._name {
+            font-weight: 600;
+            color: var(--casa-text-strong);
+        }
+
+        ._hint {
+            color: var(--casa-text-secondary);
+            font-size: .8125rem;
+        }
+
+        ._mono {
+            font-family: ui-monospace, sfmono-regular, menlo, consolas, monospace;
+            overflow-wrap: anywhere;
+        }
+
+        ._chip {
+            display: inline-flex;
+            flex-shrink: 0;
+            align-items: center;
+            gap: .375rem;
+            height: 1.375rem;
+            padding: 0 .5625rem;
+            border-radius: .6875rem;
+            background: var(--casa-hover-tint);
+            font-size: .75rem;
+            font-weight: 600;
+            white-space: nowrap;
+
+            &.is-ok {
+                background: rgba($success, .16);
+                // the plain green cannot be read on a light card
+                color: var(--bulma-success-on-scheme, $success);
+            }
+
+            &.is-warn {
+                background: rgba($warning, .18);
+                // the plain yellow cannot be read on a light card
+                color: var(--bulma-warning-on-scheme, $warning);
+            }
+
+            &.is-bad {
+                background: rgba($danger, .16);
+                color: $danger;
+            }
+
+            &.is-info {
+                background: rgba($primary, .14);
+                color: $primary;
+            }
+        }
+
+        ._dot {
+            flex-shrink: 0;
+            width: .5rem;
+            height: .5rem;
+            border-radius: 50%;
+            background: var(--casa-text-hint);
+
+            &.is-ok {
+                background: $success;
+            }
+
+            &.is-warn {
+                background: $warning;
+            }
+
+            &.is-bad {
+                background: $danger;
+            }
+        }
+    }
+
+    .modal-card-head.has-tile {
+        // on a phone the state goes under the title rather than squeezing it
+        flex-wrap: wrap;
+        gap: .5rem .75rem;
+        align-items: center;
+    }
+
+    .has-anatomy {
+        padding: 0;
+
+        ._head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: .75rem;
+            padding: .875rem 1rem;
+        }
+
+        ._body {
+            display: flex;
+            flex-direction: column;
+            gap: .625rem;
+            padding: 0 1rem .875rem;
+        }
+
+        ._foot {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: .75rem;
+            padding: .625rem 1rem;
+            border-top: 1px solid var(--casa-divider-soft);
+        }
+
+        ._rows {
+            margin: 0;
+        }
+
+        ._row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: .25rem .75rem;
+            min-height: 2.5rem;
+            padding: .25rem 0;
+            overflow-wrap: anywhere;
+
+            & + ._row {
+                border-top: 1px solid var(--casa-divider-soft);
+            }
+        }
+
+        ._grow {
+            flex: 1 1 8rem;
+            min-width: 0;
+        }
+    }
+
     // the sentence under a tab or a title that says what the window is for
     .settings-intro {
         color: var(--casa-text-secondary);

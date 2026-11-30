@@ -51,7 +51,7 @@
 						type="is-dark"
 						@click="$messageBus('dashboardsetting')">
 						<p role="button">
-							<b-icon :class="{ 'update-icon-dot': updateInfo.need_update }"
+							<b-icon :class="{ 'update-icon-dot': updateInfo.need_update || moduleUpdates > 0 }"
 								class="picon"
 								icon="control-outline"
 								pack="casa"
@@ -426,6 +426,51 @@
 								</div>
 								<!-- Logs End -->
 
+								<!-- Footer news Start -->
+								<div v-if="feedsAvailable"
+									class="is-flex is-align-items-center _row _box">
+									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="rss" size="is-20" />
+										{{ $t("Footer news") }}
+									</div>
+									<div class="ml-2">
+										<b-button data-feeds-configure rounded size="is-small" type="is-dark" @click="showFeeds">
+											{{ $t("Configure") }}
+										</b-button>
+									</div>
+								</div>
+								<!-- Footer news End -->
+
+								<!-- API widgets Start -->
+								<div v-if="$store.getters.isAdmin"
+									class="is-flex is-align-items-center _row _box">
+									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="api" size="is-20" />
+										{{ $t("API widgets") }}
+									</div>
+									<div class="ml-2">
+										<b-button data-api-widgets-configure rounded size="is-small" type="is-dark" @click="showApiWidgets">
+											{{ $t("Configure") }}
+										</b-button>
+									</div>
+								</div>
+								<!-- API widgets End -->
+
+								<!-- Weather Start -->
+								<div v-if="weatherAvailable"
+									class="is-flex is-align-items-center _row _box">
+									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="weather-partly-cloudy" size="is-20" />
+										{{ $t("Weather") }}
+									</div>
+									<div class="ml-2">
+										<b-button data-weather-configure rounded size="is-small" type="is-dark" @click="showWeather">
+											{{ $t("Configure") }}
+										</b-button>
+									</div>
+								</div>
+								<!-- Weather End -->
+
 								<!-- Accounts Start -->
 								<div v-if="$store.getters.isAdmin"
 									class="is-flex is-align-items-center _row _box">
@@ -499,6 +544,30 @@
 								</div>
 								<!-- Automount USB Drive End  -->
 
+								<!-- Restart an unhealthy app Start: it restarts apps by itself, so it is the owner's -->
+								<div v-if="$store.getters.isAdmin && autoHeal !== null"
+									class="is-flex is-align-items-center _row _box">
+									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+										<b-icon class="mr-1 ml-2" icon="restart-alert" size="is-20" />
+										{{ $t("Restart an unhealthy app automatically") }}
+										<b-tooltip :label="$t('An app whose health check fails for 5 minutes is restarted, 3 times at most in 6 hours. You get an alert each time.')"
+											multilined
+											type="is-dark">
+											<b-icon class="ml-1" icon="question-outline" pack="casa" size="is-small" />
+										</b-tooltip>
+									</div>
+									<div>
+										<b-field>
+											<b-switch :model-value="autoHeal"
+												:disabled="autoHealSaving"
+												class="is-flex-direction-row-reverse mr-0 _small"
+												type="is-dark"
+												@update:model-value="setAutoHeal" />
+										</b-field>
+									</div>
+								</div>
+								<!-- Restart an unhealthy app End -->
+
 								<!-- Anonymous statistics Start -->
 								<div v-if="telemetryEnabled !== null" class="_row">
 									<div class="is-flex is-align-items-center">
@@ -564,9 +633,32 @@
 									</div>
 									<div v-else class="pl-55 ml-1 mt-1 is-size-7 _has-text-gray _is-wrap">
 										{{ $t(updateText) }}
+										<!-- offered on the pre-release channel: proven by the release checks, not yet a release -->
+										<span v-if="updateInfo.version && updateInfo.version.prerelease" class="tag is-warning is-light ml-1" data-update-prerelease>
+											{{ $t('Pre-release') }} {{ updateInfo.version.version }}
+										</span>
 									</div>
 								</div>
 								<!-- Update End -->
+
+								<!-- Update channel Start: what the Update button offers; the night's automatic update installs releases only -->
+								<div v-if="!updateInfo.image_managed && updateInfo.channel" class="_row" data-update-channel>
+									<div class="is-flex is-align-items-center">
+										<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+											<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="source-branch" size="is-20" />
+											{{ $t("Update channel") }}
+										</div>
+										<b-select :model-value="updateInfo.channel" :disabled="channelSaving" size="is-small" data-update-channel-select
+											@update:model-value="setUpdateChannel">
+											<option value="release">{{ $t("Releases") }}</option>
+											<option value="prerelease">{{ $t("Pre-releases too") }}</option>
+										</b-select>
+									</div>
+									<div v-if="updateInfo.channel === 'prerelease'" class="pl-55 ml-1 mt-1 is-size-7 _has-text-gray _is-wrap">
+										{{ $t("The Update button also offers a pre-release newer than the last release. The night's automatic update still installs releases only.") }}
+									</div>
+								</div>
+								<!-- Update channel End -->
 
 								<!-- Automatic update Start -->
 								<div v-if="autoUpdate" class="_row">
@@ -649,7 +741,12 @@
 									class="is-flex is-align-items-center _row _box">
 									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="puzzle-outline" size="is-20" />
-										{{ $t("Modules") }}
+										<div :class="{ 'update-text-dot': moduleUpdates > 0 }">
+											{{ $t("Modules") }}
+										</div>
+									</div>
+									<div v-if="moduleUpdates > 0" class="_has-text-gray _modules-updates">
+										{{ moduleUpdates === 1 ? $t("1 update") : $t("{n} updates", { n: moduleUpdates }) }}
 									</div>
 									<div class="ml-2">
 										<b-button rounded size="is-small" type="is-dark" @click="showModules">
@@ -755,8 +852,15 @@ import SystemPackageUpdateModal from './settings/SystemPackageUpdateModal.vue'
 import AppLaunchModal from './settings/AppLaunchModal.vue'
 import TelemetryPreviewModal from './settings/TelemetryPreviewModal.vue'
 import AlertsModal from './settings/AlertsModal.vue'
+import FeedsModal from './settings/FeedsModal.vue'
+import ApiWidgetsModal from './settings/ApiWidgetsModal.vue'
+import ApiWidgetEditor from './apiWidgets/ApiWidgetEditor.vue'
+import { exportWidget, readImport } from './apiWidgets/share'
+import { openWithEscape } from './VirtualMachines/modalStack'
+import WeatherModal from './settings/WeatherModal.vue'
 import OsSupportModal from './settings/OsSupportModal.vue'
 import ModulesModal from './settings/ModulesModal.vue'
+import { listView } from './settings/osModules'
 import { osBadge } from './settings/osSupport'
 import { powerRefusal } from './settings/osUpgrade'
 import { opensFullScreen, setOpensFullScreen } from './logsAndTerminal/terminalLogin'
@@ -806,11 +910,15 @@ export default {
 				version: Object,
 			},
 			isUpdating: false,
+			channelSaving: false,
 			latestText: 'Currently at the latest version',
 			updateText: 'A new version is available!',
 
 			port: '',
 			autoUsbMount: false,
+			// null until the box has answered: an older box answers 404 and the row stays hidden
+			autoHeal: null,
+			autoHealSaving: false,
 			// null until the core answers GET /v1/sys/telemetry: a core without the
 			// route shows no switch that could not work
 			telemetryEnabled: null,
@@ -824,6 +932,8 @@ export default {
 			// true once the core answers GET /v1/sys/alerts: a core older than the
 			// feature shows no row.
 			alertsAvailable: false,
+			feedsAvailable: false,
+			weatherAvailable: false,
 			// false until the box answers; an older one has no sync call and 404s
 			showFolderSync: false,
 			logsAvailable: false,
@@ -833,6 +943,8 @@ export default {
 			// true once the core answers GET /v1/sys/modules: a core older than the
 			// feature shows no row.
 			modulesAvailable: false,
+			// how many installed modules have a later version waiting
+			moduleUpdates: 0,
 			// The view of GET /v1/sys/os. null until the core answers: a core older than
 			// the feature, or a call that failed, shows no badge.
 			os: null,
@@ -997,6 +1109,8 @@ export default {
 			this.getTelemetry()
 			this.getAutoUpdate()
 			this.getAlerts()
+			this.getFeeds()
+			this.getWeather()
 			this.getSync()
 			this.getFleet()
 			this.getModules()
@@ -1051,6 +1165,8 @@ export default {
 					this.checkVersion()
 					// the night may have moved it: waiting, updating, up to date
 					this.getAutoUpdate()
+					if (this.$store.getters.isAdmin)
+						this.getAutoHeal()
 				}
 			} else {
 				// Reset the text when the Settings layer closes
@@ -1207,6 +1323,85 @@ export default {
 			}).catch(() => {})
 		},
 
+		// a core older than the footer's feeds (CasaOS#180) answers 404: no row
+		getFeeds() {
+			this.$api.sys.getFeeds().then(() => {
+				this.feedsAvailable = true
+			}).catch(() => {})
+		},
+
+		// a core older than the weather (CasaOS#188) answers 404: no row
+		getWeather() {
+			this.$api.sys.getWeather().then(() => {
+				this.weatherAvailable = true
+			}).catch(() => {})
+		},
+
+		showWeather() {
+			this.$refs.settingsDrop.toggle()
+			this.$buefy.modal.open({
+				component: WeatherModal,
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+				// the top bar reads the weather again at once, not ten minutes later
+				events: { close: () => this.$EventBus.$emit('casaUI:weatherChanged') },
+			})
+		},
+
+		showFeeds() {
+			this.$refs.settingsDrop.toggle()
+			this.$buefy.modal.open({
+				component: FeedsModal,
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+				// the footer reads the feeds again at once, not ten minutes later
+				events: { close: () => this.$EventBus.$emit('casaUI:feedsChanged') },
+			})
+		},
+
+		// The window says itself, on the bus, when a widget changes: nothing to do at its close. It opens the editor over itself: Escape
+		// closes it only while it is the one on top.
+		showApiWidgets() {
+			this.$refs.settingsDrop.toggle()
+			openWithEscape(this.$buefy, {
+				component: ApiWidgetsModal,
+				hasModalCard: true,
+				trapFocus: true,
+				scroll: 'keep',
+				animation: 'zoom-in',
+				events: {
+					edit: widget => this.editApiWidget(widget),
+					// an import always makes a new widget, and asks nothing of the box before its editor is open
+					import: (text) => {
+						const recipe = readImport(this, text)
+						if (recipe)
+							this.editApiWidget(null, recipe)
+					},
+					export: widget => exportWidget(this, widget),
+				},
+			})
+		},
+
+		// The editor opens over the window of the widgets, and says itself on the bus what it saved. Escape does not close it: what was
+		// typed, secrets among it, would be lost on a key pressed by habit.
+		editApiWidget(widget, recipe = null) {
+			this.$buefy.modal.open({
+				component: ApiWidgetEditor,
+				props: { widget, recipe },
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: false,
+				scroll: 'keep',
+				animation: 'zoom-in',
+			})
+		},
+
 		showAlerts() {
 			this.$refs.settingsDrop.toggle()
 			this.$buefy.modal.open({
@@ -1292,13 +1487,15 @@ export default {
 			})
 		},
 
-		// Asked once, from mounted(): the window reads the list itself. The row shows only
-		// when something is offered, or when something is installed (to be managed).
+		// Asked from mounted(), and again when the Modules window closes: the window reads the
+		// list itself. The row shows only when something is offered, or when something is
+		// installed (to be managed); it counts the updates the window would offer.
 		getModules() {
 			this.$api.sys.getModules().then((res) => {
 				const d = res?.data?.data
 				const list = Array.isArray(d?.modules) ? d.modules : []
 				this.modulesAvailable = (d?.catalogue?.ok === true && list.length > 0) || list.some(m => m.installed)
+				this.moduleUpdates = (listView(d)?.modules ?? []).filter(m => m.canUpdate).length
 			}).catch(() => {})
 		},
 
@@ -1317,6 +1514,9 @@ export default {
 				canCancel: ['escape', 'outside'],
 				scroll: 'keep',
 				animation: 'zoom-in',
+				// an update made in the window takes the dot away
+				onCancel: () => this.getModules(),
+				events: { close: () => this.getModules() },
 			})
 		},
 
@@ -1499,6 +1699,19 @@ export default {
 			})
 		},
 
+		// The channel the Update button follows; the version is asked again at once, past the box's cache.
+		setUpdateChannel(channel) {
+			this.channelSaving = true
+			return this.$api.sys.setUpdateChannel(channel).then(() => {
+				this.updateInfo = { ...this.updateInfo, channel }
+				this.checkVersion(true)
+			}).catch(() => {
+				this.$buefy.toast.open({ message: this.$t('The update channel could not be saved.'), type: 'is-danger' })
+			}).finally(() => {
+				this.channelSaving = false
+			})
+		},
+
 		/**
 		 * @description: Open Update Modal
 		 * @return {*} void
@@ -1514,6 +1727,8 @@ export default {
 				animation: 'zoom-in',
 				props: {
 					changeLog: this.updateInfo.version.change_log,
+					currentVersion: String(this.updateInfo.current_version || ''),
+					newVersion: String(this.updateInfo.version.version || ''),
 				},
 			})
 		},
@@ -1521,6 +1736,30 @@ export default {
 		/*************************************************
 		 * PART 1-5b  Dashboard Setting - Automatic update
 		 **************************************************/
+		getAutoHeal() {
+			return this.$api.updates.autoHeal().then((res) => {
+				this.autoHeal = res.data.data.enabled
+			}).catch(() => {})
+		},
+
+		// The switch shows the new value at once and ends where the box says it is; it waits
+		// for its write, so that two answers cannot arrive out of order.
+		async setAutoHeal(enabled) {
+			if (this.autoHealSaving)
+				return
+			const before = this.autoHeal
+			this.autoHeal = enabled
+			this.autoHealSaving = true
+			try {
+				this.autoHeal = (await this.$api.updates.setAutoHeal(enabled)).data.data.enabled
+			} catch {
+				this.autoHeal = before
+				this.$buefy.toast.open({ message: this.$t('Unable to update at the moment!'), type: 'is-danger' })
+			} finally {
+				this.autoHealSaving = false
+			}
+		},
+
 		// Kept as it was when the core cannot be asked: an older core never shows
 		// the row, and a blip once it is shown does not take it away.
 		getAutoUpdate() {

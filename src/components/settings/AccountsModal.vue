@@ -1,9 +1,13 @@
 <template>
 	<div class="modal-card accounts-modal touch-targets">
-		<header class="modal-card-head">
-			<h3 class="title is-header">
-				{{ $t('Accounts') }}
-			</h3>
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="account-multiple-outline" /></span>
+			<div class="_text">
+				<h3 class="title is-header">
+					{{ $t('Accounts') }}
+				</h3>
+				<p v-if="isAdmin && accounts.length" class="is-size-7 _has-text-gray">{{ accounts.length === 1 ? $t('{count} account', { count: 1 }) : $t('{count} accounts', { count: accounts.length }) }}<template v-if="networkCount"> · {{ $t('{count} with network access', { count: networkCount }) }}</template></p>
+			</div>
 		</header>
 
 		<section class="modal-card-body">
@@ -18,100 +22,132 @@
 
 				<!-- a row is drawn again after a save of its rights: a box the server did not keep is unticked even when the
 					answer says the same as before. The others keep their place and the keyboard's. -->
-				<div v-for="a in accounts" :key="`${a.id}:${rowVersion[a.id] || 0}`" class="_row _box mb-2">
-					<div class="is-flex is-align-items-center">
-						<div class="is-flex-grow-1 ml-2">
-							{{ a.username }}
-							<span class="is-size-7 _has-text-gray ml-1">{{ a.role === 'admin' ? $t('Owner') : $t('Account') }}</span>
+				<section v-for="a in accounts" :key="`${a.id}:${rowVersion[a.id] || 0}`" class="settings-card has-anatomy _account">
+					<div class="_head">
+						<span :class="{ 'is-plain': a.role !== 'admin' }" class="_tile" aria-hidden="true">{{ (a.username || '?').charAt(0).toUpperCase() }}</span>
+						<div class="_text">
+							<p class="_name">{{ a.username }}</p>
+							<p v-if="a.role !== 'admin'" class="_hint">{{ rightsCount(a) === 1 ? $t('sees {count} part of the dashboard', { count: 1 }) : $t('sees {count} parts of the dashboard', { count: rightsCount(a) }) }} · {{ foldersOf(a).length === 1 ? $t('{count} folder', { count: 1 }) : $t('{count} folders', { count: foldersOf(a).length }) }}</p>
 						</div>
+						<span :class="{ 'is-info': a.role === 'admin' }" class="_chip">{{ a.role === 'admin' ? $t('Owner') : $t('Account') }}</span>
 						<b-button v-if="a.role !== 'admin'" class="delete-account" rounded size="is-small" type="is-danger is-light" @click="remove(a)">
 							{{ $t('Delete {name}', { name: a.username }) }}
 						</b-button>
 					</div>
-					<!-- what the account may read besides its apps: the owner reads everything -->
-					<div v-if="a.role !== 'admin'" class="ml-2 mt-1 rights">
-						<div v-for="m in modules" :key="m.name" class="mb-1">
-							<b-checkbox :disabled="!!savingRights[a.id]" :model-value="hasRight(a, m.name)"
-								:native-value="m.name" :name="`right-${a.id}-${m.name}`" class="is-size-7 mb-0"
-								@update:model-value="setRight(a, m.name, $event)">
-								{{ $t(m.label) }}
-							</b-checkbox>
-							<p class="right-help is-size-7 _has-text-gray ml-5">{{ $t(m.help) }}</p>
+					<div v-if="a.role !== 'admin'" class="_body">
+						<!-- what the account may read besides its apps: the owner reads everything -->
+						<div class="rights">
+							<div v-for="m in modules" :key="m.name">
+								<b-checkbox :disabled="!!savingRights[a.id]" :model-value="hasRight(a, m.name)"
+									:native-value="m.name" :name="`right-${a.id}-${m.name}`" class="mb-0"
+									@update:model-value="setRight(a, m.name, $event)">
+									{{ $t(m.label) }}
+								</b-checkbox>
+								<p class="right-help is-size-7 _has-text-gray ml-5">{{ $t(m.help) }}</p>
+							</div>
 						</div>
-					</div>
-					<!-- the folders of Files the account reaches, each to read or to read and write; none: no Files -->
-					<div v-if="a.role !== 'admin'" class="ml-2 mt-2 folders" :data-folders="a.id">
-						<p class="is-size-7 has-text-weight-semibold mb-1">{{ $t('Folders in Files') }}</p>
-						<p v-if="!foldersOf(a).length" class="is-size-7 _has-text-gray mb-1">{{ $t('No folder: Files stays closed to this account.') }}</p>
-						<div v-for="f in foldersOf(a)" :key="f.path" class="is-flex is-align-items-center mb-1" :data-folder="f.path">
-							<span class="is-size-7 is-flex-grow-1 folder-path">{{ f.path }}</span>
-							<b-select :disabled="!!savingFolders[a.id]" :model-value="f.write ? 'write' : 'read'" size="is-small"
-								:aria-label="$t('Access to {path}', { path: f.path })" @update:model-value="setFolderWrite(a, f.path, $event === 'write')">
-								<option value="read">{{ $t('Read') }}</option>
-								<option value="write">{{ $t('Read and write') }}</option>
-							</b-select>
-							<b-button :disabled="!!savingFolders[a.id]" class="ml-1 remove-folder" icon-left="close" rounded size="is-small" type="is-text"
-								:aria-label="$t('Remove {path}', { path: f.path })" @click="removeFolder(a, f.path)" />
-						</div>
-						<b-button :disabled="!!savingFolders[a.id]" class="add-folder" icon-left="folder-plus-outline" rounded size="is-small" @click="addFolder(a)">
-							{{ $t('Add a folder') }}
-						</b-button>
-					</div>
-					<!-- network shares (Samba): a share account of the same name, its own password -->
-					<div v-if="a.role !== 'admin'" class="ml-2 mt-2 network" :data-network="a.id">
-						<p class="is-size-7 has-text-weight-semibold mb-1">{{ $t('Network shares') }}</p>
-						<template v-if="hasNetwork(a)">
-							<p class="is-size-7 _has-text-gray mb-1">{{ $t('The account {name} opens network shares with its own password.', { name: a.username }) }}</p>
-							<div class="is-flex is-flex-wrap-wrap">
-								<b-button v-if="foldersOf(a).length" class="mr-1 mb-1 use-folders" rounded size="is-small" type="is-primary is-light" @click="networkFolders(a, true)">
-									{{ $t('Open its Files folders on the network') }}
-								</b-button>
-								<b-button class="mr-1 mb-1 network-folders" rounded size="is-small" @click="networkFolders(a, false)">
-									{{ $t('Network folders') }}
-								</b-button>
-								<b-button class="mr-1 mb-1 network-password" rounded size="is-small" @click="networkPassword(a)">
-									{{ $t('Change network password') }}
-								</b-button>
-								<b-button class="mb-1 remove-network" rounded size="is-small" type="is-danger is-light" @click="removeNetwork(a)">
-									{{ $t('Remove network access') }}
+						<!-- the folders of Files the account reaches, each to read or to read and write; none: no Files -->
+						<div class="folders" :data-folders="a.id">
+							<div class="_section-head">
+								<p class="_group">{{ $t('Folders in Files') }}</p>
+								<b-button :disabled="!!savingFolders[a.id]" class="add-folder" icon-left="folder-plus-outline" rounded size="is-small" @click="addFolder(a)">
+									{{ $t('Add a folder') }}
 								</b-button>
 							</div>
-						</template>
-						<template v-else-if="shareNameOk(a.username)">
-							<p class="is-size-7 _has-text-gray mb-1">{{ $t('No network access.') }}</p>
-							<b-button class="give-network" icon-left="lan" rounded size="is-small" @click="giveNetwork(a)">
-								{{ $t('Give network access') }}
-							</b-button>
-						</template>
-						<p v-else class="is-size-7 _has-text-gray">
-							{{ $t('This name cannot be a network account: use 1 to 31 lowercase letters, digits, underscores and hyphens, starting with a letter or underscore.') }}
-						</p>
+							<p v-if="!foldersOf(a).length" class="is-size-7 _has-text-gray">{{ $t('No folder: Files stays closed to this account.') }}</p>
+							<div v-else class="_list">
+								<div v-for="f in foldersOf(a)" :key="f.path" class="_row" :data-folder="f.path">
+									<b-icon class="_has-text-gray" icon="folder-outline" size="is-small" aria-hidden="true" />
+									<span class="is-size-7 _grow _mono folder-path">{{ f.path }}</span>
+									<b-select :disabled="!!savingFolders[a.id]" :model-value="f.write ? 'write' : 'read'" size="is-small"
+										:aria-label="$t('Access to {path}', { path: f.path })" @update:model-value="setFolderWrite(a, f.path, $event === 'write')">
+										<option value="read">{{ $t('Read') }}</option>
+										<option value="write">{{ $t('Read and write') }}</option>
+									</b-select>
+									<b-button :disabled="!!savingFolders[a.id]" class="remove-folder" icon-left="close" rounded size="is-small" type="is-text"
+										:aria-label="$t('Remove {path}', { path: f.path })" @click="removeFolder(a, f.path)" />
+								</div>
+							</div>
+						</div>
+						<!-- network shares (Samba): a share account of the same name, its own password -->
+						<div class="network" :data-network="a.id">
+							<div class="_section-head">
+								<p class="_group">{{ $t('Network shares') }}</p>
+								<span v-if="hasNetwork(a)" class="_chip is-ok">{{ $t('Network access') }}</span>
+							</div>
+							<template v-if="hasNetwork(a)">
+								<p class="is-size-7 _has-text-gray mb-1">{{ $t('The account {name} opens network shares with its own password.', { name: a.username }) }}</p>
+								<div class="_buttons">
+									<b-button v-if="foldersOf(a).length" class="use-folders" rounded size="is-small" type="is-primary is-light" @click="networkFolders(a, true)">
+										{{ $t('Open its Files folders on the network') }}
+									</b-button>
+									<b-button class="network-folders" rounded size="is-small" @click="networkFolders(a, false)">
+										{{ $t('Network folders') }}
+									</b-button>
+									<b-button class="network-password" rounded size="is-small" @click="networkPassword(a)">
+										{{ $t('Change network password') }}
+									</b-button>
+									<b-button class="remove-network" rounded size="is-small" type="is-danger is-light" @click="removeNetwork(a)">
+										{{ $t('Remove network access') }}
+									</b-button>
+								</div>
+							</template>
+							<template v-else-if="shareNameOk(a.username)">
+								<p class="is-size-7 _has-text-gray mb-1">{{ $t('No network access.') }}</p>
+								<b-button class="give-network" icon-left="lan" rounded size="is-small" @click="giveNetwork(a)">
+									{{ $t('Give network access') }}
+								</b-button>
+							</template>
+							<p v-else class="is-size-7 _has-text-gray">
+								{{ $t('This name cannot be a network account: use 1 to 31 lowercase letters, digits, underscores and hyphens, starting with a letter or underscore.') }}
+							</p>
+						</div>
 					</div>
-				</div>
+				</section>
 
 				<!-- an uninstalled app keeps its entry, so what it left stays hidden; the owner removes the ones no longer wanted -->
-				<div v-if="orphans.length" class="mt-4 orphans">
-					<p class="has-text-weight-semibold">{{ $t('Apps no longer installed that stay hidden') }}</p>
-					<p class="is-size-7 _has-text-gray mb-2">{{ $t('Their logs, statistics and backups stay hidden from the same accounts until the entry is removed.') }}</p>
-					<div v-for="app in orphans" :key="app" class="_row _box mb-2 is-flex is-align-items-center">
-						<span class="is-flex-grow-1 ml-2">{{ app }}</span>
-						<b-button class="remove-orphan" rounded size="is-small" type="is-danger is-light" @click="removeOrphan(app)">
-							{{ $t('Remove {name}', { name: app }) }}
-						</b-button>
+				<section v-if="orphans.length" class="settings-card has-anatomy orphans">
+					<div class="_head">
+						<span class="_tile is-warn" aria-hidden="true"><b-icon icon="eye-off-outline" /></span>
+						<div class="_text">
+							<p class="_name">{{ $t('Apps no longer installed that stay hidden') }}</p>
+							<p class="_hint">{{ $t('Their logs, statistics and backups stay hidden from the same accounts until the entry is removed.') }}</p>
+						</div>
+						<span class="_chip">{{ orphans.length }}</span>
 					</div>
-				</div>
+					<div class="_body">
+						<div class="_rows">
+							<div v-for="app in orphans" :key="app" class="_row">
+								<span class="_grow">{{ app }}</span>
+								<b-button class="remove-orphan" rounded size="is-small" type="is-danger is-light" @click="removeOrphan(app)">
+									{{ $t('Remove {name}', { name: app }) }}
+								</b-button>
+							</div>
+						</div>
+					</div>
+				</section>
 
-				<form class="mt-4" @submit.prevent="create">
-					<b-field :label="$t('Username')">
-						<b-input v-model="username" autocomplete="off" name="new-account-name" />
-					</b-field>
-					<b-field :label="$t('Password')">
-						<b-input v-model="password" autocomplete="new-password" name="new-account-password" password-reveal type="password" />
-					</b-field>
-					<b-button class="create-account" :disabled="!username.trim() || !password" :loading="saving" native-type="submit" rounded type="is-primary">
-						{{ $t('Create') }}
-					</b-button>
-				</form>
+				<section class="settings-card has-anatomy _new">
+					<div class="_head">
+						<span class="_tile" aria-hidden="true"><b-icon icon="plus" /></span>
+						<div class="_text">
+							<p class="_name">{{ $t('New account') }}</p>
+						</div>
+					</div>
+					<form class="_body" @submit.prevent="create">
+						<div class="_fields">
+							<b-field :label="$t('Username')" class="mb-0">
+								<b-input v-model="username" autocomplete="off" name="new-account-name" />
+							</b-field>
+							<b-field :label="$t('Password')" class="mb-0">
+								<b-input v-model="password" autocomplete="new-password" name="new-account-password" password-reveal type="password" />
+							</b-field>
+							<b-button class="create-account" :disabled="!username.trim() || !password" :loading="saving" native-type="submit" rounded type="is-primary">
+								{{ $t('Create') }}
+							</b-button>
+						</div>
+					</form>
+				</section>
 			</template>
 		</section>
 
@@ -151,6 +187,10 @@ export default {
 		return { accounts: [], orphans: [], shareAccounts: [], username: '', password: '', error: '', saving: false, savingRights: {}, savingFolders: {}, modules: MODULES, rowVersion: {} }
 	},
 	computed: {
+		// how many accounts open network shares
+		networkCount() {
+			return this.accounts.filter(a => this.hasNetwork(a)).length
+		},
 		// the stored role opens the screen only once the server has confirmed it
 		// the stored role says owner, the server has not confirmed it yet
 		waitingForRole() {
@@ -210,6 +250,10 @@ export default {
 			} catch {
 				this.shareAccounts = []
 			}
+		},
+		// how many of the five parts of the dashboard the account may see
+		rightsCount(a) {
+			return this.modules.filter(m => this.hasRight(a, m.name)).length
 		},
 		hasNetwork(account) {
 			return this.shareAccounts.includes(account.username)
@@ -431,10 +475,70 @@ export default {
 }
 </script>
 
-<style lang="scss">
-// the settings menu gives its rows one fixed height (TopBar ._box); an account row also holds its rights
-.accounts-modal ._box {
-	height: auto;
-	min-height: 2.5rem;
+<style lang="scss" scoped>
+.accounts-modal {
+	._tile {
+		font-weight: 600;
+	}
+
+	._body {
+		gap: 0.875rem;
+	}
+
+	// the five things an account may see, two by two when there is room
+	.rights {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+		gap: 0.5rem 1rem;
+	}
+
+	.network ._group {
+		flex: 0 1 auto;
+	}
+
+	._group {
+		flex: 1 1 auto;
+		color: var(--casa-text-secondary);
+		font-size: 0.75rem;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+
+	._section-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.375rem;
+	}
+
+	._list {
+		padding: 0 0.625rem;
+		border: 1px solid var(--casa-divider-soft);
+		border-radius: 0.625rem;
+	}
+
+	._buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.375rem;
+	}
+
+	._new {
+		border-color: $primary;
+	}
+
+	// name, password and the button on one line; the button under them on a phone
+	._fields {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 0.625rem;
+
+		.field {
+			flex: 1 1 12rem;
+		}
+	}
 }
 </style>

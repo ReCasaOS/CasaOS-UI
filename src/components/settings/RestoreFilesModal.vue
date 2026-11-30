@@ -1,46 +1,54 @@
 <template>
 	<div class="modal-card restore-files touch-targets">
-		<header class="modal-card-head">
-			<h3 class="title is-header">{{ $t('Put back files of {app}', { app }) }}</h3>
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="folder-outline" /></span>
+			<div class="_text">
+				<h3 class="title is-header">{{ $t('Put back files of {app}', { app }) }}</h3>
+				<p class="is-size-7 _has-text-gray">
+					{{ $t('The backup taken on {when}. Open a folder by clicking its name, tick what to put back. Nothing else is touched.', { when }) }}
+				</p>
+			</div>
 		</header>
 
 		<section class="modal-card-body">
 			<b-message v-if="error" class="mb-3" size="is-small" type="is-danger">{{ error }}</b-message>
 
-			<p class="settings-intro mb-3">
-				{{ $t('The backup taken on {when}. Open a folder by clicking its name, tick what to put back. Nothing else is touched.', { when }) }}
-			</p>
+			<section class="settings-card has-anatomy _list">
+				<div class="_head">
+					<nav class="breadcrumb is-small mb-0 _text" aria-label="breadcrumbs">
+						<ul>
+							<li :class="{ 'is-active': !crumbs.length }">
+								<a href="#" @click.prevent="goTo(-1)">{{ $t('This backup') }}</a>
+							</li>
+							<li v-for="(crumb, index) in crumbs" :key="index" :class="{ 'is-active': index === crumbs.length - 1 }">
+								<a href="#" @click.prevent="goTo(index)">{{ crumb }}</a>
+							</li>
+						</ul>
+					</nav>
+					<span v-if="!isLoading && files.length" class="_chip">{{ files.length === 1 ? $t('{count} item', { count: 1 }) : $t('{count} items', { count: files.length }) }}</span>
+				</div>
 
-			<nav class="breadcrumb is-small mb-2" aria-label="breadcrumbs">
-				<ul>
-					<li :class="{ 'is-active': !crumbs.length }">
-						<a href="#" @click.prevent="goTo(-1)">{{ $t('This backup') }}</a>
-					</li>
-					<li v-for="(crumb, index) in crumbs" :key="index" :class="{ 'is-active': index === crumbs.length - 1 }">
-						<a href="#" @click.prevent="goTo(index)">{{ crumb }}</a>
+				<b-loading v-model="isLoading" :is-full-page="false" />
+
+				<p v-if="!isLoading && !error && !files.length" class="_has-text-gray is-size-7 _empty">
+					{{ $t('This folder is empty.') }}
+				</p>
+
+				<ul class="files">
+					<li v-for="file in files" :key="file.name" class="file is-flex is-align-items-center">
+						<b-checkbox :model-value="isChosen(file)" :aria-label="file.name" @update:model-value="toggle(file)" />
+						<b-icon :icon="file.directory ? 'folder-outline' : 'file-outline'" class="_has-text-gray" size="is-small" aria-hidden="true" />
+						<a v-if="file.directory" class="name is-flex-grow-1" href="#" @click.prevent="open(file)">{{ file.name }}/</a>
+						<span v-else class="name is-flex-grow-1">{{ file.name }}</span>
+						<span v-if="!file.directory" class="size _has-text-gray is-size-7">{{ size(file.size) }}</span>
 					</li>
 				</ul>
-			</nav>
-
-			<b-loading v-model="isLoading" :is-full-page="false" />
-
-			<p v-if="!isLoading && !error && !files.length" class="_has-text-gray is-size-7">
-				{{ $t('This folder is empty.') }}
-			</p>
-
-			<ul class="files">
-				<li v-for="file in files" :key="file.name" class="file is-flex is-align-items-center">
-					<b-checkbox :model-value="isChosen(file)" :aria-label="file.name" @update:model-value="toggle(file)" />
-					<a v-if="file.directory" class="name is-flex-grow-1" href="#" @click.prevent="open(file)">{{ file.name }}/</a>
-					<span v-else class="name is-flex-grow-1">{{ file.name }}</span>
-					<span v-if="!file.directory" class="size _has-text-gray is-size-7">{{ size(file.size) }}</span>
-				</li>
-			</ul>
+			</section>
 		</section>
 
-		<footer class="modal-card-foot is-flex is-align-items-center">
-			<span class="_has-text-gray is-size-7 is-flex-grow-1">
-				{{ $t('{count} chosen', { count: chosen.length }) }}
+		<footer class="modal-card-foot has-chip is-flex is-align-items-center">
+			<span class="is-size-7 is-flex-grow-1">
+				<span :class="{ 'is-info': chosen.length }" class="_chip">{{ chosen.length === 1 ? $t('{count} chosen (one)', { count: 1 }) : $t('{count} chosen', { count: chosen.length }) }}</span>
 				<a v-if="chosen.length" class="ml-2" href="#" @click.prevent="chosen = []">{{ $t('Clear') }}</a>
 			</span>
 			<b-button class="mr-2" rounded @click="$emit('close')">{{ $t('Close') }}</b-button>
@@ -161,23 +169,49 @@ export default {
 
 <style lang="scss" scoped>
 .restore-files {
-  .modal-card-body {
-    min-height: 14rem;
-  }
+	.modal-card-body {
+		min-height: 14rem;
+	}
 
-  .files {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
+	// the loading veil covers the list, not the whole window
+	._list {
+		position: relative;
+		min-height: 8rem;
+	}
 
-  .file {
-    gap: 0.5rem;
-    padding: 0.25rem 0;
-  }
+	._head {
+		border-bottom: 1px solid var(--casa-divider-soft);
+	}
 
-  .name {
-    overflow-wrap: anywhere;
-  }
+	._empty {
+		padding: 0.75rem 1rem;
+	}
+
+	.files {
+		list-style: none;
+		margin: 0;
+		padding: 0.25rem 0;
+	}
+
+	// Bulma's separator is near black on the dark theme
+	.breadcrumb li + li::before {
+		color: var(--casa-text-secondary);
+	}
+
+	.file {
+		gap: 0.5rem;
+		min-height: 2.5rem;
+		// Bulma's own .file (the upload control) spaces its siblings
+		margin-bottom: 0;
+		padding: 0.25rem 1rem;
+
+		& + .file {
+			border-top: 1px solid var(--casa-divider-soft);
+		}
+	}
+
+	.name {
+		overflow-wrap: anywhere;
+	}
 }
 </style>

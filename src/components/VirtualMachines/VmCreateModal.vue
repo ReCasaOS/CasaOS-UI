@@ -1,65 +1,80 @@
 <template>
 	<div class="modal-card vm-create" @vm-escape="onEscape">
-		<header class="modal-card-head b-line">
-			<h3 class="title is-5 has-text-black">{{ $t('New virtual machine') }}</h3>
+		<header class="modal-card-head has-tile b-line">
+			<span class="_tile" aria-hidden="true"><b-icon icon="monitor" /></span>
+			<div class="_text">
+				<h3 class="title is-5 has-text-black">{{ $t('New virtual machine') }}</h3>
+			</div>
 		</header>
 
 		<section class="modal-card-body">
 			<b-message v-if="error" class="mb-3" size="is-small" type="is-danger">{{ error }}</b-message>
 
 			<!-- the image first: it names the VM and says what it runs -->
-			<b-field :label="$t('Installation image')" :message="$t(errors.image_path || imageHint)"
-				:type="errors.image_path ? 'is-danger' : ''">
-				<b-autocomplete v-model="form.image_path" :data="suggestions" :placeholder="$t('None: an empty disk')"
-					clearable expanded field="path" open-on-focus size="is-small" @select="onSuggestion">
-					<template #default="props">
-						<div class="is-flex is-align-items-center">
-							<b-icon :icon="props.option.kind === 'iso' ? 'disc' : 'harddisk'" class="mr-2" size="is-small" />
-							<span class="is-flex-grow-1">{{ props.option.name }}</span>
-							<span class="is-size-7 has-text-full-03">{{ formatBytes(props.option.size_bytes, $i18n.locale) }}</span>
-						</div>
-					</template>
-				</b-autocomplete>
-				<p class="control">
-					<b-button size="is-small" @click="browse">{{ $t('Browse…') }}</b-button>
-				</p>
-				<p class="control">
-					<b-button icon-left="download" size="is-small" :title="$t('Download from a URL')" @click="download" />
-				</p>
-			</b-field>
-			<image-upload ref="upload" class="mt-2" @busy="uploading = $event" @refresh="loadImages" @uploaded="onUploaded" />
+			<section class="settings-card">
+				<b-field grouped group-multiline :label="$t('Installation image')" :message="$t(errors.image_path || imageHint)"
+					:type="errors.image_path ? 'is-danger' : ''">
+					<b-autocomplete v-model="form.image_path" :data="suggestions" :placeholder="$t('None: an empty disk')"
+						clearable expanded field="path" open-on-focus size="is-small" @select="onSuggestion">
+						<template #default="props">
+							<div class="is-flex is-align-items-center">
+								<b-icon :icon="props.option.kind === 'iso' ? 'disc' : 'harddisk'" class="mr-2" size="is-small" />
+								<span class="is-flex-grow-1">{{ props.option.name }}</span>
+								<span class="is-size-7 has-text-full-03">{{ formatBytes(props.option.size_bytes, $i18n.locale) }}</span>
+							</div>
+						</template>
+					</b-autocomplete>
+					<p class="control">
+						<b-button rounded size="is-small" @click="browse">{{ $t('Browse…') }}</b-button>
+					</p>
+					<p class="control">
+						<b-button rounded icon-left="download" size="is-small" :title="$t('Download from a URL')" @click="download" />
+					</p>
+				</b-field>
+				<image-upload ref="upload" class="mt-2" @busy="uploading = $event" @refresh="loadImages" @uploaded="onUploaded" />
+			</section>
 
-			<!-- then the edit form's tabs, in their order, as sections -->
-			<p class="section-title">{{ $t('General') }}</p>
-			<b-field :label="$t('Name')" :message="$t(errors.title || '')" :type="errors.title ? 'is-danger' : ''">
-				<b-input v-model="form.title" :has-counter="false" maxlength="128" size="is-small"></b-input>
-			</b-field>
-			<os-field v-model="form.os" class="mt-4" @update:model-value="osTouched = true" />
-			<resources-fields v-model:memory-mib="form.memory_mib" v-model:vcpus="form.vcpus" :errors="errors" :host="host"
-				class="mt-3" />
-			<b-field :label="$t('Firmware')">
-				<b-select v-model="form.firmware" expanded size="is-small">
-					<option :disabled="!host.uefi" value="uefi">UEFI</option>
-					<option value="bios">BIOS</option>
-				</b-select>
-			</b-field>
+			<!-- then the edit form's tabs, in their order, each on its card -->
+			<section class="settings-card">
+				<p class="section-title">{{ $t('General') }}</p>
+				<b-field :label="$t('Name')" :message="$t(errors.title || '')" :type="errors.title ? 'is-danger' : ''">
+					<b-input v-model="form.title" :has-counter="false" maxlength="128" size="is-small"></b-input>
+				</b-field>
+				<os-field v-model="form.os" class="mt-4" @update:model-value="osTouched = true" />
+				<resources-fields v-model:memory-mib="form.memory_mib" v-model:vcpus="form.vcpus" :errors="errors" :host="host"
+					class="mt-3" />
+				<b-field :label="$t('Firmware')" class="mb-0">
+					<b-select v-model="form.firmware" expanded size="is-small">
+						<option :disabled="!host.uefi" value="uefi">UEFI</option>
+						<option value="bios">BIOS</option>
+					</b-select>
+				</b-field>
 
-			<p class="section-title">{{ $t('Storage & CD') }}</p>
-			<b-field :label="$t('Disk size (GB)')" :message="diskMessage" :type="errors.disk_gib ? 'is-danger' : ''">
-				<b-numberinput v-model="form.disk_gib" :aria-minus-label="$t('Decrease')" :aria-plus-label="$t('Increase')" :min="1" controls-position="compact" expanded size="is-small"></b-numberinput>
-			</b-field>
-			<b-field :label="$t('Save in')" :message="folderMessage" :type="folderError ? 'is-danger' : ''" class="mt-3">
-				<b-input :model-value="form.storage_path" expanded readonly size="is-small"></b-input>
-				<p class="control">
-					<b-button size="is-small" @click="pickFolder">{{ $t('Browse…') }}</b-button>
-				</p>
-			</b-field>
+			</section>
 
-			<p class="section-title">{{ $t('Network') }}</p>
-			<network-field v-model="form.network" v-model:address="form.address" :host="host" />
+			<section class="settings-card">
+				<p class="section-title">{{ $t('Storage & CD') }}</p>
+				<b-field :label="$t('Disk size (GB)')" :message="diskMessage" :type="errors.disk_gib ? 'is-danger' : ''">
+					<b-numberinput v-model="form.disk_gib" :aria-minus-label="$t('Decrease')" :aria-plus-label="$t('Increase')" :min="1" controls-position="compact" expanded size="is-small"></b-numberinput>
+				</b-field>
+				<b-field grouped group-multiline :label="$t('Save in')" :message="folderMessage" :type="folderError ? 'is-danger' : ''" class="mt-3 mb-0">
+					<b-input :model-value="form.storage_path" expanded readonly size="is-small"></b-input>
+					<p class="control">
+						<b-button rounded size="is-small" @click="pickFolder">{{ $t('Browse…') }}</b-button>
+					</p>
+				</b-field>
 
-			<b-switch v-model="form.start" class="mt-4" size="is-small">{{ $t('Start it once it is created') }}</b-switch>
-			<b-switch v-model="form.autostart" class="mt-3" size="is-small">{{ $t('Start it when this machine starts') }}</b-switch>
+			</section>
+
+			<section class="settings-card">
+				<p class="section-title">{{ $t('Network') }}</p>
+				<network-field v-model="form.network" v-model:address="form.address" :host="host" />
+			</section>
+
+			<section class="settings-card switches">
+				<b-switch v-model="form.start" size="is-small">{{ $t('Start it once it is created') }}</b-switch>
+				<b-switch v-model="form.autostart" size="is-small">{{ $t('Start it when this machine starts') }}</b-switch>
+			</section>
 		</section>
 
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
@@ -279,16 +294,19 @@ export default {
 .vm-create {
 	max-width: 100%;
 
-	// the edit form's tabs, as headings
+	// the edit form's tabs, each the title of its card
 	.section-title {
-		margin: 1.5rem 0 0.75rem;
-		padding-bottom: 0.25rem;
-		font-size: 0.75rem;
+		margin-bottom: 0.5rem;
 		font-weight: 600;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
-		color: var(--casa-text-dim);
-		border-bottom: 1px solid var(--casa-border);
+		color: var(--casa-text-strong);
+	}
+
+	// one under the other: side by side they read as one choice
+	.switches {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.625rem;
 	}
 }
 </style>

@@ -7,7 +7,7 @@
 		<ul v-if="chart.legend.length" :aria-label="$t('Series')" class="stats-legend">
 			<li v-for="(entry, i) in chart.legend" :key="`${i}-${entry.key}`">
 				<button :aria-pressed="String(!entry.hidden)"
-					:class="{ 'is-hidden': entry.hidden }"
+					:class="{ 'is-off': entry.hidden }"
 					type="button"
 					@click="$emit('toggle', entry.key)">
 					<span :class="`kind-${entry.kind}`" :style="{ '--swatch': entry.color }" aria-hidden="true" class="stats-swatch"></span>
@@ -199,9 +199,10 @@ export default {
 <style lang="scss" scoped>
 .stats-chart {
 	min-width: 0;
-	padding: 0.5rem 0.75rem;
-	border-radius: 0.5rem;
-	border: 1px solid var(--casa-border);
+	padding: 0.75rem 1rem;
+	border-radius: 12px;
+	background: var(--casa-surface-card);
+	border: 1px solid var(--casa-divider-soft);
 
 	&.is-wide {
 		grid-column: 1 / -1;
@@ -223,19 +224,20 @@ export default {
 .stats-legend {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.25rem 0.75rem;
-	margin: 0.25rem 0;
+	gap: 0.375rem 0.5rem;
+	margin: 0.375rem 0;
 
+	// each series is a chip that hides or shows it
 	button {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.375rem;
-		padding: 0.125rem 0.25rem;
+		padding: 0.125rem 0.5625rem;
 		border: 0;
-		border-radius: 0.25rem;
+		border-radius: 0.6875rem;
 		font-size: 0.75rem;
-		color: var(--casa-text-hint);
-		background: transparent;
+		color: var(--casa-text-secondary);
+		background: var(--casa-hover-tint);
 		cursor: pointer;
 
 		&:focus-visible {
@@ -246,7 +248,8 @@ export default {
 			min-height: 2.75rem;
 		}
 
-		&.is-hidden {
+		// not "is-hidden": Bulma's helper of that name removes the chip, and the series could not be shown again
+		&.is-off {
 			opacity: 0.5;
 			text-decoration: line-through;
 		}

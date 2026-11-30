@@ -1,10 +1,15 @@
 <template>
 	<div class="modal-card container-detail">
-		<header class="modal-card-head b-line">
-			<div class="is-flex-grow-1">
-				<h3 class="title is-5 has-text-black mb-1">{{ detail.name || containerId.slice(0, 12) }}</h3>
+		<header class="modal-card-head has-tile">
+			<span class="_tile is-plain" aria-hidden="true"><b-icon icon="layers-outline" /></span>
+			<div class="_text">
+				<h3 class="title is-header">{{ detail.name || containerId.slice(0, 12) }}</h3>
 				<p class="has-text-full-03 is-size-7 _mono">{{ detail.image }}</p>
 			</div>
+			<!-- what Docker says of it, in Docker's words -->
+			<span v-if="detail.id" :class="{ 'is-ok': detail.state === 'running' }" class="_chip">
+				<span :class="{ 'is-ok': detail.state === 'running' }" class="_dot"></span>{{ detail.status || detail.state }}
+			</span>
 		</header>
 
 		<section class="modal-card-body">
@@ -15,55 +20,81 @@
 			<template v-if="!isLoading && detail.id">
 				<!-- A container somebody did not create is identified by what it runs and
 					how long it has been there, not by the name Docker invented for it. -->
-				<dl class="facts mb-4">
-					<div><dt>{{ $t('State') }}</dt><dd>{{ detail.status || detail.state }}</dd></div>
-					<div v-if="detail.command"><dt>{{ $t('Command') }}</dt><dd class="_mono">{{ detail.command }}</dd></div>
-					<div v-if="detail.restart_policy"><dt>{{ $t('Restart') }}</dt><dd>{{ detail.restart_policy }}</dd></div>
-					<div v-if="networks"><dt>{{ $t('Networks') }}</dt><dd>{{ networks }}</dd></div>
-					<div v-if="detail.compose_project">
-						<dt>{{ $t('Compose project') }}</dt>
-						<dd>{{ detail.compose_project }}</dd>
-					</div>
-				</dl>
+				<section v-if="detail.command || detail.restart_policy || networks || detail.compose_project" class="settings-card has-anatomy">
+					<dl class="facts _body pt-3">
+						<div v-if="detail.command"><dt>{{ $t('Command') }}</dt><dd class="_mono">{{ detail.command }}</dd></div>
+						<div v-if="detail.restart_policy"><dt>{{ $t('Restart') }}</dt><dd>{{ detail.restart_policy }}</dd></div>
+						<div v-if="networks"><dt>{{ $t('Networks') }}</dt><dd>{{ networks }}</dd></div>
+						<div v-if="detail.compose_project">
+							<dt>{{ $t('Compose project') }}</dt>
+							<dd>{{ detail.compose_project }}</dd>
+						</div>
+					</dl>
+				</section>
 
 				<!-- Why this stack is not an app here. The loader names the file and the field,
 					which is what the owner needs to fix it. -->
-				<b-message v-if="composeLoadError" class="mb-4" size="is-small" type="is-warning">
+				<b-message v-if="composeLoadError" class="mb-3" size="is-small" type="is-warning">
 					<p class="mb-1">{{ $t('CasaOS cannot load the compose file of this project, so it does not manage it.') }}</p>
 					<p class="_mono _wrap">{{ composeLoadError }}</p>
 				</b-message>
 
-				<h4 class="_heading">{{ $t('Published ports') }}</h4>
-				<p v-if="!ports.length" class="has-text-full-03 is-size-7 mb-3">{{ $t('None') }}</p>
-				<p v-for="port in ports" :key="port" class="_mono is-size-7">{{ port }}</p>
+				<div class="_pair">
+					<section class="settings-card has-anatomy">
+						<div class="_head pb-0">
+							<p class="_text _name">{{ $t('Published ports') }}</p>
+							<span v-if="ports.length" class="_chip">{{ ports.length }}</span>
+						</div>
+						<div class="_body _lines pt-2">
+							<p v-if="!ports.length" class="has-text-full-03 is-size-7">{{ $t('None') }}</p>
+							<p v-for="port in ports" :key="port" class="_mono is-size-7">{{ port }}</p>
+						</div>
+					</section>
 
-				<h4 class="_heading mt-3">{{ $t('Volumes') }}</h4>
-				<p v-if="!volumes.length" class="has-text-full-03 is-size-7 mb-3">{{ $t('None') }}</p>
-				<div v-for="volume in volumes" :key="volume.name" class="is-size-7 mb-1">
-					<span class="_mono">{{ volume.name }}</span>
-					<span class="has-text-full-03"> → {{ volume.target }}</span>
-					<span v-if="volume.size >= 0" class="has-text-full-03"> · {{ renderSize(volume.size) }}</span>
-					<span v-if="!volume.removable" class="has-text-warning"> · {{ volume.reason }}</span>
+					<section class="settings-card has-anatomy">
+						<div class="_head pb-0">
+							<p class="_text _name">{{ $t('Host paths') }}</p>
+							<span v-if="binds.length" class="_chip">{{ binds.length }}</span>
+						</div>
+						<div class="_body _lines pt-2">
+							<p v-if="!binds.length" class="has-text-full-03 is-size-7">{{ $t('None') }}</p>
+							<div v-for="bind in binds" :key="bind.target" class="is-size-7 _mono _wrap">
+								{{ bind.source }} → {{ bind.target }}{{ bind.read_only ? ' (ro)' : '' }}
+							</div>
+						</div>
+					</section>
 				</div>
 
-				<h4 class="_heading mt-3">{{ $t('Host paths') }}</h4>
-				<p v-if="!binds.length" class="has-text-full-03 is-size-7 mb-3">{{ $t('None') }}</p>
-				<div v-for="bind in binds" :key="bind.target" class="is-size-7 _mono mb-1">
-					{{ bind.source }} → {{ bind.target }}{{ bind.read_only ? ' (ro)' : '' }}
-				</div>
+				<section class="settings-card has-anatomy">
+					<div class="_head pb-0">
+						<p class="_text _name">{{ $t('Volumes') }}</p>
+						<span v-if="volumes.length" class="_chip">{{ volumes.length }}</span>
+					</div>
+					<div class="_body _lines pt-2">
+						<p v-if="!volumes.length" class="has-text-full-03 is-size-7">{{ $t('None') }}</p>
+						<div v-for="volume in volumes" :key="volume.name" class="is-size-7 _wrap">
+							<span class="_mono">{{ volume.name }}</span>
+							<span class="has-text-full-03"> → {{ volume.target }}</span>
+							<span v-if="volume.size >= 0" class="has-text-full-03"> · {{ renderSize(volume.size) }}</span>
+							<span v-if="!volume.removable" class="has-text-warning-on-scheme"> · {{ volume.reason }}</span>
+						</div>
+					</div>
+				</section>
 
-				<h4 class="_heading mt-3">
-					{{ $t('Environment') }}
-					<b-button class="ml-2" rounded size="is-small" @click="showEnv = !showEnv">
-						{{ showEnv ? $t('Hide') : $t('Show') }}
-					</b-button>
-				</h4>
-				<!-- Hidden until asked for: these routinely carry passwords, and a panel
-					somebody opens to find out what a container is should not put them on
-					screen by default. -->
-				<div v-if="showEnv">
-					<div v-for="line in detail.env || []" :key="line" class="is-size-7 _mono _wrap">{{ line }}</div>
-				</div>
+				<section class="settings-card has-anatomy">
+					<div class="_head">
+						<p class="_text _name">{{ $t('Environment') }}</p>
+						<b-button rounded size="is-small" @click="showEnv = !showEnv">
+							{{ showEnv ? $t('Hide') : $t('Show') }}
+						</b-button>
+					</div>
+					<!-- Hidden until asked for: these routinely carry passwords, and a panel
+						somebody opens to find out what a container is should not put them on
+						screen by default. -->
+					<div v-if="showEnv" class="_body _lines">
+						<div v-for="line in detail.env || []" :key="line" class="is-size-7 _mono _wrap">{{ line }}</div>
+					</div>
+				</section>
 			</template>
 		</section>
 
@@ -72,7 +103,7 @@
 				rounded @click="confirmRemove">
 				{{ $t('Remove') }}
 			</b-button>
-			<span v-if="canWrite && detail.compose_project" class="has-text-full-03 is-size-7 ml-2">
+			<span v-if="canWrite && detail.compose_project" class="has-text-full-03 is-size-7 ml-2 _why">
 				{{ $t('Part of a compose project — remove the app instead.') }}
 			</span>
 			<div class="is-flex-grow-1"></div>
@@ -195,17 +226,34 @@ export default {
     word-break: break-all;
   }
 
-  ._heading {
-    font-size: 0.8125rem;
-    font-weight: 600;
-    margin-bottom: 0.25rem;
+  // ports and host paths side by side, one under the other on a phone
+  ._pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 0.75rem;
+    align-items: start;
+    margin-bottom: 0.75rem;
+
+    .settings-card {
+      margin-bottom: 0;
+    }
+  }
+
+  ._lines {
+    gap: 0.25rem;
+  }
+
+  // on a phone the reason goes under the button rather than squeezing it
+  ._why {
+    flex: 1 1 10rem;
   }
 
   .facts {
+    gap: 0.25rem;
+
     div {
       display: flex;
       font-size: 0.8125rem;
-      margin-bottom: 0.25rem;
     }
 
     dt {

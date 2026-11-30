@@ -218,3 +218,89 @@ describe('the stub of the protection of shared apps', () => {
 		expect(ask('GET', '/v1/share/guard/relay-refusals', null, state).body.data.map(r => r.reason)).toEqual(['external', 'community', 'manual', 'cap'])
 	})
 })
+
+describe('the stub of the vulnerability scan module', () => {
+	it('lists what the scan found by app, with one app that has something to do', () => {
+		const { status, body } = ask('GET', '/v2/vuln_scan/apps')
+
+		expect(status).toBe(200)
+		expect(body.data.filter(app => app.actionable).map(app => app.app)).toEqual(['jellyfin'])
+		expect(body.data.find(app => app.app === 'jellyfin')).toMatchObject({ critical: 2, high: 1 })
+		expect(body.data.find(app => app.app === 'plex').skipped).toBe('not enough room')
+	})
+
+	it('answers one app, its status and a scan, and 404 for an app it does not know', () => {
+		expect(ask('GET', '/v2/vuln_scan/apps/jellyfin').body.data.images[0].findings).toHaveLength(3)
+		expect(ask('GET', '/v2/vuln_scan/apps/nothing').status).toBe(404)
+		expect(ask('GET', '/v2/vuln_scan/status').body.data).toMatchObject({ running: false })
+		expect(ask('POST', '/v2/vuln_scan/scan').status).toBe(202)
+	})
+})
+
+describe('the stub of the automatic app updates', () => {
+	it('has the scan check on, a blocked night, and keeps what the check is set to', () => {
+		const state = newGridState()
+		const view = ask('GET', '/v2/app_management/auto-update', null, state).body.data
+		expect(view).toMatchObject({ scan_available: true, scan_before_update: true })
+		expect(view.runs.flatMap(run => run.apps).find(app => app.state === 'blocked').id).toBe('jellyfin')
+
+		expect(ask('PUT', '/v2/app_management/auto-update', { scan_before_update: false }, state).body.data).toMatchObject({ scan_before_update: false, min_days: 3 })
+		expect(ask('GET', '/v2/app_management/auto-update', null, state).body.data.scan_before_update).toBe(false)
+	})
+})
+
+describe('the stub of the MCP module', () => {
+	it('lists two tokens, one never used, and counts them in its status', () => {
+		const state = newGridState()
+		expect(ask('GET', '/v2/mcp/status', null, state).body).toMatchObject({ endpoint: '/v2/mcp/server', lan_url: 'http://192.168.1.20/v2/mcp/server', tokens: 2 })
+		const tokens = ask('GET', '/v2/mcp/tokens', null, state).body
+		expect(tokens.map(t => t.name)).toEqual(['Laptop', 'Phone'])
+		expect(tokens[0].last_used).toBe('0001-01-01T00:00:00Z')
+	})
+
+	it('creates a token with a fake secret, refuses a bad name or level, and refuses the twenty-first', () => {
+		const state = newGridState()
+		const { status, body } = ask('POST', '/v2/mcp/tokens', { name: 'Desktop' }, state)
+		expect(status).toBe(201)
+		expect(body).toMatchObject({ name: 'Desktop', level: 'read', token: expect.stringMatching(/^rcm_.{43}$/) })
+		expect(ask('GET', '/v2/mcp/tokens', null, state).body.every(t => !('token' in t))).toBe(true)
+		expect(ask('POST', '/v2/mcp/tokens', { name: '' }, state).status).toBe(400)
+		expect(ask('POST', '/v2/mcp/tokens', { name: 'x', level: 'root' }, state).status).toBe(400)
+		for (let i = 0; i < 17; i++) {
+			expect(ask('POST', '/v2/mcp/tokens', { name: `t${i}` }, state).status).toBe(201)
+		}
+		expect(ask('POST', '/v2/mcp/tokens', { name: 'one more' }, state).status).toBe(409)
+	})
+
+	it('revokes a token, answers 404 for an unknown one, and cannot save the revocation of one named stuck', () => {
+		const state = newGridState()
+		expect(ask('DELETE', '/v2/mcp/tokens/a1b2c3d4', null, state).status).toBe(204)
+		expect(ask('DELETE', '/v2/mcp/tokens/a1b2c3d4', null, state).status).toBe(404)
+		const { body } = ask('POST', '/v2/mcp/tokens', { name: 'stuck' }, state)
+		expect(ask('DELETE', `/v2/mcp/tokens/${body.id}`, null, state).status).toBe(500)
+		expect(ask('GET', '/v2/mcp/tokens', null, state).body.map(t => t.name)).toEqual(['Phone', 'stuck'])
+	})
+})
+
+describe('the stub of the cards of the modules', () => {
+	it('lists the five modules that have a card, under the core route', () => {
+		const { status, body } = ask('GET', '/v1/sys/modules/cards')
+		expect(status).toBe(200)
+		expect(body.data.modules.map(item => item.name)).toEqual(['wake-on-lan', 'photo-sync', 'bad-card', 'tv-remote', 'router-admin'])
+	})
+
+	it('answers a valid card, a card with a confirmation, a hostile one and a 401', () => {
+		expect(ask('GET', '/v1/wake_on_lan/card').body).toMatchObject({ schema: 1, title: 'Wake-on-LAN' })
+		expect(ask('GET', '/v1/photo_sync/card').body.actions[0].confirm).toBeTruthy()
+		expect(ask('GET', '/v1/bad_card/card').body.actions[0].path).toBe('//evil.example/x')
+		expect(ask('GET', '/v1/tv_remote/card').status).toBe(401)
+		expect(ask('GET', '/v1/router_admin/card').body).toEqual({ schema: 1, title: 'Router', icon: 'internet-outline', link: { label: 'Open', path: '/' } })
+	})
+
+	it('answers an action with its message once, then with a 500 once', () => {
+		const state = newGridState()
+		expect(ask('POST', '/v1/wake_on_lan/wake', {}, state)).toMatchObject({ status: 200, body: { message: expect.any(String) } })
+		expect(ask('POST', '/v1/photo_sync/sync-now', {}, state)).toMatchObject({ status: 500, body: { message: expect.any(String) } })
+		expect(ask('POST', '/v1/wake_on_lan/wake-all', {}, state).status).toBe(200)
+	})
+})

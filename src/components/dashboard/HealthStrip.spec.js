@@ -1,11 +1,15 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 import HealthStrip from './HealthStrip.vue'
 import { openFleet } from '@/components/Fleet/entry'
+import { actUrl as act, getCard, getCards } from '@/service/moduleCards'
 import { refreshGuard, shareGuard } from '@/service/shareGuard'
+import { listWidgets, widgetCard } from '@/service/apiWidgets'
 
+vi.mock('@/service/moduleCards', async importOriginal => ({ ...(await importOriginal()), getCards: vi.fn(), getCard: vi.fn(), actUrl: vi.fn() }))
+vi.mock('@/service/apiWidgets', () => ({ listWidgets: vi.fn(), widgetCard: vi.fn() }))
 vi.mock('@/components/Fleet/entry', () => ({ openFleet: vi.fn() }))
 // the store the strip reads, and the read it asks for once a minute
 vi.mock('@/service/shareGuard', async () => {
@@ -23,7 +27,7 @@ const hardwareInfo = {
 	net: [{ name: 'eth0', bytesSent: 0, bytesRecv: 0, time: 100 }],
 }
 
-function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn() } = {}) {
+function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users } = {}) {
 	return mount(HealthStrip, {
 		global: {
 			mocks: {
@@ -32,6 +36,7 @@ function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRu
 				$buefy: buefy,
 				$EventBus: { $emit: emit },
 				$api: {
+					...(users ? { users } : {}),
 					backup: {
 						getRuns: getRuns || (() => Promise.resolve({ data: { data: runs } })),
 						...(getSchedules ? { getSchedules } : {}),
@@ -799,4 +804,355 @@ it('follows the load read again into the store', async () => {
 	expect(wrapper.vm.cpu.percent).toBe(88)
 	expect(wrapper.vm.mem.usedPercent).toBe(7)
 	wrapper.unmount()
+})
+
+describe('the cards of the modules', () => {
+	const admin = { canWrite: true, isAdmin: true, canReadModule: () => true }
+	const entry = (name, extra = {}) => ({ name, title: `Title ${name}`, route: `/v1/${name.replace(/-/g, '_')}`, ...extra })
+	const description = (extra = {}) => ({
+		schema: 1,
+		title: 'Wake machines',
+		icon: 'network-outline',
+		status: { level: 'warning', text: '1 asleep' },
+		rows: [{ label: 'NAS', value: 'asleep', level: 'warning', action: { label: 'Wake', method: 'POST', path: '/wake', body: { mac: 'aa' } } }, { label: 'PC', level: 'ok' }],
+		actions: [{ label: 'Wake all', method: 'POST', path: '/wake-all', confirm: 'Wake <b>all</b>?' }],
+		link: { label: 'Open', path: '/ui' },
+		...extra,
+	})
+	let confirm
+	let toast
+	let saved
+
+	function cards(list, { descriptions = {}, getters = admin } = {}) {
+		getCards.mockResolvedValue({ data: { data: { modules: list } } })
+		getCard.mockImplementation((route) => {
+			const answer = descriptions[route] ?? description()
+			return typeof answer === 'number' ? Promise.reject(Object.assign(new Error('x'), { status: answer, data: null })) : Promise.resolve({ data: answer })
+		})
+		return strip({
+			getters,
+			buefy: { dialog: { confirm }, toast: { open: toast } },
+			users: { getCustomStorage: () => Promise.resolve({ status: 200, data: { data: saved } }) },
+		})
+	}
+
+	beforeEach(() => {
+		confirm = vi.fn()
+		toast = vi.fn()
+		saved = []
+		getCards.mockReset()
+		getCard.mockReset()
+		act.mockReset()
+		act.mockResolvedValue({ data: { message: 'Sent' } })
+	})
+
+	const titles = wrapper => wrapper.findAll('.module-panel .panel-title').map(el => el.text())
+	const ready = async () => {
+		await settle()
+		await settle()
+	}
+
+	it('draws a panel per card, after the others, in the anatomy of the panels', async () => {
+		const wrapper = cards([entry('wake-on-lan', { foreign: true, repository: 'inkly/recasaos-wol' })])
+		await ready()
+		const panel = wrapper.find('.module-panel')
+		expect(panel.classes()).toEqual(expect.arrayContaining(['widget', 'panel']))
+		expect(panel.find('.panel-title').text()).toContain('Wake machines')
+		expect(panel.find('.module-owner').text()).toBe('by inkly')
+		expect(panel.find('.panel-chip').classes()).toContain('is-warning')
+		expect(panel.find('.panel-chip').text()).toBe('1 asleep')
+		const rows = panel.findAll('.panel-row')
+		expect(rows[0].find('.panel-dot').classes()).toContain('is-warning')
+		expect(rows[0].text()).toContain('NAS')
+		expect(rows[0].find('.module-row-action').text()).toBe('Wake')
+		expect(rows[1].find('.panel-dot').classes()).toContain('is-ok')
+		expect(panel.find('.panel-foot button').text()).toBe('Wake all')
+		const link = panel.find('.panel-foot a')
+		expect(link.attributes()).toMatchObject({ href: '/v1/wake_on_lan/ui', target: '_blank', rel: 'noopener noreferrer' })
+		expect(wrapper.find('.beta-aside').element.lastElementChild).toBe(panel.element)
+		wrapper.unmount()
+	})
+
+	it('shows the text of a module as text', async () => {
+		const wrapper = cards([entry('a')], { descriptions: { '/v1/a': description({ title: '<img src=x>', rows: [{ label: '<b>x</b>' }] }) } })
+		await ready()
+		expect(wrapper.find('.module-panel img').exists()).toBe(false)
+		expect(wrapper.find('.module-panel').html()).not.toContain('<b>x</b>')
+		wrapper.unmount()
+	})
+
+	it('hides a card that is hidden in the widgets settings, and follows the saved order', async () => {
+		saved = [{ name: 'clock', show: true }, { name: 'module:b', show: true }, { name: 'module:a', show: false }, { name: 'module:c', show: true }]
+		const wrapper = cards([entry('a'), entry('c'), entry('b'), entry('d')], { descriptions: { '/v1/a': description({ title: 'A' }), '/v1/b': description({ title: 'B' }), '/v1/c': description({ title: 'C' }), '/v1/d': description({ title: 'D' }) } })
+		await ready()
+		// d is not named in the saved choice: it goes last
+		expect(titles(wrapper)).toEqual(['B', 'C', 'D'])
+		wrapper.unmount()
+	})
+
+	it('draws no panel for a card that is only a link (its tile is in the app grid), and one for a card with a link and content', async () => {
+		const wrapper = cards([entry('router-admin'), entry('a')], { descriptions: { '/v1/router_admin': { schema: 1, title: 'Router', link: { label: 'Open', path: '/' } }, '/v1/a': description({ title: 'A' }) } })
+		await ready()
+		expect(titles(wrapper)).toEqual(['A'])
+		wrapper.unmount()
+	})
+
+	it('asks nothing and shows nothing for an account that is not the administrator', async () => {
+		const wrapper = cards([entry('a')], { getters: { canWrite: false, isAdmin: false, canReadModule: () => true } })
+		await ready()
+		expect(getCards).not.toHaveBeenCalled()
+		expect(getCard).not.toHaveBeenCalled()
+		expect(wrapper.find('.module-panel').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('reads the list once, and each card twice at most (once to know it has a card, once to show it)', async () => {
+		const wrapper = cards([entry('a'), entry('b')])
+		await ready()
+		expect(getCards).toHaveBeenCalledTimes(1)
+		expect(getCard).toHaveBeenCalledTimes(4)
+		wrapper.unmount()
+	})
+
+	it('shows no panel for a module whose card is a 404, a 401 or a refused description, and says unavailable for one that fails later', async () => {
+		vi.useFakeTimers()
+		const wrapper = cards([entry('a'), entry('b'), entry('tv-remote'), entry('good')], { descriptions: { '/v1/a': description({ evil: 1 }), '/v1/b': 404, '/v1/tv_remote': 401 } })
+		await vi.advanceTimersByTimeAsync(10)
+		await vi.advanceTimersByTimeAsync(10)
+		expect(wrapper.findAll('.module-panel')).toHaveLength(1)
+		getCard.mockRejectedValue(Object.assign(new Error('x'), { status: 502, data: null }))
+		await vi.advanceTimersByTimeAsync(60000)
+		expect(wrapper.find('.module-unavailable').text()).toBe('This card is unavailable for now')
+		expect(wrapper.find('.module-panel .panel-chip').exists()).toBe(false)
+		expect(wrapper.find('.module-panel .panel-foot').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('never asks for a card that is hidden in the widgets settings', async () => {
+		saved = [{ name: 'module:a', show: false }]
+		const wrapper = cards([entry('a'), entry('b')])
+		await ready()
+		expect(getCard.mock.calls.map(call => call[0]).filter(route => route === '/v1/a')).toEqual([])
+		expect(getCard).toHaveBeenCalledWith('/v1/b')
+		wrapper.unmount()
+	})
+
+	it('shows no card, and asks for none, when the saved settings cannot be read', async () => {
+		getCards.mockResolvedValue({ data: { data: { modules: [entry('a')] } } })
+		getCard.mockResolvedValue({ data: description() })
+		const wrapper = strip({ getters: admin, users: { getCustomStorage: () => Promise.reject(new Error('down')) } })
+		await ready()
+		expect(getCard).not.toHaveBeenCalled()
+		expect(wrapper.find('.module-panel').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('asks for no card before the saved settings are known', async () => {
+		let settings
+		getCards.mockResolvedValue({ data: { data: { modules: [entry('a')] } } })
+		getCard.mockResolvedValue({ data: description() })
+		const wrapper = strip({ getters: admin, users: { getCustomStorage: () => new Promise((resolve) => {
+			settings = resolve
+		}) } })
+		await ready()
+		expect(getCard).not.toHaveBeenCalled()
+		expect(getCards).not.toHaveBeenCalled()
+		settings({ status: 200, data: { data: [] } })
+		await ready()
+		expect(getCard).toHaveBeenCalled()
+		wrapper.unmount()
+	})
+
+	it('sends nothing before the confirmation, once after it, and shows the answer as text', async () => {
+		const wrapper = cards([entry('wake-on-lan')])
+		await ready()
+		await wrapper.find('.module-panel .panel-foot button').trigger('click')
+		await wrapper.find('.module-panel .panel-foot button').trigger('click')
+		expect(confirm).toHaveBeenCalledTimes(1)
+		expect(confirm.mock.calls[0][0].message).toBe('Wake &lt;b&gt;all&lt;/b&gt;?')
+		expect(act).not.toHaveBeenCalled()
+		confirm.mock.calls[0][0].onConfirm()
+		confirm.mock.calls[0][0].onConfirm()
+		await settle()
+		expect(act).toHaveBeenCalledTimes(1)
+		expect(act).toHaveBeenCalledWith('/v1/wake_on_lan', '/v1/wake_on_lan/wake-all', {})
+		expect(toast).toHaveBeenCalledWith({ message: 'Sent', type: 'is-success' })
+		wrapper.unmount()
+	})
+
+	it('sends the action of a row with no confirmation, with its body', async () => {
+		const wrapper = cards([entry('wake-on-lan')])
+		await ready()
+		await wrapper.find('.module-row-action').trigger('click')
+		expect(confirm).not.toHaveBeenCalled()
+		expect(act).toHaveBeenCalledWith('/v1/wake_on_lan', '/v1/wake_on_lan/wake', { mac: 'aa' })
+		wrapper.unmount()
+	})
+})
+
+describe('the API widgets on the new dashboard', () => {
+	const admin = { canWrite: true, isAdmin: true, canReadModule: () => true }
+	const listed = (id, name) => ({ id, base: 'https://example.org', recipe: { name }, inputs_set: {}, error: '' })
+	const text = value => ({ kind: 'text', text: value })
+	const card = (extra = {}) => ({ title: 'Router', icon: 'network-outline', status: { value: text('UP'), level: 'ok' }, rows: [{ label: 'Clients', value: { kind: 'number', number: 12 } }], layout: 'rows', more: 0, link: 'https://router.example/', refresh: 300, ...extra })
+	let saved
+	let cardsOf
+
+	function widgets(list, { getters = admin, modules = [], getCustomStorage } = {}) {
+		listWidgets.mockResolvedValue({ widgets: list })
+		getCards.mockResolvedValue({ data: { data: { modules } } })
+		getCard.mockResolvedValue({ data: { schema: 1, title: 'Module', rows: [{ label: 'A' }] } })
+		widgetCard.mockImplementation((id) => {
+			const answer = cardsOf[id] ?? card()
+			return typeof answer === 'number' ? Promise.reject(Object.assign(new Error('refused'), { status: answer })) : Promise.resolve(answer)
+		})
+		return strip({ getters, users: { getCustomStorage: getCustomStorage || (() => Promise.resolve({ status: 200, data: { data: saved } })) } })
+	}
+
+	beforeEach(() => {
+		saved = []
+		cardsOf = {}
+		listWidgets.mockReset()
+		widgetCard.mockReset()
+		getCards.mockReset()
+		getCard.mockReset()
+	})
+
+	const titles = wrapper => wrapper.findAll('.module-panel .panel-title').map(el => el.text())
+	const ready = async () => {
+		await settle()
+		await settle()
+		await settle()
+	}
+
+	it('draws a widget as a panel: its chip, its rows and a link in a new tab, and no button', async () => {
+		const wrapper = widgets([listed('ab12cd34', 'My router')])
+		await ready()
+		expect(widgetCard).toHaveBeenCalledWith('ab12cd34')
+		const panel = wrapper.find('.module-panel')
+		expect(panel.find('.panel-title').text()).toBe('Router')
+		expect(panel.find('.panel-chip').text()).toBe('UP')
+		expect(panel.find('.panel-chip').classes()).toContain('is-ok')
+		expect(panel.find('.panel-row').text()).toContain('Clients')
+		expect(panel.find('.module-value').text()).toBe('12')
+		expect(panel.find('.panel-body').classes()).not.toContain('is-figures')
+		expect(panel.find('[role="progressbar"]').exists()).toBe(false)
+		expect(panel.find('.module-more').exists()).toBe(false)
+		expect(panel.find('a.panel-action').attributes()).toMatchObject({ href: 'https://router.example/', target: '_blank', rel: 'noopener noreferrer' })
+		expect(panel.findAll('button')).toHaveLength(0)
+		wrapper.unmount()
+	})
+
+	it('draws the figures, a bar under a row that has one, and how many rows were left out', async () => {
+		cardsOf.ab12cd34 = card({ layout: 'figures', more: 3, rows: [{ label: 'CPU', value: { kind: 'percent', number: 42 }, level: 'warning', bar: 42 }, { label: 'Up', value: { kind: 'duration', number: 90000 } }] })
+		const wrapper = widgets([listed('ab12cd34', 'My router')])
+		await ready()
+		const panel = wrapper.find('.module-panel')
+		expect(panel.find('.panel-body').classes()).toContain('is-figures')
+		expect(panel.findAll('.panel-row')).toHaveLength(2)
+		const bars = panel.findAll('[role="progressbar"]')
+		expect(bars).toHaveLength(1)
+		expect(bars[0].attributes()).toMatchObject({ 'aria-valuenow': '42', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-label': 'CPU' })
+		expect(bars[0].classes()).toContain('is-warning')
+		expect(bars[0].find('span').attributes('style')).toContain('width: 42%')
+		expect(panel.find('.module-more').text()).toBe('+3')
+		wrapper.unmount()
+	})
+
+	it('shows what a widget says as text', async () => {
+		cardsOf.ab12cd34 = card({ title: '<img src=x>', status: { value: text('<img src=x>'), level: 'info' }, rows: [{ label: '<b>x</b>', value: text('<img src=x>') }] })
+		const wrapper = widgets([listed('ab12cd34', 'My router')])
+		await ready()
+		const panel = wrapper.find('.module-panel')
+		expect(panel.find('img').exists()).toBe(false)
+		expect(panel.find('.panel-row b').exists()).toBe(false)
+		expect(panel.find('.module-value').text()).toBe('<img src=x>')
+		wrapper.unmount()
+	})
+
+	it('draws a widget that is only a link: it is never a tile of the app grid', async () => {
+		cardsOf.ab12cd34 = { title: 'Router', link: 'https://router.example/' }
+		const wrapper = widgets([listed('ab12cd34', 'My router')])
+		await ready()
+		expect(titles(wrapper)).toEqual(['Router'])
+		expect(wrapper.find('.module-panel a.panel-action').exists()).toBe(true)
+		wrapper.unmount()
+	})
+
+	it('never asks for a widget that is hidden in the widgets settings', async () => {
+		saved = [{ name: 'custom:ab12cd34', show: false }]
+		const wrapper = widgets([listed('ab12cd34', 'Hidden'), listed('zz99zz99', 'Shown')])
+		await ready()
+		expect(widgetCard.mock.calls.map(call => call[0])).toEqual(['zz99zz99'])
+		expect(wrapper.findAll('.module-panel')).toHaveLength(1)
+		wrapper.unmount()
+	})
+
+	it('follows the saved order among the panels, and puts a widget that was never ordered after them', async () => {
+		saved = [{ name: 'clock', show: true }, { name: 'custom:bbbbbbbb', show: true }, { name: 'module:m', show: true }, { name: 'custom:aaaaaaaa', show: true }]
+		cardsOf = { aaaaaaaa: card({ title: 'A' }), bbbbbbbb: card({ title: 'B' }), cccccccc: card({ title: 'C' }) }
+		const wrapper = widgets([listed('cccccccc', 'c'), listed('aaaaaaaa', 'a'), listed('bbbbbbbb', 'b')], { modules: [{ name: 'm', title: 'M', route: '/v1/m' }] })
+		await ready()
+		expect(titles(wrapper)).toEqual(['B', 'Module', 'A', 'C'])
+		wrapper.unmount()
+	})
+
+	it('shows no widget, and asks for none, when the saved settings cannot be read', async () => {
+		const wrapper = widgets([listed('ab12cd34', 'My router')], { getCustomStorage: () => Promise.reject(new Error('down')) })
+		await ready()
+		expect(widgetCard).not.toHaveBeenCalled()
+		expect(wrapper.find('.module-panel').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('asks nothing and shows nothing for an account that is not the administrator', async () => {
+		const wrapper = widgets([listed('ab12cd34', 'My router')], { getters: { canWrite: false, isAdmin: false, canReadModule: () => true } })
+		await ready()
+		expect(listWidgets).not.toHaveBeenCalled()
+		expect(widgetCard).not.toHaveBeenCalled()
+		expect(wrapper.find('.module-panel').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('says a widget is unavailable under its own name when its read failed, and takes away one that is gone', async () => {
+		cardsOf = { ab12cd34: { error: 'timeout' }, zz99zz99: 404, yy88yy88: 500 }
+		const wrapper = widgets([listed('ab12cd34', 'My router'), listed('zz99zz99', 'Gone'), listed('yy88yy88', 'Down')])
+		await ready()
+		expect(titles(wrapper)).toEqual(['My router', 'Down'])
+		expect(wrapper.findAll('.module-unavailable').map(el => el.text())).toEqual(['This card is unavailable for now', 'This card is unavailable for now'])
+		expect(wrapper.find('.module-panel .panel-chip').exists()).toBe(false)
+		expect(wrapper.find('.module-panel .panel-foot').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('reads the saved choice again when the widgets change: a widget hidden elsewhere leaves', async () => {
+		const wrapper = widgets([listed('ab12cd34', 'My router')])
+		await ready()
+		expect(titles(wrapper)).toEqual(['Router'])
+		saved = [{ name: 'custom:ab12cd34', show: false }]
+		// what the event API_WIDGETS_CHANGED calls
+		wrapper.vm.apiWidgetsChanged()
+		await ready()
+		expect(titles(wrapper)).toEqual([])
+		wrapper.unmount()
+	})
+})
+
+describe('the backups panel during a rebuild', () => {
+	it('says a rebuild is open and opens it', async () => {
+		const open = vi.fn()
+		const wrapper = strip({ operations: [{ app: 'casaos-system', kind: 'rebuild' }], buefy: { modal: { open } } })
+		await settle()
+
+		const panel = wrapper.find('.backups')
+		expect(panel.text()).toContain('A rebuild of this box is open.')
+		await panel.findAll('button').find(b => b.text().includes('See the rebuild')).trigger('click')
+		expect(open).toHaveBeenCalledTimes(1)
+	})
+
+	it('says nothing without one', async () => {
+		const wrapper = strip({ operations: [{ app: 'seerr', kind: 'backup' }] })
+		await settle()
+		expect(wrapper.find('.backups').text()).not.toContain('rebuild')
+	})
 })

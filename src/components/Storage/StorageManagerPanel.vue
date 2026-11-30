@@ -90,6 +90,7 @@
 								<drive-item v-for="(item, index) in diskData" :key="`disk${index}`" :free="unDiskData.some(drive => drive.path === item.path)" :item="item"
 									:storage-mounts="storageData.filter(storage => storage.disk === item.path).map(storage => storage.mount_point).filter(Boolean)"></drive-item>
 							</div>
+							<spindown-panel></spindown-panel>
 						</b-tab-item>
 						<!-- last, so that the places of the others do not move; only on a box that has a ZFS pool -->
 						<b-tab-item v-if="hasZfs" :label="$t('ZFS')" class="scrollbars-light-auto tab-item">
@@ -217,6 +218,7 @@ import StorageCombination from './StorageCombination.vue'
 import RaidStatus from './RaidStatus.vue'
 import RaidCreate from './RaidCreate.vue'
 import SnapRaidPanel from './SnapRaidPanel.vue'
+import SpindownPanel from './SpindownPanel.vue'
 import SnapRaidCreate from './SnapRaidCreate.vue'
 import ZfsPanel from './ZfsPanel.vue'
 import { POOL, poolDisks, snapraidHeld } from './snapraidPool'
@@ -236,6 +238,7 @@ export default {
 		StorageCombination,
 		RaidStatus,
 		SnapRaidPanel,
+		SpindownPanel,
 		ZfsPanel,
 		CToolTip: cToolTip,
 	},

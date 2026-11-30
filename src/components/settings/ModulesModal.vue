@@ -1,10 +1,13 @@
 <template>
 	<div class="modal-card modules-modal touch-targets" tabindex="-1" @keydown.tab="onTab">
-		<header class="modal-card-head">
-			<!-- takes the focus when the window opens, to be read; nobody types into it -->
-			<h3 ref="title" class="title is-header modules-title" tabindex="-1">
-				{{ $t(TEXT.heading) }}
-			</h3>
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="puzzle-outline" /></span>
+			<div class="_text">
+				<!-- takes the focus when the window opens, to be read; nobody types into it -->
+				<h3 ref="title" class="title is-header modules-title" tabindex="-1">
+					{{ $t(TEXT.heading) }}
+				</h3>
+			</div>
 		</header>
 
 		<!-- every value below is a text node: the names, the descriptions and the lines of the log come from the core and from the module, never HTML -->
@@ -13,6 +16,18 @@
 			<p class="modules-live is-sr-only" aria-live="polite" role="status">
 				{{ announced }}
 			</p>
+
+			<!-- where the versions come from, on a core that says it, and a way to look again (as the Check for updates of the top bar) -->
+			<div v-if="view && view.online" class="modules-online is-flex is-align-items-center is-size-7 _has-text-gray">
+				<!-- a list that cannot be read offers nothing: no sentence says where its versions come from, but the box can be asked again -->
+				<span v-if="onlineLine && view.ok" class="modules-online-note">{{ say(onlineLine) }}</span>
+				<b-tooltip :label="$t(TEXT.lookAgain)" position="is-left" type="is-dark">
+					<!-- aria-disabled, not disabled: a control that is disabled under the focus drops it outside the window; lookAgain refuses a second look itself -->
+					<button :aria-disabled="looking ? 'true' : undefined" :aria-label="$t(TEXT.lookAgain)" class="modules-look ml-1" type="button" @click="lookAgain(true)">
+						<b-icon :custom-class="looking ? 'mdi-spin' : ''" custom-size="mdi-18px" icon="refresh" />
+					</button>
+				</b-tooltip>
+			</div>
 
 			<p v-if="loading && !view" class="modules-loading">
 				{{ $t(TEXT.loading) }}
@@ -92,11 +107,15 @@
 				<ul v-if="cards.length" class="modules-list">
 					<li v-for="card in cards" :key="card.module.name" class="modules-card mt-3" :data-module="card.module.name">
 						<div class="modules-card-head">
+							<!-- a module has no icon of its own: its initial stands for it; darker once it is installed -->
+							<span :class="{ 'is-installed': card.module.installed }" class="modules-card-tile" aria-hidden="true">{{ String(card.module.title || card.module.name || '?').charAt(0).toUpperCase() }}</span>
 							<h4 class="modules-card-title has-text-weight-semibold" tabindex="-1">
 								{{ card.module.title }}
 							</h4>
 							<code class="modules-card-name is-size-7">{{ card.module.name }}</code>
 							<span v-if="card.module.tier" class="modules-tier tag is-light" :class="`is-${card.module.tier.id}`">{{ $t(card.module.tier.label) }}</span>
+							<!-- what the facts below say in full, at a glance: not read twice by a screen reader -->
+							<span v-if="card.module.installed" class="modules-card-state" aria-hidden="true">{{ $t('Installed') }}</span>
 						</div>
 						<p v-if="card.module.description" class="modules-description mt-1">
 							{{ card.module.description }}
@@ -104,6 +123,11 @@
 						<p v-if="card.module.tier" class="modules-tier-sentence is-size-7 mt-1">
 							{{ $t(card.module.tier.sentence) }}
 							<code v-if="card.module.tier.raw">{{ card.module.tier.raw }}</code>
+						</p>
+						<!-- written outside ReCasaOS: the name and the link are there only when the catalogue's repository is well formed -->
+						<p v-if="card.module.origin && card.module.origin.foreign" class="modules-origin is-size-7 mt-1">
+							{{ card.module.origin.owner ? $t(TEXT.origin.by, { owner: card.module.origin.owner }) : $t(TEXT.origin.outside) }}
+							<a v-if="card.module.origin.url" class="modules-origin-link" :href="card.module.origin.url" target="_blank" rel="noopener noreferrer">{{ $t(TEXT.origin.repository) }}</a>
 						</p>
 
 						<ul class="modules-facts mt-2">
@@ -134,6 +158,34 @@
 								</ul>
 							</li>
 						</ul>
+
+						<b-message v-if="card.module.withdrawn" class="modules-withdrawn mt-3" size="is-small" type="is-warning">
+							<p class="has-text-weight-semibold">
+								{{ $t(TEXT.withdrawn.title, { tag: card.module.withdrawn.tag }) }}
+							</p>
+							<p class="mt-1">
+								{{ $t(TEXT.withdrawn.reason, { reason: card.module.withdrawn.reason }) }}
+							</p>
+							<p class="mt-1">
+								{{ $t(TEXT.withdrawn.stays) }}
+							</p>
+						</b-message>
+
+						<!-- the night may update a module written outside ReCasaOS only when its owner says so: the box's answer is what the switch shows -->
+						<div v-if="card.module.autoUpdate !== null" class="modules-auto-update mt-3" :data-module="card.module.name">
+							<div class="is-flex is-align-items-center">
+								<span class="is-flex-grow-1 has-text-weight-semibold">{{ $t(TEXT.autoUpdate.label) }}</span>
+								<b-switch :key="`${card.module.name}-${autoRedraw[card.module.name] ?? 0}`" :disabled="Boolean(autoSaving)" :model-value="autoValue(card.module)" size="is-small" @update:model-value="setAutoUpdate(card.module, $event)">
+									<span class="is-sr-only">{{ $t(TEXT.autoUpdate.label) }}</span>
+								</b-switch>
+							</div>
+							<p class="is-size-7 _has-text-gray">
+								{{ $t(TEXT.autoUpdate.hint) }}
+							</p>
+							<p v-if="autoErrors[card.module.name]" class="modules-auto-update-error is-size-7 has-text-danger mt-1">
+								{{ autoErrors[card.module.name] }}
+							</p>
+						</div>
 
 						<b-message v-if="card.job" class="modules-job mt-3" :class="card.job.stateClass" size="is-small" :type="card.job.tone">
 							<h5 class="modules-job-title has-text-weight-semibold">
@@ -253,12 +305,14 @@
 								:disabled="disabled"
 								:label="$t('Install')"
 								rounded
+								type="is-primary"
 								@click="pressInstall(card.module, $event)" />
 							<b-button v-if="card.module.canUpdate"
 								class="modules-update-button"
 								:disabled="disabled"
 								:label="$t('Update')"
 								rounded
+								type="is-primary"
 								@click="pressUpdate(card.module, $event)" />
 							<b-button v-if="card.module.canRemove"
 								class="modules-remove"
@@ -306,6 +360,20 @@
 								{{ say(dialog.notice) }}
 							</p>
 
+							<!-- written outside ReCasaOS: said by the origin of a list read after this plan answered -->
+							<b-message v-if="dialog.origin && !dialog.plan.refused" class="modules-dialog-origin mt-2" size="is-small" type="is-warning">
+								<p class="has-text-weight-semibold">
+									{{ dialog.origin.owner ? $t(TEXT.origin.by, { owner: dialog.origin.owner }) : $t(TEXT.origin.outside) }}
+									<a v-if="dialog.origin.url" :href="dialog.origin.url" target="_blank" rel="noopener noreferrer">{{ $t(TEXT.origin.repository) }}</a>
+								</p>
+								<p class="mt-1">
+									{{ $t(TEXT.origin.rights) }}
+								</p>
+								<b-checkbox v-if="dialog.kind === 'install' && dialog.plan.installable" v-model="dialog.understood" class="modules-dialog-understood mt-2">
+									{{ $t(TEXT.origin.confirm) }}
+								</b-checkbox>
+							</b-message>
+
 							<template v-if="dialog.plan.refused">
 								<h6 class="modules-refused-heading has-text-weight-semibold mt-2">
 									{{ $t(TEXT.plan.refusedHeading) }}
@@ -338,37 +406,40 @@
 								<p v-else-if="dialog.plan.noId" class="modules-incomplete modules-no-id mt-2">
 									{{ $t(TEXT.plan.noId) }}
 								</p>
-								<p v-else class="modules-dialog-line mt-2">
-									{{ $t(words.intro) }}
-								</p>
-								<template v-if="dialog.plan.update">
-									<p class="modules-dialog-installed mt-2">
-										{{ fact(TEXT.installed, dialog.plan.update.installed) }}
-									</p>
-									<p class="modules-dialog-version mt-1">
-										{{ fact(TEXT.offered, dialog.plan.update.latest) }}
-									</p>
-								</template>
-								<p v-else-if="dialog.plan.tag" class="modules-dialog-version mt-2">
-									{{ fact(TEXT.offered, dialog.plan.tag) }}
-								</p>
-								<p v-if="dialog.plan.tier" class="modules-dialog-tier mt-2">
-									<span class="tag is-light" :class="`is-${dialog.plan.tier.id}`">{{ $t(dialog.plan.tier.label) }}</span>
-									{{ $t(dialog.plan.tier.sentence) }}
+								<!-- the version and the kind, on one line: the sentence of the kind is in the details -->
+								<p class="modules-dialog-summary mt-2">
+									<span v-if="dialog.plan.update || dialog.plan.tag" class="modules-dialog-version">{{ dialog.plan.update ? $t(TEXT.update.version, { installed: dialog.plan.update.installed, latest: dialog.plan.update.latest }) : $t(TEXT.plan.version, { tag: dialog.plan.tag }) }}</span>
+									<template v-if="dialog.plan.tier">
+										<span v-if="dialog.plan.update || dialog.plan.tag" aria-hidden="true"> · </span>
+										<span class="modules-dialog-tier tag is-light" :class="`is-${dialog.plan.tier.id}`">{{ $t(dialog.plan.tier.label) }}</span>
+									</template>
 								</p>
 
-								<template v-if="dialog.description">
-									<h6 class="has-text-weight-semibold mt-3">
-										{{ $t(TEXT.plan.about) }}
-									</h6>
-									<p class="modules-dialog-about mt-1">
-										{{ dialog.description }}
+								<p v-if="dialog.description" class="modules-dialog-about mt-2">
+									{{ dialog.description }}
+								</p>
+
+								<h6 class="modules-does-heading has-text-weight-semibold mt-3">
+									{{ $t(words.does) }}
+								</h6>
+								<!-- what the install does: nothing is said that is empty -->
+								<template v-if="!dialog.plan.update">
+									<p class="modules-does mt-1">
+										{{ $t(dialog.plan.packages.install.length ? TEXT.plan.doesPackages : TEXT.plan.doesText) }}
 									</p>
+									<ul v-if="dialog.plan.packages.install.length" class="modules-names mt-1">
+										<li v-for="name in dialog.plan.packages.install" :key="name">
+											{{ name }}
+										</li>
+										<li v-if="dialog.plan.packages.moreInstall">
+											{{ $t(TEXT.plan.more, { n: dialog.plan.packages.moreInstall }) }}
+										</li>
+									</ul>
 								</template>
 
 								<!-- what the update adds, and what the new version no longer names (those stay: no package is removed) -->
 								<template v-if="dialog.plan.update">
-									<h6 class="modules-update-added-heading has-text-weight-semibold mt-3">
+									<h6 class="modules-update-added-heading has-text-weight-semibold mt-2">
 										{{ $t(TEXT.update.added) }}
 									</h6>
 									<ul v-if="dialog.plan.update.added.length" class="modules-names modules-added mt-1">
@@ -400,98 +471,129 @@
 									</template>
 								</template>
 
-								<template v-if="dialog.plan.packages.listed">
-									<h6 v-if="!dialog.plan.update" class="has-text-weight-semibold mt-3">
-										{{ $t(TEXT.plan.packages) }}
+								<template v-if="dialog.plan.packages.upgrade.length">
+									<h6 class="has-text-weight-semibold mt-2">
+										{{ $t(TEXT.plan.upgrades) }}
 									</h6>
-									<!-- the packages of an update that apt installs are the list above -->
-									<ul v-if="!dialog.plan.update && dialog.plan.packages.install.length" class="modules-names mt-1">
-										<li v-for="name in dialog.plan.packages.install" :key="name">
+									<ul class="modules-names modules-upgrades mt-1">
+										<li v-for="name in dialog.plan.packages.upgrade" :key="name">
 											{{ name }}
 										</li>
-										<li v-if="dialog.plan.packages.moreInstall">
-											{{ $t(TEXT.plan.more, { n: dialog.plan.packages.moreInstall }) }}
+										<li v-if="dialog.plan.packages.moreUpgrade">
+											{{ $t(TEXT.plan.more, { n: dialog.plan.packages.moreUpgrade }) }}
 										</li>
 									</ul>
-									<p v-else-if="!dialog.plan.update" class="modules-no-packages mt-1">
-										{{ $t(TEXT.plan.noPackages) }}
-									</p>
-									<template v-if="dialog.plan.packages.upgrade.length">
-										<h6 class="has-text-weight-semibold mt-2">
-											{{ $t(TEXT.plan.upgrades) }}
-										</h6>
-										<ul class="modules-names modules-upgrades mt-1">
-											<li v-for="name in dialog.plan.packages.upgrade" :key="name">
-												{{ name }}
-											</li>
-											<li v-if="dialog.plan.packages.moreUpgrade">
-												{{ $t(TEXT.plan.more, { n: dialog.plan.packages.moreUpgrade }) }}
-											</li>
-										</ul>
-									</template>
 								</template>
 
-								<ul class="modules-sizes mt-3">
+								<ul v-if="dialog.plan.packages.downloadText || dialog.plan.packages.extraText || (hasPackages && !dialog.plan.packages.known)" class="modules-sizes mt-2">
 									<li v-if="dialog.plan.packages.downloadText" class="modules-size-download">
 										{{ fact(TEXT.plan.download, dialog.plan.packages.downloadText) }}
-									</li>
-									<li v-if="dialog.plan.archive.bytesText" class="modules-size-archive">
-										{{ fact(TEXT.plan.archive, dialog.plan.archive.bytesText) }}
 									</li>
 									<li v-if="dialog.plan.packages.extraText" class="modules-size-extra">
 										{{ fact(TEXT.plan.extra, dialog.plan.packages.extraText) }}
 									</li>
-									<li v-if="!dialog.plan.packages.known && !(dialog.plan.update && !dialog.plan.packages.install.length)" class="modules-size-unknown">
+									<li v-if="hasPackages && !dialog.plan.packages.known" class="modules-size-unknown">
 										{{ $t(TEXT.plan.unknownSize) }}
-									</li>
-									<li v-if="dialog.plan.archive.url" class="modules-archive-url">
-										{{ fact(TEXT.plan.from, dialog.plan.archive.url) }}
 									</li>
 								</ul>
 
-								<!-- what the install or the update does to the machine: said before it is confirmed -->
-								<template v-if="dialog.plan.update">
-									<h6 class="has-text-weight-semibold mt-3">
-										{{ $t(TEXT.update.consequences) }}
-									</h6>
-									<ul class="modules-consequences modules-update-consequences mt-1">
-										<li>{{ $t(TEXT.update.stops) }}</li>
-										<li>{{ $t(TEXT.update.machines) }}</li>
-										<li>{{ $t(TEXT.update.config) }}</li>
-										<li>{{ $t(TEXT.update.back) }}</li>
-										<li>{{ $t(TEXT.update.keepOn) }}</li>
+								<!-- the checks that did not pass are said here; the ones that passed are in the details -->
+								<ul v-if="checkSummary.bad.length" class="modules-checks modules-checks-bad mt-3">
+									<li v-for="check in checkSummary.bad" :key="check.code" class="modules-check" :class="`is-${check.mark}`">
+										<span class="modules-check-mark is-size-7 has-text-weight-semibold">{{ $t(check.markText) }}</span>
+										{{ ' ' }}
+										<span class="modules-check-label">{{ say(check.label) }}</span>
+										{{ ' ' }}
+										<span v-if="check.message" class="modules-check-sentence">{{ say(check.message) }}</span>
+										{{ ' ' }}
+										<span v-if="check.detailMessage" class="modules-check-detail is-size-7">{{ say(check.detailMessage) }}</span>
+										<span v-else-if="check.detail" class="modules-check-detail is-size-7">{{ check.detail }}</span>
+										{{ ' ' }}
+										<code class="is-size-7">{{ check.code }}</code>
+									</li>
+								</ul>
+								<p class="modules-checks-summary mt-3" :class="{ 'is-bad': checkSummary.bad.length }">
+									<span v-if="!checkSummary.bad.length" aria-hidden="true">✓ </span>
+									{{ checkSummary.bad.length ? $t(TEXT.plan.checksFailed, { failed: checkSummary.bad.length, n: dialog.plan.checks.length }) : $t(TEXT.plan.checksPassed, { n: dialog.plan.checks.length }) }}
+									<button type="button" class="modules-details-toggle button is-small is-text" :aria-expanded="dialog.details ? 'true' : 'false'" aria-controls="modules-details" @click="dialog.details = !dialog.details">
+										{{ $t(dialog.details ? TEXT.plan.detailsHide : TEXT.plan.details) }}
+									</button>
+								</p>
+
+								<div v-if="dialog.details" id="modules-details" class="modules-details mt-2">
+									<p v-if="dialog.plan.tier" class="modules-dialog-tier-sentence">
+										{{ $t(dialog.plan.tier.sentence) }}
+									</p>
+									<!-- what the install or the update does to the machine: said before it is confirmed -->
+									<template v-if="dialog.plan.update">
+										<h6 class="has-text-weight-semibold mt-3">
+											{{ $t(TEXT.update.consequences) }}
+										</h6>
+										<ul class="modules-consequences modules-update-consequences mt-1">
+											<li>{{ $t(TEXT.update.stops) }}</li>
+											<li>{{ $t(TEXT.update.machines) }}</li>
+											<li>{{ $t(TEXT.update.config) }}</li>
+											<li>{{ $t(TEXT.update.back) }}</li>
+											<li>{{ $t(TEXT.update.keepOn) }}</li>
+										</ul>
+									</template>
+									<template v-else>
+										<h6 class="has-text-weight-semibold mt-3">
+											{{ $t(TEXT.plan.consequences) }}
+										</h6>
+										<p class="modules-consequences mt-1">
+											{{ $t(dialog.plan.packages.install.length ? TEXT.plan.consequencesText : TEXT.plan.consequencesNoPackages) }}
+										</p>
+										<p v-if="dialog.plan.installable && dialog.plan.packages.install.length" class="modules-stay is-size-7 mt-2">
+											{{ $t(TEXT.plan.stay) }}
+										</p>
+									</template>
+									<ul v-if="dialog.plan.archive.url || dialog.plan.archive.bytesText" class="modules-sizes mt-3">
+										<li v-if="dialog.plan.archive.bytesText" class="modules-size-archive">
+											{{ fact(TEXT.plan.archive, dialog.plan.archive.bytesText) }}
+										</li>
+										<li v-if="dialog.plan.archive.url" class="modules-archive-url">
+											{{ fact(TEXT.plan.from, dialog.plan.archive.url) }}
+										</li>
 									</ul>
-								</template>
-								<template v-else>
 									<h6 class="has-text-weight-semibold mt-3">
-										{{ $t(TEXT.plan.consequences) }}
+										{{ $t(TEXT.plan.checks) }}
 									</h6>
-									<p class="modules-consequences mt-1">
-										{{ $t(TEXT.plan.consequencesText) }}
-									</p>
-									<p v-if="dialog.plan.installable" class="modules-stay is-size-7 mt-2">
-										{{ $t(TEXT.plan.stay) }}
-									</p>
-								</template>
+									<ul class="modules-checks mt-1">
+										<li v-for="check in checkSummary.good" :key="check.code" class="modules-check" :class="`is-${check.mark}`">
+											<span class="modules-check-mark is-size-7 has-text-weight-semibold">{{ $t(check.markText) }}</span>
+											{{ ' ' }}
+											<span class="modules-check-label">{{ say(check.label) }}</span>
+											{{ ' ' }}
+											<span v-if="check.detailMessage" class="modules-check-detail is-size-7">{{ say(check.detailMessage) }}</span>
+											<span v-else-if="check.detail" class="modules-check-detail is-size-7">{{ check.detail }}</span>
+											{{ ' ' }}
+											<code class="is-size-7">{{ check.code }}</code>
+										</li>
+									</ul>
+								</div>
 							</template>
 
-							<h6 class="has-text-weight-semibold mt-3">
-								{{ $t(TEXT.plan.checks) }}
-							</h6>
-							<ul class="modules-checks mt-1">
-								<li v-for="check in dialog.plan.checks" :key="check.code" class="modules-check" :class="`is-${check.mark}`">
-									<span class="modules-check-mark is-size-7 has-text-weight-semibold">{{ $t(check.markText) }}</span>
-									{{ ' ' }}
-									<span class="modules-check-label">{{ say(check.label) }}</span>
-									{{ ' ' }}
-									<span v-if="check.message" class="modules-check-sentence">{{ say(check.message) }}</span>
-									{{ ' ' }}
-									<span v-if="check.detailMessage" class="modules-check-detail is-size-7">{{ say(check.detailMessage) }}</span>
-									<span v-else-if="check.detail" class="modules-check-detail is-size-7">{{ check.detail }}</span>
-									{{ ' ' }}
-									<code class="is-size-7">{{ check.code }}</code>
-								</li>
-							</ul>
+							<!-- a plan that was refused keeps its checks as they were -->
+							<template v-if="dialog.plan.refused">
+								<h6 class="has-text-weight-semibold mt-3">
+									{{ $t(TEXT.plan.checks) }}
+								</h6>
+								<ul class="modules-checks mt-1">
+									<li v-for="check in dialog.plan.checks" :key="check.code" class="modules-check" :class="`is-${check.mark}`">
+										<span class="modules-check-mark is-size-7 has-text-weight-semibold">{{ $t(check.markText) }}</span>
+										{{ ' ' }}
+										<span class="modules-check-label">{{ say(check.label) }}</span>
+										{{ ' ' }}
+										<span v-if="check.message" class="modules-check-sentence">{{ say(check.message) }}</span>
+										{{ ' ' }}
+										<span v-if="check.detailMessage" class="modules-check-detail is-size-7">{{ say(check.detailMessage) }}</span>
+										<span v-else-if="check.detail" class="modules-check-detail is-size-7">{{ check.detail }}</span>
+										{{ ' ' }}
+										<code class="is-size-7">{{ check.code }}</code>
+									</li>
+								</ul>
+							</template>
 						</template>
 
 						<!-- the remove -->
@@ -559,7 +661,7 @@
 							@click="requestPlan(false)" />
 						<b-button v-if="dialogOk"
 							class="modules-dialog-ok"
-							:disabled="Boolean(acting)"
+							:disabled="Boolean(acting) || needsUnderstood"
 							:label="dialogOk"
 							:loading="acting === dialog.key"
 							rounded
@@ -590,6 +692,7 @@ import {
 	modulePlanView,
 	moduleStatusFailure,
 	nextJobPoll,
+	onlineNote,
 	reasonMessage,
 } from './osModules'
 import events from '@/events/events'
@@ -623,6 +726,18 @@ export default {
 			view: null,
 			loading: false,
 			listError: null,
+			// how many lists loadList brought: a look for newer versions that answers after a later one is out of date
+			listSerial: 0,
+			// the switch of the night: the module whose call is out, what the box answered (by module), the sentence of a refusal (by module), a counter that redraws the switch
+			autoSaving: '',
+			autoAnswers: {},
+			autoErrors: {},
+			autoRedraw: {},
+			// a clock for the reads of the list and the answers of the box: an answer outlives only the lists that were read before it
+			autoClock: 0,
+			// a look for newer versions is out (getModules with refresh): one at a time
+			looking: false,
+			lookAbort: null,
 			// the jobs the window knows of, by the name of the module: { view, followed, kind, dismissedAt }. A job that this window started is told until it
 			// starts another; one it only found is told when it is running or did not end well; a report that was read is put away until another job begins.
 			jobs: Object.create(null),
@@ -681,6 +796,10 @@ export default {
 		outage() {
 			return this.failure ? moduleOutage({ kind: this.failure, code: this.failureCode, elapsedMs: this.elapsedMs }) : null
 		},
+		// the sentence that says where the versions come from, or null
+		onlineLine() {
+			return onlineNote(this.view?.online, this.locale)
+		},
 		busyMessage() {
 			return reasonMessage('busy')
 		},
@@ -699,6 +818,20 @@ export default {
 		// the way out of the window: a step that can be given up is cancelled, a plan that cannot go ahead is closed
 		cancelLabel() {
 			return this.dialog?.phase === 'planning' || this.dialogOk ? 'Cancel' : 'Close'
+		},
+		// does the plan name packages that apt installs (or upgrades)? a plan with none says nothing of packages
+		hasPackages() {
+			const packages = this.dialog?.plan?.packages
+			return Boolean(packages && (packages.install.length || packages.upgrade.length))
+		},
+		// the checks of the plan that did not pass (said in the open), and the ones that did (in the details)
+		checkSummary() {
+			const checks = this.dialog?.plan?.checks ?? []
+			return { bad: checks.filter(check => check.mark !== 'passed'), good: checks.filter(check => check.mark === 'passed') }
+		},
+		// an install of a module that ReCasaOS did not write waits for the box to be ticked
+		needsUnderstood() {
+			return Boolean(this.dialog?.kind === 'install' && this.dialog.origin && !this.dialog.understood)
 		},
 		// the button that acts: there is none while the plan is made, none for a plan that cannot go ahead, none for a step that the machine says is moot
 		dialogOk() {
@@ -724,6 +857,7 @@ export default {
 		clearTimeout(this.retryTimer)
 		clearTimeout(this.discoveryTimer)
 		this.discovery?.abort()
+		this.lookAbort?.abort()
 		this.planTicket++
 		this.planAbort?.abort()
 		document.removeEventListener('visibilitychange', this.onVisibility)
@@ -771,6 +905,8 @@ export default {
 			await this.loadList()
 			if (this.view && !this.probed) {
 				this.probed = true
+				// once, in the background: the list is on the screen and its buttons work while the box looks
+				this.lookAgain(false)
 				await this.probeJobs()
 			}
 		},
@@ -779,6 +915,7 @@ export default {
 			if (this.loading || this.gone)
 				return undefined
 			this.loading = true
+			const began = ++this.autoClock
 			let view = null
 			let failure = null
 			try {
@@ -797,7 +934,41 @@ export default {
 			}
 			this.listError = null
 			this.view = view
+			// the list is what the box holds now, unless an answer of the box came after this read began; a sentence about a switch the list no longer shows goes
+			this.autoAnswers = Object.fromEntries(Object.entries(this.autoAnswers).filter(([, answer]) => answer.at > began))
+			this.autoErrors = Object.fromEntries(Object.entries(this.autoErrors).filter(([name]) => view.modules.find(module => module.name === name)?.autoUpdate != null))
+			this.listSerial++
 			return true
+		},
+		// The box looks for a newer catalogue before it answers (up to 30 s). Nothing is said when it fails: the list on the screen stays. An answer that
+		// comes after a later list (the end of a job, Check again), or while one is being read, is older than it and is dropped; nothing touches an open
+		// confirmation.
+		async lookAgain(asked) {
+			if (this.looking || this.gone)
+				return
+			this.looking = true
+			if (asked)
+				this.announced = this.$t(TEXT.loading)
+			const serial = this.listSerial
+			const controller = typeof AbortController === 'function' ? new AbortController() : null
+			this.lookAbort = controller
+			let view = null
+			try {
+				view = listView((await this.$api.sys.getModules(true, controller?.signal))?.data?.data)
+			} catch {
+				// the list on the screen is still the box's list (a look given up when the window closed is one of these)
+			}
+			if (this.gone)
+				return
+			this.looking = false
+			this.lookAbort = null
+			// the region is emptied, so that the next look is announced again (the same words would change nothing in it)
+			if (asked && this.announced === this.$t(TEXT.loading))
+				this.announced = ''
+			if (view && serial === this.listSerial && !this.loading) {
+				this.view = view
+				this.listError = null
+			}
 		},
 		// The list at the end of a job says what is installed now, and the buttons depend on it: when it cannot be read it is read once more, later.
 		async refreshList() {
@@ -981,13 +1152,13 @@ export default {
 		pressInstall(module, event) {
 			if (this.disabled || !module.canInstall)
 				return undefined
-			this.openDialog({ kind: 'install', key: 'install', name: module.name, title: module.title, description: module.description, phase: 'planning', plan: null, notice: null }, event)
+			this.openDialog({ kind: 'install', key: 'install', name: module.name, title: module.title, description: module.description, phase: 'planning', plan: null, notice: null, origin: module.origin?.foreign ? module.origin : null, understood: false }, event)
 			return this.requestPlan(false)
 		},
 		pressUpdate(module, event) {
 			if (this.disabled || !module.canUpdate)
 				return undefined
-			this.openDialog({ kind: 'update', key: 'update', name: module.name, title: module.title, description: module.description, phase: 'planning', plan: null, notice: null }, event)
+			this.openDialog({ kind: 'update', key: 'update', name: module.name, title: module.title, description: module.description, phase: 'planning', plan: null, notice: null, origin: module.origin?.foreign ? module.origin : null, understood: false }, event)
 			return this.requestPlan(false)
 		},
 		pressRemove(module, event) {
@@ -1012,6 +1183,9 @@ export default {
 			dialog.phase = 'planning'
 			dialog.plan = null
 			dialog.notice = null
+			// a new plan asks to be understood again
+			dialog.understood = false
+			dialog.details = false
 			let raw
 			let failure = null
 			try {
@@ -1025,14 +1199,37 @@ export default {
 			// the window was closed, or another plan was asked for: this one is for nobody
 			if (this.gone || ticket !== this.planTicket)
 				return
-			this.acting = ''
 			this.planAbort = null
 			const plan = failure ? null : modulePlanView(raw, { name: dialog.name, locale: this.locale, mode: dialog.kind === 'update' ? 'update' : 'install' })
 			if (!plan) {
+				this.acting = ''
 				dialog.phase = 'failed'
 				this.callError = failure ?? moduleFailure(null, this.locale, { read: true })
 				return
 			}
+			// The origin comes from a list read that starts after the plan answered (never one already in flight, never the cached one). The core binds the repository
+			// into the plan id, so a list newer than the plan that names another repository makes the install of this plan refuse with plan_changed: what is left is a box that is not needed.
+			// The dialog stays in its planning state, with no button, while it is read.
+			// (A plan that is refused shows no warning and no box, so it has no use for an origin.)
+			let list = null
+			if (!plan.refused) {
+				try {
+					list = listView((await this.$api.sys.getModules())?.data?.data)
+				} catch (error) {
+					failure = moduleFailure(error, this.locale, { read: true })
+				}
+				if (this.gone || ticket !== this.planTicket)
+					return
+			}
+			this.acting = ''
+			if (!plan.refused && !list) {
+				dialog.phase = 'failed'
+				this.callError = failure ?? moduleFailure(null, this.locale, { read: true })
+				return
+			}
+			const card = list?.modules.find(module => module.name === dialog.name)
+			if (card)
+				dialog.origin = card.origin?.foreign ? card.origin : null
 			dialog.plan = plan
 			dialog.phase = 'plan'
 			dialog.notice = changed ? reasonMessage('plan_changed') : null
@@ -1053,6 +1250,9 @@ export default {
 				return
 			if (dialog.kind === 'remove')
 				return this.callModule(dialog, 'removeModule', [dialog.name])
+			// a module that ReCasaOS did not write is not installed before the person said they know it (the button is not the only way here)
+			if (this.needsUnderstood)
+				return
 			// the id that is sent is the one of the plan that is shown
 			const body = dialog.phase === 'plan' ? installBody(dialog.plan) : null
 			if (body)
@@ -1111,10 +1311,61 @@ export default {
 			if (STALE.has(failure.code))
 				this.loadList()
 			if (failure.code === 'plan_changed' && dialog.kind !== 'remove' && this.dialog === dialog) {
+				// the plan on the screen is out of date: nothing can be sent while the list is read again (the module may now come from another repository)
+				dialog.phase = 'planning'
+				dialog.plan = null
+				dialog.understood = false
+				await this.loadList()
+				if (this.gone || this.dialog !== dialog)
+					return
 				await this.requestPlan(true)
 				return
 			}
 			this.callError = failure
+		},
+
+		// ---- the switch of the night ----
+
+		autoValue(module) {
+			return this.autoAnswers[module.name]?.value ?? module.autoUpdate
+		},
+		// One call at a time. The answer is what the switch shows; a call that failed says why (aloud too), the switch goes back to what the list holds and keeps the
+		// focus, and the list is read again. Only the switch of that module is drawn again.
+		async setAutoUpdate(module, on) {
+			if (this.autoSaving || this.gone)
+				return
+			const name = module.name
+			const redraw = () => {
+				this.autoRedraw = { ...this.autoRedraw, [name]: (this.autoRedraw[name] ?? 0) + 1 }
+				this.$nextTick(() => this.$el.querySelector?.(`.modules-auto-update[data-module="${name}"] input`)?.focus())
+			}
+			this.autoSaving = name
+			this.autoErrors = { ...this.autoErrors, [name]: '' }
+			let held = null
+			let failure = null
+			try {
+				held = (await this.$api.sys.setModuleAutoUpdate(name, on))?.data?.data?.auto_update
+				// an answer that says nothing of the setting is a call that may have been carried out
+				if (typeof held !== 'boolean')
+					failure = { message: { key: TEXT.call.maybe, params: {} } }
+			} catch (error) {
+				failure = moduleFailure(error, this.locale, { mode: 'autoUpdate' })
+			}
+			if (this.gone)
+				return
+			this.autoSaving = ''
+			if (!failure) {
+				this.autoAnswers = { ...this.autoAnswers, [name]: { value: held, at: ++this.autoClock } }
+				// the switch says what the box holds, not what was clicked
+				if (held !== on)
+					redraw()
+				return
+			}
+			const said = this.say(failure.message)
+			this.autoErrors = { ...this.autoErrors, [name]: said }
+			this.announced = said
+			redraw()
+			this.loadList()
 		},
 
 		// ---- the confirmation window ----
@@ -1237,6 +1488,26 @@ export default {
 	border-radius: 12px;
 }
 
+// the initial of the module, in the tile every card of the settings windows has
+.modules-card-tile {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	align-self: center;
+	justify-content: center;
+	width: 2rem;
+	height: 2rem;
+	border-radius: 0.625rem;
+	background: var(--casa-hover-tint);
+	color: var(--casa-text-secondary);
+	font-weight: 600;
+
+	&.is-installed {
+		background: var(--casa-surface-sunken);
+		color: var(--casa-text-strong);
+	}
+}
+
 .modules-card-head {
 	display: flex;
 	flex-wrap: wrap;
@@ -1312,8 +1583,91 @@ export default {
 	columns: 12rem;
 }
 
+// what is installed, or what is offered: a chip, as the other windows write a state
+.modules-installed,
+.modules-offered {
+	display: inline-flex;
+	align-items: center;
+	min-height: 1.375rem;
+	padding: 0.125rem 0.5625rem;
+	border-radius: 0.6875rem;
+	background: var(--casa-hover-tint);
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+
+// the steps of a job side by side when the window has the room
+.modules-steps {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+	gap: 0 1rem;
+}
+
+// the night update and the actions close the card
+.modules-auto-update,
+.modules-buttons {
+	padding-top: 0.75rem;
+	border-top: 1px solid var(--casa-divider-soft);
+}
+
+.modules-auto-update + .modules-buttons {
+	padding-top: 0;
+	border-top: 0;
+}
+
+.modules-card-state {
+	display: inline-flex;
+	align-items: center;
+	align-self: center;
+	min-height: 1.375rem;
+	margin-left: auto;
+	padding: 0.125rem 0.5625rem;
+	border-radius: 0.6875rem;
+	background: var(--casa-surface-sunken);
+	color: $success;
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+
+// a job is a card of its own in the module's card: its frame says how it goes, its ground stays the card's
+.modules-job {
+	border: 1px solid var(--casa-divider-soft);
+	border-radius: 12px;
+	background: var(--casa-surface-card);
+
+	&.is-info {
+		border-color: $primary;
+	}
+
+	&.is-success {
+		border-color: $success;
+	}
+
+	&.is-warning {
+		border-color: $warning;
+	}
+
+	&.is-danger {
+		border-color: $danger;
+	}
+
+	:deep(.message-body) {
+		padding: 0.75rem 1rem;
+		border: 0;
+		background: transparent;
+		color: inherit;
+	}
+}
+
+.modules-job-title {
+	font-weight: 600;
+	color: var(--casa-text-strong);
+}
+
 .modules-buttons,
 .modules-job-buttons {
+	// the actions close the card, at its right
+	justify-content: flex-end;
 	gap: 0.5rem;
 }
 
@@ -1328,6 +1682,33 @@ export default {
 .modules-dialog {
 	.modal-card-body {
 		overflow-wrap: anywhere;
+	}
+}
+
+// the Check for updates button of the top bar (TopBar.vue), with a ring for the keyboard
+.modules-look {
+	display: flex;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	opacity: 0.6;
+	cursor: pointer;
+
+	&:hover:not([aria-disabled="true"]),
+	&:focus-visible {
+		opacity: 1;
+	}
+
+	&:focus-visible {
+		outline: 2px solid currentColor;
+		outline-offset: 2px;
+	}
+
+	// while it looks: as a disabled button, the focus kept
+	&[aria-disabled="true"] {
+		opacity: 0.6;
+		cursor: default;
 	}
 }
 

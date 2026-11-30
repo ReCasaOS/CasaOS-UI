@@ -1,6 +1,7 @@
 <template>
 	<div class="modal-card stats-page touch-targets">
-		<header class="modal-card-head">
+		<header class="modal-card-head has-tile">
+			<span aria-hidden="true" class="_tile"><b-icon icon="chart-box-outline" /></span>
 			<div class="is-flex is-align-items-center is-flex-grow-1">
 				<h3 ref="title" class="title is-header mb-0 mr-2" tabindex="-1">{{ $t('Statistics') }}</h3>
 			</div>
@@ -61,7 +62,7 @@
 							<div class="stats-title">
 								<h4 class="stats-name">{{ selected.name }}</h4>
 								<span class="stats-kind">{{ kindWord(selected.kind) }}</span>
-								<span class="stats-state">{{ stateWord(selected.state, selected.kind) }}</span>
+								<span :class="`state-${selected.state}`" class="stats-state"><span :class="`state-${selected.state}`" aria-hidden="true" class="stats-dot"></span>{{ stateWord(selected.state, selected.kind) }}</span>
 								<span v-if="sinceText" class="stats-since">{{ sinceText }}</span>
 								<button v-if="canWrite" class="button is-small is-rounded ml-auto" type="button" @click="openAlerts">{{ $t('Alert settings') }}</button>
 							</div>
@@ -69,7 +70,10 @@
 						</div>
 
 						<section v-if="alertLines.length" :aria-label="$t('Active alerts')" class="stats-alerts" role="status">
-							<p v-for="line in alertLines" :key="line.key">{{ line.text }}</p>
+							<span aria-hidden="true" class="stats-alerts-mark"><b-icon icon="alert-outline" size="is-small" /></span>
+							<div>
+								<p v-for="line in alertLines" :key="line.key">{{ line.text }}</p>
+							</div>
 						</section>
 						<div v-else-if="alertsState === 'error'" class="stats-alerts-error" role="status">
 							<span>{{ $t('Alerts could not be read.') }}</span>
@@ -628,6 +632,13 @@ $stats-narrow: 44rem;
 		min-height: 16rem;
 	}
 
+	// a narrow window keeps the room of its head for the title and its two buttons
+	.modal-card-head ._tile {
+		@container (max-width: #{$stats-narrow}) {
+			display: none;
+		}
+	}
+
 	// the close control is a button, for the keyboard: nothing of a button's own.
 	// This rule outranks the global ones of .close-button, so it gives each state again.
 	button.close-button {
@@ -665,15 +676,29 @@ $stats-narrow: 44rem;
 	.stats-list {
 		display: flex;
 		flex-direction: column;
-		gap: 0.5rem;
-		padding: 0.5rem;
-		border-radius: 0.75rem;
-		background: var(--casa-surface-sunken);
-		border: 1px solid var(--casa-border);
+		gap: 0.625rem;
 
 		@container (max-width: #{$stats-narrow}) {
 			display: none;
 		}
+	}
+
+	// the blocks of the page are cards, as the blocks of a window are: a group of the list, the chosen item,
+	// a figure, what could not be read
+	.stats-group,
+	.stats-head,
+	.stats-figure,
+	// (a spec reads this file up to the first ".stats-series-error" followed by a comma: it stays last here)
+	.stats-alerts-error,
+	.stats-column-error,
+	.stats-series-error {
+		border-radius: 12px;
+		background: var(--casa-surface-card);
+		border: 1px solid var(--casa-divider-soft);
+	}
+
+	.stats-group {
+		padding: 0.5rem 0.375rem 0.375rem;
 	}
 
 	.stats-select {
@@ -688,9 +713,12 @@ $stats-narrow: 44rem;
 	}
 
 	.stats-group-title {
+		margin-bottom: 0.25rem;
 		padding: 0 0.625rem;
 		font-size: 0.75rem;
-		font-weight: 500;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
 		color: var(--casa-text-hint);
 	}
 
@@ -739,9 +767,10 @@ $stats-narrow: 44rem;
 
 	.stats-item-alerts {
 		flex-shrink: 0;
-		padding: 0 0.4rem;
+		padding: 0 0.5rem;
 		border-radius: 1rem;
 		font-size: 0.75rem;
+		font-weight: 600;
 		color: var(--casa-text-warning);
 		background: var(--casa-warning-tint);
 	}
@@ -781,10 +810,14 @@ $stats-narrow: 44rem;
 		min-height: 20rem;
 	}
 
+	.stats-head {
+		padding: 0.75rem 1rem;
+	}
+
 	.stats-title {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
+		align-items: center;
 		gap: 0.5rem;
 	}
 
@@ -795,16 +828,51 @@ $stats-narrow: 44rem;
 		overflow-wrap: anywhere;
 	}
 
-	.stats-kind,
-	.stats-state,
 	.stats-since,
 	.stats-detail {
 		font-size: 0.75rem;
 		color: var(--casa-text-hint);
 	}
 
+	// the kind and the state of the chosen item: two chips; the state keeps the mark it has in the list
+	.stats-kind,
+	.stats-state {
+		display: inline-flex;
+		flex-shrink: 0;
+		align-items: center;
+		gap: 0.375rem;
+		height: 1.375rem;
+		padding: 0 0.5625rem;
+		border-radius: 0.6875rem;
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: var(--casa-text);
+		background: var(--casa-hover-tint);
+		white-space: nowrap;
+	}
+
+	.stats-state {
+		&.state-running {
+			color: var(--bulma-success-on-scheme, #1f9d4c);
+			background: rgb(61 210 107 / 16%);
+		}
+
+		&.state-paused {
+			color: var(--casa-text-warning);
+			background: var(--casa-warning-tint);
+		}
+
+		&.state-crashed {
+			color: var(--casa-text-danger);
+			background: var(--casa-danger-soft);
+		}
+	}
+
+	// what the source says of the item (an image, a path): letters of one width
 	.stats-detail {
+		margin-top: 0.375rem;
 		overflow: hidden;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
@@ -870,8 +938,6 @@ $stats-narrow: 44rem;
 
 	.stats-figure {
 		padding: 0.5rem 0.75rem;
-		border-radius: 0.5rem;
-		border: 1px solid var(--casa-border);
 
 		dt {
 			font-size: 0.75rem;
@@ -887,22 +953,54 @@ $stats-narrow: 44rem;
 
 	.stats-alerts,
 	.stats-alerts-error {
-		margin: 0.5rem 0;
-		padding: 0.5rem 0.75rem;
-		border-radius: 0.5rem;
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		margin: 0.75rem 0;
+		padding: 0.625rem 1rem;
 		font-size: 0.8125rem;
 	}
 
 	.stats-alerts {
+		border-radius: 12px;
 		color: var(--casa-text-warning);
 		background: var(--casa-warning-tint);
+		border: 1px solid rgb(245 166 35 / 45%);
+	}
+
+	.stats-alerts-mark {
+		display: flex;
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: center;
+		width: 2rem;
+		height: 2rem;
+		border-radius: 0.625rem;
+		background: rgb(245 166 35 / 16%);
 	}
 
 	.stats-alerts-error {
+		color: var(--casa-text-secondary);
+
+		span {
+			flex: 1 1 auto;
+		}
+	}
+
+	// what could not be read says so in red, with its way to try again beside it
+	.stats-series-error,
+	.stats-column-error {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.5rem;
-		color: var(--casa-text-hint);
+		gap: 0.5rem 0.75rem;
+		padding: 0.625rem 1rem;
+		color: var(--casa-text-danger);
+		border-color: rgb(229 72 77 / 45%);
+
+		p {
+			flex: 1 1 10rem;
+		}
 	}
 
 	.stats-charts {
@@ -921,8 +1019,11 @@ $stats-narrow: 44rem;
 
 	.stats-column-error,
 	.stats-note {
-		padding: 0 0.625rem;
 		font-size: 0.75rem;
+	}
+
+	.stats-note {
+		padding: 0 0.625rem;
 		color: var(--casa-text-hint);
 	}
 }

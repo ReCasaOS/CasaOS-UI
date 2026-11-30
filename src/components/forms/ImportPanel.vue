@@ -1,76 +1,86 @@
 <template>
-	<div class="modal-card">
-		<!-- Modal-Card Header Start -->
-		<header class="modal-card-head">
-			<div class="is-flex-grow-1">
+	<div class="modal-card import-panel">
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="import" /></span>
+			<div class="_text">
 				<h3 class="title is-header">
 					{{ $t('Import') }}
 				</h3>
 			</div>
+			<!-- what is pasted: a compose file, or a docker run command -->
+			<b-field class="mb-0">
+				<b-radio-button v-model="activeTab" :native-value="0" size="is-small">
+					Docker Compose
+				</b-radio-button>
+				<b-radio-button v-model="activeTab" :native-value="1" size="is-small">
+					Docker CLI
+				</b-radio-button>
+			</b-field>
 		</header>
-		<!-- Modal-Card Header End -->
-		<!-- Modal-Card Body Start -->
+
 		<section class="modal-card-body">
-			<b-tabs v-model="activeTab" :animated="false">
-				<b-tab-item label="Docker Compose">
-					<b-field :message="errors" :type="{ 'is-danger': !!errors }">
-						<b-input v-model="dockerComposeCommands" :placeholder="$t('Notice: If there are multiple services, only the first set can be analyzed correctly')" class="import-area" type="textarea" />
-					</b-field>
+			<template v-if="activeTab === 0">
+				<section class="settings-card has-anatomy">
+					<div class="_head pb-0">
+						<p class="_text _name">{{ $t('Compose file') }}</p>
+					</div>
+					<div class="_body pt-2">
+						<b-field :message="errors" :type="{ 'is-danger': !!errors }" class="mb-0">
+							<b-input v-model="dockerComposeCommands" :placeholder="$t('Notice: If there are multiple services, only the first set can be analyzed correctly')" class="import-area" type="textarea" />
+						</b-field>
 
-					<b-upload ref="importUpload" v-model="dropFiles" accept=".yaml,.yml" drag-drop expanded @update:model-value="onSelect">
-						<section class="section">
-							<div class="content has-text-centered">
-								<p>
-									<b-icon :icon="uploadIcon" custom-size="is-size-2" size="is-40" />
-								</p>
-								<p class="has-text-full-03">
-									{{ dropText }}
-								</p>
-							</div>
-						</section>
-					</b-upload>
-
-					<!-- the app's .env, installed with it: what an env_file: .env and the ${KEY} of the compose read -->
-					<p class="has-text-weight-bold is-size-7 mt-4 mb-1">
-						.env <span class="has-text-weight-normal has-text-full-04">({{ $t('optional') }})</span>
-					</p>
-					<b-input v-model="envText" :placeholder="$t('KEY=value, one per line: installed with the app as its .env')" class="import-env" type="textarea" />
-					<b-upload v-model="envFile" class="mt-2 env-drop" drag-drop expanded @update:model-value="onSelectEnv">
-						<p class="has-text-centered has-text-full-03 is-size-7 py-2">
-							{{ $t('Drop the .env file here or click to upload') }}
-						</p>
-					</b-upload>
-
-					<b-field v-if="needsName" :label="$t('App name')" :message="$t('The compose file has no name: installing it as written needs one (lowercase letters, digits, - and _).')" class="mt-3 app-name">
-						<b-input v-model="appName" placeholder="byepixel" />
-					</b-field>
-				</b-tab-item>
-				<b-tab-item label="Docker CLI">
-					<b-field :message="errors" :type="{ 'is-danger': !!errors }" class="mb-0">
-						<b-input v-model="dockerCliCommands" class="import-area-cli" type="textarea" />
-					</b-field>
-				</b-tab-item>
-
-				<b-tab-item v-if="false" :label="$t('AppFile')">
-					<b-field :message="errors" :type="{ 'is-danger': !!errors }">
-						<b-upload ref="importUpload" v-model="dropFiles" accept="application/json" drag-drop expanded @update:model-value="onSelect">
+						<b-upload ref="importUpload" v-model="dropFiles" accept=".yaml,.yml" drag-drop expanded @update:model-value="onSelect">
 							<section class="section">
 								<div class="content has-text-centered">
 									<p>
-										<b-icon :icon="uploadIcon" size="is-large" />
+										<b-icon :icon="uploadIcon" custom-size="is-size-2" size="is-40" />
 									</p>
-									<p>{{ dropText }}</p>
+									<p class="has-text-full-03">
+										{{ dropText }}
+									</p>
 								</div>
 							</section>
 						</b-upload>
+					</div>
+				</section>
+
+				<!-- the app's .env, installed with it: what an env_file: .env and the ${KEY} of the compose read -->
+				<section class="settings-card has-anatomy">
+					<div class="_head pb-0">
+						<p class="_text _name">
+							.env <span class="has-text-weight-normal has-text-full-04">({{ $t('optional') }})</span>
+						</p>
+					</div>
+					<div class="_body pt-2">
+						<b-input v-model="envText" :placeholder="$t('KEY=value, one per line: installed with the app as its .env')" class="import-env" type="textarea" />
+						<b-upload v-model="envFile" class="env-drop" drag-drop expanded @update:model-value="onSelectEnv">
+							<p class="has-text-centered has-text-full-03 is-size-7 py-2">
+								{{ $t('Drop the .env file here or click to upload') }}
+							</p>
+						</b-upload>
+					</div>
+				</section>
+
+				<section v-if="needsName" class="settings-card has-anatomy">
+					<div class="_body pt-3">
+						<b-field :label="$t('App name')" :message="$t('The compose file has no name: installing it as written needs one (lowercase letters, digits, - and _).')" class="mb-0 app-name">
+							<b-input v-model="appName" placeholder="byepixel" />
+						</b-field>
+					</div>
+				</section>
+			</template>
+
+			<section v-else class="settings-card has-anatomy">
+				<div class="_body pt-3">
+					<b-field :message="errors" :type="{ 'is-danger': !!errors }" class="mb-0">
+						<b-input v-model="dockerCliCommands" class="import-area-cli" type="textarea" />
 					</b-field>
-				</b-tab-item>
-			</b-tabs>
+				</div>
+			</section>
 		</section>
-		<!-- Modal-Card Body End -->
-		<!-- Modal-Card Footer Start -->
+
 		<footer class="modal-card-foot is-flex is-align-items-center">
-			<div class="is-flex-grow-1 has-text-full-04 is-size-7 pr-3">
+			<div class="is-flex-grow-1 has-text-full-04 is-size-7 pr-3 _note">
 				<template v-if="activeTab === 0">
 					{{ $t('Install as written skips the form, which rewrites the ports, the commands and the limits of every service.') }}
 				</template>
@@ -81,7 +91,6 @@
 				<b-button :label="$t('Submit')" rounded type="is-primary" @click="emitSubmit" />
 			</div>
 		</footer>
-		<!-- Modal-Card Footer End -->
 	</div>
 </template>
 
@@ -298,17 +307,20 @@ export default {
 <style lang="scss" scoped>
 .import-area {
   ::v-deep .textarea {
-    height: 22rem;
+    height: 18rem;
+    font-family: monospace;
   }
 }
 
 .import-area-cli {
   ::v-deep .textarea {
-    height: 30rem;
+    height: 24rem;
+    font-family: monospace;
   }
 }
 
-.control {
+// the drop zones only: the choice of the head is a control too
+.upload.control {
   min-height: 7.25rem;
 
   .section {
@@ -317,7 +329,7 @@ export default {
 }
 
 // the .env is a few lines: its drop zone is a strip, not a second compose area; the name is one line
-.control.env-drop,
+.upload.control.env-drop,
 .app-name .control {
   min-height: 0;
 }
@@ -327,5 +339,10 @@ export default {
     height: 6rem;
     font-family: monospace;
   }
+}
+
+// on a phone the note takes its own line above the buttons
+._note {
+  flex-basis: 12rem;
 }
 </style>

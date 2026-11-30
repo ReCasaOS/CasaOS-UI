@@ -574,35 +574,21 @@
     .modal-card {
         max-width: 28rem;
 
-        .modal-card-body {
+        // the picture of a folder or of a file, in a tile beside its name
+        ._tile img {
+            width: 1.75rem;
+            height: 1.75rem;
+            object-fit: contain;
+        }
 
-            .node-card {
-                .cover {
-                    width: 80px;
-                    height: 80px;
-                    margin: 0 auto;
-                    pointer-events: none;
+        // a file name has no spaces to break at
+        ._name-of-file {
+            overflow-wrap: anywhere;
+        }
 
-                    .file-cover,
-                    .folder-cover {
-                        display: flex;
-                        justify-content: center;
-                        align-items: center;
-
-                        .files-icon {
-                            width: 80px;
-                            height: 80px;
-                        }
-
-                    }
-                }
-
-                .title {
-                    font-size: 0.875rem;
-                    text-align: center;
-                    pointer-events: none;
-                }
-            }
+        // a window with no body (a file with no viewer): the head's line is enough
+        .modal-card-head + .modal-card-foot {
+            border-top: 0;
         }
     }
 }
@@ -1154,12 +1140,6 @@
 .scroll-container {
     overflow-y: overlay;
     width: 100%;
-}
-
-.detail-panel {
-    .modal-card-body {
-        min-height: 200px;
-    }
 }
 
 .context-menu {

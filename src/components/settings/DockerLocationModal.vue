@@ -1,20 +1,39 @@
 <template>
 	<div class="modal-card docker-location">
-		<header class="modal-card-head">
-			<h3 class="title is-header">{{ $t('Docker data') }}</h3>
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="database-outline" /></span>
+			<div class="_text">
+				<h3 class="title is-header">{{ $t('Docker data') }}</h3>
+				<p class="is-size-7 _has-text-gray">{{ $t('Where Docker keeps its images, containers and volumes.') }}</p>
+			</div>
 		</header>
 
 		<!-- while a move runs, nothing else: Docker and the apps are stopped -->
-		<section v-if="isMoving" class="modal-card-body has-text-centered py-6">
-			<b-icon class="mb-3" icon="database-arrow-right-outline" size="is-large" />
-			<p class="title is-5">{{ $t(phaseLabel) }}</p>
-			<b-progress :max="100" :value="percent === null ? undefined : percent" class="mt-4" show-value size="is-medium"
-				type="is-primary">
-				{{ percent === null ? '' : `${percent}%` }}
-			</b-progress>
-			<p class="is-size-7 _hint mt-3">
-				{{ $t('The apps are stopped until the move ends. Do not turn this machine off.') }}
-			</p>
+		<section v-if="isMoving" class="modal-card-body">
+			<section class="settings-card has-anatomy _moving">
+				<div class="_head">
+					<span class="_tile" aria-hidden="true"><b-icon icon="database-arrow-right-outline" /></span>
+					<div class="_text">
+						<p class="_name">{{ $t(phaseLabel) }}</p>
+						<p class="is-size-7 _hint">
+							{{ $t('The apps are stopped until the move ends. Do not turn this machine off.') }}
+						</p>
+					</div>
+				</div>
+				<div class="_body">
+					<b-progress :max="100" :value="percent === null ? undefined : percent" show-value size="is-medium"
+						type="is-primary">
+						{{ percent === null ? '' : `${percent}%` }}
+					</b-progress>
+					<!-- the four phases, the one under way marked -->
+					<ol class="_phases">
+						<li v-for="item in phases" :key="item.id" :class="`is-${item.mark}`" :aria-current="item.mark === 'current' ? 'step' : null" class="is-size-7">
+							<span :class="{ 'is-ok': item.mark === 'done' }" class="_dot" aria-hidden="true"></span>
+							<span>{{ $t(item.label) }}</span>
+						</li>
+					</ol>
+				</div>
+			</section>
 		</section>
 
 		<section v-else class="modal-card-body">
@@ -25,37 +44,51 @@
 				{{ $t('Docker\'s data is now in {place}.', { place: where }) }}
 			</b-message>
 
-			<p class="label mb-1">{{ $t('Now in') }}</p>
-			<p class="mb-1">{{ where }}</p>
-			<p class="is-size-7 _hint mb-4">
-				{{ $t('{size} for images, containers and volumes · {count} containers', { size: formatBytes(current.used_bytes), count: current.containers || 0 }) }}
-			</p>
+			<section class="settings-card has-anatomy">
+				<div class="_head">
+					<div class="_text">
+						<p class="is-size-7 _hint">{{ $t('Now in') }}</p>
+						<p class="_name _mono">{{ where }}</p>
+						<p class="is-size-7 _hint">
+							{{ $t('{size} for images, containers and volumes · {count} containers', { size: formatBytes(current.used_bytes), count: current.containers || 0 }) }}
+						</p>
+					</div>
+					<span v-if="!state.location" class="_chip">{{ $t('Default place') }}</span>
+				</div>
+			</section>
 
-			<template v-if="(state.old_copy || []).length">
-				<p class="label mb-1">{{ $t('Old copy') }}</p>
-				<p class="is-size-7 _hint">{{ state.old_copy.join(', ') }}</p>
-				<div class="is-flex is-align-items-center mt-2 mb-4">
-					<p class="is-size-7 is-flex-grow-1">{{ $t('What the last move left behind. Delete it once the apps run as they should.') }}</p>
-					<b-button :loading="deleting" class="ml-2" size="is-small" type="is-danger" @click="deleteOld">
+			<section v-if="(state.old_copy || []).length" class="settings-card has-anatomy">
+				<div class="_head">
+					<span class="_tile is-warn" aria-hidden="true"><b-icon icon="trash-can-outline" /></span>
+					<div class="_text">
+						<p class="_name">{{ $t('Old copy') }}</p>
+						<p class="is-size-7 _hint _mono">{{ state.old_copy.join(', ') }}</p>
+						<p class="is-size-7">{{ $t('What the last move left behind. Delete it once the apps run as they should.') }}</p>
+					</div>
+					<b-button :loading="deleting" rounded size="is-small" type="is-danger" @click="deleteOld">
 						{{ $t('Delete') }}
 					</b-button>
 				</div>
-			</template>
+			</section>
 
 			<!-- from a folder, only back: a move to another folder goes through the default place -->
 			<p v-if="state.location" class="is-size-7 _hint">
 				{{ $t('To put Docker\'s data in another folder, move it back to the default place first.') }}
 			</p>
-			<b-field v-if="!state.location" :label="$t('Move to')" :message="checkMessage" :type="check && !check.ok ? 'is-danger' : ''">
-				<b-input :model-value="target" expanded readonly size="is-small"
-					:placeholder="$t('A folder under /DATA or /media')"></b-input>
-				<p class="control">
-					<b-button size="is-small" @click="pick">{{ $t('Browse…') }}</b-button>
-				</p>
-			</b-field>
-			<p v-if="!state.location" class="is-size-7 _hint">
-				{{ $t('Docker stops, its data is copied, and it starts again from the new place with the apps that were running. If anything goes wrong, everything goes back as it was. The old data stays until you delete it.') }}
-			</p>
+			<section v-if="!state.location" class="settings-card has-anatomy">
+				<div class="_body pt-3">
+					<b-field v-if="!state.location" :label="$t('Move to')" :message="checkMessage" :type="check && !check.ok ? 'is-danger' : ''" class="mb-0">
+						<b-input :model-value="target" expanded readonly size="is-small"
+							:placeholder="$t('A folder under /DATA or /media')"></b-input>
+						<p class="control">
+							<b-button size="is-small" @click="pick">{{ $t('Browse…') }}</b-button>
+						</p>
+					</b-field>
+					<p class="is-size-7 _hint">
+						{{ $t('Docker stops, its data is copied, and it starts again from the new place with the apps that were running. If anything goes wrong, everything goes back as it was. The old data stays until you delete it.') }}
+					</p>
+				</div>
+			</section>
 		</section>
 
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
@@ -99,6 +132,12 @@ export default {
 		},
 		phaseLabel() {
 			return PHASES[this.state.phase] || ''
+		},
+		// the phases in their order, each done, under way or still to come
+		phases() {
+			const ids = Object.keys(PHASES)
+			const at = ids.indexOf(this.state.phase)
+			return ids.map((id, index) => ({ id, label: PHASES[id], mark: index < at ? 'done' : index === at ? 'current' : 'todo' }))
 		},
 		percent() {
 			return this.state.phase === 'copying' ? copyPercent(this.state) : null
@@ -254,6 +293,34 @@ export default {
 
 	._hint {
 		color: var(--casa-text-hint);
+	}
+
+	._phases {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+		gap: 0.25rem 1rem;
+		margin: 0;
+		list-style: none;
+
+		li {
+			display: flex;
+			align-items: center;
+			gap: 0.5rem;
+			color: var(--casa-text-hint);
+		}
+
+		.is-done {
+			color: inherit;
+		}
+
+		.is-current {
+			color: var(--casa-text-strong);
+			font-weight: 600;
+
+			._dot {
+				background: $primary;
+			}
+		}
 	}
 }
 </style>

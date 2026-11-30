@@ -1,9 +1,14 @@
 <template>
 	<div class="modal-card logs-settings-modal touch-targets">
-		<header class="modal-card-head">
-			<h3 class="title is-header">
-				{{ $t('Logs') }}
-			</h3>
+		<header class="modal-card-head has-tile">
+			<span class="_tile is-plain" aria-hidden="true"><b-icon icon="text-box-outline" /></span>
+			<div class="_text">
+				<h3 class="title is-header">
+					{{ $t('Logs') }}
+				</h3>
+				<p v-if="view" class="is-size-7 _has-text-gray _mono">{{ view.path }}</p>
+			</div>
+			<span v-if="capText" class="_chip is-warn">{{ $t('Cap reached') }}</span>
 		</header>
 
 		<section class="modal-card-body">
@@ -15,28 +20,47 @@
 				<b-message v-if="capText" class="mb-3" size="is-small" type="is-warning">
 					{{ capText }}
 				</b-message>
-				<b-field :label="$t('Retention (days)')">
-					<b-numberinput v-model="draft.retention_days" :aria-minus-label="$t('Decrease')" :aria-plus-label="$t('Increase')" :max="3650" :min="1" controls-position="compact" size="is-small" />
-				</b-field>
-				<b-field :label="$t('Size cap (MB)')">
-					<b-numberinput v-model="draft.max_size_mb" :aria-minus-label="$t('Decrease')" :aria-plus-label="$t('Increase')" :max="1048576" :min="64" :step="64" controls-position="compact" size="is-small" />
-				</b-field>
-				<b-field class="mb-1">
-					<b-checkbox v-model="draft.include_others" size="is-small">
-						{{ $t('Other containers') }}
-					</b-checkbox>
-				</b-field>
-				<p class="is-size-7 _has-text-gray mb-3">
-					{{ $t('Also follows containers started outside ReCasaOS; their logs are kept on /DATA and readable by the fleet\'s master') }}
-				</p>
-				<dl class="logs-facts is-size-7">
-					<dt>{{ $t('Used (MB)') }}</dt>
-					<dd>{{ view.used_mb }}</dd>
-					<dt>{{ $t('Oldest line') }}</dt>
-					<dd>{{ view.oldest_at ? new Date(view.oldest_at).toLocaleString() : '—' }}</dd>
-					<dt>{{ $t('Path') }}</dt>
-					<dd>{{ view.path }}</dd>
-				</dl>
+				<!-- how long and how much, side by side -->
+				<div class="_limits">
+					<section class="settings-card has-anatomy">
+						<div class="_body pt-3">
+							<b-field :label="$t('Retention (days)')" class="mb-0">
+								<b-numberinput v-model="draft.retention_days" :aria-minus-label="$t('Decrease')" :aria-plus-label="$t('Increase')" :max="3650" :min="1" controls-position="compact" size="is-small" />
+							</b-field>
+						</div>
+					</section>
+					<section class="settings-card has-anatomy">
+						<div class="_body pt-3">
+							<b-field :label="$t('Size cap (MB)')" class="mb-0">
+								<b-numberinput v-model="draft.max_size_mb" :aria-minus-label="$t('Decrease')" :aria-plus-label="$t('Increase')" :max="1048576" :min="64" :step="64" controls-position="compact" size="is-small" />
+							</b-field>
+							<!-- how full the cap is, as the box last said it -->
+							<progress :class="view.used_mb >= view.max_size_mb ? 'is-warning' : 'is-primary'" :max="view.max_size_mb" :value="view.used_mb" class="progress is-small" aria-hidden="true"></progress>
+						</div>
+					</section>
+				</div>
+				<section class="settings-card has-anatomy">
+					<div class="_body pt-3">
+						<b-field class="mb-0">
+							<b-checkbox v-model="draft.include_others" size="is-small">
+								{{ $t('Other containers') }}
+							</b-checkbox>
+						</b-field>
+						<p class="is-size-7 _has-text-gray">
+							{{ $t('Also follows containers started outside ReCasaOS; their logs are kept on /DATA and readable by the fleet\'s master') }}
+						</p>
+					</div>
+					<div class="_foot">
+						<dl class="logs-facts is-size-7">
+							<dt>{{ $t('Used (MB)') }}</dt>
+							<dd>{{ view.used_mb }}</dd>
+							<dt>{{ $t('Oldest line') }}</dt>
+							<dd>{{ view.oldest_at ? new Date(view.oldest_at).toLocaleString() : '—' }}</dd>
+							<dt>{{ $t('Path') }}</dt>
+							<dd>{{ view.path }}</dd>
+						</dl>
+					</div>
+				</section>
 			</template>
 			<b-loading :is-full-page="false" :model-value="!view && !error" />
 		</section>
@@ -108,6 +132,24 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.logs-settings-modal {
+	._limits {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+		gap: 0.75rem;
+		align-items: start;
+		margin-bottom: 0.75rem;
+
+		.settings-card {
+			margin-bottom: 0;
+		}
+	}
+
+	.progress {
+		margin: 0;
+	}
+}
+
 .logs-facts {
 	display: grid;
 	grid-template-columns: max-content 1fr;

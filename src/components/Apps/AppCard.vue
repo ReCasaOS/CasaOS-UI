@@ -2,7 +2,9 @@
 	<div :class="{ 'is-compact': compact }" :role="compact ? 'button' : undefined" :tabindex="compact ? 0 : undefined" class="common-card is-flex is-align-items-center is-justify-content-center  app-card"
 		@click="compact && openFromCard($event)" @keydown.enter.self="compact && openFromCard($event)" @mouseleave="hover = true" @mouseover="onOver">
 		<!-- compact (beta dashboard): the whole card opens the app, not only its icon -->
-		<span v-if="compact && item.update_available && !repoBadge" class="update-chip">{{ $t('Available update') }}</span>
+		<!-- a critical vulnerability the update fixes says more than "an update": it takes its place -->
+		<span v-if="compact && vulnActionable && !repoBadge" class="update-chip is-critical">{{ vuln.exploited > 0 ? $t('{count} exploited · update', { count: vuln.exploited }) : $t('{count} critical · update', { count: vuln.critical }) }}</span>
+		<span v-else-if="compact && item.update_available && !repoBadge" class="update-chip">{{ $t('Available update') }}</span>
 		<!-- Action Button Start -->
 		<div v-if="item.app_type !== 'system' && !isUninstalling && hasActions" class="action-btn">
 			<b-dropdown ref="dro" :mobile-modal="false" :triggers="['contextmenu', 'click']" animation="fade1"
@@ -63,8 +65,17 @@
 						</b-loading>
 					</b-button>
 
+					<!-- the releases page its image names, opened in a new tab: the backend sends only https://github.com/... -->
+					<b-button v-if="item.release_notes" :href="item.release_notes" expanded rel="noopener noreferrer" tag="a" target="_blank" type="is-text" data-release-notes>
+						{{ $t('Release notes') }}
+					</b-button>
+
 					<b-button v-if="logsAvailable && (isV2App || (isV1App && canWrite))" expanded type="is-text" @click="showLogs()">
 						{{ $t('Logs') }}
+					</b-button>
+
+					<b-button v-if="vuln" expanded type="is-text" @click="showSecurity()">
+						{{ $t('Security') }}
 					</b-button>
 
 					<b-button v-if="isContainerApp" expanded type="is-text" @click="showContainerDetail()">
@@ -166,6 +177,8 @@
 							<!-- A git app's state, or its new commits: gitApps.js says which wins. Before
 								the image badge, since a failed build matters more than a newer image. -->
 							<CTooltip v-else-if="repoBadge" :content="repoBadge.label" :modal="repoBadge.type" class="__position __position-wide" />
+							<CTooltip v-else-if="!compact && vulnActionable" :title="vuln.exploited > 0 ? $t('Vulnerabilities that attackers already exploit, which an update of this app fixes. See Security in its menu.') : $t('Critical vulnerabilities that an update of this app fixes. See Security in its menu.')"
+								class="__position __position-wide" :content="vuln.exploited > 0 ? $t('{count} exploited', { count: vuln.exploited }) : $t('{count} critical', { count: vuln.critical })" modal="is-danger" data-vuln-badge />
 							<CTooltip v-else-if="!compact && item.update_available" class="__position __position-wide" content="Update available" />
 							<!-- a newer version of an image pinned to one: said, chosen in the settings -->
 							<CTooltip v-else-if="!compact && newerBadge" :title="$t('{image}: {tag} is out. Choose it in the Tag list of the settings.', { image: newerBadge.image, tag: newerBadge.tag })"
@@ -199,6 +212,11 @@
 							<span :class="healthWarning ? healthWarning.dot : item.status === 'running' ? 'is-running' : 'is-stopped'" class="state-dot"></span>
 							{{ healthWarning ? $t(healthWarning.label) : item.status === 'running' ? $t('Running') : $t('Stopped') }}
 							<template v-if="memory > 0 && item.status === 'running'"> · {{ renderSize(memory) }}</template>
+						</p>
+						<!-- the version it runs, from its image, on its own line: after the state and the memory it was
+							cut off on a desktop's narrow tiles (CasaOS#179); a long one is cut here, whole on hover -->
+						<p v-if="item.version" :class="compact ? 'app-version' : 'has-text-full-03 _facts'" :title="`${$t('Version')}: ${item.version}`" class="one-line" data-app-version>
+							{{ item.version }}
 						</p>
 
 						<!-- Docker hands out names like `adoring_antonelli`, and a container
@@ -240,9 +258,13 @@ import { appHealthWarning } from './containerSummary'
 import { newerBadgeOf } from './newerTags'
 import BackupAppModal from './BackupAppModal.vue'
 import ContainerDetailPanel from './ContainerDetailPanel.vue'
+import SecurityModal from './SecurityModal.vue'
+import UpdateBlockedModal from './UpdateBlockedModal.vue'
+import { parseBlockedImages } from './updateBlocked'
 import ShareAppModal from '@/components/PublicShare/ShareAppModal.vue'
 import { appEntry } from '@/components/PublicShare/shareWords'
 import { publicShare, refresh as refreshPublicShare } from '@/service/publicShare'
+import { refresh as refreshVulnScan, vulnScan } from '@/service/vulnScan'
 import BackupBadge from '@/components/backup/BackupBadge.vue'
 import { badgeOfApp } from '@/components/backup/backupStatus'
 import { backupStatus, refresh as refreshBackupStatus } from '@/service/backupStatus'
@@ -251,6 +273,8 @@ import { STATS_APP_NAME, openStatistics } from '@/components/Stats/entry'
 import { VM_APP_NAME, openVirtualMachines } from '@/components/VirtualMachines/entry'
 import { FLEET_APP_NAME, openFleet } from '@/components/Fleet/entry'
 import { LOGS_APP_NAME, hasLogs, openLogs } from '@/components/Logs/entry'
+import { SECURITY_APP_NAME, openSecurity } from '@/components/Security/entry'
+import { AI_ACCESS_APP_NAME, openAIAccess } from '@/components/AIAccess/entry'
 import events from '@/events/events'
 import cTooltip from '@/components/basicComponents/tooltip/tooltip.vue'
 import business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
@@ -275,6 +299,9 @@ const RECREATE_TAG = 'recreate:container:id'
 // object the client happened to flatten to `dry_run.name`, which worked by
 // accident of the serializer.
 const REBUILD_TAG = 'rebuild:container:id'
+// How long an update this card asked for may take to begin. A begin after that,
+// or a second one, is an update started elsewhere (Update every app, the night run).
+const ASK_BEGIN_WINDOW_MS = 5 * 60 * 1000
 
 export default {
 	name: 'AppCard',
@@ -317,6 +344,10 @@ export default {
 			isCloning: false,
 			isCheckThenUpdate: false,
 			isUpdating: false,
+			// when this card asked for an update (0: it did not), and whether that
+			// update's begin was seen: only its block may open a window here
+			askedAt: 0,
+			askBegun: false,
 			isRestarting: false,
 			isStarting: false,
 			isRebuilding: false,
@@ -338,6 +369,17 @@ export default {
 		// the smallest newer version the box found for the app's pinned images
 		newerBadge() {
 			return newerBadgeOf(this.item.newer_tags)
+		},
+		// What the scan module found in this app's images, null when it scanned none of them or
+		// is not installed. The administrator's only, and an app's only: the module names an
+		// app by its compose project, which a container or a system app of that name is not.
+		// the module keeps app-management's offers five minutes; the grid's own answer, read
+		// again after an update was answered, is the fresher: no "update" chip without it
+		vulnActionable() {
+			return Boolean(this.vuln && this.vuln.actionable && this.item.update_available)
+		},
+		vuln() {
+			return this.canWrite && vulnScan.ok && this.item.app_type === 'v2app' ? vulnScan.apps[this.item.name] || null : null
 		},
 		// set while the app runs and its health check fails or has not passed yet
 		healthWarning() {
@@ -506,6 +548,10 @@ export default {
 		if (this.$store.getters.canReadModule('share')) {
 			refreshPublicShare()
 		}
+		// the scan module answers the administrator only; shared, at most once in five minutes
+		if (this.$store.getters.canWrite) {
+			refreshVulnScan()
+		}
 		hasLogs().then((available) => {
 			this.logsAvailable = available
 		})
@@ -570,7 +616,7 @@ export default {
 			if (item.app_type === 'system') {
 				this.openSystemApps(item)
 			} else if (this.isLinkApp) {
-				window.open(item.hostname, '_blank')
+				window.open(item.hostname, '_blank', 'noreferrer')
 				this.removeIdFromSessionStorage(item.name)
 			} else {
 				// type is one of 'official' or 'community'.
@@ -634,6 +680,17 @@ export default {
 
 		// The logs keep an app under the name AppManagement gives it: the compose project for a compose app, the
 		// container's name for a v1 app, whose card knows only the container's id.
+		showSecurity() {
+			this.$refs.dro?.toggle?.()
+			this.$buefy.modal.open({
+				component: SecurityModal,
+				hasModalCard: true,
+				trapFocus: true,
+				customClass: 'security-modal',
+				props: { app: this.item.name },
+			})
+		},
+
 		async showLogs() {
 			let app = this.item.name
 			if (this.isV1App) {
@@ -664,7 +721,17 @@ export default {
 				case LOGS_APP_NAME:
 					openLogs(this.$buefy, this.$store.state)
 					break
+				case SECURITY_APP_NAME:
+					openSecurity(this.$buefy)
+					break
+				case AI_ACCESS_APP_NAME:
+					openAIAccess(this.$buefy)
+					break
 				default:
+					// a module's tile: its page in a tab of its own, never in the app window, which is not kept apart from the dashboard
+					if (item.moduleLink) {
+						window.open(item.moduleLink, '_blank', 'noopener,noreferrer')
+					}
 					break
 			}
 		},
@@ -1121,8 +1188,21 @@ export default {
 			this.closeMenu()
 		},
 
+		forgetAsk() {
+			this.askedAt = 0
+			this.askBegun = false
+		},
+
+		// asked recently enough for its begin to still be on its way
+		askIsFresh() {
+			return this.askedAt > 0 && Date.now() - this.askedAt < ASK_BEGIN_WINDOW_MS
+		},
+
 		checkAppVersion(name) {
 			this.isCheckThenUpdate = true
+			// set before the request: its events may come back before its answer
+			this.askedAt = Date.now()
+			this.askBegun = false
 			this.$openAPI.appManagement.compose.updateComposeApp(name).then((resp) => {
 				// 200:
 				if (resp.status === 200) {
@@ -1139,7 +1219,12 @@ export default {
 						type: 'is-success',
 					})
 				}
+				// the server checked the app again before answering: the badges are those of before
+				refreshVulnScan({ force: true })
+				this.$emit('updateState')
 			}).catch(() => {
+				// no update was started, so no event will end it
+				this.forgetAsk()
 				this.$buefy.toast.open({
 					message: this.$t(`Unable to update at the moment!`),
 					type: 'is-danger',
@@ -1234,13 +1319,15 @@ export default {
 				this.isSaving = false
 			}
 		},
-		/**
-		 * @description: Update App Status
-		 * @param {object} data
-		 * @return {void}
-		 */
-		'app:update-begin': function () {
-
+		// The first begin of this app after this card asked, within the window, is the
+		// update it asked for; any other begin is an update started elsewhere.
+		'app:update-begin': function (data) {
+			if (data.Properties['app:name'] !== this.item.name)
+				return
+			if (this.askIsFresh() && !this.askBegun)
+				this.askBegun = true
+			else
+				this.forgetAsk()
 		},
 
 		'docker:image:pull-end': function (data) {
@@ -1277,10 +1364,13 @@ export default {
 			if (data.Properties['app:name'] !== this.item.name)
 				return
 			if (data.Properties['app:updated'] === 'true') {
+				this.forgetAsk()
 				// the section reloads the grid on this one, and this card with it
 				return
 			}
 			this.isUpdating = false
+			// the ask stays: a blocked update ends here too, and its own event may
+			// still be on its way (it is published from a goroutine)
 			// An App Store update publishes update-end whether it worked or failed:
 			// app:updated is the only thing that tells the two apart, and a failure
 			// also arrives on its own event, app:update-error. docker:image:updated
@@ -1324,6 +1414,7 @@ export default {
 				return
 			this.isRecreating = false
 			this.isUpdating = false
+			this.forgetAsk()
 			this.$buefy.toast.open({
 				message: escape(this.$t('Updating {name} failed: {reason}', {
 					name: this.containerName,
@@ -1331,6 +1422,31 @@ export default {
 				})),
 				type: 'is-danger',
 				duration: 5000,
+			})
+		},
+		// The box put the installed version back: the new one carries more critical
+		// vulnerabilities. Every card of the app stops waiting; the window opens only on
+		// the card whose update it was, and once.
+		'app:update-blocked': function (data) {
+			if (data.Properties['app:name'] !== this.item.name)
+				return
+			this.isUpdating = false
+			// its begin seen, or lost or still to come while the ask is fresh
+			const ours = this.askBegun || this.askIsFresh()
+			this.forgetAsk()
+			if (!ours)
+				return
+			this.$buefy.modal.open({
+				component: UpdateBlockedModal,
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape'],
+				props: {
+					name: this.item.name,
+					title: this.containerName,
+					images: parseBlockedImages(data.Properties['app:update-blocked-images']),
+					canOverride: this.$store.getters.isAdmin === true,
+				},
 			})
 		},
 		// `id` is not a property any event carries, so a failed uninstall never
@@ -1586,6 +1702,10 @@ export default {
 // beta dashboard: a row, not a square
 .app-card.is-compact {
   // the proposal's chip: the accent of the beta dashboard, over the card's top right corner
+  .update-chip.is-critical {
+    background: #dc2626;
+  }
+
   .update-chip {
     position: absolute;
     top: -0.5rem;
@@ -1660,6 +1780,12 @@ export default {
   .app-state {
     font-size: 0.75rem;
     opacity: 0.85;
+  }
+
+  .app-version {
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    opacity: 0.6;
   }
 
   .state-dot {

@@ -12,8 +12,11 @@ import OsSupportModal from './settings/OsSupportModal.vue'
 import ModulesModal from './settings/ModulesModal.vue'
 import UpdateModal from './settings/UpdateModal.vue'
 import LogsSettingsModal from './settings/LogsSettingsModal.vue'
+import ApiWidgetsModal from './settings/ApiWidgetsModal.vue'
+import ApiWidgetEditor from './apiWidgets/ApiWidgetEditor.vue'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import pt from '@/assets/lang/pt_BR.json'
 import createEventBus from '@/events/eventBus'
 import events from '@/events/events'
 import { fleetApi } from '@/service/fleet'
@@ -41,8 +44,10 @@ function mountBar(vm) {
 }
 
 describe('top bar settings', () => {
-	it('has no news feed row', () => {
-		expect(source).not.toMatch(/news feed|rss/i)
+	// the upstream blog's feed, read with no choice of the owner, went in September; the footer's
+	// feeds (CasaOS#180) are the owner's own, off until turned on
+	it('has no upstream news feed row', () => {
+		expect(source).not.toMatch(/zimaspace|rss_switch|rssSwitch/i)
 	})
 })
 
@@ -112,6 +117,8 @@ describe('the anonymous statistics switch', () => {
 			getHardwareInfo: vi.fn(),
 			getAutoUpdate: vi.fn(),
 			getAlerts: vi.fn(),
+			getFeeds: vi.fn(),
+			getWeather: vi.fn(),
 			getModules: vi.fn(),
 			getFleet: vi.fn(),
 			getSync: vi.fn(),
@@ -203,6 +210,91 @@ describe('the anonymous statistics switch', () => {
 	})
 })
 
+describe('the restart an unhealthy app switch', () => {
+	function bar(updates, autoHeal = null) {
+		const vm = {
+			autoHeal,
+			autoHealSaving: false,
+			$t: key => key,
+			$api: { updates },
+			$buefy: { toast: { open: vi.fn() } },
+		}
+		for (const name of ['getAutoHeal', 'setAutoHeal'])
+			vm[name] = TopBar.methods[name].bind(vm)
+
+		return vm
+	}
+
+	it('is the owner\'s, and hidden until the box has answered', () => {
+		expect(source).toMatch(/<div v-if="\$store\.getters\.isAdmin && autoHeal !== null"/)
+		expect(source).toMatch(/<b-switch :model-value="autoHeal"\s+:disabled="autoHealSaving"[^>]*@update:model-value="setAutoHeal"/)
+	})
+
+	it('is read when the menu opens, by the owner only', () => {
+		for (const isAdmin of [true, false]) {
+			const vm = { canWrite: true, $store: { commit: vi.fn(), getters: { isAdmin } }, checkVersion: vi.fn(), getAutoUpdate: vi.fn(), getAutoHeal: vi.fn() }
+			TopBar.methods.onOpen.call(vm, true)
+			expect(vm.getAutoHeal).toHaveBeenCalledTimes(isAdmin ? 1 : 0)
+		}
+	})
+
+	it('waits for its write: disabled meanwhile, a second change ignored', async () => {
+		let answer
+		const setAutoHeal = vi.fn(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		const vm = bar({ setAutoHeal }, true)
+		const first = vm.setAutoHeal(false)
+		expect(vm.autoHealSaving).toBe(true)
+		await vm.setAutoHeal(true)
+		expect(setAutoHeal).toHaveBeenCalledTimes(1)
+		answer({ data: { data: { enabled: false } } })
+		await first
+		expect(vm.autoHealSaving).toBe(false)
+		expect(vm.autoHeal).toBe(false)
+	})
+
+	it('keeps the getAutoUpdate comment above getAutoUpdate', () => {
+		expect(source).toMatch(/\/\/ the row, and a blip once it is shown does not take it away\.\n\t\tgetAutoUpdate\(\)/)
+	})
+
+	it('follows the box\'s answer', async () => {
+		const vm = bar({ autoHeal: vi.fn(() => Promise.resolve({ data: { data: { enabled: false } } })) })
+		await vm.getAutoHeal()
+		expect(vm.autoHeal).toBe(false)
+	})
+
+	it('stays hidden, without an error, on a box that does not know it (404)', async () => {
+		const vm = bar({ autoHeal: vi.fn(() => Promise.reject(Object.assign(new Error('404'), { response: { status: 404 } }))) })
+		await vm.getAutoHeal()
+		expect(vm.autoHeal).toBe(null)
+		expect(vm.$buefy.toast.open).not.toHaveBeenCalled()
+	})
+
+	it('sends enabled and shows what the box answered', async () => {
+		const setAutoHeal = vi.fn(() => Promise.resolve({ data: { data: { enabled: false } } }))
+		const vm = bar({ setAutoHeal }, true)
+		await vm.setAutoHeal(false)
+		expect(setAutoHeal).toHaveBeenCalledWith(false)
+		expect(vm.autoHeal).toBe(false)
+	})
+
+	it('goes back where it was and says so when the write fails', async () => {
+		const vm = bar({ setAutoHeal: vi.fn(() => Promise.reject(new Error('offline'))) }, true)
+		await vm.setAutoHeal(false)
+		expect(vm.autoHeal).toBe(true)
+		expect(vm.$buefy.toast.open).toHaveBeenCalledWith({ message: 'Unable to update at the moment!', type: 'is-danger' })
+	})
+
+	it('has its texts in the three language files', () => {
+		for (const lang of [en, fr, pt]) {
+			expect(lang['Restart an unhealthy app automatically']).toBeTruthy()
+			expect(lang['An app whose health check fails for 5 minutes is restarted, 3 times at most in 6 hours. You get an alert each time.']).toBeTruthy()
+		}
+		expect(fr['Restart an unhealthy app automatically']).toBe('Redémarrer automatiquement une app malade')
+	})
+})
+
 // GET /v1/sys/autoupdate's view, as the core answers it.
 function view(fields = {}) {
 	return { enabled: true, window: { start: '03:00', end: '05:00' }, state: 'up_to_date', next: null, last: null, ...fields }
@@ -218,7 +310,7 @@ describe('the automatic update row', () => {
 			$t: (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, k) => params[k]) : key),
 			$api: { sys },
 			$EventBus: createEventBus(),
-			$store: { commit: vi.fn() },
+			$store: { commit: vi.fn(), getters: { isAdmin: true } },
 			$buefy: { toast: { open: vi.fn() }, modal: { open: vi.fn() } },
 			$refs: { settingsDrop: { toggle: vi.fn() } },
 			// The rest of mounted() and onOpen(), which these tests do not look at.
@@ -226,9 +318,12 @@ describe('the automatic update row', () => {
 			getUserInfo: vi.fn(),
 			getUsbStatus: vi.fn(),
 			getTelemetry: vi.fn(),
+			getAutoHeal: vi.fn(),
 			getHardwareInfo: vi.fn(),
 			onTelemetryChanged: vi.fn(),
 			getAlerts: vi.fn(),
+			getFeeds: vi.fn(),
+			getWeather: vi.fn(),
 			getModules: vi.fn(),
 			getFleet: vi.fn(),
 			getSync: vi.fn(),
@@ -438,6 +533,8 @@ describe('the alerts row', () => {
 		const vm = {
 			$EventBus: createEventBus(),
 			getAlerts: vi.fn(),
+			getFeeds: vi.fn(),
+			getWeather: vi.fn(),
 			getModules: vi.fn(),
 			getFleet: vi.fn(),
 			getSync: vi.fn(),
@@ -531,10 +628,79 @@ describe('the modules row', () => {
 		expect(source).toMatch(/<div v-if="modulesAvailable"/)
 	})
 
+	// How many updates the row and the settings icon announce.
+	const full = (name, installed, tag, update) => ({
+		name,
+		title: name,
+		tier: 'core',
+		tag,
+		catalogue: true,
+		installed: installed ? { version: installed } : null,
+		system: { supported: true, reasons: [] },
+		...(update ? { update: { available: true, installed, latest: tag } } : {}),
+	})
+	async function counts(modules, catalogue = { ok: true }) {
+		const vm = bar({ getModules: vi.fn(() => Promise.resolve({ data: { success: 200, data: { catalogue, modules } } })) })
+		vm.moduleUpdates = 0
+
+		vm.getModules()
+		await flushPromises()
+
+		return vm.moduleUpdates
+	}
+
+	it('counts the installed modules that have a later version waiting', async () => {
+		expect(await counts([full('mcp', 'v0.2.0', 'v0.2.1', true), full('virt', 'v0.2.6', 'v0.2.6', false)])).toBe(1)
+		expect(await counts([full('mcp', 'v0.2.0', 'v0.2.1', true), full('virt', 'v0.2.5', 'v0.2.6', true)])).toBe(2)
+	})
+
+	it('counts nothing for a module that is not installed, or that is up to date', async () => {
+		expect(await counts([full('mcp', null, 'v0.2.1', false), full('virt', 'v0.2.6', 'v0.2.6', false)])).toBe(0)
+	})
+
+	it('counts nothing when the list cannot be read, or the call fails', async () => {
+		expect(await counts([full('mcp', 'v0.2.0', 'v0.2.1', true)], { ok: false, error: 'unreadable' })).toBe(0)
+
+		const vm = bar({ getModules: vi.fn(() => Promise.reject(new Error('404'))) })
+		vm.moduleUpdates = 0
+		vm.getModules()
+		await flushPromises()
+		expect(vm.moduleUpdates).toBe(0)
+	})
+
+	it('puts a dot on the settings icon and on the row, and says how many updates wait', () => {
+		expect(source).toMatch(/'update-icon-dot': updateInfo\.need_update \|\| moduleUpdates > 0/)
+		expect(source).toMatch(/'update-text-dot': moduleUpdates > 0/)
+		expect(source).toMatch(/moduleUpdates === 1 \? \$t\("1 update"\) : \$t\("\{n\} updates", \{ n: moduleUpdates \}\)/)
+	})
+
+	it('asks again when the Modules window closes, by its button or from outside', () => {
+		const vm = bar({ getModules: vi.fn(() => Promise.resolve({ data: { success: 200, data: { catalogue: { ok: true }, modules: [] } } })) })
+
+		vm.showModules()
+		const opened = vm.$buefy.modal.open.mock.calls[0][0]
+		opened.onCancel()
+		opened.events.close()
+
+		expect(vm.$api.sys.getModules).toHaveBeenCalledTimes(2)
+	})
+
+	it('has the two sentences in French and in Brazilian Portuguese', () => {
+		for (const lang of [fr, pt]) {
+			expect(lang['1 update']).toBeTruthy()
+			expect(lang['1 update']).not.toBe('1 update')
+			expect(lang['{n} updates']).toContain('{n}')
+		}
+		expect(en['1 update']).toBe('1 update')
+		expect(en['{n} updates']).toBe('{n} updates')
+	})
+
 	it('asks the core when the bar mounts', () => {
 		const vm = {
 			$EventBus: createEventBus(),
 			getAlerts: vi.fn(),
+			getFeeds: vi.fn(),
+			getWeather: vi.fn(),
 			getModules: vi.fn(),
 			getFleet: vi.fn(),
 			getSync: vi.fn(),
@@ -875,6 +1041,8 @@ describe('the fleet row', () => {
 		const vm = {
 			$EventBus: createEventBus(),
 			getAlerts: vi.fn(),
+			getFeeds: vi.fn(),
+			getWeather: vi.fn(),
 			getModules: vi.fn(),
 			getOs: vi.fn(),
 			getFleet: vi.fn(),
@@ -957,7 +1125,7 @@ describe('the logs row', () => {
 
 	it('asks when the bar mounts', () => {
 		const vm = { $EventBus: createEventBus() }
-		for (const name of ['getAlerts', 'getLogs', 'getModules', 'getFleet', 'getSync', 'getOs', 'checkVersion', 'getUserInfo', 'getUsbStatus', 'getTelemetry', 'getAutoUpdate', 'getHardwareInfo', 'onTelemetryChanged'])
+		for (const name of ['getAlerts', 'getFeeds', 'getWeather', 'getLogs', 'getModules', 'getFleet', 'getSync', 'getOs', 'checkVersion', 'getUserInfo', 'getUsbStatus', 'getTelemetry', 'getAutoUpdate', 'getHardwareInfo', 'onTelemetryChanged'])
 			vm[name] = vi.fn()
 
 		mountBar(vm)
@@ -1034,5 +1202,89 @@ describe('top bar dropdown widths (#106)', () => {
 		// the 72rem width sits under .settings-drop, never on every dropdown of the bar
 		expect(styles).toMatch(/\.settings-drop \.dropdown-menu \{\s*@media screen and \(min-width: 1024px\) \{\s*width: min\(72rem/)
 		expect(styles.match(/72rem/g)).toHaveLength(1)
+	})
+})
+
+describe('the update channel (pre-releases)', () => {
+	it('is a row of the updates section, shown when the core says its channel', () => {
+		expect(source).toMatch(/<!-- Update channel Start[\s\S]*?v-if="!updateInfo.image_managed && updateInfo.channel"[\s\S]*?value="release"[\s\S]*?value="prerelease"[\s\S]*?<!-- Update channel End -->/)
+		expect(source).toMatch(/v-if="updateInfo.version && updateInfo.version.prerelease"/)
+	})
+
+	it('saves the channel, then asks for the version again at once', async () => {
+		const setUpdateChannel = vi.fn(() => Promise.resolve({ data: { success: 200 } }))
+		const vm = { updateInfo: { channel: 'release', need_update: false }, channelSaving: false, $api: { sys: { setUpdateChannel } }, checkVersion: vi.fn(), $buefy: { toast: { open: vi.fn() } }, $t: key => key }
+		await TopBar.methods.setUpdateChannel.call(vm, 'prerelease')
+		expect(setUpdateChannel).toHaveBeenCalledWith('prerelease')
+		expect(vm.updateInfo.channel).toBe('prerelease')
+		expect(vm.checkVersion).toHaveBeenCalledWith(true)
+		expect(vm.channelSaving).toBe(false)
+	})
+
+	it('says when the channel could not be saved, and keeps the one shown', async () => {
+		const vm = { updateInfo: { channel: 'release' }, channelSaving: false, $api: { sys: { setUpdateChannel: vi.fn(() => Promise.reject(new Error('500'))) } }, checkVersion: vi.fn(), $buefy: { toast: { open: vi.fn() } }, $t: key => key }
+		await TopBar.methods.setUpdateChannel.call(vm, 'prerelease')
+		expect(vm.updateInfo.channel).toBe('release')
+		expect(vm.$buefy.toast.open).toHaveBeenCalledTimes(1)
+		expect(vm.checkVersion).not.toHaveBeenCalled()
+	})
+})
+
+// The API widgets are the administrator's: the row asks the box nothing, and the window says so itself when the core is too old.
+describe('the API widgets row of the settings', () => {
+	const row = source.match(/<!-- API widgets Start -->([\s\S]*?)<!-- API widgets End -->/)?.[1] ?? ''
+
+	it('is next to the footer news, for the administrator only, with a real button', () => {
+		expect(source).toMatch(/<!-- Footer news End -->\s*<!-- API widgets Start -->/)
+		expect(row).toMatch(/^\s*<div v-if="\$store\.getters\.isAdmin"/)
+		expect(row).toMatch(/\{\{ \$t\("API widgets"\) \}\}/)
+		expect(row).toMatch(/<b-button data-api-widgets-configure[^>]*@click="showApiWidgets"/)
+	})
+
+	it('asks the box nothing to show the row', () => {
+		expect(source).not.toMatch(/getApiWidgets|listWidgets/)
+	})
+
+	it('opens the window, which is left to say when the widgets change', () => {
+		const open = vi.fn()
+		const toggle = vi.fn()
+		TopBar.methods.showApiWidgets.call({ $refs: { settingsDrop: { toggle } }, $buefy: { modal: { open } } })
+		expect(toggle).toHaveBeenCalledTimes(1)
+		expect(open).toHaveBeenCalledTimes(1)
+		// Escape is not Buefy's: it would close this window under the editor it opens (modalStack.js)
+		expect(open.mock.calls[0][0]).toMatchObject({ component: ApiWidgetsModal, hasModalCard: true, trapFocus: true, canCancel: [], customClass: expect.stringMatching(/^vm-escape-\d+$/) })
+	})
+
+	// what the window asks for: the editor of a widget or of a new one, an import, an export
+	function opened() {
+		const open = vi.fn()
+		const vm = { $refs: { settingsDrop: { toggle: vi.fn() } }, $t: key => key, $buefy: { modal: { open }, toast: { open: vi.fn() }, dialog: { confirm: vi.fn() } } }
+		vm.editApiWidget = TopBar.methods.editApiWidget.bind(vm)
+		TopBar.methods.showApiWidgets.call(vm)
+		return { vm, open, asked: open.mock.calls[0][0].events }
+	}
+	const widget = { id: 'ab12cd34', base: 'http://192.168.1.10', recipe: { recasaos_widget: 1, name: 'NAS', query: { limit: '5' } } }
+
+	it('opens the editor on the widget to change, or on nothing for a new one, over the window', () => {
+		const { open, asked } = opened()
+		asked.edit(widget)
+		asked.edit(null)
+		expect(open.mock.calls[1][0]).toMatchObject({ component: ApiWidgetEditor, props: { widget, recipe: null }, hasModalCard: true, trapFocus: true, canCancel: false })
+		expect(open.mock.calls[2][0].props).toEqual({ widget: null, recipe: null })
+	})
+
+	it('opens the editor on an imported recipe, as a new widget, and on nothing for a file that is not one', () => {
+		const { vm, open, asked } = opened()
+		asked.import('{ not a recipe')
+		expect(open).toHaveBeenCalledTimes(1)
+		expect(vm.$buefy.toast.open).toHaveBeenCalledTimes(1)
+		asked.import(JSON.stringify(widget.recipe))
+		expect(open.mock.calls[1][0]).toMatchObject({ component: ApiWidgetEditor, props: { widget: null, recipe: widget.recipe } })
+	})
+
+	it('shows what a recipe holds before it exports it', () => {
+		const { vm, asked } = opened()
+		asked.export(widget)
+		expect(vm.$buefy.dialog.confirm.mock.calls[0][0].message).toContain('query.limit: 5')
 	})
 })

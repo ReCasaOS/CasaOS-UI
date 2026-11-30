@@ -149,6 +149,7 @@
   "CATEGORY": "分类",
   "DEVELOPER": "开发者",
   "REQUIRE": "必须",
+  "MEMORY REQUIRED": "必须 内存",
   "MEMORY": "内存",
   "DISK": "磁盘",
   "App Store": "应用中心",

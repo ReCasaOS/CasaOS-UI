@@ -5,7 +5,11 @@
 		</header>
 		<section class="modal-card-body">
 			<b-tabs v-model="tab">
-				<b-tab-item v-if="showRunning" value="running" :label="$t('Running')">
+				<b-tab-item v-if="showRunning" value="running">
+					<!-- how many run now, read on the tab without opening it -->
+					<template #header>
+						{{ $t('Running') }}<span v-if="running.backups.length" class="_tab-count">{{ running.backups.length }}</span>
+					</template>
 					<BackupRunning :running="running" @refresh="readRunning" />
 				</b-tab-item>
 
@@ -151,7 +155,7 @@
 							<template v-if="signIn.url">
 								<a :href="signIn.url" class="is-size-7 ml-2" rel="noopener noreferrer" target="_blank">{{ $t('Open the sign-in page again') }}</a>
 								<p class="_has-text-gray is-size-7 mt-2 mb-1">
-									{{ $t('When you are done, your browser shows a page that does not load (127.0.0.1:53682). That is expected: copy the whole address of that page from the address bar and paste it below.') }}
+									{{ $t('When you are done, your browser shows a page that does not load ({address}). That is expected: copy the whole address of that page from the address bar and paste it below.', { address: landingAddress(signIn.url) }) }}
 								</p>
 								<div class="is-flex">
 									<b-input v-model="signIn.redirected" :placeholder="$t('Address of the page that did not load')" autocomplete="off"
@@ -378,6 +382,16 @@ export default {
 		backendLabel(id) {
 			const backend = BACKUP_BACKENDS.find(candidate => candidate.id === id)
 			return backend ? backend.label : id
+		},
+
+		// Where the provider sends the browser back, as the sign-in link names it:
+		// Microsoft's is localhost, Google's and Dropbox's 127.0.0.1.
+		landingAddress(url) {
+			try {
+				return new URL(new URL(url).searchParams.get('redirect_uri')).host
+			} catch {
+				return '127.0.0.1:53682'
+			}
 		},
 
 		// The box runs rclone authorize and gives back the provider's address.
@@ -710,6 +724,19 @@ export default {
 
 <style lang="scss" scoped>
 .backup-destinations {
+  ._tab-count {
+    display: inline-flex;
+    align-items: center;
+    height: 1.125rem;
+    margin-left: 0.375rem;
+    padding: 0 0.375rem;
+    border-radius: 0.5625rem;
+    background: rgba($primary, 0.14);
+    color: $primary;
+    font-size: 0.6875rem;
+    font-weight: 600;
+  }
+
   // a destination, the box itself: one row of tile, text, controls; the controls
   // take a line of their own on a phone
   .destination,

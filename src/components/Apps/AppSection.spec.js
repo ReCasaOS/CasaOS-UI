@@ -1,9 +1,15 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { forgetVirtualMachines, hasVirtualMachines, listVirtualMachines } from '@/components/VirtualMachines/entry'
 import { forgetFleet, hasFleet } from '@/components/Fleet/entry'
 import { hasLogs } from '@/components/Logs/entry'
+import { forgetSecurity, hasSecurity } from '@/components/Security/entry'
+import { forgetAIAccess, hasAIAccess } from '@/components/AIAccess/entry'
+import { followRescan, refresh as refreshVulnScan, vulnScan } from '@/service/vulnScan'
+import { getCard, getCards } from '@/service/moduleCards'
+import { cardsMixin } from '@/components/moduleCards/cardsMixin'
+import events from '@/events/events'
 import AppSection from '@/components/Apps/AppSection.vue'
 import GitAppModal from '@/components/Apps/GitAppModal.vue'
 
@@ -27,6 +33,24 @@ vi.mock('@/components/Fleet/entry', async importOriginal => ({
 	forgetFleet: vi.fn(),
 	fleetApplication: () => ({ name: 'Fleet' }),
 }))
+vi.mock('@/components/Security/entry', () => ({
+	SECURITY_APP_NAME: 'Security',
+	hasSecurity: vi.fn(() => Promise.resolve(false)),
+	forgetSecurity: vi.fn(),
+	securityApplication: () => ({ name: 'Security' }),
+}))
+vi.mock('@/components/AIAccess/entry', () => ({
+	AI_ACCESS_APP_NAME: 'AIAccess',
+	hasAIAccess: vi.fn(() => Promise.resolve(false)),
+	forgetAIAccess: vi.fn(),
+	aiAccessApplication: () => ({ name: 'AIAccess' }),
+}))
+vi.mock('@/service/vulnScan', async () => {
+	const { reactive } = await import('vue')
+	return { vulnScan: reactive({ apps: {}, ok: false }), refresh: vi.fn(() => Promise.resolve()), followRescan: vi.fn(() => Promise.resolve()) }
+})
+// the cards of the modules: whatever each test says the core and the modules answer
+vi.mock('@/service/moduleCards', async importOriginal => ({ ...await importOriginal(), getCards: vi.fn(), getCard: vi.fn() }))
 vi.mock('@/components/Logs/entry', async importOriginal => ({
 	...await importOriginal(),
 	hasLogs: vi.fn(() => Promise.resolve(false)),
@@ -247,6 +271,8 @@ describe('app section built-in cards', () => {
 			addVmCardWhenThere: vi.fn(),
 			addFleetCardWhenThere: vi.fn(),
 			addLogsCardWhenThere: vi.fn(),
+			addSecurityCardWhenThere: vi.fn(),
+			addAIAccessCardWhenThere: vi.fn(),
 		}
 		await AppSection.methods.getList.call(vm)
 		const names = vm.appList.map(app => app.name)
@@ -281,7 +307,7 @@ describe('app section built-in cards', () => {
 			$store: { getters: { canReadModule: () => true } },
 			getList: vi.fn(),
 		}
-		for (const method of ['retryList', 'saveSortIfChanged', 'saveSortData', 'probeCard', 'addVmCardWhenThere', 'addFleetCardWhenThere', 'addLogsCardWhenThere', 'onSortEnd']) {
+		for (const method of ['retryList', 'saveSortIfChanged', 'saveSortData', 'probeCard', 'addVmCardWhenThere', 'addFleetCardWhenThere', 'addLogsCardWhenThere', 'addSecurityCardWhenThere', 'addAIAccessCardWhenThere', 'onSortEnd']) {
 			vm[method] = AppSection.methods[method].bind(vm)
 		}
 		return { vm, toast, setCustomStorage }
@@ -326,6 +352,36 @@ describe('app section built-in cards', () => {
 		expect(saved[0]).toBe('Statistics')
 		expect(saved.indexOf('syncthing')).toBe(saved.indexOf('App Store') + 1)
 		expect(saved.indexOf('jellyfin')).toBe(saved.indexOf('Files') + 1)
+	})
+
+	// CasaOS#183: after an update the grid can answer before every app is back, and a card
+	// can join after another one's save; the saved place of what is missing must survive
+	it('a save from a list that lacks some saved apps keeps them at their place', () => {
+		const setCustomStorage = vi.fn()
+		const vm = {
+			appList: ['App Store', 'Files', 'jellyfin'].map(name => ({ name })),
+			savedOrder: ['App Store', 'syncthing', 'Files', 'Security', 'jellyfin', 'logs'],
+			gridMissing: false,
+			cardsProbing: [],
+			$api: { users: { setCustomStorage } },
+		}
+
+		AppSection.methods.saveSortData.call(vm)
+
+		expect(setCustomStorage).toHaveBeenCalledWith('app_order', { data: ['App Store', 'syncthing', 'Files', 'Security', 'jellyfin', 'logs'] })
+	})
+
+	it('a grid that answers without the apps yet does not lose their order', async () => {
+		hasVirtualMachines.mockResolvedValue(false)
+		const { vm, setCustomStorage } = failingGrid(['App Store', 'syncthing', 'Files', 'jellyfin'])
+		vm.$openAPI.appGrid.getAppGrid = () => Promise.resolve({ data: { data: [] } })
+		await AppSection.methods.getList.call(vm)
+		await vi.waitFor(() => expect(vm.cardsProbing).toEqual([]))
+
+		for (const [, { data }] of setCustomStorage.mock.calls) {
+			expect(data.indexOf('syncthing')).toBe(data.indexOf('App Store') + 1)
+			expect(data.indexOf('jellyfin')).toBe(data.indexOf('Files') + 1)
+		}
 	})
 
 	it('a failure after a good read keeps the apps shown', async () => {
@@ -392,7 +448,7 @@ describe('app section cards whose probes answer one after the other', () => {
 			$store: { getters: { canReadModule: () => true } },
 		}
 		Object.assign(vm, AppSection.data.call(vm), { appList: [], savedOrder: [] })
-		for (const method of ['getList', 'retryList', 'saveSortIfChanged', 'saveSortData', 'probeCard', 'addVmCardWhenThere', 'addFleetCardWhenThere', 'addLogsCardWhenThere']) {
+		for (const method of ['getList', 'retryList', 'saveSortIfChanged', 'saveSortData', 'probeCard', 'addVmCardWhenThere', 'addFleetCardWhenThere', 'addLogsCardWhenThere', 'addSecurityCardWhenThere', 'addAIAccessCardWhenThere']) {
 			vm[method] = AppSection.methods[method].bind(vm)
 		}
 		return { vm, stored, setCustomStorage }
@@ -442,7 +498,7 @@ describe('app section when the role changes from owner to plain account', () => 
 			$store: { getters: { canReadModule: () => may } },
 		}
 		Object.assign(vm, AppSection.data.call(vm), { appList: vm.appList, savedOrder: [] })
-		for (const method of ['getList', 'retryList', 'saveSortIfChanged', 'saveSortData', 'probeCard', 'addVmCardWhenThere', 'addFleetCardWhenThere', 'addLogsCardWhenThere', 'pollVms'])
+		for (const method of ['getList', 'retryList', 'saveSortIfChanged', 'saveSortData', 'probeCard', 'addVmCardWhenThere', 'addFleetCardWhenThere', 'addLogsCardWhenThere', 'addSecurityCardWhenThere', 'addAIAccessCardWhenThere', 'pollVms'])
 			vm[method] = AppSection.methods[method].bind(vm)
 		vm.vms = [{ name: 'a vm' }]
 
@@ -481,7 +537,7 @@ describe('app section of an account of role user', () => {
 			$store: { getters: { canReadModule: name => rights.includes(name) } },
 		}
 		Object.assign(vm, AppSection.data.call(vm), { appList: vm.appList, savedOrder: [] })
-		for (const method of ['getList', 'retryList', 'saveSortIfChanged', 'saveSortData', 'probeCard', 'addVmCardWhenThere', 'addFleetCardWhenThere', 'addLogsCardWhenThere', 'pollVms'])
+		for (const method of ['getList', 'retryList', 'saveSortIfChanged', 'saveSortData', 'probeCard', 'addVmCardWhenThere', 'addFleetCardWhenThere', 'addLogsCardWhenThere', 'addSecurityCardWhenThere', 'addAIAccessCardWhenThere', 'pollVms'])
 			vm[method] = AppSection.methods[method].bind(vm)
 		return vm
 	}
@@ -885,6 +941,37 @@ describe('app section with the system row (beta dashboard)', () => {
 		expect(AppSection.computed.dragOptions.call(vm).disabled).toBe(true)
 	})
 
+	it('sorts the grid with the filters, and never saves an order from a sorted grid (CasaOS#183)', () => {
+		const zulu = { name: 'zulu', app_type: 'v2app', status: 'running', title: { en_us: 'Zulu' } }
+		const alpha = { name: 'alpha', app_type: 'v2app', status: 'exited', title: { en_us: 'Alpha' } }
+		const mike = { name: 'mike', app_type: 'v2app', status: 'running', title: { en_us: 'Mike' } }
+		const vm = { compact: true, systemFirst: true, filter: 'all', sort: 'name', vms: [], memory: { mike: 500, zulu: 10 }, appList: [store, zulu, alpha, mike] }
+		vm.sortedView = AppSection.computed.sortedView.call(vm)
+		const names = () => get.call(vm).map(app => app.name)
+
+		expect(names()).toEqual(['alpha', 'mike', 'zulu'])
+		vm.sort = 'memory'
+		expect(names()).toEqual(['mike', 'zulu', 'alpha'])
+		vm.filter = 'running'
+		expect(names()).toEqual(['mike', 'zulu'])
+
+		// a drag of a sorted grid is no order to keep, and none starts
+		vm.filter = 'all'
+		set.call(vm, [alpha, mike, zulu])
+		expect(vm.appList).toEqual([store, zulu, alpha, mike])
+		expect(AppSection.computed.dragOptions.call(vm).disabled).toBe(true)
+
+		// back to the custom order: the order dragged, and dragging again
+		vm.sort = 'custom'
+		vm.sortedView = AppSection.computed.sortedView.call(vm)
+		expect(names()).toEqual(['zulu', 'alpha', 'mike'])
+		expect(AppSection.computed.dragOptions.call(vm).disabled).toBe(false)
+	})
+
+	it('does not sort the classic grid, which has no menu', () => {
+		expect(AppSection.computed.sortedView.call({ compact: false, sort: 'name' })).toBe(false)
+	})
+
 	it('changes nothing on the classic dashboard', () => {
 		const vm = { systemFirst: false, filter: 'all', vms: [], appList: [store, jellyfin, files, nextcloud] }
 		vm.systemApps = systemApps.call(vm)
@@ -1020,6 +1107,8 @@ describe('app section system subtitles (beta dashboard)', () => {
 	it('says what each system card is for', () => {
 		expect(subtitle('Files')).toBe('Your files')
 		expect(subtitle('Statistics')).toBe('CPU, memory, disks')
+		expect(subtitle('logs')).toBe('System and app logs')
+		expect(subtitle('AIAccess')).toBe('Connect AI assistants')
 		expect(subtitle('Fleet')).toBe('')
 	})
 
@@ -1107,5 +1196,362 @@ describe('app section and the apps hidden from the dashboard', () => {
 		const source = readFileSync('src/components/Apps/AppSection.vue', 'utf8')
 		expect(source).toContain('v-if="$store.getters.isAdmin && hiddenApps.length > 0" class="hidden-apps')
 		expect(source).toContain(`'is-dashboard-hidden': isHiddenApp(item)`)
+	})
+})
+
+// The Security card is there only where the vulnerability scan module answers, and comes
+// without a reload when the module is installed.
+describe('app section security card', () => {
+	function section(names, canWrite = true) {
+		const vm = { appList: names.map(name => ({ name })), cardsProbing: [], saveSortData: vi.fn(), canWrite }
+		vm.sortApps = AppSection.methods.sortApps.bind(vm)
+		vm.saveSortIfChanged = AppSection.methods.saveSortIfChanged.bind(vm)
+		vm.probeCard = AppSection.methods.probeCard.bind(vm)
+		return vm
+	}
+	const names = vm => vm.appList.map(app => app.name)
+
+	it('is there only where the module answers, at its saved place', async () => {
+		hasSecurity.mockResolvedValue(true)
+		const vm = section(['App Store', 'Files', 'jellyfin'])
+		await AppSection.methods.addSecurityCardWhenThere.call(vm, ['App Store', 'Files', 'Security', 'jellyfin'])
+		expect(names(vm)).toEqual(['App Store', 'Files', 'Security', 'jellyfin'])
+
+		hasSecurity.mockResolvedValue(false)
+		const other = section(['App Store', 'Files'])
+		await AppSection.methods.addSecurityCardWhenThere.call(other, [])
+		expect(names(other)).toEqual(['App Store', 'Files'])
+	})
+
+	it('asks a module that did not answer again a minute later, its saved place kept', async () => {
+		vi.useFakeTimers()
+		try {
+			hasSecurity.mockResolvedValueOnce(null).mockResolvedValueOnce(true)
+			const vm = section(['App Store', 'Files', 'jellyfin'])
+			vm.addSecurityCardWhenThere = AppSection.methods.addSecurityCardWhenThere.bind(vm)
+			await vm.addSecurityCardWhenThere(['App Store', 'Files', 'Security', 'jellyfin'])
+			expect(names(vm)).toEqual(['App Store', 'Files', 'jellyfin'])
+			expect(vm.saveSortData).not.toHaveBeenCalled()
+
+			await vi.advanceTimersByTimeAsync(60000)
+			expect(names(vm)).toEqual(['App Store', 'Files', 'Security', 'jellyfin'])
+		} finally {
+			vi.useRealTimers()
+		}
+	})
+
+	it('waits for the scan that follows an app installed, updated, changed or removed', () => {
+		const vm = {
+			getList: () => Promise.resolve(),
+			scrollToNewApp() {},
+			addIdToSessionStorage() {},
+			messageBusToast() {},
+			$t: text => text,
+			$buefy: { toast: { open() {} } },
+		}
+		const properties = { 'app:name': 'jellyfin', 'app:title': '{"en_us":"Jellyfin"}' }
+		followRescan.mockClear()
+		AppSection.sockets['app:install-end'].call(vm)
+		AppSection.sockets['app:uninstall-end'].call(vm)
+		AppSection.sockets['app:apply-changes-end'].call(vm, { Properties: properties })
+		AppSection.sockets['app:update-end'].call(vm, { Properties: { ...properties, 'app:updated': 'true' } })
+		expect(followRescan).toHaveBeenCalledTimes(4)
+
+		// an update that changed nothing leaves the images as they were
+		AppSection.sockets['app:update-end'].call(vm, { Properties: properties })
+		expect(followRescan).toHaveBeenCalledTimes(4)
+	})
+
+	it('comes when the module is installed and goes when it is removed, and the scans are read again', async () => {
+		hasSecurity.mockResolvedValue(true)
+		const vm = section(['App Store', 'jellyfin'])
+		await AppSection.methods.syncSecurityCard.call(vm)
+		expect(forgetSecurity).toHaveBeenCalled()
+		expect(names(vm)).toContain('Security')
+		expect(refreshVulnScan).toHaveBeenCalledWith({ force: true })
+
+		hasSecurity.mockResolvedValue(false)
+		await AppSection.methods.syncSecurityCard.call(vm)
+		expect(names(vm)).toEqual(['App Store', 'jellyfin'])
+	})
+
+	it('is not asked for an account that is not the administrator', async () => {
+		hasSecurity.mockClear()
+		const vm = section(['App Store'], false)
+		await AppSection.methods.syncSecurityCard.call(vm)
+		expect(hasSecurity).not.toHaveBeenCalled()
+		expect(names(vm)).toEqual(['App Store'])
+	})
+
+	it('says on its second line how many apps an update would fix', () => {
+		const vm = { appList: [], vms: [], $t: (key, params) => key.replace('{count}', params?.count) }
+		vulnScan.apps = {}
+		expect(AppSection.methods.systemSubtitle.call(vm, { name: 'Security' })).toBe('Vulnerability scan')
+		vulnScan.apps = { a: { actionable: true }, b: { actionable: false }, c: { actionable: true } }
+		expect(AppSection.methods.systemSubtitle.call(vm, { name: 'Security' })).toBe('Apps to update: 2')
+		vulnScan.apps = {}
+	})
+})
+
+// The AI access card is there only where the MCP module answers, and for the owner alone.
+describe('app section AI access card', () => {
+	function section(names, canWrite = true) {
+		const vm = { appList: names.map(name => ({ name })), cardsProbing: [], saveSortData: vi.fn(), canWrite }
+		vm.sortApps = AppSection.methods.sortApps.bind(vm)
+		vm.saveSortIfChanged = AppSection.methods.saveSortIfChanged.bind(vm)
+		vm.probeCard = AppSection.methods.probeCard.bind(vm)
+		return vm
+	}
+	const names = vm => vm.appList.map(app => app.name)
+
+	it('is there only where the module answers, at its saved place', async () => {
+		hasAIAccess.mockResolvedValue(true)
+		const vm = section(['App Store', 'Files', 'jellyfin'])
+		await AppSection.methods.addAIAccessCardWhenThere.call(vm, ['App Store', 'Files', 'AIAccess', 'jellyfin'])
+		expect(names(vm)).toEqual(['App Store', 'Files', 'AIAccess', 'jellyfin'])
+
+		hasAIAccess.mockResolvedValue(false)
+		const other = section(['App Store', 'Files'])
+		await AppSection.methods.addAIAccessCardWhenThere.call(other, [])
+		expect(names(other)).toEqual(['App Store', 'Files'])
+	})
+
+	it('comes when the module is installed and goes when it is removed', async () => {
+		hasAIAccess.mockResolvedValue(true)
+		const vm = section(['App Store', 'jellyfin'])
+		await AppSection.methods.syncAIAccessCard.call(vm)
+		expect(forgetAIAccess).toHaveBeenCalled()
+		expect(names(vm)).toContain('AIAccess')
+
+		hasAIAccess.mockResolvedValue(false)
+		await AppSection.methods.syncAIAccessCard.call(vm)
+		expect(names(vm)).toEqual(['App Store', 'jellyfin'])
+	})
+
+	it('asks a module that did not answer again a minute later, its saved place kept', async () => {
+		vi.useFakeTimers()
+		try {
+			hasAIAccess.mockResolvedValueOnce(null).mockResolvedValueOnce(true)
+			const vm = section(['App Store', 'Files', 'jellyfin'])
+			vm.addAIAccessCardWhenThere = AppSection.methods.addAIAccessCardWhenThere.bind(vm)
+			await vm.addAIAccessCardWhenThere(['App Store', 'Files', 'AIAccess', 'jellyfin'])
+			expect(names(vm)).toEqual(['App Store', 'Files', 'jellyfin'])
+			expect(vm.saveSortData).not.toHaveBeenCalled()
+
+			await vi.advanceTimersByTimeAsync(60000)
+			expect(names(vm)).toEqual(['App Store', 'Files', 'AIAccess', 'jellyfin'])
+		} finally {
+			vi.useRealTimers()
+		}
+	})
+
+	it('leaves no retry running once the section is gone', async () => {
+		vi.useFakeTimers()
+		try {
+			hasAIAccess.mockResolvedValue(null)
+			const vm = section(['App Store'])
+			vm.addAIAccessCardWhenThere = AppSection.methods.addAIAccessCardWhenThere.bind(vm)
+			await vm.addAIAccessCardWhenThere([])
+			expect(vi.getTimerCount()).toBe(1)
+			vm.unmounting = true
+			clearTimeout(vm.aiAccessRetry)
+			expect(vi.getTimerCount()).toBe(0)
+			await vm.addAIAccessCardWhenThere([])
+			expect(vi.getTimerCount()).toBe(0)
+		} finally {
+			hasAIAccess.mockResolvedValue(false)
+			vi.useRealTimers()
+		}
+	})
+
+	it('keeps its card when a change of modules gets no answer', async () => {
+		hasAIAccess.mockResolvedValue(true)
+		const vm = section(['App Store', 'jellyfin'])
+		await AppSection.methods.syncAIAccessCard.call(vm)
+		expect(names(vm)).toContain('AIAccess')
+		hasAIAccess.mockResolvedValue(null)
+		await AppSection.methods.syncAIAccessCard.call(vm)
+		expect(names(vm)).toContain('AIAccess')
+	})
+
+	it('is not asked for an account that is not the administrator', async () => {
+		hasAIAccess.mockClear()
+		const vm = section(['App Store'], false)
+		await AppSection.methods.syncAIAccessCard.call(vm)
+		expect(hasAIAccess).not.toHaveBeenCalled()
+		expect(names(vm)).toEqual(['App Store'])
+	})
+})
+
+// A module whose card has a link gets a tile in the grid, like the Logs and Security cards; the grid reads the cards with cardsMixin.
+describe('app section module tiles', () => {
+	const tp = (key, params = {}) => key.replace(/\{(\w+)\}/g, (_, name) => params[name])
+	const entry = name => ({ name, title: `Title ${name}`, route: `/v1/${name.replace(/-/g, '_')}`, ...(name === 'wake-on-lan' ? { foreign: true, repository: 'inkly/recasaos-wake-on-lan' } : {}) })
+	const cardsAnswer = (...names) => ({ data: { data: { modules: names.map(entry) } } })
+	const http = status => Object.assign(new Error(`status ${status}`), { status, data: null })
+	const descriptions = {
+		'/v1/wake_on_lan': { schema: 1, title: 'Wake-on-LAN', status: { level: 'ok', text: '3 machines' }, link: { label: 'Open', path: '/ui' } },
+		'/v1/router_admin': { schema: 1, title: 'Router', icon: 'internet-outline', link: { label: 'Open', path: '/' } },
+		'/v1/no_link': { schema: 1, title: 'No link', status: { level: 'ok', text: 'fine' } },
+	}
+
+	// the section with its real methods and the mixin's, the order kept as the server would
+	function section({ savedOrder = [], admin = true, links = [] } = {}) {
+		const stored = { order: savedOrder }
+		const setCustomStorage = vi.fn((key, { data }) => {
+			stored.order = data
+		})
+		const handlers = {}
+		const vm = {
+			$baseIp: 'localhost',
+			$t: tp,
+			$openAPI: { appGrid: { getAppGrid: () => Promise.resolve({ data: { data: [{ name: 'jellyfin' }] } }) } },
+			$api: { users: { getCustomStorage: () => Promise.resolve({ data: { data: { data: stored.order } } }), setCustomStorage } },
+			getLinkAppList: () => Promise.resolve(links.map(link => ({ ...link }))),
+			canWrite: admin,
+			$store: { getters: { canReadModule: () => true, isAdmin: admin }, state: { roleConfirmed: true } },
+			$EventBus: { $on: (event, fn) => { handlers[event] = fn }, $off: vi.fn() },
+		}
+		Object.assign(vm, cardsMixin.data.call(vm), AppSection.data.call(vm), { appList: [], savedOrder: [] })
+		Object.defineProperty(vm, 'cardsAllowed', { get: () => cardsMixin.computed.cardsAllowed.call(vm) })
+		for (const [name, method] of Object.entries({ ...cardsMixin.methods, ...AppSection.methods })) {
+			vm[name] = method.bind(vm)
+		}
+		return { vm, stored, setCustomStorage, handlers }
+	}
+	const names = vm => vm.appList.map(app => app.name)
+	const tile = (vm, name) => vm.appList.find(app => app.name === `module:${name}`)
+
+	beforeEach(() => {
+		hasVirtualMachines.mockResolvedValue(false)
+		getCards.mockReset()
+		getCards.mockResolvedValue(cardsAnswer('wake-on-lan', 'router-admin', 'no-link'))
+		getCard.mockReset()
+		getCard.mockImplementation(route => Promise.resolve({ data: descriptions[route] }))
+	})
+
+	it('gives a tile to a module whose card has a link, with its title and its page, and none to a card without a link', async () => {
+		const { vm } = section()
+		await vm.getList()
+		await vm.loadCards()
+
+		expect(names(vm)).toEqual(expect.arrayContaining(['module:wake-on-lan', 'module:router-admin']))
+		expect(names(vm)).not.toContain('module:no-link')
+		expect(tile(vm, 'wake-on-lan')).toMatchObject({ title: { en_us: 'Wake-on-LAN' }, status: 'running', app_type: 'system', moduleLink: '/v1/wake_on_lan/ui' })
+		// a card that is only a link is a tile all the same
+		expect(tile(vm, 'router-admin')).toMatchObject({ title: { en_us: 'Router' }, moduleLink: '/v1/router_admin/' })
+	})
+
+	it('says who made a foreign module under its tile, and nothing under one of ours', async () => {
+		const { vm } = section()
+		await vm.getList()
+		await vm.loadCards()
+
+		expect(vm.systemSubtitle(tile(vm, 'wake-on-lan'))).toBe('by inkly')
+		expect(vm.systemSubtitle(tile(vm, 'router-admin'))).toBe('')
+	})
+
+	it('does not save a saved order that has a tile before the cards are read, then puts the tile at its saved place', async () => {
+		const saved = ['module:wake-on-lan', 'Files', 'App Store', 'Statistics', 'jellyfin']
+		let answer
+		getCards.mockReturnValue(new Promise((resolve) => {
+			answer = resolve
+		}))
+		const { vm, stored, setCustomStorage } = section({ savedOrder: saved })
+		const cards = vm.loadCards()
+		await vm.getList()
+		await vm.getList()
+
+		expect(setCustomStorage).not.toHaveBeenCalled()
+		expect(names(vm)).not.toContain('module:wake-on-lan')
+
+		answer(cardsAnswer('wake-on-lan'))
+		await cards
+		expect(names(vm)[0]).toBe('module:wake-on-lan')
+		// the next reading of the list keeps it there, and the order saved has it first
+		await vm.getList()
+		expect(names(vm)[0]).toBe('module:wake-on-lan')
+		expect(stored.order[0]).toBe('module:wake-on-lan')
+	})
+
+	it('does not save a saved order that has a tile while the admin role is not confirmed yet', async () => {
+		const { vm, stored, setCustomStorage } = section({ savedOrder: ['module:wake-on-lan', 'Files', 'App Store', 'Statistics', 'jellyfin'] })
+		vm.$store.state.roleConfirmed = false
+		// the cards are not asked for before the role is known: the list is read twice meanwhile
+		await vm.loadCards()
+		await vm.getList()
+		await vm.getList()
+		expect(getCards).not.toHaveBeenCalled()
+		expect(setCustomStorage).not.toHaveBeenCalled()
+
+		vm.$store.state.roleConfirmed = true
+		await vm.loadCards()
+		await vm.getList()
+		expect(names(vm)[0]).toBe('module:wake-on-lan')
+		expect(stored.order[0]).toBe('module:wake-on-lan')
+	})
+
+	it('leaves alone a link app whose name begins like a tile', async () => {
+		const { vm } = section({ links: [{ name: 'module:nas', app_type: 'LinkApp', hostname: 'http://nas.lan' }] })
+		await vm.getList()
+		await vm.loadCards()
+		await vm.loadCards()
+
+		expect(names(vm).filter(name => name === 'module:nas')).toHaveLength(1)
+		expect(vm.appList.find(app => app.name === 'module:nas')).toMatchObject({ app_type: 'LinkApp' })
+		expect(names(vm)).toContain('module:wake-on-lan')
+	})
+
+	it('puts the tile at its saved place when the cards are read before the list', async () => {
+		const { vm, stored } = section({ savedOrder: ['Files', 'module:router-admin', 'App Store', 'Statistics', 'jellyfin'] })
+		await vm.loadCards()
+		await vm.getList()
+
+		expect(names(vm).indexOf('module:router-admin')).toBe(names(vm).indexOf('Files') + 1)
+		expect(stored.order.indexOf('module:router-admin')).toBe(stored.order.indexOf('Files') + 1)
+	})
+
+	it('takes the tile away when its card goes (a 401 when it is read again), and keeps it when the module fails for now', async () => {
+		const { vm } = section()
+		await vm.getList()
+		await vm.loadCards()
+		expect(names(vm)).toContain('module:wake-on-lan')
+
+		getCard.mockImplementation(route => route === '/v1/wake_on_lan' ? Promise.reject(http(500)) : Promise.resolve({ data: descriptions[route] }))
+		await vm.loadCards()
+		expect(names(vm)).toContain('module:wake-on-lan')
+
+		getCard.mockImplementation(route => route === '/v1/wake_on_lan' ? Promise.reject(http(401)) : Promise.resolve({ data: descriptions[route] }))
+		await vm.loadCards()
+		expect(names(vm)).not.toContain('module:wake-on-lan')
+		expect(names(vm)).toContain('module:router-admin')
+	})
+
+	it('follows the modules installed and removed, without a reload', async () => {
+		const { vm, handlers } = section()
+		cardsMixin.mounted.call(vm)
+		await vi.waitFor(() => expect(getCards).toHaveBeenCalledTimes(1))
+		await vm.getList()
+		await vi.waitFor(() => expect(names(vm)).toContain('module:wake-on-lan'))
+
+		getCards.mockResolvedValue(cardsAnswer('router-admin'))
+		await handlers[events.MODULES_CHANGED]()
+		expect(names(vm)).not.toContain('module:wake-on-lan')
+		expect(names(vm)).toContain('module:router-admin')
+
+		getCards.mockResolvedValue(cardsAnswer('router-admin', 'wake-on-lan'))
+		await handlers[events.MODULES_CHANGED]()
+		expect(names(vm)).toContain('module:wake-on-lan')
+		cardsMixin.beforeUnmount.call(vm)
+	})
+
+	it('gives no tile to an account that is not the administrator, and asks nothing for it', async () => {
+		const { vm } = section({ admin: false, savedOrder: ['module:wake-on-lan', 'Files'] })
+		await vm.loadCards()
+		await vm.getList()
+
+		expect(getCards).not.toHaveBeenCalled()
+		expect(getCard).not.toHaveBeenCalled()
+		expect(names(vm).some(name => name.startsWith('module:'))).toBe(false)
 	})
 })

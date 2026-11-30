@@ -5,7 +5,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h, nextTick } from 'vue'
 import ModulesModal from './ModulesModal.vue'
-import { JOB_NEXT, MODULE_POLL_MS, REASONS, STEP_TEXTS, TEXT, TIERS, reasonMessage } from './osModules'
+import { AUTO_UPDATE_REASONS, JOB_NEXT, MODULE_POLL_MS, REASONS, STEP_TEXTS, TEXT, TIERS, onlineNote, reasonMessage } from './osModules'
 import { POLL_MS, RESTART_LOOK_AFTER_MS } from './osUpgrade'
 import i18n from '@/plugins/i18n'
 
@@ -77,7 +77,9 @@ const refused = (error_code, data, code = 409) => ({ response: { status: code, d
 
 // ---- the mocked client --------------------------------------------------------------------------------------------------
 
-const calls = Object.fromEntries(['getModules', 'planModule', 'installModule', 'removeModule', 'getModuleStatus'].map(name => [name, vi.fn()]))
+// `lookModules` is getModules(true), the look for newer versions: kept apart, so that `getModules` counts the readings of the list as it always did
+const calls = Object.fromEntries(['getModules', 'lookModules', 'planModule', 'installModule', 'removeModule', 'getModuleStatus', 'setModuleAutoUpdate'].map(name => [name, vi.fn()]))
+const sys = { ...calls, getModules: (refresh, signal) => refresh ? calls.lookModules(refresh, signal) : calls.getModules() }
 let wrapper
 
 const answer = data => Promise.resolve({ data: { success: 200, message: 'ok', data } })
@@ -120,7 +122,7 @@ async function open(list = listRaw(), options = {}) {
 		calls.getModules.mockImplementation(() => answer(list))
 	wrapper = mount(ModulesModal, {
 		attachTo: document.body,
-		global: { plugins: [Buefy, i18n], mocks: { $api: { sys: calls }, $EventBus: eventBus } },
+		global: { plugins: [Buefy, i18n], mocks: { $api: { sys }, $EventBus: eventBus } },
 		...options,
 	})
 	await settle()
@@ -157,6 +159,8 @@ beforeEach(() => {
 	for (const fn of [...Object.values(calls), copy])
 		fn.mockReset()
 	calls.planModule.mockImplementation(() => answer(planRaw()))
+	// the look for newer versions answers what the list answers, unless a test says otherwise
+	calls.lookModules.mockImplementation(() => calls.getModules.getMockImplementation()?.())
 	calls.installModule.mockImplementation(() => answer(jobAnswer({ state: 'running', step: '' })))
 	calls.removeModule.mockImplementation(() => answer(jobAnswer({ state: 'running', step: '' })))
 	serveJob(IDLE)
@@ -194,12 +198,245 @@ describe('the list of modules', () => {
 		expect(text('.modules-description')).toContain('Create and run virtual machines')
 		expect(text('.modules-description')).toContain('A virtual machine can be given a USB device')
 		expect(text('.modules-tier')).toBe('Community')
-		expect(text('.modules-tier-sentence')).toBe('Tested only against a simulated machine, not a real one.')
+		expect(text('.modules-tier-sentence')).toBe('Written outside ReCasaOS, reviewed when it entered the catalogue, not tested by ReCasaOS.')
 		expect(text('.modules-offered')).toBe('Version offered: v0.1.0')
 		expect(wrapper.find('.modules-install').exists()).toBe(true)
 		expect(wrapper.find('.modules-install').text()).toBe('Install')
 		expect(wrapper.find('.modules-remove').exists()).toBe(false)
 		expect(wrapper.find('.modules-job').exists()).toBe(false)
+	})
+
+	describe('who wrote the module', () => {
+		const foreign = { repository: 'someone/CasaOS-Virt', foreign: true }
+
+		it('says a module written outside ReCasaOS, with a link to its repository', async () => {
+			await open(listRaw([moduleRaw(foreign)]))
+
+			expect(text('.modules-origin')).toContain('Written by someone, not by ReCasaOS.')
+			const link = wrapper.find('.modules-origin-link')
+			expect(link.text()).toBe('See its repository')
+			expect(link.attributes('href')).toBe('https://github.com/someone/CasaOS-Virt')
+			expect(link.attributes('target')).toBe('_blank')
+			expect(link.attributes('rel')).toBe('noopener noreferrer')
+		})
+
+		it('says "written outside ReCasaOS" with no name and no link when the repository is refused', async () => {
+			await open(listRaw([moduleRaw({ repository: 'javascript:alert(1)', foreign: true })]))
+
+			expect(text('.modules-origin')).toBe('Written outside ReCasaOS.')
+			expect(wrapper.find('.modules-origin-link').exists()).toBe(false)
+			expect(wrapper.find('.modules-origin a').exists()).toBe(false)
+		})
+
+		it('says nothing for a module of the organisation, whatever its tier, nor for an older core', async () => {
+			await open(listRaw([moduleRaw({ repository: 'ReCasaOS/CasaOS-Virt' })]))
+			expect(wrapper.find('.modules-origin').exists()).toBe(false)
+			await open(listRaw([moduleRaw()]))
+			expect(wrapper.find('.modules-origin').exists()).toBe(false)
+		})
+
+		it('says it in French', async () => {
+			i18n.global.locale = 'fr_fr'
+			await open(listRaw([moduleRaw(foreign)]))
+
+			expect(text('.modules-origin')).toContain('Écrit par someone, pas par ReCasaOS.')
+			expect(text('.modules-origin-link')).toBe('Voir son dépôt')
+		})
+	})
+
+	describe('a version that the catalogue withdrew', () => {
+		const withdrawn = reason => moduleRaw({ installed: { version: 'v0.1.0' }, withdrawn: { tag: 'v0.1.0', reason } })
+
+		it('warns, with the version, the reason and what happens next', async () => {
+			await open(listRaw([withdrawn('It loses the data of its disks.')]))
+
+			const warning = wrapper.find('.modules-withdrawn')
+			expect(warning.html()).toContain('is-warning')
+			expect(warning.text()).toContain('Version v0.1.0 was withdrawn from the catalogue.')
+			expect(warning.text()).toContain('Reason given: It loses the data of its disks.')
+			expect(warning.text()).toContain('It stays installed. Remove it, or wait for a later version.')
+			expect(wrapper.find('.modules-update-button').exists()).toBe(false)
+		})
+
+		it('shows markup as the text it is, and creates no element', async () => {
+			await open(listRaw([withdrawn('<img src=x onerror=alert(1)>')]))
+
+			expect(text('.modules-withdrawn')).toContain('<img src=x onerror=alert(1)>')
+			expect(wrapper.find('.modules-withdrawn img').exists()).toBe(false)
+		})
+
+		it('says nothing for a core that does not say it', async () => {
+			await open(listRaw([moduleRaw({ installed: { version: 'v0.1.0' } })]))
+			expect(wrapper.find('.modules-withdrawn').exists()).toBe(false)
+		})
+
+		it('says it in French', async () => {
+			i18n.global.locale = 'fr_fr'
+			await open(listRaw([withdrawn('Perte de données.')]))
+
+			expect(text('.modules-withdrawn')).toContain('La version v0.1.0 a été retirée du catalogue.')
+			expect(text('.modules-withdrawn')).toContain('Raison donnée : Perte de données.')
+			expect(text('.modules-withdrawn')).toContain('Il reste installé.')
+		})
+	})
+
+	describe('the switch of the night', () => {
+		const owned = (changes = {}) => moduleRaw({ repository: 'someone/CasaOS-Virt', foreign: true, installed: { version: 'v0.1.0' }, auto_update: false, ...changes })
+		const input = () => wrapper.find('.modules-auto-update input')
+
+		it('is there only for a module that says its setting, with its label and its sentence', async () => {
+			await open(listRaw([owned()]))
+			expect(text('.modules-auto-update')).toContain('Update it at night')
+			expect(text('.modules-auto-update')).toContain('Only when automatic updates are on, and 24 hours after a new version appears.')
+			expect(input().element.checked).toBe(false)
+
+			await open(listRaw([moduleRaw({ repository: 'ReCasaOS/CasaOS-Virt', installed: { version: 'v0.1.0' } })]))
+			expect(wrapper.find('.modules-auto-update').exists()).toBe(false)
+			await open(listRaw([moduleRaw({ installed: { version: 'v0.1.0' } })]))
+			expect(wrapper.find('.modules-auto-update').exists()).toBe(false)
+		})
+
+		it('calls the core with the name and the choice, and shows the value of the answer', async () => {
+			await open(listRaw([owned()]))
+			calls.setModuleAutoUpdate.mockImplementation(() => answer({ name: 'virt', auto_update: true }))
+			await input().setValue(true)
+			await settle()
+
+			expect(calls.setModuleAutoUpdate).toHaveBeenCalledTimes(1)
+			expect(calls.setModuleAutoUpdate).toHaveBeenCalledWith('virt', true)
+			expect(input().element.checked).toBe(true)
+			expect(wrapper.find('.modules-auto-update-error').exists()).toBe(false)
+		})
+
+		it('shows what the box holds when the answer says otherwise', async () => {
+			await open(listRaw([owned({ auto_update: true })]))
+			calls.setModuleAutoUpdate.mockImplementation(() => answer({ name: 'virt', auto_update: true }))
+			await input().setValue(false)
+			await settle()
+
+			expect(input().element.checked).toBe(true)
+		})
+
+		it('says why a refusal was made, goes back to what the box holds and reads the list again', async () => {
+			await open(listRaw([owned({ auto_update: true })]))
+			calls.getModules.mockClear()
+			calls.setModuleAutoUpdate.mockImplementation(failure(refused('not_installed', {})))
+			await input().setValue(false)
+			await settle()
+
+			expect(text('.modules-auto-update-error')).toContain(AUTO_UPDATE_REASONS.not_installed)
+			expect(text('.modules-auto-update-error')).not.toContain('remove')
+			expect(input().element.checked).toBe(true)
+			expect(calls.getModules).toHaveBeenCalledTimes(1)
+		})
+
+		it('says the catalogue that cannot be read in its own words, and not that ReCasaOS no longer offers the module', async () => {
+			await open(listRaw([owned()]))
+			calls.setModuleAutoUpdate.mockImplementation(failure(refused('catalogue', {})))
+			await input().setValue(true)
+			await settle()
+
+			expect(text('.modules-auto-update-error')).toContain('The catalogue cannot be read now: try again later.')
+			expect(text('.modules-auto-update-error')).not.toContain(REASONS.catalogue)
+		})
+
+		it('says a network failure, and goes back', async () => {
+			await open(listRaw([owned()]))
+			calls.setModuleAutoUpdate.mockImplementation(failure({ code: 'ERR_NETWORK', message: 'Network Error' }))
+			await input().setValue(true)
+			await settle()
+
+			expect(wrapper.find('.modules-auto-update-error').exists()).toBe(true)
+			expect(input().element.checked).toBe(false)
+		})
+
+		it('makes one call at a time: the switch is inactive while one is out', async () => {
+			await open(listRaw([owned()]))
+			const out = deferred()
+			calls.setModuleAutoUpdate.mockReturnValue(out.promise)
+			await input().setValue(true)
+			await settle()
+
+			expect(input().attributes('disabled')).toBeDefined()
+			wrapper.vm.setAutoUpdate(wrapper.vm.cards[0].module, false)
+			await settle()
+			expect(calls.setModuleAutoUpdate).toHaveBeenCalledTimes(1)
+			out.resolve({ data: { data: { name: 'virt', auto_update: true } } })
+			await settle()
+			expect(input().attributes('disabled')).toBeUndefined()
+		})
+
+		it('says a failure aloud, and keeps the focus on the switch that was used', async () => {
+			await open(listRaw([owned(), owned({ name: 'other' })]))
+			calls.setModuleAutoUpdate.mockImplementation(failure(refused('not_installed', {})))
+			const mine = wrapper.find('.modules-auto-update[data-module="virt"] input')
+			mine.element.focus()
+			await mine.setValue(true)
+			await settle()
+
+			expect(text('.modules-live')).toBe(AUTO_UPDATE_REASONS.not_installed)
+			const again = wrapper.find('.modules-auto-update[data-module="virt"] input').element
+			expect(document.activeElement).toBe(again)
+		})
+
+		it('redraws only the switch of that module', async () => {
+			await open(listRaw([owned(), owned({ name: 'other' })]))
+			const other = wrapper.find('.modules-auto-update[data-module="other"] input').element
+			calls.setModuleAutoUpdate.mockImplementation(failure(refused('not_installed', {})))
+			await wrapper.find('.modules-auto-update[data-module="virt"] input').setValue(true)
+			await settle()
+
+			expect(wrapper.find('.modules-auto-update[data-module="other"] input').element).toBe(other)
+		})
+
+		it('keeps the answer of the box against a list that was read before it, and takes a list read after it', async () => {
+			await open(listRaw([owned()]))
+			const older = deferred()
+			calls.getModules.mockImplementationOnce(() => older.promise)
+			wrapper.vm.loadList()
+			calls.setModuleAutoUpdate.mockImplementation(() => answer({ name: 'virt', auto_update: true }))
+			await input().setValue(true)
+			await settle()
+			older.resolve({ data: { data: listRaw([owned({ auto_update: false })]) } })
+			await settle()
+			expect(input().element.checked).toBe(true)
+
+			calls.getModules.mockImplementation(() => answer(listRaw([owned({ auto_update: false })])))
+			await wrapper.vm.loadList()
+			await settle()
+			expect(input().element.checked).toBe(false)
+		})
+
+		it('forgets the sentence of a failure when the list shows no switch for the module any more', async () => {
+			await open(listRaw([owned()]))
+			calls.setModuleAutoUpdate.mockImplementation(failure(refused('not_installed', {})))
+			await input().setValue(true)
+			await settle()
+			expect(wrapper.find('.modules-auto-update-error').exists()).toBe(true)
+
+			calls.getModules.mockImplementation(() => answer(listRaw([moduleRaw()])))
+			await wrapper.vm.loadList()
+			calls.getModules.mockImplementation(() => answer(listRaw([owned()])))
+			await wrapper.vm.loadList()
+			await settle()
+			expect(wrapper.find('.modules-auto-update-error').exists()).toBe(false)
+		})
+
+		it('says the request may have gone through when the answer has no setting', async () => {
+			await open(listRaw([owned()]))
+			calls.setModuleAutoUpdate.mockImplementation(() => answer({ name: 'virt' }))
+			await input().setValue(true)
+			await settle()
+
+			expect(text('.modules-auto-update-error')).toBe(TEXT.call.maybe)
+		})
+
+		it('says the label in French', async () => {
+			i18n.global.locale = 'fr_fr'
+			await open(listRaw([owned()]))
+
+			expect(text('.modules-auto-update')).toContain('Le mettre à jour la nuit')
+		})
 	})
 
 	it('says a module of the core in its words', async () => {
@@ -248,7 +485,7 @@ describe('the list of modules', () => {
 	it('says a module that the catalogue no longer has, and offers to remove it', async () => {
 		await open(listRaw([moduleRaw({ catalogue: false, tier: '', tag: '', installed: { version: 'v0.1.0' }, system: { supported: false, reasons: ['catalogue'] } })]))
 
-		expect(text('.modules-gone')).toBe('This release of ReCasaOS no longer offers this module.')
+		expect(text('.modules-gone')).toBe('ReCasaOS no longer offers this module.')
 		expect(wrapper.find('.modules-unsupported').exists()).toBe(false)
 		expect(wrapper.find('.modules-remove').exists()).toBe(true)
 		expect(wrapper.find('.modules-install').exists()).toBe(false)
@@ -258,7 +495,7 @@ describe('the list of modules', () => {
 		it('says that nothing is offered, and nothing else', async () => {
 			await open(listRaw([], { ok: false, error: 'none' }))
 
-			expect(text('.modules-none')).toBe('No module is offered by this release.')
+			expect(text('.modules-none')).toBe('No module is offered.')
 			expect(wrapper.find('.modules-card').exists()).toBe(false)
 			expect(wrapper.find('.modules-catalogue-bad').exists()).toBe(false)
 			expect(wrapper.find('.modules-install').exists()).toBe(false)
@@ -268,8 +505,8 @@ describe('the list of modules', () => {
 		it.each(['unreadable', 'invalid'])('says it, with the code small beside it, when the catalogue is %s', async (error) => {
 			await open(listRaw([], { ok: false, error }))
 
-			expect(text('.modules-none')).toBe('No module is offered by this release.')
-			expect(text('.modules-catalogue-bad')).toBe(`The list of modules of this release could not be read. ${error}`)
+			expect(text('.modules-none')).toBe('No module is offered.')
+			expect(text('.modules-catalogue-bad')).toBe(`The list of modules could not be read. ${error}`)
 		})
 
 		it('offers nothing to install even when the core lists modules, and keeps the ones that are installed', async () => {
@@ -426,11 +663,16 @@ describe('the plan of an install', () => {
 		expect(texts('.modules-dialog .modules-names:not(.modules-upgrades) li')).toEqual(['qemu-utils', 'libvirt-daemon-system'])
 		expect(texts('.modules-upgrades li')).toEqual(['libc6'])
 		expect(text('.modules-size-download')).toBe('Download of the packages: 50 MiB')
-		expect(text('.modules-size-archive')).toBe('Download of the module: 3 MiB')
 		expect(text('.modules-size-extra')).toBe('Room used on the disk by the packages: 200 MiB')
+		// the line of the version and the kind says the label only; the rest is in the details, closed until they are asked for
+		expect(text('.modules-dialog-summary')).toBe('Version v0.1.0 · Community')
+		expect(wrapper.find('.modules-details').exists()).toBe(false)
+		expect(wrapper.find('.modules-stay').exists()).toBe(false)
+		expect(text('.modules-checks-summary')).toContain('The 9 checks passed')
+		await press('.modules-details-toggle')
+		expect(text('.modules-size-archive')).toBe('Download of the module: 3 MiB')
 		expect(text('.modules-archive-url')).toBe(`The module comes from: ${URL_OK}`)
-		expect(text('.modules-dialog-tier')).toContain('Community')
-		expect(text('.modules-dialog-tier')).toContain('Tested only against a simulated machine, not a real one.')
+		expect(text('.modules-dialog-tier-sentence')).toBe('Written outside ReCasaOS, reviewed when it entered the catalogue, not tested by ReCasaOS.')
 		expect(text('.modules-stay')).toBe('The packages stay on the machine if you remove the module later.')
 		expect(wrapper.findAll('.modules-check')).toHaveLength(9)
 		expect(wrapper.findAll('.modules-check').every(check => check.classes().includes('is-passed'))).toBe(true)
@@ -464,10 +706,10 @@ describe('the plan of an install', () => {
 		expect(text('.modules-size-unknown')).toBe('ReCasaOS could not tell how much apt downloads.')
 	})
 
-	it('says that no package is installed, and lists at most 100', async () => {
+	it('lists at most 100 packages', async () => {
 		await open()
 		await installDialog({ packages: { to_install: [], to_upgrade: [], download_bytes: 0, extra_bytes: 0, known: true } })
-		expect(text('.modules-no-packages')).toBe('apt installs no package for this module.')
+		expect(wrapper.find('.modules-no-packages').exists()).toBe(false)
 		await press('.modules-dialog-cancel')
 
 		const names = Array.from({ length: 130 }, (_, index) => `pkg-${index}`)
@@ -562,6 +804,7 @@ describe('the plan of an install', () => {
 		await open()
 		await installDialog({ checks: okChecks().map(check => check.code === 'os' ? { ...check, detail } : check) })
 
+		await press('.modules-details-toggle')
 		const row = wrapper.findAll('.modules-check').find(check => check.find('code').text() === 'os')
 		expect(row.classes()).toContain('is-passed')
 		expect(row.find('.modules-check-detail').text()).toBe(detail)
@@ -753,12 +996,12 @@ describe('the install', () => {
 		expect(text('.modules-busy-sentence')).toBe(REASONS.busy)
 		expect(text('.modules-busy-detail')).toBe('Reported by ReCasaOS: an upgrade of the operating system is open')
 		expect(wrapper.find('.modules-install').attributes('disabled')).toBeDefined()
-		expect(calls.getModules).toHaveBeenCalledTimes(1)
+		expect(calls.getModules).toHaveBeenCalledTimes(2)
 
 		await press('.modules-busy-retry')
 
 		expect(wrapper.find('.modules-busy').exists()).toBe(false)
-		expect(calls.getModules).toHaveBeenCalledTimes(2)
+		expect(calls.getModules).toHaveBeenCalledTimes(3)
 		expect(wrapper.find('.modules-install').attributes('disabled')).toBeUndefined()
 	})
 
@@ -948,12 +1191,12 @@ describe('the job', () => {
 
 		it('stops when the job is over, and reads the list again', async () => {
 			await running('route')
-			expect(calls.getModules).toHaveBeenCalledTimes(1)
+			expect(calls.getModules).toHaveBeenCalledTimes(2)
 			serveJob(jobAnswer({ state: 'succeeded', step: 'done', ended_at: '2026-10-18T12:01:00Z' }, { installed: true }))
 			calls.getModules.mockImplementation(() => answer(listRaw([moduleRaw({ installed: { version: 'v0.1.0' } })])))
 			await tick(MODULE_POLL_MS.running)
 
-			expect(calls.getModules).toHaveBeenCalledTimes(2)
+			expect(calls.getModules).toHaveBeenCalledTimes(3)
 			const asked = calls.getModuleStatus.mock.calls.length
 			await tick(60000)
 			expect(calls.getModuleStatus).toHaveBeenCalledTimes(asked)
@@ -1117,7 +1360,7 @@ describe('the job', () => {
 			out.resolve({ data: { data: jobAnswer({ state: 'succeeded', step: 'done' }) } })
 			await tick(120000)
 			expect(calls.getModuleStatus).toHaveBeenCalledTimes(1)
-			expect(calls.getModules).toHaveBeenCalledTimes(1)
+			expect(calls.getModules).toHaveBeenCalledTimes(2)
 			expect(vi.getTimerCount()).toBe(0)
 		})
 
@@ -1719,12 +1962,85 @@ describe('a plan that cannot be confirmed says why', () => {
 		expect(wrapper.find('.modules-dialog-ok').exists()).toBe(false)
 	})
 
-	it('says a plan that installs no package as that, with the button', async () => {
+	it('says a plan that installs no package as a program and its service, says nothing empty, and has the button', async () => {
 		await open()
-		await installDialog({ packages: { to_install: [], to_upgrade: [], download_bytes: 0, extra_bytes: 0, known: true } })
+		await installDialog({ packages: { to_install: [], to_upgrade: [], download_bytes: 0, extra_bytes: 0, known: true }, archive: { url: URL_OK, bytes: 0 } })
 
-		expect(text('.modules-no-packages')).toBe('apt installs no package for this module.')
+		expect(text('.modules-does-heading')).toBe('What the install does')
+		expect(text('.modules-does')).toBe('A program and its service, which starts with the machine.')
+		const said = dialog().text()
+		for (const gone of ['apt installs no package', '0 B', 'Read it, then confirm', 'This is what the install does', 'stay on the machine if you remove'])
+			expect(said).not.toContain(gone)
+		expect(wrapper.find('.modules-sizes').exists()).toBe(false)
+		expect(wrapper.find('.modules-names').exists()).toBe(false)
+		await press('.modules-details-toggle')
+		expect(text('.modules-consequences')).toBe(TEXT.plan.consequencesNoPackages)
+		expect(wrapper.find('.modules-stay').exists()).toBe(false)
 		expect(wrapper.find('.modules-dialog-ok').exists()).toBe(true)
+	})
+
+	it('says a plan with packages with the list, the sizes, and the sentence about what stays in the details', async () => {
+		await open()
+		await installDialog()
+
+		expect(text('.modules-does')).toBe('A program and its service, which starts with the machine, and these system packages:')
+		expect(texts('.modules-dialog .modules-names:not(.modules-upgrades) li')).toEqual(['qemu-utils', 'libvirt-daemon-system'])
+		expect(text('.modules-size-download')).toBe('Download of the packages: 50 MiB')
+		expect(text('.modules-size-extra')).toBe('Room used on the disk by the packages: 200 MiB')
+		await press('.modules-details-toggle')
+		expect(text('.modules-consequences')).toBe(TEXT.plan.consequencesText)
+		expect(text('.modules-stay')).toBe('The packages stay on the machine if you remove the module later.')
+	})
+
+	describe('the details and the checks', () => {
+		it('is a button that says whether it is open, closed at first, and opens and closes with the keyboard', async () => {
+			await open()
+			await installDialog()
+			const toggle = () => wrapper.find('.modules-details-toggle')
+
+			expect(toggle().element.tagName).toBe('BUTTON')
+			expect(toggle().attributes('aria-expanded')).toBe('false')
+			expect(toggle().text()).toBe('See the details')
+			expect(wrapper.find('.modules-details').exists()).toBe(false)
+			await press('.modules-details-toggle')
+			expect(toggle().attributes('aria-expanded')).toBe('true')
+			expect(toggle().attributes('aria-controls')).toBe(wrapper.find('.modules-details').attributes('id'))
+			expect(toggle().text()).toBe('Hide the details')
+			expect(texts('.modules-details .modules-check')).toHaveLength(9)
+			await press('.modules-details-toggle')
+			expect(wrapper.find('.modules-details').exists()).toBe(false)
+		})
+
+		it('says one line when every check passed, and keeps the checks in the details', async () => {
+			await open()
+			await installDialog()
+
+			expect(text('.modules-checks-summary')).toContain('The 9 checks passed')
+			expect(wrapper.find('.modules-checks-bad').exists()).toBe(false)
+			expect(wrapper.findAll('.modules-check')).toHaveLength(0)
+		})
+
+		it('says the check that failed in the open, above the details, and counts it', async () => {
+			await open()
+			const checks = okChecks().map(check => check.code === 'busy' ? { ...check, ok: false, detail: 'not_checked' } : check)
+			await installDialog({ checks })
+
+			expect(wrapper.find('.modules-checks-bad .modules-check').classes()).toContain('is-notChecked')
+			expect(text('.modules-checks-summary')).toContain('1 of 9 checks did not pass')
+			expect(wrapper.findAll('.modules-checks-bad .modules-check')).toHaveLength(1)
+			await press('.modules-details-toggle')
+			expect(wrapper.findAll('.modules-details .modules-check')).toHaveLength(8)
+		})
+
+		it('says it in French', async () => {
+			i18n.global.locale = 'fr_fr'
+			await open()
+			await installDialog()
+
+			expect(text('.modules-does-heading')).toBe('Ce que fait l\'installation')
+			expect(text('.modules-checks-summary')).toContain('Les 9 vérifications ont réussi')
+			expect(text('.modules-details-toggle')).toBe('Voir le détail')
+		})
 	})
 
 	it('says what is on hold, and gives the command that takes the hold off as text to copy', async () => {
@@ -1895,12 +2211,12 @@ describe('the busy flag', () => {
 		calls.installModule.mockImplementation(failure(refused('busy', { reason: 'another job' })))
 		await press('.modules-dialog-ok')
 		await press('.modules-dialog-cancel')
-		expect(calls.getModules).toHaveBeenCalledTimes(1)
+		expect(calls.getModules).toHaveBeenCalledTimes(2)
 
 		serveJob(jobAnswer({ state: 'running', step: 'download' }))
 		await press('.modules-busy-retry')
 
-		expect(calls.getModules).toHaveBeenCalledTimes(2)
+		expect(calls.getModules).toHaveBeenCalledTimes(3)
 		expect(calls.getModuleStatus).toHaveBeenCalledWith('virt', expect.anything())
 		expect(wrapper.find('.modules-busy').exists()).toBe(false)
 		expect(wrapper.vm.follow).toBe('virt')
@@ -1919,7 +2235,7 @@ describe('a call that lost its answer', () => {
 
 		expect(dialog().exists()).toBe(false)
 		expect(text('.modules-job-title')).toBe('The install of Virtual machines is done.')
-		expect(calls.getModules).toHaveBeenCalledTimes(2)
+		expect(calls.getModules).toHaveBeenCalledTimes(3)
 		expect(text('.modules-installed')).toBe('Installed version: v0.1.0')
 		expect(wrapper.find('.modules-job-note').exists()).toBe(false)
 	})
@@ -2009,7 +2325,7 @@ describe('the list when the page learns that it is out of date', () => {
 		calls.installModule.mockImplementation(failure(refused('already_installed', {})))
 		await press('.modules-dialog-ok')
 
-		expect(calls.getModules).toHaveBeenCalledTimes(2)
+		expect(calls.getModules).toHaveBeenCalledTimes(3)
 		expect(wrapper.find('.modules-dialog-ok').exists()).toBe(false)
 		await press('.modules-dialog-cancel')
 		expect(wrapper.find('.modules-install').exists()).toBe(false)
@@ -2217,7 +2533,8 @@ describe('the confirmation of an install', () => {
 		await installDialog()
 
 		expect(text('.modules-dialog-about')).toContain('A virtual machine can be given a USB device')
-		expect(text('.modules-dialog-version')).toBe('Version offered: v0.1.0')
+		expect(text('.modules-dialog-version')).toBe('Version v0.1.0')
+		await press('.modules-details-toggle')
 		expect(text('.modules-consequences')).toBe(TEXT.plan.consequencesText)
 		expect(text('.modules-consequences')).toContain('apt as root')
 		expect(text('.modules-consequences')).toContain('/usr/bin')
@@ -2379,6 +2696,7 @@ describe('the Tab key inside the confirmation window, under the real hold of Bue
 	}
 	const inDialog = () => Boolean(document.activeElement?.closest('.modules-dialog'))
 	const cancel = () => wrapper.find('.modules-dialog-cancel').element
+	const first = () => wrapper.find('.modules-details-toggle').element
 	const ok = () => wrapper.find('.modules-dialog-ok').element
 
 	it('goes from the heading to the first control of the window, and not to the button of the card under it', async () => {
@@ -2389,19 +2707,19 @@ describe('the Tab key inside the confirmation window, under the real hold of Bue
 		const event = tab(heading)
 
 		expect(event.defaultPrevented).toBe(true)
-		expect(document.activeElement).toBe(cancel())
+		expect(document.activeElement).toBe(first())
 		expect(document.activeElement).not.toBe(wrapper.find('.modules-install').element)
 	})
 
 	it('goes from the last control to the first, and from the first to the last with the Shift key', async () => {
 		await opened()
 
-		cancel().focus()
-		expect(tab(cancel(), true).defaultPrevented).toBe(true)
+		first().focus()
+		expect(tab(first(), true).defaultPrevented).toBe(true)
 		expect(document.activeElement).toBe(ok())
 
 		expect(tab(ok()).defaultPrevented).toBe(true)
-		expect(document.activeElement).toBe(cancel())
+		expect(document.activeElement).toBe(first())
 	})
 
 	it('goes from the heading to the last control with the Shift key, and does not leave for what is before the window', async () => {
@@ -2440,7 +2758,7 @@ describe('the Tab key inside the confirmation window, under the real hold of Bue
 		expect(document.activeElement).toBe(card)
 
 		expect(tab(card).defaultPrevented).toBe(true)
-		expect(document.activeElement).toBe(cancel())
+		expect(document.activeElement).toBe(first())
 		card.focus()
 		expect(tab(card, true).defaultPrevented).toBe(true)
 		expect(document.activeElement).toBe(ok())
@@ -2506,7 +2824,7 @@ describe('the page', () => {
 		i18n.global.locale = 'fr_fr'
 		await open()
 
-		expect(text('.modules-tier-sentence')).toBe('Testé uniquement sur une machine simulée, pas sur une vraie.')
+		expect(text('.modules-tier-sentence')).toBe('Écrit hors de ReCasaOS, relu à son entrée au catalogue, non testé par ReCasaOS.')
 		expect(text('.modules-offered')).toBe('Version proposée : v0.1.0')
 		expect(wrapper.find('.modules-install').text()).toBe('Installer')
 	})
@@ -2535,6 +2853,234 @@ describe('the update of an installed module', () => {
 		wrapper.find('.modules-update-button').element.focus()
 		await press('.modules-update-button')
 	}
+	describe('a module written outside ReCasaOS', () => {
+		const foreign = { repository: 'someone/CasaOS-Virt', foreign: true }
+		const ok = () => wrapper.find('.modules-dialog-ok')
+		const tick = async (selector) => {
+			await wrapper.find(selector).setValue(true)
+			await settle()
+		}
+
+		it('warns at the top of the plan and keeps Install inactive until the box is ticked', async () => {
+			await open(listRaw([moduleRaw(foreign)]))
+			await installDialog()
+
+			expect(text('.modules-dialog-origin')).toContain('Written by someone, not by ReCasaOS.')
+			expect(text('.modules-dialog-origin')).toContain('It runs with every right on this machine.')
+			const link = wrapper.find('.modules-dialog-origin a')
+			expect(link.attributes('href')).toBe('https://github.com/someone/CasaOS-Virt')
+			expect([link.attributes('target'), link.attributes('rel')]).toEqual(['_blank', 'noopener noreferrer'])
+			expect(text('.modules-dialog-understood')).toBe('I understand that ReCasaOS did not write this module')
+			expect(ok().attributes('disabled')).toBeDefined()
+
+			await tick('.modules-dialog-understood input')
+			expect(ok().attributes('disabled')).toBeUndefined()
+		})
+
+		it('never calls the install while the box is unticked, whatever calls it', async () => {
+			await open(listRaw([moduleRaw(foreign)]))
+			await installDialog()
+			await wrapper.find('.modules-dialog-ok').trigger('click')
+			wrapper.vm.confirmDialog()
+			await settle()
+			expect(calls.installModule).not.toHaveBeenCalled()
+
+			await tick('.modules-dialog-understood input')
+			await press('.modules-dialog-ok')
+			expect(calls.installModule).toHaveBeenCalledTimes(1)
+			expect(calls.installModule).toHaveBeenCalledWith('virt', { plan_id: PLAN_ID })
+		})
+
+		it('asks again with the box unticked each time the window is opened', async () => {
+			await open(listRaw([moduleRaw(foreign)]))
+			await installDialog()
+			await tick('.modules-dialog-understood input')
+			await press('.modules-dialog-cancel')
+			await installDialog()
+
+			expect(wrapper.find('.modules-dialog-understood input').element.checked).toBe(false)
+			expect(ok().attributes('disabled')).toBeDefined()
+		})
+
+		it('keeps what it said when the list is read again under it', async () => {
+			await open(listRaw([moduleRaw(foreign)]))
+			await installDialog()
+			calls.getModules.mockImplementation(() => answer(listRaw([moduleRaw()])))
+			await wrapper.vm.loadList()
+			await settle()
+
+			expect(wrapper.find('.modules-dialog-origin').exists()).toBe(true)
+			expect(ok().attributes('disabled')).toBeDefined()
+		})
+
+		it('says the warning with no name and no link when the repository is refused', async () => {
+			await open(listRaw([moduleRaw({ repository: '../x', foreign: true })]))
+			await installDialog()
+
+			expect(text('.modules-dialog-origin')).toContain('Written outside ReCasaOS.')
+			expect(wrapper.find('.modules-dialog-origin a').exists()).toBe(false)
+		})
+
+		it('has no warning and no box for a module of the organisation', async () => {
+			await open(listRaw([moduleRaw({ repository: 'ReCasaOS/CasaOS-Virt' })]))
+			await installDialog()
+
+			expect(wrapper.find('.modules-dialog-origin').exists()).toBe(false)
+			expect(wrapper.find('.modules-dialog-understood').exists()).toBe(false)
+			expect(ok().attributes('disabled')).toBeUndefined()
+		})
+
+		it('has the warning and no box for an update', async () => {
+			await open(updatable(foreign))
+			await updateDialog()
+
+			expect(wrapper.find('.modules-dialog-origin').exists()).toBe(true)
+			expect(wrapper.find('.modules-dialog-understood').exists()).toBe(false)
+			expect(ok().attributes('disabled')).toBeUndefined()
+		})
+
+		it('has no box for a plan that is refused', async () => {
+			await open(listRaw([moduleRaw(foreign)]))
+			await installDialog({ refused: 'os', plan_id: '', checks: [{ code: 'os', ok: false, detail: 'x' }] })
+
+			expect(wrapper.find('.modules-dialog-understood').exists()).toBe(false)
+			expect(wrapper.find('.modules-dialog-ok').exists()).toBe(false)
+		})
+
+		it('says a withdrawn version with its reason, in the plan and in the refusal of the install', async () => {
+			const reason = 'It loses the data of its disks. <b>x</b>'
+			const checks = [{ code: 'catalogue', ok: true, detail: '' }, { code: 'withdrawn', ok: false, detail: reason }]
+			await open(listRaw([moduleRaw(foreign)]))
+			await installDialog({ refused: 'withdrawn', plan_id: '', checks })
+			expect(text('.modules-refused')).toContain(`ReCasaOS withdrew this version from the catalogue: ${reason}`)
+			expect(wrapper.find('.modules-refused b').exists()).toBe(false)
+
+			await press('.modules-dialog-cancel')
+			await installDialog()
+			await tick('.modules-dialog-understood input')
+			calls.installModule.mockImplementation(failure(refused('withdrawn', { reason, checks })))
+			await press('.modules-dialog-ok')
+			expect(text('.modules-dialog .modules-call-sentence')).toBe(`ReCasaOS withdrew this version from the catalogue: ${reason}`)
+		})
+
+		describe('the origin is read after the plan', () => {
+			const org = () => listRaw([moduleRaw({ repository: 'ReCasaOS/CasaOS-Virt' })])
+
+			it('takes it from a list read after the plan, whatever the list on the screen said', async () => {
+				await open(org())
+				calls.getModules.mockImplementation(() => answer(listRaw([moduleRaw(foreign)])))
+				await installDialog()
+
+				expect(text('.modules-dialog-origin')).toContain('Written by someone, not by ReCasaOS.')
+				expect(ok().attributes('disabled')).toBeDefined()
+			})
+
+			it('does not count a read that was already out when the plan answered: it reads again by itself', async () => {
+				await open(org())
+				const planning = deferred()
+				calls.planModule.mockImplementation(() => planning.promise)
+				await press('.modules-install')
+				const old = deferred()
+				calls.getModules.mockImplementationOnce(() => old.promise)
+				calls.getModules.mockImplementation(() => answer(listRaw([moduleRaw(foreign)])))
+				wrapper.vm.loadList()
+				const before = calls.getModules.mock.calls.length
+				planning.resolve({ data: { data: planRaw() } })
+				await settle()
+
+				expect(calls.getModules.mock.calls.length).toBe(before + 1)
+				expect(text('.modules-dialog-origin')).toContain('Written by someone')
+				old.resolve({ data: { data: org() } })
+				await settle()
+				expect(wrapper.find('.modules-dialog-origin').exists()).toBe(true)
+			})
+
+			it('shows no plan, and no button, when that read fails', async () => {
+				await open(listRaw([moduleRaw(foreign)]))
+				calls.getModules.mockImplementation(failure({ code: 'ERR_NETWORK', message: 'Network Error' }))
+				await installDialog()
+
+				expect(wrapper.find('.modules-dialog-ok').exists()).toBe(false)
+				expect(wrapper.find('.modules-dialog-retry').exists()).toBe(true)
+				expect(calls.installModule).not.toHaveBeenCalled()
+			})
+
+			it('has no button and sends nothing while the list is read again after plan_changed', async () => {
+				await open(listRaw([moduleRaw(foreign)]))
+				await installDialog()
+				await tick('.modules-dialog-understood input')
+				const reading = deferred()
+				calls.getModules.mockImplementation(() => reading.promise)
+				calls.installModule.mockImplementationOnce(failure(refused('plan_changed', {})))
+				await press('.modules-dialog-ok')
+
+				expect(wrapper.find('.modules-dialog-ok').exists()).toBe(false)
+				wrapper.vm.confirmDialog()
+				await settle()
+				expect(calls.installModule).toHaveBeenCalledTimes(1)
+				reading.resolve({ data: { data: listRaw([moduleRaw(foreign)]) } })
+				await settle()
+				expect(ok().attributes('disabled')).toBeDefined()
+			})
+		})
+
+		describe('a new plan', () => {
+			async function replanned(listAfter) {
+				await open(listRaw([moduleRaw(foreign)]))
+				await installDialog()
+				await tick('.modules-dialog-understood input')
+				expect(ok().attributes('disabled')).toBeUndefined()
+				calls.getModules.mockImplementation(() => answer(listAfter))
+				calls.installModule.mockImplementationOnce(failure(refused('plan_changed', {})))
+				await press('.modules-dialog-ok')
+			}
+
+			it('asks for the confirmation again after plan_changed', async () => {
+				await replanned(listRaw([moduleRaw(foreign)]))
+
+				expect(wrapper.find('.modules-dialog-understood input').element.checked).toBe(false)
+				expect(ok().attributes('disabled')).toBeDefined()
+			})
+
+			it('says the new owner when the module now comes from another repository', async () => {
+				await replanned(listRaw([moduleRaw({ repository: 'other/CasaOS-Virt', foreign: true })]))
+
+				expect(text('.modules-dialog-origin')).toContain('Written by other, not by ReCasaOS.')
+				expect(wrapper.find('.modules-dialog-origin a').attributes('href')).toBe('https://github.com/other/CasaOS-Virt')
+				expect(ok().attributes('disabled')).toBeDefined()
+			})
+
+			it('shows the box when the module was one of the organisation at the opening and is foreign at the new plan', async () => {
+				await open(listRaw([moduleRaw({ repository: 'ReCasaOS/CasaOS-Virt' })]))
+				await installDialog()
+				expect(wrapper.find('.modules-dialog-understood').exists()).toBe(false)
+				calls.getModules.mockImplementation(() => answer(listRaw([moduleRaw(foreign)])))
+				calls.installModule.mockImplementationOnce(failure(refused('plan_changed', {})))
+				await press('.modules-dialog-ok')
+
+				expect(wrapper.find('.modules-dialog-understood').exists()).toBe(true)
+				expect(ok().attributes('disabled')).toBeDefined()
+			})
+
+			it('has no warning and no box when the module is now one of the organisation', async () => {
+				await replanned(listRaw([moduleRaw({ repository: 'ReCasaOS/CasaOS-Virt' })]))
+
+				expect(wrapper.find('.modules-dialog-origin').exists()).toBe(false)
+				expect(wrapper.find('.modules-dialog-understood').exists()).toBe(false)
+				expect(ok().attributes('disabled')).toBeUndefined()
+			})
+		})
+
+		it('says the box in French', async () => {
+			i18n.global.locale = 'fr_fr'
+			await open(listRaw([moduleRaw(foreign)]))
+			await installDialog()
+
+			expect(text('.modules-dialog-understood')).toBe('Je comprends que ReCasaOS n\'a pas écrit ce module')
+			expect(text('.modules-dialog-origin')).toContain('Il s\'exécute avec tous les droits sur cette machine.')
+		})
+	})
+
 	// an update that is running, its window closed
 	async function updating(step = 'backup') {
 		await open(updatable())
@@ -2643,9 +3189,9 @@ describe('the update of an installed module', () => {
 			await open(updatable())
 			await updateDialog()
 
-			expect(text('.modules-dialog-installed')).toBe('Installed version: v0.1.2')
-			expect(text('.modules-dialog-version')).toBe('Version offered: v0.1.3')
-			expect(text('.modules-dialog .modules-dialog-line')).toBe('This is what the update does. Read it, then confirm.')
+			expect(text('.modules-dialog-summary')).toBe('Version v0.1.2 → v0.1.3 · Community')
+			expect(text('.modules-does-heading')).toBe('What the update does')
+			expect(dialog().text()).not.toContain('Read it, then confirm')
 			expect(text('.modules-update-added-heading')).toBe('These packages will be installed')
 			expect(texts('.modules-added li')).toEqual(['qemu-img'])
 			expect(texts('.modules-dropped li')).toEqual(['old-helper'])
@@ -2653,6 +3199,7 @@ describe('the update of an installed module', () => {
 			// the list of what apt installs is the one above: it is not said twice
 			expect(wrapper.findAll('.modules-dialog .modules-names:not(.modules-added):not(.modules-dropped):not(.modules-upgrades)')).toHaveLength(0)
 			expect(text('.modules-size-download')).toBe('Download of the packages: 1 MiB')
+			await press('.modules-details-toggle')
 			expect(texts('.modules-update-consequences li')).toEqual([
 				'The service of the module stops for a moment, then starts again.',
 				'This page does not touch the machines that the module runs, but the service that manages them is stopped for a moment: check that this is a good time.',
@@ -2836,7 +3383,7 @@ describe('the update of an installed module', () => {
 			expect(wrapper.find('.modules-update-button').attributes('disabled')).toBeUndefined()
 			// a list that is out of date is read again
 			if (code === 'up_to_date' || code === 'not_installed')
-				expect(calls.getModules).toHaveBeenCalledTimes(2)
+				expect(calls.getModules).toHaveBeenCalledTimes(3)
 		})
 	})
 
@@ -2876,7 +3423,7 @@ describe('the update of an installed module', () => {
 			expect(wrapper.find('.modules-advice').exists()).toBe(false)
 			expect(wrapper.find('.modules-kept').exists()).toBe(false)
 			// the list is read again: the new version is the installed one and there is no badge any more
-			expect(calls.getModules).toHaveBeenCalledTimes(2)
+			expect(calls.getModules).toHaveBeenCalledTimes(3)
 			expect(text('.modules-installed')).toBe('Installed version: v0.1.3')
 			expect(wrapper.find('.modules-update-badge').exists()).toBe(false)
 			expect(wrapper.find('.modules-update-button').exists()).toBe(false)
@@ -3034,5 +3581,288 @@ describe('the update of an installed module', () => {
 			expect(wrapper.find('.modules-log img').exists()).toBe(false)
 			expect(text('.modules-log-text')).toContain('<img src=x onerror=alert(1)>')
 		})
+	})
+})
+
+// ---- where the versions come from ---------------------------------------------------------------------------------------------
+
+describe('the look for newer versions', () => {
+	const GENERATED = '2026-11-20T08:00:00Z'
+	// a core that fetched the catalogue by itself, and says so
+	const online = (modules = [moduleRaw()], state = { ok: true, serial: 2, generated: GENERATED }) => listRaw(modules, { ok: true, online: state })
+	const installed = (changes = {}) => moduleRaw({ installed: { version: 'v0.1.0' }, ...changes })
+	// the same module, with a later version in the catalogue the look brought
+	const newer = () => installed({ tag: 'v0.2.0', update: { available: true, installed: 'v0.1.0', latest: 'v0.2.0' } })
+	const look = () => wrapper.find('.modules-look')
+	const sentence = (state, at = '') => {
+		const note = onlineNote({ state, at }, 'en_us')
+		return i18n.global.t(note.key, note.params)
+	}
+
+	it('shows the list it read, and then asks once, in the background, for newer versions', async () => {
+		const out = deferred()
+		calls.lookModules.mockReturnValue(out.promise)
+		await open(online([installed()]))
+
+		expect(calls.getModules).toHaveBeenCalledTimes(1)
+		expect(calls.getModules).toHaveBeenCalledWith()
+		expect(calls.lookModules).toHaveBeenCalledTimes(1)
+		expect(calls.lookModules).toHaveBeenCalledWith(true, expect.any(AbortSignal))
+		expect(calls.getModules.mock.invocationCallOrder[0]).toBeLessThan(calls.lookModules.mock.invocationCallOrder[0])
+		// the list is there before the look answers, and its buttons work
+		expect(text('.modules-installed')).toBe('Installed version: v0.1.0')
+		expect(wrapper.find('.modules-remove').attributes('disabled')).toBeUndefined()
+		expect(look().attributes('aria-disabled')).toBe('true')
+		expect(wrapper.find('.modules-look .mdi-spin').exists()).toBe(true)
+		// the look at the opening is not announced
+		expect(text('.modules-live')).toBe('')
+		await tick(120000)
+		expect(calls.lookModules).toHaveBeenCalledTimes(1)
+	})
+
+	it('shows the list the look brought, with the update it offers, and leaves the focus where it was', async () => {
+		const out = deferred()
+		calls.lookModules.mockReturnValue(out.promise)
+		await open(online([installed()]))
+		expect(wrapper.find('.modules-update-badge').exists()).toBe(false)
+		const focused = document.activeElement
+
+		out.resolve({ data: { data: online([newer()]) } })
+		await settle()
+
+		expect(text('.modules-update-badge')).toBe('Version v0.2.0 available')
+		expect(wrapper.find('.modules-update-button').exists()).toBe(true)
+		expect(look().attributes('aria-disabled')).toBeUndefined()
+		expect(wrapper.find('.modules-look .mdi-spin').exists()).toBe(false)
+		expect(document.activeElement).toBe(focused)
+		expect(calls.getModules).toHaveBeenCalledTimes(1)
+	})
+
+	it('says nothing and offers no button on an older core, which is still asked once and changes nothing', async () => {
+		const out = deferred()
+		calls.lookModules.mockReturnValue(out.promise)
+		await open(listRaw([installed()]))
+		const before = wrapper.find('.modal-card-body').html()
+
+		expect(wrapper.find('.modules-online').exists()).toBe(false)
+		expect(look().exists()).toBe(false)
+		expect(calls.lookModules).toHaveBeenCalledWith(true, expect.any(AbortSignal))
+
+		out.resolve({ data: { data: listRaw([installed()]) } })
+		await settle()
+		expect(wrapper.find('.modal-card-body').html()).toBe(before)
+		expect(calls.lookModules).toHaveBeenCalledTimes(1)
+	})
+
+	it('gives the look up when the window closes, and writes nothing after', async () => {
+		const out = deferred()
+		calls.lookModules.mockReturnValue(out.promise)
+		await open(online([installed()]))
+		const signal = calls.lookModules.mock.calls[0][1]
+		expect(signal.aborted).toBe(false)
+		const vm = wrapper.vm
+		const view = vm.view
+		close()
+
+		expect(signal.aborted).toBe(true)
+		out.reject(Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' }))
+		await settle()
+		expect(vm.view).toBe(view)
+		expect(vm.looking).toBe(true)
+	})
+
+	it.each([
+		['read', { ok: true, serial: 2, generated: GENERATED }],
+		['not read', { ok: false, error: 'none' }],
+	])('says no source for its versions when the list cannot be read (catalogue %s), and keeps the button', async (_, state) => {
+		await open(listRaw([installed()], { ok: false, error: 'unreadable', online: state }))
+
+		expect(wrapper.find('.modules-online-note').exists()).toBe(false)
+		expect(look().exists()).toBe(true)
+		expect(text('.modules-none')).toBe(TEXT.none)
+		expect(text('.modules-catalogue-bad')).toBe(`${TEXT.catalogueBad} unreadable`)
+	})
+
+	it('writes nothing when the window was closed before the look answered', async () => {
+		const out = deferred()
+		calls.lookModules.mockReturnValue(out.promise)
+		await open(online([installed()]))
+		const vm = wrapper.vm
+		const view = vm.view
+		close()
+
+		out.resolve({ data: { data: online([newer()]) } })
+		await settle()
+		expect(vm.view).toBe(view)
+		expect(vm.looking).toBe(true)
+		expect(vi.getTimerCount()).toBe(0)
+	})
+
+	it('ignores a look that answers after a later reading of the list, made when Check again was pressed', async () => {
+		const out = deferred()
+		calls.lookModules.mockReturnValue(out.promise)
+		await open(online())
+		await installDialog()
+		calls.installModule.mockImplementation(failure(refused('busy', { reason: 'another job' })))
+		await press('.modules-dialog-ok')
+		await press('.modules-dialog-cancel')
+		// the machine installed the module meanwhile: the reading of Check again says so
+		calls.getModules.mockImplementation(() => answer(online([installed()])))
+		await press('.modules-busy-retry')
+		expect(text('.modules-installed')).toBe('Installed version: v0.1.0')
+
+		// the look was asked before, and brings the list as it was then
+		out.resolve({ data: { data: online([moduleRaw({ tag: 'v0.2.0' })]) } })
+		await settle()
+		expect(text('.modules-installed')).toBe('Installed version: v0.1.0')
+		expect(wrapper.find('.modules-offered').exists()).toBe(false)
+		expect(look().attributes('aria-disabled')).toBeUndefined()
+	})
+
+	it('ignores a look that answers while a later reading of the list is out, and shows that reading', async () => {
+		const out = deferred()
+		calls.lookModules.mockReturnValue(out.promise)
+		await open(online())
+		await installDialog()
+		calls.installModule.mockImplementation(failure(refused('busy', { reason: 'another job' })))
+		await press('.modules-dialog-ok')
+		await press('.modules-dialog-cancel')
+		const reading = deferred()
+		calls.getModules.mockReturnValue(reading.promise)
+		await press('.modules-busy-retry')
+
+		out.resolve({ data: { data: online([moduleRaw({ tag: 'v0.2.0' })]) } })
+		await settle()
+		expect(text('.modules-offered')).toBe('Version offered: v0.1.0')
+
+		reading.resolve({ data: { data: online([installed()]) } })
+		await settle()
+		expect(text('.modules-installed')).toBe('Installed version: v0.1.0')
+	})
+
+	it('takes away the sentence that the list could not be read when a look brings it', async () => {
+		await open(online([installed()]))
+		await press('.modules-remove')
+		calls.removeModule.mockImplementation(failure(refused('busy', { reason: 'another job' })))
+		await press('.modules-dialog-ok')
+		await press('.modules-dialog-cancel')
+		calls.getModules.mockImplementation(failure({ response: { status: 502 } }))
+		await press('.modules-busy-retry')
+		expect(wrapper.find('.modules-list-error').exists()).toBe(true)
+
+		calls.lookModules.mockImplementation(() => answer(online([newer()])))
+		await press('.modules-look')
+		expect(wrapper.find('.modules-list-error').exists()).toBe(false)
+		expect(text('.modules-update-badge')).toBe('Version v0.2.0 available')
+	})
+
+	it('says nothing when the look fails or gets no answer, keeps the list, and lets it be asked again', async () => {
+		calls.lookModules.mockImplementation(failure({ response: { status: 502 } }))
+		await open(online([installed()]))
+
+		expect(wrapper.findAll('[role="alert"]')).toHaveLength(0)
+		expect(text('.modules-installed')).toBe('Installed version: v0.1.0')
+		expect(look().attributes('aria-disabled')).toBeUndefined()
+
+		calls.lookModules.mockImplementation(failure({ code: 'ECONNABORTED', message: 'timeout of 35000ms exceeded' }))
+		await press('.modules-look')
+		expect(calls.lookModules).toHaveBeenCalledTimes(2)
+		expect(wrapper.findAll('[role="alert"]')).toHaveLength(0)
+		expect(wrapper.find('.modules-list-error').exists()).toBe(false)
+		expect(text('.modules-installed')).toBe('Installed version: v0.1.0')
+		expect(look().attributes('aria-disabled')).toBeUndefined()
+	})
+
+	it('leaves an open confirmation as it was, with its module and its plan, when the look answers', async () => {
+		const out = deferred()
+		calls.lookModules.mockReturnValue(out.promise)
+		await open(online())
+		await installDialog()
+		const title = text('.modules-dialog-title')
+		expect(text('.modules-dialog-version')).toBe('Version v0.1.0')
+
+		out.resolve({ data: { data: online([moduleRaw({ tag: 'v0.2.0', title: 'Other title' })]) } })
+		await settle()
+		expect(dialog().exists()).toBe(true)
+		expect(text('.modules-dialog-title')).toBe(title)
+		expect(text('.modules-dialog-version')).toBe('Version v0.1.0')
+
+		await press('.modules-dialog-ok')
+		expect(calls.installModule).toHaveBeenCalledWith('virt', { plan_id: PLAN_ID })
+	})
+
+	it('has a button with a name, which asks once at a time and announces each look once', async () => {
+		await open(online([installed()]))
+		const button = look()
+		expect(button.element.tagName).toBe('BUTTON')
+		expect(button.attributes('type')).toBe('button')
+		expect(button.attributes('aria-label')).toBe(TEXT.lookAgain)
+		expect(calls.lookModules).toHaveBeenCalledTimes(1)
+
+		const out = deferred()
+		calls.lookModules.mockReturnValue(out.promise)
+		// two clicks before the page is drawn again: the second finds a look already out
+		button.trigger('click')
+		button.trigger('click')
+		await settle()
+		expect(calls.lookModules).toHaveBeenCalledTimes(2)
+		expect(calls.lookModules).toHaveBeenLastCalledWith(true, expect.any(AbortSignal))
+		expect(look().attributes('aria-disabled')).toBe('true')
+		expect(look().attributes('disabled')).toBeUndefined()
+		expect(text('.modules-live')).toBe(TEXT.loading)
+		// a press while the look is out asks nothing
+		await press('.modules-look')
+		expect(calls.lookModules).toHaveBeenCalledTimes(2)
+
+		out.resolve({ data: { data: online([newer()]) } })
+		await settle()
+		expect(look().attributes('aria-disabled')).toBeUndefined()
+		expect(text('.modules-live')).toBe('')
+		expect(text('.modules-update-badge')).toBe('Version v0.2.0 available')
+
+		// the next look is announced again
+		const again = deferred()
+		calls.lookModules.mockReturnValue(again.promise)
+		await press('.modules-look')
+		expect(calls.lookModules).toHaveBeenCalledTimes(3)
+		expect(text('.modules-live')).toBe(TEXT.loading)
+		again.resolve({ data: { data: online([newer()]) } })
+		await settle()
+		expect(text('.modules-live')).toBe('')
+	})
+
+	it('keeps the focus on the button while it looks and after the answer', async () => {
+		await open(online([installed()]))
+		const out = deferred()
+		calls.lookModules.mockReturnValue(out.promise)
+		look().element.focus()
+		await press('.modules-look')
+		expect(document.activeElement).toBe(look().element)
+
+		out.resolve({ data: { data: online([newer()]) } })
+		await settle()
+		expect(document.activeElement).toBe(look().element)
+	})
+
+	it('says where the versions come from, in each of the four states', async () => {
+		for (const [state, raw] of [
+			['ok', { ok: true, serial: 2, generated: GENERATED }],
+			['none', { ok: false, error: 'none' }],
+			['unreadable', { ok: false, error: 'unreadable' }],
+			['off', { ok: false, error: 'off' }],
+		]) {
+			await open(online([installed()], raw))
+			expect(text('.modules-online-note')).toBe(sentence(state, GENERATED))
+			expect(wrapper.find('.modules-online').classes()).toEqual(expect.arrayContaining(['is-size-7', '_has-text-gray']))
+			expect(look().exists()).toBe(true)
+			close()
+		}
+	})
+
+	it('shows the button with no sentence when the date of the catalogue cannot be written', async () => {
+		await open(online([installed()], { ok: true, serial: 2, generated: 'not a date' }))
+
+		expect(wrapper.find('.modules-online-note').exists()).toBe(false)
+		expect(look().exists()).toBe(true)
 	})
 })

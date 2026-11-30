@@ -1,32 +1,48 @@
 <template>
-	<div class="modal-card">
-		<header class="modal-card-head">
-			<h3 class="title is-header is-flex-grow-1">{{ $t('Change {name} to RAID 5', { name: array.name }) }}</h3>
+	<div class="modal-card raid-to-raid5">
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="swap-horizontal" /></span>
+			<div class="_text">
+				<h3 class="title is-header">{{ $t('Change {name} to RAID 5', { name: array.name }) }}</h3>
+			</div>
 			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close')" />
 		</header>
 		<section class="modal-card-body">
 			<b-loading v-model="isLoading" :is-full-page="false"></b-loading>
-			<p v-if="!isLoading && !isTrio && !candidates.length">
-				{{ $t('No blank disk is big enough: it must hold at least {size}.', { size: renderSize(array.component_size) }) }}
-			</p>
+			<section v-if="!isLoading && !isTrio && !candidates.length" class="settings-card has-anatomy">
+				<div class="_head">
+					<span class="_tile is-plain" aria-hidden="true"><b-icon icon="harddisk" /></span>
+					<p class="_text _hint">
+						{{ $t('No blank disk is big enough: it must hold at least {size}.', { size: renderSize(array.component_size) }) }}
+					</p>
+				</div>
+			</section>
 			<template v-else-if="!isLoading">
-				<p v-if="isTrio" class="mb-3">
-					{{ $t('The mirror of three drives becomes a RAID 5 of three drives: it holds twice as much, but survives one failed drive instead of two. {disk} comes out of the mirror, is erased and goes back in as the third drive, so no drive is needed. It stays usable while it reorganizes, which takes hours for large drives, so do not switch the box off before it is over.', { disk: name }) }}
-				</p>
-				<p v-else class="mb-3">
-					{{ $t('The mirror becomes a RAID 5 of three drives: it holds twice as much and still survives one failed drive. It stays usable while it reorganizes onto the new drive, which takes hours for large drives, so do not switch the box off before it is over.') }}
-				</p>
-				<b-field v-if="!isTrio" :label="$t('Drive')">
-					<b-select v-model="path" expanded>
-						<option v-for="disk in candidates" :key="disk.path" :value="disk.path">
-							{{ disk.name }} ({{ disk.model }} - {{ renderSize(disk.size) }})
-						</option>
-					</b-select>
-				</b-field>
+				<section class="settings-card has-anatomy">
+					<div class="_body pt-3">
+						<p v-if="isTrio">
+							{{ $t('The mirror of three drives becomes a RAID 5 of three drives: it holds twice as much, but survives one failed drive instead of two. {disk} comes out of the mirror, is erased and goes back in as the third drive, so no drive is needed. It stays usable while it reorganizes, which takes hours for large drives, so do not switch the box off before it is over.', { disk: name }) }}
+						</p>
+						<p v-else>
+							{{ $t('The mirror becomes a RAID 5 of three drives: it holds twice as much and still survives one failed drive. It stays usable while it reorganizes onto the new drive, which takes hours for large drives, so do not switch the box off before it is over.') }}
+						</p>
+						<b-field v-if="!isTrio" :label="$t('Drive')" class="mb-0">
+							<b-select v-model="path" expanded>
+								<option v-for="disk in candidates" :key="disk.path" :value="disk.path">
+									{{ disk.name }} ({{ disk.model }} - {{ renderSize(disk.size) }})
+								</option>
+							</b-select>
+						</b-field>
+					</div>
+				</section>
 				<p class="has-text-danger mb-3">{{ $t('Everything on {disk} is erased.', { disk: name }) }}</p>
-				<b-field :label="$t('Type {disk} to confirm', { disk: name })">
-					<b-input v-model="typed" autocomplete="off"></b-input>
-				</b-field>
+				<section class="settings-card has-anatomy">
+					<div class="_body pt-3">
+						<b-field :label="$t('Type {disk} to confirm', { disk: name })" class="mb-0">
+							<b-input v-model="typed" autocomplete="off"></b-input>
+						</b-field>
+					</div>
+				</section>
 			</template>
 		</section>
 		<footer class="modal-card-foot is-justify-content-flex-end">

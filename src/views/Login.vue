@@ -59,7 +59,7 @@
 	</div>
 
 	<div v-else id="login-page" class="is-flex is-justify-content-center is-align-items-center ">
-		<div v-if="!isLoading" class="login-panel step4 is-shadow">
+		<div v-if="!isLoading" class="login-panel step4">
 			<div class="is-flex is-justify-content-center pb-3 ">
 				<div class="has-text-centered">
 					<b-image :src-fallback="require('@/assets/img/account/default-avatar.svg')" src="/v1/users/image?path=/var/lib/casaos/1/avatar.png" class="is-128x128" rounded></b-image>
@@ -258,33 +258,39 @@ export default {
 	position: relative;
 	z-index: 500;
 
+	// the card of the windows and of the beta sign-in page, on the wallpaper
 	.login-panel {
 		text-align: left;
-		background: var(--casa-frost);
-		backdrop-filter: blur(1rem);
-		border-radius: 8px;
-		padding: 2.5rem 4rem;
+		color: var(--casa-text);
+		background: var(--casa-surface);
+		border: 1px solid var(--casa-border-faint);
+		border-radius: 14px;
+		box-shadow: 0 16px 48px rgb(0 0 0 / 18%);
+		padding: 1.75rem 2rem;
 
 		.label {
-			color: #dfdfdf;
+			color: var(--casa-text);
 		}
 
 		.input {
-			background: var(--casa-frost-input);
-			border-color: transparent;
+			background: var(--casa-surface);
+		}
+
+		// a refused field keeps its red frame; a valid one gets no green frame, as before (it has its tick)
+		.input:not(.is-danger) {
+			border-color: var(--casa-border-strong);
 		}
 
 		&.step1 {
-			padding: 4rem 6rem;
+			padding: 2.5rem 3.5rem;
 		}
 
 		&.step2 {
-			padding: 2.5rem 4rem;
 			width: 32rem;
 		}
 
 		&.step3 {
-			padding: 4rem 8rem;
+			padding: 2.5rem 4.5rem;
 		}
 
 		&.step4 {
@@ -295,21 +301,8 @@ export default {
 
 @media screen and (max-width: 480px) {
 	.login-panel {
-		text-align: left;
-		background: var(--casa-frost);
-		backdrop-filter: blur(1rem);
-		border-radius: 8px;
-		margin: 0 2rem;
-		padding: 2rem !important;
-
-		.label {
-			color: #dfdfdf;
-		}
-
-		.input {
-			background: var(--casa-frost-input);
-			border-color: transparent;
-		}
+		margin: 0 1rem;
+		padding: 1.5rem 1.25rem !important;
 
 		.is-128x128 {
 			height: 96px;
@@ -331,7 +324,7 @@ export default {
 		}
 
 		&.step3 {
-			padding: 4rem !important;
+			padding: 2.5rem !important;
 		}
 	}
 }

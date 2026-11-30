@@ -1,8 +1,9 @@
 <template>
-	<div class="modal-card touch-targets">
+	<div class="modal-card update-complete-modal touch-targets">
 		<!-- Modal-Card Header Start -->
-		<header class="modal-card-head">
-			<div class="is-flex-grow-1">
+		<header class="modal-card-head has-tile">
+			<span class="_tile is-ok" aria-hidden="true"><b-icon icon="check-circle-outline" /></span>
+			<div class="_text">
 				<h3 class="title is-header">{{ $t('Update completed') }}</h3>
 			</div>
 			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close');" />
@@ -10,22 +11,27 @@
 		<!-- Modal-Card Header End -->
 		<!-- Modal-Card Body Start -->
 		<section class="modal-card-body ">
-			<div class="node-card mt-5">
-				<div class="update-info-container  is-size-14px " v-dompurify-html="markdownToHtml"></div>
-				<div class="mt-2rem">
-					<h3 class="title is-5 mb-2">{{ $t('Let more friends know') }}</h3>
-					<div class=" is-size-14px">{{ $t('Please share to friends who are concerned about family and data privacy to join and use CasaOS.') }}
+			<div class="update-info-container  is-size-14px " v-dompurify-html="markdownToHtml"></div>
+
+			<section class="settings-card has-anatomy mt-3">
+				<div class="_head">
+					<span class="_tile is-plain" aria-hidden="true"><b-icon icon="share-variant-outline" /></span>
+					<div class="_text">
+						<h3 class="_name">{{ $t('Let more friends know') }}</h3>
+						<div class="_hint">{{ $t('Please share to friends who are concerned about family and data privacy to join and use CasaOS.') }}
+						</div>
 					</div>
 				</div>
 
-				<div class="buttons is-justify-content-center mt-4">
-					<b-button v-for="site in shareSites" :key="site" :aria-label="$t('Share on {network}', { network: site[0].toUpperCase() + site.slice(1) })"
-						:icon-left="site" :type="`is-${site}`" class="ml-3 mr-3" icon-pack="casa" @click="share(site)">
-						{{ $t('Share') }}
-					</b-button>
+				<div class="_foot">
+					<div class="buttons is-justify-content-center mb-0 is-flex-grow-1">
+						<b-button v-for="site in shareSites" :key="site" :aria-label="$t('Share on {network}', { network: site[0].toUpperCase() + site.slice(1) })"
+							:icon-left="site" :type="`is-${site}`" class="ml-3 mr-3" icon-pack="casa" @click="share(site)">
+							{{ $t('Share') }}
+						</b-button>
+					</div>
 				</div>
-
-			</div>
+			</section>
 		</section>
 		<!-- Modal-Card Body End -->
 		<footer class="modal-card-foot is-justify-content-flex-end">

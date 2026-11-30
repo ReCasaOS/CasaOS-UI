@@ -1,8 +1,5 @@
 <template>
 	<section v-if="isAdmin" class="modal-card-body app-visibility">
-		<h4 class="title is-6 mb-3">
-			{{ $t('Visibility') }}
-		</h4>
 		<b-message v-if="error" class="mb-3" size="is-small" type="is-danger">
 			{{ error }}
 			<b-button v-if="!loaded" class="retry-visibility ml-2" rounded size="is-small" @click="load">
@@ -11,32 +8,52 @@
 		</b-message>
 
 		<!-- for every account, the admin included; saved at once, apart from the ticks below -->
-		<div v-if="loaded && dashboardKnown" class="_row _box mb-4">
-			<b-switch v-model="onDashboardHidden" :disabled="savingDashboard" class="hide-from-dashboard" size="is-small" @update:model-value="saveDashboard">
-				{{ $t('Hide from the dashboard') }}
-			</b-switch>
-			<p class="is-size-7 _has-text-gray mt-1">
-				{{ $t('For every account, yours included. The app keeps running; find it again under the app list.') }}
-			</p>
-		</div>
-
-		<p v-if="loaded && !users.length" class="no-user-account is-size-7 _has-text-gray">
-			{{ $t('Create an account to hide this app from it.') }}
-		</p>
-		<template v-else-if="loaded">
-			<p v-if="!hidden.length" class="visible-to-all is-size-7 _has-text-gray mb-3">
-				{{ $t('The app is visible to every account.') }}
-			</p>
-			<div v-for="u in users" :key="u.id" class="_row _box mb-2">
-				<b-checkbox v-model="hidden" :native-value="u.id">
-					{{ $t('Hidden for {name}', { name: u.username }) }}
-				</b-checkbox>
+		<section v-if="loaded && dashboardKnown" class="settings-card has-anatomy">
+			<div class="_head">
+				<span class="_tile is-plain" aria-hidden="true"><b-icon icon="eye-off-outline" /></span>
+				<div class="_text">
+					<b-switch v-model="onDashboardHidden" :disabled="savingDashboard" class="hide-from-dashboard" size="is-small" @update:model-value="saveDashboard">
+						{{ $t('Hide from the dashboard') }}
+					</b-switch>
+					<p class="_hint mt-1">
+						{{ $t('For every account, yours included. The app keeps running; find it again under the app list.') }}
+					</p>
+				</div>
 			</div>
-		</template>
+		</section>
+
+		<section v-if="loaded && !users.length" class="settings-card has-anatomy">
+			<div class="_head">
+				<p class="no-user-account _text _hint">
+					{{ $t('Create an account to hide this app from it.') }}
+				</p>
+			</div>
+		</section>
+		<section v-else-if="loaded" class="settings-card has-anatomy">
+			<div class="_head">
+				<div class="_text">
+					<p class="_name">{{ $t('Accounts') }}</p>
+					<p v-if="!hidden.length" class="visible-to-all _hint">
+						{{ $t('The app is visible to every account.') }}
+					</p>
+				</div>
+				<span v-if="hiddenCount" class="_chip">{{ hiddenCount === 1 ? $t('Hidden for {count} account', { count: 1 }) : $t('Hidden for {count} accounts', { count: hiddenCount }) }}</span>
+			</div>
+			<div class="_body _accounts">
+				<div v-for="u in users" :key="u.id" class="_row">
+					<span class="_tile is-plain _small" aria-hidden="true">{{ u.username.charAt(0).toUpperCase() }}</span>
+					<b-checkbox v-model="hidden" :native-value="u.id">
+						{{ $t('Hidden for {name}', { name: u.username }) }}
+					</b-checkbox>
+				</div>
+			</div>
+		</section>
 		<!-- with no user account left, ids the server still holds can be cleared -->
-		<b-button v-if="loaded && (users.length || hidden.length)" class="save-visibility mt-2" :loading="saving" rounded type="is-primary" @click="save">
-			{{ $t('Save') }}
-		</b-button>
+		<div v-if="loaded && (users.length || hidden.length)" class="is-flex is-justify-content-flex-end">
+			<b-button class="save-visibility" :loading="saving" rounded type="is-primary" @click="save">
+				{{ $t('Save') }}
+			</b-button>
+		</div>
 	</section>
 </template>
 
@@ -61,6 +78,10 @@ export default {
 		},
 		isDirty() {
 			return this.loaded && !sameIds(this.hidden, this.saved)
+		},
+		// the ids of accounts that no longer exist are not counted: they have no line here
+		hiddenCount() {
+			return this.users.filter(u => this.hidden.includes(u.id)).length
 		},
 	},
 	watch: {
@@ -137,3 +158,21 @@ export default {
 	},
 }
 </script>
+
+<style lang="scss" scoped>
+// one account per line, the card's rule between them
+._accounts {
+	gap: 0;
+	padding-top: 0;
+	padding-bottom: 0.25rem;
+}
+
+// an account's initial: a tile smaller than a card's
+._accounts ._tile._small {
+	width: 2rem;
+	height: 2rem;
+	border-radius: 0.625rem;
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
+</style>

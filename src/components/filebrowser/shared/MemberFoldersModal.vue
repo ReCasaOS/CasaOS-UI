@@ -1,48 +1,56 @@
 <template>
 	<div class="modal-card member-folders-modal">
-		<header class="modal-card-head">
-			<h3 class="title is-header">
-				{{ $t('Folders of {name}', { name: username }) }}
-			</h3>
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="folder-account-outline" /></span>
+			<div class="_text">
+				<h3 class="title is-header">
+					{{ $t('Folders of {name}', { name: username }) }}
+				</h3>
+			</div>
 		</header>
 
 		<section class="modal-card-body">
-			<p class="has-text-full-03 is-size-7 mb-4">
+			<p class="has-text-full-03 is-size-7 mb-3">
 				{{ $t('The folders this account can open:') }}
 			</p>
 			<!-- opened from Accounts: the account's folders in Files, ticked with their mode, to review before Save -->
-			<b-message v-if="preset.length" class="mb-4" size="is-small" type="is-info" data-preset>
+			<b-message v-if="preset.length" class="mb-3" size="is-small" type="is-info" data-preset>
 				{{ $t('Its folders in Files are ticked, each as it reads or writes there. Folders already shared keep their other accounts; a folder shared for the first time is shared with this account alone.') }}
 			</b-message>
 
-			<b-message v-if="error" class="mb-4" size="is-small" type="is-danger">
+			<b-message v-if="error" class="mb-3" size="is-small" type="is-danger">
 				{{ error }}
 			</b-message>
 
 			<b-loading v-model="isLoading" :is-full-page="false" />
 
-			<!-- The top-level folders of /DATA, the mounted disks and whatever is
-			already shared. Ticking one that is not shared yet shares it with this
-			account on Save. A guest share is open to everyone, so it is shown
-			ticked and fixed. -->
-			<div v-for="row in rows" :key="row.path"
-				class="member-folders-modal__row is-flex is-align-items-center">
-				<b-checkbox v-model="selected[row.path]" :disabled="row.guest" class="mr-2" />
-				<b-icon :icon="row.disk ? 'harddisk' : 'folder-outline'" class="mr-2" size="is-small" />
-				<span :class="{ 'has-text-full-03': !selected[row.path] }" :title="row.path"
-					class="member-folders-modal__name is-flex-grow-1">
-					{{ row.name }}
-				</span>
-				<span v-if="row.guest" class="has-text-full-03 is-size-7">{{ $t('Everyone') }}</span>
-				<b-select v-else v-model="access[row.path]" :disabled="!selected[row.path]" size="is-small">
-					<option value="rw">{{ $t('Read and write') }}</option>
-					<option value="ro">{{ $t('Read only') }}</option>
-				</b-select>
-			</div>
-
-			<b-button class="mt-3" icon-left="plus" rounded size="is-small" @click="addFolder">
-				{{ $t('Add folder') }}
-			</b-button>
+			<section class="settings-card has-anatomy">
+				<!-- The top-level folders of /DATA, the mounted disks and whatever is
+				already shared. Ticking one that is not shared yet shares it with this
+				account on Save. A guest share is open to everyone, so it is shown
+				ticked and fixed. -->
+				<div v-if="rows.length" class="_rows px-4 py-1">
+					<div v-for="row in rows" :key="row.path"
+						class="member-folders-modal__row _row is-flex-wrap-nowrap">
+						<b-checkbox v-model="selected[row.path]" :disabled="row.guest" class="mr-0" />
+						<b-icon :icon="row.disk ? 'harddisk' : 'folder-outline'" size="is-small" />
+						<span :class="{ 'has-text-full-03': !selected[row.path] }" :title="row.path"
+							class="member-folders-modal__name _grow">
+							{{ row.name }}
+						</span>
+						<span v-if="row.guest" class="has-text-full-03 is-size-7 is-flex-shrink-0">{{ $t('Everyone') }}</span>
+						<b-select v-else v-model="access[row.path]" :disabled="!selected[row.path]" size="is-small">
+							<option value="rw">{{ $t('Read and write') }}</option>
+							<option value="ro">{{ $t('Read only') }}</option>
+						</b-select>
+					</div>
+				</div>
+				<div class="_foot">
+					<b-button icon-left="plus" rounded size="is-small" @click="addFolder">
+						{{ $t('Add folder') }}
+					</b-button>
+				</div>
+			</section>
 		</section>
 
 		<footer class="modal-card-foot is-flex is-align-items-center">
@@ -268,8 +276,9 @@ export default {
     overflow-y: auto;
   }
 
-  &__row {
-    min-height: 2.5rem;
+  // alone on its card while the folders are read: no line above it
+  ._foot:first-child {
+    border-top: 0;
   }
 
   &__name {

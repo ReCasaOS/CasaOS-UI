@@ -110,6 +110,11 @@
 							</div>
 							<p v-if="backup.status === 'failed' && canWrite" class="panel-error" :title="backup.error">{{ backup.error }}</p>
 							<p v-if="nextBackup" class="tile-detail">{{ $t('Next: {when}', { when: nextBackup }) }}</p>
+							<!-- scheduled tasks wait until its report is closed: said where they are -->
+							<template v-if="rebuildOpen">
+								<p class="tile-detail">{{ $t('A rebuild of this box is open.') }}</p>
+								<button v-if="canWrite" class="tile-detail is-underlined live-details" type="button" @click="openRebuild">{{ $t('See the rebuild') }}</button>
+							</template>
 						</div>
 						<div v-if="canWrite" class="panel-foot">
 							<button v-if="backupDestination" class="panel-action is-primary" type="button" @click="backupNow">{{ $t('Back up') }}</button>
@@ -146,6 +151,50 @@
 						</div>
 					</div>
 				</section>
+				<!-- the cards of the modules, in the same anatomy: the module describes its card, and this strip draws it -->
+				<!-- an API widget is one of them, read by its own source: it has no owner and no button -->
+				<ModuleCard v-for="item in shownCards" :key="item.name" :module="item" :source="item.source" variant="panel"
+					@gone="item.source ? apiWidgetGone($event) : cardGone($event)">
+					<template #default="{ card, state, busy, run, texts }">
+						<section class="widget has-text-grey-100 panel module-panel">
+							<div class="blur-background"></div>
+							<div class="widget-content">
+								<div class="panel-head">
+									<span class="panel-tile"><b-icon :icon="card ? card.icon : cardFallbackIcon" pack="casa" /></span>
+									<span class="panel-title">
+										{{ (card && card.title) || item.title }}
+										<span v-if="item.foreign && item.owner" class="module-owner">{{ $t(texts.owner, { owner: item.owner }) }}</span>
+									</span>
+									<span v-if="card && card.status" :class="`is-${card.status.level}`" class="panel-chip">{{ card.status.text }}</span>
+								</div>
+								<p v-if="state === 'unavailable'" class="panel-empty module-unavailable" role="status">{{ $t(texts.unavailable) }}</p>
+								<ul v-else-if="card.rows.length > 0" :class="{ 'is-figures': card.layout === 'figures' }" class="panel-body">
+									<li v-for="(row, index) in card.rows" :key="`row${index}`" :class="{ 'has-bar': typeof row.bar === 'number' }" class="panel-row">
+										<span :class="`is-${row.level || 'none'}`" class="panel-dot"></span>
+										<span class="panel-grow">{{ row.label }}</span>
+										<span v-if="row.value" class="module-value">{{ row.value }}</span>
+										<button v-if="row.action" :disabled="busy" class="module-row-action" type="button" @click="run(row.action)">{{ row.action.label }}</button>
+										<span v-if="typeof row.bar === 'number'" :aria-label="row.label" :aria-valuenow="row.bar" :class="`is-${row.level || 'none'}`"
+											aria-valuemax="100" aria-valuemin="0" class="module-bar" role="progressbar">
+											<span :style="{ width: `${row.bar}%` }"></span>
+										</span>
+									</li>
+								</ul>
+								<p v-if="state !== 'unavailable' && card.more > 0" class="module-more">+{{ card.more }}</p>
+								<div v-if="state !== 'unavailable' && (card.actions.length > 0 || card.link)" class="panel-foot">
+									<button v-for="(action, index) in card.actions" :key="`action${index}`" :disabled="busy" class="panel-action"
+										type="button" @click="run(action)">
+										<span class="panel-grow">{{ action.label }}</span>
+									</button>
+									<a v-if="card.link" :href="card.link.url" class="panel-action" rel="noopener noreferrer" target="_blank">
+										<span class="panel-grow">{{ card.link.label }}</span>
+										<b-icon icon="chevron-right" size="is-small" />
+									</a>
+								</div>
+							</div>
+						</section>
+					</template>
+				</ModuleCard>
 			</aside>
 
 			<div class="beta-main">
@@ -158,6 +207,10 @@
 <script>
 import { defineAsyncComponent } from 'vue'
 import escape from 'lodash/escape'
+import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
+import { cardsMixin } from '@/components/moduleCards/cardsMixin'
+import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
+import { CARD_ICON_FALLBACK, isTileOnly } from '@/components/moduleCards/moduleCards'
 import { mixin } from '@/mixins/mixin'
 import { openFleet } from '@/components/Fleet/entry'
 import { snapraidHeld } from '@/components/Storage/snapraidPool'
@@ -175,7 +228,8 @@ const LIVE_REFRESH = 5 * 1000
 
 export default {
 	name: 'HealthStrip',
-	mixins: [mixin],
+	components: { ModuleCard },
+	mixins: [mixin, cardsMixin, apiWidgetsMixin],
 	emits: ['attention'],
 	data() {
 		const info = this.$store.state.hardwareInfo || {}
@@ -210,13 +264,38 @@ export default {
 			snapraidState: null,
 			fleetState: null,
 			timer: 0,
+			// the choice of the widgets (hidden, order) that was saved: the cards of the modules follow it
+			// null until it is read, and false when it could not be: no card is shown, nor asked for, before the strip knows which are hidden
+			savedWidgets: null,
+			cardFallbackIcon: CARD_ICON_FALLBACK,
 		}
 	},
 	computed: {
+		// the cards and the API widgets that are not hidden in the widgets settings, in the order that was saved there (one not named there
+		// goes last, the cards before the API widgets). A hidden one is not drawn, so its card is never asked for.
+		shownCards() {
+			if (!Array.isArray(this.savedWidgets))
+				return []
+			const saved = this.savedWidgets.filter(item => item && typeof item.name === 'string')
+			// an API widget (it has a source) is saved under its own name, `custom:<id>`
+			const key = item => (item.source ? item.name : `module:${item.name}`)
+			const rank = (item) => {
+				const index = saved.findIndex(entry => entry.name === key(item))
+				return index < 0 ? saved.length : index
+			}
+			// a card that is only a button is the module's tile in the app grid, not a panel; an API widget is always a panel
+			return [...this.moduleCards.filter(card => !isTileOnly(this.cardViews[card.name])), ...this.apiWidgets]
+				.filter(item => saved.find(entry => entry.name === key(item))?.show !== false)
+				.sort((a, b) => rank(a) - rank(b))
+		},
 		// the health of the system disk comes with the load of the box: without the "system" module there is no reading, not a failure
 		health() {
 			return this.mayRead('system') ? this.smartHealth(this.disk) : ''
 		},
+		rebuildOpen() {
+			return this.operations.some(o => o.kind === 'rebuild')
+		},
+
 		backup() {
 			return backupTile(this.runs)
 		},
@@ -471,6 +550,25 @@ export default {
 		clearTimeout(this.liveTimer)
 	},
 	methods: {
+		// a list of the cards has been read: the saved choice of the widgets says which are hidden, and their order
+		async cardsBefore() {
+			try {
+				const res = await this.$api.users.getCustomStorage('widgets_config')
+				const saved = res?.data?.data
+				this.savedWidgets = Array.isArray(saved) ? saved : []
+			} catch {
+				// not knowing which are hidden, none is shown
+				this.savedWidgets = false
+			}
+		},
+		// the widgets changed: what is hidden, and the order, may have been written by the window that changed them
+		apiWidgetsBefore(changed) {
+			return changed ? this.cardsBefore() : undefined
+		},
+		// a hidden card is not asked for
+		cardsToProbe(list) {
+			return Array.isArray(this.savedWidgets) ? list.filter(card => this.savedWidgets.find(item => item?.name === `module:${card.name}`)?.show !== false) : []
+		},
 		barLevel(value) {
 			if (value >= 90) {
 				return 'danger'
@@ -510,6 +608,18 @@ export default {
 			this.$buefy.modal.open({
 				component: defineAsyncComponent(() => import('@/components/settings/BackupDestinations.vue')),
 				props: typeof tab === 'string' ? { initialTab: tab } : {},
+				hasModalCard: true,
+				customClass: 'backup-modal',
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+			})
+		},
+
+		openRebuild() {
+			this.$buefy.modal.open({
+				component: defineAsyncComponent(() => import('@/components/settings/RebuildModal.vue')),
 				hasModalCard: true,
 				customClass: 'backup-modal',
 				trapFocus: true,
@@ -1073,6 +1183,130 @@ export default {
 			background: #2563eb;
 		}
 	}
+}
+
+// the cards of the modules: the module's words, drawn as the other panels draw theirs
+.module-owner {
+	display: block;
+	font-size: 0.6875rem;
+	font-weight: 400;
+	opacity: 0.7;
+}
+
+.module-value {
+	flex-shrink: 0;
+	font-size: 0.75rem;
+	opacity: 0.85;
+}
+
+.module-unavailable {
+	padding: 0 0.875rem 0.75rem;
+	font-size: 0.8125rem;
+	opacity: 0.8;
+}
+
+// an API widget: a bar under a row (a share of 100, in the colour of the row's level), the figures, and the rows left out
+.panel-row.has-bar {
+	flex-wrap: wrap;
+	row-gap: 0.25rem;
+}
+
+.module-bar {
+	display: block;
+	flex: 0 0 100%;
+	height: 0.25rem;
+	border-radius: 0.125rem;
+	background: rgba(255, 255, 255, 0.14);
+	overflow: hidden;
+
+	span {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: rgba(255, 255, 255, 0.7);
+	}
+
+	&.is-ok span {
+		background: #4ade80;
+	}
+
+	&.is-info span {
+		background: #93c5fd;
+	}
+
+	&.is-warning span {
+		background: #fbbf24;
+	}
+
+	&.is-danger span {
+		background: #f87171;
+	}
+}
+
+// the value, large, over the dot and the label; two to a line whatever the width
+.panel-body.is-figures {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	// a figure keeps its own height beside a taller one
+	align-items: start;
+	gap: 0.75rem 0.625rem;
+
+	.panel-row {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: 0.125rem 0.375rem;
+	}
+
+	.module-value {
+		grid-row: 1;
+		grid-column: 1 / -1;
+		font-size: 1.375rem;
+		font-weight: 600;
+		line-height: 1.2;
+		opacity: 1;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.panel-grow {
+		font-size: 0.75rem;
+		opacity: 0.75;
+	}
+
+	.module-bar {
+		grid-column: 1 / -1;
+	}
+}
+
+.module-more {
+	padding: 0 0.875rem 0.75rem;
+	font-size: 0.75rem;
+	opacity: 0.7;
+}
+
+.module-row-action {
+	flex-shrink: 0;
+	height: 1.5rem;
+	padding: 0 0.625rem;
+	border: 0;
+	border-radius: 0.5rem;
+	background: rgba(255, 255, 255, 0.1);
+	color: inherit;
+	font: inherit;
+	font-size: 0.75rem;
+	cursor: pointer;
+
+	&:hover {
+		background: rgba(255, 255, 255, 0.18);
+	}
+
+}
+
+.module-row-action:disabled,
+.module-panel .panel-action:disabled {
+	opacity: 0.5;
+	cursor: default;
 }
 
 // the worst alert colours the edge of the card; the ring, not a border, so nothing moves

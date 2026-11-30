@@ -1,62 +1,62 @@
 <template>
 	<div class="modal-card">
-		<!-- Modal-Card Header Start -->
-		<header class="modal-card-head">
-			<div class="is-flex-grow-1">
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="folder-plus-outline" /></span>
+			<div class="_text">
 				<h3 class="title is-header">{{ $t('New Folder') }}</h3>
 			</div>
-			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close');" />
+			<button :aria-label="$t('Close')" class="close-button" type="button" @click="$emit('close')">
+				<b-icon icon="close-outline" pack="casa" />
+			</button>
 		</header>
-		<!-- Modal-Card Header End -->
-		<!-- Modal-Card Body Start -->
-		<section class="modal-card-body ">
-			<div class="node-card">
-				<div class="cover is-flex is-justify-content-center is-align-items-center">
-					<div class="folder-cover">
-						<img :src="require('@/assets/img/filebrowser/folder-default.svg')" alt="folder"
-							class="folder-icon">
-					</div>
+
+		<section class="modal-card-body">
+			<!-- the name, beside the picture of what is made -->
+			<section class="settings-card has-anatomy">
+				<div class="_head">
+					<span class="_tile is-plain" aria-hidden="true"><img :src="require('@/assets/img/filebrowser/folder-default.svg')" alt=""></span>
+					<b-field :message="errors" :type="errorType" class="_grow mb-0" expanded>
+						<b-input v-model="folderName" @keyup.enter="createFolder" ref="inputs"
+							@update:model-value="folderName = folderName.replace(/\//g, '')"></b-input>
+					</b-field>
 				</div>
-				<b-field :message="errors" :type="errorType" class="mb-3 mt-5 has-text-light" expanded>
-					<b-input v-model="folderName" @keyup.enter="createFolder" ref="inputs"
-						@update:model-value="folderName = folderName.replace(/\//g, '')"></b-input>
-				</b-field>
-				<div class="notification pl-4 pri-height">
-					<b-field>
-						<b-checkbox v-show="isRootorDATA" v-model="shortcut" type="is-info">
+			</section>
+
+			<section class="settings-card has-anatomy">
+				<div class="_rows px-4 py-1">
+					<div v-if="isRootorDATA" class="_row">
+						<b-checkbox v-model="shortcut" type="is-info">
 							{{ $t('Add to Starred') }}
 						</b-checkbox>
-					</b-field>
-					<b-field>
+					</div>
+					<div class="_row">
 						<b-checkbox v-model="shared" type="is-info">
 							{{ $t('Shared') }}
 						</b-checkbox>
-					</b-field>
+					</div>
 					<!-- Ticking Shared used to put the folder on the network readable and
 						writable by anyone, with nothing on screen saying so. -->
 					<template v-if="shared">
-						<b-field>
+						<div class="_row">
 							<b-checkbox v-model="requireAccount" type="is-info">
 								{{ $t('Require an account') }}
 							</b-checkbox>
-						</b-field>
-						<b-field v-if="requireAccount" class="mb-2">
-							<b-select v-model="username" :placeholder="$t('Choose an account')" expanded size="is-small">
+						</div>
+						<div v-if="requireAccount" class="_row">
+							<b-select v-model="username" class="_grow" expanded size="is-small">
+								<option disabled hidden value="">{{ $t('Choose an account') }}</option>
 								<option v-for="user in users" :key="user" :value="user">{{ user }}</option>
 							</b-select>
-						</b-field>
-						<p class="has-text-full-03 is-size-7">
+						</div>
+						<p class="_row has-text-full-03 is-size-7">
 							<a v-if="requireAccount" href="#" @click.prevent="manageUsers">{{ $t('Manage accounts') }}</a>
 							<template v-else>{{ $t('Anyone on the network can read and write this folder.') }}</template>
 						</p>
 					</template>
 				</div>
-
-			</div>
-
+			</section>
 		</section>
-		<!-- Modal-Card Body End -->
-		<!-- Modal-Card Footer Start -->
+
 		<footer class="modal-card-foot is-flex is-align-items-center">
 			<div class="is-flex-grow-1"></div>
 			<div>
@@ -64,7 +64,6 @@
 					expaned rounded type="is-primary" @click="createFolder" />
 			</div>
 		</footer>
-		<!-- Modal-Card Footer End -->
 	</div>
 </template>
 
@@ -85,7 +84,7 @@ export default {
 	data() {
 		return {
 			folderName: 'New Folder',
-			errorType: 'is-success',
+			errorType: '',
 			errors: '',
 			shortcut: false,
 			shared: false,
@@ -191,11 +190,3 @@ export default {
 
 }
 </script>
-
-<style lang="scss">
-//$background: hsl(0, 0%, 97%);
-//$notification-background-color: $background;
-.pri-height {
-	height: 5.625rem;
-}
-</style>

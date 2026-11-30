@@ -1,46 +1,45 @@
 <template>
-	<div class="modal-card">
-		<header class="is-flex is-align-items-center pt-4 pb-3 pl-4 pr-4 _b-line">
-			<div class="is-flex-grow-1 ml-2 mt-1">
-				<h3 class="_header-title">{{ $t('Build data station') }}</h3>
+	<div class="modal-card disk-learn-more">
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="harddisk" /></span>
+			<div class="_text">
+				<h3 class="title is-header">{{ $t('Build data station') }}</h3>
+				<p class="is-size-7 _has-text-gray">{{ $t('Get a huge storage space merged from several hard drives.') }}</p>
 			</div>
-			<!--			<img alt="" src="@/assets/img/learn/learnmore.svg" @click="close"> -->
-			<b-icon custom-class="mr-1" icon="close-outline" size="is-medium" @click="close"></b-icon>
+			<b-icon class="close-button" icon="close-outline" pack="casa" @click="close" />
 		</header>
-		<section>
-			<div class="pl-4 pr-4 pt-4 pb-4 _b-line _font">
-				<div v-show="steps === 1" class="ml-2 mr-2">
-					<p>{{ $t('Get a huge storage space merged from several hard drives.') }}</p>
-					<div>
-						<span class="_content-title">{{ $t('Step1:') }}</span>
-						<span>{{ $t('Insert more Immovable hard drives and restart.') }}</span>
+		<section class="modal-card-body">
+			<!-- what to do at this step, and its picture -->
+			<section class="settings-card has-anatomy">
+				<div class="_body pt-3">
+					<div v-show="steps === 1">
+						<p class="mb-2">
+							<span class="_content-title">{{ $t('Step1:') }}</span>
+							<span>{{ $t('Insert more Immovable hard drives and restart.') }}</span>
+						</p>
+						<img alt="" class="_picture" src="@/assets/img/learn/diskLearnMore-1.svg">
 					</div>
-					<img alt="" src="@/assets/img/learn/diskLearnMore-1.svg">
-				</div>
-				<div v-show="steps === 2" class="ml-2 mr-2">
-					<p>{{ $t('Get a huge storage space merged from several hard drives.') }}</p>
-					<div>
-						<span class="_content-title">{{ $t('Step2:') }}</span>
-						<span>{{ $t('Create storages.') }}</span>
+					<div v-show="steps === 2">
+						<p class="mb-2">
+							<span class="_content-title">{{ $t('Step2:') }}</span>
+							<span>{{ $t('Create storages.') }}</span>
+						</p>
+						<img alt="" class="_picture" src="@/assets/img/learn/diskLearnMore-2.svg">
 					</div>
-					<img alt="" src="@/assets/img/learn/diskLearnMore-2.svg">
-				</div>
-				<div v-show="steps === 3" class="ml-2 mr-2">
-					<p>{{ $t('Get a huge storage space merged from several hard drives.') }}</p>
-					<div>
-						<span class="_content-title">{{ $t('Step3:') }}</span>
-						<span>{{ $t('Merge several storages and submit.') }}</span>
+					<div v-show="steps === 3">
+						<p class="mb-2">
+							<span class="_content-title">{{ $t('Step3:') }}</span>
+							<span>{{ $t('Merge several storages and submit.') }}</span>
+						</p>
+						<img alt="" class="_picture" src="@/assets/img/learn/diskLearnMore-3.svg">
 					</div>
-					<img alt="" src="@/assets/img/learn/diskLearnMore-3.svg">
 				</div>
-			</div>
+			</section>
 		</section>
-		<footer class="mb-5 mr-5 ml-5 mt-3">
-			<div class="is-flex is-flex-direction-row-reverse">
-				<b-button class="is-flex-shrink-0" rounded size="is-small" type="is-primary" @click="steps += 1">
-					{{ $t(nextTitle) }}
-				</b-button>
-			</div>
+		<footer class="modal-card-foot is-justify-content-flex-end">
+			<b-button rounded type="is-primary" @click="steps += 1">
+				{{ $t(nextTitle) }}
+			</b-button>
 		</footer>
 	</div>
 </template>
@@ -57,7 +56,7 @@ export default {
 	watch: {
 		steps(val) {
 			if (val === 3) {
-				this.nextTitle = 'Cancel'
+				this.nextTitle = 'Close'
 			}
 			if (val > 3) {
 				this.close()
@@ -73,47 +72,17 @@ export default {
 </script>
 
 <style lang="scss"  scoped>
-._header-title {
-	/* Text 500Medium/Text02 */
-
-	font-family: $family-sans-serif;
-	font-style: normal;
-	font-weight: 500;
-	font-size: 16px;
-	line-height: 24px;
-	/* identical to box height, or 150% */
-
-	font-feature-settings: 'pnum' on, 'lnum' on;
-
-	/* Gary/800 */
-
-	color: var(--casa-text);
-}
-
-._b-line {
-	border-bottom: 1px solid var(--casa-border-faint)
-}
-
-._font {
-	font-family: $family-sans-serif;
-	font-style: normal;
-	font-weight: 400;
-	font-size: 14px;
-	line-height: 21px;
-	/* identical to box height, or 150% */
-
-	color: var(--casa-text-secondary);
-}
-
 ._content-title {
-	font-family: $family-sans-serif;
-	font-style: normal;
-	font-weight: 600;
-	font-size: 16px;
-	line-height: 24px;
-	/* identical to box height, or 150% */
-
+	margin-right: 0.25rem;
 	color: var(--casa-text-lead);
+	font-weight: 600;
+}
 
+// the three pictures are drawn for a light ground: they keep one, whatever the theme
+._picture {
+	display: block;
+	width: 100%;
+	border-radius: 0.5rem;
+	background: #fff;
 }
 </style>

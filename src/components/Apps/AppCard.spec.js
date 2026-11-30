@@ -12,6 +12,10 @@ import { LOGS_APP_NAME, hasLogs, openLogs } from '@/components/Logs/entry'
 import BackupBadge from '@/components/backup/BackupBadge.vue'
 import { backupStatus, refresh } from '@/service/backupStatus'
 import { publicShare } from '@/service/publicShare'
+import { refresh as refreshVulnScan, vulnScan } from '@/service/vulnScan'
+import SecurityModal from '@/components/Apps/SecurityModal.vue'
+import UpdateBlockedModal from '@/components/Apps/UpdateBlockedModal.vue'
+import events from '@/events/events'
 
 vi.mock('@/components/Fleet/entry', async importOriginal => ({ ...await importOriginal(), openFleet: vi.fn() }))
 vi.mock('@/components/Logs/entry', async importOriginal => ({ ...await importOriginal(), openLogs: vi.fn(), hasLogs: vi.fn(() => Promise.resolve(false)) }))
@@ -28,6 +32,12 @@ vi.mock('@/service/publicShare', async () => {
 	return { publicShare: reactive({ status: null, ok: false }), refresh: vi.fn(() => Promise.resolve()) }
 })
 
+// the service reads the scan module's routes: the card is given its answer instead
+vi.mock('@/service/vulnScan', async () => {
+	const { reactive } = await import('vue')
+	return { vulnScan: reactive({ apps: {}, ok: false }), refresh: vi.fn(() => Promise.resolve()) }
+})
+
 // require.context has no Vite equivalent; a near-empty table makes $t return its key.
 // The one entry is the message the update failure needs: $t leaves a MISSING key
 // uninterpolated, which would hide whether the backend's reason reaches the toast.
@@ -40,6 +50,10 @@ vi.mock('@/assets/lang', () => ({
 			'Updating {name} failed: {reason}': 'Updating {name} failed: {reason}',
 			'Backed up {when} to {destination}': 'Backed up {when} to {destination}',
 			'Backup failed: {reason}': 'Backup failed: {reason}',
+			'{count} critical · update': '{count} critical · update',
+			'{count} critical': '{count} critical',
+			'{count} exploited · update': '{count} exploited · update',
+			'{count} exploited': '{count} exploited',
 			'{name} now runs the image that was just pulled.': '{name} now runs the image that was just pulled.',
 			'{name} already runs the newest image, so it was left as it is.': '{name} already runs the newest image, so it was left as it is.',
 			'Could not check whether a newer image exists for {name}. It keeps the image it has.': 'Could not check whether a newer image exists for {name}. It keeps the image it has.',
@@ -77,7 +91,10 @@ afterEach(() => {
 	backupStatus.ok = false
 	publicShare.status = null
 	publicShare.ok = false
+	vulnScan.apps = {}
+	vulnScan.ok = false
 	vi.mocked(refresh).mockClear()
+	vi.mocked(refreshVulnScan).mockClear()
 })
 
 function badges(wrapper) {
@@ -477,6 +494,234 @@ describe('app store update outcome', () => {
 	})
 })
 
+describe('an update the box blocked for its vulnerabilities', () => {
+	const added = [{ id: 'CVE-2026-1234', package: 'openssl', fixed: '3.0.15', title: 'overflow', url: '' }]
+	const images = JSON.stringify([{ service: 'syncthing', image: 'syncthing/syncthing:latest', repo_digests: [], id: 'sha256:ab', current: 0, candidate: 1, added }])
+	const blocked = (raw = images) => ({ 'app:name': 'syncthing', 'message': 'the new image carries 1 more critical vulnerability', 'app:update-blocked-images': raw })
+
+	async function setup(getters = {}) {
+		const toast = vi.fn()
+		const modal = vi.fn()
+		const updateComposeApp = vi.fn(() => Promise.resolve({ status: 200, data: { message: 'In the process of asynchronous updating.' } }))
+		const wrapper = await card({}, {
+			$buefy: { toast: { open: toast }, modal: { open: modal } },
+			$openAPI: { appManagement: { compose: { updateComposeApp } } },
+			$messageBus: () => {},
+			$store: { getters: { canWrite: true, canReadModule: () => true, isAdmin: true, ...getters } },
+		})
+		const fire = (event, Properties) =>
+			wrapper.vm.$options.sockets[event].call(wrapper.vm, { Properties })
+		// what the Update entry of the menu does
+		const ask = async () => {
+			wrapper.vm.checkAppVersion('syncthing')
+			await flushPromises()
+			wrapper.vm.isUpdating = true
+		}
+		return { wrapper, toast, modal, fire, ask }
+	}
+
+	// the server checks the app again before it answers: "is up to date" under a badge
+	// that still says "update" is the badge of before the check
+	it('reads the offers again once the server answered the update', async () => {
+		const { wrapper, ask } = await setup()
+		vi.mocked(refreshVulnScan).mockClear()
+
+		await ask()
+
+		expect(refreshVulnScan).toHaveBeenCalledWith({ force: true })
+		expect(wrapper.emitted('updateState')).toHaveLength(1)
+	})
+
+	it('opens the blocked window when this card asked for the update', async () => {
+		const { wrapper, modal, fire, ask } = await setup()
+		await ask()
+
+		fire('app:update-blocked', blocked())
+		fire('app:update-end', { 'app:name': 'syncthing' })
+
+		expect(wrapper.vm.isUpdating).toBe(false)
+		expect(modal).toHaveBeenCalledTimes(1)
+		expect(modal.mock.calls[0][0]).toMatchObject({
+			component: UpdateBlockedModal,
+			hasModalCard: true,
+			props: { name: 'syncthing', title: 'Syncthing', images: [{ service: 'syncthing', current: 0, candidate: 1, added }], canOverride: true },
+		})
+		wrapper.unmount()
+	})
+
+	it('opens it when blocked arrives after update-end', async () => {
+		const { wrapper, modal, fire, ask } = await setup()
+		await ask()
+
+		fire('app:update-end', { 'app:name': 'syncthing' })
+		fire('app:update-blocked', blocked())
+
+		expect(modal).toHaveBeenCalledTimes(1)
+		expect(wrapper.vm.isUpdating).toBe(false)
+		// once only: a second event of the same kind finds nobody waiting
+		fire('app:update-blocked', blocked())
+		expect(modal).toHaveBeenCalledTimes(1)
+		wrapper.unmount()
+	})
+
+	it('does not open it for an update this card did not ask for', async () => {
+		// Update every app, or the box at night: the card stops spinning and says nothing
+		const { wrapper, modal, fire } = await setup()
+		wrapper.vm.isUpdating = true
+
+		fire('app:update-blocked', blocked())
+
+		expect(wrapper.vm.isUpdating).toBe(false)
+		expect(modal).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
+
+	it('leaves another app\'s block to that app\'s card', async () => {
+		const { wrapper, modal, fire, ask } = await setup()
+		await ask()
+
+		fire('app:update-blocked', { ...blocked(), 'app:name': 'jellyfin' })
+
+		expect(wrapper.vm.isUpdating).toBe(true)
+		expect(modal).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
+
+	it('forgets the update it asked for once it failed or went through', async () => {
+		const { wrapper, modal, fire, ask } = await setup()
+		await ask()
+		fire('app:update-error', { 'app:name': 'syncthing', 'message': 'no space left on device' })
+		fire('app:update-blocked', blocked())
+
+		await ask()
+		fire('app:update-end', { 'app:name': 'syncthing', 'app:updated': 'true' })
+		fire('app:update-blocked', blocked())
+
+		expect(modal).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
+
+	it('opens it with the sentence alone when the images cannot be read', async () => {
+		const { wrapper, modal, fire, ask } = await setup()
+		await ask()
+
+		fire('app:update-blocked', blocked('{not json'))
+
+		expect(modal).toHaveBeenCalledTimes(1)
+		expect(modal.mock.calls[0][0].props.images).toEqual([])
+		wrapper.unmount()
+	})
+
+	it('gives canOverride only to the owner', async () => {
+		const { wrapper, modal, fire, ask } = await setup({ isAdmin: false })
+		await ask()
+
+		fire('app:update-blocked', blocked())
+
+		expect(modal.mock.calls[0][0].props.canOverride).toBe(false)
+		wrapper.unmount()
+	})
+
+	describe('the ask belongs to one update', () => {
+		afterEach(() => {
+			vi.useRealTimers()
+		})
+
+		it('opens it when its own begin was seen, however long the update took', async () => {
+			vi.useFakeTimers({ toFake: ['Date'] })
+			const { wrapper, modal, fire, ask } = await setup()
+			await ask()
+
+			fire('app:update-begin', { 'app:name': 'syncthing' })
+			vi.setSystemTime(Date.now() + 30 * 60 * 1000)
+			fire('app:update-blocked', blocked())
+
+			expect(modal).toHaveBeenCalledTimes(1)
+			wrapper.unmount()
+		})
+
+		it('does not open the window for a night block after this card\'s update ended plainly', async () => {
+			vi.useFakeTimers({ toFake: ['Date'] })
+			const { wrapper, modal, fire, ask } = await setup()
+			await ask()
+			fire('app:update-begin', { 'app:name': 'syncthing' })
+			fire('app:update-end', { 'app:name': 'syncthing' })
+
+			// hours later, the box's night run
+			vi.setSystemTime(Date.now() + 6 * 60 * 60 * 1000)
+			fire('app:update-begin', { 'app:name': 'syncthing' })
+			fire('app:update-blocked', blocked())
+
+			expect(modal).not.toHaveBeenCalled()
+			wrapper.unmount()
+		})
+
+		it('does not open it when the ask is older than five minutes and another update begins', async () => {
+			vi.useFakeTimers({ toFake: ['Date'] })
+			const { wrapper, modal, fire, ask } = await setup()
+			await ask()
+
+			vi.setSystemTime(Date.now() + 6 * 60 * 1000)
+			fire('app:update-begin', { 'app:name': 'syncthing' })
+			fire('app:update-blocked', blocked())
+
+			expect(modal).not.toHaveBeenCalled()
+			wrapper.unmount()
+		})
+
+		it('does not open it on a lost begin once the ask is older than five minutes', async () => {
+			vi.useFakeTimers({ toFake: ['Date'] })
+			const { wrapper, modal, fire, ask } = await setup()
+			await ask()
+
+			vi.setSystemTime(Date.now() + 6 * 60 * 1000)
+			fire('app:update-blocked', blocked())
+
+			expect(modal).not.toHaveBeenCalled()
+			expect(wrapper.vm.isUpdating).toBe(false)
+			wrapper.unmount()
+		})
+
+		it('lets another app\'s begin leave the ask alone', async () => {
+			const { wrapper, modal, fire, ask } = await setup()
+			await ask()
+
+			fire('app:update-begin', { 'app:name': 'jellyfin' })
+			fire('app:update-begin', { 'app:name': 'syncthing' })
+			fire('app:update-blocked', blocked())
+
+			expect(modal).toHaveBeenCalledTimes(1)
+			wrapper.unmount()
+		})
+	})
+
+	it('shows no "latest version" toast before a block', async () => {
+		const { wrapper, toast, fire, ask } = await setup()
+		await ask()
+		toast.mockClear()
+
+		fire('app:update-end', { 'app:name': 'syncthing', 'docker:image:updated': 'true' })
+		fire('app:update-end', { 'app:name': 'syncthing' })
+
+		expect(toast).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
+
+	it('still shows the "latest version" toast when the update found nothing newer', async () => {
+		const { wrapper, toast, modal, fire, ask } = await setup()
+		await ask()
+		toast.mockClear()
+
+		fire('app:update-end', { 'app:name': 'syncthing', 'docker:image:updated': 'false' })
+
+		expect(toast).toHaveBeenCalledTimes(1)
+		expect(toast.mock.calls[0][0].type).toBe('is-success')
+		expect(toast.mock.calls[0][0].message).toContain('is the latest version!')
+		expect(modal).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
+})
+
 describe('what a finished recreate may claim', () => {
 	const imported = { name: 'ab12cd34ef56', app_type: 'container', title: { en_us: 'plex' } }
 
@@ -660,6 +905,35 @@ describe('the Fleet card', () => {
 		const vm = { $buefy: { modal: { open: vi.fn() } }, $store: { state: { appLaunchInIframe: true, appLaunchExceptions: [] } } }
 		AppCard.methods.openSystemApps.call(vm, { name: FLEET_APP_NAME, app_type: 'system' })
 		expect(openFleet).toHaveBeenCalledWith(vm.$buefy, vm.$store.state)
+	})
+})
+
+describe('a module tile', () => {
+	const tile = { name: 'module:router-admin', app_type: 'system', status: 'running', title: { en_us: 'Router' }, moduleLink: '/v1/router_admin/' }
+
+	it('opens the module page in a new tab, with no opener, and never in the app window', async () => {
+		const open = vi.spyOn(window, 'open').mockReturnValue(null)
+		// the app window is opened through the bus (App.vue listens for OPEN_APP_IFRAME)
+		const bus = { $emit: vi.fn(), $on: vi.fn(), $off: vi.fn() }
+		const wrapper = await card(tile, { $EventBus: bus })
+		const modal = vi.spyOn(wrapper.vm.$buefy.modal, 'open')
+
+		await wrapper.find('img').trigger('click')
+
+		expect(open).toHaveBeenCalledTimes(1)
+		expect(open).toHaveBeenCalledWith('/v1/router_admin/', '_blank', 'noopener,noreferrer')
+		expect(bus.$emit).not.toHaveBeenCalledWith(events.OPEN_APP_IFRAME, expect.anything())
+		expect(modal).not.toHaveBeenCalled()
+		expect(wrapper.text()).toContain('Router')
+		open.mockRestore()
+		wrapper.unmount()
+	})
+
+	it('opens nothing for a system card it does not know', () => {
+		const open = vi.spyOn(window, 'open').mockReturnValue(null)
+		AppCard.methods.openSystemApps.call({ $buefy: {}, $store: { state: {} } }, { name: 'module:other', app_type: 'system' })
+		expect(open).not.toHaveBeenCalled()
+		open.mockRestore()
 	})
 })
 
@@ -934,6 +1208,198 @@ describe('public sharing on the card', () => {
 		const wrapper = await card({ name: 'jellyfin' })
 		expect(wrapper.find('.public-badge').exists()).toBe(false)
 		expect(shareButton()).toBeUndefined()
+		wrapper.unmount()
+	})
+})
+
+describe('app card vulnerability badge', () => {
+	const found = (summary) => {
+		vulnScan.ok = true
+		vulnScan.apps = { syncthing: { critical: 2, high: 5, actionable: true, ...summary } }
+	}
+
+	it('marks an app with a critical vulnerability that an update fixes, in place of the update badge', async () => {
+		found()
+		const classic = await card({ update_available: true })
+		expect(badges(classic)).toEqual(['2 critical'])
+		// red, not the green of an update that is only on offer
+		expect(classic.findAllComponents(cTooltip)[0].props('modal')).toBe('is-danger')
+		classic.unmount()
+
+		const compact = mount(AppCard, {
+			props: { compact: true, item: { name: 'syncthing', app_type: 'v2app', status: 'running', title: { en_us: 'Syncthing' }, update_available: true } },
+			global: { plugins: [Buefy, i18n], provide: { homeShowFiles: () => {}, openAppStore: () => {} }, mocks: { $baseIp: 'localhost', $store: { getters: { canWrite: true, canReadModule: () => true } } } },
+			attachTo: document.body,
+		})
+		await nextTick()
+		const chips = compact.findAll('.update-chip')
+		expect(chips).toHaveLength(1)
+		expect(chips[0].text()).toBe('2 critical · update')
+		expect(chips[0].classes()).toContain('is-critical')
+		compact.unmount()
+	})
+
+	// the module keeps the offers five minutes: after "is up to date" its summary still says actionable
+	it('shows no "update" chip once the grid says no update is offered', async () => {
+		found()
+		const classic = await card({ update_available: false })
+		expect(badges(classic)).toEqual([])
+		classic.unmount()
+
+		const compact = mount(AppCard, {
+			props: { compact: true, item: { name: 'syncthing', app_type: 'v2app', status: 'running', title: { en_us: 'Syncthing' }, update_available: false } },
+			global: { plugins: [Buefy, i18n], provide: { homeShowFiles: () => {}, openAppStore: () => {} }, mocks: { $baseIp: 'localhost', $store: { getters: { canWrite: true, canReadModule: () => true } } } },
+			attachTo: document.body,
+		})
+		await nextTick()
+		expect(compact.findAll('.update-chip')).toHaveLength(0)
+		compact.unmount()
+	})
+
+	const compactCard = async () => {
+		const wrapper = mount(AppCard, {
+			props: { compact: true, item: { name: 'syncthing', app_type: 'v2app', status: 'running', title: { en_us: 'Syncthing' }, update_available: true } },
+			global: { plugins: [Buefy, i18n], provide: { homeShowFiles: () => {}, openAppStore: () => {} }, mocks: { $baseIp: 'localhost', $store: { getters: { canWrite: true, canReadModule: () => true } } } },
+			attachTo: document.body,
+		})
+		await nextTick()
+		return wrapper
+	}
+
+	it('shows the exploited chip when the app has exploited vulnerabilities', async () => {
+		found({ exploited: 3, epss_max: 0.9 })
+		const compact = await compactCard()
+		expect(compact.find('.update-chip').text()).toBe('3 exploited · update')
+		compact.unmount()
+		const classic = await card({ update_available: true })
+		expect(badges(classic)).toEqual(['3 exploited'])
+		classic.unmount()
+	})
+
+	it('never shows "0 critical" for an app actionable through an exploited high', async () => {
+		found({ critical: 0, exploited: 1, actionable: true })
+		const compact = await compactCard()
+		expect(compact.find('.update-chip').text()).toBe('1 exploited · update')
+		expect(compact.text()).not.toContain('0 critical')
+		compact.unmount()
+		const classic = await card({ update_available: true })
+		expect(badges(classic)).toEqual(['1 exploited'])
+		classic.unmount()
+	})
+
+	it('keeps today\'s chip when exploited is missing', async () => {
+		found()
+		const compact = await compactCard()
+		expect(compact.find('.update-chip').text()).toBe('2 critical · update')
+		compact.unmount()
+		found({ exploited: 0 })
+		const classic = await card({ update_available: true })
+		expect(badges(classic)).toEqual(['2 critical'])
+		classic.unmount()
+	})
+
+	it('says nothing on the card when there is nothing to do about what was found', async () => {
+		// high ones only, or critical ones no update fixes: they are in the Security window
+		found({ actionable: false })
+		const wrapper = await card({ update_available: true })
+		expect(badges(wrapper)).toEqual(['Update available'])
+		wrapper.unmount()
+	})
+
+	it('says nothing on a box without the module, or about an app that was not scanned', async () => {
+		const without = await card({})
+		expect(badges(without)).toEqual([])
+		expect(document.body.textContent).not.toContain('Security')
+		without.unmount()
+
+		vulnScan.ok = true
+		vulnScan.apps = { another: { critical: 2, high: 0, actionable: true } }
+		const unscanned = await card({})
+		expect(badges(unscanned)).toEqual([])
+		unscanned.unmount()
+	})
+
+	it('reads the scans for the administrator only', async () => {
+		const admin = await card({})
+		expect(refreshVulnScan).toHaveBeenCalledTimes(1)
+		admin.unmount()
+		vi.mocked(refreshVulnScan).mockClear()
+
+		found()
+		const user = await card({}, { $store: { getters: { canWrite: false, canReadModule: () => true } } })
+		expect(refreshVulnScan).not.toHaveBeenCalled()
+		expect(badges(user)).toEqual([])
+		user.unmount()
+	})
+
+	it('opens the Security window of a scanned app from its menu', async () => {
+		found({ critical: 0, high: 5, actionable: false })
+		const open = vi.fn()
+		const wrapper = await card({})
+		wrapper.vm.$buefy.modal.open = open
+		expect(wrapper.vm.vuln).toMatchObject({ high: 5 })
+		wrapper.vm.showSecurity()
+		expect(open).toHaveBeenCalledTimes(1)
+		expect(open.mock.calls[0][0]).toMatchObject({ component: SecurityModal, hasModalCard: true, customClass: 'security-modal', props: { app: 'syncthing' } })
+		wrapper.unmount()
+	})
+
+	it('reads nothing of a system app or a container that carries an app\'s name', async () => {
+		found()
+		const system = await card({ app_type: 'system' })
+		expect(system.vm.vuln).toBe(null)
+		system.unmount()
+		const container = await card({ app_type: 'container' })
+		expect(container.vm.vuln).toBe(null)
+		container.unmount()
+	})
+})
+
+describe('the version an app runs (CasaOS#179)', () => {
+	it('says it under the name on the classic card', async () => {
+		const wrapper = await card({ version: '1.27.2' })
+		expect(wrapper.find('[data-app-version]').text()).toBe('1.27.2')
+		wrapper.unmount()
+	})
+
+	it('says it on its own line under Running on the compact card, whole on hover (CasaOS#179)', async () => {
+		const wrapper = mount(AppCard, {
+			props: { item: { name: 'syncthing', app_type: 'v2app', status: 'running', title: { en_us: 'Syncthing' }, version: '1.27.2' }, compact: true },
+			global: {
+				plugins: [Buefy, i18n],
+				provide: { homeShowFiles: () => {}, openAppStore: () => {} },
+				mocks: { $baseIp: 'localhost', $store: { getters: { canWrite: true, canReadModule: () => true } } },
+			},
+			attachTo: document.body,
+		})
+		// after the state and the memory, a desktop's narrow tile cut it off
+		expect(wrapper.find('.app-state').text()).not.toContain('1.27.2')
+		const version = wrapper.findAll('[data-app-version]')
+		expect(version).toHaveLength(1)
+		expect(version[0].text()).toBe('1.27.2')
+		expect(version[0].classes()).toContain('app-version')
+		expect(version[0].attributes('title')).toBe('Version: 1.27.2')
+		wrapper.unmount()
+	})
+
+	it('says nothing when the backend sent none', async () => {
+		const wrapper = await card({})
+		expect(wrapper.find('[data-app-version]').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('links its release notes in the menu, in a new tab', async () => {
+		const wrapper = await card({ release_notes: 'https://github.com/syncthing/syncthing/releases' })
+		const link = document.querySelector('[data-release-notes]')
+		expect(link.getAttribute('href')).toBe('https://github.com/syncthing/syncthing/releases')
+		expect(link.getAttribute('target')).toBe('_blank')
+		expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+		wrapper.unmount()
+	})
+
+	it('has no release notes entry without a link', async () => {
+		const wrapper = await card({})
+		expect(document.querySelector('[data-release-notes]')).toBeNull()
 		wrapper.unmount()
 	})
 })

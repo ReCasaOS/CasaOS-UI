@@ -28,6 +28,11 @@ const sys = {
 		return api.get(`${PREFIX}/version`, refresh ? { refresh: 1 } : undefined)
 	},
 
+	// data: { channel: 'release' | 'prerelease' }: what the Update button offers (the night stays on releases)
+	setUpdateChannel(channel) {
+		return api.put(`${PREFIX}/update-channel`, { channel })
+	},
+
 	// Hardware Info
 	hardwareInfo() {
 		return api.get(`${PREFIX}/hardware`)
@@ -253,9 +258,10 @@ const sys = {
 	// could not be started a 500 start_failed. A core older than the feature answers 404.
 
 	// What the catalogue of this release offers, joined with what is installed: { catalogue: { ok, error? }, modules: [{ name, title, description,
-	// tier, tag, installed: { version } | null, system: { supported, reasons }, broken?, catalogue }] }. It runs no apt.
-	getModules() {
-		return instance.get(`/v1${PREFIX}/modules`, { timeout: 35000 })
+	// tier, tag, installed: { version } | null, system: { supported, reasons }, broken?, catalogue }] }. It runs no apt. With `refresh` the box first looks for a newer catalogue;
+	// `signal` lets the page give that look up.
+	getModules(refresh, signal) {
+		return instance.get(`/v1${PREFIX}/modules`, refresh ? { params: { refresh: 1 }, timeout: 35000, signal } : { timeout: 35000, signal })
 	},
 
 	// The plan of an install (or, with `mode` 'update', of the update of a module that is installed), with the machine unchanged: always 200, with
@@ -278,6 +284,12 @@ const sys = {
 	// Removes the module: its service and the files it put down. Never its packages or its data. 202 with { job, status }.
 	removeModule(name) {
 		return instance.post(`/v1${PREFIX}/modules/${moduleName(name)}/remove`, {}, { timeout: 70000 })
+	},
+
+	// Lets the night update a module written outside ReCasaOS, or no longer: { enabled } and nothing else. 200 with { name, auto_update }; 400 bad_request,
+	// 409 not_installed, not_foreign or catalogue.
+	setModuleAutoUpdate(name, enabled) {
+		return instance.put(`/v1${PREFIX}/modules/${moduleName(name)}/auto-update`, { enabled: enabled === true }, { timeout: 70000 })
 	},
 
 	// How the job of the module is going, or how it went: { job: { name, kind, state, step, code, undo, kept_packages, started_at, ended_at, log_tail },
@@ -344,6 +356,34 @@ const sys = {
 	// data: { channel_id? }, one channel or all of them; answers [{ id, ok, error }].
 	testAlerts(data) {
 		return api.post(`${PREFIX}/alerts/test`, data)
+	},
+
+	// The footer's feeds (CasaOS#180), owner only: { enabled, feeds: [url], items: [{ title, link, source }] }.
+	// The core answers what it has cached and refreshes in the background. A core older than the feature answers 404.
+	getFeeds() {
+		return api.get(`${PREFIX}/feeds`)
+	},
+
+	// data: { enabled, feeds }, at most ten http(s) URLs; answers as getFeeds.
+	setFeeds(data) {
+		return api.put(`${PREFIX}/feeds`, data)
+	},
+
+	// The dashboard's weather (CasaOS#188), owner only: { enabled, place: { name, region, country, latitude, longitude } | null,
+	// units: 'metric' | 'imperial', forecast: { current: { temperature, humidity, wind, code, day }, days: [{ date, code, min, max, rain }], updated } | null, error? }.
+	// The box reads Open-Meteo, never the browser. A core older than the feature answers 404.
+	getWeather() {
+		return api.get(`${PREFIX}/weather`)
+	},
+
+	// data: { enabled, place, units }; on needs a place. Answers as getWeather.
+	setWeather(data) {
+		return api.put(`${PREFIX}/weather`, data)
+	},
+
+	// up to five places named like name, in language (two letters): [{ name, region, country, latitude, longitude }]
+	findWeatherPlaces(name, language) {
+		return api.get(`${PREFIX}/weather/places`, { name, language })
 	},
 
 	// power -- data:shutdown

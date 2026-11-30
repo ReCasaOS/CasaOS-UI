@@ -72,6 +72,23 @@
 				</button>
 			</div>
 
+			<!-- beta dashboard: the order shown (CasaOS#183); only the custom one is dragged. A chip like the
+				filters', opening the dashboard's own menu, as the + beside it -->
+			<b-dropdown v-if="compact" v-model="sort" animation="fade1" aria-role="list" class="file-dropdown app-sort mr-3" data-app-sort position="is-bottom-left">
+				<template #trigger>
+					<button :aria-label="$t('Sort by')" :class="{ 'is-sorted': sort !== 'custom' }" class="filter-chip sort-chip" data-app-sort-trigger type="button">
+						<b-icon custom-size="mdi-14px" icon="sort" />
+						{{ $t(sortLabels[sort]) }}
+					</button>
+				</template>
+				<b-dropdown-item v-for="id in sorts" :key="id" :data-app-sort-option="id" :value="id" aria-role="listitem">
+					<span class="sort-option">
+						{{ $t(sortLabels[id]) }}
+						<b-icon v-if="sort === id" custom-size="mdi-16px" icon="check" />
+					</span>
+				</b-dropdown-item>
+			</b-dropdown>
+
 			<b-dropdown v-if="$store.getters.canWrite" animation="fade1" aria-role="menu" class="file-dropdown" position="is-bottom-left">
 				<template #trigger>
 					<b-icon class="polymorphic is-clickable has-text-grey-100"
@@ -177,6 +194,7 @@ import concat from 'lodash/concat'
 import last from 'lodash/last'
 import isEqual from 'lodash/isEqual'
 import escape from 'lodash/escape'
+import { SORTS, SORT_LABELS, saveSort, savedSort, sortApps } from './appSort'
 import { groupLegacyApps } from './legacyApps'
 import { isHiddenApp, shownApps, withHiddenApps } from './dashboardHidden'
 import AppCard from './AppCard.vue'
@@ -193,10 +211,15 @@ import { refresh as refreshBackupStatus } from '@/service/backupStatus'
 import { memoryByApp } from '@/components/Apps/appMemory'
 import { FLEET_APP_NAME, fleetApplication, forgetFleet, hasFleet } from '@/components/Fleet/entry'
 import { LOGS_APP_NAME, hasLogs, logsApplication } from '@/components/Logs/entry'
+import { SECURITY_APP_NAME, forgetSecurity, hasSecurity, securityApplication } from '@/components/Security/entry'
+import { AI_ACCESS_APP_NAME, aiAccessApplication, forgetAIAccess, hasAIAccess } from '@/components/AIAccess/entry'
+import { followRescan, refresh as refreshVulnScan, vulnScan } from '@/service/vulnScan'
 import { VM_APP_NAME, forgetVirtualMachines, hasVirtualMachines, listVirtualMachines, vmApplication, withTimeout } from '@/components/VirtualMachines/entry'
 import UpdateAllModal from '@/components/Apps/UpdateAllModal.vue'
 import { imageUpdateSummary } from '@/components/Apps/imageUpdateSummary'
 import events from '@/events/events'
+import { cardsMixin } from '@/components/moduleCards/cardsMixin'
+import { CARD_TEXT } from '@/components/moduleCards/moduleCards'
 import business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
 import business_LinkApp from '@/mixins/app/Business_LinkApp'
 import { ice_i18n } from '@/mixins/base/common-i18n'
@@ -241,6 +264,10 @@ const builtInApplications = [
 ]
 
 const isSystemApp = app => app.app_type === 'system'
+// how long a Security card whose module did not answer waits before it is asked again
+const SECURITY_RETRY_MS = 60000
+// the same wait for the AI access card
+const AI_ACCESS_RETRY_MS = 60000
 
 // how often an account that cannot write reads the lists again, in place of the bus's events
 const USER_REFRESH_MS = 10000
@@ -254,6 +281,24 @@ function withVmTiles(apps, vms) {
 	}
 	const tiles = vms.map(vm => ({ name: `vm-tile:${vm.id}`, vmTile: true, vm }))
 	return [...apps.slice(0, at + 1), ...tiles, ...apps.slice(at + 1)]
+}
+
+// A tile per module whose card has a link, like the Logs and Security cards: it opens the module's page in a tab. The colon keeps its name
+// (and its place in the saved order) apart from a compose app and from the built-ins.
+const MODULE_TILE = 'module:'
+// by its link, which only the dashboard sets: a link app's name is free text and can begin with the prefix too
+const isModuleTile = app => Boolean(app.moduleLink)
+function moduleTiles(cards = [], views = {}) {
+	return cards.filter(card => views[card.name]?.link).map(card => ({
+		id: `${MODULE_TILE}${card.name}`,
+		name: `${MODULE_TILE}${card.name}`,
+		title: { en_us: views[card.name].title },
+		icon: require('@/assets/img/app/module.svg'),
+		status: 'running',
+		app_type: 'system',
+		moduleLink: views[card.name].link.url,
+		moduleOwner: card.foreign ? card.owner : '',
+	}))
 }
 
 // the compact grid's filters; a link app has no state to be running or stopped in
@@ -303,7 +348,7 @@ export default {
 		// loaded with the first VM: a box without the module never downloads it
 		VmTile: defineAsyncComponent(() => import('@/components/VirtualMachines/VmTile.vue')),
 	},
-	mixins: [business_ShowNewAppTag, business_LinkApp],
+	mixins: [business_ShowNewAppTag, business_LinkApp, cardsMixin],
 	provide() {
 		return {
 			openAppStore: this.showInstall,
@@ -342,6 +387,12 @@ export default {
 			savedOrder: [],
 			// the cards whose probe has not answered yet: a save keeps their place
 			cardsProbing: [],
+			// the module tiles: this grid draws no ModuleCard, so each reading of the list reads the cards again (cardsMixin)
+			cardsReread: true,
+			// the cards were read once: until then a saved order with module tiles in it is not saved again
+			cardsKnown: false,
+			// the list was read once: the tiles of the cards that come after it have an order to take their place in
+			gridRead: false,
 			skCount: 0,
 			ListRefreshTimer: null,
 			isCheckingImages: false,
@@ -349,6 +400,10 @@ export default {
 			vms: [],
 			// compact grid: 'all' | 'running' | 'stopped' | 'updates'
 			filter: 'all',
+			// compact grid: one of SORTS, the browser's choice
+			sort: savedSort(),
+			sorts: SORTS,
+			sortLabels: SORT_LABELS,
 			favorites: [],
 			// compact grid: the bytes each app's containers use, by app name
 			memory: {},
@@ -362,8 +417,9 @@ export default {
 			return {
 				animation: 300,
 				group: 'description',
-				// a filtered grid lacks apps: dragging in it would save an order without them
-				disabled: this.filter !== 'all',
+				// a filtered grid lacks apps: dragging in it would save an order without them;
+				// a sorted one is not the order dragged
+				disabled: this.filter !== 'all' || this.sortedView,
 				ghostClass: 'ghost',
 				// on a touch screen a swipe scrolls the grid: only a long press starts a drag; a mouse drags at once
 				delay: 300,
@@ -384,19 +440,26 @@ export default {
 		gridList: {
 			get() {
 				const all = this.systemFirst ? this.appList.filter(app => !isSystemApp(app)) : this.appList
-				const apps = shownApps(all, this.showHidden)
+				let apps = shownApps(all, this.showHidden)
+				if (this.sortedView) {
+					apps = sortApps(apps, this.sort, { title: app => ice_i18n(app.title) || app.name, memory: this.memory })
+				}
 				if (this.filter !== 'all') {
 					return apps.filter(FILTERS[this.filter])
 				}
 				return withVmTiles(apps, this.vms)
 			},
 			set(list) {
-				if (this.filter !== 'all') {
+				if (this.filter !== 'all' || this.sortedView) {
 					return
 				}
 				const system = this.systemFirst ? this.appList.filter(isSystemApp) : []
 				this.appList = withHiddenApps(concat(system, list.filter(item => !item.vmTile)), this.appList, this.showHidden)
 			},
+		},
+		// a sort other than the custom order, on the compact grid only (the classic grid has no menu)
+		sortedView() {
+			return this.compact && this.sort !== 'custom'
 		},
 		// the System row as drawn: the Virtual Machines card is there, so its tiles are too
 		systemApps() {
@@ -443,6 +506,9 @@ export default {
 		},
 	},
 	watch: {
+		sort(value) {
+			saveSort(value)
+		},
 		// the tiles come with the card, not at the next read
 		hasVmCard() {
 			this.pollVms()
@@ -461,6 +527,8 @@ export default {
 		this.$EventBus.$on(events.RELOAD_APP_LIST, this.reloadList)
 
 		this.$EventBus.$on(events.MODULES_CHANGED, this.syncVmCard)
+		this.$EventBus.$on(events.MODULES_CHANGED, this.syncSecurityCard)
+		this.$EventBus.$on(events.MODULES_CHANGED, this.syncAIAccessCard)
 		this.$EventBus.$on(events.FLEET_CHANGED, this.syncFleetCard)
 
 		this.startListTimer()
@@ -489,10 +557,15 @@ export default {
 		this.$EventBus.$off(events.OPEN_APP_STORE_AND_GOTO_SYNCTHING)
 		this.$EventBus.$off(events.RELOAD_APP_LIST, this.reloadList)
 		this.$EventBus.$off(events.MODULES_CHANGED, this.syncVmCard)
+		this.$EventBus.$off(events.MODULES_CHANGED, this.syncSecurityCard)
+		this.$EventBus.$off(events.MODULES_CHANGED, this.syncAIAccessCard)
 		this.$EventBus.$off(events.FLEET_CHANGED, this.syncFleetCard)
 		window.removeEventListener('resize', this.getSkCount)
 
 		clearInterval(this.ListRefreshTimer)
+		this.unmounting = true
+		clearTimeout(this.securityRetry)
+		clearTimeout(this.aiAccessRetry)
 
 		this.vmPollStopped = true
 		clearTimeout(this.vmPollTimer)
@@ -569,10 +642,19 @@ export default {
 					return this.$t('Your files')
 				case STATS_APP_NAME:
 					return this.$t('CPU, memory, disks')
+				case LOGS_APP_NAME:
+					return this.$t('System and app logs')
+				case AI_ACCESS_APP_NAME:
+					return this.$t('Connect AI assistants')
+				case SECURITY_APP_NAME: {
+					const flagged = Object.values(vulnScan.apps).filter(item => item.actionable).length
+					return flagged > 0 ? this.$t('Apps to update: {count}', { count: flagged }) : this.$t('Vulnerability scan')
+				}
 				case VM_APP_NAME:
 					return this.vms.length > 0 ? this.$t('VMs: {count}', { count: this.vms.length }) : this.$t('Virtual Machines')
 				default:
-					return ''
+					// a module tile: who made it, for a module that is not ours
+					return app.moduleOwner ? this.$t(CARD_TEXT.owner, { owner: app.moduleOwner }) : ''
 			}
 		},
 
@@ -722,20 +804,31 @@ export default {
 				// the Logs card the same way, where AppManagement keeps logs
 				const hasLogsCard = this.appList.some(app => app.name === LOGS_APP_NAME)
 				const logsApps = hasLogsCard ? [logsApplication()] : []
+				// the Security card the same way, where the vulnerability scan module answers; its routes are the administrator's
+				const hasSecurityCard = this.canWrite && this.appList.some(app => app.name === SECURITY_APP_NAME)
+				const securityApps = hasSecurityCard ? [securityApplication()] : []
+				// the AI access card the same way, where the MCP module answers; its routes are the administrator's
+				const hasAIAccessCard = this.canWrite && this.appList.some(app => app.name === AI_ACCESS_APP_NAME)
+				const aiAccessApps = hasAIAccessCard ? [aiAccessApplication()] : []
 				// all app list
-				const casaAppList = concat(this.builtInsOf(builtInApplications), vmApps, fleetApps, logsApps, orgNewAppList, listLinkApp)
+				const casaAppList = concat(this.builtInsOf(builtInApplications), vmApps, fleetApps, logsApps, securityApps, aiAccessApps, orgNewAppList, listLinkApp)
 				// get app sort info.
 				const lateSortList = await this.$api.users
 					.getCustomStorage(orderConfig)
 					.then(res => res.data.data.data || [])
 
 				this.savedOrder = lateSortList
-				this.appList = this.sortApps(casaAppList, lateSortList)
+				// the module tiles as the cards were last read, after the last wait: a reading of the cards may have come meanwhile
+				this.appList = this.sortApps(concat(casaAppList, moduleTiles(this.moduleCards, this.cardViews)), lateSortList)
 				this.gridMissing = gridFailed
+				this.gridRead = true
+				// a module tile is known once the cards are read (cardsRead), and an account that is not the admin has none. The admin whose
+				// role is not confirmed yet waits for the cards too: cardsAllowed is false until then, and would let the order be saved without them
+				const hasModuleTiles = this.$store.getters.isAdmin !== true || this.cardsKnown || !lateSortList.some(name => name.startsWith(MODULE_TILE))
 				// a saved order that has the card is saved again only once the probe
 				// has answered, or the card would lose its place; without the grid's
 				// apps, saving would drop them from the order
-				if (!gridFailed && (hasVmCard || !lateSortList.includes(VM_APP_NAME)) && (hasFleetCard || !lateSortList.includes(FLEET_APP_NAME)) && (hasLogsCard || !lateSortList.includes(LOGS_APP_NAME))) {
+				if (!gridFailed && (hasVmCard || !lateSortList.includes(VM_APP_NAME)) && (hasFleetCard || !lateSortList.includes(FLEET_APP_NAME)) && (hasLogsCard || !lateSortList.includes(LOGS_APP_NAME)) && (hasSecurityCard || !lateSortList.includes(SECURITY_APP_NAME)) && (hasAIAccessCard || !lateSortList.includes(AI_ACCESS_APP_NAME)) && hasModuleTiles) {
 					this.saveSortIfChanged(lateSortList)
 				}
 				// the cards of the modules the account may read: the others are neither probed nor shown
@@ -747,6 +840,12 @@ export default {
 				}
 				if (!hasLogsCard) {
 					this.addLogsCardWhenThere(lateSortList)
+				}
+				if (!hasSecurityCard && this.canWrite) {
+					this.addSecurityCardWhenThere(lateSortList)
+				}
+				if (!hasAIAccessCard && this.canWrite) {
+					this.addAIAccessCardWhenThere(lateSortList)
 				}
 
 				this.isLoading = false
@@ -837,6 +936,19 @@ export default {
 			})
 		},
 
+		// The cards of the modules were read (cardsMixin): their tiles come, go or change at their saved place. Nothing is saved here: the
+		// next reading of the list saves the order, as it does for the other cards, once it has every app.
+		cardsRead() {
+			this.cardsKnown = true
+			if (!this.gridRead) {
+				return
+			}
+			const tiles = moduleTiles(this.moduleCards, this.cardViews)
+			if (!isEqual(tiles, this.appList.filter(isModuleTile))) {
+				this.appList = this.sortApps(concat(this.appList.filter(app => !isModuleTile(app)), tiles), this.savedOrder)
+			}
+		},
+
 		// Runs a card's probe; until it answers, a save keeps the card's saved place.
 		probeCard(name, probe) {
 			this.cardsProbing.push(name)
@@ -869,7 +981,76 @@ export default {
 			})
 		},
 
-		// a save while the grid's apps are missing keeps them (saveSortData, gridMissing)
+		// Adds the Security card at its saved place once the vulnerability scan module answers. A
+		// module that did not answer (a scan holding it up) is asked again a minute later: the
+		// card used to stay away until the page was reloaded, and its saved place is kept meanwhile.
+		addSecurityCardWhenThere(savedOrder) {
+			clearTimeout(this.securityRetry)
+			return this.probeCard(SECURITY_APP_NAME, hasSecurity).then((available) => {
+				if (available && !this.appList.some(app => app.name === SECURITY_APP_NAME)) {
+					this.appList = this.sortApps(concat(this.appList, securityApplication()), savedOrder)
+					this.saveSortIfChanged(savedOrder)
+				} else if (available === null && !this.unmounting) {
+					this.securityRetry = setTimeout(() => this.addSecurityCardWhenThere(savedOrder), SECURITY_RETRY_MS)
+				} else if (!available && savedOrder.includes(SECURITY_APP_NAME)) {
+					this.saveSortIfChanged(savedOrder)
+				}
+			})
+		},
+
+		// A module was installed or removed: the Security card comes or goes without a reload, and
+		// the apps' cards read the scans again (the module scans right after its install).
+		syncSecurityCard() {
+			if (!this.canWrite) {
+				return Promise.resolve()
+			}
+			forgetSecurity()
+			return hasSecurity().then((available) => {
+				const has = this.appList.some(app => app.name === SECURITY_APP_NAME)
+				if (available && !has) {
+					this.appList = this.sortApps(concat(this.appList, securityApplication()), [])
+				} else if (available === false && has) {
+					// a module that did not answer for now keeps its card
+					this.appList = this.appList.filter(app => app.name !== SECURITY_APP_NAME)
+				}
+				return refreshVulnScan({ force: true })
+			})
+		},
+
+		// Adds the AI access card at its saved place once the MCP module answers. A module that did
+		// not answer is asked again a minute later, its saved place kept meanwhile (as the Security card).
+		addAIAccessCardWhenThere(savedOrder) {
+			clearTimeout(this.aiAccessRetry)
+			return this.probeCard(AI_ACCESS_APP_NAME, hasAIAccess).then((available) => {
+				if (available && !this.appList.some(app => app.name === AI_ACCESS_APP_NAME)) {
+					this.appList = this.sortApps(concat(this.appList, aiAccessApplication()), savedOrder)
+					this.saveSortIfChanged(savedOrder)
+				} else if (available === null && !this.unmounting) {
+					this.aiAccessRetry = setTimeout(() => this.addAIAccessCardWhenThere(savedOrder), AI_ACCESS_RETRY_MS)
+				} else if (!available && savedOrder.includes(AI_ACCESS_APP_NAME)) {
+					this.saveSortIfChanged(savedOrder)
+				}
+			})
+		},
+
+		// A module was installed or removed: the AI access card comes or goes without a reload.
+		syncAIAccessCard() {
+			if (!this.canWrite) {
+				return Promise.resolve()
+			}
+			forgetAIAccess()
+			return hasAIAccess().then((available) => {
+				const has = this.appList.some(app => app.name === AI_ACCESS_APP_NAME)
+				if (available && !has) {
+					this.appList = this.sortApps(concat(this.appList, aiAccessApplication()), [])
+				} else if (available === false && has) {
+					// a module that did not answer for now keeps its card
+					this.appList = this.appList.filter(app => app.name !== AI_ACCESS_APP_NAME)
+				}
+			})
+		},
+
+		// a save while apps are missing keeps their saved place (saveSortData)
 		addVmCardWhenThere(savedOrder) {
 			return this.probeCard(VM_APP_NAME, hasVirtualMachines).then((available) => {
 				if (available && !this.appList.some(app => app.name === VM_APP_NAME)) {
@@ -956,12 +1137,13 @@ export default {
 				// compose milestone :: name is unique, global index.
 				return item.name
 			})
-			// apps not shown keep their saved place, behind the app saved before them:
-			// the grid's apps while the grid fails (a drag meanwhile), and a card whose
-			// probe has not answered yet (another card's probe answered first)
-			const probing = this.cardsProbing || []
-			const kept = (this.savedOrder || []).filter(name => this.gridMissing || shown.includes(name) || probing.includes(name))
-			const newList = keepUnshown(shown, kept)
+			// Every app saved and not shown keeps its saved place, behind the app saved before it.
+			// A list can lack apps for a while: the grid failing, a card whose probe has not
+			// answered, a grid read right after an update before every app is back. Dropping
+			// them there lost their place for good, and they came back at the end (CasaOS#183).
+			// shortcut: an uninstalled app's name stays in the order (a few bytes; it goes back
+			// to its place if installed again); prune it if the list ever grows in the hundreds.
+			const newList = keepUnshown(shown, this.savedOrder || [])
 			this.savedOrder = newList
 			const data = {
 				data: newList,
@@ -1162,7 +1344,9 @@ export default {
 		},
 	},
 	sockets: {
+		// the scan module scans the images an app just started to run: see vulnScan.followRescan
 		'app:install-end': function () {
+			followRescan()
 			this.getList().then(() => {
 				this.scrollToNewApp()
 			})
@@ -1173,6 +1357,7 @@ export default {
 			})
 		},
 		'app:uninstall-end': function () {
+			followRescan()
 			this.getList()
 		},
 		'app:apply-changes-error': function (res) {
@@ -1184,6 +1369,7 @@ export default {
 			const title = ice_i18n(languages)
 			// toast info
 			this.messageBusToast(`${title} is OK`, 'is-success')
+			followRescan()
 
 			// business :: Tagging of new app / scrollIntoView
 			this.addIdToSessionStorage(res.Properties['app:name'])
@@ -1211,6 +1397,7 @@ export default {
 			// pull found rather than what ended up installed, so a pull that landed
 			// on a recreate that then failed used to reload the grid and call it done.
 			if (data.Properties['app:updated'] === 'true') {
+				followRescan()
 				// business :: Tagging of new app / scrollIntoView
 				this.addIdToSessionStorage(data.Properties['app:name'])
 
@@ -1341,5 +1528,25 @@ export default {
 	.filter-count {
 		opacity: 0.7;
 	}
+}
+
+// the sort chip: the filters' outline, its icon and label on one line; outlined brighter once
+// the order is not the custom one, so a sorted grid says it is
+.sort-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	white-space: nowrap;
+
+	&.is-sorted {
+		border-color: rgba(255, 255, 255, 0.7);
+	}
+}
+
+.sort-option {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
 }
 </style>

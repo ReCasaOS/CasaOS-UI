@@ -1,15 +1,17 @@
 <template>
 	<div class="modal-card restore-from-destination touch-targets">
-		<header class="modal-card-head">
-			<h3 class="title is-header">{{ $t('Restore from {name}', { name: destination }) }}</h3>
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="backup-restore" /></span>
+			<div class="_text">
+				<h3 class="title is-header">{{ $t('Restore from {name}', { name: destination }) }}</h3>
+				<p class="is-size-7 _has-text-gray">
+					{{ $t('What this destination holds. An app this box does not run is installed first, from the compose file its backup kept.') }}
+				</p>
+			</div>
 		</header>
 
 		<section class="modal-card-body">
 			<b-message v-if="error" class="mb-3" size="is-small" type="is-danger">{{ error }}</b-message>
-
-			<p class="settings-intro mb-3">
-				{{ $t('What this destination holds. An app this box does not run is installed first, from the compose file its backup kept.') }}
-			</p>
 
 			<b-loading v-model="isLoading" :is-full-page="false" />
 
@@ -17,39 +19,49 @@
 				{{ $t('This destination holds no backup.') }}
 			</p>
 
-			<div v-for="entry in held" :key="entry.app" class="held mb-3">
-				<div class="is-flex is-align-items-center mb-1">
-					<span class="has-text-weight-medium is-flex-grow-1">{{ entry.app === 'casaos-system' ? $t('This box') : entry.app }}</span>
+			<section v-for="entry in held" :key="entry.app" class="held settings-card has-anatomy">
+				<div class="_head">
+					<!-- a backup holds no icon of its app: its initial stands for it -->
+					<span class="_tile is-plain" aria-hidden="true">
+						<b-icon v-if="entry.app === 'casaos-system'" icon="home-outline" />
+						<b v-else>{{ entry.app.charAt(0).toUpperCase() }}</b>
+					</span>
+					<div class="_text">
+						<p class="_name">{{ entry.app === 'casaos-system' ? $t('This box') : entry.app }}</p>
+						<p class="_hint">
+							{{ entry.stamps.length === 1 ? $t('{count} backup', { count: 1 }) : $t('{count} backups', { count: entry.stamps.length }) }}<template v-if="!entry.installed"> · {{ $t('installed first, then restored') }}</template>
+						</p>
+					</div>
 					<!-- said before the button: a restore of an app that is not here
 						installs it, which is a bigger thing than putting files back -->
-					<b-tag v-if="entry.installed" type="is-light">{{ $t('Installed here') }}</b-tag>
-					<b-tag v-else type="is-warning">{{ $t('Not installed here') }}</b-tag>
+					<span v-if="entry.installed" class="_chip">{{ $t('Installed here') }}</span>
+					<span v-else class="_chip is-warn">{{ $t('Not installed here') }}</span>
 				</div>
-				<b-field>
-					<b-select v-model="chosen[entry.app]" expanded size="is-small">
-						<option v-for="stamp in entry.stamps" :key="stamp" :value="stamp">{{ when(stamp) }}</option>
-					</b-select>
-					<p class="control">
+				<div class="_body">
+					<div class="_line">
+						<b-select v-model="chosen[entry.app]" class="_grow" expanded size="is-small">
+							<option v-for="stamp in entry.stamps" :key="stamp" :value="stamp">{{ when(stamp) }}</option>
+						</b-select>
 						<b-button :loading="restoring === entry.app" rounded size="is-small" type="is-danger"
 							@click="confirmRestore(entry)">
 							{{ $t('Restore') }}
 						</b-button>
-					</p>
-					<!-- only an app that is here: putting some files back needs somewhere to put them -->
-					<p v-if="entry.installed && entry.app !== 'casaos-system'" class="control">
-						<b-button rounded size="is-small" @click="chooseFiles(entry)">
+						<!-- only an app that is here: putting some files back needs somewhere to put them -->
+						<b-button v-if="entry.installed && entry.app !== 'casaos-system'" rounded size="is-small" @click="chooseFiles(entry)">
 							{{ $t('Choose files…') }}
 						</b-button>
-					</p>
-					<p class="control">
 						<b-button :aria-label="$t('Delete')" :loading="deleting === entry.app" :title="$t('Delete')"
 							icon-left="trash-outline" icon-pack="casa" rounded size="is-small" @click="confirmDelete(entry)" />
-					</p>
-				</b-field>
-			</div>
+					</div>
+				</div>
+			</section>
 		</section>
 
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
+			<!-- a fresh install after a dead box: the settings, then every app -->
+			<b-button v-if="held.some(entry => entry.app === 'casaos-system')" class="mr-auto" rounded type="is-primary" @click="rebuild">
+				{{ $t('Rebuild this box') }}
+			</b-button>
 			<b-button rounded @click="$emit('close')">{{ $t('Close') }}</b-button>
 		</footer>
 	</div>
@@ -57,6 +69,7 @@
 
 <script>
 import escape from 'lodash/escape'
+import RebuildModal from './RebuildModal.vue'
 import RestoreFilesModal from './RestoreFilesModal.vue'
 
 export default {
@@ -100,16 +113,32 @@ export default {
 
 		confirmRestore(entry) {
 			const stamp = this.chosen[entry.app]
+			let message = entry.installed
+				? this.$t('The app will be stopped and its data replaced by the backup taken on {when}. Files added since then are removed. This cannot be undone.', { when: this.when(stamp) })
+				: this.$t('{app} is not installed here. It will be installed from the compose file the backup kept, then its data put back from the backup taken on {when}.', { app: entry.app, when: this.when(stamp) })
+			if (entry.app === 'casaos-system')
+				message = this.$t('Accounts, shares, fleet and settings go back to what they were on {when}. You may have to sign in again.', { when: this.when(stamp) })
 			this.$buefy.dialog.confirm({
 				title: this.$t('Restore {app} from this backup?', { app: entry.app }),
-				message: escape(entry.installed
-					? this.$t('The app will be stopped and its data replaced by the backup taken on {when}. Files added since then are removed. This cannot be undone.', { when: this.when(stamp) })
-					: this.$t('{app} is not installed here. It will be installed from the compose file the backup kept, then its data put back from the backup taken on {when}.', { app: entry.app, when: this.when(stamp) })),
+				message: escape(message),
 				confirmText: this.$t('Restore'),
 				cancelText: this.$t('Cancel'),
 				type: 'is-danger',
 				hasIcon: true,
 				onConfirm: () => this.restore(entry, stamp),
+			})
+		},
+
+		rebuild() {
+			this.$buefy.modal.open({
+				component: RebuildModal,
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+				customClass: 'backup-modal',
+				props: { destination: this.destination },
 			})
 		},
 
@@ -175,8 +204,15 @@ export default {
 
 <style lang="scss" scoped>
 .restore-from-destination {
-  .modal-card-body {
-    min-height: 12rem;
-  }
+	.modal-card-body {
+		min-height: 12rem;
+	}
+
+	._line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+	}
 }
 </style>

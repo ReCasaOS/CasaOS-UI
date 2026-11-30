@@ -1,49 +1,67 @@
 <template>
 	<div class="backup-running">
-		<div v-for="backup in running.backups" :key="backup.id" class="live-backup mb-4">
-			<div class="is-flex is-align-items-center">
-				<div class="is-flex-grow-1">
-					<b>{{ nameOf(backup) }} → {{ backup.destination }}</b>
-					<span class="has-text-grey is-size-7 ml-2">
-						{{ originText(backup.origin) }} · {{ $t('started {when}', { when: whenOf(new Date(backup.started_at)) }) }}
-					</span>
+		<section v-for="backup in running.backups" :key="backup.id" class="live-backup settings-card has-anatomy">
+			<div class="_head">
+				<span class="_tile" aria-hidden="true"><b-icon icon="sync" /></span>
+				<div class="_text">
+					<b class="_name">{{ nameOf(backup) }} → {{ backup.destination }}</b>
+					<p class="_hint">{{ originText(backup.origin) }} · {{ $t('started {when}', { when: whenOf(new Date(backup.started_at)) }) }}</p>
 				</div>
+				<span class="_percent">{{ figures(backup).percent !== null ? `${figures(backup).percent} %` : $t('Taking stock') }}</span>
 				<b-button class="live-stop" size="is-small" type="is-danger" outlined rounded @click="stop(backup)">
 					{{ $t('Stop') }}
 				</b-button>
 			</div>
+			<div class="_body">
+				<progress v-if="figures(backup).percent !== null" class="progress is-small is-primary" :value="figures(backup).percent" max="100"></progress>
+				<progress v-else class="progress is-small is-primary" max="100"></progress>
 
-			<progress v-if="figures(backup).percent !== null" class="progress is-small is-primary mt-2 mb-1" :value="figures(backup).percent" max="100"></progress>
-			<progress v-else class="progress is-small is-primary mt-2 mb-1" max="100"></progress>
-
-			<p class="is-size-7">
-				<b>{{ figures(backup).percent !== null ? `${figures(backup).percent} %` : $t('Taking stock') }}</b>
-				<span v-for="part in parts(backup)" :key="part"> · {{ part }}</span>
-			</p>
-			<p class="is-size-7 has-text-grey">
-				<template v-if="!isSync(backup)">{{ $t('folder {n} of {total}', { n: backup.operation, total: backup.operations }) }} · </template>{{ backup.source }}
-			</p>
-			<p v-if="backup.stats && backup.stats.current" class="is-size-7 has-text-grey live-current">{{ backup.stats.current }}</p>
-		</div>
+				<p class="_parts">
+					<span v-for="part in parts(backup)" :key="part" class="_chip">{{ part }}</span>
+				</p>
+				<p class="is-size-7 _has-text-gray">
+					<template v-if="!isSync(backup)">{{ $t('folder {n} of {total}', { n: backup.operation, total: backup.operations }) }} · </template><span class="_mono">{{ backup.source }}</span>
+				</p>
+				<p v-if="backup.stats && backup.stats.current" class="is-size-7 _has-text-gray _mono live-current">{{ backup.stats.current }}</p>
+			</div>
+		</section>
 
 		<template v-for="pass in livePasses" :key="pass.started_at">
-			<div v-if="waiting(pass).length" class="pass-next mb-3">
-				<h4 class="has-text-weight-semibold is-size-7 mb-1">{{ $t('Next in this pass') }}</h4>
-				<p v-for="item in waiting(pass)" :key="`${item.app}@${item.destination}`" class="is-size-7 is-flex">
-					<span class="is-flex-grow-1">{{ titleOf(item.app) }}</span>
-					<span class="has-text-grey">{{ item.state === 'held' ? $t('held by a system upgrade') : $t('Waiting') }}</span>
-				</p>
-			</div>
-			<div v-if="finished(pass).length" class="pass-done mb-3">
-				<h4 class="has-text-weight-semibold is-size-7 mb-1">{{ $t('Done in this pass') }}</h4>
-				<p v-for="item in finished(pass)" :key="`${item.app}@${item.destination}`" class="is-size-7 is-flex">
-					<span class="is-flex-grow-1">{{ titleOf(item.app) }}</span>
-					<span class="has-text-grey" :title="item.error || ''">{{ itemResult(item) }}</span>
-				</p>
+			<div v-if="waiting(pass).length || finished(pass).length" class="_pass">
+				<section v-if="waiting(pass).length" class="pass-next settings-card has-anatomy">
+					<div class="_head">
+						<h4 class="_name _text">{{ $t('Next in this pass') }}</h4>
+						<span class="_chip">{{ waiting(pass).length }}</span>
+					</div>
+					<div class="_body">
+						<ul class="_rows">
+							<li v-for="item in waiting(pass)" :key="`${item.app}@${item.destination}`" class="_row is-size-7">
+								<span :class="{ 'is-warn': item.state === 'held' }" class="_dot" aria-hidden="true"></span>
+								<span class="_grow">{{ titleOf(item.app) }}</span>
+								<span class="_has-text-gray">{{ item.state === 'held' ? $t('held by a system upgrade') : $t('Waiting') }}</span>
+							</li>
+						</ul>
+					</div>
+				</section>
+				<section v-if="finished(pass).length" class="pass-done settings-card has-anatomy">
+					<div class="_head">
+						<h4 class="_name _text">{{ $t('Done in this pass') }}</h4>
+						<span class="_chip">{{ finished(pass).length }}</span>
+					</div>
+					<div class="_body">
+						<ul class="_rows">
+							<li v-for="item in finished(pass)" :key="`${item.app}@${item.destination}`" class="_row is-size-7">
+								<span :class="{ 'is-ok': item.state === 'done', 'is-warn': item.state === 'stopped', 'is-bad': item.state === 'failed' }" class="_dot" aria-hidden="true"></span>
+								<span class="_grow">{{ titleOf(item.app) }}</span>
+								<span class="_has-text-gray" :title="item.error || ''">{{ itemResult(item) }}</span>
+							</li>
+						</ul>
+					</div>
+				</section>
 			</div>
 		</template>
 
-		<p v-if="!running.backups.length && !livePasses.length" class="has-text-grey">{{ $t('Nothing is running any more.') }}</p>
+		<p v-if="!running.backups.length && !livePasses.length" class="_has-text-gray">{{ $t('Nothing is running any more.') }}</p>
 	</div>
 </template>
 
@@ -176,3 +194,35 @@ export default {
 	},
 }
 </script>
+
+<style lang="scss" scoped>
+.backup-running {
+	._percent {
+		font-size: 1.375rem;
+		font-weight: 700;
+		color: var(--casa-text-strong);
+	}
+
+	.progress {
+		margin: 0;
+	}
+
+	._parts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.375rem;
+	}
+
+	// what waits and what is done, side by side when the window is wide enough
+	._pass {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+		gap: 0.75rem;
+		margin-bottom: 0.75rem;
+
+		.settings-card {
+			margin-bottom: 0;
+		}
+	}
+}
+</style>

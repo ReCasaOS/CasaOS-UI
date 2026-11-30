@@ -51,12 +51,18 @@
 			<!-- Sidebar End -->
 
 			<!-- Modal-Card Header Start -->
-			<header :class="{ 'setting-compose-panel': currentSlide == 1 && isCasa }" class="modal-card-head _b-line">
-				<div class="is-flex-grow-1">
+			<header :class="{ 'setting-compose-panel': currentSlide == 1 && isCasa }" class="modal-card-head _b-line has-tile">
+				<span :class="{ 'is-plain': currentSlide > 0 }" class="_tile" aria-hidden="true">
+					<img v-if="headImage && failedHeadImage !== headImage" :src="headImage" alt="" class="_app-icon" @error="failedHeadImage = headImage" />
+					<b-icon v-else :icon="headIcon" />
+				</span>
+				<div class="is-flex-grow-1 _text">
 					<h3 class="setting_title is-5">
 						{{ panelTitle }}
 					</h3>
 				</div>
+				<!-- how the app was when its settings were opened -->
+				<span v-if="stateChip" :class="stateChip.tone" class="_chip"><span :class="stateChip.tone" class="_dot"></span>{{ $t(stateChip.label) }}</span>
 				<div class="is-flex is-align-items-center">
 					<b-button v-if="currentSlide == 0 && canWrite"
 						:label="$t('Custom Install')"
@@ -101,69 +107,71 @@
 			<section v-if="currentSlide == 0" :class="{ _hideOverflow: !isCasa }" class="modal-card-body pt-3 _pl">
 				<template v-if="!isLoadError">
 					<template v-if="recommendList.length > 0">
-						<h3 class="title is-5 has-text-weight-normal">
-							{{ $t('Featured Apps') }}
-						</h3>
-						<!-- Featured Slider Start -->
-						<div class="is-relative featured-app b-line">
-							<Swiper v-bind="featureSwiperOptions">
-								<SwiperSlide v-for="(item, index) in recommendList"
-									:key="index + item.title + item.id"
-									class="pb-5">
-									<div class="gap" @click="showAppDetial(item.id)">
-										<b-image :placeholder="require('@/assets/img/app/swiper_placeholder.png')"
-											:src="item.thumbnail"
-											:src-fallback="require('@/assets/img/app/swiper_placeholder.png')"
-											class="border-8 is-clickable"
-											ratio="16by9" />
-									</div>
-									<div class="is-flex pt-5 is-align-items-center">
-										<div class="mr-3" @click="showAppDetial(item.id)">
-											<b-image :placeholder="require('@/assets/img/app/default.svg')"
-												:src="item.icon"
-												:src-fallback="require('@/assets/img/app/default.svg')"
-												class="is-64x64 is-clickable icon-shadow" />
+						<section class="settings-card _featured">
+							<h3 class="title is-6 mb-3">
+								{{ $t('Featured Apps') }}
+							</h3>
+							<!-- Featured Slider Start -->
+							<div class="is-relative featured-app">
+								<Swiper v-bind="featureSwiperOptions">
+									<SwiperSlide v-for="(item, index) in recommendList"
+										:key="index + item.title + item.id"
+										class="pb-5">
+										<div class="gap" @click="showAppDetial(item.id)">
+											<b-image :placeholder="require('@/assets/img/app/swiper_placeholder.png')"
+												:src="item.thumbnail"
+												:src-fallback="require('@/assets/img/app/swiper_placeholder.png')"
+												class="border-8 is-clickable"
+												ratio="16by9" />
 										</div>
-										<div class="is-flex-grow-1 mr-4 is-clickable"
-											@click="
-												showAppDetial(item.id);
-												$messageBus('appstore_detail', item.title)
-											">
-											<h6 class="title is-6 mb-2">
-												{{ item.title }}
-											</h6>
-											<p class="is-size-7 two-line">
-												{{ item.tagline }}
-											</p>
-										</div>
-										<div>
-											<b-button v-if="installedList.includes(item.id)"
-												:loading="item.id == currentInstallId"
-												rounded
-												size="is-small"
-												type="is-primary is-light"
-												@click="openThirdContainerByAppInfo(item)">
-												{{ $t('launch-and-open') }}
-											</b-button>
-											<b-button v-else-if="canWrite"
-												:disabled="!item.architectures?.includes(arch)"
-												:loading="item.id == currentInstallId"
-												rounded
-												size="is-small"
-												type="is-primary is-light"
+										<div class="is-flex pt-5 is-align-items-center">
+											<div class="mr-3" @click="showAppDetial(item.id)">
+												<b-image :placeholder="require('@/assets/img/app/default.svg')"
+													:src="item.icon"
+													:src-fallback="require('@/assets/img/app/default.svg')"
+													class="is-64x64 is-clickable icon-shadow" />
+											</div>
+											<div class="is-flex-grow-1 mr-4 is-clickable"
 												@click="
-													quickInstall(item.id);
-													$messageBus('appstore_install', item.title)
+													showAppDetial(item.id);
+													$messageBus('appstore_detail', item.title)
 												">
-												{{ $t('Install') }}
-											</b-button>
+												<h6 class="title is-6 mb-2">
+													{{ item.title }}
+												</h6>
+												<p class="is-size-7 two-line">
+													{{ item.tagline }}
+												</p>
+											</div>
+											<div>
+												<b-button v-if="installedList.includes(item.id)"
+													:loading="item.id == currentInstallId"
+													rounded
+													size="is-small"
+													type="is-primary is-light"
+													@click="openThirdContainerByAppInfo(item)">
+													{{ $t('launch-and-open') }}
+												</b-button>
+												<b-button v-else-if="canWrite"
+													:disabled="!item.architectures?.includes(arch)"
+													:loading="item.id == currentInstallId"
+													rounded
+													size="is-small"
+													type="is-primary is-light"
+													@click="
+														quickInstall(item.id);
+														$messageBus('appstore_install', item.title)
+													">
+													{{ $t('Install') }}
+												</b-button>
+											</div>
 										</div>
-									</div>
-								</SwiperSlide>
-							</Swiper>
-							<div class="swiper-button-prev" @click="$messageBus('appstore_slide')"></div>
-							<div class="swiper-button-next" @click="$messageBus('appstore_slide')"></div>
-						</div>
+									</SwiperSlide>
+								</Swiper>
+								<div class="swiper-button-prev" @click="$messageBus('appstore_slide')"></div>
+								<div class="swiper-button-next" @click="$messageBus('appstore_slide')"></div>
+							</div>
+						</section>
 					</template>
 					<!-- Featured Slider End -->
 
@@ -275,51 +283,51 @@
 						<div v-for="(item, index) in filteredPageList"
 							:key="index + item.title + item.id"
 							class="column app-item is-one-quarter">
-							<div class="is-flex">
-								<div class="mr-4 is-clickable" @click="showAppDetial(item.id)">
-									<b-image :src="item.icon"
-										:src-fallback="require('@/assets/img/app/default.svg')"
-										class="is-64x64 icon-shadow"
-										style="display: flex; align-items: center"
-										webp-fallback=".jpg" />
+							<div class="settings-card has-chip _store-app">
+								<div class="is-flex">
+									<div class="mr-4 is-clickable" @click="showAppDetial(item.id)">
+										<b-image :src="item.icon"
+											:src-fallback="require('@/assets/img/app/default.svg')"
+											class="is-64x64 icon-shadow"
+											style="display: flex; align-items: center"
+											webp-fallback=".jpg" />
+									</div>
+									<div class="is-flex-grow-1 mr-4 is-clickable"
+										@click="
+											showAppDetial(item.id);
+											$messageBus('appstore_detail', item.title)
+										">
+										<h6 class="title is-6 mb-2">
+											{{ item.title }}
+										</h6>
+										<p class="is-size-7 two-line">
+											{{ item.tagline }}
+										</p>
+									</div>
 								</div>
-								<div class="is-flex-grow-1 mr-4 is-clickable"
-									@click="
-										showAppDetial(item.id);
-										$messageBus('appstore_detail', item.title)
-									">
-									<h6 class="title is-6 mb-2">
-										{{ item.title }}
-									</h6>
-									<p class="is-size-7 two-line">
-										{{ item.tagline }}
-									</p>
+								<div class="mt-2 is-flex is-align-items-center">
+									<div class="is-flex-grow-1"><span class="_chip">{{ item.category }}</span></div>
+									<b-button v-if="installedList.includes(item.id)"
+										:loading="item.id == currentInstallId"
+										rounded
+										size="is-small"
+										type="is-primary is-light"
+										@click="openThirdContainerByAppInfo(item)">
+										{{ $t('launch-and-open') }}
+									</b-button>
+									<b-button v-else-if="canWrite"
+										:disabled="!item.architectures?.includes(arch)"
+										:loading="item.id == currentInstallId"
+										rounded
+										size="is-small"
+										type="is-primary is-light"
+										@click="
+											quickInstall(item.id);
+											$messageBus('appstore_install', item.title)
+										">
+										{{ $t('Install') }}
+									</b-button>
 								</div>
-							</div>
-							<div class="mt-1 ml-7 is-flex is-align-items-center">
-								<div class="is-flex-grow-1 is-size-7 has-text-grey-light">
-									{{ item.category }}
-								</div>
-								<b-button v-if="installedList.includes(item.id)"
-									:loading="item.id == currentInstallId"
-									rounded
-									size="is-small"
-									type="is-primary is-light"
-									@click="openThirdContainerByAppInfo(item)">
-									{{ $t('launch-and-open') }}
-								</b-button>
-								<b-button v-else-if="canWrite"
-									:disabled="!item.architectures?.includes(arch)"
-									:loading="item.id == currentInstallId"
-									rounded
-									size="is-small"
-									type="is-primary is-light"
-									@click="
-										quickInstall(item.id);
-										$messageBus('appstore_install', item.title)
-									">
-									{{ $t('Install') }}
-								</b-button>
 							</div>
 						</div>
 					</div>
@@ -395,18 +403,17 @@
 					<!-- Community App List End -->
 				</template>
 				<template v-else>
-					<div class="is-flex is-align-items-center is-justify-content-center mt-6 mb-6">
-						<div class="has-text-centered mt-6 mb-6">
-							<div class="is-flex is-align-items-center mb-5">
-								<b-icon class="mr-2" icon="alert-circle-outline" pack="casa" type="is-danger" />
+					<section class="settings-card has-anatomy mt-5">
+						<div class="_head">
+							<span class="_tile is-bad" aria-hidden="true"><b-icon icon="alert-circle-outline" /></span>
+							<p class="_text _name">
 								{{ $t('There was an error loading the data, please try again!') }}
-							</div>
-
+							</p>
 							<b-button rounded type="is-primary" @click="retry()">
-								Retry
+								{{ $t('Try again') }}
 							</b-button>
 						</div>
-					</div>
+					</section>
 				</template>
 			</section>
 			<!-- App Store List End -->
@@ -520,78 +527,84 @@
 
 				<section v-else-if="!isCasa && editorTab === 'settings'" :class="{ _hideOverflow: !isCasa }" class="modal-card-body pt-3">
 					<!--	导入"已存在的容器"，进行初始化操作	-->
-					<VeeForm ref="containerValida" as="span">
-						<VeeField v-slot="{ errors, meta }" :model-value="settingData.label" name="appName" rules="required">
-							<b-field :label="`${$t('App name')} *`"
-								:message="errors"
-								:type="{ 'is-danger': errors[0], 'is-success': meta.valid }">
-								<b-input v-model="settingData.label"
-									:placeholder="$t('Your custom App Name')"
-									maxlength="40" />
+					<div class="settings-card">
+						<VeeForm ref="containerValida" as="span">
+							<VeeField v-slot="{ errors, meta }" :model-value="settingData.label" name="appName" rules="required">
+								<b-field :label="`${$t('App name')} *`"
+									:message="errors"
+									:type="{ 'is-danger': errors[0], 'is-success': meta.valid }">
+									<b-input v-model="settingData.label"
+										:placeholder="$t('Your custom App Name')"
+										maxlength="40" />
+								</b-field>
+							</VeeField>
+
+							<b-field :label="$t('Icon URL')">
+								<p class="control">
+									<span class="button is-static container-icon">
+										<b-image :key="settingData.icon"
+											:src="settingData.icon"
+											:src-fallback="require('@/assets/img/app/default.svg')"
+											class="is-32x32"
+											ratio="1by1" />
+									</span>
+								</p>
+								<b-input v-model="settingData.icon"
+									:placeholder="$t('Your custom icon URL')"
+									expanded />
 							</b-field>
-						</VeeField>
 
-						<b-field :label="$t('Icon URL')">
-							<p class="control">
-								<span class="button is-static container-icon">
-									<b-image :key="settingData.icon"
-										:src="settingData.icon"
-										:src-fallback="require('@/assets/img/app/default.svg')"
-										class="is-32x32"
-										ratio="1by1" />
-								</span>
-							</p>
-							<b-input v-model="settingData.icon"
-								:placeholder="$t('Your custom icon URL')"
-								expanded />
-						</b-field>
-
-						<b-field label="Web UI">
-							<b-select v-model="settingData.protocol">
-								<option value="http">
-									http://
-								</option>
-								<option value="https">
-									https://
-								</option>
-							</b-select>
-							<b-input v-model="settingData.host" :placeholder="$baseHostname" expanded />
-							<b-autocomplete v-model="settingData.port_map"
-								:data="
-									(() => {
-										return (settingData.ports || []).map(item => {
-											return item.host
-										})
-									})()
-								"
-								:open-on-focus="true"
-								:placeholder="$t('Port')"
-								class="has-colon"
-								field="hostname"
-								@select="option => (settingData.port_map = option)" />
-							<b-input v-model="settingData.index"
-								:placeholder="`/index.html ${$t('[Optional]')}`"
-								expanded />
-						</b-field>
-					</VeeForm>
+							<b-field label="Web UI">
+								<b-select v-model="settingData.protocol">
+									<option value="http">
+										http://
+									</option>
+									<option value="https">
+										https://
+									</option>
+								</b-select>
+								<b-input v-model="settingData.host" :placeholder="$baseHostname" expanded />
+								<b-autocomplete v-model="settingData.port_map"
+									:data="
+										(() => {
+											return (settingData.ports || []).map(item => {
+												return item.host
+											})
+										})()
+									"
+									:open-on-focus="true"
+									:placeholder="$t('Port')"
+									class="has-colon"
+									field="hostname"
+									@select="option => (settingData.port_map = option)" />
+								<b-input v-model="settingData.index"
+									:placeholder="`/index.html ${$t('[Optional]')}`"
+									expanded />
+							</b-field>
+						</VeeForm>
+					</div>
 				</section>
 			</template>
 			<!-- App Install Form End -->
 
 			<!-- App Install Process Start -->
 			<section v-if="currentSlide == 2" :class="{ _hideOverflow: !isCasa }" class="modal-card-body pt-3 _b-line">
-				<div class="installing-warpper mb-5">
-					<div class="is-flex is-align-items-center is-justify-content-center">
+				<div :class="{ _failed: currentInstallAppError }" class="installing-warpper settings-card mb-5">
+					<div v-if="!currentInstallAppError" class="is-flex is-align-items-center is-justify-content-center">
 						<LottieAnimation :animation-data="require('@/assets/ani/loading.json')"
 							:auto-play="true"
 							:loop="true"
 							class="install-animation mt-5 mb-2" />
 					</div>
-					<b-progress :value="totalPercentage" format="percent" show-value type="is-primary" />
+					<div class="is-flex is-align-items-baseline mb-2">
+						<span class="is-flex-grow-1 has-text-weight-semibold">{{ currentInstallId }}</span>
+						<span class="_percent">{{ Math.round(totalPercentage) }} %</span>
+					</div>
+					<b-progress :value="totalPercentage" type="is-primary" />
 					<h3 v-dompurify-html="currentInstallAppText"
 						:class="currentInstallAppTextClass"
 						class="title is-6 has-text-centered"
-						style="height: 20px"></h3>
+						style="min-height: 20px"></h3>
 				</div>
 			</section>
 			<!-- App Install Process End -->
@@ -676,7 +689,7 @@ import ComposeEditor from '@/components/Apps/ComposeEditor.vue'
 import EnvEditor from '@/components/Apps/EnvEditor.vue'
 import ContainersTab from '@/components/Apps/ContainersTab.vue'
 import GitRepoTab from '@/components/Apps/GitRepoTab.vue'
-import { pickContainerId } from '@/components/Apps/containerSummary'
+import { CONTAINER_STATES, pickContainerId } from '@/components/Apps/containerSummary'
 import business_OpenThirdApp from '@/mixins/app/Business_OpenThirdApp'
 import business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
 import AppsInstallationLocation from '@/components/Apps/AppsInstallationLocation'
@@ -772,6 +785,8 @@ export default {
 
 	data() {
 		return {
+			// an icon that did not load: the head falls back to its tile
+			failedHeadImage: '',
 			timer: 0,
 			data: [],
 			isLoading: true,
@@ -920,6 +935,27 @@ export default {
 		},
 		canWrite() {
 			return this.$store.getters.canWrite
+		},
+		// the tile of the head: the store, a form, an installation under way
+		headIcon() {
+			return ['storefront-outline', 'cog-outline', 'download'][this.currentSlide] || 'cog-outline'
+		},
+		// the icon of the app whose settings are open: the one its compose file names, or the one typed for an imported container
+		headImage() {
+			if (this.currentSlide !== 1 || this.state !== 'update')
+				return ''
+			if (!this.isCasa)
+				return this.settingData?.icon || ''
+			try {
+				return parse(this.dockerComposeConfig)?.['x-casaos']?.icon || ''
+			} catch {
+				return ''
+			}
+		},
+		// the state the app had when its settings were opened, in the words of the Containers tab
+		stateChip() {
+			const state = this.state === 'update' && this.currentSlide === 1 ? CONTAINER_STATES[this.runningStatus] : undefined
+			return state && { label: state.label, tone: { 'is-success': 'is-ok', 'is-warning': 'is-warn', 'is-danger': 'is-bad' }[state.type] || '' }
 		},
 		showImportButton() {
 			return this.currentSlide == 1 && this.state == 'install'
@@ -2026,13 +2062,53 @@ export default {
     }
 }
 
+// a store app is a card: its columns are as tall as their row, the button at the foot
 .app-item {
-    border-radius: 0.5rem;
-    transition: background 0.3s ease;
+    display: flex;
 
-    &:hover {
-        background-color: var(--casa-hover-row);
+    ._store-app {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        justify-content: space-between;
+        min-width: 0;
+        transition: background 0.3s ease;
+
+        &:hover {
+            background-color: var(--casa-hover-row);
+        }
     }
+}
+
+// the featured apps: a card of their own above the list, the arrows inside its frame
+.app-panel ._featured {
+    margin-bottom: 0;
+
+    .swiper-button-next {
+        right: -8px;
+    }
+
+    .swiper-button-prev {
+        left: -8px;
+    }
+}
+
+// the icon of the app fills the tile of the head
+.app-panel .modal-card-head ._tile ._app-icon {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+}
+
+.installing-warpper ._percent {
+    font-size: 1.375rem;
+    font-weight: 700;
+}
+
+// an installation that failed: the card says so by its frame
+.installing-warpper._failed {
+    border-color: $danger;
 }
 
 .level-item {

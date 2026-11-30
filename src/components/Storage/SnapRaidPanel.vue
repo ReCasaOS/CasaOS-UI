@@ -59,6 +59,7 @@
 				<b-message v-if="failure" :type="failure.blocked ? 'is-warning' : 'is-danger'" class="failure mb-0" size="is-small">
 					{{ failure.message }}
 					<b-button v-if="failure.blocked" class="mt-2" rounded size="is-small" @click="run('sync', { force: true })">{{ $t('Sync anyway') }}</b-button>
+					<b-button v-if="failure.empty && failure.empty.length" class="mt-2" rounded size="is-small" type="is-danger is-light" @click="askForceEmpty(failure.empty)">{{ $t('Sync the emptied disk…') }}</b-button>
 				</b-message>
 
 				<b-progress v-if="state.job" :value="state.job.percent" class="mb-0" size="is-small" type="is-info" />
@@ -205,6 +206,21 @@ export default {
 					const name = String(value || '').trim()
 					return this.run('fix', name === 'all' ? { confirm: 'all' } : { disk: name, confirm: name })
 				},
+			})
+		},
+
+		// SnapRAID refused a disk whose files are all gone: going past it makes the parity forget them, so the disks are typed again (CasaOS#212)
+		askForceEmpty(empty) {
+			const disks = empty.join(', ')
+			this.$buefy.dialog.prompt({
+				title: escape(this.$t('Sync a disk that lost its files')),
+				message: escape(this.$t('SnapRAID did not sync: every file it knew on {disks} is gone. First make sure it is the right disk and that it is mounted where it should be. Syncing now makes the parity forget those files: they can no longer be repaired from it. Type the disks again: {disks}', { disks })),
+				inputAttrs: { placeholder: disks },
+				confirmText: this.$t('Sync'),
+				cancelText: this.$t('Cancel'),
+				type: 'is-danger',
+				hasIcon: true,
+				onConfirm: value => this.run('sync', { force_empty: true, confirm: String(value || '').trim() }),
 			})
 		},
 

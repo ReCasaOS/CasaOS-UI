@@ -14,6 +14,7 @@ import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { imageKind } from '../../src/components/VirtualMachines/vms.js'
 import { handleSync, newSyncState } from './sync.js'
+import { handleWidgets, newWidgets } from './widgets.js'
 
 const GIB = 1073741824
 const ISO_FOLDER = '/DATA/VM/iso'
@@ -86,13 +87,37 @@ function anApp(name, title, port, image) {
 }
 
 const APPS = [
-	anApp('jellyfin', 'Jellyfin', '8096', 'linuxserver/jellyfin:latest'),
+	// an update is offered, and the scan module found critical vulnerabilities it fixes
+	{ ...anApp('jellyfin', 'Jellyfin', '8096', 'linuxserver/jellyfin:latest'), update_available: true, version: '10.9.11-ls240', release_notes: 'https://github.com/linuxserver/docker-jellyfin/releases' },
 	// a health check that has not passed yet, and one that fails: what the card says of each
 	{ ...anApp('nextcloud', 'Nextcloud', '10081', 'nextcloud:latest'), health: 'starting' },
 	{ ...anApp('immich', 'Immich', '2283', 'ghcr.io/immich-app/immich-server:release'), health: 'unhealthy' },
 	// pinned to a version, and the registry holds newer ones
-	{ ...anApp('plex', 'Plex', '32400', 'plexinc/pms-docker:1.40.2'), newer_tags: [{ service: 'plex', image: 'plexinc/pms-docker:1.40.2', current: '1.40.2', patch: '1.40.5', minor: '1.41.3' }] },
+	{ ...anApp('plex', 'Plex', '32400', 'plexinc/pms-docker:1.40.2'), newer_tags: [{ service: 'plex', image: 'plexinc/pms-docker:1.40.2', current: '1.40.2', patch: '1.40.5', minor: '1.41.3' }], version: '1.40.2' },
 ]
+
+// The scan module (ReCasaOS-VulnScan): one app with something to do, one with high
+// vulnerabilities only, one clean, and one whose image holds Java libraries.
+const aFinding = (id, severity, pkg, installed, fixed) => ({ id, package: pkg, installed, fixed, severity, title: `${pkg}: a flaw`, url: `https://avd.aquasec.com/nvd/${id.toLowerCase()}` })
+const VULN_DETAIL = {
+	jellyfin: [{ image_id: 'sha256:5d1c179d8ecf6119caf9b8e0d0a385e45a113ba3c868fd92a2360eb0313f83b4', os_only: false, skipped: '', scanned_at: '2026-11-24T05:30:12Z', findings: [
+		aFinding('CVE-2026-44172', 'CRITICAL', 'libssl3', '3.0.15-1', '3.0.17-1'),
+		aFinding('CVE-2026-49261', 'CRITICAL', 'zlib1g', '1:1.2.13', '1:1.2.13.dfsg-1+deb12u2'),
+		aFinding('CVE-2026-31337', 'HIGH', 'libcurl4', '7.88.1-10', '7.88.1-10+deb12u9'),
+	] }],
+	immich: [{ image_id: 'sha256:a8d02e726bfa4140b4b321efb992086aae098819e8ee5793f5ee462b2f75d447', os_only: true, skipped: '', scanned_at: '2026-11-24T05:31:40Z', findings: [
+		aFinding('CVE-2026-20001', 'HIGH', 'libxml2', '2.9.14', '2.9.14+dfsg-1.3~deb12u3'),
+	] }],
+	nextcloud: [{ image_id: 'sha256:6bee76be921b372f8b452c11321831372a65cab168b57773ee60ca70dc0f3b0e', os_only: false, skipped: '', scanned_at: '2026-11-24T05:32:02Z', findings: [] }],
+	plex: [{ image_id: 'sha256:feb2ab7bd8d0e94446e73eab735cf0cecd00d0319fe2f0e70fdbe321869112f2', os_only: false, skipped: 'not enough room', findings: [] }],
+}
+const VULN_APPS = Object.entries(VULN_DETAIL).map(([app, images]) => {
+	const findings = images.flatMap(image => image.findings)
+	const critical = findings.filter(f => f.severity === 'CRITICAL').length
+	return { app, loose: false, critical, high: findings.length - critical, actionable: critical > 0 && app === 'jellyfin', os_only: images.some(i => i.os_only), skipped: images.find(i => i.skipped)?.skipped || '', scanned_at: images[0].scanned_at }
+})
+const VULN_STATUS = { running: false, last_run: '2026-11-24T05:32:05Z', last_error: '', db_updated_at: '2026-11-23T19:02:50Z' }
+const ONE_VULN_APP = /^\/v2\/vuln_scan\/apps\/([^/]+)$/
 
 const UTILIZATION = {
 	cpu: { percent: 12, num: 4, temperature: 45, model: 'stub', power: { timestamp: '0', value: '0' } },
@@ -124,6 +149,99 @@ const CUSTOM = /^\/v1\/users\/current\/custom\/([^/]+)$/
 const ONE_VM = /^\/v2\/virt_management\/vms\/([^/]+)$/
 
 // `demo`: a box already sharing jellyfin and nextcloud (the dev server's); the specs start from a box that shares nothing
+// The MCP module (ReCasaOS-MCP): two tokens, one of them never used. It answers plain JSON, not
+// the core's envelope. Create a token named `stuck` to try a revocation that cannot be saved;
+// 20 tokens (create 18) show the limit; revoke both to see the empty list.
+const MCP_MAX_TOKENS = 20
+const MCP_ZERO_TIME = '0001-01-01T00:00:00Z'
+const MCP_TOKEN = /^\/v2\/mcp\/tokens\/([^/]+)$/
+
+function newMcp() {
+	return {
+		serial: 0,
+		tokens: [
+			{ id: 'a1b2c3d4', name: 'Laptop', account: 1, level: 'read', created: '2026-11-24T10:00:00Z', last_used: MCP_ZERO_TIME },
+			{ id: 'e5f6a7b8', name: 'Phone', account: 1, level: 'full', created: '2026-11-20T08:00:00Z', last_used: '2026-11-23T09:30:00Z' },
+		],
+	}
+}
+
+function mcp(verb, path, body, state) {
+	const mine = state.mcp
+	if (verb === 'GET' && path === '/v2/mcp/status') {
+		return { status: 200, body: { version: '0.1.0', endpoint: '/v2/mcp/server', lan_url: 'http://192.168.1.20/v2/mcp/server', actions: { read: 58, secret: 22, change: 61, danger: 29 }, unclassified: 0, tokens: mine.tokens.length } }
+	}
+	if (path === '/v2/mcp/tokens' && verb === 'GET') {
+		return { status: 200, body: mine.tokens }
+	}
+	if (path === '/v2/mcp/tokens' && verb === 'POST') {
+		const name = typeof body?.name === 'string' ? body.name : ''
+		const level = body?.level ?? 'read'
+		if (!name.trim() || [...name].length > 60 || !['read', 'full'].includes(level)) {
+			return { status: 400, body: { message: 'the name must have 1 to 60 printable characters and the level be read or full' } }
+		}
+		if (mine.tokens.length >= MCP_MAX_TOKENS) {
+			return { status: 409, body: { message: 'there are already 20 tokens: revoke one first' } }
+		}
+		const token = { id: `t${String(++mine.serial).padStart(7, '0')}`, name, account: 1, level, created: new Date().toISOString(), last_used: MCP_ZERO_TIME }
+		mine.tokens.push(token)
+		return { status: 201, body: { token: `rcm_${'x'.repeat(43)}`, ...token } }
+	}
+	const one = path.match(MCP_TOKEN)
+	if (one && verb === 'DELETE') {
+		const token = mine.tokens.find(t => t.id === decodeURIComponent(one[1]))
+		if (!token) {
+			return { status: 404, body: { message: 'no token of that id' } }
+		}
+		if (token.name === 'stuck') {
+			return { status: 500, body: { message: 'the revocation could not be saved: the token still works' } }
+		}
+		mine.tokens = mine.tokens.filter(t => t !== token)
+		return { status: 204, body: null }
+	}
+	return null
+}
+
+// What each module of the stub says of its card (the description, version 1). bad-card is hostile on purpose: an action leaves the module's route,
+// so the whole card is refused and the home says "unavailable"; tv-remote answers 401, so its card is not shown at all. router-admin is only a
+// link: a tile in the app grid, and no widget nor panel.
+function moduleCard(route) {
+	if (route === 'wake_on_lan') {
+		return {
+			schema: 1,
+			title: 'Wake-on-LAN',
+			icon: 'network-outline',
+			status: { level: 'ok', text: '3 machines' },
+			rows: [
+				{ label: 'NAS', value: 'asleep', level: 'warning', action: { label: 'Wake', method: 'POST', path: '/wake', body: { mac: 'aa:bb:cc:00:00:01' } } },
+				{ label: 'Desktop', value: 'awake', level: 'ok' },
+				{ label: 'Media PC', value: 'asleep', level: 'warning', action: { label: 'Wake', method: 'POST', path: '/wake', body: { mac: 'aa:bb:cc:00:00:03' } } },
+			],
+			actions: [{ label: 'Wake all', method: 'POST', path: '/wake-all' }],
+			link: { label: 'Open', path: '/ui' },
+			refresh: 30,
+		}
+	}
+	if (route === 'photo_sync') {
+		return {
+			schema: 1,
+			title: 'Photo sync',
+			icon: 'cloud-outline',
+			status: { level: 'warning', text: 'Late' },
+			rows: [{ label: 'Last sync', value: '3 days ago', level: 'warning' }, { label: 'Phones', value: '4' }],
+			actions: [{ label: 'Sync now', method: 'POST', path: '/sync-now', confirm: 'Copy the photos of the phones now? It can take a while.' }],
+			refresh: 60,
+		}
+	}
+	if (route === 'router_admin') {
+		return { schema: 1, title: 'Router', icon: 'internet-outline', link: { label: 'Open', path: '/' } }
+	}
+	if (route === 'bad_card') {
+		return { schema: 1, title: 'Bad card', actions: [{ label: 'Go', method: 'POST', path: '//evil.example/x' }] }
+	}
+	return { message: 'unauthorized' }
+}
+
 export function newGridState(demo = false) {
 	return {
 		custom: new Map(),
@@ -132,6 +250,8 @@ export function newGridState(demo = false) {
 		guard: demoGuard(),
 		sync: newSyncState(),
 		cleanup: newCleanup(),
+		mcp: newMcp(),
+		widgets: newWidgets(),
 	}
 }
 
@@ -461,6 +581,7 @@ function cleanup(verb, path, body, state) {
 	if (path === '/v2/app_management/auto-update' && (verb === 'GET' || verb === 'PUT')) {
 		if (verb === 'PUT') {
 			left.autoUpdate.min_days = body?.min_days ?? left.autoUpdate.min_days
+			left.autoUpdate.scan_before_update = body?.scan_before_update ?? left.autoUpdate.scan_before_update
 		}
 		return { status: 200, body: { data: left.autoUpdate } }
 	}
@@ -495,8 +616,13 @@ function newCleanup() {
 		autoUpdate: {
 			apps: ['jellyfin'],
 			min_days: 3,
+			scan_before_update: true,
+			scan_available: true,
 			next: '2026-11-21T02:00:00Z',
-			runs: [{ at: '2026-11-20T03:00:04Z', apps: [{ id: 'jellyfin', state: 'updated' }] }],
+			runs: [
+				{ at: '2026-11-21T02:00:07Z', apps: [{ id: 'jellyfin', state: 'blocked', message: 'the new version has 2 more critical vulnerabilities than the one installed' }] },
+				{ at: '2026-11-20T03:00:04Z', apps: [{ id: 'jellyfin', state: 'updated' }] },
+			],
 		},
 		schedule: {
 			weekly: false,
@@ -573,8 +699,188 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 	if (cleaned) {
 		return cleaned
 	}
+	// the footer's feeds (CasaOS#180): on, with two headlines; a PUT keeps what it is given
+	if (path === '/v1/sys/feeds' && (verb === 'GET' || verb === 'PUT')) {
+		state.feeds ??= {
+			enabled: true,
+			feeds: ['https://github.com/ReCasaOS/CasaOS-Install/releases.atom'],
+			items: [
+				{ title: 'v0.5.180: each app card says the version it runs', link: 'https://github.com/ReCasaOS/CasaOS-Install/releases/tag/v0.5.180', source: 'Release notes from CasaOS-Install' },
+				{ title: 'v0.5.179', link: 'https://github.com/ReCasaOS/CasaOS-Install/releases/tag/v0.5.179', source: 'Release notes from CasaOS-Install' },
+			],
+		}
+		if (verb === 'PUT') {
+			state.feeds = { ...state.feeds, enabled: !!body?.enabled, feeds: body?.feeds || [] }
+		}
+		return core(state.feeds)
+	}
+	// the weather (CasaOS#188): on, in Vinhedo; a PUT keeps what it is given, a search finds Vinhedo
+	if (path === '/v1/sys/weather' && (verb === 'GET' || verb === 'PUT')) {
+		state.weather ??= {
+			enabled: true,
+			place: { name: 'Vinhedo', region: 'São Paulo', country: 'Brazil', latitude: -23.03, longitude: -46.97 },
+			units: 'metric',
+			forecast: {
+				current: { temperature: 24.4, humidity: 61, wind: 11.5, code: 2, day: true },
+				days: [
+					{ date: '2026-11-25', code: 2, min: 15.2, max: 27.1, rain: 10 },
+					{ date: '2026-11-26', code: 61, min: 14, max: 22, rain: 80 },
+					{ date: '2026-11-27', code: 95, min: 16, max: 25, rain: 70 },
+					{ date: '2026-11-28', code: 3, min: 15, max: 24, rain: 20 },
+					{ date: '2026-11-29', code: 0, min: 14, max: 28, rain: 0 },
+				],
+				updated: new Date().toISOString(),
+			},
+		}
+		if (verb === 'PUT') {
+			state.weather = { ...state.weather, enabled: !!body?.enabled, place: body?.place ?? null, units: body?.units === 'imperial' ? 'imperial' : 'metric' }
+		}
+		return core(state.weather)
+	}
+	// the modules: virt installed and up to date, mcp offered. `refresh=1` finds a newer catalogue where virt has an update,
+	// which later reads keep. shortcut: answered at once, as handleGrid cannot wait; the core takes up to 30 s, so the spinning button is not seen here
+	// modules written outside ReCasaOS: a refusal as the core sends it (a 409 with the code in data.error_code), the plans, the install and the night switch
+	const refusal = (code, data = {}) => ({ status: 409, body: { success: 409, message: code, data: { error_code: code, error: `refused: ${code}`, data } } })
+	const moduleCall = path.match(/^\/v1\/sys\/modules\/([a-z][a-z0-9-]{0,31})\/(plan|install|auto-update)$/)
+	if (moduleCall && verb === 'POST' && moduleCall[2] === 'plan') {
+		const checks = ['catalogue', 'withdrawn', 'os', 'arch', 'recasaos', 'already_installed', 'foreign_unit', 'busy', 'dpkg_state', 'disk', 'apt'].map(code => ({ code, ok: true, detail: '' }))
+		if (moduleCall[1] === 'backup-b2' && body?.mode !== 'update') {
+			return core({
+				name: 'backup-b2',
+				tag: 'v1.0.0',
+				tier: 'community',
+				checks,
+				refused: null,
+				packages: { to_install: ['rclone'], to_upgrade: [], download_bytes: 2097152, extra_bytes: 8388608, known: true },
+				archive: { url: 'https://github.com/ReCasaOS/modules/releases/download/m-backup-b2-v1.0.0/linux-amd64-casaos-backup-b2-v1.0.0.tar.gz', bytes: 4194304 },
+				plan_id: `m1-${'ab'.repeat(16)}`,
+			})
+		}
+		// no system package: a program and its service
+		if (moduleCall[1] === 'wake-on-lan' && body?.mode !== 'update') {
+			return core({
+				name: 'wake-on-lan',
+				tag: 'v0.1.0',
+				tier: 'community',
+				checks,
+				refused: null,
+				packages: { to_install: [], to_upgrade: [], download_bytes: 0, extra_bytes: 0, known: true },
+				archive: { url: 'https://github.com/inkly/recasaos-wake-on-lan/releases/download/v0.1.0/linux-amd64-casaos-wake-on-lan-v0.1.0.tar.gz', bytes: 3145728 },
+				plan_id: `m1-${'cd'.repeat(16)}`,
+			})
+		}
+		// a check that could not be made: the plan is not refused, and says so before the details
+		if (moduleCall[1] === 'tv-remote' && body?.mode !== 'update') {
+			return core({
+				name: 'tv-remote',
+				tag: 'v0.2.0',
+				tier: 'community',
+				checks: checks.map(check => check.code === 'busy' ? { ...check, ok: false, detail: 'not_checked' } : check),
+				refused: null,
+				packages: { to_install: [], to_upgrade: [], download_bytes: 0, extra_bytes: 0, known: true },
+				archive: { url: 'https://github.com/example-author/casaos-tv-remote/releases/download/v0.2.0/linux-amd64-casaos-tv-remote-v0.2.0.tar.gz', bytes: 1048576 },
+				plan_id: `m1-${'ef'.repeat(16)}`,
+			})
+		}
+		if (moduleCall[1] === 'dns-filter' && body?.mode === 'update') {
+			const reason = 'It can stop the network of the box when its list is empty.'
+			return core({
+				name: 'dns-filter',
+				mode: 'update',
+				tag: 'v0.3.1',
+				tier: 'community',
+				checks: checks.map(check => check.code === 'withdrawn' ? { ...check, ok: false, detail: reason } : check),
+				refused: 'withdrawn',
+				packages: { to_install: [], to_upgrade: [], known: false },
+				archive: { url: '', bytes: 0 },
+				plan_id: '',
+			})
+		}
+		return null
+	}
+	// the install never starts a job here: the first call says the plan changed (so that the new plan can be seen), the next ones say the machine is busy
+	if (moduleCall && verb === 'POST' && moduleCall[2] === 'install' && ['backup-b2', 'wake-on-lan', 'tv-remote'].includes(moduleCall[1])) {
+		if (!state.modulesPlanChanged) {
+			state.modulesPlanChanged = true
+			return refusal('plan_changed')
+		}
+		return refusal('busy', { reason: 'another module job is running' })
+	}
+	if (moduleCall && verb === 'PUT' && moduleCall[2] === 'auto-update') {
+		state.modulesNight ||= { 'dns-filter': false, 'photo-sync': true }
+		if (moduleCall[1] === 'dns-filter') {
+			state.modulesNight['dns-filter'] = !!body?.enabled
+			return core({ name: 'dns-filter', auto_update: state.modulesNight['dns-filter'] })
+		}
+		return refusal(moduleCall[1] === 'photo-sync' ? 'not_installed' : 'not_foreign')
+	}
+	// the cards that modules show on the home screens: the core lists them (installed modules that are running), each module answers its own route
+	if (verb === 'GET' && path === '/v1/sys/modules/cards') {
+		return core({
+			modules: [
+				{ name: 'wake-on-lan', title: 'Wake-on-LAN', route: '/v1/wake_on_lan', foreign: true, repository: 'inkly/recasaos-wake-on-lan' },
+				{ name: 'photo-sync', title: 'Photo sync', route: '/v1/photo_sync', foreign: true, repository: 'example-author/casaos-photo-sync' },
+				{ name: 'bad-card', title: 'Bad card', route: '/v1/bad_card', foreign: true, repository: 'example-author/casaos-bad-card' },
+				{ name: 'tv-remote', title: 'TV remote', route: '/v1/tv_remote', foreign: true, repository: 'example-author/casaos-tv-remote' },
+				{ name: 'router-admin', title: 'Router', route: '/v1/router_admin' },
+			],
+		})
+	}
+	const cardCall = path.match(/^\/v1\/(wake_on_lan|photo_sync|bad_card|tv_remote|router_admin)\/([a-z-]+)$/)
+	if (cardCall && verb === 'GET' && cardCall[2] === 'card') {
+		return cardCall[1] === 'tv_remote' ? { status: 401, body: moduleCard('tv_remote') } : { status: 200, body: moduleCard(cardCall[1]) }
+	}
+	if (cardCall && verb === 'POST') {
+		// an action answers its message once, then a 500 once, and so on: both can be seen
+		state.cardActions = (state.cardActions || 0) + 1
+		return state.cardActions % 2 === 1
+			? { status: 200, body: { message: 'Done: the request was sent.' } }
+			: { status: 500, body: { message: 'The module could not do it. Try again.' } }
+	}
+	if (verb === 'GET' && path === '/v1/sys/modules') {
+		state.modulesLooked ||= query.refresh === '1'
+		const looked = state.modulesLooked
+		const system = { supported: true, reasons: [] }
+		const night = (state.modulesNight ||= { 'dns-filter': false, 'photo-sync': true })
+		return core({
+			catalogue: { ok: true, online: { ok: true, serial: looked ? 3 : 2, generated: looked ? '2026-11-25T06:00:00Z' : '2026-11-20T06:00:00Z' } },
+			modules: [
+				{ name: 'virt', title: 'Virtual machines', description: 'Create and run virtual machines with libvirt and QEMU.', tier: 'core', tag: looked ? 'v0.2.6' : 'v0.2.5', catalogue: true, installed: { version: 'v0.2.5' }, system, ...(looked && { update: { available: true, installed: 'v0.2.5', latest: 'v0.2.6' } }) },
+				{ name: 'mcp', title: 'MCP', description: 'Lets an AI assistant read and act on this box, with tokens you give it.', tier: 'core', tag: 'v0.1.0', catalogue: true, installed: null, system },
+				{ name: 'backup-b2', title: 'Backups to B2', description: 'Copies the backups of this box to a Backblaze B2 bucket.', tier: 'community', tag: 'v1.0.0', catalogue: true, installed: null, system, repository: 'example-author/casaos-backup-b2', foreign: true },
+				{ name: 'wake-on-lan', title: 'Wake-on-LAN', description: 'Wakes up the machines of the house from this box.', tier: 'community', tag: 'v0.1.0', catalogue: true, installed: null, system, repository: 'inkly/recasaos-wake-on-lan', foreign: true },
+				{ name: 'tv-remote', title: 'TV remote', description: 'Controls the television from the dashboard.', tier: 'community', tag: 'v0.2.0', catalogue: true, installed: null, system, repository: 'example-author/casaos-tv-remote', foreign: true },
+				{ name: 'dns-filter', title: 'DNS filter', description: 'Blocks the names of known trackers for every device on the network.', tier: 'community', tag: 'v0.3.1', catalogue: true, installed: { version: 'v0.3.0' }, system, repository: 'example-author/casaos-dns-filter', foreign: true, auto_update: night['dns-filter'], withdrawn: { tag: 'v0.3.0', reason: 'It can stop the network of the box when its list is empty.' }, update: { available: false, installed: 'v0.3.0', latest: 'v0.3.1' } },
+				{ name: 'photo-sync', title: 'Photo sync', description: 'Keeps the photos of the phones of the house in a folder of this box.', tier: 'community', tag: 'v1.2.0', catalogue: true, installed: { version: 'v1.2.0' }, system, repository: 'example-author/casaos-photo-sync', foreign: true, auto_update: night['photo-sync'] },
+			],
+		})
+	}
+	if (verb === 'GET' && path === '/v1/sys/weather/places') {
+		return core([{ name: 'Vinhedo', region: 'São Paulo', country: 'Brazil', latitude: -23.03, longitude: -46.97 }])
+	}
+	// the API widgets of the dashboard (widgets.js)
+	if (path.startsWith('/v1/sys/widgets')) {
+		return handleWidgets(verb, path, body, state.widgets)
+	}
+	if (path.startsWith('/v2/mcp/')) {
+		return mcp(verb, path, body, state)
+	}
+	if (verb === 'POST' && path === '/v2/vuln_scan/scan') {
+		return { status: 202, body: { message: 'scan started' } }
+	}
 	if (verb !== 'GET') {
 		return null
+	}
+	if (path === '/v2/vuln_scan/apps') {
+		return { status: 200, body: { data: VULN_APPS } }
+	}
+	if (path === '/v2/vuln_scan/status') {
+		return { status: 200, body: { data: VULN_STATUS } }
+	}
+	const scanned = path.match(ONE_VULN_APP)
+	if (scanned) {
+		const images = VULN_DETAIL[decodeURIComponent(scanned[1])]
+		return images ? { status: 200, body: { data: { app: decodeURIComponent(scanned[1]), images } } } : { status: 404, body: { message: 'no app of that name on this box' } }
 	}
 	if (CORE_GETS[path]) {
 		return CORE_GETS[path]()
