@@ -53,6 +53,8 @@
 	// Amber that reads on the surface and on --casa-warning-tint (6.7:1 and 6.3:1): the
 	// top bar's badge of a system whose support ends soon.
 	--casa-text-warning: hsl(36, 100%, 26%);
+	// Red for words, on a card and on --casa-danger-soft (5.8:1 and 5.2:1): what could not be read, a refusal.
+	--casa-text-danger: hsl(348, 86%, 41%);
 	--casa-scrollbar-thumb: rgba(0, 0, 0, 0.3);
 	--casa-scrollbar-thumb-soft: rgba(0, 0, 0, 0.2);
 
@@ -81,13 +83,6 @@
 
 	// The wallpaper picker.
 	--casa-surface-tile: rgba(240, 242, 245, 1); // #f0f2f5: the upload tile beside the wallpaper thumbnails
-
-	// The login and welcome panel: a frosted card over the wallpaper. Chrome,
-	// not glass - it is white in light - so it does flip.
-	--casa-frost: rgba(255, 255, 255, 0.46);
-	--casa-frost-input: rgba(255, 255, 255, 0.32);
-	--casa-frost-heading: hsl(211, 72%, 20%, 100%); // the welcome title
-	--casa-frost-heading-dim: hsl(211, 72%, 20%, 60%); // its subtitle
 
 	// Glass: the layer that is already dark in both themes. Black under the
 	// wallpaper, translucent cards on it, white text on the cards. Dark mode
@@ -136,6 +131,7 @@ html[data-theme='dark'] {
 	--casa-danger-soft: hsla(348, 86%, 61%, 0.18);
 	--casa-warning-tint: hsla(40, 100%, 43%, 0.18);
 	--casa-text-warning: hsl(40, 100%, 60%);
+	--casa-text-danger: hsl(348, 86%, 78%); // 6.7:1 on a card, 5.5:1 on --casa-danger-soft
 	--casa-scrollbar-thumb: rgba(255, 255, 255, 0.3);
 	--casa-scrollbar-thumb-soft: rgba(255, 255, 255, 0.2);
 	--casa-hover-soft: rgba(255, 255, 255, 0.05);
@@ -157,10 +153,6 @@ html[data-theme='dark'] {
 	--casa-warning-strip: hsla(40, 100%, 43%, 0.18);
 	--casa-focus-ring: rgba(255, 255, 255, 0.45);
 	--casa-surface-tile: #2a2b2f;
-	--casa-frost: rgba(31, 32, 35, 0.6);
-	--casa-frost-input: rgba(255, 255, 255, 0.1);
-	--casa-frost-heading: #{$white};
-	--casa-frost-heading-dim: rgba(255, 255, 255, 0.6);
 
 	// Glass: identical to :root on purpose, see above. Not an oversight.
 	--casa-under-wallpaper: #000;
