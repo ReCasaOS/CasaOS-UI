@@ -1239,6 +1239,23 @@ describe('app card vulnerability badge', () => {
 		compact.unmount()
 	})
 
+	// the module keeps the offers five minutes: after "is up to date" its summary still says actionable
+	it('shows no "update" chip once the grid says no update is offered', async () => {
+		found()
+		const classic = await card({ update_available: false })
+		expect(badges(classic)).toEqual([])
+		classic.unmount()
+
+		const compact = mount(AppCard, {
+			props: { compact: true, item: { name: 'syncthing', app_type: 'v2app', status: 'running', title: { en_us: 'Syncthing' }, update_available: false } },
+			global: { plugins: [Buefy, i18n], provide: { homeShowFiles: () => {}, openAppStore: () => {} }, mocks: { $baseIp: 'localhost', $store: { getters: { canWrite: true, canReadModule: () => true } } } },
+			attachTo: document.body,
+		})
+		await nextTick()
+		expect(compact.findAll('.update-chip')).toHaveLength(0)
+		compact.unmount()
+	})
+
 	const compactCard = async () => {
 		const wrapper = mount(AppCard, {
 			props: { compact: true, item: { name: 'syncthing', app_type: 'v2app', status: 'running', title: { en_us: 'Syncthing' }, update_available: true } },
