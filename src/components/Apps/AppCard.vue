@@ -65,6 +65,11 @@
 						</b-loading>
 					</b-button>
 
+					<!-- CasaOS#171: no badge, no update by Update all nor the nights; the owner's alone -->
+					<b-button v-if="isAdmin && isV2App" data-update-checks expanded type="is-text" @click="toggleUpdateChecks">
+						{{ item.update_checks_off ? $t('Check for updates again') : $t('Do not check for updates') }}
+					</b-button>
+
 					<!-- the releases page its image names, opened in a new tab: the backend sends only https://github.com/... -->
 					<b-button v-if="item.release_notes" :href="item.release_notes" expanded rel="noopener noreferrer" tag="a" target="_blank" type="is-text" data-release-notes>
 						{{ $t('Release notes') }}
@@ -265,6 +270,7 @@ import ShareAppModal from '@/components/PublicShare/ShareAppModal.vue'
 import { appEntry } from '@/components/PublicShare/shareWords'
 import { publicShare, refresh as refreshPublicShare } from '@/service/publicShare'
 import { refresh as refreshVulnScan, vulnScan } from '@/service/vulnScan'
+import updates from '@/service/updates'
 import BackupBadge from '@/components/backup/BackupBadge.vue'
 import { badgeOfApp } from '@/components/backup/backupStatus'
 import { backupStatus, refresh as refreshBackupStatus } from '@/service/backupStatus'
@@ -366,6 +372,10 @@ export default {
 	},
 
 	computed: {
+		// the owner's: an account's own session is refused by the server anyway
+		isAdmin() {
+			return this.$store.getters.isAdmin === true
+		},
 		// the smallest newer version the box found for the app's pinned images
 		newerBadge() {
 			return newerBadgeOf(this.item.newer_tags)
@@ -1196,6 +1206,19 @@ export default {
 		// asked recently enough for its begin to still be on its way
 		askIsFresh() {
 			return this.askedAt > 0 && Date.now() - this.askedAt < ASK_BEGIN_WINDOW_MS
+		},
+
+		async toggleUpdateChecks() {
+			try {
+				await updates.setUpdateChecks(this.item.name, !this.item.update_checks_off)
+				// the badges are those of before
+				refreshVulnScan({ force: true })
+				this.$emit('updateState')
+			} catch {
+				this.$buefy.toast.open({ message: this.$t('The update checks could not be changed'), type: 'is-danger' })
+			} finally {
+				this.closeMenu()
+			}
 		},
 
 		checkAppVersion(name) {
