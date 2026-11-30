@@ -54,7 +54,7 @@ import { renderSize } from '@/mixins/file_utils'
 export default {
 	name: 'spindown-panel',
 	data() {
-		return { state: null, loadError: '', enabled: false, minutes: 60, own: {}, changed: false, isSaving: false }
+		return { state: null, loadError: '', enabled: false, minutes: 60, own: {}, changed: false, isSaving: false, timer: null }
 	},
 	computed: {
 		disks() {
@@ -66,6 +66,12 @@ export default {
 	},
 	mounted() {
 		this.refresh()
+		// how each disk is now, again every 30 seconds while the card is open: a disk that went to sleep showed "Spinning" until the window was opened
+		// again (CasaOS#213). hdparm -C does not wake a disk.
+		this.timer = setInterval(() => this.readState(), 30000)
+	},
+	beforeUnmount() {
+		clearInterval(this.timer)
 	},
 	methods: {
 		size(bytes) {
@@ -98,6 +104,22 @@ export default {
 				const status = e?.response?.status
 				this.state = null
 				this.loadError = status === 400 || status === 404 ? '' : e?.response?.data?.message || String(e)
+			}
+		},
+		// the disks as they are now, and nothing of what is being set: settings not saved yet stay as they are
+		async readState() {
+			if (!this.state || document.hidden || this.isSaving) {
+				return
+			}
+			try {
+				const res = await this.$api.disks.spindown()
+				if (this.changed) {
+					this.state = { ...this.state, disks: res.data.data.disks }
+				} else {
+					this.take(res.data.data)
+				}
+			} catch {
+				// a missed reading: the next one comes in 30 seconds
 			}
 		},
 		async save() {
