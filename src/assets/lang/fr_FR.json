@@ -2932,6 +2932,8 @@
   "Bucket": "Bucket",
   "Folder (optional)": "Dossier (facultatif)",
   "The bucket you made at your provider. Without one, each app is put in a bucket named after it, which most providers refuse because bucket names are shared by everyone.": "Le bucket que vous avez créé chez votre fournisseur. Sans lui, chaque application va dans un bucket qui porte son nom, ce que la plupart des fournisseurs refusent, car les noms de bucket sont partagés par tout le monde.",
+  "Share (and folder)": "Partage (et dossier)",
+  "The shared folder on that computer, as share or share/folder. The user given below needs to be able to write there.": "Le dossier partagé sur cet ordinateur, sous la forme partage ou partage/dossier. L'utilisateur indiqué plus bas doit pouvoir y écrire.",
   "Keep with restic…": "Garder avec restic…",
   "Keep backups to {name} with restic?": "Garder les sauvegardes vers {name} avec restic ?",
   "Backups to this destination will go into a restic repository: each costs only what changed since the last one, and files keep their owners and permissions. Backups already there stay where they are and can still be restored. A password is made for the repository and shown once. To reach a repository that is already there, for instance from another box, type its password below.": "Les sauvegardes vers cette destination iront dans un dépôt restic : chacune ne coûte que ce qui a changé depuis la précédente, et les fichiers gardent leurs propriétaires et leurs droits. Les sauvegardes déjà présentes restent où elles sont et peuvent toujours être restaurées. Un mot de passe est créé pour le dépôt et affiché une seule fois. Pour rejoindre un dépôt déjà présent, par exemple depuis une autre box, saisissez son mot de passe ci-dessous.",

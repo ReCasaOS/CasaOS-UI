@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { BACKUP_BACKENDS, backendHelp, canSignIn, parametersFrom, suggestedFields } from './backupBackends'
+import { BACKUP_BACKENDS, backendHelp, canSignIn, parametersFrom, rootField, suggestedFields } from './backupBackends'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import pt from '@/assets/lang/pt_BR.json'
 
 describe('suggested fields', () => {
 	it('names rclone\'s own options, which is the point of showing them', () => {
@@ -85,5 +86,26 @@ describe('what gets sent as parameters', () => {
 	it('survives nothing at all', () => {
 		expect(parametersFrom(null)).toEqual({})
 		expect(parametersFrom([])).toEqual({})
+	})
+})
+
+// CasaOS#153: a NAS or a Windows computer on the network, as SMB
+describe('the folder of a destination', () => {
+	it('is a share for SMB, needed, since the top of a server only lists its shares', () => {
+		expect(suggestedFields('smb').map(row => row.key)).toEqual(['host', 'user', 'pass', 'domain'])
+		const share = rootField('smb')
+		expect(share.required).toBe(true)
+		for (const key of [share.label, share.hint]) {
+			expect(en[key]).toBe(key)
+			expect(fr[key]).toBeTruthy()
+			expect(pt[key]).toBeTruthy()
+		}
+	})
+
+	it('is the bucket for S3, and an optional folder elsewhere', () => {
+		expect(rootField('s3')).toMatchObject({ label: 'Bucket', placeholder: 'my-box-backups', required: false })
+		expect(en[rootField('s3').hint]).toBe(rootField('s3').hint)
+		for (const id of ['sftp', 'dropbox', 'swift', ''])
+			expect(rootField(id)).toEqual({ label: 'Folder (optional)', placeholder: '', hint: '', required: false })
 	})
 })

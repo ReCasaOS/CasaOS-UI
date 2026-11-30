@@ -144,11 +144,11 @@
 							</b-field>
 						</div>
 
-						<b-field v-if="!draft.editing" :label="draft.backend === 's3' ? $t('Bucket') : $t('Folder (optional)')" label-position="on-border">
-							<b-input v-model="draft.root" :placeholder="draft.backend === 's3' ? 'my-box-backups' : ''" expanded size="is-small" />
+						<b-field v-if="!draft.editing" :label="$t(rootField(draft.backend).label)" label-position="on-border">
+							<b-input v-model="draft.root" :placeholder="rootField(draft.backend).placeholder" expanded size="is-small" />
 						</b-field>
-						<p v-if="draft.backend === 's3' && !draft.editing" class="_has-text-gray is-size-7">
-							{{ $t('The bucket you made at your provider. Without one, each app is put in a bucket named after it, which most providers refuse because bucket names are shared by everyone.') }}
+						<p v-if="rootField(draft.backend).hint && !draft.editing" class="_has-text-gray is-size-7">
+							{{ $t(rootField(draft.backend).hint) }}
 						</p>
 
 						<div v-if="canSignIn(draft.backend)">
@@ -227,7 +227,7 @@
 									{{ $t('Save changes') }}
 								</b-button>
 							</template>
-							<b-button v-else :disabled="!draft.name || !draft.backend || (draft.encrypt && !draft.password)" :loading="busy === 'save'"
+							<b-button v-else :disabled="!draft.name || !draft.backend || (draft.encrypt && !draft.password) || (rootField(draft.backend).required && !draft.root.trim())" :loading="busy === 'save'"
 								rounded size="is-small" type="is-primary" @click="save">
 								{{ $t('Save destination') }}
 							</b-button>
@@ -261,7 +261,7 @@ import BackupHistory from './BackupHistory.vue'
 import BackupRunning from './BackupRunning.vue'
 import RestoreFromDestinationModal from './RestoreFromDestinationModal.vue'
 import BackupSchedules from './BackupSchedules.vue'
-import { BACKUP_BACKENDS, backendHelp, canSignIn, parametersFrom, suggestedFields } from './backupBackends'
+import { BACKUP_BACKENDS, backendHelp, canSignIn, parametersFrom, rootField, suggestedFields } from './backupBackends'
 import { renderSize } from '@/mixins/file_utils'
 
 const CHECK_POLL_MS = 3000
@@ -388,6 +388,7 @@ export default {
 		// field names are rclone's, and its secrets are consistently named.
 		backendHelp,
 		canSignIn,
+		rootField,
 		parametersFrom,
 
 		backendLabel(id) {

@@ -2932,6 +2932,8 @@
   "Bucket": "Bucket",
   "Folder (optional)": "Folder (optional)",
   "The bucket you made at your provider. Without one, each app is put in a bucket named after it, which most providers refuse because bucket names are shared by everyone.": "The bucket you made at your provider. Without one, each app is put in a bucket named after it, which most providers refuse because bucket names are shared by everyone.",
+  "Share (and folder)": "Share (and folder)",
+  "The shared folder on that computer, as share or share/folder. The user given below needs to be able to write there.": "The shared folder on that computer, as share or share/folder. The user given below needs to be able to write there.",
   "Keep with restic…": "Keep with restic…",
   "Keep backups to {name} with restic?": "Keep backups to {name} with restic?",
   "Backups to this destination will go into a restic repository: each costs only what changed since the last one, and files keep their owners and permissions. Backups already there stay where they are and can still be restored. A password is made for the repository and shown once. To reach a repository that is already there, for instance from another box, type its password below.": "Backups to this destination will go into a restic repository: each costs only what changed since the last one, and files keep their owners and permissions. Backups already there stay where they are and can still be restored. A password is made for the repository and shown once. To reach a repository that is already there, for instance from another box, type its password below.",
