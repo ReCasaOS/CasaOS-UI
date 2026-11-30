@@ -48,7 +48,8 @@ export const BACKUP_BACKENDS = [
 	{
 		id: 'drive',
 		label: 'Google Drive',
-		fields: ['token'],
+		// an app of one's own: rclone's shared one is rate-limited and being retired (CasaOS#176); filled before the sign-in, it signs in with it
+		fields: ['client_id', 'client_secret', 'token'],
 		// the box runs rclone authorize itself: see the sign-in under the backend
 		signIn: true,
 		help: 'Or, on a computer that has a browser, run rclone authorize "drive", sign in, and paste the token it prints.',

@@ -31,7 +31,7 @@ describe('connecting a cloud drive to Files (CasaOS#176)', () => {
 
 		await wrapper.findAll('button').find(b => b.text() === 'Sign in').trigger('click')
 		await flushPromises()
-		expect(signIn).toHaveBeenCalledWith('drive')
+		expect(signIn).toHaveBeenCalledWith('drive', {})
 		expect(open).toHaveBeenCalledWith(GOOGLE, '_blank', 'noopener,noreferrer')
 		expect(wrapper.text()).toContain('(127.0.0.1:53682)')
 
@@ -75,6 +75,39 @@ describe('connecting a cloud drive to Files (CasaOS#176)', () => {
 		await flushPromises()
 		expect(wrapper.emitted('close')).toBeFalsy()
 		expect(emit).not.toHaveBeenCalled()
+	})
+
+	it('signs in to Google Drive with an app of one’s own, and saves the drive with it (CasaOS#176)', async () => {
+		vi.spyOn(window, 'open').mockImplementation(() => null)
+		const signIn = vi.fn(() => Promise.resolve({ data: { data: { url: GOOGLE } } }))
+		const signInFinish = vi.fn(() => Promise.resolve({ data: { data: { token: 't' } } }))
+		const add = vi.fn(() => Promise.resolve({ data: { message: 'ok', data: { again: false } } }))
+		const { wrapper } = modal({ backup: { signIn, signInFinish }, cloud: { add } })
+		expect(wrapper.text()).toContain('How to make one')
+
+		// one of the two alone does not start: it would sign in with rclone's app instead
+		wrapper.vm.clientId = '123-abc.apps.googleusercontent.com'
+		await wrapper.vm.$nextTick()
+		expect(wrapper.findAll('button').find(b => b.text() === 'Sign in').attributes('disabled')).toBeDefined()
+
+		wrapper.vm.clientSecret = ' GOCSPX-s '
+		await wrapper.vm.$nextTick()
+		await wrapper.findAll('button').find(b => b.text() === 'Sign in').trigger('click')
+		await flushPromises()
+		const client = { client_id: '123-abc.apps.googleusercontent.com', client_secret: 'GOCSPX-s' }
+		expect(signIn).toHaveBeenCalledWith('drive', client)
+
+		wrapper.vm.redirected = 'http://127.0.0.1:53682/?code=1'
+		await wrapper.vm.$nextTick()
+		await wrapper.findAll('button').find(b => b.text() === 'Connect').trigger('click')
+		await flushPromises()
+		expect(add).toHaveBeenCalledWith({ backend: 'drive', token: 't', parameters: undefined, ...client })
+		window.open.mockRestore()
+	})
+
+	it('offers the app of one’s own for Google Drive only', () => {
+		const { wrapper } = modal({ backup: {}, cloud: {} }, { backend: 'dropbox', name: 'Dropbox' })
+		expect(wrapper.text()).not.toContain('How to make one')
 	})
 
 	it('has its words in French and Portuguese', () => {

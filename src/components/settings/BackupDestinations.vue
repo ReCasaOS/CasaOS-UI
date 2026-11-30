@@ -398,7 +398,10 @@ export default {
 		async startSignIn() {
 			this.busy = 'signin'
 			try {
-				const url = (await this.$api.backup.signIn(this.draft.backend)).data.data.url
+				// an app of the person's own, typed in the rows before signing in, is the one the token is made for
+				const value = key => (this.draft.rows.find(row => row.key === key) || {}).value || ''
+				const client = value('client_id') && value('client_secret') ? { client_id: value('client_id').trim(), client_secret: value('client_secret').trim() } : {}
+				const url = (await this.$api.backup.signIn(this.draft.backend, client)).data.data.url
 				// it ends up in an href: nothing but a web address belongs there
 				if (!/^https:\/\//.test(url))
 					throw new Error('unexpected sign-in address')
