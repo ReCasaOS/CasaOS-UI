@@ -73,6 +73,34 @@ describe('the hard disk sleep card', () => {
 		expect(setSpindown).toHaveBeenCalledWith({ enabled: true, minutes: 60, disks: { 'ata-UNPLUGGED': 0 } })
 	})
 
+	it('reads how the disks are again every 30 seconds, and keeps what is being set (CasaOS#213)', async () => {
+		vi.useFakeTimers()
+		try {
+			const asleep = { ...disks[0], state: 'standby', slept_at: '2026-11-30T20:00:40Z' }
+			const awake = { ...disks[0], state: 'active' }
+			const states = [awake, asleep, asleep]
+			const spindown = vi.fn(() => Promise.resolve({ data: { data: { config: { enabled: true, minutes: 15 }, choices: [15, 30, 60, 120, 180], disks: [states.shift()], hdparm: true } } }))
+			const wrapper = mount(SpindownPanel, { global: { plugins: [Buefy, i18n], mocks: { $api: { disks: { spindown } } } } })
+			await vi.advanceTimersByTimeAsync(0)
+			expect(wrapper.text()).toContain('Spinning')
+
+			// a time being changed, not saved
+			wrapper.vm.minutes = 60
+			wrapper.vm.changed = true
+			await vi.advanceTimersByTimeAsync(30000)
+			expect(spindown).toHaveBeenCalledTimes(2)
+			expect(wrapper.text()).toContain('Asleep')
+			expect(wrapper.vm.minutes).toBe(60)
+			expect(wrapper.vm.changed).toBe(true)
+
+			wrapper.unmount()
+			await vi.advanceTimersByTimeAsync(60000)
+			expect(spindown).toHaveBeenCalledTimes(2)
+		} finally {
+			vi.useRealTimers()
+		}
+	})
+
 	it('has its words in French and Portuguese', () => {
 		for (const key of ['Hard disk sleep', 'Sleep after', 'Asleep', 'Spinning', 'As the others ({minutes} min)', 'It did not go to sleep: {error}', 'Last went to sleep: {when}']) {
 			expect(en[key], key).toBeDefined()
