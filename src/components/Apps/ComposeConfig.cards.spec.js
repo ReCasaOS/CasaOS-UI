@@ -118,6 +118,72 @@ describe('the cards of the settings form', () => {
 	})
 })
 
+describe('the network of a service', () => {
+	const { networkOf, listsNetwork, parseComposeYaml, parseComposeItem, makeArray, volumeAutoCheck, patchNetworkValue } = ComposeConfig.methods
+	const file = `name: jackett
+services:
+  app:
+    image: linuxserver/jackett:latest
+    networks:
+      - default
+      - proxy
+  db:
+    image: postgres:16
+`
+	// the networks as the box gives them, through the list the field really shows
+	const box = () => ({
+		appendNetworks: ComposeConfig.computed.appendNetworks.call({
+			firstAppName: 'app',
+			networks: [{ driver: 'bridge', networks: [{ name: 'bridge' }, { name: 'jackett_default' }] }, { driver: 'host', networks: [{ name: 'host' }] }],
+		}),
+	})
+	async function read() {
+		const context = { makeArray, volumeAutoCheck, parseComposeItem, volumes: {}, totalMemory: 4096, current_service: '', configData: { 'name': '', 'services': {}, 'x-casaos': { title: { custom: '' } } } }
+		await parseComposeYaml.call(context, file)
+		return context
+	}
+
+	it('is the mode, else the first network the file names', () => {
+		expect(networkOf({ network_mode: 'host' })).toBe('host')
+		expect(networkOf({ networks: ['default'] })).toBe('default')
+		expect(networkOf({})).toBeUndefined()
+	})
+
+	it('is remembered as the file is read, and the box does not list a network the file names itself', async () => {
+		const context = await read()
+		expect(context.ownNetworks).toEqual({
+			app: { name: 'default', asMode: false, networks: ['default', 'proxy'] },
+			db: { name: 'bridge', asMode: true, networks: undefined },
+		})
+		expect(listsNetwork.call(box(), context.ownNetworks.app.name)).toBe(false)
+		expect(listsNetwork.call(box(), context.ownNetworks.db.name)).toBe(true)
+		// the list has an entry named after the first service, and the Docker names
+		expect(listsNetwork.call(box(), 'app')).toBe(true)
+		expect(listsNetwork.call(box(), 'jackett_default')).toBe(true)
+	})
+
+	it('goes back to the network of the file as the file has it, after another one was picked', async () => {
+		const context = await read()
+		const service = context.configData.services.app
+		patchNetworkValue.call(context, 'bridge', service, 'app')
+		expect(networkOf(service)).toBe('bridge')
+		// still known: the way back is in the list
+		expect(context.ownNetworks.app.name).toBe('default')
+		patchNetworkValue.call(context, 'default', service, 'app')
+		expect(service.networks).toEqual(['default', 'proxy'])
+		expect(service.network_mode).toBeUndefined()
+		// no definition written for it at the top of the file: it would rename the network
+		expect(context.configData.networks).toBeUndefined()
+	})
+
+	it('still writes the definition of a network of the box that is picked', async () => {
+		const context = await read()
+		patchNetworkValue.call(context, 'jackett_default', context.configData.services.db, 'db')
+		expect(context.configData.services.db.networks).toEqual(['jackett_default'])
+		expect(context.configData.networks).toEqual({ jackett_default: { name: 'jackett_default' } })
+	})
+})
+
 describe('what a card says of itself', () => {
 	const said = (id, fields, context = form()) => cardSummary.call(context, id, 'web', service(fields))
 

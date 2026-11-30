@@ -832,14 +832,6 @@ export default {
 		}
 	}
 
-	// one column, messages and cards alike, no wider than a line reads well; the window keeps its width for the
-	// other tabs
-	> * {
-		max-width: 46rem;
-		margin-right: auto;
-		margin-left: auto;
-	}
-
 	// a table is its card's body: no ground of its own
 	.table {
 		margin-bottom: 0;
