@@ -86,8 +86,30 @@ describe('the power saving window (CasaOS#221)', () => {
 		expect(wrapper.text()).toContain('device busy')
 	})
 
+	it('names the kernel settings and what each costs, turns everything on after a question, and tells of another tool', async () => {
+		const withSystem = status({ conflicts: ['powertop'] })
+		withSystem.items.push({ id: 'sys:nmi_watchdog', kind: 'system', name: 'NMI watchdog off', saving: false, chosen: false })
+		const setPowerTuning = vi.fn(() => answer(withSystem))
+		const wrapper = modal({ getPowerTuning: () => answer(withSystem), setPowerTuning })
+		await flushPromises()
+		const text = wrapper.text().replace(/\s+/g, ' ')
+		expect(text).toContain('also runs powertop at each start')
+		expect(text).toContain('NMI watchdog off')
+		expect(text).toContain('A hard lock-up is then no longer reported')
+
+		let asked
+		wrapper.vm.$buefy.dialog.confirm = (options) => {
+			asked = options
+		}
+		await wrapper.findAll('button').find(b => b.text() === 'Turn everything on').trigger('click')
+		expect(setPowerTuning).not.toHaveBeenCalled()
+		expect(asked.message).toContain('you will not know which one it was')
+		await asked.onConfirm()
+		expect(setPowerTuning).toHaveBeenCalledWith({ all: true })
+	})
+
 	it('has its words in French and Portuguese', () => {
-		for (const key of ['Power saving', 'Put everything back', 'Always on', 'Asleep now', 'Processor: energy or performance', 'Balanced, towards saving']) {
+		for (const key of ['Power saving', 'Turn everything on', 'NMI watchdog off', 'Disk writes gathered every 15 seconds', 'Put everything back', 'Always on', 'Asleep now', 'Processor: energy or performance', 'Balanced, towards saving']) {
 			expect(en[key], key).toBeDefined()
 			expect(fr[key], key).toBeDefined()
 			expect(pt[key], key).toBeDefined()

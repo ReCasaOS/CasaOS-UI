@@ -19,6 +19,9 @@
 				<b-message v-if="status.held" class="mb-3" size="is-small" type="is-warning">
 					{{ $t('These settings were not turned on again at the last start: the box had stopped shortly after one of them was tried, and it may be why. Turn off the one you suspect, or put everything back; turning one on tries it again.') }}
 				</b-message>
+				<b-message v-if="status.conflicts && status.conflicts.length" class="mb-3" size="is-small" type="is-warning">
+					{{ $t('This box also runs {tools} at each start, which writes these settings itself: a switch turned off here would come back on. Turn that off first (systemctl disable).', { tools: status.conflicts.join(', ') }) }}
+				</b-message>
 				<p class="_has-text-gray is-size-7 mb-3">
 					{{ $t('Each switch lets one part of this machine sleep when it is idle. Nothing is turned on by itself: try one, see that everything still works, then the next. A switch turned off puts the part back as it was.') }}
 				</p>
@@ -29,7 +32,7 @@
 							<div v-for="item in status.items" :key="`${item.id}:${drawn}`" class="_row">
 								<span :class="item.saving ? 'is-ok' : 'is-plain'" class="_tile _small" aria-hidden="true"><b-icon :icon="icon(item.kind)" size="is-small" /></span>
 								<div class="_grow">
-									<p class="has-text-weight-medium">{{ item.name }}</p>
+									<p class="has-text-weight-medium">{{ name(item) }}</p>
 									<p class="_hint">{{ hint(item) }}</p>
 									<p v-if="item.saving && warning(item.kind)" class="_hint">{{ warning(item.kind) }}</p>
 								</div>
@@ -60,7 +63,8 @@
 		</section>
 
 		<footer class="modal-card-foot is-flex is-align-items-center">
-			<b-button v-if="anyChosen" :loading="busy === 'restore'" rounded size="is-small" @click="restore">{{ $t('Put everything back') }}</b-button>
+			<b-button v-if="anyChosen" :disabled="Boolean(busy)" :loading="busy === 'restore'" rounded size="is-small" @click="restore">{{ $t('Put everything back') }}</b-button>
+			<b-button v-if="anyOff" :disabled="Boolean(busy)" :loading="busy === 'all'" rounded size="is-small" @click="confirmAll">{{ $t('Turn everything on') }}</b-button>
 			<div class="is-flex-grow-1"></div>
 			<b-button rounded @click="$emit('close')">{{ $t('Close') }}</b-button>
 		</footer>
@@ -80,6 +84,9 @@ export default {
 			const w = this.status && this.status.package_watts
 			return typeof w === 'number' ? w.toFixed(2) : ''
 		},
+		anyOff() {
+			return Boolean(this.status && this.status.items.some(item => !item.saving))
+		},
 		anyChosen() {
 			return Boolean(this.status && (this.status.items.some(item => item.chosen) || (this.status.cpu && this.status.cpu.chosen)))
 		},
@@ -89,9 +96,19 @@ export default {
 	},
 	methods: {
 		icon(kind) {
-			return kind === 'usb-controller' ? 'usb' : kind === 'sata-port' ? 'harddisk' : 'chip'
+			return kind === 'usb-controller' ? 'usb' : kind === 'sata-port' ? 'harddisk' : kind === 'system' ? 'cog-outline' : 'chip'
+		},
+		// the kernel's two settings have a name of ours; a device has the kernel's
+		name(item) {
+			return item.kind === 'system' ? this.$t(item.name) : item.name
 		},
 		hint(item) {
+			if (item.id === 'sys:nmi_watchdog') {
+				return this.$t('The kernel stops waking a processor core every few seconds to check for a lock-up. A hard lock-up is then no longer reported.')
+			}
+			if (item.id === 'sys:writeback') {
+				return this.$t('Changed data waits up to 15 seconds instead of 5 before it goes to the disk: fewer wake-ups, and up to 15 seconds of work lost in a power cut.')
+			}
 			if (!item.saving) {
 				return this.$t('Always on')
 			}
@@ -140,6 +157,17 @@ export default {
 		},
 		prefer(preference) {
 			return this.call('cpu', () => this.$api.sys.setPowerTuning({ preference }))
+		},
+		// every part offered at once: the same as each switch, so the same care is asked for
+		confirmAll() {
+			this.$buefy.dialog.confirm({
+				title: this.$t('Turn everything on'),
+				message: this.$t('Every part listed here will be allowed to sleep at once. If something stops working afterwards you will not know which one it was: put everything back, then try them one by one.'),
+				confirmText: this.$t('Turn everything on'),
+				cancelText: this.$t('Cancel'),
+				type: 'is-warning',
+				onConfirm: () => this.call('all', () => this.$api.sys.setPowerTuning({ all: true })),
+			})
 		},
 		restore() {
 			return this.call('restore', () => this.$api.sys.restorePowerTuning())
