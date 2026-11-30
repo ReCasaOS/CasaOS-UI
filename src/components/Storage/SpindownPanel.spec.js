@@ -1,0 +1,67 @@
+// @vitest-environment happy-dom
+import Buefy from 'buefy'
+import { flushPromises, mount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
+import i18n from '@/plugins/i18n'
+import SpindownPanel from '@/components/Storage/SpindownPanel.vue'
+import en from '@/assets/lang/en_US.json'
+import fr from '@/assets/lang/fr_FR.json'
+import pt from '@/assets/lang/pt_BR.json'
+
+vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
+
+const disks = [
+	{ id: 'ata-WDC_WD40EFZZ_A', device: 'sda', model: 'WDC WD40EFZZ', size: 4000787030016, minutes: 60, own: false, state: 'standby', slept_at: '2026-11-30T10:15:00Z' },
+	{ id: 'ata-WDC_WD40EFZZ_C', device: 'sdc', model: 'WDC WD40EFZZ', size: 4000787030016, minutes: 0, own: true, state: 'active', error: 'SG_IO: bad/missing sense data' },
+]
+
+function panel(state, setSpindown = vi.fn(() => Promise.resolve({ data: { data: state } }))) {
+	const wrapper = mount(SpindownPanel, {
+		global: { plugins: [Buefy, i18n], mocks: { $api: { disks: { spindown: () => Promise.resolve({ data: { data: state } }), setSpindown } } } },
+	})
+	return { wrapper, setSpindown }
+}
+
+describe('the hard disk sleep card', () => {
+	it('shows each hard disk, how it is and its own time, and sends back what was set', async () => {
+		const state = { config: { enabled: true, minutes: 60, disks: { 'ata-WDC_WD40EFZZ_C': 0 } }, choices: [15, 30, 60, 120, 180], disks, hdparm: true, conflicts: ['hd-idle'] }
+		const { wrapper, setSpindown } = panel(state)
+		await flushPromises()
+		const text = wrapper.text().replace(/\s+/g, ' ')
+		expect(text).toContain('Hard disk sleep')
+		expect(text).toContain('Asleep')
+		expect(text).toContain('Spinning')
+		expect(text).toContain('It did not go to sleep: SG_IO')
+		expect(text).toContain('also puts disks to sleep with hd-idle')
+		expect(wrapper.vm.own).toEqual({ 'ata-WDC_WD40EFZZ_A': null, 'ata-WDC_WD40EFZZ_C': 0 })
+
+		wrapper.vm.own['ata-WDC_WD40EFZZ_A'] = 30
+		wrapper.vm.minutes = 120
+		wrapper.vm.changed = true
+		await wrapper.vm.$nextTick()
+		await wrapper.findAll('button').find(b => b.text() === 'Save').trigger('click')
+		await flushPromises()
+		expect(setSpindown).toHaveBeenCalledWith({ enabled: true, minutes: 120, disks: { 'ata-WDC_WD40EFZZ_A': 30, 'ata-WDC_WD40EFZZ_C': 0 } })
+	})
+
+	it('says there is nothing to do on a box without hard disks', async () => {
+		const { wrapper } = panel({ config: { enabled: false, minutes: 60 }, choices: [15, 30, 60, 120, 180], disks: [], hdparm: false })
+		await flushPromises()
+		expect(wrapper.text()).toContain('There is no hard disk on this box.')
+		expect(wrapper.findAll('button').some(b => b.text() === 'Save')).toBe(false)
+	})
+
+	it('stays out of the way when LocalStorage is older', async () => {
+		const wrapper = mount(SpindownPanel, { global: { plugins: [Buefy, i18n], mocks: { $api: { disks: { spindown: () => Promise.reject(new Error('400')) } } } } })
+		await flushPromises()
+		expect(wrapper.find('.spindown').exists()).toBe(false)
+	})
+
+	it('has its words in French and Portuguese', () => {
+		for (const key of ['Hard disk sleep', 'Sleep after', 'Asleep', 'Spinning', 'As the others ({minutes} min)', 'It did not go to sleep: {error}', 'Last went to sleep: {when}']) {
+			expect(en[key], key).toBeDefined()
+			expect(fr[key], key).toBeDefined()
+			expect(pt[key], key).toBeDefined()
+		}
+	})
+})

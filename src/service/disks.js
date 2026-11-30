@@ -87,6 +87,16 @@ const disks = {
 		return api.post(`${PREFIX}/snapraid/${action}`, options)
 	},
 
+	// the sleep of idle hard disks: what was set, each hard disk with its time and how it is now
+	spindown() {
+		return api.get(`${PREFIX}/spindown`)
+	},
+
+	// keeps it: { enabled, minutes, disks: { <by-id name>: minutes, 0 for never } }; turning it on may install hdparm, which takes a while
+	setSpindown(config) {
+		return api.put(`${PREFIX}/spindown`, config, { timeout: 300000 })
+	},
+
 	// interrupts the action at work; SnapRAID saves where it was
 	stopSnapraid() {
 		return api.delete(`${PREFIX}/snapraid/job`)
