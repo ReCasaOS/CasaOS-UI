@@ -99,6 +99,26 @@ describe('the panel', () => {
 		expect(runSnapraid).toHaveBeenCalledWith('sync', { force: true })
 	})
 
+	it('asks for the emptied disks to be typed again before it syncs past SnapRAID\'s refusal (CasaOS#212)', async () => {
+		const runSnapraid = vi.fn(() => Promise.resolve({}))
+		const state = {
+			configured: true,
+			config,
+			last: { sync: { at: '2026-11-01T03:00:00Z', ok: false, empty: ['d1'], message: 'If you want to \'sync\' anyway, use \'snapraid --force-empty sync\'.' } },
+		}
+		const { wrapper } = panel(state, { runSnapraid })
+		await flushPromises()
+		expect(wrapper.findAll('button').some(b => b.text() === 'Sync anyway')).toBe(false)
+		let prompt
+		wrapper.vm.$buefy.dialog.prompt = (options) => {
+			prompt = options
+		}
+		await wrapper.findAll('button').find(b => b.text() === 'Sync the emptied disk…').trigger('click')
+		expect(prompt.message).toContain('every file it knew on d1 is gone')
+		await prompt.onConfirm(' d1 ')
+		expect(runSnapraid).toHaveBeenLastCalledWith('sync', { force_empty: true, confirm: 'd1' })
+	})
+
 	it('reads again while something is at work, and offers to stop it', async () => {
 		vi.useFakeTimers()
 		try {
@@ -147,6 +167,9 @@ describe('the words', () => {
 			'Repair…',
 			'Remove protection',
 			'Sync anyway',
+			'Sync the emptied disk…',
+			'Sync a disk that lost its files',
+			'Sync',
 			'Not synced yet',
 			'A disk is missing',
 			'Sync held back',
