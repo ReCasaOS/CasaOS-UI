@@ -31,8 +31,9 @@ const backup = {
 	// sign-in address. The provider then redirects to 127.0.0.1:53682, which does
 	// not load on the person's computer; the address of that page goes to
 	// signInFinish, which gives back the token for the destination.
-	signIn(backend) {
-		return api.post(`${PREFIX}/backup/signin`, { backend })
+	// client: { client_id, client_secret } of an app of the person's own, or nothing for rclone's (CasaOS#176)
+	signIn(backend, client = {}) {
+		return api.post(`${PREFIX}/backup/signin`, { backend, ...client })
 	},
 
 	signInFinish(redirected) {
