@@ -52,4 +52,11 @@ export default {
 	margin-left: -0.75rem;
 	margin-right: -0.75rem;
 }
+
+// on a phone, one under the other: side by side the second is cut
+@media (max-width: 600px) {
+	.columns.is-mobile.resources {
+		display: block;
+	}
+}
 </style>

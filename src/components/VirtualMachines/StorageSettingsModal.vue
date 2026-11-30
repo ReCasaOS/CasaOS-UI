@@ -1,19 +1,24 @@
 <template>
 	<!-- where new VMs keep their disks, and the images and downloads -->
 	<div class="modal-card vm-storage-settings">
-		<header class="modal-card-head b-line">
-			<h3 class="title is-5 has-text-black">{{ $t('Virtual machine settings') }}</h3>
+		<header class="modal-card-head has-tile b-line">
+			<span class="_tile is-plain" aria-hidden="true"><b-icon icon="cog-outline" /></span>
+			<div class="_text">
+				<h3 class="title is-5 has-text-black">{{ $t('Virtual machine settings') }}</h3>
+			</div>
 		</header>
 
 		<section class="modal-card-body">
 			<b-message v-if="error" class="mb-3" size="is-small" type="is-danger">{{ error }}</b-message>
 
-			<b-field :label="$t('Default folder')" :message="message">
-				<b-input :model-value="path" expanded readonly size="is-small"></b-input>
-				<p class="control">
-					<b-button size="is-small" @click="pick">{{ $t('Browse…') }}</b-button>
-				</p>
-			</b-field>
+			<section class="settings-card">
+				<b-field grouped group-multiline :label="$t('Default folder')" :message="message" class="mb-0">
+					<b-input :model-value="path" expanded readonly size="is-small"></b-input>
+					<p class="control">
+						<b-button rounded size="is-small" @click="pick">{{ $t('Browse…') }}</b-button>
+					</p>
+				</b-field>
+			</section>
 			<p class="is-size-7 has-text-full-03">
 				{{ $t('New virtual machines keep their disks here unless you choose another folder, and its iso folder holds the images and downloads. Virtual machines already made keep their disks where they are.') }}
 			</p>

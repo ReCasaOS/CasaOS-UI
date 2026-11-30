@@ -1,7 +1,10 @@
 <template>
 	<div class="modal-card vm-delete">
-		<header class="modal-card-head b-line">
-			<h3 class="title is-5 has-text-black">{{ $t('Delete {name}?', { name: vm.title }) }}</h3>
+		<header class="modal-card-head has-tile b-line">
+			<span class="_tile is-bad" aria-hidden="true"><b-icon icon="delete-outline" /></span>
+			<div class="_text">
+				<h3 class="title is-5 has-text-black">{{ $t('Delete {name}?', { name: vm.title }) }}</h3>
+			</div>
 		</header>
 
 		<section class="modal-card-body">
@@ -9,7 +12,7 @@
 
 			<p v-if="running" class="mb-3">{{ $t('The virtual machine is running: it will be switched off first, without shutting down its system.') }}</p>
 
-			<template v-if="managedDisks.length">
+			<section v-if="managedDisks.length" class="settings-card">
 				<b-checkbox v-model="deleteDisks" size="is-small">{{ $t('Also delete its disk') }}</b-checkbox>
 				<ul class="is-size-7 has-text-full-03 mt-1 ml-5">
 					<li v-for="disk in managedDisks" :key="disk.path">{{ disk.path }}</li>
@@ -19,7 +22,7 @@
 						? $t('The disk and everything on it are deleted. This cannot be undone.')
 						: $t('The disk stays in place: you can keep it or delete it later with Files.') }}
 				</p>
-			</template>
+			</section>
 			<p v-else-if="(vm.disks || []).length" class="is-size-7 has-text-full-03">
 				{{ $t('Its disks were not created by CasaOS and are left in place.') }}
 			</p>

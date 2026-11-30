@@ -240,7 +240,8 @@
 
             &.is-ok {
                 background: rgba($success, .16);
-                color: $success;
+                // the plain green cannot be read on a light card
+                color: var(--bulma-success-on-scheme, $success);
             }
 
             &.is-warn {

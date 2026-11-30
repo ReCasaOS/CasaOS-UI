@@ -4,7 +4,7 @@
 		<div :class="{ 'is-dragging': dragging }" class="vm-upload-zone" @dragleave="dragging = false"
 			@dragover.prevent="dragging = !uploading" @drop.prevent="onDrop">
 			<span class="vm-upload-hint">{{ $t('Drop an ISO or a disk image here, or') }}</span>
-			<b-button :disabled="uploading" icon-left="upload" size="is-small" @click="$refs.input.click()">
+			<b-button rounded :disabled="uploading" icon-left="upload" size="is-small" @click="$refs.input.click()">
 				{{ $t('Upload an image') }}
 			</b-button>
 			<input ref="input" :accept="ACCEPT" class="is-hidden" tabindex="-1" type="file" @change="onPick">
@@ -14,8 +14,8 @@
 			<div class="is-flex is-align-items-center">
 				<span class="vm-upload-name has-text-weight-semibold">{{ file.name }}</span>
 				<span class="vm-upload-dim ml-2">{{ formatBytes(file.size, $i18n.locale) }}</span>
-				<b-button v-if="uploading" class="ml-auto" size="is-small" @click="cancel">{{ $t('Cancel') }}</b-button>
-				<b-button v-else :title="$t('Remove this file')" :aria-label="$t('Remove this file')" class="ml-auto"
+				<b-button rounded v-if="uploading" class="ml-auto" size="is-small" @click="cancel">{{ $t('Cancel') }}</b-button>
+				<b-button rounded v-else :title="$t('Remove this file')" :aria-label="$t('Remove this file')" class="ml-auto"
 					size="is-small" @click="file = null">✕</b-button>
 			</div>
 
@@ -30,7 +30,7 @@
 					<b-input v-model="sha" :placeholder="$t('64 hex digits')" size="is-small"></b-input>
 				</b-field>
 				<div class="is-flex is-justify-content-flex-end">
-					<b-button icon-left="upload" size="is-small" type="is-primary" @click="send">{{ $t('Upload') }}</b-button>
+					<b-button rounded icon-left="upload" size="is-small" type="is-primary" @click="send">{{ $t('Upload') }}</b-button>
 				</div>
 			</template>
 		</div>
