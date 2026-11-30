@@ -1,5 +1,5 @@
 <template>
-	<section style="height: calc(100vh - 12.8125rem)">
+	<section class="compose-config">
 		<b-tabs class="has-text-full-03" style="height: 100%" :model-value="tabInView" @update:model-value="shown = $event">
 			<b-tab-item v-for="(service, key) in configData.services" :key="key" :label="key" :value="key" @click="current_service = key">
 				<VeeForm :ref="`${key}valida`" v-slot="{ errors: refused }" as="span">
@@ -108,7 +108,13 @@
 						</fold-card>
 						<fold-card v-bind="card(key, 'network', service, refused)" @update:open="setOpen(key, 'network', $event)">
 							<b-field :label="$t('Network')">
-								<b-select :model-value="service.network_mode || service?.networks?.[0]" expanded placeholder="Select" @update:model-value="(v) => patchNetworkValue(v, service)">
+								<b-select :model-value="networkOf(service)" expanded placeholder="Select" @update:model-value="(v) => patchNetworkValue(v, service, key)">
+									<!-- the network the file of the app names ("default", one of its own): the box lists its networks under
+										their Docker names, and the field stayed empty. It stays in the list once another one is picked,
+										so the way back is there. -->
+									<option v-if="ownNetworks[key]?.name && !listsNetwork(ownNetworks[key].name)" :value="ownNetworks[key].name">
+										{{ ownNetworks[key].name }}
+									</option>
 									<optgroup v-for="net in appendNetworks" :key="net.driver" :label="net.driver">
 										<option v-for="(option, index) in net.networks" :key="option.name + index" :value="option.name">
 											{{ option.name }}
@@ -391,6 +397,8 @@ export default {
 			labelsSupported: false,
 			// key -> value of the labels each service had when the form was opened, for the checks
 			knownLabels: {},
+			// service -> the network it was on when its file was read: { name, asMode, networks }
+			ownNetworks: {},
 			baseUrl: '',
 			portSelected: null,
 			serviceStableVersion: '',
@@ -776,6 +784,7 @@ export default {
 		async parseComposeYaml(val) {
 			try {
 				this.knownLabels = {}
+				this.ownNetworks = {}
 				// merge keys too: a stack that shares its settings through an anchor (`<<: *php`)
 				// otherwise reached the form with no image, environment or volumes
 				const yaml = YAML.parse(val, { merge: true })
@@ -807,7 +816,13 @@ export default {
 					this.configData['x-casaos'].title.custom = this.configData.name || this.current_service
 
 				for (const serviceKey in yaml.services) {
-					this.configData.services[serviceKey] = this.parseComposeItem(yaml.services[serviceKey])
+					const parsed = this.parseComposeItem(yaml.services[serviceKey])
+					this.configData.services[serviceKey] = parsed
+					this.ownNetworks[serviceKey] = {
+						name: parsed.network_mode || parsed.networks?.[0],
+						asMode: Boolean(parsed.network_mode),
+						networks: parsed.networks ? [...parsed.networks] : undefined,
+					}
 					if (this.labelsSupported)
 						this.knownLabels[serviceKey] = Object.fromEntries(this.configData.services[serviceKey].labels.map(row => [row.container, row.host]))
 				}
@@ -1208,8 +1223,24 @@ export default {
 				return port.host.includes(service.port_map)
 			})
 		},
+		// the network a service is on, as the form holds it
+		networkOf(service) {
+			return service.network_mode || service.networks?.[0]
+		},
+		// whether the list of the box's networks has one of that name
+		listsNetwork(name) {
+			return this.appendNetworks.some(group => (group.networks || []).some(network => network.name === name))
+		},
 		// networks or network_mode
-		patchNetworkValue(value, service) {
+		patchNetworkValue(value, service, key) {
+			// Back to the network the file names: as the file has it, every network it listed, and its definition
+			// at the top of the file left alone (written below, it would rename a network the file defines).
+			const own = this.ownNetworks?.[key]
+			if (own && value === own.name && !own.asMode) {
+				delete service.network_mode
+				service.networks = [...own.networks]
+				return
+			}
 			if (value === 'host' || value === 'bridge') {
 				delete service.networks
 				service.network_mode = value
@@ -1238,6 +1269,14 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+// The form is as tall as the window allows, and gives way when the window has more above it (the row of tabs of an
+// installed app): without that the window was taller than its frame and scrolled, around a form that scrolls too.
+.compose-config {
+  flex: 0 1 auto;
+  height: calc(100vh - 12.8125rem);
+  min-height: 0;
+}
+
 .b-tabs {
   margin-bottom: 0;
 
@@ -1273,13 +1312,11 @@ export default {
   }
 }
 
-// one column, no wider than a line of fields reads well; the window keeps its width for the other tabs
+// one column of cards, as wide as the window
 .b-tabs ._form {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  max-width: 46rem;
-  margin: 0 auto;
   padding: 0.75rem 0;
 
   .settings-card {
