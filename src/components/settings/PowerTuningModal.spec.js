@@ -69,6 +69,23 @@ describe('the power saving window (CasaOS#221)', () => {
 		expect(refused.text()).toContain('USB controller')
 	})
 
+	it('goes back to what the box says after a refusal, and warns of what a sleeping part costs', async () => {
+		const held = status({ held: true })
+		held.items[0] = { ...held.items[0], saving: true, chosen: false }
+		const getPowerTuning = vi.fn(() => answer(held))
+		const wrapper = modal({ getPowerTuning, setPowerTuning: () => refusal(500, 'device busy') })
+		await flushPromises()
+		const text = wrapper.text().replace(/\s+/g, ' ')
+		expect(text).toContain('were not turned on again at the last start')
+		expect(text).toContain('Already set by the system')
+		expect(text).toContain('turn this off before plugging one in')
+
+		await wrapper.vm.prefer('power')
+		expect(getPowerTuning).toHaveBeenCalledTimes(2)
+		expect(wrapper.vm.drawn).toBe(1)
+		expect(wrapper.text()).toContain('device busy')
+	})
+
 	it('has its words in French and Portuguese', () => {
 		for (const key of ['Power saving', 'Put everything back', 'Always on', 'Asleep now', 'Processor: energy or performance', 'Balanced, towards saving']) {
 			expect(en[key], key).toBeDefined()
