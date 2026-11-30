@@ -46,7 +46,7 @@ describe('backupTile', () => {
 	it('is ok on a last backup that worked', () => {
 		const runs = [{ started_at: '2026-11-02T03:00:00Z', destination: 'nas' }, { started_at: '2026-11-01T03:00:00Z', error: 'x' }]
 
-		expect(backupTile(runs)).toEqual({ status: 'ok', at: '2026-11-02T03:00:00Z', destination: 'nas', error: '', batch: [runs[0]] })
+		expect(backupTile(runs)).toEqual({ status: 'ok', at: '2026-11-02T03:00:00Z', destination: 'nas', error: '', batch: [runs[0]], tried: '', good: true })
 	})
 
 	it('fails on a failed last backup and still dates the last good copy', () => {
@@ -55,7 +55,32 @@ describe('backupTile', () => {
 			{ started_at: '2026-11-02T03:00:00Z' },
 		]
 
-		expect(backupTile(runs)).toEqual({ status: 'failed', at: '2026-11-02T03:00:00Z', destination: '', error: 'no route to host', batch: [runs[1]] })
+		expect(backupTile(runs)).toEqual({ status: 'failed', at: '2026-11-02T03:00:00Z', destination: '', error: 'no route to host', batch: [runs[1]], tried: '2026-11-03T03:00:00Z', good: true })
+	})
+
+	it('leaves the runs that failed out of the go of the last good backup', () => {
+		const run = (started_at, more = {}) => ({ destination: 'nas', scheduled: true, started_at, ...more })
+		const good = run('2026-11-02T03:04:00Z')
+		// one app failed in the same go, another within the minute after it
+		const runs = [run('2026-11-02T03:04:30Z', { error: 'x' }), good, run('2026-11-02T03:00:00Z', { error: 'y' })]
+
+		expect(backupTile(runs)).toMatchObject({ status: 'failed', at: good.started_at, batch: [good], tried: '2026-11-02T03:04:30Z', good: true })
+	})
+
+	it('dates a backup somebody stopped, the latest of several failures, and takes no restore for an attempt', () => {
+		const good = { started_at: '2026-11-01T03:00:00Z' }
+		const stopped = { started_at: '2026-11-04T03:00:00Z', error: 'stopped from the interface: context canceled' }
+
+		expect(backupTile([stopped, good])).toMatchObject({ status: 'stopped', at: good.started_at, tried: stopped.started_at, good: true })
+		expect(backupTile([{ started_at: '2026-11-03T03:00:00Z', error: 'b' }, { started_at: '2026-11-02T03:00:00Z', error: 'a' }, good]))
+			.toMatchObject({ status: 'failed', error: 'b', at: good.started_at, tried: '2026-11-03T03:00:00Z', good: true })
+		// a restore after the failure is not the last backup
+		expect(backupTile([{ restore: true, started_at: '2026-11-05T03:00:00Z' }, { started_at: '2026-11-03T03:00:00Z', error: 'b' }, good]))
+			.toMatchObject({ status: 'failed', tried: '2026-11-03T03:00:00Z', good: true })
+	})
+
+	it('knows that no backup ever went well, and dates the one that failed', () => {
+		expect(backupTile([{ started_at: '2026-11-03T03:00:00Z', error: 'no route to host' }])).toMatchObject({ status: 'failed', at: '2026-11-03T03:00:00Z', tried: '2026-11-03T03:00:00Z', good: false })
 	})
 
 	it('takes as one go the runs to one destination, set off the same way, within six hours before the last', () => {

@@ -296,6 +296,8 @@ describe('health strip', () => {
 			if (expected.includes('Overdue')) {
 				expect(text).not.toContain('within a minute')
 			}
+			// the amber dot goes with the overdue words, and with them alone
+			expect(wrapper.find('.backups .panel-dot.is-warning').exists()).toBe(expected.includes('Overdue'))
 		})
 	})
 
@@ -315,6 +317,7 @@ describe('health strip', () => {
 		const panel = wrapper.find('.backups')
 		expect(panel.text()).toContain('Next: after the backup running now')
 		expect(panel.text()).not.toContain('Overdue')
+		expect(panel.find('.panel-dot.is-warning').exists()).toBe(false)
 		expect(panel.find('.panel-chip').text()).toBe('Running')
 	})
 
@@ -427,6 +430,18 @@ describe('health strip backup that runs', () => {
 		expect(open.mock.calls[0][0].props).toEqual({ initialTab: 'running' })
 	})
 
+	// the log is empty then: the card said "Last: Invalid Date" under the bar
+	it('tells no last backup while the first one runs', async () => {
+		const wrapper = strip({ getRunning: runs([seerr]) })
+		await settle()
+
+		const text = wrapper.find('.backups').text()
+		expect(text).toContain('happy_rik → GDrive')
+		expect(text).not.toContain('Last:')
+		expect(text).not.toContain('No backup yet')
+		expect(wrapper.findAll('.backups .thread-node')).toHaveLength(1)
+	})
+
 	it('names a running sync by its task, not as a backup of an app', async () => {
 		const wrapper = strip({ getRunning: runs([{ ...seerr, kind: 'sync', app: 'Photos', destination: 'Dropbox' }]) })
 		await settle()
@@ -469,6 +484,159 @@ describe('health strip backup that runs', () => {
 	})
 })
 
+describe('the backups card as a thread', () => {
+	const seerr = { 'app:name': 'seerr', 'app:title': '{"en_us":"Seerr"}', 'backup:kind': 'backup' }
+
+	it('goes in the order of time: the last backup, the one that runs, the next one', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] })
+		vi.setSystemTime(new Date('2026-11-07T02:02:00Z'))
+		const schedule = { app: 'blog', destination: 'nas', every: 'daily', at: '03:00', enabled: true, last_run: '2026-11-06T02:00:00Z', last_slot: '2026-11-07T03:00:00+01:00', next_slot: '2026-11-08T03:00:00+01:00' }
+		const wrapper = strip({
+			runs: [{ app: 'blog', destination: 'nas', started_at: '2026-11-06T02:00:00Z', finished_at: '2026-11-06T02:01:00Z' }],
+			getSchedules: () => Promise.resolve({ data: { data: [schedule] } }),
+			getRunning: () => Promise.resolve({ data: { backups: [{ app: 'happy_rik', destination: 'GDrive', stats: { bytes: 1, total_bytes: 2 } }], passes: [] } }),
+		})
+		await settle()
+
+		const nodes = wrapper.findAll('.backups .thread-node').map(node => node.text())
+		expect(nodes).toHaveLength(3)
+		expect(nodes[0]).toContain('Last:')
+		expect(nodes[1]).toContain('happy_rik → GDrive')
+		expect(nodes[2]).toContain('Next: within a minute')
+	})
+
+	it('tells no last backup when the first one is only announced by the socket', async () => {
+		const wrapper = strip()
+		await settle()
+		wrapper.vm.$options.sockets['backup:progress'].call(wrapper.vm, { Properties: { ...seerr, 'app:progress': '33' } })
+		await wrapper.vm.$nextTick()
+
+		const text = wrapper.find('.backups').text()
+		expect(text).toContain('Backing up Seerr · 33% done')
+		expect(text).not.toContain('Last:')
+		expect(text).not.toContain('No backup yet')
+	})
+
+	// the list of operations knows of a backup before the box gives its figures and before the socket speaks:
+	// the chip said "Running" over "No backup yet"
+	it('names the backup that only the list of operations knows of', async () => {
+		const wrapper = strip({ operations: [{ app: 'seerr', kind: 'backup' }] })
+		await settle()
+
+		const panel = wrapper.find('.backups')
+		expect(panel.find('.panel-chip').text()).toBe('Running')
+		expect(panel.findAll('.thread-node').map(node => node.text())).toEqual(['Backing up seerr'])
+	})
+
+	it('names it once: not beside the figures of the box, nor beside what the socket announced', async () => {
+		const live = strip({ operations: [{ app: 'happy_rik', kind: 'backup' }], getRunning: () => Promise.resolve({ data: { backups: [{ app: 'happy_rik', destination: 'GDrive', stats: { bytes: 1, total_bytes: 2 } }], passes: [] } }) })
+		const told = strip({ operations: [{ app: 'seerr', kind: 'backup' }] })
+		await settle()
+		told.vm.$options.sockets['backup:progress'].call(told.vm, { Properties: { ...seerr, 'app:progress': '33' } })
+		await told.vm.$nextTick()
+
+		expect(live.findAll('.backups .thread-node')).toHaveLength(1)
+		expect(live.find('.backups').text()).not.toContain('Backing up')
+		expect(told.findAll('.backups .thread-node').map(node => node.text())).toEqual(['Backing up Seerr · 33% done'])
+	})
+
+	// one line for what the socket announced: it told the restore that came first, and the backup nowhere
+	it('tells the backup announced after a restore, rather than the restore', async () => {
+		const wrapper = strip({ operations: [{ app: 'seerr', kind: 'backup' }] })
+		await settle()
+		const sockets = wrapper.vm.$options.sockets
+		sockets['backup:progress'].call(wrapper.vm, { Properties: { 'app:name': 'blog', 'app:title': '{"en_us":"Blog"}', 'backup:kind': 'restore', 'app:progress': '10' } })
+		sockets['backup:progress'].call(wrapper.vm, { Properties: { ...seerr, 'app:progress': '33' } })
+		await wrapper.vm.$nextTick()
+
+		expect(wrapper.findAll('.backups .thread-node').map(node => node.text())).toEqual(['Backing up Seerr · 33% done'])
+	})
+
+	it('tells the backup of the box rather than a sync listed before it, and an announced backup beside a sync', async () => {
+		const sync = { kind: 'sync', app: 'Photos', destination: 'Dropbox', stats: { bytes: 1, total_bytes: 2 } }
+		const both = strip({ getRunning: () => Promise.resolve({ data: { backups: [sync, { app: 'happy_rik', destination: 'GDrive', stats: { bytes: 1, total_bytes: 2 } }], passes: [] } }) })
+		const beside = strip({ getRunning: () => Promise.resolve({ data: { backups: [sync], passes: [] } }) })
+		await settle()
+		// the socket's begin reads the list again: the progress alone leaves the mount's reading in place
+		beside.vm.$options.sockets['backup:progress'].call(beside.vm, { Properties: { ...seerr, 'app:progress': '33' } })
+		await beside.vm.$nextTick()
+
+		expect(both.findAll('.backups .thread-node')).toHaveLength(1)
+		expect(both.find('.backups .live-title').text()).toContain('happy_rik → GDrive')
+		const nodes = beside.findAll('.backups .thread-node').map(node => node.text())
+		expect(nodes).toHaveLength(2)
+		expect(nodes[0]).toContain('Sync: Photos → Dropbox')
+		expect(nodes[1]).toBe('Backing up Seerr · 33% done')
+	})
+
+	it('tells a restore beside a backup that runs with its figures, and that backup once', async () => {
+		const wrapper = strip({ getRunning: () => Promise.resolve({ data: { backups: [{ app: 'seerr', destination: 'GDrive', stats: { bytes: 1, total_bytes: 2 } }], passes: [] } }) })
+		await settle()
+		const sockets = wrapper.vm.$options.sockets
+		sockets['backup:progress'].call(wrapper.vm, { Properties: { ...seerr, 'app:progress': '33' } })
+		sockets['backup:progress'].call(wrapper.vm, { Properties: { 'app:name': 'blog', 'app:title': '{"en_us":"Blog"}', 'backup:kind': 'restore', 'app:progress': '10' } })
+		await wrapper.vm.$nextTick()
+
+		const nodes = wrapper.findAll('.backups .thread-node').map(node => node.text())
+		expect(nodes).toHaveLength(2)
+		expect(nodes[0]).toContain('→ GDrive')
+		expect(nodes[1]).toBe('Restoring Blog · 10% done')
+	})
+
+	it('calls the box "this box" in the middle of the sentence', async () => {
+		const wrapper = strip({ operations: [{ app: 'casaos-system', kind: 'backup' }] })
+		await settle()
+
+		expect(wrapper.find('.backups .thread-node').text()).toBe('Backing up this box')
+	})
+
+	it('tells a failure, then the backup that runs, then the next one', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] })
+		vi.setSystemTime(new Date('2026-11-07T02:02:00Z'))
+		const schedule = { app: 'blog', destination: 'nas', every: 'daily', at: '03:00', enabled: true, last_run: '2026-11-06T02:00:00Z', last_slot: '2026-11-07T03:00:00+01:00', next_slot: '2026-11-08T03:00:00+01:00' }
+		const wrapper = strip({
+			runs: [
+				{ app: 'blog', destination: 'nas', started_at: '2026-11-06T02:00:00Z', finished_at: '2026-11-06T02:01:00Z', error: 'boom' },
+				{ app: 'blog', destination: 'nas', started_at: '2026-11-05T02:00:00Z', finished_at: '2026-11-05T02:01:00Z' },
+			],
+			getSchedules: () => Promise.resolve({ data: { data: [schedule] } }),
+			getRunning: () => Promise.resolve({ data: { backups: [{ app: 'happy_rik', destination: 'GDrive', stats: { bytes: 1, total_bytes: 2 } }], passes: [] } }),
+		})
+		await settle()
+
+		const nodes = wrapper.findAll('.backups .thread-node').map(node => node.text())
+		expect(nodes).toHaveLength(4)
+		expect(nodes[0]).toContain('Last:')
+		expect(nodes[1]).toContain('Failed:')
+		expect(nodes[2]).toContain('happy_rik → GDrive')
+		expect(nodes[3]).toContain('Next:')
+		// the bar says what it measures
+		expect(wrapper.find('.backups progress').attributes('aria-label')).toBe('happy_rik')
+	})
+
+	// the box lists a sync among what runs: it copies files, it is no backup of the box
+	it('still says no backup was made yet while a sync runs', async () => {
+		const wrapper = strip({ getRunning: () => Promise.resolve({ data: { backups: [{ kind: 'sync', app: 'Photos', destination: 'Dropbox', stats: { bytes: 1, total_bytes: 2 } }], passes: [] } }) })
+		await settle()
+
+		const nodes = wrapper.findAll('.backups .thread-node').map(node => node.text())
+		expect(nodes).toHaveLength(2)
+		expect(nodes[0]).toBe('No backup yet')
+		expect(nodes[1]).toContain('Sync: Photos → Dropbox')
+	})
+
+	// a box that was rebuilt restores with an empty log: no backup was made yet, and that stays said
+	it('still says no backup was made yet while a restore runs', async () => {
+		const wrapper = strip()
+		await settle()
+		wrapper.vm.$options.sockets['backup:progress'].call(wrapper.vm, { Properties: { ...seerr, 'backup:kind': 'restore', 'app:progress': '40' } })
+		await wrapper.vm.$nextTick()
+
+		const nodes = wrapper.findAll('.backups .thread-node').map(node => node.text())
+		expect(nodes).toEqual(['No backup yet', 'Restoring Seerr · 40% done'])
+	})
+})
+
 describe('health strip backup somebody stopped', () => {
 	it('wears no failure', async () => {
 		const wrapper = strip({ runs: [{ app: 'happy_rik', destination: 'GDrive', started_at: '2026-11-09T07:00:00Z', error: 'stopped from the interface: copying /DATA/AppData/overseerr/config: context canceled' }] })
@@ -477,6 +645,89 @@ describe('health strip backup somebody stopped', () => {
 		const panel = wrapper.find('.backups')
 		expect(panel.find('.panel-chip').text()).toBe('Stopped from the interface')
 		expect(panel.find('.panel-error').exists()).toBe(false)
+		expect(panel.find('.thread-node .panel-dot').classes()).toContain('is-none')
+		expect(panel.find('.thread-node').text()).toContain('Stopped:')
+	})
+})
+
+describe('health strip backup that failed after one that went well', () => {
+	const good = { app: 'blog', destination: 'nas', started_at: '2026-11-08T07:00:00Z', finished_at: '2026-11-08T07:02:00Z', bytes: 1024 ** 2 }
+	const failed = { app: 'blog', destination: 'usb', started_at: '2026-11-09T07:00:00Z', finished_at: '2026-11-09T07:01:00Z', error: 'boom' }
+
+	// one node said "Last:" with the date and the figures of the good backup, in red, over the error of another day
+	it('keeps the last good backup green and tells the failure under it, with its own date', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] })
+		vi.setSystemTime(new Date('2026-11-09T12:00:00Z'))
+		const wrapper = strip({ runs: [failed, good] })
+		await settle()
+
+		const panel = wrapper.find('.backups')
+		expect(panel.find('.panel-chip').text()).toBe('Failed')
+		const nodes = panel.findAll('.thread-node')
+		expect(nodes).toHaveLength(2)
+		expect(nodes[0].find('.panel-dot').classes()).toContain('is-ok')
+		// each node has its own day: the good backup is of the 8th, the failure of the 9th
+		expect(nodes[0].text()).toContain('Last: yesterday at')
+		expect(nodes[0].text()).toContain('2 min · 1 MB · to nas')
+		expect(nodes[0].find('.panel-error').exists()).toBe(false)
+		expect(nodes[1].find('.panel-dot').classes()).toContain('is-danger')
+		expect(nodes[1].text()).toContain('Failed: today at')
+		expect(nodes[1].text()).not.toContain('to nas')
+		expect(nodes[1].find('.panel-error').text()).toBe('boom')
+	})
+
+	it('tells a failure alone, with its own figures, when no backup ever went well', async () => {
+		const wrapper = strip({ runs: [failed] })
+		await settle()
+
+		const nodes = wrapper.findAll('.backups .thread-node')
+		expect(nodes).toHaveLength(1)
+		expect(nodes[0].find('.panel-dot').classes()).toContain('is-danger')
+		expect(nodes[0].text()).toContain('Failed:')
+		expect(nodes[0].text()).toContain('1 min · to usb')
+		expect(nodes[0].text()).not.toContain('Last:')
+		expect(nodes[0].text()).not.toContain('No backup yet')
+	})
+
+	it('shows a reader both nodes, without the words of the engine', async () => {
+		const wrapper = strip({ getters: { canWrite: false, canReadModule: () => true }, runs: [failed, good] })
+		await settle()
+
+		const nodes = wrapper.findAll('.backups .thread-node')
+		expect(nodes).toHaveLength(2)
+		expect(nodes[1].text()).toContain('Failed:')
+		expect(wrapper.find('.backups .panel-error').exists()).toBe(false)
+	})
+
+	it('tells a stopped backup alone, with its own figures, when no backup ever went well', async () => {
+		const wrapper = strip({ runs: [{ ...failed, error: 'stopped from the interface: context canceled' }] })
+		await settle()
+
+		const nodes = wrapper.findAll('.backups .thread-node')
+		expect(nodes).toHaveLength(1)
+		expect(nodes[0].text()).toContain('Stopped:')
+		expect(nodes[0].text()).toContain('1 min · to usb')
+		expect(nodes[0].find('.panel-error').exists()).toBe(false)
+	})
+
+	it('tells a stopped backup under the last good one, in grey and without an error', async () => {
+		const wrapper = strip({ runs: [{ ...failed, error: 'stopped from the interface: context canceled' }, good] })
+		await settle()
+
+		const nodes = wrapper.findAll('.backups .thread-node')
+		expect(nodes.map(node => node.find('.panel-dot').classes().find(name => name.startsWith('is-')))).toEqual(['is-ok', 'is-none'])
+		expect(nodes[1].text()).toContain('Stopped:')
+		expect(nodes[1].find('.panel-error').exists()).toBe(false)
+	})
+
+	it('wears green when the last one went well, and a hollow dot when there is none yet', async () => {
+		const good = strip({ runs: [{ app: 'blog', destination: 'nas', started_at: '2026-11-08T07:00:00Z', finished_at: '2026-11-08T07:02:00Z' }] })
+		const none = strip()
+		await settle()
+
+		expect(good.find('.backups .thread-node .panel-dot').classes()).toContain('is-ok')
+		expect(none.find('.backups .thread-node').text()).toBe('No backup yet')
+		expect(none.find('.backups .thread-node .panel-dot').classes()).toContain('is-next')
 	})
 })
 
@@ -486,6 +737,7 @@ describe('health strip backup that failed, for a user', () => {
 		await settle()
 
 		expect(wrapper.find('.backups .panel-error').exists()).toBe(false)
+		expect(wrapper.find('.backups .thread-node').text()).toContain('Failed:')
 	})
 })
 
@@ -635,7 +887,11 @@ describe('health strip back up now', () => {
 	const confirmed = () => ({ dialog: { confirm: vi.fn(options => options.onConfirm()) }, toast: { open: toast } })
 
 	it('has no button on a box with no destination, or one that cannot list them', async () => {
-		expect((await settled(strip({ destinations: [] }))).find('.backups .panel-action').text()).toBe('Backups and restore')
+		const only = (await settled(strip({ destinations: [] }))).find('.backups .panel-action')
+		// the word on the button begins its whole name, which is read out and shown on hover
+		expect(only.text()).toBe('Manage')
+		expect(only.attributes('aria-label')).toBe('Manage backups and restore')
+		expect(only.attributes('title')).toBe('Manage backups and restore')
 		expect((await settled(strip())).findAll('.backups .panel-action')).toHaveLength(1)
 	})
 
@@ -1146,8 +1402,22 @@ describe('the backups panel during a rebuild', () => {
 
 		const panel = wrapper.find('.backups')
 		expect(panel.text()).toContain('A rebuild of this box is open.')
+		// with no slot to tell, the note is the line of its node
+		expect(panel.findAll('.thread-node')[1].find('.thread-text').text()).toBe('A rebuild of this box is open.')
 		await panel.findAll('button').find(b => b.text().includes('See the rebuild')).trigger('click')
 		expect(open).toHaveBeenCalledTimes(1)
+	})
+
+	it('says it under the next slot when there is one, in small', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] })
+		vi.setSystemTime(new Date('2026-11-07T02:02:00Z'))
+		const schedule = { app: 'blog', destination: 'nas', every: 'daily', at: '03:00', enabled: true, last_run: '2026-11-06T02:00:00Z', last_slot: '2026-11-07T03:00:00+01:00', next_slot: '2026-11-08T03:00:00+01:00' }
+		const wrapper = strip({ operations: [{ app: 'casaos-system', kind: 'rebuild' }], getSchedules: () => Promise.resolve({ data: { data: [schedule] } }) })
+		await settle()
+
+		const node = wrapper.findAll('.backups .thread-node').at(-1)
+		expect(node.find('.thread-text').text()).toContain('Next:')
+		expect(node.find('.tile-detail').text()).toBe('A rebuild of this box is open.')
 	})
 
 	it('says nothing without one', async () => {
