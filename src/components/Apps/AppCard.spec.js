@@ -16,6 +16,7 @@ import { refresh as refreshVulnScan, vulnScan } from '@/service/vulnScan'
 import SecurityModal from '@/components/Apps/SecurityModal.vue'
 import UpdateBlockedModal from '@/components/Apps/UpdateBlockedModal.vue'
 import events from '@/events/events'
+import updates from '@/service/updates'
 
 vi.mock('@/components/Fleet/entry', async importOriginal => ({ ...await importOriginal(), openFleet: vi.fn() }))
 vi.mock('@/components/Logs/entry', async importOriginal => ({ ...await importOriginal(), openLogs: vi.fn(), hasLogs: vi.fn(() => Promise.resolve(false)) }))
@@ -1400,6 +1401,59 @@ describe('the version an app runs (CasaOS#179)', () => {
 	it('has no release notes entry without a link', async () => {
 		const wrapper = await card({})
 		expect(document.querySelector('[data-release-notes]')).toBeNull()
+		wrapper.unmount()
+	})
+})
+
+// CasaOS#171: the owner leaves an app out of the update checks from its menu
+describe('app card update checks', () => {
+	const owner = { $store: { getters: { canWrite: true, isAdmin: true, canReadModule: () => true } } }
+
+	it('offers the owner to stop the checks, and says when they are off', async () => {
+		let wrapper = await card({}, owner)
+		expect(document.querySelector('[data-update-checks]').textContent.trim()).toBe('Do not check for updates')
+		wrapper.unmount()
+
+		wrapper = await card({ update_checks_off: true }, owner)
+		expect(document.querySelector('[data-update-checks]').textContent.trim()).toBe('Check for updates again')
+		wrapper.unmount()
+	})
+
+	it('is for the owner alone, and only for an app ReCasaOS runs', async () => {
+		let wrapper = await card({})
+		expect(document.querySelector('[data-update-checks]')).toBeNull()
+		wrapper.unmount()
+
+		wrapper = await card({ app_type: 'container' }, owner)
+		expect(document.querySelector('[data-update-checks]')).toBeNull()
+		wrapper.unmount()
+
+		// built from a repository: its own deployments do not read the list
+		wrapper = await card({ git: { repository: 'https://github.com/x/y' } }, owner)
+		expect(document.querySelector('[data-update-checks]')).toBeNull()
+		wrapper.unmount()
+	})
+
+	it('turns them off, then the card reads its state again', async () => {
+		const put = vi.spyOn(updates, 'setUpdateChecks').mockResolvedValue({ data: { data: { off: true } } })
+		const wrapper = await card({}, owner)
+		document.querySelector('[data-update-checks]').click()
+		await flushPromises()
+		expect(put).toHaveBeenCalledWith('syncthing', true)
+		expect(wrapper.emitted('updateState')).toHaveLength(1)
+		put.mockRestore()
+		wrapper.unmount()
+	})
+
+	it('says so when the box refuses', async () => {
+		const put = vi.spyOn(updates, 'setUpdateChecks').mockRejectedValue(new Error('400'))
+		const wrapper = await card({ update_checks_off: true }, owner)
+		document.querySelector('[data-update-checks]').click()
+		await flushPromises()
+		expect(put).toHaveBeenCalledWith('syncthing', false)
+		expect(wrapper.emitted('updateState')).toBeUndefined()
+		expect(document.body.textContent).toContain('The update checks could not be changed')
+		put.mockRestore()
 		wrapper.unmount()
 	})
 })

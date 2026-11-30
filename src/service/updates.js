@@ -44,6 +44,11 @@ const updates = {
 		return api.put(`${PREFIX}/auto-heal`, { enabled })
 	},
 
+	// an app left out of the update checks, or put back (CasaOS#171, owner only); an older box answers 400
+	setUpdateChecks(app, off) {
+		return api.put(`${PREFIX}/update-checks/${encodeURIComponent(app)}`, { off })
+	},
+
 	setAutoUpdate(id, enabled) {
 		return api.put(`${PREFIX}/compose/${encodeURIComponent(id)}/auto-update`, { enabled })
 	},
