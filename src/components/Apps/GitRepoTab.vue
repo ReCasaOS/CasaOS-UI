@@ -22,227 +22,217 @@
 			</b-button>
 		</b-message>
 
-		<!-- two columns on a wide window: the repository and how it is reached, then what calls it and what it last built -->
-		<div class="_columns">
-			<div>
-				<section class="settings-card has-anatomy">
-					<div class="_head pb-0">
-						<p class="_text _name">{{ $t('Repository') }}</p>
-					</div>
-					<div class="_body pt-2">
-						<table class="table is-narrow is-fullwidth is-size-7">
-							<tbody>
-								<tr>
-									<th>{{ $t('Remote') }}</th>
-									<td class="git-repo-tab__mono">{{ gitApp.remote || '-' }}</td>
-								</tr>
-								<!-- an AppManagement older than tags sends no `follow`: the branch, as it was -->
-								<tr v-if="!gitApp.follow">
-									<th>{{ $t('Branch') }}</th>
-									<td>{{ gitApp.branch || '-' }}</td>
-								</tr>
-								<tr v-else class="git-repo-tab__follow">
-									<th>{{ $t('Mode') }}</th>
-									<td>
-										<div class="is-flex is-align-items-center is-flex-wrap-wrap">
-											<b-select v-model="follow" :disabled="!canAct" class="mr-2 mb-1" size="is-small">
-												<option value="branch">{{ $t('Follow a branch') }}</option>
-												<option value="tags">{{ $t('Follow tags') }}</option>
-											</b-select>
-											<template v-if="follow === 'tags'">
-												<b-input v-model="tagPattern" :disabled="!canAct" :placeholder="$t('Every version tag')" class="mr-2 mb-1" size="is-small"></b-input>
-												<b-checkbox v-model="prereleases" :disabled="!canAct" class="mr-2 mb-1" size="is-small">
-													{{ $t('Include pre-releases (-rc, -beta)') }}
-												</b-checkbox>
-											</template>
-											<!-- the branch of a cloned app is the one its folder is on -->
-											<span v-else-if="gitApp.follow === 'branch'" class="mr-2 mb-1">{{ gitApp.branch || '-' }}</span>
-											<b-input v-else v-model="branch" :disabled="!canAct" :placeholder="$t('Default branch')" class="mr-2 mb-1" size="is-small"></b-input>
-											<b-button v-if="followChanged" :disabled="!canAct" :loading="busy === 'follow'" class="mb-1" rounded size="is-small" @click="saveFollow">
-												{{ $t('Save') }}
-											</b-button>
-										</div>
-										<p v-if="firstInMode" class="_has-text-gray">{{ $t('The first deployment in this mode is manual; automatic deployment resumes after it.') }}</p>
-									</td>
-								</tr>
-								<tr>
-									<th>{{ $t('Deployed') }}</th>
-									<td>
-										<template v-if="gitApp.deployed">
-											<span class="git-repo-tab__mono">{{ version(gitApp.deployed) }}</span>
-											{{ gitApp.deployed.subject }} · {{ when(gitApp.deployed.at) }}
-										</template>
-										<span v-else class="_has-text-gray">{{ $t('Not deployed yet.') }}</span>
-									</td>
-								</tr>
-								<tr v-if="gitApp.head">
-									<th>{{ $t('In the folder') }}</th>
-									<td>
-										<span class="git-repo-tab__mono">{{ short(gitApp.head.commit) }}</span>
-										{{ gitApp.head.subject }}
-										<p v-if="!gitApp.head.tracked_files_clean" class="has-text-danger-on-scheme">
-											{{ $t('Tracked files were modified in the folder. Every deployment is refused until they are restored.') }}
-										</p>
-									</td>
-								</tr>
-								<tr>
-									<th>{{ $t('Last check') }}</th>
-									<td>
-										<span v-if="gitApp.check">{{ when(gitApp.check.at) }} · </span>{{ $t(checkLine.message, checkLine.params) }}
-									</td>
-								</tr>
-								<tr v-if="stateTag">
-									<th>{{ $t('State') }}</th>
-									<td><b-tag :type="stateTag.type">{{ $t(stateTag.label) }}</b-tag></td>
-								</tr>
-							</tbody>
-						</table>
-					</div>
-					<!-- what is done with the repository, under what is known of it -->
-					<div class="_foot">
-						<b-button :disabled="!canAct" :loading="busy === 'check'" rounded size="is-small" @click="check('check')">
-							{{ $t('Check now') }}
-						</b-button>
-						<b-button :disabled="!canAct" :loading="busy === 'deploy'" rounded size="is-small" type="is-primary" @click="deploy">
-							{{ $t('Fetch and rebuild') }}
-						</b-button>
-						<b-button v-if="tagMode" :disabled="!canAct" :loading="busy === 'tags'" rounded size="is-small" @click="listTags">
-							{{ $t('Deploy a tag…') }}
-						</b-button>
-					</div>
-					<!-- the remote's eligible tags, highest first, as the server answered them -->
-					<div v-if="tags && tagMode" class="_body pt-3">
-						<p v-if="!tags.length" class="is-size-7 _has-text-gray">{{ $t('No tag to deploy.') }}</p>
-						<table v-else class="table is-narrow is-fullwidth is-size-7">
-							<tbody>
-								<tr v-for="(tag, index) in tags" :key="tag.name" class="git-repo-tab__tag">
-									<td>
-										<span class="git-repo-tab__mono">{{ tag.name }}</span> <span class="git-repo-tab__mono _has-text-gray">{{ short(tag.commit) }}</span>
-									</td>
-									<td>
-										<b-tag v-for="label in labelsOf(tag, index)" :key="label" class="mr-1">{{ $t(label) }}</b-tag>
-									</td>
-									<td class="has-text-right">
-										<b-button v-if="!labelsOf(tag, index).includes('deployed')" :disabled="!canAct" :loading="busy === `tag:${tag.name}`"
-											rounded size="is-small" @click="pickTag(tag)">
-											{{ $t('Deploy') }}
-										</b-button>
-									</td>
-								</tr>
-							</tbody>
-						</table>
-					</div>
-				</section>
-
-				<section class="settings-card has-anatomy">
-					<div class="_head pb-0">
-						<p class="_text _name">{{ $t('Access') }}</p>
-					</div>
-					<div class="_body pt-2">
-						<div class="is-flex is-align-items-center is-flex-wrap-wrap">
-							<b-select v-model="access" :disabled="!canAct" class="mr-2 mb-2" size="is-small">
-								<option value="none">{{ $t('Public repository, nothing needed') }}</option>
-								<option value="key">{{ $t('Deploy key') }}</option>
-								<option value="token">{{ $t('Access token') }}</option>
-							</b-select>
-							<!-- write-only: a saved token never comes back -->
-							<b-input v-if="access === 'token'" v-model="token" :disabled="!canAct"
-								:placeholder="gitApp.token_set ? $t('A token is saved. Type one to replace it.') : $t('Token')"
-								autocomplete="off" class="mr-2 mb-2 _token" password-reveal size="is-small" type="password"></b-input>
-							<b-button :disabled="!canAct" :loading="busy === 'access'" class="mr-2 mb-2" rounded size="is-small" @click="saveAccess">
-								{{ $t('Save') }}
-							</b-button>
-							<b-button :disabled="!canAct" :loading="busy === 'test'" class="mb-2" rounded size="is-small" @click="check('test')">
-								{{ $t('Test access') }}
-							</b-button>
-						</div>
-						<div v-if="gitApp.access === 'key' && gitApp.public_key" class="is-flex is-align-items-flex-start">
-							<pre class="git-repo-tab__text is-flex-grow-1 mr-2">{{ gitApp.public_key }}</pre>
-							<b-button :aria-label="$t('Copy the public key')" :label="$t('Copy')" rounded size="is-small" @click="copyText(gitApp.public_key)"></b-button>
-						</div>
-					</div>
-				</section>
-
-				<section class="settings-card has-anatomy">
-					<div class="_head pb-0">
-						<p class="_text _name">{{ $t('Automatic rebuild') }}</p>
-					</div>
-					<div class="_body pt-2">
-						<b-switch :disabled="!canAct" :model-value="autoDeploy" size="is-small" @update:model-value="setAutoDeploy">
-							{{ tagMode ? $t('Deploy a newer tag as soon as a check finds it') : $t('Deploy a new commit as soon as a check finds it') }}
-						</b-switch>
-						<p class="is-size-7 has-text-danger-on-scheme">
-							{{ tagMode ? $t('It runs whatever is tagged with a higher version.') : $t('It runs whatever is pushed to the branch.') }}
-						</p>
-					</div>
-				</section>
+		<!-- one column: the repository and how it is reached, what calls it, what it last built and deployed -->
+		<fold-card :name="$t('Repository')" :open="isOpen('repo')" :summary="summaries.repo" bare icon="source-branch" @update:open="setOpen('repo', $event)">
+			<template v-if="stateTag" #side>
+				<span :class="chipTone(stateTag.type)" class="_chip">{{ $t(stateTag.label) }}</span>
+			</template>
+			<div class="_body pt-2">
+				<table class="table is-narrow is-fullwidth is-size-7">
+					<tbody>
+						<tr>
+							<th>{{ $t('Remote') }}</th>
+							<td class="git-repo-tab__mono">{{ gitApp.remote || '-' }}</td>
+						</tr>
+						<!-- an AppManagement older than tags sends no `follow`: the branch, as it was -->
+						<tr v-if="!gitApp.follow">
+							<th>{{ $t('Branch') }}</th>
+							<td>{{ gitApp.branch || '-' }}</td>
+						</tr>
+						<tr v-else class="git-repo-tab__follow">
+							<th>{{ $t('Mode') }}</th>
+							<td>
+								<div class="is-flex is-align-items-center is-flex-wrap-wrap">
+									<b-select v-model="follow" :disabled="!canAct" class="mr-2 mb-1" size="is-small">
+										<option value="branch">{{ $t('Follow a branch') }}</option>
+										<option value="tags">{{ $t('Follow tags') }}</option>
+									</b-select>
+									<template v-if="follow === 'tags'">
+										<b-input v-model="tagPattern" :disabled="!canAct" :placeholder="$t('Every version tag')" class="mr-2 mb-1" size="is-small"></b-input>
+										<b-checkbox v-model="prereleases" :disabled="!canAct" class="mr-2 mb-1" size="is-small">
+											{{ $t('Include pre-releases (-rc, -beta)') }}
+										</b-checkbox>
+									</template>
+									<!-- the branch of a cloned app is the one its folder is on -->
+									<span v-else-if="gitApp.follow === 'branch'" class="mr-2 mb-1">{{ gitApp.branch || '-' }}</span>
+									<b-input v-else v-model="branch" :disabled="!canAct" :placeholder="$t('Default branch')" class="mr-2 mb-1" size="is-small"></b-input>
+									<b-button v-if="followChanged" :disabled="!canAct" :loading="busy === 'follow'" class="mb-1" rounded size="is-small" @click="saveFollow">
+										{{ $t('Save') }}
+									</b-button>
+								</div>
+								<p v-if="firstInMode" class="_has-text-gray">{{ $t('The first deployment in this mode is manual; automatic deployment resumes after it.') }}</p>
+							</td>
+						</tr>
+						<tr>
+							<th>{{ $t('Deployed') }}</th>
+							<td>
+								<template v-if="gitApp.deployed">
+									<span class="git-repo-tab__mono">{{ version(gitApp.deployed) }}</span>
+									{{ gitApp.deployed.subject }} · {{ when(gitApp.deployed.at) }}
+								</template>
+								<span v-else class="_has-text-gray">{{ $t('Not deployed yet.') }}</span>
+							</td>
+						</tr>
+						<tr v-if="gitApp.head">
+							<th>{{ $t('In the folder') }}</th>
+							<td>
+								<span class="git-repo-tab__mono">{{ short(gitApp.head.commit) }}</span>
+								{{ gitApp.head.subject }}
+								<p v-if="!gitApp.head.tracked_files_clean" class="has-text-danger-on-scheme">
+									{{ $t('Tracked files were modified in the folder. Every deployment is refused until they are restored.') }}
+								</p>
+							</td>
+						</tr>
+						<tr>
+							<th>{{ $t('Last check') }}</th>
+							<td>
+								<span v-if="gitApp.check">{{ when(gitApp.check.at) }} · </span>{{ $t(checkLine.message, checkLine.params) }}
+							</td>
+						</tr>
+						<tr v-if="stateTag">
+							<th>{{ $t('State') }}</th>
+							<td><b-tag :type="stateTag.type">{{ $t(stateTag.label) }}</b-tag></td>
+						</tr>
+					</tbody>
+				</table>
 			</div>
-
-			<div>
-				<!-- an AppManagement older than webhooks sends no `webhook`: nothing to show -->
-				<section v-if="webhook" class="settings-card has-anatomy">
-					<div class="_head pb-0">
-						<p class="_text _name">{{ $t('Webhook') }}</p>
-					</div>
-					<div class="_body pt-2">
-						<b-switch :disabled="!canAct" :model-value="webhookOn" size="is-small" @update:model-value="setWebhook">
-							{{ $t('Check on every push') }}
-						</b-switch>
-						<p v-if="!webhook.enabled" class="is-size-7 _has-text-gray">
-							{{ $t('Off: new commits wait for the five-minute check. A restored app comes back with its webhook off; turning it on makes a new secret to give the forge.') }}
-						</p>
-						<div v-else class="is-size-7">
-							<p class="has-text-weight-bold mb-1">{{ $t('URL') }}</p>
-							<div class="is-flex is-align-items-center mb-1">
-								<span class="git-repo-tab__mono is-flex-grow-1 mr-2">{{ webhookUrl }}</span>
-								<b-button :aria-label="$t('Copy the URL')" :label="$t('Copy')" rounded size="is-small" @click="copyText(webhookUrl)"></b-button>
-							</div>
-							<p class="is-size-7 _has-text-gray mb-2">{{ $t('If your forge reaches the box by another address (a domain, a tunnel), use that one instead.') }}</p>
-
-							<p class="has-text-weight-bold mb-1">{{ $t('Secret') }}</p>
-							<div class="is-flex is-align-items-center is-flex-wrap-wrap mb-2">
-								<!-- hidden until asked: the screen may be shared -->
-								<span v-if="showSecret" class="git-repo-tab__mono is-flex-grow-1 mr-2 mb-1">{{ webhook.secret }}</span>
-								<span v-else :aria-label="$t('Hidden')" class="git-repo-tab__mono is-flex-grow-1 mr-2 mb-1" role="img">••••••••••••••••</span>
-								<b-button :label="showSecret ? $t('Hide') : $t('Show')" class="mr-2 mb-1" rounded size="is-small" @click="showSecret = !showSecret"></b-button>
-								<b-button :aria-label="$t('Copy the secret')" :label="$t('Copy')" class="mr-2 mb-1" rounded size="is-small" @click="copyText(webhook.secret)"></b-button>
-								<b-button :disabled="!canAct" :label="$t('Regenerate')" :loading="busy === 'secret'" class="mb-1" rounded size="is-small" @click="confirmRegenerate"></b-button>
-							</div>
-
-							<p class="has-text-weight-bold mb-1">{{ $t('How to set it up') }}</p>
-							<b-tabs v-model="howTo" :animated="false" size="is-small">
-								<b-tab-item v-for="guide in howTos" :key="guide.forge" :label="guide.forge" :value="guide.forge">
-									<ol class="git-repo-tab__steps">
-										<li v-for="step in guide.steps" :key="step">{{ $t(step) }}</li>
-									</ol>
-								</b-tab-item>
-							</b-tabs>
-						</div>
-					</div>
-					<div v-if="webhook.enabled" class="_foot is-size-7">
-						<p class="has-text-weight-bold">{{ $t('Last delivery') }}</p>
-						<p v-if="webhook.last_delivery" class="_grow">{{ deliveryLine }}</p>
-						<p v-else class="_grow _has-text-gray">
-							{{ $t('No delivery yet.') }} {{ $t('The forge must be able to reach the box. GitHub sends a ping as the webhook is saved: that is enough to check.') }}
-						</p>
-					</div>
-				</section>
-
-				<section class="settings-card has-anatomy">
-					<div class="_head pb-0">
-						<p class="_text _name">{{ $t('Last build') }}</p>
-					</div>
-					<div class="_body pt-2">
-						<pre ref="log" class="git-repo-tab__text git-repo-tab__log">{{ log || $t('No build yet.') }}</pre>
-					</div>
-				</section>
+			<!-- what is done with the repository, under what is known of it -->
+			<div class="_foot">
+				<b-button :disabled="!canAct" :loading="busy === 'check'" rounded size="is-small" @click="check('check')">
+					{{ $t('Check now') }}
+				</b-button>
+				<b-button :disabled="!canAct" :loading="busy === 'deploy'" rounded size="is-small" type="is-primary" @click="deploy">
+					{{ $t('Fetch and rebuild') }}
+				</b-button>
+				<b-button v-if="tagMode" :disabled="!canAct" :loading="busy === 'tags'" rounded size="is-small" @click="listTags">
+					{{ $t('Deploy a tag…') }}
+				</b-button>
 			</div>
-		</div>
+			<!-- the remote's eligible tags, highest first, as the server answered them -->
+			<div v-if="tags && tagMode" class="_body pt-3">
+				<p v-if="!tags.length" class="is-size-7 _has-text-gray">{{ $t('No tag to deploy.') }}</p>
+				<table v-else class="table is-narrow is-fullwidth is-size-7">
+					<tbody>
+						<tr v-for="(tag, index) in tags" :key="tag.name" class="git-repo-tab__tag">
+							<td>
+								<span class="git-repo-tab__mono">{{ tag.name }}</span> <span class="git-repo-tab__mono _has-text-gray">{{ short(tag.commit) }}</span>
+							</td>
+							<td>
+								<b-tag v-for="label in labelsOf(tag, index)" :key="label" class="mr-1">{{ $t(label) }}</b-tag>
+							</td>
+							<td class="has-text-right">
+								<b-button v-if="!labelsOf(tag, index).includes('deployed')" :disabled="!canAct" :loading="busy === `tag:${tag.name}`"
+									rounded size="is-small" @click="pickTag(tag)">
+									{{ $t('Deploy') }}
+								</b-button>
+							</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+		</fold-card>
 
+		<fold-card :name="$t('Access')" :open="isOpen('access')" :summary="summaries.access" :tone="accessRefused ? 'is-bad' : ''" bare icon="key-variant" @update:open="setOpen('access', $event)">
+			<div class="_body pt-2">
+				<div class="is-flex is-align-items-center is-flex-wrap-wrap">
+					<b-select v-model="access" :disabled="!canAct" class="mr-2 mb-2" size="is-small">
+						<option value="none">{{ $t('Public repository, nothing needed') }}</option>
+						<option value="key">{{ $t('Deploy key') }}</option>
+						<option value="token">{{ $t('Access token') }}</option>
+					</b-select>
+					<!-- write-only: a saved token never comes back -->
+					<b-input v-if="access === 'token'" v-model="token" :disabled="!canAct"
+						:placeholder="gitApp.token_set ? $t('A token is saved. Type one to replace it.') : $t('Token')"
+						autocomplete="off" class="mr-2 mb-2 _token" password-reveal size="is-small" type="password"></b-input>
+					<b-button :disabled="!canAct" :loading="busy === 'access'" class="mr-2 mb-2" rounded size="is-small" @click="saveAccess">
+						{{ $t('Save') }}
+					</b-button>
+					<b-button :disabled="!canAct" :loading="busy === 'test'" class="mb-2" rounded size="is-small" @click="check('test')">
+						{{ $t('Test access') }}
+					</b-button>
+				</div>
+				<div v-if="gitApp.access === 'key' && gitApp.public_key" class="is-flex is-align-items-flex-start">
+					<pre class="git-repo-tab__text is-flex-grow-1 mr-2">{{ gitApp.public_key }}</pre>
+					<b-button :aria-label="$t('Copy the public key')" :label="$t('Copy')" rounded size="is-small" @click="copyText(gitApp.public_key)"></b-button>
+				</div>
+			</div>
+		</fold-card>
+
+		<!-- one line, never folded: the switch and what it means are all there is -->
 		<section class="settings-card has-anatomy">
-			<div class="_head pb-0">
-				<p class="_text _name">{{ $t('Last deployments') }}</p>
+			<div class="_head git-repo-tab__auto">
+				<span aria-hidden="true" class="_tile is-plain"><b-icon icon="autorenew" /></span>
+				<div class="_text">
+					<p class="_name">{{ $t('Automatic rebuild') }}</p>
+					<p class="_hint">
+						{{ tagMode ? $t('Deploy a newer tag as soon as a check finds it') : $t('Deploy a new commit as soon as a check finds it') }}
+					</p>
+					<p class="is-size-7 has-text-danger-on-scheme">
+						{{ tagMode ? $t('It runs whatever is tagged with a higher version.') : $t('It runs whatever is pushed to the branch.') }}
+					</p>
+				</div>
+				<b-switch :disabled="!canAct" :model-value="autoDeploy" class="mr-0" size="is-small" @update:model-value="setAutoDeploy">
+					<span class="is-sr-only">{{ tagMode ? $t('Deploy a newer tag as soon as a check finds it') : $t('Deploy a new commit as soon as a check finds it') }}</span>
+				</b-switch>
 			</div>
+		</section>
+
+		<!-- an AppManagement older than webhooks sends no `webhook`: nothing to show -->
+		<fold-card v-if="webhook" :name="$t('Webhook')" :open="isOpen('webhook')" :summary="summaries.webhook" bare icon="webhook" @update:open="setOpen('webhook', $event)">
+			<!-- beside the folding button, not in it: it works with the card folded -->
+			<template #side>
+				<b-switch :disabled="!canAct" :model-value="webhookOn" class="mr-0" size="is-small" @update:model-value="setWebhook">
+					<span class="is-sr-only">{{ $t('Check on every push') }}</span>
+				</b-switch>
+			</template>
+			<div class="_body">
+				<p v-if="!webhook.enabled" class="is-size-7 _has-text-gray">
+					{{ $t('Off: new commits wait for the five-minute check. A restored app comes back with its webhook off; turning it on makes a new secret to give the forge.') }}
+				</p>
+				<div v-else class="is-size-7">
+					<p class="has-text-weight-bold mb-1">{{ $t('URL') }}</p>
+					<div class="is-flex is-align-items-center mb-1">
+						<span class="git-repo-tab__mono is-flex-grow-1 mr-2">{{ webhookUrl }}</span>
+						<b-button :aria-label="$t('Copy the URL')" :label="$t('Copy')" rounded size="is-small" @click="copyText(webhookUrl)"></b-button>
+					</div>
+					<p class="is-size-7 _has-text-gray mb-2">{{ $t('If your forge reaches the box by another address (a domain, a tunnel), use that one instead.') }}</p>
+
+					<p class="has-text-weight-bold mb-1">{{ $t('Secret') }}</p>
+					<div class="is-flex is-align-items-center is-flex-wrap-wrap mb-2">
+						<!-- hidden until asked: the screen may be shared -->
+						<span v-if="showSecret" class="git-repo-tab__mono is-flex-grow-1 mr-2 mb-1">{{ webhook.secret }}</span>
+						<span v-else :aria-label="$t('Hidden')" class="git-repo-tab__mono is-flex-grow-1 mr-2 mb-1" role="img">••••••••••••••••</span>
+						<b-button :label="showSecret ? $t('Hide') : $t('Show')" class="mr-2 mb-1" rounded size="is-small" @click="showSecret = !showSecret"></b-button>
+						<b-button :aria-label="$t('Copy the secret')" :label="$t('Copy')" class="mr-2 mb-1" rounded size="is-small" @click="copyText(webhook.secret)"></b-button>
+						<b-button :disabled="!canAct" :label="$t('Regenerate')" :loading="busy === 'secret'" class="mb-1" rounded size="is-small" @click="confirmRegenerate"></b-button>
+					</div>
+
+					<p class="has-text-weight-bold mb-1">{{ $t('How to set it up') }}</p>
+					<b-tabs v-model="howTo" :animated="false" size="is-small">
+						<b-tab-item v-for="guide in howTos" :key="guide.forge" :label="guide.forge" :value="guide.forge">
+							<ol class="git-repo-tab__steps">
+								<li v-for="step in guide.steps" :key="step">{{ $t(step) }}</li>
+							</ol>
+						</b-tab-item>
+					</b-tabs>
+				</div>
+			</div>
+			<div v-if="webhook.enabled" class="_foot is-size-7">
+				<p class="has-text-weight-bold">{{ $t('Last delivery') }}</p>
+				<p v-if="webhook.last_delivery" class="_grow">{{ deliveryLine }}</p>
+				<p v-else class="_grow _has-text-gray">
+					{{ $t('No delivery yet.') }} {{ $t('The forge must be able to reach the box. GitHub sends a ping as the webhook is saved: that is enough to check.') }}
+				</p>
+			</div>
+		</fold-card>
+
+		<fold-card :name="$t('Last build')" :open="isOpen('build')" :summary="summaries.build" :tone="lastFailed ? 'is-bad' : ''" bare icon="console" @update:open="setOpen('build', $event)">
+			<div class="_body pt-2">
+				<pre ref="log" class="git-repo-tab__text git-repo-tab__log">{{ log || noLog }}</pre>
+			</div>
+		</fold-card>
+
+		<fold-card :name="$t('Last deployments')" :open="isOpen('deployments')" :summary="summaries.deployments" bare icon="history" @update:open="setOpen('deployments', $event)">
 			<div class="_body pt-2">
 				<p v-if="!history.length" class="is-size-7 _has-text-gray">{{ $t('No deployment yet.') }}</p>
 				<table v-else class="table is-narrow is-fullwidth is-size-7">
@@ -266,13 +256,14 @@
 					</tbody>
 				</table>
 			</div>
-		</section>
+		</fold-card>
 	</section>
 </template>
 
 <script>
 import copy from 'clipboard-copy'
 import escape from 'lodash/escape'
+import FoldCard from './FoldCard.vue'
 import { appendLog, canFollow, canRevert, checkEnded, checkSummary, gitBadge, isOlderTag, outcomeTag, shortCommit, tagLabels, timeAgo, versionName } from './gitApps'
 
 const appOf = res => res.data.data
@@ -320,11 +311,22 @@ function reloadMine(res) {
 		this.reload()
 }
 
+// A build of this app ended. One that sent no line leaves no live log to show: the log the server kept takes its
+// place, and the card stops saying that a build runs.
+function buildOver(res) {
+	if (!this.isMine(res))
+		return
+	if (this.liveLog === '')
+		this.liveLog = null
+	this.reload()
+}
+
 // The Repository tab: a git app, or a compose app whose folder is a git work
 // tree. The panel owns the app; every answer carries the whole of it, and goes
 // back up as `change`.
 export default {
 	name: 'GitRepoTab',
+	components: { FoldCard },
 	props: {
 		appId: { type: String, required: true },
 		gitApp: { type: Object, required: true },
@@ -355,6 +357,12 @@ export default {
 			liveLog: null,
 			// set as the panel closes, so a check it waits for stops being read
 			closed: false,
+			// card -> open or not, once the person folded or opened it, or once it opened by itself
+			folds: {},
+			// "Test access" ended on a check that failed, and neither a test passed nor the access was saved since
+			testRefused: false,
+			// on a phone only the repository starts open
+			narrow: typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 768px)').matches,
 		}
 	},
 	computed: {
@@ -399,8 +407,61 @@ export default {
 		log() {
 			return this.liveLog === null ? (this.gitApp.build_log || '') : this.liveLog
 		},
+		// what stands for a log that has no line: a build runs (one followed live that has just started, or one
+		// found running as the tab opens), or nothing was ever built
+		noLog() {
+			const operation = this.gitApp.operation
+			return this.$t(this.liveLog === '' || (operation && operation.kind !== 'check') ? 'Building…' : 'No build yet.')
+		},
 		webhook() {
 			return this.gitApp.webhook || null
+		},
+		// The access was refused at its test and no check has reached the repository since: one that does, whatever
+		// started it, shows that the access works.
+		accessRefused() {
+			return this.testRefused && Boolean(this.gitApp.check && this.gitApp.check.error)
+		},
+		// the last deployment ended on a failure that the log explains: a repository that could not be reached, or a
+		// run that was interrupted, left nothing to read there
+		lastFailed() {
+			return this.history.length > 0 && ['build_failed', 'failed', 'rolled_back'].includes(this.history[0].outcome)
+		},
+		// which failure it is, so that a new one is told from the one before
+		failedBuild() {
+			return this.lastFailed ? `${this.history[0].commit}-${this.history[0].at}` : ''
+		},
+		// A folded card opens by itself when what it holds is needed: the access after a test of it that was refused,
+		// the webhook while the forge has not called yet (its URL and its secret are to copy), the build while one
+		// runs and after one failed.
+		auto() {
+			return {
+				access: this.accessRefused,
+				webhook: Boolean(this.webhook && this.webhook.enabled && !this.webhook.last_delivery),
+				// a check builds nothing: it does not open the log
+				build: this.liveLog !== null || Boolean(this.gitApp.operation && this.gitApp.operation.kind !== 'check') || this.lastFailed,
+			}
+		},
+		// What each folded card says of itself, from what the tab already shows.
+		summaries() {
+			// the last line of the log, without cutting all of it at every event of a build
+			const text = this.log.trimEnd()
+			const lastLine = text.slice(text.lastIndexOf('\n') + 1).trim()
+			const access = { key: 'Deploy key', token: 'Access token' }[this.gitApp.access] || 'Public repository, nothing needed'
+			const count = this.history.length
+			// the address as it reads: no scheme, no account written in it, no ".git"
+			const remote = String(this.gitApp.remote || '').replace(/^\w+:\/\/(?:[^@/]*@)?/, '').replace(/\.git$/, '')
+			return {
+				repo: [remote, this.tagMode ? '' : this.gitApp.branch].filter(Boolean).join(' · ') || '-',
+				access: [this.$t(access), this.gitApp.access === 'token' && this.gitApp.token_set ? this.$t('a token is saved') : ''].filter(Boolean).join(' · '),
+				webhook: this.webhook
+					? (this.webhook.enabled
+							? [this.$t('Check on every push'), this.webhook.last_delivery ? this.deliveryLine : this.$t('No delivery yet.')].join(' · ')
+						// off, the line starts with the word: read alone, "Check on every push" would sound on
+							: this.$t('Off: new commits wait for the five-minute check. A restored app comes back with its webhook off; turning it on makes a new secret to give the forge.'))
+					: '',
+				build: lastLine || this.noLog,
+				deployments: count ? this.$t(count === 1 ? '{count} deployment' : '{count} deployments', { count }) : this.$t('No deployment yet.'),
+			}
 		},
 		// the forge reaches the box where the owner does, unless told otherwise
 		webhookUrl() {
@@ -421,6 +482,21 @@ export default {
 		},
 	},
 	watch: {
+		// A reason that appears opens its card, one folded by hand too; the card then stays as it is: it does not
+		// fold under the eyes when its reason goes, and it can be folded while the reason holds.
+		'auto': {
+			immediate: true,
+			handler(auto, before = {}) {
+				const opened = Object.keys(auto).filter(card => auto[card] && !before[card])
+				if (opened.length)
+					this.folds = { ...this.folds, ...Object.fromEntries(opened.map(card => [card, true])) }
+			},
+		},
+		// a build that fails opens its log, also one folded while the build ran
+		'failedBuild': function (failed) {
+			if (failed)
+				this.folds = { ...this.folds, build: true }
+		},
 		'gitApp.access': function (value) {
 			this.access = value
 		},
@@ -457,6 +533,29 @@ export default {
 		window.removeEventListener('focus', this.onFocus)
 	},
 	methods: {
+		// the repository and the deployments start open (the repository alone on a phone, and when nothing was
+		// deployed yet), the rest folded
+		isOpen(card) {
+			const chosen = this.folds[card]
+			if (chosen !== undefined)
+				return chosen
+			return card === 'repo' || (card === 'deployments' && !this.narrow && this.history.length > 0)
+		},
+		// Folded or opened by the person: it stays so until a new reason opens it again.
+		setOpen(card, open) {
+			this.folds = { ...this.folds, [card]: open }
+			// the log could not scroll while it was hidden
+			if (card === 'build' && open) {
+				this.$nextTick(() => {
+					if (this.$refs.log)
+						this.$refs.log.scrollTop = this.$refs.log.scrollHeight
+				})
+			}
+		},
+		// the tone of a chip for the type of a tag, which is good or bad
+		chipTone(type) {
+			return type === 'is-success' ? 'is-ok' : 'is-bad'
+		},
 		canRevert,
 		outcomeTag,
 		short: shortCommit,
@@ -497,7 +596,11 @@ export default {
 			return this.run(kind, async () => {
 				const started = appOf(await this.$api.gitApps.check(this.appId))
 				this.$emit('change', started)
-				return checkEnded(started, () => this.$api.gitApps.get(this.appId).then(appOf), { stop: () => this.closed })
+				const ended = await checkEnded(started, () => this.$api.gitApps.get(this.appId).then(appOf), { stop: () => this.closed })
+				// asked from the Access card, a check that fails is an access that was refused
+				if (kind === 'test')
+					this.testRefused = Boolean(ended.check && ended.check.error)
+				return ended
 			})
 		},
 
@@ -555,8 +658,11 @@ export default {
 		async saveAccess() {
 			// an empty token field keeps the token that is saved
 			const body = this.access === 'token' && this.token ? { access: this.access, token: this.token } : { access: this.access }
-			if (await this.run('access', () => this.$api.gitApps.update(this.appId, body).then(appOf)))
+			if (await this.run('access', () => this.$api.gitApps.update(this.appId, body).then(appOf))) {
 				this.token = ''
+				// the access that was refused is no longer the one that is saved
+				this.testRefused = false
+			}
 		},
 
 		async setAutoDeploy(value) {
@@ -656,14 +762,16 @@ export default {
 			if (!this.isMine(res))
 				return
 			this.liveLog = ''
+			// every build that starts opens its log, also one folded during the build before
+			this.folds = { ...this.folds, build: true }
 			this.reload()
 		},
 		'app:git-build-progress': function (res) {
 			if (this.isMine(res))
 				this.liveLog = appendLog(this.log, res.Properties.message)
 		},
-		'app:git-build-end': reloadMine,
-		'app:git-build-error': reloadMine,
+		'app:git-build-end': buildOver,
+		'app:git-build-error': buildOver,
 		'app:git-deploy-end': reloadMine,
 		'app:git-deploy-error': reloadMine,
 	},
@@ -693,20 +801,43 @@ export default {
 }
 
 .git-repo-tab {
-	// side by side when the window has the room, one under the other on a phone
-	._columns {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-		gap: 0 0.75rem;
-		align-items: start;
+	// on a phone the three cells of a deployment go one under the other: side by side they are wider than the card
+	@media (max-width: 768px) {
+		.git-repo-tab__deployment {
+			display: flex;
+			flex-direction: column;
+			padding: 0.375rem 0;
 
-		> div {
-			min-width: 0;
-		}
+			td {
+				padding-top: 0.125rem;
+				padding-bottom: 0.125rem;
+				border-bottom: 0;
+				text-align: left !important;
+			}
 
-		.settings-card {
-			margin-bottom: 0.75rem;
+			& + .git-repo-tab__deployment {
+				border-top: 1px solid var(--casa-divider-soft);
+			}
 		}
+	}
+
+	// the switch keeps its place at the right of the card's one line
+	._head.git-repo-tab__auto {
+		flex-wrap: nowrap;
+
+		@media (max-width: 768px) {
+			._tile {
+				display: none;
+			}
+		}
+	}
+
+	// one column, messages and cards alike, no wider than a line reads well; the window keeps its width for the
+	// other tabs
+	> * {
+		max-width: 46rem;
+		margin-right: auto;
+		margin-left: auto;
 	}
 
 	// a table is its card's body: no ground of its own
@@ -718,6 +849,11 @@ export default {
 			color: var(--casa-text-secondary);
 			font-weight: 600;
 			white-space: nowrap;
+
+			// on a phone the names wrap: the values keep the room a select needs
+			@media (max-width: 768px) {
+				white-space: normal;
+			}
 		}
 
 		td,

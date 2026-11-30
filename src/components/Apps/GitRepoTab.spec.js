@@ -16,6 +16,8 @@ vi.mock('@/assets/lang', () => ({
 			'Up to date ({tag})',
 			'The tag {tag} now points at another commit: it is not redeployed automatically.',
 			'Redeploy {tag}',
+			'{count} deployment',
+			'{count} deployments',
 		].map(key => [key, key])),
 	},
 }))
@@ -618,5 +620,174 @@ describe('a git app that follows tags', () => {
 			expect(gitApps.deploy).toHaveBeenCalledWith('jarvis')
 			wrapper.unmount()
 		})
+	})
+})
+
+describe('gitRepoTab, its cards that fold', () => {
+	const toggle = (wrapper, name) => wrapper.findAll('button.fold-card__toggle').find(b => b.attributes('aria-label') === name)
+	const expanded = (wrapper, name) => toggle(wrapper, name).attributes('aria-expanded')
+	const hook = { enabled: true, path: '/v2/app_management/git/jarvis/webhook', secret: 's', last_delivery: null }
+	const failed = { commit: B, subject: 'feat: worker queue', at: AT, outcome: 'build_failed', reason: 'exit status 1', revertable: false }
+
+	it('starts with the repository and the deployments open, the rest folded', () => {
+		const { wrapper } = setup()
+		expect(['Repository', 'Access', 'Webhook', 'Last build', 'Last deployments'].map(name => expanded(wrapper, name))).toEqual(['true', 'false', 'false', 'false', 'true'])
+		// folded, a card keeps its content in the page
+		expect(wrapper.text()).toContain('old build')
+		wrapper.unmount()
+	})
+
+	it('leaves the deployments folded while there is none, with the sentence as their summary', () => {
+		const { wrapper } = setup({ history: [], build_log: '' })
+		expect(expanded(wrapper, 'Last deployments')).toBe('false')
+		expect(toggle(wrapper, 'Last deployments').text()).toContain('No deployment yet.')
+		expect(toggle(wrapper, 'Last build').text()).toContain('No build yet.')
+		wrapper.unmount()
+	})
+
+	it('says in one line what each card holds: the address as it reads, the saved token, how many deployments', () => {
+		const { wrapper } = setup({ remote: 'https://bot:s3cret@example.com/owner/jarvis.git', access: 'token', token_set: true, history: [failed, failed] })
+		expect(toggle(wrapper, 'Repository').text()).toContain('example.com/owner/jarvis · main')
+		expect(toggle(wrapper, 'Repository').text()).not.toContain('s3cret')
+		expect(toggle(wrapper, 'Access').text()).toContain('Access token · a token is saved')
+		expect(toggle(wrapper, 'Last deployments').text()).toContain('2 deployments')
+		expect(toggle(wrapper, 'Last build').text()).toContain('old build')
+		wrapper.unmount()
+		const one = setup()
+		expect(toggle(one.wrapper, 'Last deployments').text()).toContain('1 deployment')
+		expect(toggle(one.wrapper, 'Access').text()).not.toContain('a token is saved')
+		one.wrapper.unmount()
+	})
+
+	it('leaves the last build folded during a check, and opens it after a failed build', () => {
+		const checking = setup({ operation: { kind: 'check', commit: '', started_at: AT } })
+		expect(expanded(checking.wrapper, 'Last build')).toBe('false')
+		checking.wrapper.unmount()
+		const broken = setup({ history: [failed] })
+		expect(expanded(broken.wrapper, 'Last build')).toBe('true')
+		expect(toggle(broken.wrapper, 'Last build').element.closest('.fold-card').classList.contains('is-flagged')).toBe(true)
+		broken.wrapper.unmount()
+	})
+
+	it('opens the last build when a build starts, one folded by hand too, and lets it be folded while it runs', async () => {
+		const { wrapper, fire } = setup({ history: [failed] })
+		await toggle(wrapper, 'Last build').trigger('click')
+		expect(expanded(wrapper, 'Last build')).toBe('false')
+		fire('app:git-build-begin', { 'app:name': 'jarvis' })
+		await flushPromises()
+		expect(expanded(wrapper, 'Last build')).toBe('true')
+		// no line yet: the build has started, it is not "no build"
+		expect(toggle(wrapper, 'Last build').text()).toContain('Building…')
+		expect(wrapper.text()).not.toContain('No build yet.')
+		await toggle(wrapper, 'Last build').trigger('click')
+		fire('app:git-build-progress', { 'app:name': 'jarvis', 'message': 'step 1' })
+		await flushPromises()
+		expect(expanded(wrapper, 'Last build')).toBe('false')
+		wrapper.unmount()
+	})
+
+	it('opens the last build again when the build fails, also folded while it ran', async () => {
+		const { wrapper, fire } = setup()
+		fire('app:git-build-begin', { 'app:name': 'jarvis' })
+		await flushPromises()
+		await toggle(wrapper, 'Last build').trigger('click')
+		expect(expanded(wrapper, 'Last build')).toBe('false')
+		await wrapper.setProps({ gitApp: gitApp({ history: [failed] }) })
+		expect(expanded(wrapper, 'Last build')).toBe('true')
+		// a repository that could not be reached left nothing to read in the log
+		const unreachable = setup({ history: [{ ...failed, outcome: 'unreachable' }] })
+		expect(expanded(unreachable.wrapper, 'Last build')).toBe('false')
+		unreachable.wrapper.unmount()
+		wrapper.unmount()
+	})
+
+	it('says that a build runs while it has no line yet, and stops saying it once the build is over', async () => {
+		const { wrapper, fire } = setup()
+		fire('app:git-build-begin', { 'app:name': 'jarvis' })
+		await flushPromises()
+		expect(toggle(wrapper, 'Last build').text()).toContain('Building…')
+		// it ended before its first line: the log the server kept is back
+		fire('app:git-build-error', { 'app:name': 'jarvis' })
+		await flushPromises()
+		expect(wrapper.text()).not.toContain('Building…')
+		expect(toggle(wrapper, 'Last build').text()).toContain('old build')
+		wrapper.unmount()
+		// found running as the tab opens, with nothing built before
+		const running = setup({ operation: { kind: 'build', commit: A, started_at: AT }, build_log: '' })
+		expect(toggle(running.wrapper, 'Last build').text()).toContain('Building…')
+		running.wrapper.unmount()
+		const checking = setup({ operation: { kind: 'check', commit: '', started_at: AT }, build_log: '' })
+		expect(toggle(checking.wrapper, 'Last build').text()).toContain('No build yet.')
+		checking.wrapper.unmount()
+	})
+
+	it('leaves the access folded after a check that failed: the check does not say that the access is the cause', () => {
+		const { wrapper } = setup({ check: { at: AT, remote_commit: '', error: 'denied' } })
+		expect(expanded(wrapper, 'Access')).toBe('false')
+		expect(toggle(wrapper, 'Access').element.closest('.fold-card').classList.contains('is-flagged')).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('turns the access red and opens it after a test that was refused, until a check reaches the repository', async () => {
+		const refused = gitApp({ check: { at: AT, remote_commit: '', error: 'denied' } })
+		const check = vi.fn().mockResolvedValue({ data: { data: refused } })
+		const { wrapper, click } = setup({}, { check })
+		// the panel owns the app: it gives back what the tab answers
+		const given = async () => wrapper.setProps({ gitApp: wrapper.emitted('change').at(-1)[0] })
+		const flagged = () => toggle(wrapper, 'Access').element.closest('.fold-card').classList.contains('is-flagged')
+		await click('Test access')
+		await given()
+		expect(expanded(wrapper, 'Access')).toBe('true')
+		expect(flagged()).toBe(true)
+		// folded by hand, it stays folded and red
+		await toggle(wrapper, 'Access').trigger('click')
+		expect(expanded(wrapper, 'Access')).toBe('false')
+		expect(flagged()).toBe(true)
+		// any check that passes clears it, "Check now" too
+		check.mockResolvedValue({ data: { data: gitApp() } })
+		await click('Check now')
+		await given()
+		expect(flagged()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('forgets the refused test once the access is saved', async () => {
+		const refused = gitApp({ check: { at: AT, remote_commit: '', error: 'denied' } })
+		const { wrapper, click } = setup({}, { check: vi.fn().mockResolvedValue({ data: { data: refused } }), update: vi.fn().mockResolvedValue({ data: { data: refused } }) })
+		const flagged = () => toggle(wrapper, 'Access').element.closest('.fold-card').classList.contains('is-flagged')
+		await click('Test access')
+		await wrapper.setProps({ gitApp: refused })
+		expect(flagged()).toBe(true)
+		await click('Save')
+		expect(flagged()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('opens the webhook when it is switched on, and says in its line that it is off', async () => {
+		const { wrapper } = setup()
+		expect(expanded(wrapper, 'Webhook')).toBe('false')
+		expect(toggle(wrapper, 'Webhook').text()).toContain('Off: new commits wait')
+		await wrapper.setProps({ gitApp: gitApp({ webhook: hook }) })
+		expect(expanded(wrapper, 'Webhook')).toBe('true')
+		expect(toggle(wrapper, 'Webhook').text()).toContain('Check on every push · No delivery yet.')
+		wrapper.unmount()
+	})
+
+	it('opens the webhook while the forge has not called yet, with its switch beside the folding button', () => {
+		const { wrapper } = setup({ webhook: hook })
+		expect(expanded(wrapper, 'Webhook')).toBe('true')
+		expect(wrapper.findAll('button.fold-card__toggle').some(b => b.find('input').exists())).toBe(false)
+		expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(2)
+		wrapper.unmount()
+	})
+
+	it('keeps a card as the person left it', async () => {
+		const { wrapper } = setup({ webhook: hook })
+		await toggle(wrapper, 'Webhook').trigger('click')
+		expect(expanded(wrapper, 'Webhook')).toBe('false')
+		// the app is read again and the reason still holds: the card does not open under the fingers
+		await wrapper.setProps({ gitApp: gitApp({ webhook: { ...hook } }) })
+		expect(expanded(wrapper, 'Webhook')).toBe('false')
+		wrapper.unmount()
 	})
 })
