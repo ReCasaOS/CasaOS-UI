@@ -2,51 +2,57 @@
 	<!-- an image from a URL the user gives, into the iso folder; the list of
 		downloads under it, with their progress -->
 	<div class="modal-card vm-download">
-		<header class="modal-card-head b-line">
-			<h3 class="title is-5 has-text-black">{{ $t('Download an image') }}</h3>
+		<header class="modal-card-head has-tile b-line">
+			<span class="_tile" aria-hidden="true"><b-icon icon="download" /></span>
+			<div class="_text">
+				<h3 class="title is-5 has-text-black">{{ $t('Download an image') }}</h3>
+			</div>
 		</header>
 
 		<section class="modal-card-body">
 			<b-message v-if="error" class="mb-3" size="is-small" type="is-danger">{{ error }}</b-message>
 
-			<b-field :label="$t('Address of the ISO or disk image')">
-				<b-input v-model="url" expanded placeholder="https://…/ubuntu-24.04-live-server-amd64.iso" size="is-small"
-					@keyup.enter="start"></b-input>
-			</b-field>
-			<b-field :label="$t('SHA-256 (optional)')" class="mt-3"
-				:message="$t('When given, a file with another checksum is deleted. Download sites list it next to the image.')">
-				<b-input v-model="sha" :placeholder="$t('64 hex digits')" size="is-small"></b-input>
-			</b-field>
-			<p class="is-size-7 has-text-full-03 mt-2">
-				{{ $t('The image goes to {folder}. This machine contacts only the address you give.', { folder }) }}
-			</p>
-			<b-message v-if="!isUnderData(folder)" class="mt-2" size="is-small" type="is-warning">
-				{{ $t('Images kept there cannot be used by virtual machines yet: the service only takes images from /DATA.') }}
-			</b-message>
-			<div class="is-flex is-justify-content-flex-end mt-3">
-				<b-button :disabled="!url.trim()" :loading="starting" icon-left="download" size="is-small" type="is-primary"
-					@click="start">{{ $t('Download') }}</b-button>
-			</div>
+			<section class="settings-card">
+				<b-field :label="$t('Address of the ISO or disk image')">
+					<b-input v-model="url" expanded placeholder="https://…/ubuntu-24.04-live-server-amd64.iso" size="is-small"
+						@keyup.enter="start"></b-input>
+				</b-field>
+				<b-field :label="$t('SHA-256 (optional)')" class="mt-3"
+					:message="$t('When given, a file with another checksum is deleted. Download sites list it next to the image.')">
+					<b-input v-model="sha" :placeholder="$t('64 hex digits')" size="is-small"></b-input>
+				</b-field>
+				<p class="is-size-7 has-text-full-03 mt-2">
+					{{ $t('The image goes to {folder}. This machine contacts only the address you give.', { folder }) }}
+				</p>
+				<b-message v-if="!isUnderData(folder)" class="mt-2" size="is-small" type="is-warning">
+					{{ $t('Images kept there cannot be used by virtual machines yet: the service only takes images from /DATA.') }}
+				</b-message>
+				<div class="is-flex is-justify-content-flex-end mt-3">
+					<b-button rounded :disabled="!url.trim()" :loading="starting" icon-left="download" size="is-small" type="is-primary"
+						@click="start">{{ $t('Download') }}</b-button>
+				</div>
+			</section>
 
-			<template v-if="downloads.length">
-				<p class="label mt-4 mb-1">{{ $t('Downloads') }}</p>
+			<section v-if="downloads.length" class="settings-card">
+				<p class="label mb-1">{{ $t('Downloads') }}</p>
 				<div v-for="d in newestFirst" :key="d.id" class="download-row is-size-7">
 					<div class="is-flex is-align-items-center">
 						<div class="is-flex-grow-1 download-info" :title="d.url">
 							<span class="has-text-weight-semibold">{{ d.name }}</span>
 							<span class="has-text-full-03"> · {{ progressText(d) }}</span>
 						</div>
-						<b-button v-if="d.state === 'done' && selectable(d)" class="ml-1" size="is-small" type="is-primary"
+						<b-button rounded v-if="d.state === 'done' && selectable(d)" class="ml-1" size="is-small" type="is-primary"
 							@click="$emit('select', d.path)">{{ $t('Use') }}</b-button>
-						<b-button v-if="running(d)" class="ml-1" size="is-small" @click="remove(d)">{{ $t('Cancel') }}</b-button>
-						<b-button v-else class="ml-1" size="is-small" :title="$t('Remove from the list; the file stays')"
+						<b-button rounded v-if="running(d)" class="ml-1" size="is-small" @click="remove(d)">{{ $t('Cancel') }}</b-button>
+						<b-button rounded v-else class="ml-1" size="is-small" :title="$t('Remove from the list; the file stays')"
+							:aria-label="$t('Remove from the list; the file stays')"
 							@click="remove(d)">✕</b-button>
 					</div>
 					<b-progress v-if="running(d)" :max="d.total_bytes || undefined" :value="d.total_bytes ? d.done_bytes : undefined"
 						class="mt-1" size="is-small" type="is-primary" />
 					<p v-if="d.error" class="has-text-danger mt-1">{{ d.error }}</p>
 				</div>
-			</template>
+			</section>
 		</section>
 
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
@@ -168,7 +174,14 @@ export default {
 
 	.download-row {
 		padding: 0.5rem 0;
-		border-bottom: 1px solid var(--casa-border);
+
+		& + .download-row {
+			border-top: 1px solid var(--casa-divider-soft);
+		}
+
+		&:last-child {
+			padding-bottom: 0;
+		}
 	}
 
 	.download-info {
