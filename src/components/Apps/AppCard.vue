@@ -65,8 +65,9 @@
 						</b-loading>
 					</b-button>
 
-					<!-- CasaOS#171: no badge, no update by Update all nor the nights; the owner's alone -->
-					<b-button v-if="isAdmin && isV2App" data-update-checks expanded type="is-text" @click="toggleUpdateChecks">
+					<!-- CasaOS#171: no badge, no update by Update all nor the nights; the owner's alone. Not
+						for an app built from a repository: its own deployments do not read the list -->
+					<b-button v-if="isAdmin && isV2App && !item.git" data-update-checks expanded type="is-text" @click="toggleUpdateChecks">
 						{{ item.update_checks_off ? $t('Check for updates again') : $t('Do not check for updates') }}
 					</b-button>
 

@@ -1427,6 +1427,11 @@ describe('app card update checks', () => {
 		wrapper = await card({ app_type: 'container' }, owner)
 		expect(document.querySelector('[data-update-checks]')).toBeNull()
 		wrapper.unmount()
+
+		// built from a repository: its own deployments do not read the list
+		wrapper = await card({ git: { repository: 'https://github.com/x/y' } }, owner)
+		expect(document.querySelector('[data-update-checks]')).toBeNull()
+		wrapper.unmount()
 	})
 
 	it('turns them off, then the card reads its state again', async () => {
