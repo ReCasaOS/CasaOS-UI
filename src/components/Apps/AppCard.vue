@@ -1214,6 +1214,9 @@ export default {
 						type: 'is-success',
 					})
 				}
+				// the server checked the app again before answering: the badges are those of before
+				refreshVulnScan({ force: true })
+				this.$emit('updateState')
 			}).catch(() => {
 				// no update was started, so no event will end it
 				this.forgetAsk()

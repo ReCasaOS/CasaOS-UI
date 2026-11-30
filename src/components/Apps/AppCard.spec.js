@@ -520,6 +520,18 @@ describe('an update the box blocked for its vulnerabilities', () => {
 		return { wrapper, toast, modal, fire, ask }
 	}
 
+	// the server checks the app again before it answers: "is up to date" under a badge
+	// that still says "update" is the badge of before the check
+	it('reads the offers again once the server answered the update', async () => {
+		const { wrapper, ask } = await setup()
+		vi.mocked(refreshVulnScan).mockClear()
+
+		await ask()
+
+		expect(refreshVulnScan).toHaveBeenCalledWith({ force: true })
+		expect(wrapper.emitted('updateState')).toHaveLength(1)
+	})
+
 	it('opens the blocked window when this card asked for the update', async () => {
 		const { wrapper, modal, fire, ask } = await setup()
 		await ask()
