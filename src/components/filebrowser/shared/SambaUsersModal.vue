@@ -1,61 +1,69 @@
 <template>
 	<div class="modal-card samba-users-modal">
-		<header class="modal-card-head">
-			<h3 class="title is-header">
-				{{ $t('Share accounts') }}
-			</h3>
+		<header class="modal-card-head has-tile">
+			<span class="_tile is-plain" aria-hidden="true"><b-icon icon="account-multiple-outline" /></span>
+			<div class="_text">
+				<h3 class="title is-header">
+					{{ $t('Share accounts') }}
+				</h3>
+			</div>
 		</header>
 
 		<section class="modal-card-body">
-			<p class="has-text-full-03 is-size-7 mb-4">
+			<p class="has-text-full-03 is-size-7 mb-3">
 				{{ $t('These accounts exist only for network shares. They are separate from your CasaOS login and cannot be used to sign in.') }}
 			</p>
 
-			<b-message v-if="error" class="mb-4" size="is-small" type="is-danger">
+			<b-message v-if="error" class="mb-3" size="is-small" type="is-danger">
 				{{ error }}
 			</b-message>
 
 			<b-loading v-model="isLoading" :is-full-page="false" />
 
-			<div v-if="!isLoading && users.length === 0" class="has-text-full-03 is-size-7 mb-4">
-				{{ $t('No share account yet.') }}
-			</div>
+			<!-- the accounts, once they are read; they stay while they are read again -->
+			<section v-if="users.length || !isLoading" class="settings-card has-anatomy">
+				<div class="_rows px-4 py-1">
+					<p v-if="users.length === 0" class="_row has-text-full-03 is-size-7">
+						{{ $t('No share account yet.') }}
+					</p>
 
-			<div v-for="user in users" :key="user" class="samba-users-modal__row is-flex is-align-items-center">
-				<div class="is-flex-grow-1">
-					{{ user }}
-					<span class="has-text-full-03 is-size-7 ml-2">
-						{{ folderCount(user) === 1 ? $t('1 folder') : $t('{count} folders', { count: folderCount(user) }) }}
-					</span>
+					<div v-for="user in users" :key="user" class="samba-users-modal__row _row">
+						<div class="_grow">
+							<span class="has-text-weight-semibold">{{ user }}</span>
+							<span class="has-text-full-03 is-size-7 ml-2">
+								{{ folderCount(user) === 1 ? $t('1 folder') : $t('{count} folders', { count: folderCount(user) }) }}
+							</span>
+						</div>
+						<b-button rounded size="is-small" @click="editFolders(user)">
+							{{ $t('Folders') }}
+						</b-button>
+						<b-button rounded size="is-small" @click="changePassword(user)">
+							{{ $t('Change password') }}
+						</b-button>
+						<b-button outlined rounded size="is-small" type="is-danger" @click="remove(user)">
+							{{ $t('Delete') }}
+						</b-button>
+					</div>
 				</div>
-				<b-button class="mr-2" rounded size="is-small" @click="editFolders(user)">
-					{{ $t('Folders') }}
+			</section>
+
+			<section class="settings-card">
+				<p class="has-text-weight-semibold mb-2">
+					{{ $t('Add an account') }}
+				</p>
+
+				<b-field :message="usernameError" :type="{ 'is-danger': usernameError }">
+					<b-input v-model="newUsername" :placeholder="$t('Account name')" />
+				</b-field>
+
+				<b-field>
+					<b-input v-model="newPassword" :placeholder="$t('Password')" password-reveal type="password" />
+				</b-field>
+
+				<b-button :disabled="!canCreate" :loading="isSaving" rounded type="is-primary" @click="create">
+					{{ $t('Add') }}
 				</b-button>
-				<b-button class="mr-2" rounded size="is-small" @click="changePassword(user)">
-					{{ $t('Change password') }}
-				</b-button>
-				<b-button rounded size="is-small" type="is-danger" @click="remove(user)">
-					{{ $t('Delete') }}
-				</b-button>
-			</div>
-
-			<hr>
-
-			<p class="is-size-7 mb-2">
-				{{ $t('Add an account') }}
-			</p>
-
-			<b-field :message="usernameError" :type="{ 'is-danger': usernameError }">
-				<b-input v-model="newUsername" :placeholder="$t('Account name')" />
-			</b-field>
-
-			<b-field>
-				<b-input v-model="newPassword" :placeholder="$t('Password')" password-reveal type="password" />
-			</b-field>
-
-			<b-button :disabled="!canCreate" :loading="isSaving" rounded type="is-primary" @click="create">
-				{{ $t('Add') }}
-			</b-button>
+			</section>
 		</section>
 
 		<footer class="modal-card-foot is-flex is-align-items-center">
@@ -212,10 +220,6 @@ export default {
 
 <style lang="scss" scoped>
 .samba-users-modal {
-  &__row {
-    padding: 0.375rem 0;
-  }
-
   .modal-card-body {
     position: relative;
     min-height: 10rem;
