@@ -16,6 +16,11 @@ export const BACKUP_BACKENDS = [
 		id: 's3',
 		label: 'S3 (Amazon, Backblaze, Wasabi, MinIO…)',
 		fields: ['provider', 'access_key_id', 'secret_access_key', 'region', 'endpoint'],
+		root: {
+			label: 'Bucket',
+			placeholder: 'my-box-backups',
+			hint: 'The bucket you made at your provider. Without one, each app is put in a bucket named after it, which most providers refuse because bucket names are shared by everyone.',
+		},
 	},
 	{
 		id: 'sftp',
@@ -33,6 +38,19 @@ export const BACKUP_BACKENDS = [
 		id: 'webdav',
 		label: 'WebDAV',
 		fields: ['url', 'vendor', 'user', 'pass'],
+	},
+	{
+		id: 'smb',
+		// a NAS or a Windows computer on the network (CasaOS#153); rclone's smb backend speaks SMB2 and SMB3
+		label: 'SMB (NAS, Windows share)',
+		fields: ['host', 'user', 'pass', 'domain'],
+		// the top of an SMB server lists its shares, where nothing can be written: the share comes first
+		root: {
+			label: 'Share (and folder)',
+			placeholder: 'backups',
+			hint: 'The shared folder on that computer, as share or share/folder. The user given below needs to be able to write there.',
+			required: true,
+		},
 	},
 	// Signing in to these three takes a browser, which a box does not have: the box
 	// runs rclone authorize and the person pastes back the page it redirects to.
@@ -81,6 +99,17 @@ export function canSignIn(id) {
 export function backendHelp(id) {
 	const backend = BACKUP_BACKENDS.find(candidate => candidate.id === id)
 	return (backend && backend.help) || ''
+}
+
+/**
+ * @param {string} id an rclone backend name
+ * @returns {{label: string, placeholder: string, hint: string, required: boolean}} how the
+ *   destination's Folder field reads for that backend: a bucket for S3, a share for SMB,
+ *   otherwise an optional folder. label and hint are language-file keys.
+ */
+export function rootField(id) {
+	const backend = BACKUP_BACKENDS.find(candidate => candidate.id === id)
+	return { label: 'Folder (optional)', placeholder: '', hint: '', required: false, ...(backend && backend.root) }
 }
 
 /**

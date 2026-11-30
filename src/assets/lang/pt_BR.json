@@ -2932,6 +2932,8 @@
   "Bucket": "Bucket",
   "Folder (optional)": "Pasta (opcional)",
   "The bucket you made at your provider. Without one, each app is put in a bucket named after it, which most providers refuse because bucket names are shared by everyone.": "O bucket que você criou no seu provedor. Sem um, cada app é colocado em um bucket com o nome dele, o que a maioria dos provedores recusa porque os nomes de bucket são compartilhados por todos.",
+  "Share (and folder)": "Compartilhamento (e pasta)",
+  "The shared folder on that computer, as share or share/folder. The user given below needs to be able to write there.": "A pasta compartilhada nesse computador, na forma compartilhamento ou compartilhamento/pasta. O usuário informado abaixo precisa poder gravar nela.",
   "Keep with restic…": "Manter com restic…",
   "Keep backups to {name} with restic?": "Manter os backups em {name} com restic?",
   "Backups to this destination will go into a restic repository: each costs only what changed since the last one, and files keep their owners and permissions. Backups already there stay where they are and can still be restored. A password is made for the repository and shown once. To reach a repository that is already there, for instance from another box, type its password below.": "Os backups para este destino irão para um repositório restic: cada um ocupa apenas o que mudou desde o último, e os arquivos mantêm seus proprietários e permissões. Os backups que já estão lá permanecem onde estão e ainda podem ser restaurados. Uma senha é criada para o repositório e exibida uma única vez. Para acessar um repositório que já existe, por exemplo de outra máquina, digite a senha dele abaixo.",
