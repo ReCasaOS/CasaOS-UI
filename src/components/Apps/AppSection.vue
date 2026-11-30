@@ -583,13 +583,14 @@ export default {
 			this.getList()
 		},
 		// The owner's lists follow the bus and are read every 5 s as well. An account that cannot write has no bus: it reads them
-		// every 10 s, while the page is shown, and at once when it is shown again.
+		// every 10 s. Neither reads while the page is hidden: each reading has Docker list every app's containers, which kept
+		// dockerd and containerd busy for a dashboard nobody was looking at (CasaOS#223). Both read at once when it is shown again.
 		startListTimer() {
 			clearInterval(this.ListRefreshTimer)
 			const owner = this.canWrite
 			this.ListRefreshTimer = setInterval(() => {
 				// a read still on its way is not asked again
-				if ((!owner && document.hidden) || Date.now() - this.listReading < LIST_READ_STUCK_MS) {
+				if (document.hidden || Date.now() - this.listReading < LIST_READ_STUCK_MS) {
 					return
 				}
 				this.getList()
@@ -1117,9 +1118,7 @@ export default {
 				clearTimeout(this.vmPollTimer)
 				return
 			}
-			if (!this.canWrite) {
-				this.getList()
-			}
+			this.getList()
 			return this.pollVms()
 		},
 
