@@ -124,7 +124,7 @@ describe('the power saving window (CasaOS#221)', () => {
 		await flushPromises()
 		const text = wrapper.text().replace(/\s+/g, ' ')
 		expect(text).toContain('1 of the 2 parts allowed to sleep are asleep now.')
-		expect(text).toContain('Processor package over 3 min: 0.30 to 0.50 W, 0.40 W on average')
+		expect(text).toContain('Processor package over 4 min: 0.30 to 0.50 W, 0.40 W on average')
 		expect(text).toContain('Idle states of the whole processor, last minute')
 		expect(text).toContain('C9')
 		expect(text).toContain('73 %')

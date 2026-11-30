@@ -76,7 +76,7 @@
 				<section v-if="monitor" class="settings-card has-anatomy mb-3" data-monitor>
 					<div class="_body pt-3">
 						<p class="has-text-weight-medium mb-1">{{ $t('What the machine does') }}</p>
-						<p class="_hint mb-2">{{ $t('{asleep} of the {allowed} parts allowed to sleep are asleep now.', { asleep: monitor.asleep, allowed: monitor.allowed }) }}</p>
+						<p v-if="monitor.allowed" class="_hint mb-2">{{ $t('{asleep} of the {allowed} parts allowed to sleep are asleep now.', { asleep: monitor.asleep, allowed: monitor.allowed }) }}</p>
 						<template v-if="power.points">
 							<p class="_hint">{{ $t('Processor package over {span}: {low} to {high} W, {mean} W on average', power) }}</p>
 							<svg :aria-label="$t('Processor package power')" class="_spark" preserveAspectRatio="none" role="img" viewBox="0 0 100 24">
@@ -129,15 +129,19 @@ export default {
 		},
 		// the package power of the day as a line, with its lowest, highest and mean
 		power() {
-			const watts = ((this.monitor && this.monitor.history) || []).filter(reading => typeof reading.watts === 'number').map(reading => reading.watts)
-			if (watts.length < 2) {
+			const readings = ((this.monitor && this.monitor.history) || []).filter(reading => typeof reading.watts === 'number')
+			const watts = readings.map(reading => reading.watts)
+			// placed by their time: a minute without a figure leaves its gap in the line
+			const times = readings.map(reading => Date.parse(reading.at))
+			const length = times[times.length - 1] - times[0]
+			if (watts.length < 2 || !(length > 0)) {
 				return {}
 			}
 			const low = Math.min(...watts)
 			const high = Math.max(...watts)
 			const span = high - low || 1
-			const points = watts.map((w, i) => `${(i / (watts.length - 1) * 100).toFixed(2)},${(22 - (w - low) / span * 20).toFixed(2)}`).join(' ')
-			const minutes = watts.length
+			const points = watts.map((w, i) => `${((times[i] - times[0]) / length * 100).toFixed(2)},${(22 - (w - low) / span * 20).toFixed(2)}`).join(' ')
+			const minutes = Math.round(length / 60000) + 1
 			return {
 				points,
 				low: low.toFixed(2),
