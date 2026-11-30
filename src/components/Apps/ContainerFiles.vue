@@ -63,10 +63,10 @@
 				<p v-if="inVolume" class="is-size-7 _has-text-gray mb-2" data-kept>
 					{{ $t('This folder is on {volume}, kept when the app is updated.', { volume: inVolume }) }}
 				</p>
-				<p v-else class="is-size-7 has-text-warning-dark mb-2" data-lost>
+				<p v-else class="is-size-7 container-files__warning mb-2" data-lost>
 					{{ $t('This folder is in the container itself: what it holds is lost when the app is updated or recreated.') }}
 				</p>
-				<p v-if="truncated" class="is-size-7 has-text-warning-dark mb-2" data-truncated>
+				<p v-if="truncated" class="is-size-7 container-files__warning mb-2" data-truncated>
 					{{ $t('Only the first 5000 entries are shown.') }}
 				</p>
 
@@ -385,6 +385,11 @@ export default {
 	&__table {
 		max-height: 32rem;
 		overflow-y: auto;
+	}
+
+	// the theme's own amber: Bulma's warning-dark stays dark on the dark theme, where it could hardly be read (CasaOS#217)
+	&__warning {
+		color: var(--casa-text-warning);
 	}
 
 	&__name {

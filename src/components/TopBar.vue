@@ -1972,10 +1972,6 @@ export default {
 		border-top: 1px solid var(--casa-divider-soft);
 	}
 
-	&:hover {
-		background: var(--casa-hover-tint);
-	}
-
 	// the icon on a small tinted tile; the lines under a label still start where the label does
 	._is-normal > .icon:first-child {
 		width: 1.75rem;
@@ -1987,6 +1983,12 @@ export default {
 	.pl-55 {
 		padding-left: 2.25rem;
 	}
+}
+
+// the rows of the settings menu only: this style is not scoped, and the account panel and the cards of the dialogs have rows of their own that are not
+// clickable (CasaOS#218)
+._settings-section ._row:hover {
+	background: var(--casa-hover-tint);
 }
 
 ._box {
