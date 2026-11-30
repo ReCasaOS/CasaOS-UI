@@ -1,32 +1,35 @@
 <template>
 	<!-- Enrols a box (or this one) and shows its code; or shows a box's new code. The code is shown once by the
-		core, so the dialog keeps it on screen, selectable, until its Close button. -->
+		core, so the dialog keeps it on screen, selectable, until its Close button: no cross in the head. -->
 	<div class="modal-card add-box-dialog">
-		<header class="modal-card-head">
-			<h3 class="title is-header">{{ title }}</h3>
+		<header class="modal-card-head has-tile">
+			<span :class="{ 'is-ok': code }" aria-hidden="true" class="_tile"><b-icon :icon="code || rotate ? 'key-variant' : 'server-plus'" /></span>
+			<div class="_text">
+				<h3 class="title is-header">{{ title }}</h3>
+			</div>
 		</header>
 
 		<section class="modal-card-body">
 			<b-message v-if="error" class="mb-3" size="is-small" type="is-danger">{{ error }}</b-message>
 
-			<template v-if="code">
+			<section v-if="code" class="settings-card">
 				<p class="mb-3">{{ $t('Copy this code into the box\'s settings. It is shown once.') }}</p>
-				<b-field :label="$t('Enrolment code')">
+				<b-field :label="$t('Enrolment code')" class="mb-0" group-multiline grouped>
 					<b-input :model-value="code" expanded readonly @focus="$event.target.select()" />
 					<p class="control">
-						<b-button :label="$t('Copy')" @click="copyCode" />
+						<b-button :label="$t('Copy')" rounded @click="copyCode" />
 					</p>
 				</b-field>
-			</template>
+			</section>
 
-			<template v-else-if="!rotate">
+			<section v-else-if="!rotate" class="settings-card">
 				<b-field :label="$t('Name')">
 					<b-input v-model="name" maxlength="64" required />
 				</b-field>
-				<b-field :label="$t('Dashboard address (optional)')">
+				<b-field :label="$t('Dashboard address (optional)')" class="mb-0">
 					<b-input v-model="url" placeholder="https://" type="url" />
 				</b-field>
-			</template>
+			</section>
 
 			<b-loading v-else :active="busy" :is-full-page="false" />
 		</section>

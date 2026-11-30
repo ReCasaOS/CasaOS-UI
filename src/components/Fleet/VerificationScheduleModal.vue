@@ -1,9 +1,12 @@
 <template>
 	<div class="modal-card verification-schedule-modal touch-targets" @keydown.esc.stop="$emit('close')">
-		<header class="modal-card-head">
-			<h3 class="title is-header">
-				{{ $t('Verification schedule') }}
-			</h3>
+		<header class="modal-card-head has-tile">
+			<span aria-hidden="true" class="_tile"><b-icon icon="calendar-check-outline" /></span>
+			<div class="_text">
+				<h3 class="title is-header">
+					{{ $t('Verification schedule') }}
+				</h3>
+			</div>
 		</header>
 
 		<section class="modal-card-body" @keydown.enter="onEnter">
@@ -11,28 +14,34 @@
 				{{ $t('The selected boxes have different schedules; applying will replace them all.') }}
 			</b-message>
 
-			<b-field class="mb-3">
-				<b-switch v-model="draft.enabled" size="is-small">
-					{{ $t('Verify on a schedule') }}
-				</b-switch>
-			</b-field>
-
-			<div class="is-flex is-flex-wrap-wrap is-align-items-center is-gap-1 mb-3">
-				<label for="verification-every">{{ $t('Interval (days)') }}</label>
-				<b-input id="verification-every"
-					v-model="everyText"
-					:aria-describedby="error ? 'verification-error' : null"
-					:aria-invalid="error ? 'true' : null"
-					max="30"
-					min="1"
-					size="is-small"
-					type="number" />
-				<label class="ml-3" for="verification-at">{{ $t('Time') }}</label>
-				<b-input id="verification-at" v-model="draft.at" size="is-small" type="time" />
-			</div>
-			<p v-if="error" id="verification-error" class="help is-danger mb-3" role="alert">{{ error }}</p>
-			<p v-else class="is-size-7 mb-3">{{ everyWords }}</p>
-			<p class="is-size-7 mb-3">{{ $t('The time is the local time of each box.') }}</p>
+			<!-- the schedule: the switch, the two fields, what they mean -->
+			<section class="settings-card has-anatomy">
+				<div class="_rows px-4 py-1">
+					<div class="_row">
+						<b-switch v-model="draft.enabled" size="is-small">
+							{{ $t('Verify on a schedule') }}
+						</b-switch>
+					</div>
+					<div class="_row py-2">
+						<label for="verification-every">{{ $t('Interval (days)') }}</label>
+						<b-input id="verification-every"
+							v-model="everyText"
+							:aria-describedby="error ? 'verification-error' : null"
+							:aria-invalid="error ? 'true' : null"
+							max="30"
+							min="1"
+							size="is-small"
+							type="number" />
+						<label class="ml-3" for="verification-at">{{ $t('Time') }}</label>
+						<b-input id="verification-at" v-model="draft.at" size="is-small" type="time" />
+					</div>
+					<div class="_row is-flex-direction-column is-align-items-flex-start py-2">
+						<p v-if="error" id="verification-error" class="help is-danger mt-0" role="alert">{{ error }}</p>
+						<p v-else class="is-size-7">{{ everyWords }}</p>
+						<p class="_hint is-size-7">{{ $t('The time is the local time of each box.') }}</p>
+					</div>
+				</div>
+			</section>
 
 			<b-message class="mb-3" size="is-small" type="is-warning">
 				{{ $t('A verification re-reads data from the destination: it uses bandwidth and quota.') }}
@@ -41,15 +50,20 @@
 				{{ $t('A restic destination is checked every week by itself: this schedule leaves it out.') }}
 			</p>
 
-			<h4 class="has-text-weight-bold mb-2">
-				{{ $t('Boxes') }}
-			</h4>
-			<ul class="verification-results">
-				<li v-for="row in rows" :key="row.key" class="verification-result is-flex is-flex-wrap-wrap is-gap-1">
-					<span class="has-text-weight-medium">{{ row.name }}</span>
-					<result-cell :result="results[row.key] || null" />
-				</li>
-			</ul>
+			<!-- the boxes, and what each answered once applied -->
+			<section class="settings-card has-anatomy">
+				<div class="_head pb-1">
+					<h4 class="_name">
+						{{ $t('Boxes') }}
+					</h4>
+				</div>
+				<ul class="verification-results _rows px-4 pb-2">
+					<li v-for="row in rows" :key="row.key" class="verification-result _row">
+						<span class="has-text-weight-medium">{{ row.name }}</span>
+						<result-cell :result="results[row.key] || null" />
+					</li>
+				</ul>
+			</section>
 		</section>
 
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">

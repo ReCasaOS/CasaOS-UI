@@ -6,9 +6,13 @@
 			class="stats-dialog"
 			role="dialog"
 			tabindex="-1">
-			<h4 :id="titleId" ref="title" class="stats-dialog-title" tabindex="-1">
-				{{ $t('Alert settings') }}<span class="stats-dialog-item"> · {{ itemName }}</span>
-			</h4>
+			<!-- no cross in the head: Escape and Cancel close, and the first rule's checkbox stays the first control -->
+			<div class="stats-dialog-head has-tile">
+				<span aria-hidden="true" class="_tile"><b-icon icon="bell-outline" /></span>
+				<h4 :id="titleId" ref="title" class="stats-dialog-title" tabindex="-1">
+					{{ $t('Alert settings') }}<span class="stats-dialog-item"> · {{ itemName }}</span>
+				</h4>
+			</div>
 
 			<p v-if="itemGone" class="stats-dialog-error" role="status">{{ $t('This item is gone') }}</p>
 			<p v-if="state === 'loading'" class="stats-dialog-line">{{ $t('Loading...') }}</p>
@@ -268,7 +272,7 @@ export default {
 	max-width: 28rem;
 	max-height: 100%;
 	overflow-y: auto;
-	padding: 1rem;
+	padding: 1rem 1.25rem;
 	border-radius: 0.75rem;
 	border: 1px solid var(--casa-border);
 	background: var(--casa-surface, #fff);
@@ -278,8 +282,18 @@ export default {
 	}
 }
 
-.stats-dialog-title {
+.stats-dialog-head {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
 	margin-bottom: 0.75rem;
+	padding-bottom: 0.75rem;
+	border-bottom: 1px solid var(--casa-divider-soft);
+}
+
+.stats-dialog-title {
+	flex: 1 1 auto;
+	min-width: 0;
 	font-size: 1rem;
 	font-weight: 600;
 	color: var(--casa-text-strong);
@@ -298,22 +312,60 @@ export default {
 .stats-dialog-line,
 .stats-dialog-error,
 .stats-rule-bound {
-	margin: 0.25rem 0;
 	font-size: 0.8125rem;
+}
+
+.stats-dialog-line {
+	margin: 0.25rem 0;
 	color: var(--casa-text-hint);
 }
 
+// a refusal reads as one: red words on a red ground
+.stats-dialog-error {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 0.75rem;
+	margin: 0.5rem 0;
+	padding: 0.5rem 0.75rem;
+	border-radius: 0.625rem;
+	color: var(--casa-text-danger);
+	background: var(--casa-danger-soft);
+
+	span {
+		flex: 1 1 10rem;
+	}
+}
+
+.stats-rule-bound {
+	margin: 0.25rem 0;
+	color: var(--casa-text-danger);
+}
+
+// each rule is a card: its name as a title, the checkbox, the two fields
 .stats-rule {
 	margin-bottom: 0.75rem;
-	padding: 0.5rem 0.75rem;
-	border-radius: 0.5rem;
-	border: 1px solid var(--casa-border);
+	padding: 0.625rem 1rem 0.75rem;
+	border-radius: 12px;
+	background: var(--casa-surface-card);
+	border: 1px solid var(--casa-divider-soft);
 
+	// floated, a legend sits inside the frame instead of cutting its top line
 	legend {
-		padding: 0 0.25rem;
-		font-size: 0.8125rem;
+		float: left;
+		width: 100%;
+		margin-bottom: 0.375rem;
+		padding: 0;
+		font-size: 0.875rem;
 		font-weight: 600;
+		color: var(--casa-text-strong);
 	}
+}
+
+.stats-rule-enabled {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
 }
 
 .stats-rule-fields {
@@ -324,16 +376,19 @@ export default {
 
 	label {
 		display: flex;
+		flex: 1 1 8rem;
 		flex-direction: column;
 		gap: 0.125rem;
 		font-size: 0.75rem;
 	}
 
 	input {
-		width: 7rem;
-		padding: 0.25rem 0.5rem;
-		border-radius: 0.375rem;
-		border: 1px solid var(--casa-border);
+		width: 100%;
+		padding: 0.375rem 0.625rem;
+		border-radius: 0.5rem;
+		color: inherit;
+		background: var(--casa-surface);
+		border: 1px solid var(--casa-border-strong);
 
 		&[aria-invalid='true'] {
 			border-color: #e5484d;

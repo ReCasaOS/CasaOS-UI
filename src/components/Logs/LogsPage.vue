@@ -1,6 +1,7 @@
 <template>
 	<div class="modal-card logs-page touch-targets">
-		<header class="modal-card-head">
+		<header class="modal-card-head has-tile">
+			<span aria-hidden="true" class="_tile"><b-icon icon="text-box-outline" /></span>
 			<div class="is-flex is-align-items-center is-flex-grow-1">
 				<button :aria-expanded="String(drawer)" :aria-label="$t('Show the apps')" class="logs-drawer-toggle mr-2" type="button" @click="drawer = !drawer">
 					<b-icon icon="menu" />
@@ -82,7 +83,7 @@
 							<b-button rounded size="is-small" @click="$refs.stream.clear()">{{ $t('Clear') }}</b-button>
 							<template v-if="controlled && canWrite">
 								<b-button :loading="acting === 'restart'" rounded size="is-small" @click="setStatus('restart')">{{ $t('Restart') }}</b-button>
-								<b-button :loading="acting === 'stop'" rounded size="is-small" type="is-danger" @click="setStatus('stop')">{{ $t('Stop') }}</b-button>
+								<b-button :loading="acting === 'stop'" outlined rounded size="is-small" type="is-danger" @click="setStatus('stop')">{{ $t('Stop') }}</b-button>
 							</template>
 						</div>
 					</div>
@@ -342,11 +343,23 @@ export default {
 		display: none;
 	}
 
+	// on a phone the head keeps the room for the drawer button, the title and its two buttons
 	@media (max-width: 768px) {
 		.logs-drawer-toggle {
 			display: inline-flex;
 		}
+
+		.modal-card-head ._tile {
+			display: none;
+		}
 	}
+}
+
+// the three blocks of the page (the apps, the filters, the stream) are cards, as the blocks of a window are
+%logs-card {
+	border-radius: 12px;
+	background: var(--casa-surface-card);
+	border: 1px solid var(--casa-divider-soft);
 }
 
 .logs-split {
@@ -359,11 +372,10 @@ export default {
 }
 
 .logs-side {
+	@extend %logs-card;
+
 	overflow-y: auto;
-	padding: 0.5rem;
-	border-radius: 0.75rem;
-	background: var(--casa-surface-sunken);
-	border: 1px solid var(--casa-border);
+	padding: 0.25rem 0.75rem;
 }
 
 // under 768 px the apps are a drawer over the stream
@@ -375,10 +387,10 @@ export default {
 	.logs-side {
 		position: absolute;
 		inset: 0 auto 0 0;
-		z-index: 3;
+		// above the arrows of the selects, which Bulma lifts to 4
+		z-index: 5;
 		display: none;
 		width: min(18rem, 85%);
-		background: var(--casa-surface, #fff);
 		box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
 	}
 
@@ -394,13 +406,25 @@ export default {
 }
 
 .logs-services {
-	padding-left: 1.75rem;
+	padding: 0 0 0.5rem 1.75rem;
+}
+
+// one line per app, a rule between two apps; the checkbox above the list is a line of its own
+.logs-apps > li + li,
+.logs-uninstalled + .logs-apps {
+	border-top: 1px solid var(--casa-divider-soft);
+}
+
+.logs-uninstalled {
+	display: inline-flex;
+	min-height: 2.5rem;
 }
 
 .logs-app {
 	display: flex;
 	align-items: center;
 	gap: 0.25rem;
+	min-height: 2.5rem;
 	padding: 0.25rem 0;
 }
 
@@ -453,17 +477,24 @@ export default {
 }
 
 .logs-toolbar {
+	@extend %logs-card;
+
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 0.5rem;
+	padding: 0.75rem 1rem;
 }
 
+// the foot of the filters card: a line of its own, edge to edge
 .logs-actions {
 	display: flex;
+	flex: 0 0 calc(100% + 2rem);
 	flex-wrap: wrap;
-	gap: 0.25rem;
-	margin-left: auto;
+	gap: 0.5rem;
+	margin: 0.25rem -1rem -0.75rem;
+	padding: 0.625rem 1rem;
+	border-top: 1px solid var(--casa-divider-soft);
 }
 
 .logs-cap,
@@ -472,13 +503,29 @@ export default {
 	color: var(--casa-text-warning, #b26a00);
 }
 
+// the detail of an event: a card, one line per field
 .logs-event {
+	@extend %logs-card;
+
 	display: grid;
 	grid-template-columns: max-content 1fr;
-	gap: 0.25rem 0.75rem;
+	padding: 0.25rem 1rem;
 	font-size: 0.875rem;
 
+	dt,
+	dd {
+		padding: 0.5rem 0;
+		border-top: 1px solid var(--casa-divider-soft);
+	}
+
+	dt:first-of-type,
+	dt:first-of-type + dd {
+		border-top: 0;
+	}
+
+	// no gap between the two columns: the rule above a line runs unbroken
 	dt {
+		padding-right: 0.75rem;
 		color: var(--casa-text-hint);
 	}
 
