@@ -49,6 +49,7 @@
 
 <script>
 import StorageManagerPanel from '@/components/Storage/StorageManagerPanel.vue'
+import ConnectCloudDrive from '@/components/filebrowser/modals/ConnectCloudDrive.vue'
 import NewNetworkStorage from '@/components/filebrowser/modals/NewNetworkStorage.vue'
 
 export default {
@@ -73,11 +74,19 @@ export default {
 			}
 		},
 
-		// goto auth procress
+		// the box signs in with rclone authorize, as for the backup destinations: the old sign-in needed apps of the original CasaOS (CasaOS#176)
 		auth(driver) {
-			const newWindowDrivers = ['Dropbox', 'Google Drive', 'OneDrive']
-			if (newWindowDrivers.includes(driver.name)) {
-				this.openAuthWindow(driver)
+			const backends = { 'Dropbox': 'dropbox', 'Google Drive': 'drive', 'OneDrive': 'onedrive' }
+			if (backends[driver.name]) {
+				this.$buefy.modal.open({
+					component: ConnectCloudDrive,
+					props: { backend: backends[driver.name], name: driver.name, icon: driver.icon },
+					hasModalCard: true,
+					trapFocus: true,
+					canCancel: [],
+					scroll: 'keep',
+					animation: 'zoom-in',
+				})
 				if (driver.name === 'Dropbox') {
 					this.$messageBus('files_addlocation_dropbox')
 				} else if (driver.name === 'Google Drive') {
@@ -90,15 +99,6 @@ export default {
 			}
 		},
 
-		openAuthWindow(driver) {
-			const customWidth = 1280
-			const customHeight = 700
-			const iTop = (window.screen.height - 30 - customHeight) / 2
-			const iLeft = (window.screen.width - 10 - customWidth) / 2
-			// eslint-disable-next-line no-template-curly-in-string -- the API sends auth_url with a literal ${HOST} placeholder
-			const authUrl = driver.auth_url.replace('${HOST}', encodeURI(`${this.$protocol}//${this.$baseURL}`)).replace('redirect_uri=http%', 'redirect_uri=https%')
-			window.open(authUrl, driver.name, `height=${customHeight},,innerHeight=${customHeight},width=${customWidth},innerWidth=${customWidth},top=${iTop},left=${iLeft},toolbar=no,menubar=no,scrollbars=auto,resizeable=no,location=no,status=no`)
-		},
 		// Show Disk Management Panel
 		showDiskManagement() {
 			this.$buefy.modal.open({
