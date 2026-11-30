@@ -33,6 +33,21 @@ const sys = {
 		return api.put(`${PREFIX}/update-channel`, { channel })
 	},
 
+	// the power savings this machine offers, each on or off, the processor's preference, the package power (CasaOS#221)
+	getPowerTuning() {
+		return api.get(`${PREFIX}/power-tuning`)
+	},
+
+	// { id, on } turns one saving on or takes it back; { preference } sets the processor's
+	setPowerTuning(data) {
+		return api.put(`${PREFIX}/power-tuning`, data)
+	},
+
+	// takes every choice back
+	restorePowerTuning() {
+		return api.delete(`${PREFIX}/power-tuning`)
+	},
+
 	// Hardware Info
 	hardwareInfo() {
 		return api.get(`${PREFIX}/hardware`)

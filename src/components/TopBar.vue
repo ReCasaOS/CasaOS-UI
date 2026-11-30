@@ -208,8 +208,7 @@
 								<!-- Recommended modules Switch End  -->
 
 								<!-- Beta dashboard Switch Start: the dashboard shows the modules, which an account without a right does not read -->
-								<div
-									v-if="readsAModule"
+								<div v-if="readsAModule"
 									class="is-flex is-align-items-center _row _box">
 									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="flask-outline" size="is-20" />
@@ -246,8 +245,7 @@
 								<!-- Beta login page Switch End -->
 
 								<!-- Terminal full screen Switch Start -->
-								<div
-									v-if="$store.getters.canWrite"
+								<div v-if="$store.getters.canWrite"
 									class="is-flex is-align-items-center _row _box">
 									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 										<b-icon class="mr-1 ml-2" icon="terminal-outline" pack="casa" size="is-20" />
@@ -425,6 +423,21 @@
 									</div>
 								</div>
 								<!-- Logs End -->
+
+								<!-- Power saving Start: the owner's, as the box refuses it to the others -->
+								<div v-if="$store.getters.canWrite"
+									class="is-flex is-align-items-center _row _box">
+									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="leaf" size="is-20" />
+										{{ $t("Power saving") }}
+									</div>
+									<div class="ml-2">
+										<b-button rounded size="is-small" type="is-dark" @click="showPowerTuning">
+											{{ $t("Configure") }}
+										</b-button>
+									</div>
+								</div>
+								<!-- Power saving End -->
 
 								<!-- Footer news Start -->
 								<div v-if="feedsAvailable"
@@ -1419,6 +1432,20 @@ export default {
 		getLogs() {
 			return import('@/components/Logs/entry').then(({ hasLogs }) => hasLogs()).then((available) => {
 				this.logsAvailable = available
+			})
+		},
+
+		showPowerTuning() {
+			this.$refs.settingsDrop.toggle()
+			return import('./settings/PowerTuningModal.vue').then(({ default: PowerTuningModal }) => {
+				this.$buefy.modal.open({
+					component: PowerTuningModal,
+					hasModalCard: true,
+					trapFocus: true,
+					canCancel: ['escape'],
+					scroll: 'keep',
+					animation: 'zoom-in',
+				})
 			})
 		},
 
