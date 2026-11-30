@@ -79,6 +79,16 @@ describe('the running tab', () => {
 		wrapper.unmount()
 	})
 
+	it('says no folder while the backup waits for its app to be free', async () => {
+		const held = { ...seerr, operation: 0, operations: 0, source: '', stats: undefined }
+		const { wrapper } = show({ backups: [held], passes: [] })
+		await flushPromises()
+
+		expect(wrapper.text()).not.toContain('folder 0 of 0')
+		expect(wrapper.text()).toContain('Taking stock')
+		wrapper.unmount()
+	})
+
 	it('shows no percent while the total is still being taken stock of', async () => {
 		const { total_bytes: _, total_files: __, eta: ___, ...counting } = seerr.stats
 		const { wrapper } = show({ backups: [{ ...seerr, stats: counting }], passes: [] })

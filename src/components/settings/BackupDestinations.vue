@@ -326,6 +326,8 @@ export default {
 	},
 	beforeUnmount() {
 		clearInterval(this.runningTimer)
+		// mounted may still wait for its first answer: -1 keeps it from arming a timer after this
+		this.runningTimer = -1
 	},
 	methods: {
 		async readRunning() {

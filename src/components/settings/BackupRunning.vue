@@ -20,7 +20,7 @@
 					<span v-for="part in parts(backup)" :key="part" class="_chip">{{ part }}</span>
 				</p>
 				<p class="is-size-7 _has-text-gray">
-					<template v-if="!isSync(backup)">{{ $t('folder {n} of {total}', { n: backup.operation, total: backup.operations }) }} · </template><span class="_mono">{{ backup.source }}</span>
+					<template v-if="!isSync(backup) && backup.operations">{{ $t('folder {n} of {total}', { n: backup.operation, total: backup.operations }) }} · </template><span class="_mono">{{ backup.source }}</span>
 				</p>
 				<p v-if="backup.stats && backup.stats.current" class="is-size-7 _has-text-gray _mono live-current">{{ backup.stats.current }}</p>
 			</div>
