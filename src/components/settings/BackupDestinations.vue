@@ -85,6 +85,9 @@
 								<b-dropdown-item v-if="restic[name] && restic[name].enabled" aria-role="listitem" @click="confirmSwitchBack(name)">
 									{{ $t('Switch back to rclone\u2026') }}
 								</b-dropdown-item>
+								<b-dropdown-item aria-role="listitem" @click="startEdit(name)">
+									{{ $t('Change…') }}
+								</b-dropdown-item>
 								<b-dropdown-item separator />
 								<b-dropdown-item aria-role="listitem" class="_danger" @click="confirmForget(name)">
 									{{ $t('Forget this destination\u2026') }}
@@ -122,18 +125,18 @@
 						<div class="_head">
 							<span class="_tile"><b-icon icon="plus" /></span>
 							<div class="_text">
-								<p class="_name">{{ $t('New destination') }}</p>
-								<p class="_has-text-gray is-size-7">{{ $t('A name, a type, and the few options that type asks for.') }}</p>
+								<p class="_name">{{ draft.editing ? $t('Change {name}', { name: draft.editing }) : $t('New destination') }}</p>
+								<p class="_has-text-gray is-size-7">{{ draft.editing ? $t('Fill in only what changes: a blank option keeps what it holds. The folder, the encryption and its password stay as they are.') : $t('A name, a type, and the few options that type asks for.') }}</p>
 							</div>
 						</div>
 
 						<div class="_grid">
 							<b-field :label="$t('Name')" label-position="on-border">
-								<b-input v-model="draft.name" placeholder="offsite" expanded size="is-small" />
+								<b-input v-model="draft.name" :disabled="Boolean(draft.editing)" placeholder="offsite" expanded size="is-small" />
 							</b-field>
 
 							<b-field :label="$t('Backend')" label-position="on-border">
-								<b-select v-model="draft.backend" expanded size="is-small" @update:model-value="fillSuggestions">
+								<b-select v-model="draft.backend" :disabled="Boolean(draft.editing)" expanded size="is-small" @update:model-value="fillSuggestions">
 									<option v-for="backend in backends" :key="backend.id" :value="backend.id">
 										{{ backend.label }}
 									</option>
@@ -141,10 +144,10 @@
 							</b-field>
 						</div>
 
-						<b-field :label="draft.backend === 's3' ? $t('Bucket') : $t('Folder (optional)')" label-position="on-border">
+						<b-field v-if="!draft.editing" :label="draft.backend === 's3' ? $t('Bucket') : $t('Folder (optional)')" label-position="on-border">
 							<b-input v-model="draft.root" :placeholder="draft.backend === 's3' ? 'my-box-backups' : ''" expanded size="is-small" />
 						</b-field>
-						<p v-if="draft.backend === 's3'" class="_has-text-gray is-size-7">
+						<p v-if="draft.backend === 's3' && !draft.editing" class="_has-text-gray is-size-7">
 							{{ $t('The bucket you made at your provider. Without one, each app is put in a bucket named after it, which most providers refuse because bucket names are shared by everyone.') }}
 						</p>
 
@@ -204,20 +207,27 @@
 						<!-- said here rather than in a dialog later: the password is kept by
 						rclone and never comes back, and a destination without it is a
 						bucket of ciphertext -->
-						<b-checkbox v-model="draft.encrypt" class="_choice" size="is-small">
+						<b-checkbox v-if="!draft.editing" v-model="draft.encrypt" class="_choice" size="is-small">
 							<span class="_choice-text">
 								<span>{{ $t('Encrypt this destination') }}</span>
 								<span class="_has-text-gray is-size-7">{{ $t('Names and contents are encrypted before they leave this box. Keep the password somewhere else: it cannot be read back, and without it every backup at this destination is lost.') }}</span>
 							</span>
 						</b-checkbox>
-						<b-field v-if="draft.encrypt" :label="$t('Encryption password')" label-position="on-border">
+						<b-field v-if="draft.encrypt && !draft.editing" :label="$t('Encryption password')" label-position="on-border">
 							<b-input v-model="draft.password" autocomplete="new-password" expanded password-reveal size="is-small"
 								type="password" />
 						</b-field>
 
 						<div class="_foot">
 							<span class="_has-text-gray is-size-7 is-flex-grow-1">{{ $t('Nothing is sent before Save. Check the destination afterwards to see whether rclone reaches it.') }}</span>
-							<b-button :disabled="!draft.name || !draft.backend || (draft.encrypt && !draft.password)" :loading="busy === 'save'"
+							<template v-if="draft.editing">
+								<b-button rounded size="is-small" @click="resetDraft">{{ $t('Cancel') }}</b-button>
+								<b-button :disabled="!Object.keys(parametersFrom(draft.rows)).length" :loading="busy === 'save'" rounded size="is-small"
+									type="is-primary" @click="saveChanges">
+									{{ $t('Save changes') }}
+								</b-button>
+							</template>
+							<b-button v-else :disabled="!draft.name || !draft.backend || (draft.encrypt && !draft.password)" :loading="busy === 'save'"
 								rounded size="is-small" type="is-primary" @click="save">
 								{{ $t('Save destination') }}
 							</b-button>
@@ -287,7 +297,7 @@ export default {
 			error: '',
 			busy: '',
 			backends: BACKUP_BACKENDS,
-			draft: { name: '', backend: 's3', root: '', rows: suggestedFields('s3'), encrypt: false, password: '' },
+			draft: { name: '', backend: 's3', root: '', rows: suggestedFields('s3'), encrypt: false, password: '', editing: '' },
 			systemDestination: '',
 			// shortcut: copied by hand from systemPaths in AppManagement's service/backup_system.go;
 			// serve it from there if the list starts to change.
@@ -378,6 +388,7 @@ export default {
 		// field names are rclone's, and its secrets are consistently named.
 		backendHelp,
 		canSignIn,
+		parametersFrom,
 
 		backendLabel(id) {
 			const backend = BACKUP_BACKENDS.find(candidate => candidate.id === id)
@@ -639,11 +650,50 @@ export default {
 				)
 
 				const saved = this.draft.name.trim()
-				this.draft = { name: '', backend: this.draft.backend, root: '', rows: suggestedFields(this.draft.backend), encrypt: false, password: '' }
+				this.draft = { name: '', backend: this.draft.backend, root: '', rows: suggestedFields(this.draft.backend), encrypt: false, password: '', editing: '' }
 				await this.load()
 				// Checked straight away: a destination that cannot be reached is worth
 				// knowing about now rather than the first time a backup needs it.
 				await this.check(saved)
+			} catch (error) {
+				this.error = this.messageOf(error)
+			} finally {
+				this.busy = ''
+			}
+		},
+
+		// a destination is changed in the same form: its name and type locked, every option blank, a blank one kept as it is
+		// (CasaOS#176: a Google Drive destination given an app of one's own and a new token)
+		async startEdit(name) {
+			try {
+				const { backend } = (await this.$api.backup.getDestination(name)).data.data
+				this.draft = { name, backend, root: '', rows: suggestedFields(backend), encrypt: false, password: '', editing: name }
+				this.signIn = { url: '', redirected: '' }
+				this.error = ''
+				this.$nextTick(() => {
+					const form = this.$el.querySelector && this.$el.querySelector('._form')
+					if (form && form.scrollIntoView)
+						form.scrollIntoView({ behavior: 'smooth', block: 'start' })
+				})
+			} catch (error) {
+				this.toastError(error)
+			}
+		},
+
+		resetDraft() {
+			this.draft = { name: '', backend: this.draft.backend, root: '', rows: suggestedFields(this.draft.backend), encrypt: false, password: '', editing: '' }
+			this.signIn = { url: '', redirected: '' }
+		},
+
+		async saveChanges() {
+			this.busy = 'save'
+			this.error = ''
+			try {
+				const name = this.draft.editing
+				await this.$api.backup.updateDestination(name, parametersFrom(this.draft.rows))
+				this.resetDraft()
+				await this.load()
+				await this.check(name)
 			} catch (error) {
 				this.error = this.messageOf(error)
 			} finally {

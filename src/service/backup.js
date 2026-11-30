@@ -41,6 +41,16 @@ const backup = {
 	},
 
 	// Removes the way in, not the backups already sent there.
+	// which backend a destination reaches and whether it is encrypted, nothing of its options
+	getDestination(name) {
+		return api.get(`${PREFIX}/backup/destinations/${encodeURIComponent(name)}`)
+	},
+
+	// changes the options given and keeps the others (its token when none is given, its folder, its encryption)
+	updateDestination(name, parameters) {
+		return api.patch(`${PREFIX}/backup/destinations/${encodeURIComponent(name)}`, { parameters })
+	},
+
 	deleteDestination(name) {
 		return api.delete(`${PREFIX}/backup/destinations/${encodeURIComponent(name)}`)
 	},
