@@ -108,8 +108,48 @@ describe('the power saving window (CasaOS#221)', () => {
 		expect(setPowerTuning).toHaveBeenCalledWith({ all: true })
 	})
 
+	it('sets the governor and the turbo, and shows what the machine does', async () => {
+		const full = status({
+			cpu: { preference: 'balance_power', available: ['performance', 'balance_power'], chosen: false, governor: 'powersave', governors: ['performance', 'powersave'], governor_chosen: false, turbo: true, turbo_chosen: true },
+			monitor: {
+				history: [{ at: '2026-12-01T10:00:00Z', watts: 0.5 }, { at: '2026-12-01T10:01:00Z', watts: 0.3 }, { at: '2026-12-01T10:02:00Z' }, { at: '2026-12-01T10:03:00Z', watts: 0.4 }],
+				cores: [{ name: 'C1', share: 0.1 }, { name: 'C10', share: 0.8 }],
+				package: [{ name: 'C9', share: 0.73 }],
+				asleep: 1,
+				allowed: 2,
+			},
+		})
+		const setPowerTuning = vi.fn(() => answer(full))
+		const wrapper = modal({ getPowerTuning: () => answer(full), setPowerTuning })
+		await flushPromises()
+		const text = wrapper.text().replace(/\s+/g, ' ')
+		expect(text).toContain('1 of the 2 parts allowed to sleep are asleep now.')
+		expect(text).toContain('Processor package over 4 min: 0.30 to 0.50 W, 0.40 W on average')
+		expect(text).toContain('Idle states of the whole processor, last minute')
+		expect(text).toContain('C9')
+		expect(text).toContain('73 %')
+		expect(text).toContain('80 %')
+		expect(wrapper.find('polyline').attributes('points').split(' ')).toHaveLength(3)
+		// the turbo was chosen here: there is something to put back
+		expect(text).toContain('Put everything back')
+
+		await wrapper.vm.govern('performance')
+		expect(setPowerTuning).toHaveBeenLastCalledWith({ governor: 'performance' })
+		await wrapper.vm.turbo(false)
+		expect(setPowerTuning).toHaveBeenLastCalledWith({ turbo: 'off' })
+	})
+
+	it('shows no figures on a box that has none yet, and no processor part on one without any', async () => {
+		const bare = status({ cpu: null, monitor: { history: [], asleep: 0, allowed: 0 } })
+		const wrapper = modal({ getPowerTuning: () => answer(bare) })
+		await flushPromises()
+		expect(wrapper.text()).toContain('The first figures come a minute after the box starts.')
+		expect(wrapper.find('polyline').exists()).toBe(false)
+		expect(wrapper.text()).not.toContain('Turbo')
+	})
+
 	it('has its words in French and Portuguese', () => {
-		for (const key of ['Power saving', 'Turn everything on', 'NMI watchdog off', 'Disk writes gathered every 15 seconds', 'Put everything back', 'Always on', 'Asleep now', 'Processor: energy or performance', 'Balanced, towards saving']) {
+		for (const key of ['Power saving', 'Processor: governor', 'What the machine does', 'Idle states of the cores, last minute', 'Turn everything on', 'NMI watchdog off', 'Disk writes gathered every 15 seconds', 'Put everything back', 'Always on', 'Asleep now', 'Processor: energy or performance', 'Balanced, towards saving']) {
 			expect(en[key], key).toBeDefined()
 			expect(fr[key], key).toBeDefined()
 			expect(pt[key], key).toBeDefined()
