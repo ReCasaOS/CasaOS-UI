@@ -62,7 +62,17 @@ export function backupTile(runs) {
 	}
 	const lastOk = own.find(run => !run.error) || last
 	// a backup somebody stopped did not fail: it wears neither the red chip nor the error
-	return { status: last.error ? (wasStopped(last.error) ? 'stopped' : 'failed') : 'ok', at: lastOk.started_at, destination: lastOk.destination || '', error: last.error || '', batch: runBatch(own, lastOk) }
+	return {
+		status: last.error ? (wasStopped(last.error) ? 'stopped' : 'failed') : 'ok',
+		at: lastOk.started_at,
+		destination: lastOk.destination || '',
+		error: last.error || '',
+		// the go of a good backup is told by its good runs: one that failed beside it is not in the figures of "Last:"
+		batch: runBatch(lastOk.error ? own : own.filter(run => !run.error), lastOk),
+		// when the last one erred: its own date, which `at` is not as soon as an older backup went well
+		tried: last.error ? last.started_at : '',
+		good: !lastOk.error,
+	}
 }
 
 // The runs one go set off, around `last`: one per app, sequential, to the same destination

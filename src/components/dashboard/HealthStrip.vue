@@ -90,36 +90,63 @@
 							<span class="panel-title">{{ $t('Backups') }}</span>
 							<span v-if="backupChip" :class="`is-${backupChip.level}`" class="panel-chip">{{ backupChip.text }}</span>
 						</div>
-						<div class="panel-body">
-							<template v-if="liveBackup">
-								<p class="tile-detail live-title">
-									{{ liveBackupTitle }} → {{ liveBackup.destination }} · {{ liveFigures.percent !== null ? `${liveFigures.percent} %` : $t('Taking stock') }}
-								</p>
-								<progress v-if="liveFigures.percent !== null" class="progress is-small is-primary my-1" :value="liveFigures.percent" max="100"></progress>
-								<progress v-else class="progress is-small is-primary my-1" max="100"></progress>
-								<p class="tile-detail">{{ liveBackupDetail }}</p>
-								<button v-if="canWrite" class="live-details tile-detail is-underlined" type="button" @click="openBackups('running')">{{ $t('See details') }}</button>
-							</template>
-							<p v-else-if="runningBackup" class="tile-detail">
-								{{ $t(runningBackup.restore ? 'Restoring {title}' : 'Backing up {title}', { title: runningBackup.title }) }} · {{ $t('{percent}% done', { percent: runningBackup.percent }) }}
-							</p>
-							<p v-if="backup.status === 'none' && !runningBackup && !liveBackup" class="panel-empty">{{ $t('No backup yet') }}</p>
-							<div v-else>
-								<div>{{ $t('Last: {when}', { when: whenOf(new Date(backup.at)) }) }}</div>
+						<!-- a thread, in the order of time: the last backup that went well, the attempt that failed since, the one that runs, the next one. The dots are decoration: the chip and the words say the state -->
+						<ul class="panel-body" role="list">
+							<li v-if="backup.good" class="thread-node">
+								<span class="panel-dot is-ok"></span>
+								<div class="thread-text">{{ $t('Last: {when}', { when: whenOf(new Date(backup.at)) }) }}</div>
 								<div class="tile-detail">{{ lastBackupDetail }}</div>
-							</div>
-							<p v-if="backup.status === 'failed' && canWrite" class="panel-error" :title="backup.error">{{ backup.error }}</p>
-							<p v-if="nextBackup" class="tile-detail">{{ $t('Next: {when}', { when: nextBackup }) }}</p>
-							<!-- scheduled tasks wait until its report is closed: said where they are -->
-							<template v-if="rebuildOpen">
-								<p class="tile-detail">{{ $t('A rebuild of this box is open.') }}</p>
-								<button v-if="canWrite" class="tile-detail is-underlined live-details" type="button" @click="openRebuild">{{ $t('See the rebuild') }}</button>
-							</template>
-						</div>
+							</li>
+							<!-- the attempt that failed or was stopped has its own date: the figures above are those of the last good copy -->
+							<li v-if="backup.tried" class="thread-node">
+								<span :class="backup.status === 'failed' ? 'is-danger' : 'is-none'" class="panel-dot"></span>
+								<div class="thread-text">{{ $t(backup.status === 'failed' ? 'Failed: {when}' : 'Stopped: {when}', { when: whenOf(new Date(backup.tried)) }) }}</div>
+								<!-- with no good copy to tell, the figures are its own -->
+								<div v-if="!backup.good && lastBackupDetail" class="tile-detail">{{ lastBackupDetail }}</div>
+								<p v-if="backup.status === 'failed' && canWrite" class="panel-error" :title="backup.error">{{ backup.error }}</p>
+							</li>
+							<!-- a first backup that runs has no last one to tell, and it is not "none yet" either; a restore or a sync that runs is no backup -->
+							<li v-if="backup.status === 'none' && !backupSeen && !waitingBackup" class="thread-node">
+								<span class="panel-dot is-next"></span>
+								<div class="thread-text panel-empty">{{ $t('No backup yet') }}</div>
+							</li>
+							<li v-if="liveBackup" class="thread-node">
+								<span class="panel-dot is-info"></span>
+								<div class="thread-text live-title">
+									{{ liveBackupTitle }} → {{ liveBackup.destination }} · {{ liveFigures.percent !== null ? `${liveFigures.percent} %` : $t('Taking stock') }}
+								</div>
+								<progress v-if="liveFigures.percent !== null" :aria-label="liveBackupTitle" class="progress is-small is-primary" :value="liveFigures.percent" max="100"></progress>
+								<progress v-else :aria-label="liveBackupTitle" class="progress is-small is-primary" max="100"></progress>
+								<div class="tile-detail">{{ liveBackupDetail }}</div>
+								<button v-if="canWrite" class="live-details tile-detail is-underlined" type="button" @click="openBackups('running')">{{ $t('See details') }}</button>
+							</li>
+							<li v-if="announced" class="thread-node">
+								<span class="panel-dot is-info"></span>
+								<div class="thread-text">
+									{{ $t(announced.restore ? 'Restoring {title}' : 'Backing up {title}', { title: announced.title }) }} · {{ $t('{percent}% done', { percent: announced.percent }) }}
+								</div>
+							</li>
+							<!-- the chip already says "Running": the thread says of what, until the figures or the socket come -->
+							<li v-if="waitingBackup" class="thread-node">
+								<span class="panel-dot is-info"></span>
+								<div class="thread-text">{{ waitingBackup }}</div>
+							</li>
+							<li v-if="nextBackup.text || rebuildOpen" class="thread-node">
+								<span :class="nextBackup.late ? 'is-warning' : 'is-next'" class="panel-dot"></span>
+								<div v-if="nextBackup.text" class="thread-text">{{ $t('Next: {when}', { when: nextBackup.text }) }}</div>
+								<!-- scheduled tasks wait until its report is closed: said where they are -->
+								<template v-if="rebuildOpen">
+									<!-- alone in its node, it is the line the dot sits at -->
+									<div :class="nextBackup.text ? 'tile-detail' : 'thread-text'">{{ $t('A rebuild of this box is open.') }}</div>
+									<button v-if="canWrite" class="tile-detail is-underlined live-details" type="button" @click="openRebuild">{{ $t('See the rebuild') }}</button>
+								</template>
+							</li>
+						</ul>
 						<div v-if="canWrite" class="panel-foot">
 							<button v-if="backupDestination" class="panel-action is-primary" type="button" @click="backupNow">{{ $t('Back up') }}</button>
-							<button class="panel-action" type="button" @click="openBackups">
-								<span class="panel-grow">{{ $t('Backups and restore') }}</span>
+							<!-- a short word, so that both actions hold on one line of the column; its name, read out and on hover, is whole and begins with that word -->
+							<button :aria-label="$t('Manage backups and restore')" :title="$t('Manage backups and restore')" class="panel-action" type="button" @click="openBackups">
+								<span class="panel-grow">{{ $t('Manage') }}</span>
 								<b-icon icon="chevron-right" size="is-small" />
 							</button>
 						</div>
@@ -332,8 +359,9 @@ export default {
 			// no SMART word for them all: the count alone
 			return { level: 'none', text: String(count) }
 		},
+		// one line for what the box lists: a backup rather than a sync, so that a backup that runs is always told
 		liveBackup() {
-			return this.live.backups[0] || null
+			return this.live.backups.find(one => one.kind !== 'sync') || this.live.backups[0] || null
 		},
 		liveFigures() {
 			return liveFigures(this.liveBackup)
@@ -360,8 +388,31 @@ export default {
 
 			return parts.join(' · ')
 		},
+		// one line for what the socket announced: a backup rather than a restore, for the same reason
 		runningBackup() {
-			return Object.values(this.running)[0] || null
+			const all = Object.values(this.running)
+
+			return all.find(one => !one.restore) || all[0] || null
+		},
+		// the box gives the figures of a backup: the socket's announcement of it would say it twice (beside a sync, it is said)
+		liveIsBackup() {
+			return Boolean(this.liveBackup && this.liveBackup.kind !== 'sync')
+		},
+		// the line of what the socket announced. Beside the figures of a backup, the announcement of that backup would say it
+		// twice: a restore announced then is still told
+		announced() {
+			return this.liveIsBackup ? (Object.values(this.running).find(one => one.restore) || null) : this.runningBackup
+		},
+		// a backup has its node in the thread, with its figures or as the socket announced it
+		backupSeen() {
+			return this.liveIsBackup || Boolean(this.runningBackup && !this.runningBackup.restore)
+		},
+		// a backup that only the list of operations knows of yet, named by its app. The list is read once a minute and when a
+		// backup ends: it may still name one for a while (the box marks it while it prunes old copies)
+		waitingBackup() {
+			const app = backupRunning(this.operations)
+
+			return app && !this.backupSeen ? this.$t('Backing up {title}', { title: backupSubject({ 'app:name': app }, this.translate) }) : ''
 		},
 		backupChip() {
 			if (this.liveBackup || this.runningBackup || backupRunning(this.operations)) {
@@ -397,22 +448,25 @@ export default {
 
 			return parts.join(' · ')
 		},
+		// what the next slot reads, and whether it is overdue: the words and the amber dot come from one place
 		nextBackup() {
 			const next = nextOfAll(this.schedules)
 			if (!next) {
-				return ''
+				return { text: '', late: false }
 			}
 
 			if (!next.due) {
-				return this.whenOf(next.at)
+				return { text: this.whenOf(next.at), late: false }
 			}
 
 			if (next.late < DUE_GRACE) {
-				return this.$t('within a minute')
+				return { text: this.$t('within a minute'), late: false }
 			}
 
 			// a slot due for hours is not about to go off: it waits behind a backup, or the scheduler is stopped or held back
-			return backupRunning(this.operations) ? this.$t('after the backup running now') : this.$t('Overdue since {when}', { when: this.whenOf(next.at) })
+			return backupRunning(this.operations)
+				? { text: this.$t('after the backup running now'), late: false }
+				: { text: this.$t('Overdue since {when}', { when: this.whenOf(next.at) }), late: true }
 		},
 		// null unless this box is a master
 		fleet() {
@@ -1183,6 +1237,69 @@ export default {
 			background: #2563eb;
 		}
 	}
+}
+
+// the backups card: a thread in the order of time, and its two actions on one line (the column is 20rem wide)
+.backups {
+	// the second action asks for little, so both hold on one line of the column; they still wrap, whole, when they cannot (huge text)
+	.panel-action:not(.is-primary) {
+		flex-basis: 6rem;
+	}
+
+	.progress {
+		height: 0.375rem;
+		margin: 0.1875rem 0;
+	}
+
+	.panel-error {
+		font-size: 0.75rem;
+	}
+}
+
+.thread-node {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 0.1875rem;
+	padding-left: 1.25rem;
+
+	// the line to the next node: from under this dot to above the next one, across the gap of the body
+	&:not(:last-child)::after {
+		content: '';
+		position: absolute;
+		top: 1.1875rem;
+		bottom: -0.8125rem;
+		left: 0.21875rem;
+		width: 1px;
+		background: rgba(255, 255, 255, 0.2);
+	}
+
+	.panel-dot {
+		position: absolute;
+		top: 0.4375rem;
+		left: 0;
+
+		&.is-info {
+			background: #60a5fa;
+			box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.28);
+		}
+
+		// what has not happened yet
+		&.is-next {
+			border: 1.5px solid rgba(255, 255, 255, 0.55);
+			background: none;
+		}
+	}
+
+	// a node is a column: left to it, a link would stretch and centre its words
+	.live-details {
+		align-self: flex-start;
+	}
+}
+
+.thread-text {
+	font-size: 0.875rem;
+	font-weight: 500;
 }
 
 // the cards of the modules: the module's words, drawn as the other panels draw theirs
