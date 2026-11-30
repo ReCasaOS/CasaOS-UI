@@ -602,6 +602,8 @@ export default {
 	beforeUnmount() {
 		clearInterval(this.timer)
 		clearTimeout(this.liveTimer)
+		// a read still on its way must not arm the timer again: -1 says the strip is gone
+		this.liveTimer = -1
 	},
 	methods: {
 		// a list of the cards has been read: the saved choice of the widgets says which are hidden, and their order
@@ -819,6 +821,9 @@ export default {
 			} catch {
 				// an older AM (404): the card is as it was
 				this.live = { backups: [], passes: [] }
+			}
+			if (this.liveTimer === -1) {
+				return false
 			}
 			clearTimeout(this.liveTimer)
 			if (this.live.backups.length) {

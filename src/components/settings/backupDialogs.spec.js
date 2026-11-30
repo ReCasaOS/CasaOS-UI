@@ -577,3 +577,35 @@ describe('the running tab after a passing error', () => {
 		}
 	})
 })
+
+describe('the running tab of the destinations', () => {
+	// the dialog can close before the box first says what runs: nothing must keep asking after it
+	it('asks no more once the dialog has closed during the first answer', async () => {
+		vi.useFakeTimers()
+		try {
+			let answerRunning
+			const getRunning = vi.fn(() => new Promise((resolve) => {
+				answerRunning = resolve
+			}))
+			const wrapper = mount(BackupDestinations, {
+				attachTo: document.body,
+				global: {
+					plugins: [Buefy, i18n],
+					mocks: {
+						$api: { backup: { getRuns: answer([]), getDestinations: answer([]), getRunning } },
+						$openAPI: { appGrid: { getAppGrid: answer([]) } },
+						$buefy: { toast: { open() {} }, dialog: { confirm() {} }, modal: { open() {} } },
+					},
+				},
+			})
+			await vi.advanceTimersByTimeAsync(0)
+			wrapper.unmount()
+			answerRunning({ data: { backups: [], passes: [] } })
+			await vi.advanceTimersByTimeAsync(30000)
+
+			expect(getRunning).toHaveBeenCalledTimes(1)
+		} finally {
+			vi.useRealTimers()
+		}
+	})
+})

@@ -475,6 +475,27 @@ describe('health strip backup that runs', () => {
 		}
 	})
 
+	it('reads no more once the dashboard is gone, even when an answer comes after', async () => {
+		vi.useFakeTimers()
+		try {
+			let answer
+			const getRunning = vi.fn(() => new Promise((resolve) => {
+				answer = resolve
+			}))
+			const wrapper = strip({ getRunning })
+			await vi.advanceTimersByTimeAsync(0)
+			const asked = getRunning.mock.calls.length
+
+			wrapper.unmount()
+			answer({ data: { backups: [seerr], passes: [] } })
+			await vi.advanceTimersByTimeAsync(30000)
+
+			expect(getRunning.mock.calls.length).toBe(asked)
+		} finally {
+			vi.useRealTimers()
+		}
+	})
+
 	it('stays as it was on an AM that cannot say what runs', async () => {
 		const wrapper = strip({ getRunning: () => Promise.reject(new Error('404')) })
 		await settle()
