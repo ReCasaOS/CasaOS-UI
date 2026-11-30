@@ -46,12 +46,52 @@
 
 				<section v-if="status.cpu" class="settings-card has-anatomy mb-3">
 					<div class="_body pt-3">
-						<b-field :label="$t('Processor: energy or performance')" class="mb-1">
-							<b-select :key="drawn" :disabled="Boolean(busy)" :model-value="status.cpu.preference" size="is-small" @update:model-value="prefer">
-								<option v-for="name in status.cpu.available" :key="name" :value="name">{{ $t(preferenceLabel(name)) }}</option>
-							</b-select>
-						</b-field>
-						<p class="_hint">{{ $t('How the processor weighs speed against power. The gain is small on most machines.') }}</p>
+						<template v-if="status.cpu.available && status.cpu.available.length">
+							<b-field :label="$t('Processor: energy or performance')" class="mb-1">
+								<b-select :key="drawn" :disabled="Boolean(busy)" :model-value="status.cpu.preference" size="is-small" @update:model-value="prefer">
+									<option v-for="name in status.cpu.available" :key="name" :value="name">{{ $t(preferenceLabel(name)) }}</option>
+								</b-select>
+							</b-field>
+							<p class="_hint mb-3">{{ $t('How the processor weighs speed against power. The gain is small on most machines.') }}</p>
+						</template>
+						<template v-if="status.cpu.governors && status.cpu.governors.length">
+							<b-field :label="$t('Processor: governor')" class="mb-1">
+								<b-select :key="`g${drawn}`" :disabled="Boolean(busy)" :model-value="status.cpu.governor" size="is-small" @update:model-value="govern">
+									<option v-for="name in status.cpu.governors" :key="name" :value="name">{{ name }}</option>
+								</b-select>
+							</b-field>
+							<p class="_hint mb-3">{{ $t('Who picks the frequency of the processor. "performance" keeps it high and refuses the preference above; "powersave" follows the load.') }}</p>
+						</template>
+						<div v-if="status.cpu.turbo !== undefined && status.cpu.turbo !== null" class="_row">
+							<div class="_grow">
+								<p class="has-text-weight-medium">{{ $t('Turbo') }}</p>
+								<p class="_hint">{{ $t('Lets the processor go past its base frequency for short bursts. Off, it stays cooler and slower under load; idle power hardly changes.') }}</p>
+							</div>
+							<b-switch :key="`t${drawn}`" :disabled="Boolean(busy)" :model-value="status.cpu.turbo" size="is-small" @update:model-value="turbo" />
+						</div>
+					</div>
+				</section>
+
+				<!-- what the machine really does with it: a reading a minute, kept for a day by the box -->
+				<section v-if="monitor" class="settings-card has-anatomy mb-3" data-monitor>
+					<div class="_body pt-3">
+						<p class="has-text-weight-medium mb-1">{{ $t('What the machine does') }}</p>
+						<p class="_hint mb-2">{{ $t('{asleep} of the {allowed} parts allowed to sleep are asleep now.', { asleep: monitor.asleep, allowed: monitor.allowed }) }}</p>
+						<template v-if="power.points">
+							<p class="_hint">{{ $t('Processor package over {span}: {low} to {high} W, {mean} W on average', power) }}</p>
+							<svg :aria-label="$t('Processor package power')" class="_spark" preserveAspectRatio="none" role="img" viewBox="0 0 100 24">
+								<polyline :points="power.points" fill="none" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" />
+							</svg>
+						</template>
+						<template v-for="group in residency" :key="group.title">
+							<p class="_hint mt-2">{{ $t(group.title) }}</p>
+							<div v-for="state in group.states" :key="state.name" class="_share">
+								<span class="_state">{{ state.name }}</span>
+								<progress :value="state.share" class="progress is-small is-primary" max="1"></progress>
+								<span class="_percent">{{ Math.round(state.share * 100) }} %</span>
+							</div>
+						</template>
+						<p v-if="!power.points && !residency.length" class="_hint">{{ $t('The first figures come a minute after the box starts.') }}</p>
 					</div>
 				</section>
 
@@ -84,11 +124,45 @@ export default {
 			const w = this.status && this.status.package_watts
 			return typeof w === 'number' ? w.toFixed(2) : ''
 		},
+		monitor() {
+			return this.status && this.status.monitor
+		},
+		// the package power of the day as a line, with its lowest, highest and mean
+		power() {
+			const watts = ((this.monitor && this.monitor.history) || []).filter(reading => typeof reading.watts === 'number').map(reading => reading.watts)
+			if (watts.length < 2) {
+				return {}
+			}
+			const low = Math.min(...watts)
+			const high = Math.max(...watts)
+			const span = high - low || 1
+			const points = watts.map((w, i) => `${(i / (watts.length - 1) * 100).toFixed(2)},${(22 - (w - low) / span * 20).toFixed(2)}`).join(' ')
+			const minutes = watts.length
+			return {
+				points,
+				low: low.toFixed(2),
+				high: high.toFixed(2),
+				mean: (watts.reduce((sum, w) => sum + w, 0) / watts.length).toFixed(2),
+				span: minutes >= 120 ? this.$t('{n} h', { n: Math.round(minutes / 60) }) : this.$t('{n} min', { n: minutes }),
+			}
+		},
+		// where the last minute went: the package's own states when the machine tells them, and the cores'
+		residency() {
+			const groups = []
+			if (this.monitor && this.monitor.package && this.monitor.package.length) {
+				groups.push({ title: 'Idle states of the whole processor, last minute', states: this.monitor.package })
+			}
+			if (this.monitor && this.monitor.cores && this.monitor.cores.length) {
+				groups.push({ title: 'Idle states of the cores, last minute', states: this.monitor.cores })
+			}
+			return groups
+		},
 		anyOff() {
 			return Boolean(this.status && this.status.items.some(item => !item.saving))
 		},
 		anyChosen() {
-			return Boolean(this.status && (this.status.items.some(item => item.chosen) || (this.status.cpu && this.status.cpu.chosen)))
+			const cpu = (this.status && this.status.cpu) || {}
+			return Boolean(this.status && (this.status.items.some(item => item.chosen) || cpu.chosen || cpu.governor_chosen || cpu.turbo_chosen))
 		},
 	},
 	mounted() {
@@ -169,9 +243,44 @@ export default {
 				onConfirm: () => this.call('all', () => this.$api.sys.setPowerTuning({ all: true })),
 			})
 		},
+		govern(governor) {
+			return this.call('cpu', () => this.$api.sys.setPowerTuning({ governor }))
+		},
+		turbo(on) {
+			return this.call('cpu', () => this.$api.sys.setPowerTuning({ turbo: on ? 'on' : 'off' }))
+		},
 		restore() {
 			return this.call('restore', () => this.$api.sys.restorePowerTuning())
 		},
 	},
 }
 </script>
+
+<style lang="scss" scoped>
+.power-tuning-modal {
+	// the day's power as one thin line
+	._spark {
+		display: block;
+		width: 100%;
+		height: 2.5rem;
+		color: var(--casa-text-secondary);
+	}
+
+	// one idle state: its name, a bar, its share
+	._share {
+		display: grid;
+		grid-template-columns: 3.5rem 1fr 3rem;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 0.75rem;
+
+		.progress {
+			margin: 0;
+		}
+
+		._percent {
+			text-align: right;
+		}
+	}
+}
+</style>
