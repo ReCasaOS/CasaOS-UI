@@ -692,7 +692,8 @@ describe('app section VM tiles', () => {
 		expect(listVirtualMachines).not.toHaveBeenCalled()
 
 		hide(false)
-		vm.canWrite = true
+		// the lists are read again as well when the page is shown
+		vm.getList = vi.fn()
 		await AppSection.methods.onVisibility.call(vm)
 		expect(listVirtualMachines).toHaveBeenCalledTimes(1)
 		await vi.advanceTimersByTimeAsync(5000)
@@ -1164,6 +1165,28 @@ describe('app section reading its lists on a timer', () => {
 		vi.advanceTimersByTime(5000)
 		expect(vm.getList).toHaveBeenCalledTimes(1)
 		clearInterval(vm.ListRefreshTimer)
+	})
+
+	// CasaOS#223: each reading has Docker list every app's containers
+	it('does not read while the page is hidden, the owner’s either, and reads at once when it is shown again', () => {
+		vi.useFakeTimers()
+		const hide = hidden => Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+		const vm = { canWrite: true, getList: vi.fn(), listReading: 0, pollVms: vi.fn(), $store: { getters: { canReadModule: () => false } } }
+		AppSection.methods.startListTimer.call(vm)
+		try {
+			hide(true)
+			vi.advanceTimersByTime(30000)
+			expect(vm.getList).not.toHaveBeenCalled()
+
+			hide(false)
+			AppSection.methods.onVisibility.call(vm)
+			expect(vm.getList).toHaveBeenCalledTimes(1)
+			vi.advanceTimersByTime(5000)
+			expect(vm.getList).toHaveBeenCalledTimes(2)
+		} finally {
+			hide(false)
+			clearInterval(vm.ListRefreshTimer)
+		}
 	})
 })
 
