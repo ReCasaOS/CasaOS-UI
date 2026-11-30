@@ -17,6 +17,11 @@ const cloud = {
 		return api.get(`${PREFIX}`, data)
 	},
 
+	// adds a drive signed in to with the backup sign-in: { backend: drive | dropbox | onedrive, token, parameters } (CasaOS#176)
+	add(data) {
+		return api.post(`${PREFIX}`, data)
+	},
+
 	// delete storage
 	umount(data) {
 		return api.delete(`${PREFIX}`, data)
