@@ -19,7 +19,8 @@ const cloud = {
 
 	// adds a drive signed in to with the backup sign-in: { backend: drive | dropbox | onedrive, token, parameters } (CasaOS#176)
 	add(data) {
-		return api.post(`${PREFIX}`, data)
+		// the box asks the provider, saves the remote and mounts it: longer than the usual minute on a slow link
+		return api.post(`${PREFIX}`, data, { timeout: 180000 })
 	},
 
 	// delete storage

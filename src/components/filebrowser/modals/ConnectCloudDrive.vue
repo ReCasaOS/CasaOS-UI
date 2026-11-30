@@ -14,9 +14,9 @@
 		<section class="modal-card-body">
 			<section class="settings-card">
 				<p class="mb-3">{{ $t('Sign in to {name} in a new tab. The drive then appears in Files, under its account name.', { name }) }}</p>
-				<b-button :loading="busy === 'start'" rounded type="is-primary" @click="start">
-					{{ url ? $t('Open the sign-in page again') : $t('Sign in') }}
-				</b-button>
+				<!-- once started, the link is opened again as it is: starting again would end the sign-in waiting on the box -->
+				<a v-if="url" :href="url" rel="noopener noreferrer" target="_blank">{{ $t('Open the sign-in page again') }}</a>
+				<b-button v-else :loading="busy === 'start'" rounded type="is-primary" @click="start">{{ $t('Sign in') }}</b-button>
 
 				<template v-if="url">
 					<p class="_has-text-gray is-size-7 mt-4 mb-2">
@@ -95,7 +95,7 @@ export default {
 			try {
 				const { token, parameters } = (await this.$api.backup.signInFinish(this.redirected.trim())).data.data
 				const res = await this.$api.cloud.add({ backend: this.backend, token, parameters })
-				const again = res.data.message === 'this account was already added'
+				const again = Boolean(res.data.data && res.data.data.again)
 				this.$buefy.toast.open({
 					message: escape(again ? this.$t('This account was already connected: it is mounted again.') : this.$t('{name} is connected.', { name: this.name })),
 					type: again ? 'is-warning' : 'is-success',

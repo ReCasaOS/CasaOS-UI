@@ -26,7 +26,7 @@ describe('connecting a cloud drive to Files (CasaOS#176)', () => {
 		const open = vi.spyOn(window, 'open').mockImplementation(() => null)
 		const signIn = vi.fn(() => Promise.resolve({ data: { data: { url: GOOGLE } } }))
 		const signInFinish = vi.fn(() => Promise.resolve({ data: { data: { token: '{"access_token":"a"}' } } }))
-		const add = vi.fn(() => Promise.resolve({ data: { message: 'ok' } }))
+		const add = vi.fn(() => Promise.resolve({ data: { message: 'ok', data: { again: false } } }))
 		const { wrapper, emit } = modal({ backup: { signIn, signInFinish }, cloud: { add } })
 
 		await wrapper.findAll('button').find(b => b.text() === 'Sign in').trigger('click')
@@ -50,7 +50,7 @@ describe('connecting a cloud drive to Files (CasaOS#176)', () => {
 		const open = vi.spyOn(window, 'open').mockImplementation(() => null)
 		const signIn = vi.fn(() => Promise.resolve({ data: { data: { url: 'javascript:alert(1)' } } }))
 		const signInFinish = vi.fn(() => Promise.resolve({ data: { data: { token: 't', parameters: { drive_id: 'd', drive_type: 'personal' } } } }))
-		const add = vi.fn(() => Promise.resolve({ data: { message: 'ok' } }))
+		const add = vi.fn(() => Promise.resolve({ data: { message: 'ok', data: { again: false } } }))
 		const { wrapper } = modal({ backup: { signIn, signInFinish }, cloud: { add } }, { backend: 'onedrive', name: 'OneDrive' })
 
 		await wrapper.findAll('button').find(b => b.text() === 'Sign in').trigger('click')
