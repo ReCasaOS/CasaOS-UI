@@ -1,5 +1,6 @@
 <template>
 	<!-- the sleep of idle hard disks (CasaOS#213); silent on a box whose LocalStorage is older -->
+	<b-message v-if="!state && loadError" class="mt-4 mb-0" size="is-small" type="is-danger">{{ $t('Hard disk sleep') }}: {{ loadError }}</b-message>
 	<div v-if="state" class="spindown settings-card p-0 mt-4">
 		<div class="_head">
 			<span :class="enabled ? 'is-info' : ''" class="_tile"><b-icon icon="power-sleep" /></span>
@@ -53,7 +54,7 @@ import { renderSize } from '@/mixins/file_utils'
 export default {
 	name: 'spindown-panel',
 	data() {
-		return { state: null, enabled: false, minutes: 60, own: {}, changed: false, isSaving: false }
+		return { state: null, loadError: '', enabled: false, minutes: 60, own: {}, changed: false, isSaving: false }
 	},
 	computed: {
 		disks() {
@@ -80,7 +81,8 @@ export default {
 			this.state = state
 			this.enabled = !!state.config.enabled
 			this.minutes = state.config.minutes || 60
-			const own = {}
+			// the disks set apart that are not plugged now keep their time when this is saved
+			const own = { ...(state.config.disks || {}) }
 			for (const disk of state.disks || []) {
 				own[disk.id] = disk.own ? disk.minutes : null
 			}
@@ -91,8 +93,11 @@ export default {
 			try {
 				const res = await this.$api.disks.spindown()
 				this.take(res.data.data)
-			} catch {
+			} catch (e) {
+				// an older LocalStorage answers 400 (or 404) to a route it lacks: the card stays away; any other failure is said
+				const status = e?.response?.status
 				this.state = null
+				this.loadError = status === 400 || status === 404 ? '' : e?.response?.data?.message || String(e)
 			}
 		},
 		async save() {

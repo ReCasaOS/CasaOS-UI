@@ -51,10 +51,26 @@ describe('the hard disk sleep card', () => {
 		expect(wrapper.findAll('button').some(b => b.text() === 'Save')).toBe(false)
 	})
 
-	it('stays out of the way when LocalStorage is older', async () => {
-		const wrapper = mount(SpindownPanel, { global: { plugins: [Buefy, i18n], mocks: { $api: { disks: { spindown: () => Promise.reject(new Error('400')) } } } } })
+	it('stays out of the way when LocalStorage is older, and says any other failure', async () => {
+		const older = mount(SpindownPanel, { global: { plugins: [Buefy, i18n], mocks: { $api: { disks: { spindown: () => Promise.reject(Object.assign(new Error('400'), { response: { status: 400 } })) } } } } })
 		await flushPromises()
-		expect(wrapper.find('.spindown').exists()).toBe(false)
+		expect(older.find('.spindown').exists()).toBe(false)
+		expect(older.text()).toBe('')
+
+		const broken = mount(SpindownPanel, { global: { plugins: [Buefy, i18n], mocks: { $api: { disks: { spindown: () => Promise.reject(Object.assign(new Error('500'), { response: { status: 500, data: { message: 'hdparm timed out' } } })) } } } } })
+		await flushPromises()
+		expect(broken.text()).toContain('hdparm timed out')
+	})
+
+	it('keeps the time of a disk set apart that is not plugged now', async () => {
+		const state = { config: { enabled: true, minutes: 60, disks: { 'ata-UNPLUGGED': 0 } }, choices: [15, 30, 60, 120, 180], disks: [disks[0]], hdparm: true }
+		const { wrapper, setSpindown } = panel(state)
+		await flushPromises()
+		wrapper.vm.changed = true
+		await wrapper.vm.$nextTick()
+		await wrapper.findAll('button').find(b => b.text() === 'Save').trigger('click')
+		await flushPromises()
+		expect(setSpindown).toHaveBeenCalledWith({ enabled: true, minutes: 60, disks: { 'ata-UNPLUGGED': 0 } })
 	})
 
 	it('has its words in French and Portuguese', () => {
