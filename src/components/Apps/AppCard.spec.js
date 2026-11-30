@@ -520,6 +520,18 @@ describe('an update the box blocked for its vulnerabilities', () => {
 		return { wrapper, toast, modal, fire, ask }
 	}
 
+	// the server checks the app again before it answers: "is up to date" under a badge
+	// that still says "update" is the badge of before the check
+	it('reads the offers again once the server answered the update', async () => {
+		const { wrapper, ask } = await setup()
+		vi.mocked(refreshVulnScan).mockClear()
+
+		await ask()
+
+		expect(refreshVulnScan).toHaveBeenCalledWith({ force: true })
+		expect(wrapper.emitted('updateState')).toHaveLength(1)
+	})
+
 	it('opens the blocked window when this card asked for the update', async () => {
 		const { wrapper, modal, fire, ask } = await setup()
 		await ask()
@@ -1224,6 +1236,23 @@ describe('app card vulnerability badge', () => {
 		expect(chips).toHaveLength(1)
 		expect(chips[0].text()).toBe('2 critical · update')
 		expect(chips[0].classes()).toContain('is-critical')
+		compact.unmount()
+	})
+
+	// the module keeps the offers five minutes: after "is up to date" its summary still says actionable
+	it('shows no "update" chip once the grid says no update is offered', async () => {
+		found()
+		const classic = await card({ update_available: false })
+		expect(badges(classic)).toEqual([])
+		classic.unmount()
+
+		const compact = mount(AppCard, {
+			props: { compact: true, item: { name: 'syncthing', app_type: 'v2app', status: 'running', title: { en_us: 'Syncthing' }, update_available: false } },
+			global: { plugins: [Buefy, i18n], provide: { homeShowFiles: () => {}, openAppStore: () => {} }, mocks: { $baseIp: 'localhost', $store: { getters: { canWrite: true, canReadModule: () => true } } } },
+			attachTo: document.body,
+		})
+		await nextTick()
+		expect(compact.findAll('.update-chip')).toHaveLength(0)
 		compact.unmount()
 	})
 
