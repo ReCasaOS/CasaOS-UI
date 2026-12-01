@@ -62,6 +62,16 @@ const disks = {
 		return api.post(`${PREFIX}/raid/${encodeURIComponent(name)}/filesystem`, {}, { timeout: 600000 })
 	},
 
+	// the logical volumes (LVM) and the room their volume groups have left; { available: false } on a box without LVM
+	lvm() {
+		return api.get(`${PREFIX}/lvm`)
+	},
+
+	// gives the logical volume at path all the room its group has left and grows its filesystem; it can take minutes
+	extendLvm(path) {
+		return api.post(`${PREFIX}/lvm/extend`, { path }, { timeout: 600000 })
+	},
+
 	// SnapRAID: how the protection of the merged storage stands (set up or not, the action at work, how each ended)
 	snapraid() {
 		return api.get(`${PREFIX}/snapraid`)

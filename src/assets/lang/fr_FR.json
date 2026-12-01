@@ -4176,5 +4176,15 @@
   "a token is saved": "un jeton est enregistré",
   "Show {name} in the top bar": "Afficher {name} dans la barre du haut",
   "Show in the top bar": "Afficher dans la barre du haut",
-  "{n} more": "{n} de plus"
+  "{n} more": "{n} de plus",
+  "unused in the volume group {group}": "non utilisés dans le groupe de volumes {group}",
+  "Use this space": "Utiliser cet espace",
+  "Extend {name}?": "Étendre {name} ?",
+  "{name} gains {size}, taken from the volume group {group}. The data stays in place and the storage stays usable meanwhile. This cannot be undone: the space will no longer be there for other volumes or for LVM snapshots.": "{name} gagne {size}, pris dans le groupe de volumes {group}. Les données restent en place et le stockage reste utilisable pendant l'opération. Cela ne s'annule pas : l'espace ne sera plus disponible pour d'autres volumes ni pour des instantanés LVM.",
+  "Extend": "Étendre",
+  "{name} now uses the space of its volume group.": "{name} utilise maintenant l'espace de son groupe de volumes.",
+  "This kind of LVM volume is not extended from here.": "Ce type de volume LVM ne s'étend pas d'ici.",
+  "The volume group is not ready (incomplete, exported or read-only).": "Le groupe de volumes n'est pas prêt (incomplet, exporté ou en lecture seule).",
+  "Only ext4 storages are extended from here.": "Seuls les stockages ext4 s'étendent d'ici.",
+  "An extension is already running.": "Une extension est déjà en cours."
 }
