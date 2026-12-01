@@ -4195,6 +4195,7 @@
   "Update without a copy": "Mettre à jour sans copie",
   "Update with a copy again": "Mettre à jour avec une copie",
   "How this app is updated could not be changed": "La façon de mettre à jour cette app n'a pas pu être changée",
+  "The box did not answer: try again.": "La box n'a pas répondu : réessayez.",
   "There is no copy from before the last update.": "Il n'y a pas de copie d'avant la dernière mise à jour.",
   "Go back to {from}, as it was on {date}? Everything {app} wrote since the update is lost.": "Revenir à {from}, tel qu'il était le {date} ? Tout ce que {app} a écrit depuis la mise à jour est perdu.",
   " Not put back: {paths}.": " Pas remis : {paths}.",

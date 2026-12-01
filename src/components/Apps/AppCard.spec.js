@@ -1560,6 +1560,34 @@ describe('app card copy before an update', () => {
 		wrapper.unmount()
 	})
 
+	it('says the box did not answer when an error carries no message, and no copy only when the go-back finds none', async () => {
+		const toast = vi.fn()
+		const confirm = vi.fn()
+		const last = () => toast.mock.calls.at(-1)[0].message
+		vi.spyOn(updates, 'getBeforeUpdate').mockRejectedValueOnce({})
+		const wrapper = await card({ before_update: true }, { ...owner, $buefy: { dialog: { confirm }, toast: { open: toast } } })
+		document.querySelector('[data-drop-copy]').click()
+		await flushPromises()
+		expect(last()).toBe('The box did not answer: try again.')
+
+		vi.spyOn(updates, 'getBeforeUpdate').mockReturnValue(answer({ copy }))
+		document.querySelector('[data-go-back]').click()
+		await flushPromises()
+		vi.spyOn(updates, 'restoreBeforeUpdate').mockRejectedValueOnce({ response: { status: 404 } })
+		await confirm.mock.calls.at(-1)[0].onConfirm()
+		expect(last()).toBe('There is no copy from before the last update.')
+		vi.spyOn(updates, 'restoreBeforeUpdate').mockRejectedValueOnce({ response: { status: 500 } })
+		await confirm.mock.calls.at(-1)[0].onConfirm()
+		expect(last()).toBe('The box did not answer: try again.')
+
+		// the box answered with no copy at all: that is what it says
+		vi.spyOn(updates, 'getBeforeUpdate').mockReturnValue(answer({}))
+		document.querySelector('[data-go-back]').click()
+		await flushPromises()
+		expect(last()).toBe('There is no copy from before the last update.')
+		wrapper.unmount()
+	})
+
 	it('deletes the copy once confirmed, its size in the question', async () => {
 		vi.spyOn(updates, 'getBeforeUpdate').mockReturnValue(answer({ copy }))
 		const drop = vi.spyOn(updates, 'dropBeforeUpdate').mockResolvedValue({})

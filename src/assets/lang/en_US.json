@@ -4193,6 +4193,7 @@
   "Update without a copy": "Update without a copy",
   "Update with a copy again": "Update with a copy again",
   "How this app is updated could not be changed": "How this app is updated could not be changed",
+  "The box did not answer: try again.": "The box did not answer: try again.",
   "There is no copy from before the last update.": "There is no copy from before the last update.",
   "Go back to {from}, as it was on {date}? Everything {app} wrote since the update is lost.": "Go back to {from}, as it was on {date}? Everything {app} wrote since the update is lost.",
   " Not put back: {paths}.": " Not put back: {paths}.",

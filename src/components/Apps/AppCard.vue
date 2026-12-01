@@ -1248,9 +1248,11 @@ export default {
 			}
 		},
 
-		failed(err) {
+		// noCopy: the box said there is no copy, by its answer or a go-back's 404
+		failed(err, noCopy = false) {
+			const fallback = noCopy ? this.$t('There is no copy from before the last update.') : err?.message || this.$t('The box did not answer: try again.')
 			this.$buefy.toast.open({
-				message: escape(err?.response?.data?.message || err?.message || this.$t('There is no copy from before the last update.')),
+				message: escape(err?.response?.data?.message || fallback),
 				type: 'is-danger',
 				duration: 5000,
 			})
@@ -1262,7 +1264,7 @@ export default {
 				const copy = (await updates.getBeforeUpdate(this.item.name)).data.data?.copy
 				if (copy)
 					return copy
-				this.failed()
+				this.failed(null, true)
 			} catch (err) {
 				this.failed(err)
 			}
@@ -1298,7 +1300,7 @@ export default {
 				this.$buefy.toast.open({ message: escape(this.$t('{app} is going back to the version before.', { app: this.containerName })), type: 'is-success' })
 				this.$emit('updateState')
 			} catch (err) {
-				this.failed(err)
+				this.failed(err, err?.response?.status === 404)
 			}
 		},
 
