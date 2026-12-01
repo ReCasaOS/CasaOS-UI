@@ -269,9 +269,8 @@ const SECURITY_RETRY_MS = 60000
 // the same wait for the AI access card
 const AI_ACCESS_RETRY_MS = 60000
 
-// how often an account that cannot write reads the lists again, in place of the bus's events
-const USER_REFRESH_MS = 10000
-const OWNER_REFRESH_MS = 5000
+// how often the lists are read again: an account that cannot write has no bus's events, the owner has them as well
+const LIST_REFRESH_MS = 10000
 
 // a tile per VM right after the Virtual Machines card, in whichever list has that card
 function withVmTiles(apps, vms) {
@@ -582,12 +581,11 @@ export default {
 		reloadList() {
 			this.getList()
 		},
-		// The owner's lists follow the bus and are read every 5 s as well. An account that cannot write has no bus: it reads them
-		// every 10 s. Neither reads while the page is hidden: each reading has Docker list every app's containers, which kept
-		// dockerd and containerd busy for a dashboard nobody was looking at (CasaOS#223). Both read at once when it is shown again.
+		// The lists are read every 10 s; the owner's follow the bus as well, an account that cannot write has none. Neither reads
+		// while the page is hidden: each reading costs Docker, which kept dockerd and containerd busy for a dashboard nobody was
+		// looking at, and every 5 s for one left open (CasaOS#223). Both read at once when it is shown again.
 		startListTimer() {
 			clearInterval(this.ListRefreshTimer)
-			const owner = this.canWrite
 			this.ListRefreshTimer = setInterval(() => {
 				// a read still on its way is not asked again
 				if (document.hidden || Date.now() - this.listReading < LIST_READ_STUCK_MS) {
@@ -598,7 +596,7 @@ export default {
 				if (this.$store.getters.canReadModule('backups')) {
 					refreshBackupStatus()
 				}
-			}, owner ? OWNER_REFRESH_MS : USER_REFRESH_MS)
+			}, LIST_REFRESH_MS)
 		},
 
 		// the built-in cards of the rights of the account: the store and the files are not a user's
