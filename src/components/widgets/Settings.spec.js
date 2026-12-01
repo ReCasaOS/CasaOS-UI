@@ -151,6 +151,8 @@ describe('widgets settings: the size of an API widget', () => {
 
 		await wrapper.find('.size-toggle').trigger('click')
 		expect(wrapper.emitted('change').at(-1)[0]).toEqual([{ name: 'clock', show: true }, { name: 'custom:ab12cd34', show: true }])
+		// the key is gone, not empty: the list is equal to what a box without sizes has
+		expect(Object.keys(wrapper.emitted('change').at(-1)[0][1])).toEqual(['name', 'show'])
 		wrapper.unmount()
 	})
 

@@ -12,12 +12,13 @@
 							:title="chipTitle(card, item)" class="beta-chip">
 							<b-icon :icon="card ? card.icon : cardFallbackIcon" pack="casa" size="is-small" />
 							<!-- a bare figure says nothing: the name of the widget comes with it -->
-							<span class="chip-name">{{ (card && card.title) || item.title }}</span>
+							<span class="chip-name">{{ (card && card.title) || item.title || item.id }}</span>
 							<span :class="`is-${chipLevel(card)}`" class="chip-value">{{ chipValue(card) }}</span>
 						</component>
 					</template>
 				</ModuleCard>
-				<b-dropdown v-if="chipCards.length > chipsShown" :mobile-modal="false" aria-role="list" class="beta-chips-more" position="is-bottom-left">
+				<b-dropdown v-if="chipCards.length > chipsShown" :mobile-modal="false" :trigger-tabindex="-1" aria-role="list" class="beta-chips-more"
+					position="is-bottom-left">
 					<template #trigger>
 						<button :aria-label="$t('{n} more', { n: chipCards.length - chipsShown })" class="beta-chip" type="button">
 							+{{ chipCards.length - chipsShown }}
@@ -31,7 +32,7 @@
 									:rel="card && card.link ? 'noopener noreferrer' : undefined" :target="card && card.link ? '_blank' : undefined"
 									class="chip-row">
 									<b-icon :icon="card ? card.icon : cardFallbackIcon" pack="casa" size="is-small" />
-									<span class="chip-name">{{ (card && card.title) || item.title }}</span>
+									<span class="chip-name">{{ (card && card.title) || item.title || item.id }}</span>
 									<span :class="`is-${chipLevel(card)}`" class="chip-value">{{ chipValue(card) }}</span>
 								</component>
 							</template>
@@ -722,7 +723,7 @@ export default {
 			return (card?.rows[0]?.value ? card.rows[0].level : card?.status?.level) || 'none'
 		},
 		chipTitle(card, item) {
-			const title = card?.title || item.title
+			const title = card?.title || item.title || item.id
 			const label = card?.rows[0]?.value ? card.rows[0].label : ''
 			return label && label !== title ? `${title}: ${label}` : title
 		},
@@ -1175,7 +1176,8 @@ export default {
 // The chips are drawn in the top bar of the home (a Teleport): styled here, where their markup is.
 .beta-chips {
 	display: flex;
-	flex-shrink: 0;
+	// narrower than its chips on a phone: they go on a second line, the bar does not scroll
+	min-width: 0;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 0.25rem;
@@ -1229,6 +1231,25 @@ export default {
 	max-width: 6rem;
 	opacity: 0.7;
 	text-overflow: ellipsis;
+}
+
+// above the app cards' badges (z-index 20 and 30), and the dashboard's glass in both themes, as the weather's menu
+.beta-chips-more :deep(.dropdown-menu) {
+	z-index: 40;
+}
+
+.beta-chips-more :deep(.dropdown-content) {
+	border: 1px solid rgba(255, 255, 255, 0.08);
+	border-radius: 1rem;
+	background: rgba(11, 18, 32, 0.85);
+	backdrop-filter: blur(18px);
+	color: #f1f5f9;
+}
+
+.beta-chips-more :deep(.dropdown-item) {
+	min-width: 14rem;
+	padding: 0.5rem 1rem;
+	color: #f1f5f9;
 }
 
 .chip-row {
