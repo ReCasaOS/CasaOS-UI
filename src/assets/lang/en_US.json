@@ -4171,5 +4171,8 @@
   "{count} fields to correct": "{count} fields to correct",
   "{count} deployment": "{count} deployment",
   "{count} deployments": "{count} deployments",
-  "a token is saved": "a token is saved"
+  "a token is saved": "a token is saved",
+  "Show {name} in the top bar": "Show {name} in the top bar",
+  "Show in the top bar": "Show in the top bar",
+  "{n} more": "{n} more"
 }

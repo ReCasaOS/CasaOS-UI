@@ -13,13 +13,18 @@
 // An API widget is a widget named `custom:<id>` (the id the core gives: 8 characters, a-z and 0-9), kept by the same rule.
 export const MODULE_WIDGET = /^(?:module:[a-z][a-z0-9-]{0,31}|custom:[a-z0-9]{8})$/
 
+// An API widget can be drawn small, as a chip in the top bar of the new home: its entry then has `size: 'compact'`. The key is there
+// only when it is set, so that a list without it is equal to what was saved. Nothing else has a size.
+export const isCompact = widget => widget?.size === 'compact' && typeof widget.name === 'string' && widget.name.startsWith('custom:')
+const sized = widget => (isCompact(widget) ? { size: 'compact' } : {})
+
 export function combineWidgetSettings(shipped, saved) {
 	const known = new Map(shipped.map(widget => [widget.name, widget]))
 	const kept = []
 	for (const widget of Array.isArray(saved) ? saved : []) {
 		if (!widget || typeof widget.name !== 'string' || (!known.has(widget.name) && !MODULE_WIDGET.test(widget.name)) || kept.some(k => k.name === widget.name))
 			continue
-		kept.push({ name: widget.name, show: typeof widget.show === 'boolean' ? widget.show : (known.get(widget.name)?.show ?? true) })
+		kept.push({ name: widget.name, show: typeof widget.show === 'boolean' ? widget.show : (known.get(widget.name)?.show ?? true), ...sized(widget) })
 	}
 
 	const added = shipped

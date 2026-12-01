@@ -4172,5 +4172,8 @@
   "{count} fields to correct": "{count} campos a corrigir",
   "{count} deployment": "{count} implantação",
   "{count} deployments": "{count} implantações",
-  "a token is saved": "há um token salvo"
+  "a token is saved": "há um token salvo",
+  "Show {name} in the top bar": "Mostrar {name} na barra superior",
+  "Show in the top bar": "Mostrar na barra superior",
+  "{n} more": "Mais {n}"
 }

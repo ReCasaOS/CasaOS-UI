@@ -4173,5 +4173,8 @@
   "{count} fields to correct": "{count} champs à corriger",
   "{count} deployment": "{count} déploiement",
   "{count} deployments": "{count} déploiements",
-  "a token is saved": "un jeton est enregistré"
+  "a token is saved": "un jeton est enregistré",
+  "Show {name} in the top bar": "Afficher {name} dans la barre du haut",
+  "Show in the top bar": "Afficher dans la barre du haut",
+  "{n} more": "{n} de plus"
 }
