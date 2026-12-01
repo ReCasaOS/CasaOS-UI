@@ -368,11 +368,12 @@ describe('the dashboard in the session of an account of role user', () => {
 		expect(utilizationReads()).toBe(0)
 	}, 60000)
 
-	it('lets the owner keep its own pace of 5 s', async () => {
+	// CasaOS#223: every 5 s kept Docker busy for a dashboard left open
+	it('reads the owner’s lists every 10 s as well', async () => {
 		signedInAs('admin')
 		await boot({ minute: false })
 		calls.length = 0
 		await pass(30000)
-		expect(gridReads()).toBeGreaterThanOrEqual(6)
+		expect(gridReads()).toBe(3)
 	}, 60000)
 })

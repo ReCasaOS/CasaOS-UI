@@ -1158,11 +1158,24 @@ describe('app section reading its lists on a timer', () => {
 		const vm = { canWrite: true, getList: vi.fn(), listReading: Date.now(), $store: { getters: { canReadModule: () => false } } }
 		AppSection.methods.startListTimer.call(vm)
 
-		vi.advanceTimersByTime(5000)
+		vi.advanceTimersByTime(10000)
 		expect(vm.getList).not.toHaveBeenCalled()
 
 		vm.listReading = 0
-		vi.advanceTimersByTime(5000)
+		vi.advanceTimersByTime(10000)
+		expect(vm.getList).toHaveBeenCalledTimes(1)
+		clearInterval(vm.ListRefreshTimer)
+	})
+
+	// CasaOS#223: the owner follows the bus as well, and a reading every 5 s kept Docker busy for a dashboard left open
+	it('reads the owner’s lists every 10 s, as an account that cannot write', () => {
+		vi.useFakeTimers()
+		const vm = { canWrite: true, getList: vi.fn(), listReading: 0, $store: { getters: { canReadModule: () => false } } }
+		AppSection.methods.startListTimer.call(vm)
+
+		vi.advanceTimersByTime(9999)
+		expect(vm.getList).not.toHaveBeenCalled()
+		vi.advanceTimersByTime(1)
 		expect(vm.getList).toHaveBeenCalledTimes(1)
 		clearInterval(vm.ListRefreshTimer)
 	})
@@ -1181,7 +1194,7 @@ describe('app section reading its lists on a timer', () => {
 			hide(false)
 			AppSection.methods.onVisibility.call(vm)
 			expect(vm.getList).toHaveBeenCalledTimes(1)
-			vi.advanceTimersByTime(5000)
+			vi.advanceTimersByTime(10000)
 			expect(vm.getList).toHaveBeenCalledTimes(2)
 		} finally {
 			hide(false)
