@@ -303,17 +303,21 @@ export default {
 			// the modules the core lists, and the icon each card said it has once it was read: for the settings of the widgets
 			cardsListed: [],
 			cardIcons: {},
+			// the saves of the settings go one after the other, and only the last one says what is shown
+			widgetsSave: Promise.resolve(),
+			widgetsSerial: 0,
 		}
 	},
 	computed: {
 		// What the settings can order and hide here: the cards and the API widgets. A hidden card is never read, so it is not in
-		// `moduleCards`: it is known by the choice that was saved for it, as long as the core still lists its module.
+		// `moduleCards`: it is known by the choice that was saved for it, as long as the core still lists its module. So is one that
+		// has just been shown again, while it is read or when that reading fails: it can still be hidden from here.
 		orderable() {
 			const saved = Array.isArray(this.savedWidgets) ? this.savedWidgets : []
-			const hidden = this.cardsListed.filter(card => !this.moduleCards.some(read => read.name === card.name)
-				&& saved.find(entry => entry?.name === `module:${card.name}`)?.show === false)
+			const unread = this.cardsListed.filter(card => !this.moduleCards.some(read => read.name === card.name)
+				&& saved.some(entry => entry?.name === `module:${card.name}`))
 			return [
-				...[...this.moduleCards.filter(card => !isTileOnly(this.cardViews[card.name])), ...hidden]
+				...[...this.moduleCards.filter(card => !isTileOnly(this.cardViews[card.name])), ...unread]
 					.map(card => ({ name: `module:${card.name}`, title: card.title, icon: this.cardIcons[card.name] })),
 				...this.apiWidgets.map(widget => ({ name: widget.name, title: widget.title || widget.id, icon: this.cardIcons[widget.name] })),
 			]
@@ -660,24 +664,37 @@ export default {
 		},
 		// The order and what is hidden, as the settings of this page have them now. They go over the choice as the box has it at this
 		// moment, where the widgets of the classic home keep their places. Nothing is written when that choice cannot be read.
-		async widgetsChanged(listed) {
-			try {
-				const res = await this.$api.users.getCustomStorage('widgets_config')
-				// a choice that was never saved is an empty one
-				const saved = res?.status === 200 && res.data === '' ? [] : res?.data?.data
-				if (!Array.isArray(saved))
-					throw new Error('not a list')
-				const full = withAbsent(listed, saved, listed.map(item => item.name))
-				if ((await this.$api.users.setCustomStorage('widgets_config', full))?.data?.success !== 200)
-					throw new Error('not saved')
-				this.savedWidgets = full
-				// a card that was hidden until now has never been read
-				this.loadCards()
-			} catch {
-				// the settings go back to what is saved
-				this.savedWidgets = Array.isArray(this.savedWidgets) ? [...this.savedWidgets] : this.savedWidgets
-				this.$buefy.toast.open({ message: this.$t('The dashboard\'s settings could not be saved.'), type: 'is-danger', duration: 5000 })
-			}
+		widgetsChanged(listed) {
+			if (!Array.isArray(listed))
+				return
+			const serial = ++this.widgetsSerial
+			this.widgetsSave = this.widgetsSave.then(async () => {
+				// a later change is on its way with all of this one: it alone is written
+				if (serial !== this.widgetsSerial)
+					return
+				try {
+					const res = await this.$api.users.getCustomStorage('widgets_config')
+					// a choice that was never saved is an empty one
+					const saved = res?.status === 200 && res.data === '' ? [] : res?.data?.data
+					if (!Array.isArray(saved))
+						throw new Error('not a list')
+					const full = withAbsent(listed, saved.filter(item => typeof item?.name === 'string'), listed.map(item => item.name))
+					if ((await this.$api.users.setCustomStorage('widgets_config', full))?.data?.success !== 200)
+						throw new Error('not saved')
+					if (serial !== this.widgetsSerial)
+						return
+					this.savedWidgets = full
+					// a card that was hidden until now has never been read
+					this.loadCards()
+				} catch {
+					if (serial !== this.widgetsSerial)
+						return
+					// the settings go back to what is saved
+					this.savedWidgets = Array.isArray(this.savedWidgets) ? [...this.savedWidgets] : this.savedWidgets
+					this.$buefy.toast.open({ message: this.$t('The dashboard\'s settings could not be saved.'), type: 'is-danger', duration: 5000 })
+				}
+			})
+			return this.widgetsSave
 		},
 		// a hidden card is not asked for
 		cardsToProbe(list) {

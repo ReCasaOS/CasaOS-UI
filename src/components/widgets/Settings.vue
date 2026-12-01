@@ -81,6 +81,8 @@ export default {
 		// the cards of the modules that exist now: { 'module:<name>': { title, icon } }
 		moduleInfo: { type: Object, default: () => ({}) },
 	},
+	// declared, or a parent's @change also hears the browser's own `change` of a switch, with an Event for a list
+	emits: ['update:modelValue', 'change', 'searchBarChange'],
 	data() {
 		return {
 			settingsData: [],

@@ -1467,7 +1467,7 @@ describe('the settings of the widgets on the new dashboard', () => {
 			getCustomStorage: () => Promise.resolve(saved === '' ? { status: 200, data: '' } : { status: 200, data: { data: saved } }),
 			setCustomStorage: set || ((key, list) => {
 				written = list
-				saved = list
+				saved = JSON.parse(JSON.stringify(list))
 				return Promise.resolve({ data: { success: 200, data: list } })
 			}),
 		} })
@@ -1522,20 +1522,49 @@ describe('the settings of the widgets on the new dashboard', () => {
 		wrapper.unmount()
 	})
 
-	it('writes nothing when the saved choice cannot be read or saved, says so, and puts the settings back', async () => {
+	it('says that a choice could not be saved and hands the settings the saved one again; writes nothing when the saved one cannot be read', async () => {
 		saved = [{ name: 'custom:aaaaaaaa', show: true }]
-		const { wrapper, toast, settings } = home({ set: () => Promise.resolve({ data: { success: 500 } }) })
+		const set = vi.fn(() => Promise.resolve({ data: { success: 500 } }))
+		const { wrapper, toast, settings } = home({ set })
 		await ready()
 		const before = settings().props('modelValue')
 		settings().vm.$emit('change', [...before].reverse())
 		await ready()
+		expect(set).toHaveBeenCalledTimes(1)
 		expect(toast).toHaveBeenCalledTimes(1)
 		expect(settings().props('modelValue')).toEqual(before)
 		expect(settings().props('modelValue')).not.toBe(before)
+
+		// what the box has is not a list: nothing goes over it
+		saved = { broken: true }
+		settings().vm.$emit('change', [...before].reverse())
+		await ready()
+		expect(set).toHaveBeenCalledTimes(1)
+		expect(toast).toHaveBeenCalledTimes(2)
+		// the browser's own event of a switch is not a choice
+		settings().vm.$emit('change', new Event('change'))
+		await ready()
+		expect(toast).toHaveBeenCalledTimes(2)
 		wrapper.unmount()
 	})
 
-	it('passes the search bar switch up, and shows no settings to an account that has no card', async () => {
+	it('writes the last of two choices made one upon the other, and keeps a card that is shown again in the settings while it is read', async () => {
+		saved = [{ name: 'module:h', show: false }, { name: null }, { name: 'custom:aaaaaaaa', show: true }]
+		const { wrapper, settings } = home()
+		await ready()
+		getCard.mockImplementation(route => route === '/v1/h' ? new Promise(() => {}) : Promise.resolve({ data: { schema: 1, title: 'Module', rows: [{ label: 'A' }] } }))
+		const list = show => [{ name: 'module:h', show }, { name: 'custom:aaaaaaaa', show: false }, { name: 'module:m', show: true }, { name: 'custom:bbbbbbbb', show: true }]
+		settings().vm.$emit('change', list(false))
+		settings().vm.$emit('change', list(true))
+		await ready()
+		// the entry without a name is dropped
+		expect(written).toEqual(list(true))
+		expect(getCard).toHaveBeenCalledWith('/v1/h')
+		expect(settings().props('modelValue')).toEqual(list(true))
+		wrapper.unmount()
+	})
+
+	it('passes the search bar switch up, and shows no settings to an account that is not the administrator', async () => {
 		saved = ''
 		const { wrapper, settings } = home()
 		await ready()
