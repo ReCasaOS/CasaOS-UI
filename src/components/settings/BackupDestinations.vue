@@ -151,6 +151,12 @@
 							{{ $t(rootField(draft.backend).hint) }}
 						</p>
 
+						<!-- same note as Files' Connect Google Drive: rclone's shared app is rate-limited and being retired (CasaOS#176) -->
+						<p v-if="draft.backend === 'drive'" class="_has-text-gray is-size-7" data-drive-own-app>
+							{{ $t('Recommended: use a Google app of your own. The app rclone shares with all its users is slowed down by Google, and is being retired.') }}
+							<a href="https://rclone.org/drive/#making-your-own-client-id" rel="noopener noreferrer" target="_blank">{{ $t('How to make one') }}</a>
+						</p>
+
 						<div v-if="canSignIn(draft.backend)">
 							<b-button :loading="busy === 'signin'" rounded size="is-small" type="is-info" @click="startSignIn">
 								{{ $t('Sign in with {provider}', { provider: backendLabel(draft.backend) }) }}
