@@ -54,7 +54,8 @@
 				<b-button v-if="item.lvm.extendable" :disabled="isFormating || isRemoving || isRenaming" :loading="isExtending" class="ml-auto" rounded size="is-small" type="is-link" @click="confirmExtend">{{ $t('Use this space') }}</b-button>
 				<span v-else-if="lvmRefusal(item.lvm.refusal)" class="_has-text-gray">· {{ lvmRefusal(item.lvm.refusal) }}</span>
 			</p>
-			<raid-status v-if="item.raid" :array="item.raid" :fs-size="Number(item.size) || 0" @changed="$emit('getDiskList')" />
+			<!-- a logical volume on an array: the array is larger than this filesystem because of the volume group, not after a reshape, and its "use the new space" has nothing to grow -->
+			<raid-status v-if="item.raid" :array="item.raid" :fs-size="item.lvm ? 0 : Number(item.size) || 0" @changed="$emit('getDiskList')" />
 		</div>
 	</div>
 </template>

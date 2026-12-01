@@ -145,6 +145,15 @@ describe('the room left in an LVM volume group', () => {
 		expect(button('Use this space').attributes('disabled')).toBe('')
 	})
 
+	it('leaves one button on a logical volume that sits on an array: the group\'s, not the array\'s', () => {
+		const onArray = { ...raidItem, size: 100 * GiB, raid: { ...array, size: 1000 * GiB } }
+		const buttons = wrapper => wrapper.findAll('button').map(b => b.text())
+		expect(buttons(storageItem(onArray).wrapper)).toContain('Use the new space')
+		const withLvm = buttons(storageItem({ ...onArray, lvm: lvmItem().lvm }).wrapper)
+		expect(withLvm).toContain('Use this space')
+		expect(withLvm).not.toContain('Use the new space')
+	})
+
 	it('escapes what it is told before it shows it', async () => {
 		const html = '<img src=x onerror=alert(1)>'
 		const refused = Object.assign(new Error('x'), { response: { data: { message: html } } })
