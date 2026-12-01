@@ -5,6 +5,8 @@
 			<b-tag rounded type="is-dark">{{ $t('Beta') }}</b-tag>
 			<span class="beta-title has-text-grey-100">{{ $t('New dashboard (beta)') }}</span>
 			<!-- the owner's weather (CasaOS#188), on the new dashboard only: the classic one is to go -->
+			<!-- the API widgets that were made small: the strip draws them here -->
+			<div id="beta-chips" class="beta-chips-place"></div>
 			<WeatherWidget v-if="$store.getters.isAdmin" class="beta-weather" />
 			<button :aria-label="bellLabel" class="beta-bell" type="button" @click="$refs.strip.showAttention()">
 				<b-icon icon="bell-outline" size="is-20" />
@@ -16,7 +18,7 @@
 		</div>
 
 		<!-- The health strip and the side panels (what needs a person, storage, backups); the apps go in its main column -->
-		<HealthStrip ref="strip" @attention="attentionCount = $event" @searchBarChange="$emit('searchBarChange', $event)">
+		<HealthStrip ref="strip" chips-to="#beta-chips" @attention="attentionCount = $event" @searchBarChange="$emit('searchBarChange', $event)">
 			<section>
 				<transition name="fade">
 					<SearchBar v-if="searchbarShow" />
@@ -93,6 +95,15 @@ export default {
 
 .beta-leave {
 	flex-shrink: 0;
+}
+
+.beta-chips-place {
+	display: contents;
+
+	// the strip's own margin is for a line of chips that has no bar
+	:deep(.beta-chips) {
+		margin-bottom: 0;
+	}
 }
 
 .beta-weather {

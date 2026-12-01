@@ -1,5 +1,46 @@
 <template>
 	<div class="health-strip-beta">
+		<!-- The API widgets that were made small: chips in the top bar of the home that holds this strip (`chipsTo`), each read by its own
+			card as a panel is. Past the first ones, the others are behind a "+N". -->
+		<Teleport :disabled="!chipsTo" :to="chipsTo || 'body'" defer>
+			<div v-if="chipCards.length > 0" class="beta-chips">
+				<ModuleCard v-for="item in chipCards.slice(0, chipsShown)" :key="item.name" :module="item" :source="item.source" variant="panel"
+					@gone="apiWidgetGone($event)" @loaded="cardLoaded">
+					<template #default="{ card }">
+						<component :is="card && card.link ? 'a' : 'span'" :href="card && card.link ? card.link.url : undefined"
+							:rel="card && card.link ? 'noopener noreferrer' : undefined" :target="card && card.link ? '_blank' : undefined"
+							:title="chipTitle(card, item)" class="beta-chip">
+							<b-icon :icon="card ? card.icon : cardFallbackIcon" pack="casa" size="is-small" />
+							<!-- a bare figure says nothing: the name of the widget comes with it -->
+							<span class="chip-name">{{ (card && card.title) || item.title || item.id }}</span>
+							<span :class="`is-${chipLevel(card)}`" class="chip-value">{{ chipValue(card) }}</span>
+						</component>
+					</template>
+				</ModuleCard>
+				<b-dropdown v-if="chipCards.length > chipsShown" :mobile-modal="false" :trigger-tabindex="-1" aria-role="list" class="beta-chips-more"
+					position="is-bottom-left">
+					<template #trigger>
+						<button :aria-label="$t('{n} more', { n: chipCards.length - chipsShown })" class="beta-chip" type="button">
+							+{{ chipCards.length - chipsShown }}
+						</button>
+					</template>
+					<b-dropdown-item :focusable="false" custom>
+						<ModuleCard v-for="item in chipCards.slice(chipsShown)" :key="item.name" :module="item" :source="item.source" variant="panel"
+							@gone="apiWidgetGone($event)" @loaded="cardLoaded">
+							<template #default="{ card }">
+								<component :is="card && card.link ? 'a' : 'div'" :href="card && card.link ? card.link.url : undefined"
+									:rel="card && card.link ? 'noopener noreferrer' : undefined" :target="card && card.link ? '_blank' : undefined"
+									class="chip-row">
+									<b-icon :icon="card ? card.icon : cardFallbackIcon" pack="casa" size="is-small" />
+									<span class="chip-name">{{ (card && card.title) || item.title || item.id }}</span>
+									<span :class="`is-${chipLevel(card)}`" class="chip-value">{{ chipValue(card) }}</span>
+								</component>
+							</template>
+						</ModuleCard>
+					</b-dropdown-item>
+				</b-dropdown>
+			</div>
+		</Teleport>
 		<div v-if="tiles.length > 0" class="tiles">
 			<!-- a div that acts as a button: a real <button> is not stretched to the row by every browser, and the clickable tiles sat lower -->
 			<div v-for="tile in tiles"
@@ -180,7 +221,7 @@
 				</section>
 				<!-- the cards of the modules, in the same anatomy: the module describes its card, and this strip draws it -->
 				<!-- an API widget is one of them, read by its own source: it has no owner and no button -->
-				<ModuleCard v-for="item in shownCards" :key="item.name" :module="item" :source="item.source" variant="panel"
+				<ModuleCard v-for="item in panelCards" :key="item.name" :module="item" :source="item.source" variant="panel"
 					@gone="item.source ? apiWidgetGone($event) : cardGone($event)" @loaded="cardLoaded">
 					<template #default="{ card, state, busy, run, texts }">
 						<section class="widget has-text-grey-100 panel module-panel">
@@ -223,7 +264,7 @@
 					</template>
 				</ModuleCard>
 				<!-- the order of these cards, and which are hidden: the settings of the classic home, with the cards alone -->
-				<Settings v-if="Array.isArray(savedWidgets)" :model-value="listedSettings" :module-info="moduleInfo"
+				<Settings v-if="Array.isArray(savedWidgets)" :model-value="listedSettings" :module-info="moduleInfo" sizes
 					@change="widgetsChanged" @searchBarChange="$emit('searchBarChange', $event)" />
 			</aside>
 
@@ -239,7 +280,7 @@ import { defineAsyncComponent } from 'vue'
 import escape from 'lodash/escape'
 import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
 import Settings from '@/components/widgets/Settings.vue'
-import { withAbsent } from '@/components/widgets/widgetOrder'
+import { isCompact, withAbsent } from '@/components/widgets/widgetOrder'
 import { cardsMixin } from '@/components/moduleCards/cardsMixin'
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { CARD_ICON_FALLBACK, isTileOnly } from '@/components/moduleCards/moduleCards'
@@ -262,6 +303,10 @@ export default {
 	name: 'HealthStrip',
 	components: { ModuleCard, Settings },
 	mixins: [mixin, cardsMixin, apiWidgetsMixin],
+	props: {
+		// where the chips go: a selector of the home that holds the strip; without one they stay at the top of the strip
+		chipsTo: { type: String, default: '' },
+	},
 	emits: ['attention', 'searchBarChange'],
 	data() {
 		const info = this.$store.state.hardwareInfo || {}
@@ -303,12 +348,24 @@ export default {
 			// the modules the core lists, and the icon each card said it has once it was read: for the settings of the widgets
 			cardsListed: [],
 			cardIcons: {},
+			// shortcut: the first chips are shown whatever the width, upgrade to a measured count if a bar of three proves too long
+			chipsShown: 3,
 			// the saves of the settings go one after the other, and only the last one says what is shown
 			widgetsSave: Promise.resolve(),
 			widgetsSerial: 0,
 		}
 	},
 	computed: {
+		// an API widget that was made small is a chip in the top bar, and no panel
+		compactNames() {
+			return Array.isArray(this.savedWidgets) ? this.savedWidgets.filter(isCompact).map(item => item.name) : []
+		},
+		chipCards() {
+			return this.shownCards.filter(item => item.source && this.compactNames.includes(item.name))
+		},
+		panelCards() {
+			return this.shownCards.filter(item => !this.chipCards.includes(item))
+		},
 		// What the settings can order and hide here: the cards and the API widgets. A hidden card is never read, so it is not in
 		// `moduleCards`: it is known by the choice that was saved for it, as long as the core still lists its module. So is one that
 		// has just been shown again, while it is read or when that reading fails: it can still be hidden from here.
@@ -330,7 +387,7 @@ export default {
 				return index < 0 ? saved.length : index
 			}
 			return [...this.orderable].sort((a, b) => rank(a) - rank(b))
-				.map(item => ({ name: item.name, show: saved.find(entry => entry?.name === item.name)?.show !== false }))
+				.map(item => ({ name: item.name, show: saved.find(entry => entry?.name === item.name)?.show !== false, ...(this.compactNames.includes(item.name) ? { size: 'compact' } : {}) }))
 		},
 		moduleInfo() {
 			return Object.fromEntries(this.orderable.map(item => [item.name, { title: item.title, icon: item.icon || CARD_ICON_FALLBACK }]))
@@ -657,6 +714,18 @@ export default {
 		// the widgets changed: what is hidden, and the order, may have been written by the window that changed them
 		apiWidgetsBefore(changed) {
 			return changed ? this.cardsBefore() : undefined
+		},
+		// A chip says one thing: the first value of the card, or its status when it has no row. A card that cannot be read says so with a dash.
+		chipValue(card) {
+			return card ? (card.rows[0]?.value || card.status?.text || '') : '—'
+		},
+		chipLevel(card) {
+			return (card?.rows[0]?.value ? card.rows[0].level : card?.status?.level) || 'none'
+		},
+		chipTitle(card, item) {
+			const title = card?.title || item.title || item.id
+			const label = card?.rows[0]?.value ? card.rows[0].label : ''
+			return label && label !== title ? `${title}: ${label}` : title
 		},
 		cardLoaded({ name, icon }) {
 			if (this.cardIcons[name] !== icon)
@@ -1104,6 +1173,100 @@ export default {
 }
 
 // side panels on the left, the apps on the right; one column on a narrow screen
+// The chips are drawn in the top bar of the home (a Teleport): styled here, where their markup is.
+.beta-chips {
+	display: flex;
+	// narrower than its chips on a phone: they go on a second line, the bar does not scroll
+	min-width: 0;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem;
+	// without a place in a bar, they are a line above the tiles
+	margin-bottom: 0.5rem;
+}
+
+.beta-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	max-width: 14rem;
+	height: 2rem;
+	padding: 0 0.625rem;
+	border: 0;
+	border-radius: 1rem;
+	background: transparent;
+	color: #f1f5f9;
+	font-size: 0.875rem;
+	white-space: nowrap;
+
+	&:is(a, button) {
+		cursor: pointer;
+
+		&:hover {
+			background: rgba(255, 255, 255, 0.1);
+		}
+	}
+
+	&:focus-visible {
+		outline: 2px solid #fff;
+	}
+}
+
+.chip-value {
+	overflow: hidden;
+	font-weight: 600;
+	text-overflow: ellipsis;
+
+	&.is-warning {
+		color: #fbbf24;
+	}
+
+	&.is-danger {
+		color: #f87171;
+	}
+}
+
+.beta-chip .chip-name {
+	overflow: hidden;
+	max-width: 6rem;
+	opacity: 0.7;
+	text-overflow: ellipsis;
+}
+
+// above the app cards' badges (z-index 20 and 30), and the dashboard's glass in both themes, as the weather's menu
+.beta-chips-more :deep(.dropdown-menu) {
+	z-index: 40;
+}
+
+.beta-chips-more :deep(.dropdown-content) {
+	border: 1px solid rgba(255, 255, 255, 0.08);
+	border-radius: 1rem;
+	background: rgba(11, 18, 32, 0.85);
+	backdrop-filter: blur(18px);
+	color: #f1f5f9;
+}
+
+.beta-chips-more :deep(.dropdown-item) {
+	min-width: 14rem;
+	padding: 0.5rem 1rem;
+	color: #f1f5f9;
+}
+
+.chip-row {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.375rem 0;
+	color: inherit;
+	white-space: nowrap;
+
+	.chip-name {
+		flex: 1;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+}
+
 .beta-body {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);

@@ -123,3 +123,26 @@ describe('the API widgets among the widgets', () => {
 		expect(combineWidgetSettings(shipped, saved).map(w => w.name)).toEqual(['clock', 'cpu', 'disks', 'network'])
 	})
 })
+
+describe('the size of an API widget', () => {
+	it('is kept for an API widget, where it is, and for nothing else; no key is added to an entry that has none', () => {
+		const saved = [
+			{ name: 'clock', show: true, size: 'compact' },
+			{ name: 'custom:ab12cd34', show: true, size: 'compact' },
+			{ name: 'custom:zz99zz99', show: false, size: 'huge' },
+			{ name: 'module:m', show: true, size: 'compact' },
+			{ name: 'custom:aaaaaaaa', show: true },
+		]
+		const combined = combineWidgetSettings([{ name: 'clock', show: true }], saved)
+		expect(combined).toEqual([
+			{ name: 'clock', show: true },
+			{ name: 'custom:ab12cd34', show: true, size: 'compact' },
+			{ name: 'custom:zz99zz99', show: false },
+			{ name: 'module:m', show: true },
+			{ name: 'custom:aaaaaaaa', show: true },
+		])
+		expect(Object.keys(combined[4])).toEqual(['name', 'show'])
+		// a second pass changes nothing: the classic home does not write the choice again at each load
+		expect(combineWidgetSettings([{ name: 'clock', show: true }], combined)).toEqual(combined)
+	})
+})

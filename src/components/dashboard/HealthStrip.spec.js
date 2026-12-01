@@ -1578,3 +1578,93 @@ describe('the settings of the widgets on the new dashboard', () => {
 		plain.unmount()
 	})
 })
+
+describe('the chips of the new dashboard', () => {
+	const admin = { canWrite: true, isAdmin: true, canReadModule: () => true }
+	const listed = id => ({ id, base: 'https://example.org', recipe: { name: id }, inputs_set: {}, error: '' })
+	const ids = ['aaaaaaaa', 'bbbbbbbb', 'cccccccc', 'dddddddd', 'eeeeeeee']
+	const cards = {
+		aaaaaaaa: { title: 'USD / BRL', icon: 'network-outline', rows: [{ label: 'US$ 1', value: { kind: 'text', text: '5,559 R$' }, level: 'warning' }], layout: 'rows', more: 0, link: 'https://rates.example/', refresh: 300 },
+		bbbbbbbb: { title: 'Router', icon: 'network-outline', status: { value: { kind: 'text', text: 'UP' }, level: 'ok' }, rows: [], layout: 'rows', more: 0, refresh: 300 },
+	}
+	let saved
+	let written
+
+	function home(shown = ids) {
+		listWidgets.mockResolvedValue({ widgets: shown.map(listed) })
+		getCards.mockResolvedValue({ data: { data: { modules: [{ name: 'm', title: 'M', route: '/v1/m' }] } } })
+		getCard.mockResolvedValue({ data: { schema: 1, title: 'Module', rows: [{ label: 'A' }] } })
+		widgetCard.mockImplementation(id => id === 'cccccccc' ? Promise.reject(Object.assign(new Error('down'), { status: 502 })) : Promise.resolve(cards[id] ?? cards.bbbbbbbb))
+		return strip({ getters: admin, users: {
+			getCustomStorage: () => Promise.resolve({ status: 200, data: { data: saved } }),
+			setCustomStorage: (key, list) => {
+				written = list
+				saved = JSON.parse(JSON.stringify(list))
+				return Promise.resolve({ data: { success: 200, data: list } })
+			},
+		} })
+	}
+	const ready = async () => {
+		for (let i = 0; i < 4; i++)
+			await settle()
+	}
+	const compact = name => ({ name: `custom:${name}`, show: true, size: 'compact' })
+
+	beforeEach(() => {
+		written = null
+		for (const mock of [listWidgets, widgetCard, getCards, getCard])
+			mock.mockReset()
+	})
+
+	it('draws a compact API widget as a chip with its first value, its level and its link, and no panel; a card without a row says its status, one that cannot be read a dash', async () => {
+		saved = [compact('aaaaaaaa'), compact('bbbbbbbb'), compact('cccccccc'), { name: 'custom:dddddddd', show: true }, { name: 'module:m', show: true, size: 'compact' }]
+		const wrapper = home(ids.slice(0, 4))
+		await ready()
+		const chips = wrapper.findAll('.beta-chips > .beta-chip')
+		expect(chips.map(chip => chip.find('.chip-value').text())).toEqual(['5,559 R$', 'UP', '—'])
+		expect(chips.map(chip => chip.find('.chip-name').text())).toEqual(['USD / BRL', 'Router', 'cccccccc'])
+		expect(chips[0].element.tagName).toBe('A')
+		expect(chips[0].attributes()).toMatchObject({ href: 'https://rates.example/', target: '_blank', rel: 'noopener noreferrer', title: 'USD / BRL: US$ 1' })
+		expect(chips[0].find('.chip-value').classes()).toContain('is-warning')
+		expect(chips[1].element.tagName).toBe('SPAN')
+		expect(chips[1].attributes('title')).toBe('Router')
+		// the fourth widget and the module stay panels: a module has no small size
+		expect(wrapper.findAll('.module-panel')).toHaveLength(2)
+		// each card is read by one drawing only
+		expect(widgetCard.mock.calls.filter(([id]) => id === 'aaaaaaaa')).toHaveLength(1)
+		expect(wrapper.find('.beta-chips-more').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('puts the chips past the third behind a "+N"', async () => {
+		saved = ids.map(compact)
+		const wrapper = home()
+		await ready()
+		expect(wrapper.findAll('.beta-chips > .beta-chip')).toHaveLength(3)
+		// the strip is mounted without Buefy here: what the dropdown holds is seen in a browser
+		expect(wrapper.find('.beta-chips-more').exists()).toBe(true)
+		expect(wrapper.vm.chipCards.slice(wrapper.vm.chipsShown).map(item => item.name)).toEqual(['custom:dddddddd', 'custom:eeeeeeee'])
+		expect(wrapper.findAll('.module-panel')).toHaveLength(1)
+		wrapper.unmount()
+	})
+
+	it('hands the size to the settings and writes it back with an order, and draws nothing small when there is none', async () => {
+		saved = [{ name: 'clock', show: true }, compact('aaaaaaaa'), { name: 'custom:bbbbbbbb', show: true }]
+		const wrapper = home(ids.slice(0, 2))
+		await ready()
+		const settings = wrapper.findComponent({ name: 'settings' })
+		expect(settings.props('sizes')).toBe(true)
+		expect(settings.props('modelValue')).toEqual([compact('aaaaaaaa'), { name: 'custom:bbbbbbbb', show: true }, { name: 'module:m', show: true }])
+		expect(wrapper.findAll('.beta-chips > .beta-chip')).toHaveLength(1)
+		settings.vm.$emit('change', [{ name: 'custom:bbbbbbbb', show: true, size: 'compact' }, { name: 'custom:aaaaaaaa', show: true }, { name: 'module:m', show: true }])
+		await ready()
+		expect(written).toEqual([{ name: 'clock', show: true }, { name: 'custom:bbbbbbbb', show: true, size: 'compact' }, { name: 'custom:aaaaaaaa', show: true }, { name: 'module:m', show: true }])
+		expect(wrapper.findAll('.beta-chips > .beta-chip .chip-value').map(chip => chip.text())).toEqual(['UP'])
+		expect(wrapper.findAll('.module-panel')).toHaveLength(2)
+		settings.vm.$emit('change', [{ name: 'custom:bbbbbbbb', show: true }, { name: 'custom:aaaaaaaa', show: true }, { name: 'module:m', show: true }])
+		await ready()
+		expect(wrapper.find('.beta-chips').exists()).toBe(false)
+		expect(wrapper.findAll('.module-panel')).toHaveLength(3)
+		wrapper.unmount()
+	})
+})
