@@ -419,6 +419,14 @@ export default {
 				this.raidArrays = []
 			}
 
+			// the room an LVM volume group has left for a storage; silent when LocalStorage is older (it answers 400) or the box has no LVM
+			const lvmByPath = {}
+			try {
+				((await this.$api.disks.lvm()).data.data?.volumes || []).forEach((volume) => {
+					lvmByPath[volume.path] = volume
+				})
+			} catch {}
+
 			// the ZFS tab only shows on a box that has ZFS with a pool; silent when LocalStorage is older or ZFS is not there. A reading that is not ready keeps what we had
 			try {
 				const zfs = (await this.$api.disks.zfs()).data.data
@@ -505,6 +513,7 @@ export default {
 						disk: storage.disk,
 						persistedIn: storage.persisted_in,
 						raid: raidByPath[storage.disk],
+						lvm: lvmByPath[storage.path],
 						isMergeSource: storage.diskName !== 'System' && mergeConbinations.some(item => item.uuid === storage.uuid),
 						snapraid: held[storage.mount_point],
 					}

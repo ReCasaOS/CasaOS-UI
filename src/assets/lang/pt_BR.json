@@ -4175,5 +4175,18 @@
   "a token is saved": "há um token salvo",
   "Show {name} in the top bar": "Mostrar {name} na barra superior",
   "Show in the top bar": "Mostrar na barra superior",
-  "{n} more": "Mais {n}"
+  "{n} more": "Mais {n}",
+  "unused in the volume group {group}": "não utilizados no grupo de volumes {group}",
+  "Use this space": "Usar este espaço",
+  "Extend {name}?": "Estender {name}?",
+  "{name} gains {size}, taken from the volume group {group}. The data stays in place and the storage stays usable meanwhile. This cannot be undone: the space will no longer be there for other volumes or for LVM snapshots.": "{name} ganha {size}, retirados do grupo de volumes {group}. Os dados permanecem no lugar e o armazenamento continua utilizável durante a operação. Isso não pode ser desfeito: o espaço deixará de estar disponível para outros volumes ou para snapshots LVM.",
+  "Extend": "Estender",
+  "{name} now uses the space of its volume group.": "{name} agora usa o espaço do seu grupo de volumes.",
+  "This kind of LVM volume is not extended from here.": "Este tipo de volume LVM não é estendido a partir daqui.",
+  "The volume group is not ready (incomplete, exported or read-only).": "O grupo de volumes não está pronto (incompleto, exportado ou somente leitura).",
+  "Only ext2, ext3 and ext4 storages are extended from here.": "Apenas armazenamentos ext2, ext3 e ext4 são estendidos a partir daqui.",
+  "An extension is already running.": "Uma extensão já está em andamento.",
+  "of its volume not used by the filesystem yet": "do seu volume ainda não utilizados pelo sistema de arquivos",
+  "Its filesystem could not be read.": "Não foi possível ler o seu sistema de arquivos.",
+  "There is nothing left to take.": "Não há mais espaço a utilizar."
 }
