@@ -15,7 +15,7 @@ export function describeService(app, service) {
 export function runSummary(run) {
 	const apps = (run && run.apps) || []
 	const count = state => apps.filter(app => app.state === state).length
-	const done = count('updated') + count('current') + count('failed') + count('blocked')
+	const done = count('updated') + count('current') + count('failed') + count('blocked') + count('no_copy_room')
 
 	if (!run || !run.finished_at) {
 		return { message: '{done} of {total} done', params: { done, total: apps.length } }
@@ -39,4 +39,5 @@ export const STATE_LABELS = {
 	current: 'already current',
 	failed: 'failed',
 	blocked: 'blocked',
+	no_copy_room: 'not updated: no room for the copy',
 }

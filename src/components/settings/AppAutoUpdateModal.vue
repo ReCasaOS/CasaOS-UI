@@ -109,6 +109,7 @@ const STATES = {
 	failed: 'Failed',
 	queued: 'Waiting',
 	blocked: 'Blocked',
+	no_copy_room: 'Not updated: no room for the copy',
 }
 
 export default {

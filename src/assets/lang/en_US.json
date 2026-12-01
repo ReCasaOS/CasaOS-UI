@@ -4187,5 +4187,20 @@
   "An extension is already running.": "An extension is already running.",
   "of its volume not used by the filesystem yet": "of its volume not used by the filesystem yet",
   "Its filesystem could not be read.": "Its filesystem could not be read.",
-  "There is nothing left to take.": "There is nothing left to take."
+  "There is nothing left to take.": "There is nothing left to take.",
+  "Go back to the version before": "Go back to the version before",
+  "Delete the copy before the update": "Delete the copy before the update",
+  "Update without a copy": "Update without a copy",
+  "Update with a copy again": "Update with a copy again",
+  "How this app is updated could not be changed": "How this app is updated could not be changed",
+  "There is no copy from before the last update.": "There is no copy from before the last update.",
+  "Go back to {from}, as it was on {date}? Everything {app} wrote since the update is lost.": "Go back to {from}, as it was on {date}? Everything {app} wrote since the update is lost.",
+  " Not put back: {paths}.": " Not put back: {paths}.",
+  "{app} is going back to the version before.": "{app} is going back to the version before.",
+  "Delete the copy of {app} taken before its last update ({size})? Going back will no longer be possible.": "Delete the copy of {app} taken before its last update ({size})? Going back will no longer be possible.",
+  "Not enough room for the copy before the update ({size} needed). Update without a copy?": "Not enough room for the copy before the update ({size} needed). Update without a copy?",
+  "No room for the copy before the update ({size} needed).": "No room for the copy before the update ({size} needed).",
+  "update without a copy": "update without a copy",
+  "not updated: no room for the copy": "not updated: no room for the copy",
+  "Not updated: no room for the copy": "Not updated: no room for the copy"
 }

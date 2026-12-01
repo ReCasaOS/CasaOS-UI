@@ -4188,5 +4188,20 @@
   "An extension is already running.": "Uma extensão já está em andamento.",
   "of its volume not used by the filesystem yet": "do seu volume ainda não utilizados pelo sistema de arquivos",
   "Its filesystem could not be read.": "Não foi possível ler o seu sistema de arquivos.",
-  "There is nothing left to take.": "Não há mais espaço a utilizar."
+  "There is nothing left to take.": "Não há mais espaço a utilizar.",
+  "Go back to the version before": "Voltar à versão anterior",
+  "Delete the copy before the update": "Excluir a cópia de antes da atualização",
+  "Update without a copy": "Atualizar sem cópia",
+  "Update with a copy again": "Atualizar com cópia novamente",
+  "How this app is updated could not be changed": "Não foi possível alterar como este app é atualizado",
+  "There is no copy from before the last update.": "Não há cópia de antes da última atualização.",
+  "Go back to {from}, as it was on {date}? Everything {app} wrote since the update is lost.": "Voltar a {from}, como estava em {date}? Tudo o que {app} gravou desde a atualização será perdido.",
+  " Not put back: {paths}.": " Não restaurado: {paths}.",
+  "{app} is going back to the version before.": "{app} está voltando à versão anterior.",
+  "Delete the copy of {app} taken before its last update ({size})? Going back will no longer be possible.": "Excluir a cópia de {app} feita antes da última atualização ({size})? Não será mais possível voltar.",
+  "Not enough room for the copy before the update ({size} needed). Update without a copy?": "Não há espaço para a cópia antes da atualização ({size} necessários). Atualizar sem cópia?",
+  "No room for the copy before the update ({size} needed).": "Sem espaço para a cópia antes da atualização ({size} necessários).",
+  "update without a copy": "atualizar sem cópia",
+  "not updated: no room for the copy": "não atualizado: sem espaço para a cópia",
+  "Not updated: no room for the copy": "Não atualizado: sem espaço para a cópia"
 }

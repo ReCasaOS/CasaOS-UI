@@ -71,6 +71,19 @@
 						{{ item.update_checks_off ? $t('Check for updates again') : $t('Do not check for updates') }}
 					</b-button>
 
+					<!-- the copy of the app's data taken before its last update: the owner's alone, like the checks -->
+					<template v-if="isAdmin && isV2App && !item.git">
+						<b-button v-if="item.before_update" data-go-back expanded type="is-text" @click="goBackConfirm">
+							{{ $t('Go back to the version before') }}
+						</b-button>
+						<b-button v-if="item.before_update" data-drop-copy expanded type="is-text" @click="dropCopyConfirm">
+							{{ $t('Delete the copy before the update') }}
+						</b-button>
+						<b-button data-without-copy expanded type="is-text" @click="toggleUpdateWithoutCopy">
+							{{ item.update_without_copy ? $t('Update with a copy again') : $t('Update without a copy') }}
+						</b-button>
+					</template>
+
 					<!-- the releases page its image names, opened in a new tab: the backend sends only https://github.com/... -->
 					<b-button v-if="item.release_notes" :href="item.release_notes" expanded rel="noopener noreferrer" tag="a" target="_blank" type="is-text" data-release-notes>
 						{{ $t('Release notes') }}
@@ -1222,12 +1235,133 @@ export default {
 			}
 		},
 
-		checkAppVersion(name) {
+		async toggleUpdateWithoutCopy() {
+			try {
+				await updates.setUpdateWithoutCopy(this.item.name, !this.item.update_without_copy)
+				this.$emit('updateState')
+			} catch {
+				this.$buefy.toast.open({ message: this.$t('How this app is updated could not be changed'), type: 'is-danger' })
+			} finally {
+				this.closeMenu()
+			}
+		},
+
+		failed(err) {
+			this.$buefy.toast.open({
+				message: escape(err?.response?.data?.message || err?.message || this.$t('There is no copy from before the last update.')),
+				type: 'is-danger',
+				duration: 5000,
+			})
+		},
+
+		// The copy as the box has it now: the grid says only that there is one.
+		async readCopy() {
+			try {
+				const copy = (await updates.getBeforeUpdate(this.item.name)).data.data?.copy
+				if (copy)
+					return copy
+				this.failed()
+			} catch (err) {
+				this.failed(err)
+			}
+			return null
+		},
+
+		async goBackConfirm() {
+			this.closeMenu()
+			const copy = await this.readCopy()
+			if (!copy)
+				return
+			let message = this.$t('Go back to {from}, as it was on {date}? Everything {app} wrote since the update is lost.', {
+				from: copy.from,
+				date: new Date(copy.taken_at).toLocaleString(),
+				app: this.containerName,
+			})
+			if (copy.not_covered?.length)
+				message += this.$t(' Not put back: {paths}.', { paths: copy.not_covered.join(', ') })
+			this.$buefy.dialog.confirm({
+				title: this.$t('Go back to the version before'),
+				message: escape(message),
+				type: 'is-danger',
+				confirmText: this.$t('Go back'),
+				cancelText: this.$t('Cancel'),
+				onConfirm: () => this.goBack(),
+			})
+		},
+
+		// 202: the box goes back in the background, and the app's journal says how it went
+		async goBack() {
+			try {
+				await updates.restoreBeforeUpdate(this.item.name)
+				this.$buefy.toast.open({ message: escape(this.$t('{app} is going back to the version before.', { app: this.containerName })), type: 'is-success' })
+				this.$emit('updateState')
+			} catch (err) {
+				this.failed(err)
+			}
+		},
+
+		async dropCopyConfirm() {
+			this.closeMenu()
+			const copy = await this.readCopy()
+			if (!copy)
+				return
+			this.$buefy.dialog.confirm({
+				title: this.$t('Delete the copy before the update'),
+				message: escape(this.$t('Delete the copy of {app} taken before its last update ({size})? Going back will no longer be possible.', { app: this.containerName, size: renderSize(copy.bytes) })),
+				type: 'is-danger',
+				confirmText: this.$t('Delete'),
+				cancelText: this.$t('Cancel'),
+				onConfirm: () => this.dropCopy(),
+			})
+		},
+
+		async dropCopy() {
+			try {
+				await updates.dropBeforeUpdate(this.item.name)
+				this.$emit('updateState')
+			} catch (err) {
+				this.failed(err)
+			}
+		},
+
+		// The owner's update copies the app's data first: when the copy cannot fit, the
+		// owner chooses to update without it or not at all.
+		async checkAppVersion(name) {
+			this.isCheckThenUpdate = true
+			if (this.isAdmin && !this.item.update_without_copy) {
+				let room
+				try {
+					room = (await updates.getBeforeUpdate(name, true)).data.data?.room
+				} catch {
+					// an older box, or no measure: the box decides on its own
+				}
+				if (room && room.fits === false) {
+					this.$buefy.dialog.confirm({
+						title: this.$t('Attention'),
+						message: escape(this.$t('Not enough room for the copy before the update ({size} needed). Update without a copy?', { size: renderSize(room.bytes) })),
+						type: 'is-warning',
+						confirmText: this.$t('Update without a copy'),
+						cancelText: this.$t('Cancel'),
+						onConfirm: () => this.updateApp(name, true),
+						onCancel: () => {
+							this.isCheckThenUpdate = false
+							this.closeMenu()
+						},
+					})
+					return
+				}
+			}
+			this.updateApp(name, false)
+		},
+
+		updateApp(name, withoutCopy) {
 			this.isCheckThenUpdate = true
 			// set before the request: its events may come back before its answer
 			this.askedAt = Date.now()
 			this.askBegun = false
-			this.$openAPI.appManagement.compose.updateComposeApp(name).then((resp) => {
+			const compose = this.$openAPI.appManagement.compose
+			const request = withoutCopy ? compose.updateComposeApp(name, undefined, { params: { without_copy: true } }) : compose.updateComposeApp(name)
+			request.then((resp) => {
 				// 200:
 				if (resp.status === 200) {
 					// messageBus :: apps_checkThenUpdate
