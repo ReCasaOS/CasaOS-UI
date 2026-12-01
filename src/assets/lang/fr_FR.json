@@ -4185,6 +4185,9 @@
   "{name} now uses the space of its volume group.": "{name} utilise maintenant l'espace de son groupe de volumes.",
   "This kind of LVM volume is not extended from here.": "Ce type de volume LVM ne s'étend pas d'ici.",
   "The volume group is not ready (incomplete, exported or read-only).": "Le groupe de volumes n'est pas prêt (incomplet, exporté ou en lecture seule).",
-  "Only ext4 storages are extended from here.": "Seuls les stockages ext4 s'étendent d'ici.",
-  "An extension is already running.": "Une extension est déjà en cours."
+  "Only ext2, ext3 and ext4 storages are extended from here.": "Seuls les stockages ext2, ext3 et ext4 s'étendent d'ici.",
+  "An extension is already running.": "Une extension est déjà en cours.",
+  "of its volume not used by the filesystem yet": "de son volume pas encore utilisés par le système de fichiers",
+  "Its filesystem could not be read.": "Son système de fichiers n'a pas pu être lu.",
+  "There is nothing left to take.": "Il n'y a plus d'espace à prendre."
 }

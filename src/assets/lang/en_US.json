@@ -4183,6 +4183,9 @@
   "{name} now uses the space of its volume group.": "{name} now uses the space of its volume group.",
   "This kind of LVM volume is not extended from here.": "This kind of LVM volume is not extended from here.",
   "The volume group is not ready (incomplete, exported or read-only).": "The volume group is not ready (incomplete, exported or read-only).",
-  "Only ext4 storages are extended from here.": "Only ext4 storages are extended from here.",
-  "An extension is already running.": "An extension is already running."
+  "Only ext2, ext3 and ext4 storages are extended from here.": "Only ext2, ext3 and ext4 storages are extended from here.",
+  "An extension is already running.": "An extension is already running.",
+  "of its volume not used by the filesystem yet": "of its volume not used by the filesystem yet",
+  "Its filesystem could not be read.": "Its filesystem could not be read.",
+  "There is nothing left to take.": "There is nothing left to take."
 }

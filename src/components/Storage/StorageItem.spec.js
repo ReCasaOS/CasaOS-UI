@@ -109,7 +109,7 @@ describe('a storage SnapRAID holds', () => {
 
 describe('the room left in an LVM volume group', () => {
 	const GiB = 2 ** 30
-	const lvmItem = lvm => ({ ...driveItem, name: 'System', isSystem: true, path: '/dev/mapper/ubuntu--vg-ubuntu--lv', lvm: { path: '/dev/mapper/ubuntu--vg-ubuntu--lv', name: 'ubuntu-lv', group: 'ubuntu-vg', room: 372 * GiB, extendable: true, ...lvm } })
+	const lvmItem = lvm => ({ ...driveItem, name: 'System', isSystem: true, path: '/dev/mapper/ubuntu--vg-ubuntu--lv', lvm: { path: '/dev/mapper/ubuntu--vg-ubuntu--lv', name: 'ubuntu-lv', group: 'ubuntu-vg', group_free: 372 * GiB, room: 372 * GiB, extendable: true, ...lvm } })
 	const useIt = wrapper => wrapper.findAll('button').find(b => b.text() === 'Use this space')
 
 	it('says how much and where, with the button, on the system storage too', () => {
@@ -126,8 +126,36 @@ describe('the room left in an LVM volume group', () => {
 
 	it('says the room and why, without a button, where the box does not extend', () => {
 		const { wrapper } = storageItem(lvmItem({ extendable: false, refusal: 'filesystem' }))
-		expect(wrapper.find('._lvm').text()).toContain('Only ext4 storages are extended from here.')
+		expect(wrapper.find('._lvm').text()).toContain('Only ext2, ext3 and ext4 storages are extended from here.')
 		expect(useIt(wrapper)).toBeUndefined()
+	})
+
+	it('says the room is in the volume when the group has nothing left: an extension that stopped halfway', () => {
+		const { wrapper } = storageItem(lvmItem({ group_free: 0, room: 100 * GiB }))
+		expect(wrapper.find('._lvm').text()).toContain('100 GB of its volume not used by the filesystem yet')
+		expect(useIt(wrapper)).toBeTruthy()
+	})
+
+	it('lets nothing else start on a storage that is being extended, and does not extend one that is being formatted', async () => {
+		const { wrapper } = storageItem({ ...lvmItem(), isSystem: false })
+		const button = text => wrapper.findAll('button').find(b => b.text() === text)
+		await wrapper.setData({ isExtending: true })
+		expect(['Format', 'Rename', 'Remove'].map(text => button(text).attributes('disabled'))).toEqual(['', '', ''])
+		await wrapper.setData({ isExtending: false, isFormating: true })
+		expect(button('Use this space').attributes('disabled')).toBe('')
+	})
+
+	it('escapes what it is told before it shows it', async () => {
+		const html = '<img src=x onerror=alert(1)>'
+		const refused = Object.assign(new Error('x'), { response: { data: { message: html } } })
+		const { wrapper, toast } = storageItem({ ...lvmItem(), name: html }, { extendLvm: vi.fn(() => Promise.reject(refused)) })
+		const confirm = vi.spyOn(wrapper.vm.$buefy.dialog, 'confirm').mockImplementation(() => {})
+		wrapper.vm.confirmExtend()
+		await wrapper.vm.extendLvm()
+		for (const shown of [confirm.mock.calls[0][0].title, confirm.mock.calls[0][0].message, toast.mock.calls[0][0].message]) {
+			expect(shown).toContain('&lt;img')
+			expect(shown).not.toContain('<img')
+		}
 	})
 
 	it('asks first, saying it cannot be undone, then extends the volume and reads the list again', async () => {

@@ -23,15 +23,15 @@
 			</div>
 
 			<div v-if="!item.isSystem && !item.isMergeSource && !item.snapraid" class="is-flex is-flex-wrap-wrap is-gap-1">
-				<b-button :disabled="isRemoving || isRenaming" :loading="isFormating" :type="isFormating ? 'is-primary' : ''"
+				<b-button :disabled="isRemoving || isRenaming || isExtending" :loading="isFormating" :type="isFormating ? 'is-primary' : ''"
 					rounded size="is-small" @click="formatStorage(item.path, item.mount_point)">
 					{{ $t('Format') }}
 				</b-button>
-				<b-button :disabled="isFormating || isRemoving" :loading="isRenaming" :type="isRenaming ? 'is-primary' : ''"
+				<b-button :disabled="isFormating || isRemoving || isExtending" :loading="isRenaming" :type="isRenaming ? 'is-primary' : ''"
 					rounded size="is-small" @click="renameStorage(item.path, item.name)">
 					{{ $t('Rename') }}
 				</b-button>
-				<b-button :disabled="isFormating || isRenaming" :loading="isRemoving" :type="isRemoving ? 'is-primary' : ''"
+				<b-button :disabled="isFormating || isRenaming || isExtending" :loading="isRemoving" :type="isRemoving ? 'is-primary' : ''"
 					rounded size="is-small" @click="item.raid ? deleteRaid(item.raid.name) : removeStorage(item.disk)">
 					{{ $t('Remove') }}
 				</b-button>
@@ -49,8 +49,9 @@
 			</p>
 			<!-- room left in the LVM volume group of this storage: said even where the box will not take it, then with the reason -->
 			<p v-if="lvmRoom" class="_lvm is-size-7 mt-2 is-flex is-align-items-center is-flex-wrap-wrap is-gap-1">
-				<span><b>{{ renderSize(item.lvm.room) }}</b> <span class="_has-text-gray">{{ $t('unused in the volume group {group}', { group: item.lvm.group }) }}</span></span>
-				<b-button v-if="item.lvm.extendable" :loading="isExtending" class="ml-auto" rounded size="is-small" type="is-link" @click="confirmExtend">{{ $t('Use this space') }}</b-button>
+				<!-- with nothing left in the group, the room is in the volume itself: an extension that stopped before the filesystem grew -->
+				<span><b>{{ renderSize(item.lvm.room) }}</b> <span class="_has-text-gray">{{ item.lvm.group_free > 0 ? $t('unused in the volume group {group}', { group: item.lvm.group }) : $t('of its volume not used by the filesystem yet') }}</span></span>
+				<b-button v-if="item.lvm.extendable" :disabled="isFormating || isRemoving || isRenaming" :loading="isExtending" class="ml-auto" rounded size="is-small" type="is-link" @click="confirmExtend">{{ $t('Use this space') }}</b-button>
 				<span v-else-if="lvmRefusal(item.lvm.refusal)" class="_has-text-gray">· {{ lvmRefusal(item.lvm.refusal) }}</span>
 			</p>
 			<raid-status v-if="item.raid" :array="item.raid" :fs-size="Number(item.size) || 0" @changed="$emit('getDiskList')" />
@@ -234,7 +235,9 @@ export default {
 			return {
 				not_plain: this.$t('This kind of LVM volume is not extended from here.'),
 				group_not_ready: this.$t('The volume group is not ready (incomplete, exported or read-only).'),
-				filesystem: this.$t('Only ext4 storages are extended from here.'),
+				filesystem: this.$t('Only ext2, ext3 and ext4 storages are extended from here.'),
+				unreadable: this.$t('Its filesystem could not be read.'),
+				nothing_to_use: this.$t('There is nothing left to take.'),
 				busy: this.$t('An extension is already running.'),
 			}[reason] || ''
 		},
