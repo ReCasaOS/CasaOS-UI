@@ -13,7 +13,7 @@ const updates = {
 	// The apps to update, in this order. Answered as the run starts; `run` says the rest.
 	// withoutCopy: those of them updated without a copy of their data when there is no room for one.
 	start(ids, withoutCopy = []) {
-		return api.post(`${PREFIX}/compose/updates`, { ids, without_copy: withoutCopy })
+		return api.post(`${PREFIX}/compose/updates`, withoutCopy.length ? { ids, without_copy: withoutCopy } : { ids })
 	},
 
 	// The run in progress or the last one; 404 when none has run since the service started.

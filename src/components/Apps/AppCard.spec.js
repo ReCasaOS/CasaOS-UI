@@ -629,6 +629,16 @@ describe('an update the box blocked for its vulnerabilities', () => {
 		wrapper.unmount()
 	})
 
+	// "update anyway" must not ask for the copy the owner already went without
+	it('tells the window the update went without a copy', async () => {
+		const { wrapper, modal, fire } = await setup()
+		wrapper.vm.updateApp('syncthing', true)
+		await flushPromises()
+		fire('app:update-blocked', blocked())
+		expect(modal.mock.calls[0][0].props.withoutCopy).toBe(true)
+		wrapper.unmount()
+	})
+
 	describe('the ask belongs to one update', () => {
 		afterEach(() => {
 			vi.useRealTimers()
@@ -1617,6 +1627,13 @@ describe('app card copy before an update', () => {
 		it('updates at once when the copy fits', async () => {
 			const { wrapper, confirm, updateComposeApp } = await setup({}, { fits: true, bytes: 10 })
 			expect(confirm).not.toHaveBeenCalled()
+			expect(updateComposeApp).toHaveBeenCalledWith('syncthing')
+			wrapper.unmount()
+		})
+
+		it('does not measure a git app, which the box never copies', async () => {
+			const { wrapper, get, updateComposeApp } = await setup({ git: { repository: 'https://github.com/x/y' } })
+			expect(get).not.toHaveBeenCalled()
 			expect(updateComposeApp).toHaveBeenCalledWith('syncthing')
 			wrapper.unmount()
 		})

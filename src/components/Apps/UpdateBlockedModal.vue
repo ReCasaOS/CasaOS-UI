@@ -60,6 +60,8 @@ export default {
 		title: { type: String, required: true },
 		images: { type: Array, default: () => [] },
 		canOverride: { type: Boolean, default: false },
+		// the update the box blocked went without a copy of the app's data, on the owner's word
+		withoutCopy: { type: Boolean, default: false },
 	},
 	emits: ['close'],
 	data() {
@@ -97,7 +99,7 @@ export default {
 			this.busy = true
 			this.error = ''
 			try {
-				await this.$openAPI.appManagement.compose.updateComposeApp(this.name, true, { params: { skip_scan: true } })
+				await this.$openAPI.appManagement.compose.updateComposeApp(this.name, true, { params: this.withoutCopy ? { skip_scan: true, without_copy: true } : { skip_scan: true } })
 				this.$emit('close')
 			} catch (error) {
 				this.error = error?.response?.data?.message || error?.message || ''

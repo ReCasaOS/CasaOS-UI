@@ -368,6 +368,8 @@ export default {
 			// update's begin was seen: only its block may open a window here
 			askedAt: 0,
 			askBegun: false,
+			// the last update this card asked for went without a copy of the app's data
+			askWithoutCopy: false,
 			isRestarting: false,
 			isStarting: false,
 			isRebuilding: false,
@@ -1328,7 +1330,8 @@ export default {
 		// owner chooses to update without it or not at all.
 		async checkAppVersion(name) {
 			this.isCheckThenUpdate = true
-			if (this.isAdmin && !this.item.update_without_copy) {
+			// a git app is never copied (AppManagement's beforeUpdatePolicy)
+			if (this.isAdmin && !this.item.git && !this.item.update_without_copy) {
 				let room
 				try {
 					room = (await updates.getBeforeUpdate(name, true)).data.data?.room
@@ -1336,6 +1339,7 @@ export default {
 					// an older box, or no measure: the box decides on its own
 				}
 				if (room && room.fits === false) {
+					this.closeMenu()
 					this.$buefy.dialog.confirm({
 						title: this.$t('Attention'),
 						message: escape(this.$t('Not enough room for the copy before the update ({size} needed). Update without a copy?', { size: renderSize(room.bytes) })),
@@ -1359,6 +1363,7 @@ export default {
 			// set before the request: its events may come back before its answer
 			this.askedAt = Date.now()
 			this.askBegun = false
+			this.askWithoutCopy = withoutCopy
 			const compose = this.$openAPI.appManagement.compose
 			const request = withoutCopy ? compose.updateComposeApp(name, undefined, { params: { without_copy: true } }) : compose.updateComposeApp(name)
 			request.then((resp) => {
@@ -1604,6 +1609,7 @@ export default {
 					title: this.containerName,
 					images: parseBlockedImages(data.Properties['app:update-blocked-images']),
 					canOverride: this.$store.getters.isAdmin === true,
+					withoutCopy: this.askWithoutCopy,
 				},
 			})
 		},
