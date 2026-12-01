@@ -181,7 +181,7 @@
 				<!-- the cards of the modules, in the same anatomy: the module describes its card, and this strip draws it -->
 				<!-- an API widget is one of them, read by its own source: it has no owner and no button -->
 				<ModuleCard v-for="item in shownCards" :key="item.name" :module="item" :source="item.source" variant="panel"
-					@gone="item.source ? apiWidgetGone($event) : cardGone($event)">
+					@gone="item.source ? apiWidgetGone($event) : cardGone($event)" @loaded="cardLoaded">
 					<template #default="{ card, state, busy, run, texts }">
 						<section class="widget has-text-grey-100 panel module-panel">
 							<div class="blur-background"></div>
@@ -222,6 +222,9 @@
 						</section>
 					</template>
 				</ModuleCard>
+				<!-- the order of these cards, and which are hidden: the settings of the classic home, with the cards alone -->
+				<Settings v-if="Array.isArray(savedWidgets)" :model-value="listedSettings" :module-info="moduleInfo"
+					@change="widgetsChanged" @searchBarChange="$emit('searchBarChange', $event)" />
 			</aside>
 
 			<div class="beta-main">
@@ -235,6 +238,8 @@
 import { defineAsyncComponent } from 'vue'
 import escape from 'lodash/escape'
 import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
+import Settings from '@/components/widgets/Settings.vue'
+import { withAbsent } from '@/components/widgets/widgetOrder'
 import { cardsMixin } from '@/components/moduleCards/cardsMixin'
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { CARD_ICON_FALLBACK, isTileOnly } from '@/components/moduleCards/moduleCards'
@@ -255,9 +260,9 @@ const LIVE_REFRESH = 5 * 1000
 
 export default {
 	name: 'HealthStrip',
-	components: { ModuleCard },
+	components: { ModuleCard, Settings },
 	mixins: [mixin, cardsMixin, apiWidgetsMixin],
-	emits: ['attention'],
+	emits: ['attention', 'searchBarChange'],
 	data() {
 		const info = this.$store.state.hardwareInfo || {}
 		return {
@@ -295,9 +300,41 @@ export default {
 			// null until it is read, and false when it could not be: no card is shown, nor asked for, before the strip knows which are hidden
 			savedWidgets: null,
 			cardFallbackIcon: CARD_ICON_FALLBACK,
+			// the modules the core lists, and the icon each card said it has once it was read: for the settings of the widgets
+			cardsListed: [],
+			cardIcons: {},
+			// the saves of the settings go one after the other, and only the last one says what is shown
+			widgetsSave: Promise.resolve(),
+			widgetsSerial: 0,
 		}
 	},
 	computed: {
+		// What the settings can order and hide here: the cards and the API widgets. A hidden card is never read, so it is not in
+		// `moduleCards`: it is known by the choice that was saved for it, as long as the core still lists its module. So is one that
+		// has just been shown again, while it is read or when that reading fails: it can still be hidden from here.
+		orderable() {
+			const saved = Array.isArray(this.savedWidgets) ? this.savedWidgets : []
+			const unread = this.cardsListed.filter(card => !this.moduleCards.some(read => read.name === card.name)
+				&& saved.some(entry => entry?.name === `module:${card.name}`))
+			return [
+				...[...this.moduleCards.filter(card => !isTileOnly(this.cardViews[card.name])), ...unread]
+					.map(card => ({ name: `module:${card.name}`, title: card.title, icon: this.cardIcons[card.name] })),
+				...this.apiWidgets.map(widget => ({ name: widget.name, title: widget.title || widget.id, icon: this.cardIcons[widget.name] })),
+			]
+		},
+		// in the order that was saved, one that is not named there last, as the cards are drawn
+		listedSettings() {
+			const saved = Array.isArray(this.savedWidgets) ? this.savedWidgets : []
+			const rank = (item) => {
+				const index = saved.findIndex(entry => entry?.name === item.name)
+				return index < 0 ? saved.length : index
+			}
+			return [...this.orderable].sort((a, b) => rank(a) - rank(b))
+				.map(item => ({ name: item.name, show: saved.find(entry => entry?.name === item.name)?.show !== false }))
+		},
+		moduleInfo() {
+			return Object.fromEntries(this.orderable.map(item => [item.name, { title: item.title, icon: item.icon || CARD_ICON_FALLBACK }]))
+		},
 		// the cards and the API widgets that are not hidden in the widgets settings, in the order that was saved there (one not named there
 		// goes last, the cards before the API widgets). A hidden one is not drawn, so its card is never asked for.
 		shownCards() {
@@ -621,8 +658,47 @@ export default {
 		apiWidgetsBefore(changed) {
 			return changed ? this.cardsBefore() : undefined
 		},
+		cardLoaded({ name, icon }) {
+			if (this.cardIcons[name] !== icon)
+				this.cardIcons = { ...this.cardIcons, [name]: icon }
+		},
+		// The order and what is hidden, as the settings of this page have them now. They go over the choice as the box has it at this
+		// moment, where the widgets of the classic home keep their places. Nothing is written when that choice cannot be read.
+		widgetsChanged(listed) {
+			if (!Array.isArray(listed))
+				return
+			const serial = ++this.widgetsSerial
+			this.widgetsSave = this.widgetsSave.then(async () => {
+				// a later change is on its way with all of this one: it alone is written
+				if (serial !== this.widgetsSerial)
+					return
+				try {
+					const res = await this.$api.users.getCustomStorage('widgets_config')
+					// a choice that was never saved is an empty one
+					const saved = res?.status === 200 && res.data === '' ? [] : res?.data?.data
+					if (!Array.isArray(saved))
+						throw new Error('not a list')
+					const full = withAbsent(listed, saved.filter(item => typeof item?.name === 'string'), listed.map(item => item.name))
+					if ((await this.$api.users.setCustomStorage('widgets_config', full))?.data?.success !== 200)
+						throw new Error('not saved')
+					if (serial !== this.widgetsSerial)
+						return
+					this.savedWidgets = full
+					// a card that was hidden until now has never been read
+					this.loadCards()
+				} catch {
+					if (serial !== this.widgetsSerial)
+						return
+					// the settings go back to what is saved
+					this.savedWidgets = Array.isArray(this.savedWidgets) ? [...this.savedWidgets] : this.savedWidgets
+					this.$buefy.toast.open({ message: this.$t('The dashboard\'s settings could not be saved.'), type: 'is-danger', duration: 5000 })
+				}
+			})
+			return this.widgetsSave
+		},
 		// a hidden card is not asked for
 		cardsToProbe(list) {
+			this.cardsListed = list
 			return Array.isArray(this.savedWidgets) ? list.filter(card => this.savedWidgets.find(item => item?.name === `module:${card.name}`)?.show !== false) : []
 		},
 		barLevel(value) {

@@ -107,3 +107,24 @@ describe('widgets settings: the API widgets', () => {
 		wrapper.unmount()
 	})
 })
+
+describe('widgets settings: what a parent hears', () => {
+	it('hands @change a list only: the browser\'s own event of a switch does not reach the parent', async () => {
+		const onChange = vi.fn()
+		const wrapper = mount(Settings, {
+			props: { modelValue: [{ name: 'clock', show: true }] },
+			attrs: { onChange },
+			attachTo: document.body,
+			global: {
+				plugins: [Buefy],
+				mocks: { $t: key => key, $store: { state: { searchEngineSwitch: false } }, $messageBus: vi.fn() },
+			},
+		})
+		const input = wrapper.find('.item .switch input')
+		input.element.checked = false
+		await input.trigger('change')
+		await input.trigger('input')
+		expect(onChange.mock.calls.every(([value]) => Array.isArray(value))).toBe(true)
+		wrapper.unmount()
+	})
+})
