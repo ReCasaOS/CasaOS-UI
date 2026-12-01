@@ -16,7 +16,7 @@
 		</div>
 
 		<!-- The health strip and the side panels (what needs a person, storage, backups); the apps go in its main column -->
-		<HealthStrip ref="strip" @attention="attentionCount = $event">
+		<HealthStrip ref="strip" @attention="attentionCount = $event" @searchBarChange="$emit('searchBarChange', $event)">
 			<section>
 				<transition name="fade">
 					<SearchBar v-if="searchbarShow" />
@@ -52,7 +52,7 @@ export default {
 		BetaTabBar,
 		WeatherWidget,
 	},
-	emits: ['leave'],
+	emits: ['leave', 'searchBarChange'],
 	data() {
 		return { attentionCount: 0 }
 	},

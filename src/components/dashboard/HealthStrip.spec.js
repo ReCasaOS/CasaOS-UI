@@ -9,6 +9,8 @@ import { refreshGuard, shareGuard } from '@/service/shareGuard'
 import { listWidgets, widgetCard } from '@/service/apiWidgets'
 
 vi.mock('@/service/moduleCards', async importOriginal => ({ ...(await importOriginal()), getCards: vi.fn(), getCard: vi.fn(), actUrl: vi.fn() }))
+// require.context has no Vite equivalent: the new home lists no shipped widget anyway
+vi.mock('@/components/widgets/shippedWidgets', () => ({ default: [] }))
 vi.mock('@/service/apiWidgets', () => ({ listWidgets: vi.fn(), widgetCard: vi.fn() }))
 vi.mock('@/components/Fleet/entry', () => ({ openFleet: vi.fn() }))
 // the store the strip reads, and the read it asks for once a minute
@@ -1146,7 +1148,8 @@ describe('the cards of the modules', () => {
 		expect(panel.find('.panel-foot button').text()).toBe('Wake all')
 		const link = panel.find('.panel-foot a')
 		expect(link.attributes()).toMatchObject({ href: '/v1/wake_on_lan/ui', target: '_blank', rel: 'noopener noreferrer' })
-		expect(wrapper.find('.beta-aside').element.lastElementChild).toBe(panel.element)
+		// the last of the panels: only the settings of the widgets come after
+		expect([...wrapper.find('.beta-aside').element.children].filter(el => el.matches('.panel')).at(-1)).toBe(panel.element)
 		wrapper.unmount()
 	})
 
@@ -1445,5 +1448,104 @@ describe('the backups panel during a rebuild', () => {
 		const wrapper = strip({ operations: [{ app: 'seerr', kind: 'backup' }] })
 		await settle()
 		expect(wrapper.find('.backups').text()).not.toContain('rebuild')
+	})
+})
+
+describe('the settings of the widgets on the new dashboard', () => {
+	const admin = { canWrite: true, isAdmin: true, canReadModule: () => true }
+	const listed = (id, name) => ({ id, base: 'https://example.org', recipe: { name }, inputs_set: {}, error: '' })
+	const modules = [{ name: 'm', title: 'M', route: '/v1/m' }, { name: 'h', title: 'H', route: '/v1/h' }]
+	let saved
+	let written
+
+	function home({ toast = vi.fn(), set } = {}) {
+		listWidgets.mockResolvedValue({ widgets: [listed('aaaaaaaa', 'a'), listed('bbbbbbbb', '')] })
+		getCards.mockResolvedValue({ data: { data: { modules } } })
+		getCard.mockResolvedValue({ data: { schema: 1, title: 'Module', rows: [{ label: 'A' }] } })
+		widgetCard.mockResolvedValue({ title: 'W', icon: 'network-outline', rows: [], layout: 'rows', more: 0, refresh: 300 })
+		const wrapper = strip({ getters: admin, buefy: { toast: { open: toast } }, users: {
+			getCustomStorage: () => Promise.resolve(saved === '' ? { status: 200, data: '' } : { status: 200, data: { data: saved } }),
+			setCustomStorage: set || ((key, list) => {
+				written = list
+				saved = list
+				return Promise.resolve({ data: { success: 200, data: list } })
+			}),
+		} })
+		return { wrapper, toast, settings: () => wrapper.findComponent({ name: 'settings' }) }
+	}
+	const ready = async () => {
+		for (let i = 0; i < 4; i++)
+			await settle()
+	}
+
+	beforeEach(() => {
+		written = null
+		for (const mock of [listWidgets, widgetCard, getCards, getCard])
+			mock.mockReset()
+	})
+
+	it('lists the cards and the API widgets in the saved order, a hidden card that was never read too, and no widget of the classic home', async () => {
+		saved = [{ name: 'clock', show: true }, { name: 'custom:bbbbbbbb', show: false }, { name: 'module:h', show: false }, { name: 'custom:aaaaaaaa', show: true }]
+		const { wrapper, settings } = home()
+		await ready()
+		// the hidden card is not asked for
+		expect(getCard).not.toHaveBeenCalledWith('/v1/h')
+		expect(settings().props('modelValue')).toEqual([
+			{ name: 'custom:bbbbbbbb', show: false },
+			{ name: 'module:h', show: false },
+			{ name: 'custom:aaaaaaaa', show: true },
+			{ name: 'module:m', show: true },
+		])
+		// a widget without a name is called by its id
+		expect(settings().props('moduleInfo')).toMatchObject({ 'module:h': { title: 'H' }, 'custom:bbbbbbbb': { title: 'bbbbbbbb' }, 'custom:aaaaaaaa': { title: 'a', icon: 'network-outline' } })
+		wrapper.unmount()
+	})
+
+	it('saves a new order over the choice as the box has it now, keeps the classic widgets where they were, and reads the card that is shown again', async () => {
+		saved = [{ name: 'clock', show: true }, { name: 'module:h', show: false }, { name: 'cpu', show: false }, { name: 'custom:aaaaaaaa', show: true }]
+		const { wrapper, settings } = home()
+		await ready()
+		// written elsewhere meanwhile: the clock is hidden now
+		saved = saved.map(item => item.name === 'clock' ? { ...item, show: false } : item)
+		settings().vm.$emit('change', [{ name: 'custom:aaaaaaaa', show: true }, { name: 'module:h', show: true }, { name: 'module:m', show: true }, { name: 'custom:bbbbbbbb', show: false }])
+		await ready()
+		expect(written).toEqual([
+			{ name: 'clock', show: false },
+			{ name: 'custom:aaaaaaaa', show: true },
+			{ name: 'cpu', show: false },
+			{ name: 'module:h', show: true },
+			{ name: 'module:m', show: true },
+			{ name: 'custom:bbbbbbbb', show: false },
+		])
+		expect(getCard).toHaveBeenCalledWith('/v1/h')
+		expect(wrapper.findAll('.module-panel')).toHaveLength(3)
+		wrapper.unmount()
+	})
+
+	it('writes nothing when the saved choice cannot be read or saved, says so, and puts the settings back', async () => {
+		saved = [{ name: 'custom:aaaaaaaa', show: true }]
+		const { wrapper, toast, settings } = home({ set: () => Promise.resolve({ data: { success: 500 } }) })
+		await ready()
+		const before = settings().props('modelValue')
+		settings().vm.$emit('change', [...before].reverse())
+		await ready()
+		expect(toast).toHaveBeenCalledTimes(1)
+		expect(settings().props('modelValue')).toEqual(before)
+		expect(settings().props('modelValue')).not.toBe(before)
+		wrapper.unmount()
+	})
+
+	it('passes the search bar switch up, and shows no settings to an account that has no card', async () => {
+		saved = ''
+		const { wrapper, settings } = home()
+		await ready()
+		settings().vm.$emit('searchBarChange', false)
+		expect(wrapper.emitted('searchBarChange')).toEqual([[false]])
+		wrapper.unmount()
+
+		const plain = strip({ getters: { canWrite: false, isAdmin: false, canReadModule: () => true } })
+		await ready()
+		expect(plain.findComponent({ name: 'settings' }).exists()).toBe(false)
+		plain.unmount()
 	})
 })

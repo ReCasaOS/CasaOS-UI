@@ -42,7 +42,8 @@
 							</div>
 						</template>
 					</draggable>
-					<div class="item">
+					<!-- the new home lists the cards alone: they have no shipped order to go back to -->
+					<div v-if="settingsData.some(widget => shippedNames.includes(widget.name))" class="item">
 						<b-button :disabled="isDefaultOrder" class="reset-order" size="is-small" type="is-text"
 							@click="resetOrder">{{ $t('Reset to the default order') }}</b-button>
 					</div>
