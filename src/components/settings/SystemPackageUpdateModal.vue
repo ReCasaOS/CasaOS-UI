@@ -344,6 +344,8 @@
 </template>
 
 <script>
+import { isOlderTag } from '@/components/Apps/gitApps.js'
+
 const DOCKER_POLL_MS = 2000
 // the status route has not answered for this long: it is called unknown, not "still running"
 const DOCKER_LOST_MS = 10 * 60 * 1000
@@ -446,6 +448,22 @@ function emptyStatus() {
 		log: '',
 		error: '',
 		reboot_required: false,
+	}
+}
+
+// the result the person dismissed, by the time it ended: kept in the browser, so it does not come back at each opening (CasaOS#231)
+const DOCKER_DISMISSED_KEY = 'casaos_docker_result_dismissed'
+
+function dockerResultId(status) {
+	return status.completed_at || status.started_at || ''
+}
+
+function dockerResultDismissed(status) {
+	try {
+		const id = dockerResultId(status)
+		return !!id && localStorage.getItem(DOCKER_DISMISSED_KEY) === id
+	} catch {
+		return false
 	}
 }
 
@@ -875,6 +893,10 @@ export default {
 			}
 			this.dockerStatus = status
 			if (!this.dockerRunning) {
+				// a result found at the opening, as opposed to one this window saw end
+				if (dockerResultDismissed(status)) {
+					this.dockerStatus = emptyDockerStatus()
+				}
 				return false
 			}
 			this.startDockerPolling()
@@ -895,6 +917,7 @@ export default {
 			try {
 				const response = await this.$api.sys.getSystemPackages()
 				this.info = response.data.data || emptyInfo()
+				this.dropStaleDockerResult()
 			} catch (error) {
 				this.info = emptyInfo()
 				this.fail('Could not check for system package updates.', error)
@@ -1182,7 +1205,24 @@ export default {
 			this.scheduleDockerPoll()
 		},
 		dismissDockerResult() {
+			try {
+				const id = dockerResultId(this.dockerStatus)
+				if (id) {
+					localStorage.setItem(DOCKER_DISMISSED_KEY, id)
+				}
+			} catch {
+				// a browser that keeps nothing: dismissed for this opening only
+			}
 			this.dockerStatus = emptyDockerStatus()
+		},
+		// "Docker was updated to 29.9.3" beside a Docker that is 29.10.1 by now: a success that this window did not
+		// see end, and that a newer Docker has overtaken, says nothing true any more. Only a newer one: the check of
+		// the packages may still answer the version from before the run. A failure stays until it is dismissed.
+		dropStaleDockerResult() {
+			const { state, to } = this.dockerStatus
+			if (state === 'succeeded' && !this.dockerWatched && !this.dockerRestartPending && isOlderTag(to, this.info?.docker?.version)) {
+				this.dockerStatus = emptyDockerStatus()
+			}
 		},
 		dockerRefusalText(code, names) {
 			const sentence = this.$t(pick(DOCKER_REFUSALS, code) || 'ReCasaOS did not update Docker.')
