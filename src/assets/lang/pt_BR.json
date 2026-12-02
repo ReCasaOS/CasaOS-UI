@@ -4305,5 +4305,10 @@
   "Btrfs mirror": "Espelho Btrfs",
   "{name} is resyncing in the background.": "{name} está sendo ressincronizado em segundo plano.",
   "The check of {name} is stopped.": "A verificação de {name} foi parada.",
-  "{name} is being checked in the background.": "{name} está sendo verificado em segundo plano."
+  "{name} is being checked in the background.": "{name} está sendo verificado em segundo plano.",
+  "The RAID {name} cannot be read": "O RAID {name} não pode ser lido",
+  "The RAID {name} lost a disk: replace {disk}": "O RAID {name} perdeu um disco: substitua {disk}",
+  "a disk": "um disco",
+  "The RAID {name} needs a resync": "O RAID {name} precisa ser ressincronizado",
+  "A disk of the RAID {name} reports errors ({disk})": "Um disco do RAID {name} relata erros ({disk})"
 }

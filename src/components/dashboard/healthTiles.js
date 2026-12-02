@@ -129,14 +129,40 @@ const FLEET_GONE_MS = 10 * 60 * 1000
 
 // `mounts` are the mounts df cannot read (GET /v1/disks/unreadable), an empty mount point when df itself hangs.
 // `rebuild`: a rebuild of this box is open and the account may open it.
-export function attentionItems({ health, snapraid, backup, fleet, mounts, guard, rebuild }, t, now = Date.now()) {
+// What a RAID array asks of a person, from GET /v1/disks/raid (mdadm arrays and Btrfs mirrors): a lost disk or an array that does not run is a danger, a disk
+// that reports errors or a mirror to resync a warning. The disk a Btrfs mirror lost is named as LocalStorage kept it.
+function raidItems(arrays, t) {
+	const items = []
+	for (const array of Array.isArray(arrays) ? arrays : []) {
+		const key = `raid_${array.name}`
+		const members = array.members || []
+		if (array.state === 'inactive') {
+			items.push({ key, level: 'danger', text: t('The RAID {name} cannot be read', { name: array.name }) })
+		} else if (array.missing > 0) {
+			const lost = members.find(m => m.state === 'missing' && m.disk)
+			items.push({ key, level: 'danger', text: t('The RAID {name} lost a disk: replace {disk}', { name: array.name, disk: lost ? lost.disk : t('a disk') }) })
+		} else if (array.state === 'degraded' && array.engine === 'btrfs') {
+			items.push({ key, level: 'warning', text: t('The RAID {name} needs a resync', { name: array.name }) })
+		} else if (array.state === 'degraded') {
+			items.push({ key, level: 'danger', text: t('The RAID {name} lost a disk: replace {disk}', { name: array.name, disk: t('a disk') }) })
+		} else {
+			const faulty = members.find(m => m.state === 'faulty')
+			if (faulty) {
+				items.push({ key, level: 'warning', text: t('A disk of the RAID {name} reports errors ({disk})', { name: array.name, disk: faulty.disk }) })
+			}
+		}
+	}
+	return items
+}
+
+export function attentionItems({ health, snapraid, backup, fleet, mounts, guard, rebuild, raid }, t, now = Date.now()) {
 	const items = []
 	if (health === 'failed') {
 		items.push({ key: 'disk', level: 'danger', text: t('The system drive reports a failure') })
 	}
-	const raid = snapraidTile(snapraid, t)
-	if (raid && (raid.level === 'danger' || raid.level === 'warning')) {
-		items.push({ key: 'snapraid', level: raid.level, text: `SnapRAID: ${raid.text}` })
+	const parity = snapraidTile(snapraid, t)
+	if (parity && (parity.level === 'danger' || parity.level === 'warning')) {
+		items.push({ key: 'snapraid', level: parity.level, text: `SnapRAID: ${parity.text}` })
 	}
 	if (backup && backup.status === 'failed') {
 		items.push({ key: 'backup', level: 'danger', text: t('The last backup failed') })
@@ -156,6 +182,7 @@ export function attentionItems({ health, snapraid, backup, fleet, mounts, guard,
 		}
 	}
 	items.push(...guardItems(guard, t))
+	items.push(...raidItems(raid, t))
 	return items.sort((a, b) => (a.level === 'danger' ? 0 : 1) - (b.level === 'danger' ? 0 : 1))
 }
 

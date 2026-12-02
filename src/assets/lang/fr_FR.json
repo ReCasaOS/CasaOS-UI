@@ -4306,5 +4306,10 @@
   "Btrfs mirror": "Miroir Btrfs",
   "{name} is resyncing in the background.": "{name} se remet à niveau en arrière-plan.",
   "The check of {name} is stopped.": "La vérification de {name} est arrêtée.",
-  "{name} is being checked in the background.": "{name} est vérifié en arrière-plan."
+  "{name} is being checked in the background.": "{name} est vérifié en arrière-plan.",
+  "The RAID {name} cannot be read": "Le RAID {name} ne peut pas être lu",
+  "The RAID {name} lost a disk: replace {disk}": "Le RAID {name} a perdu un disque : remplacez {disk}",
+  "a disk": "un disque",
+  "The RAID {name} needs a resync": "Le RAID {name} doit être remis à niveau",
+  "A disk of the RAID {name} reports errors ({disk})": "Un disque du RAID {name} signale des erreurs ({disk})"
 }

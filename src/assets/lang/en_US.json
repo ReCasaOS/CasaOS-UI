@@ -4304,5 +4304,10 @@
   "Btrfs mirror": "Btrfs mirror",
   "{name} is resyncing in the background.": "{name} is resyncing in the background.",
   "The check of {name} is stopped.": "The check of {name} is stopped.",
-  "{name} is being checked in the background.": "{name} is being checked in the background."
+  "{name} is being checked in the background.": "{name} is being checked in the background.",
+  "The RAID {name} cannot be read": "The RAID {name} cannot be read",
+  "The RAID {name} lost a disk: replace {disk}": "The RAID {name} lost a disk: replace {disk}",
+  "a disk": "a disk",
+  "The RAID {name} needs a resync": "The RAID {name} needs a resync",
+  "A disk of the RAID {name} reports errors ({disk})": "A disk of the RAID {name} reports errors ({disk})"
 }

@@ -340,6 +340,8 @@ export default {
 			zfsPools: [],
 			// the mounts df cannot read (GET /v1/disks/unreadable); none on an older LocalStorage
 			unreadableMounts: [],
+			// the RAID arrays, mdadm and Btrfs (GET /v1/disks/raid); none on a box without
+			raidArrays: [],
 			speed: null,
 			watts: null,
 			runs: [],
@@ -551,7 +553,7 @@ export default {
 			return this.destinations.includes(this.backup.destination) ? this.backup.destination : (this.destinations[0] || '')
 		},
 		attention() {
-			return attentionItems({ health: this.health, snapraid: this.snapraidState, backup: this.backup, fleet: this.fleetState, mounts: this.unreadableMounts, guard: shareGuard.view, rebuild: this.canWrite && this.rebuildOpen }, this.translate)
+			return attentionItems({ health: this.health, snapraid: this.snapraidState, backup: this.backup, fleet: this.fleetState, mounts: this.unreadableMounts, raid: this.raidArrays, guard: shareGuard.view, rebuild: this.canWrite && this.rebuildOpen }, this.translate)
 		},
 		// the chips of the heads: what each card says before it is read. The attention list is worst first.
 		attentionChip() {
@@ -1280,6 +1282,11 @@ export default {
 				this.zfsPools = (await this.$api.disks.zfs()).data.data.pools || []
 			} catch {
 				this.zfsPools = []
+			}
+			try {
+				this.raidArrays = (await this.$api.disks.raid()).data.data || []
+			} catch {
+				this.raidArrays = []
 			}
 			// df runs on every ask of this one: the owner's only
 			if (!this.canWrite) {

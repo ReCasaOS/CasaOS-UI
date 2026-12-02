@@ -55,8 +55,19 @@ describe('the storage manager', () => {
 
 describe('a Btrfs mirror', () => {
 	const mirror = (over = {}) => ({
-		engine: 'btrfs', managed: true, name: 'btrfs-f7820445', path: '/DATA/Data', level: 'raid1', state: 'ok', action: 'idle', progress: -1, remaining: -1,
-		missing: 0, disks: 2, scrub_hour: 3, last_scrub: '2026-11-03T03:00:00Z',
+		engine: 'btrfs',
+		managed: true,
+		name: 'btrfs-f7820445',
+		path: '/DATA/Data',
+		level: 'raid1',
+		state: 'ok',
+		action: 'idle',
+		progress: -1,
+		remaining: -1,
+		missing: 0,
+		disks: 2,
+		scrub_hour: 3,
+		last_scrub: '2026-11-03T03:00:00Z',
 		members: [{ name: 'sdb1', disk: 'sdb', state: 'active', slot: 1, errors: 0 }, { name: 'sdc1', disk: 'sdc', state: 'active', slot: 2, errors: 0 }],
 		...over,
 	})
@@ -121,8 +132,7 @@ describe('a Btrfs mirror', () => {
 
 describe('an mdadm array', () => {
 	it('keeps its buttons, and can be checked', () => {
-		const array = { engine: 'md', managed: true, name: 'md0', level: 'raid1', state: 'ok', action: 'idle', progress: -1, remaining: -1, missing: 0, disks: 2,
-			members: [{ name: 'sdb1', disk: 'sdb', state: 'active', slot: 0 }, { name: 'sdc1', disk: 'sdc', state: 'active', slot: 1 }] }
+		const array = { engine: 'md', managed: true, name: 'md0', level: 'raid1', state: 'ok', action: 'idle', progress: -1, remaining: -1, missing: 0, disks: 2, members: [{ name: 'sdb1', disk: 'sdb', state: 'active', slot: 0 }, { name: 'sdc1', disk: 'sdc', state: 'active', slot: 1 }] }
 		const wrapper = mount(RaidStatus, { props: { array }, global: { plugins: [Buefy, i18n] } })
 		const labels = wrapper.findAll('button').map(b => b.text().trim()).filter(Boolean)
 		expect(labels).toEqual(['Change to RAID 5', 'Check now'])
