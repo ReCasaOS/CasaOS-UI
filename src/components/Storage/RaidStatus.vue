@@ -171,7 +171,9 @@ export default {
 		confirmTakeOut(member) {
 			this.$buefy.dialog.confirm({
 				title: escape(this.$t('Take {disk} out of {name}?', { disk: member.disk, name: this.array.name })),
-				message: escape(this.$t('It has failed: the array goes on with its other disks. You can then unplug it.')),
+				message: escape(this.isBtrfs
+					? this.$t('Its data moves to the other disks first, which takes a while. Unplug it only once it is no longer listed here.')
+					: this.$t('It has failed: the array goes on with its other disks. You can then unplug it.')),
 				confirmText: this.$t('Take out'),
 				type: 'is-danger',
 				hasIcon: true,
@@ -181,7 +183,10 @@ export default {
 		async takeOut(member) {
 			try {
 				await this.$api.disks.removeFromRaid(this.array.name, member.name)
-				this.$buefy.toast.open({ message: escape(this.$t('{disk} is taken out of {name}.', { disk: member.disk, name: this.array.name })), type: 'is-success' })
+				const done = this.isBtrfs
+					? this.$t('{disk} is being taken out of {name}: its data moves to the other disks.', { disk: member.disk, name: this.array.name })
+					: this.$t('{disk} is taken out of {name}.', { disk: member.disk, name: this.array.name })
+				this.$buefy.toast.open({ message: escape(done), type: 'is-success' })
 				this.$emit('changed')
 			} catch (e) {
 				this.$buefy.toast.open({ message: escape(e?.response?.data?.message || String(e)), type: 'is-danger' })

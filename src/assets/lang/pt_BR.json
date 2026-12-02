@@ -4310,5 +4310,10 @@
   "The RAID {name} lost a disk: replace {disk}": "O RAID {name} perdeu um disco: substitua {disk}",
   "a disk": "um disco",
   "The RAID {name} needs a resync": "O RAID {name} precisa ser ressincronizado",
-  "A disk of the RAID {name} reports errors ({disk})": "Um disco do RAID {name} relata erros ({disk})"
+  "A disk of the RAID {name} reports errors ({disk})": "Um disco do RAID {name} relata erros ({disk})",
+  "{disk} (was {name})": "{disk} (antes {name})",
+  "The last check of the RAID {name} found {count} errors it could not repair": "A última verificação do RAID {name} encontrou {count} erros que não pôde reparar",
+  "The last check of the RAID {name} repaired {count} errors from the other copy": "A última verificação do RAID {name} reparou {count} erros a partir da outra cópia",
+  "Its data moves to the other disks first, which takes a while. Unplug it only once it is no longer listed here.": "Os dados dele passam primeiro para os outros discos, o que leva algum tempo. Desconecte-o só quando ele não aparecer mais aqui.",
+  "{disk} is being taken out of {name}: its data moves to the other disks.": "{disk} está sendo retirado de {name}: os dados passam para os outros discos."
 }

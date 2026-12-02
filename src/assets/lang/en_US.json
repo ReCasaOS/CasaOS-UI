@@ -4309,5 +4309,10 @@
   "The RAID {name} lost a disk: replace {disk}": "The RAID {name} lost a disk: replace {disk}",
   "a disk": "a disk",
   "The RAID {name} needs a resync": "The RAID {name} needs a resync",
-  "A disk of the RAID {name} reports errors ({disk})": "A disk of the RAID {name} reports errors ({disk})"
+  "A disk of the RAID {name} reports errors ({disk})": "A disk of the RAID {name} reports errors ({disk})",
+  "{disk} (was {name})": "{disk} (was {name})",
+  "The last check of the RAID {name} found {count} errors it could not repair": "The last check of the RAID {name} found {count} errors it could not repair",
+  "The last check of the RAID {name} repaired {count} errors from the other copy": "The last check of the RAID {name} repaired {count} errors from the other copy",
+  "Its data moves to the other disks first, which takes a while. Unplug it only once it is no longer listed here.": "Its data moves to the other disks first, which takes a while. Unplug it only once it is no longer listed here.",
+  "{disk} is being taken out of {name}: its data moves to the other disks.": "{disk} is being taken out of {name}: its data moves to the other disks."
 }

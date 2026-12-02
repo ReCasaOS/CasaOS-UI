@@ -23,7 +23,8 @@
 			</div>
 
 			<div v-if="!item.isSystem && !item.isMergeSource && !item.snapraid" class="is-flex is-flex-wrap-wrap is-gap-1">
-				<b-button :disabled="isRemoving || isRenaming || isExtending" :loading="isFormating" :type="isFormating ? 'is-primary' : ''"
+				<!-- one disk of a Btrfs mirror is never formatted alone: the mirror is deleted whole -->
+				<b-button v-if="item.raid?.engine !== 'btrfs'" :disabled="isRemoving || isRenaming || isExtending" :loading="isFormating" :type="isFormating ? 'is-primary' : ''"
 					rounded size="is-small" @click="formatStorage(item.path, item.mount_point)">
 					{{ $t('Format') }}
 				</b-button>

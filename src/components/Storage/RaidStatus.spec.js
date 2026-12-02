@@ -146,3 +146,16 @@ describe('the storage of a Btrfs mirror', () => {
 		expect(raidOfStorage({ '/dev/md0': 'md' }, {}, { disk: '/dev/md0', mount_point: '/DATA/Pool' })).toBe('md')
 	})
 })
+
+describe('taking a disk out of a Btrfs mirror', () => {
+	it('says its data moves first, and when it may be unplugged', async () => {
+		const members = [1, 2, 3].map(slot => ({ name: `sd${'bcd'[slot - 1]}1`, disk: `sd${'bcd'[slot - 1]}`, state: 'active', slot, errors: 0 }))
+		const array = { engine: 'btrfs', managed: true, name: 'btrfs-f7820445', path: '/DATA/Data', level: 'raid1', state: 'ok', action: 'idle', progress: -1, remaining: -1, missing: 0, disks: 3, members }
+		const wrapper = mount(RaidStatus, { props: { array }, global: { plugins: [Buefy, i18n] } })
+		const confirm = vi.spyOn(wrapper.vm.$buefy.dialog, 'confirm').mockImplementation(() => {})
+		await wrapper.findAll('a').find(a => a.text() === 'Take out').trigger('click')
+		const dialog = confirm.mock.calls[0][0]
+		expect(dialog.message).toContain('moves to the other disks first')
+		expect(dialog.message).not.toContain('It has failed')
+	})
+})

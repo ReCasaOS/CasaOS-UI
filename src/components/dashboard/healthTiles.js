@@ -131,6 +131,15 @@ const FLEET_GONE_MS = 10 * 60 * 1000
 // `rebuild`: a rebuild of this box is open and the account may open it.
 // What a RAID array asks of a person, from GET /v1/disks/raid (mdadm arrays and Btrfs mirrors): a lost disk or an array that does not run is a danger, a disk
 // that reports errors or a mirror to resync a warning. The disk a Btrfs mirror lost is named as LocalStorage kept it.
+// The disk a mirror lost: by its model and serial, which stay, its kernel name (which a reboot may give another disk) only as a hint.
+function lostDisk(lost, t) {
+	if (!lost) {
+		return t('a disk')
+	}
+	const named = [lost.model, lost.serial].filter(Boolean).join(' ')
+	return named ? t('{disk} (was {name})', { disk: named, name: lost.disk }) : lost.disk
+}
+
 function raidItems(arrays, t) {
 	const items = []
 	for (const array of Array.isArray(arrays) ? arrays : []) {
@@ -140,15 +149,19 @@ function raidItems(arrays, t) {
 			items.push({ key, level: 'danger', text: t('The RAID {name} cannot be read', { name: array.name }) })
 		} else if (array.missing > 0) {
 			const lost = members.find(m => m.state === 'missing' && m.disk)
-			items.push({ key, level: 'danger', text: t('The RAID {name} lost a disk: replace {disk}', { name: array.name, disk: lost ? lost.disk : t('a disk') }) })
+			items.push({ key, level: 'danger', text: t('The RAID {name} lost a disk: replace {disk}', { name: array.name, disk: lostDisk(lost, t) }) })
 		} else if (array.state === 'degraded' && array.engine === 'btrfs') {
 			items.push({ key, level: 'warning', text: t('The RAID {name} needs a resync', { name: array.name }) })
 		} else if (array.state === 'degraded') {
 			items.push({ key, level: 'danger', text: t('The RAID {name} lost a disk: replace {disk}', { name: array.name, disk: t('a disk') }) })
+		} else if (array.scrub_uncorrectable > 0) {
+			items.push({ key, level: 'danger', text: t('The last check of the RAID {name} found {count} errors it could not repair', { name: array.name, count: array.scrub_uncorrectable }) })
 		} else {
 			const faulty = members.find(m => m.state === 'faulty')
 			if (faulty) {
 				items.push({ key, level: 'warning', text: t('A disk of the RAID {name} reports errors ({disk})', { name: array.name, disk: faulty.disk }) })
+			} else if (array.scrub_errors > 0) {
+				items.push({ key, level: 'warning', text: t('The last check of the RAID {name} repaired {count} errors from the other copy', { name: array.name, count: array.scrub_errors }) })
 			}
 		}
 	}
