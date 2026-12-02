@@ -8,10 +8,11 @@ import DashboardBeta from './DashboardBeta.vue'
 vi.mock('lottie-web-vue', () => ({ default: { name: 'lottie-animation', template: '<div/>' } }))
 
 const showAttention = vi.fn()
+const openLayout = vi.fn()
 const HealthStrip = {
 	template: '<div><slot /></div>',
 	emits: ['attention'],
-	methods: { showAttention },
+	methods: { showAttention, openLayout },
 }
 
 function dashboard(isAdmin = false) {
@@ -61,5 +62,18 @@ describe('beta dashboard stacking (#107)', () => {
 		const rule = source.match(/\n\.dashboard-beta \{([^}]*)/)[1]
 		expect(rule).toMatch(/position: relative;/)
 		expect(Number(rule.match(/z-index: (\d+);/)[1])).toBeLessThan(20)
+	})
+})
+
+describe('beta dashboard layout button', () => {
+	it('opens the window of the layout, for any account: each account has its own', async () => {
+		for (const isAdmin of [true, false]) {
+			openLayout.mockClear()
+			const wrapper = dashboard(isAdmin)
+			const button = wrapper.find('[data-customize]')
+			expect(button.attributes('aria-label')).toBe('Customize the dashboard')
+			await button.trigger('click')
+			expect(openLayout).toHaveBeenCalledTimes(1)
+		}
 	})
 })

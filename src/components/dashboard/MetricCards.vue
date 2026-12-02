@@ -1,5 +1,5 @@
 <template>
-	<div v-if="shown.length" class="metric-cards">
+	<div v-if="shown.length" :class="{ 'is-chosen': chosen }" class="metric-cards">
 		<!-- a div that acts as a button, as the compact tiles do -->
 		<div v-for="key in shown"
 			:key="key"
@@ -136,6 +136,8 @@ export default {
 		curves: { type: Object, default: () => ({ cpu: [], mem: [], rx: [], tx: [], read: [], write: [] }) },
 		historyAvailable: { type: Boolean, default: false },
 		canWrite: { type: Boolean, default: false },
+		// which of the cards, and in which order: the home's layout. null is all five, as they come.
+		only: { type: Array, default: null },
 	},
 	emits: ['open'],
 	data() {
@@ -143,7 +145,14 @@ export default {
 	},
 	computed: {
 		shown() {
+			return this.only ? this.only.filter(key => this.readable.includes(key)) : this.readable
+		},
+		readable() {
 			return [...(this.cpu ? ['cpu', 'mem', 'storage', 'net'] : []), ...(this.backup ? ['backup'] : [])]
+		},
+		// not the cards as they come: the layout hid one, moved one away, or changed the order
+		chosen() {
+			return this.shown.join() !== this.readable.join()
 		},
 		// Intl wants fr-fr, the interface says fr_fr
 		locale() {
@@ -340,6 +349,17 @@ $muted: rgba(249, 250, 251, 0.78);
 
 	@include mobile {
 		grid-template-columns: minmax(0, 1fr);
+	}
+
+	// fewer cards, or another order, than the five as they come: the row is shared out evenly, a card alone has the width
+	&.is-chosen {
+		grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+
+		.metric-card,
+		.metric-card.card-net,
+		.metric-card.card-backup {
+			grid-column: auto;
+		}
 	}
 }
 

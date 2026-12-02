@@ -35,13 +35,6 @@
 									<b-icon :icon="getIcon(item.name)" class="mr-2" pack="casa"></b-icon>
 									<b>{{ label(item.name) }}</b>
 								</div>
-								<!-- an API widget can be a chip in the top bar of the new home -->
-								<button v-if="sizes && item.name.startsWith('custom:')"
-									:aria-label="$t('Show {name} in the top bar', { name: label(item.name) })"
-									:aria-pressed="item.size === 'compact' ? 'true' : 'false'" :class="{ 'is-on': item.size === 'compact' }"
-									:title="$t('Show in the top bar')" class="size-toggle mr-2" type="button" @click="toggleSize(item)">
-									<b-icon icon="dock-top" size="is-small"></b-icon>
-								</button>
 								<b-field>
 									<b-switch v-model="item.show" class="is-flex-direction-row-reverse mr-0" size="is-small"
 										type="is-dark" @update:model-value="handleInput"></b-switch>
@@ -87,8 +80,6 @@ export default {
 		modelValue: Array,
 		// the cards of the modules that exist now: { 'module:<name>': { title, icon } }
 		moduleInfo: { type: Object, default: () => ({}) },
-		// whether an API widget can be made a chip: the new home's
-		sizes: { type: Boolean, default: false },
 	},
 	// declared, or a parent's @change also hears the browser's own `change` of a switch, with an Event for a list
 	emits: ['update:modelValue', 'change', 'searchBarChange'],
@@ -159,14 +150,6 @@ export default {
 				this.$el.querySelectorAll('.drag-handle')[index + offset]?.focus()
 			})
 		},
-		// the key is there only when it is set, as it is saved
-		toggleSize(item) {
-			if (item.size === 'compact')
-				delete item.size
-			else
-				item.size = 'compact'
-			this.handleInput()
-		},
 		resetOrder() {
 			this.settingsData = resetWidgetOrder(this.settingsData, this.shippedNames)
 			this.handleInput()
@@ -226,31 +209,6 @@ export default {
 
 	.ghost {
 		opacity: 0.4;
-	}
-
-	.size-toggle {
-		display: inline-flex;
-		flex: none;
-		padding: 0.125rem;
-		border: 0;
-		border-radius: 0.375rem;
-		background: transparent;
-		color: #fff;
-		cursor: pointer;
-		opacity: 0.4;
-
-		&:hover,
-		&.is-on {
-			opacity: 1;
-		}
-
-		&.is-on {
-			background: rgba(255, 255, 255, 0.2);
-		}
-
-		&:focus-visible {
-			outline: 2px solid #fff;
-		}
 	}
 
 	.reset-order {

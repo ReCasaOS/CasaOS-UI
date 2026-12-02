@@ -102,7 +102,8 @@ describe('the cards of the modules among the widgets', () => {
 
 	it('puts back the saved cards that Settings did not list, where they were', () => {
 		const full = [{ name: 'clock', show: true }, { name: 'module:gone', show: false }, { name: 'cpu', show: true }]
-		expect(withAbsent([{ name: 'cpu', show: true }, { name: 'clock', show: true }], full, ['clock', 'cpu']).map(w => w.name)).toEqual(['cpu', 'module:gone', 'clock'])
+		// after the widget it came after
+		expect(withAbsent([{ name: 'cpu', show: true }, { name: 'clock', show: true }], full, ['clock', 'cpu']).map(w => w.name)).toEqual(['cpu', 'clock', 'module:gone'])
 		expect(withAbsent(full, full, ['clock', 'cpu'])).toEqual(full)
 	})
 })
@@ -144,5 +145,63 @@ describe('the size of an API widget', () => {
 		expect(Object.keys(combined[4])).toEqual(['name', 'show'])
 		// a second pass changes nothing: the classic home does not write the choice again at each load
 		expect(combineWidgetSettings([{ name: 'clock', show: true }], combined)).toEqual(combined)
+	})
+})
+
+describe('the cards of the new home among the widgets', () => {
+	// what the new home saves: its own cards, the zone a card was moved to, a module's card moved under the apps
+	const saved = [
+		{ name: 'home:net', show: true },
+		{ name: 'clock', show: true },
+		{ name: 'home:storage', show: false, zone: 'side' },
+		{ name: 'module:wake-on-lan', show: true, zone: 'below' },
+		{ name: 'custom:ab12cd34', show: true, size: 'compact' },
+		{ name: 'cpu', show: true },
+		{ name: 'disks', show: true },
+		{ name: 'network', show: true },
+	]
+
+	it('keeps them where they are, with their zone: the classic home has nothing to write back', () => {
+		expect(combineWidgetSettings(shipped, saved)).toEqual(saved)
+	})
+
+	it('keeps a zone it knows and no other, on any entry', () => {
+		const combined = combineWidgetSettings(shipped, [{ name: 'home:cpu', show: true, zone: 'attic' }, { name: 'clock', show: true, zone: 'below' }, { name: 'home:mem', show: true, zone: 'top', colour: 'red' }])
+		expect(combined.slice(0, 3)).toEqual([{ name: 'home:cpu', show: true }, { name: 'clock', show: true, zone: 'below' }, { name: 'home:mem', show: true, zone: 'top' }])
+	})
+
+	it('drops a name that only looks like one of them', () => {
+		const names = ['home:', 'home:CPU', 'home:cpu-1', 'home:averyveryverylongname', 'xhome:cpu']
+		expect(combineWidgetSettings(shipped, names.map(name => ({ name, show: true }))).map(w => w.name)).toEqual(['clock', 'cpu', 'disks', 'network'])
+	})
+
+	it('puts them back where they were when the settings hand back the widgets they list', () => {
+		const listed = [{ name: 'cpu', show: true }, { name: 'clock', show: false }, { name: 'disks', show: true }, { name: 'network', show: true }]
+		expect(withAbsent(listed, saved, listed.map(w => w.name)).map(w => w.name)).toEqual(['home:net', 'cpu', 'clock', 'home:storage', 'module:wake-on-lan', 'custom:ab12cd34', 'disks', 'network'])
+	})
+})
+
+describe('one list for two homes that each list their own cards', () => {
+	const names = list => list.map(w => w.name)
+	const on = name => ({ name, show: true })
+	const own = ['home:cpu', 'home:mem', 'home:storage', 'home:net', 'home:backup', 'home:attention']
+
+	it('keeps the order of the classic home when the new home saves its cards for the first time', () => {
+		// the classic home has a card of a module between two of its widgets; the new home lists six cards of its own before the modules
+		const saved = ['clock', 'module:a', 'weather', 'module:b'].map(on)
+		const listed = [...own, 'module:a', 'module:b'].map(on)
+		const written = names(withAbsent(listed, saved, names(listed)))
+		expect(written.filter(name => !name.startsWith('home:'))).toEqual(['clock', 'module:a', 'weather', 'module:b'])
+		// and nothing moves when it saves again
+		expect(names(withAbsent(listed, written.map(on), names(listed)))).toEqual(written)
+	})
+
+	it('keeps the order of the new home when the classic home moves one of its widgets', () => {
+		const saved = [...own.slice(0, 5), 'module:m', 'home:attention', 'clock', 'cpu'].map(on)
+		// the classic home lists its widgets and the card, and puts the clock first
+		const listed = ['clock', 'module:m', 'cpu'].map(on)
+		const written = names(withAbsent(listed, saved, names(listed)))
+		expect(written.filter(name => name.startsWith('home:') || name.startsWith('module:'))).toEqual([...own.slice(0, 5), 'module:m', 'home:attention'])
+		expect(written.filter(name => !name.includes(':'))).toEqual(['clock', 'cpu'])
 	})
 })
