@@ -50,11 +50,13 @@
 			:curves="curves"
 			:days="backupDays"
 			:disk="disk"
+			:health="health"
 			:history-available="historyAvailable"
 			:iface="iface"
 			:mem="mem"
 			:next-backup="nextBackup.text"
 			:speed="speed"
+			:watts="watts"
 			@open="openCard" />
 		<div v-if="tiles.length > 0" class="tiles">
 			<!-- a div that acts as a button: a real <button> is not stretched to the row by every browser, and the clickable tiles sat lower -->
@@ -712,11 +714,12 @@ export default {
 			this.usb = info.sys_usb || []
 			this.follow(info.net || [])
 		},
-		// the bell of the beta bar counts them
-		// on the count: the list is rebuilt on each refresh
+		// the cards read the history, the compact tiles do not
 		compactTiles() {
 			this.followHistory()
 		},
+		// the bell of the beta bar counts them
+		// on the count: the list is rebuilt on each refresh
 		'attention.length': {
 			immediate: true,
 			handler(count) {
@@ -982,7 +985,8 @@ export default {
 			this.speed = netSpeed(this.net[index], sample[index])
 			this.net = sample
 			// the box's clock, in seconds like the series, not the browser's
-			this.history?.push({ t: Number(sample[index]?.time) || Math.floor(Date.now() / 1000), cpu: Number(this.cpu.percent), mem: Number(this.mem.usedPercent), rx: this.speed?.down, tx: this.speed?.up })
+			// a read without a curve for the interface gets none made up from the samples
+			this.history?.push({ t: Number(sample[index]?.time) || Math.floor(Date.now() / 1000), cpu: Number(this.cpu.percent), mem: Number(this.mem.usedPercent), rx: this.curves.rx.length ? this.speed?.down : undefined, tx: this.curves.tx.length ? this.speed?.up : undefined })
 		},
 
 		// The cards read the box's history while they are shown; the compact tiles need none.

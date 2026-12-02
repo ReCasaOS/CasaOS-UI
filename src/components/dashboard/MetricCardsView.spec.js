@@ -90,6 +90,31 @@ describe('metric cards', () => {
 		expect(wrapper.find('[data-key="cpu"]').text()).toContain('32 %')
 	})
 
+	it('says Damage on a failing system disk and puts the storage card in alert', () => {
+		const wrapper = cards({ health: 'failed' })
+		expect(wrapper.find('[data-key="storage"]').classes()).toContain('is-alert')
+		expect(wrapper.find('[data-key="storage"]').text()).toContain('Damage')
+		expect(cards().find('[data-key="storage"]').text()).not.toContain('Damage')
+	})
+
+	it('keeps the frequency, watts and temperature of the CPU, each left out when missing', () => {
+		const wrapper = cards({ cpu: { percent: 20, num: 4, freq: 3400, temperature: 46 }, watts: 7.5 })
+		expect(wrapper.find('[data-key="cpu"]').text()).toContain('3.4 GHz · 7.5 W · 46°C')
+		const bare = cards({ cpu: { percent: 20, num: 4 } }).find('[data-key="cpu"]').text()
+		expect(bare).not.toMatch(/GHz|MHz| W|°C/)
+	})
+
+	it('labels the last backup date, and carries the error of a failed last run as the title', () => {
+		expect(cards().find('[data-key="backup"]').text()).toContain('Last: ')
+		const failed = cards({ backup: { status: 'failed', at: '2026-12-01T03:00:00Z', error: 'no route to host' }, backupChip: { level: 'danger', text: 'Failed' } })
+		expect(failed.find('[data-key="backup"]').attributes('title')).toBe('no route to host')
+		expect(cards().find('[data-key="backup"]').attributes('title')).toBeUndefined()
+	})
+
+	it('renders nothing when the account may read no card', () => {
+		expect(cards({ cpu: null, backup: null }).find('.metric-cards').exists()).toBe(false)
+	})
+
 	it('has no network legend when the interface has no curve', () => {
 		expect(cards().find('.card-legend').exists()).toBe(true)
 		expect(cards({ curves: { ...curves, rx: [], tx: [] } }).find('.card-legend').exists()).toBe(false)

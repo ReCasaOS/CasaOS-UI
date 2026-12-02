@@ -1719,6 +1719,29 @@ describe('health strip, rich cards', () => {
 		removed.mockRestore()
 	})
 
+	it('pushes no network point into a history that had no curve for the interface', async () => {
+		statsApi.series.mockResolvedValueOnce(series)
+		const wrapper = strip({ compactTiles: false })
+		await settle()
+		const onUtilization = wrapper.vm.$options.sockets['casaos:system:utilization']
+		onUtilization.call(wrapper.vm, utilization(1010, 70))
+		onUtilization.call(wrapper.vm, utilization(1015, 70))
+		await wrapper.vm.$nextTick()
+		expect(wrapper.vm.curves.cpu.at(-1)).toEqual({ t: 1015, v: 70 })
+		expect(wrapper.vm.curves.rx).toEqual([])
+		expect(wrapper.vm.curves.tx).toEqual([])
+		wrapper.unmount()
+
+		statsApi.series.mockResolvedValueOnce({ ...series, series: [...series.series, { chart: 'network', name: 'rx:eth0', points: [[1005, 10, 10, 10]] }, { chart: 'network', name: 'tx:eth0', points: [[1005, 5, 5, 5]] }] })
+		const withNet = strip({ compactTiles: false })
+		await settle()
+		const handler = withNet.vm.$options.sockets['casaos:system:utilization']
+		handler.call(withNet.vm, utilization(1010, 70))
+		handler.call(withNet.vm, utilization(1015, 70))
+		expect(withNet.vm.curves.rx.at(-1)).toEqual({ t: 1015, v: 1 })
+		withNet.unmount()
+	})
+
 	it('shows the cards without curves when the history cannot be read', async () => {
 		const wrapper = strip({ compactTiles: false })
 		await settle()

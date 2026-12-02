@@ -1,5 +1,5 @@
 <template>
-	<div class="metric-cards">
+	<div v-if="shown.length" class="metric-cards">
 		<!-- a div that acts as a button, as the compact tiles do -->
 		<div v-for="key in shown"
 			:key="key"
@@ -7,6 +7,7 @@
 			:data-key="key"
 			:role="canWrite ? 'button' : undefined"
 			:tabindex="canWrite ? 0 : undefined"
+			:title="key === 'backup' && backup.status === 'failed' ? backup.error : undefined"
 			class="widget has-text-grey-100 metric-card"
 			@click="open(key)"
 			@keydown.enter.self.prevent="open(key)"
@@ -25,6 +26,7 @@
 							<span :class="{ 'is-alert': v > ALERT }" :style="{ height: `${clamp(v)}%` }"></span>
 						</span>
 					</div>
+					<div v-if="cpuDetail" class="card-foot">{{ cpuDetail }}</div>
 				</template>
 
 				<template v-else-if="key === 'mem'">
@@ -43,7 +45,8 @@
 				<template v-else-if="key === 'storage'">
 					<div class="card-head">
 						<span class="card-label">{{ $t('Storage') }}</span>
-						<span v-if="disk.size" class="card-sub">{{ size(disk.size) }}</span>
+						<span v-if="health === 'failed'" class="card-sub card-damage">{{ $t('Damage') }}</span>
+						<span v-else-if="disk.size" class="card-sub">{{ size(disk.size) }}</span>
 					</div>
 					<div class="card-value">{{ diskPercent }} % <small>{{ size(disk.used) }}</small></div>
 					<div class="card-bar">
@@ -95,7 +98,7 @@
 <script>
 import Sparkline from './Sparkline.vue'
 import { latest, shortSize } from './metricCards.js'
-import { percent } from './healthTiles.js'
+import { cpuFrequency, percent } from './healthTiles.js'
 
 const ALERT = 90
 
@@ -108,6 +111,10 @@ export default {
 		cpu: { type: Object, default: null },
 		mem: { type: Object, default: null },
 		disk: { type: Object, default: null },
+		// the SMART word of the system disk: 'failed' says Damage
+		health: { type: String, default: '' },
+		// the CPU's power between two samples, null on a box without the counter
+		watts: { type: Number, default: null },
 		// bytes per second down and up, null before a second sample
 		speed: { type: Object, default: null },
 		iface: { type: String, default: '' },
@@ -143,7 +150,12 @@ export default {
 			return percent(this.disk?.used, this.disk?.size)
 		},
 		alert() {
-			return { cpu: this.cpuPercent > ALERT, mem: this.memPercent > ALERT, storage: this.diskPercent > ALERT }
+			return { cpu: this.cpuPercent > ALERT, mem: this.memPercent > ALERT, storage: this.diskPercent > ALERT || this.health === 'failed' }
+		},
+		// what the compact tile said beside the load: what the box does not measure is left out, not shown as 0
+		cpuDetail() {
+			const temperature = Number(this.cpu?.temperature) || 0
+			return [cpuFrequency(this.cpu?.freq), this.watts === null ? '' : `${this.watts.toFixed(1)} W`, temperature ? `${temperature}°C` : ''].filter(Boolean).join(' · ')
 		},
 		perCore() {
 			return Array.isArray(this.cpu?.per_core) ? this.cpu.per_core.filter(Number.isFinite) : []
@@ -185,7 +197,7 @@ export default {
 			if (!this.backup || this.backup.status === 'none' || !this.backup.at) {
 				return this.$t('No backup yet')
 			}
-			return new Date(this.backup.at).toLocaleString(this.locale, { dateStyle: 'medium', timeStyle: 'short' })
+			return this.$t('Last: {when}', { when: new Date(this.backup.at).toLocaleString(this.locale, { dateStyle: 'medium', timeStyle: 'short' }) })
 		},
 	},
 	methods: {
@@ -215,6 +227,9 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+// one alert colour for figures, bars and curves: the strip's red for text on the wallpaper
+$alert: #ff9d9d;
+
 // CPU, Memory, Storage on one row, Network and Backups wider on the next; five in a row on a very wide screen; one column on a phone
 .metric-cards {
 	display: grid;
@@ -256,6 +271,10 @@ export default {
 		&.card-backup {
 			grid-column: auto;
 		}
+	}
+
+	:deep(.sparkline .tone-danger) {
+		stroke: $alert;
 	}
 
 	.widget-content {
@@ -302,7 +321,8 @@ export default {
 	background: rgba(255, 255, 255, 0.2);
 
 	&.is-danger {
-		background: #ff6b6b;
+		background: $alert;
+		color: #000;
 	}
 
 	&.is-info {
@@ -324,7 +344,7 @@ export default {
 	}
 
 	.is-alert & {
-		color: #ff9d9d;
+		color: $alert;
 	}
 }
 
@@ -343,7 +363,7 @@ export default {
 		background: #fff;
 
 		&.is-alert {
-			background: #ff6b6b;
+			background: $alert;
 		}
 	}
 }
@@ -369,9 +389,14 @@ export default {
 		border-radius: 1px;
 
 		&.is-alert {
-			background: #ff6b6b;
+			background: $alert;
 		}
 	}
+}
+
+.card-damage {
+	color: $alert;
+	opacity: 1;
 }
 
 .card-foot,
@@ -422,7 +447,7 @@ export default {
 	}
 
 	&.is-failed {
-		background: #ff6b6b;
+		background: $alert;
 	}
 
 	// unknown: no record reaches back that far, outlined rather than filled
