@@ -3219,6 +3219,8 @@
   "Regex": "Regex",
   "{n} new lines": "{n} novas linhas",
   "{n} lines skipped": "{n} linhas ignoradas",
+  "{who} brought back after an interrupted update": "{who}: reiniciado após uma atualização interrompida",
+  "{who} brought back after an interrupted go-back": "{who}: reiniciado após uma volta à versão anterior interrompida",
   "Also follows containers started outside ReCasaOS; their logs are kept on /DATA and readable by the fleet's master": "Também acompanha contêineres iniciados fora do ReCasaOS; os logs deles são mantidos em /DATA e podem ser lidos pela máquina principal da frota",
   "Retention (days)": "Retenção (dias)",
   "Size cap (MB)": "Limite de tamanho (MB)",

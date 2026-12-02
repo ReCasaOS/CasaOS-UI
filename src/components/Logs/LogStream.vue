@@ -18,7 +18,7 @@
 					@keydown.enter="$emit('event', row.event)">
 					<span :title="row.at.toISOString()" class="log-time">{{ timeOf(row.at) }}</span>
 					<b-icon :icon="iconOf(row.event.kind)" class="log-event-icon" size="is-small" />
-					<span class="log-text">{{ row.text }}</span>
+					<span class="log-text">{{ row.say ? $t(row.say, { who: row.who }) : row.text }}</span>
 				</div>
 				<div v-else-if="row.kind === 'marker'" class="log-row is-marker">{{ markerText(row) }}</div>
 				<div v-else :class="lineClass(row)" class="log-row is-line" @click="openRow(row)">
@@ -77,6 +77,8 @@ const ICONS = {
 	'stopped': 'stop-circle-outline',
 	'restarting': 'restart',
 	'auto-restarted': 'restart-alert',
+	'brought-back-after-interrupted-update': 'restart-alert',
+	'brought-back-after-interrupted-go-back': 'restart-alert',
 	'unhealthy': 'heart-broken',
 	'healthy': 'heart-pulse',
 	'installed': 'download',

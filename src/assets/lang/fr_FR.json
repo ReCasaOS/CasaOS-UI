@@ -3222,6 +3222,8 @@
   "Regex": "Regex",
   "{n} new lines": "{n} nouvelles lignes",
   "{n} lines skipped": "{n} lignes sautées",
+  "{who} brought back after an interrupted update": "{who} : remise en route après une mise à jour interrompue",
+  "{who} brought back after an interrupted go-back": "{who} : remise en route après un retour arrière interrompu",
   "Also follows containers started outside ReCasaOS; their logs are kept on /DATA and readable by the fleet's master": "Suit aussi les conteneurs lancés hors de ReCasaOS ; leurs journaux sont gardés sur /DATA et lisibles par le master de la flotte",
   "Retention (days)": "Rétention (jours)",
   "Size cap (MB)": "Plafond (Mo)",
