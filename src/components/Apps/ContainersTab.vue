@@ -62,7 +62,7 @@
 
 				<b-table-column v-slot="{ row }" :label="$t('CPU')" field="cpu" numeric>
 					<div v-if="statsOf(row)" class="containers-tab__cpu">
-						<span :class="{ 'is-alert': cpuOf(row) > ALERT }">{{ cpuOf(row).toFixed(1) }}%</span>
+						<span :class="{ 'is-alert': historyOf(row) && cpuOf(row) > ALERT }">{{ cpuOf(row).toFixed(1) }}%</span>
 						<Sparkline v-if="historyOf(row)" :label="$t('CPU, last 15 minutes')" :lines="[{ points: historyOf(row).points, label: 'CPU', tone: cpuOf(row) > ALERT ? 'danger' : 'primary' }]" />
 					</div>
 					<span v-else class="has-text-full-03">-</span>
@@ -283,7 +283,7 @@ export default {
 		locale() {
 			return this.$i18n?.locale?.replace('_', '-')
 		},
-		// "N containers · 252 MB · 0.2 % CPU" for an app of several containers. The CPU is
+		// "252 MB · 0.2 % CPU" beside the count, for an app of several containers. The CPU is
 		// a share of the whole machine when a history said how many cores it has, else
 		// percent of one core like `docker stats`.
 		total() {
@@ -293,7 +293,7 @@ export default {
 			const machine = Object.values(this.history).find(h => h.machine)
 			const cpu = sampled.reduce((sum, stat) => sum + stat.cpu_percent, 0) / (machine ? machine.alloc : 1)
 			const memory = sampled.reduce((sum, stat) => sum + stat.memory_used, 0)
-			return `${this.$t('{count} containers', { count: this.withContainer.length })} · ${shortSize(memory, this.locale)} · ${cpu.toFixed(1)} % CPU`
+			return `${shortSize(memory, this.locale)} · ${cpu.toFixed(1)} % CPU`
 		},
 	},
 	mounted() {
@@ -421,13 +421,13 @@ export default {
 				if (this.stopped)
 					return
 				this.stats = byId
-				// each sample extends its container's curve, in Unix seconds like the series
-				const t = Math.round(Date.now() / 1000)
+				// each sample extends its curve, in Unix seconds like the series; never before its last point (the browser clock may lag the box)
+				const now = Math.round(Date.now() / 1000)
 				const history = { ...this.history }
 				for (const row of this.withContainer) {
 					const id = this.itemOf(row)
 					if (id && history[id] && byId[row.id])
-						history[id] = { ...history[id], points: appendPoint(history[id].points, t, Math.min(100, byId[row.id].cpu_percent / history[id].alloc)) }
+						history[id] = { ...history[id], points: appendPoint(history[id].points, Math.max(now, (history[id].points.at(-1)?.t ?? 0) + 1), Math.min(100, byId[row.id].cpu_percent / history[id].alloc)) }
 				}
 				this.history = history
 			} catch {

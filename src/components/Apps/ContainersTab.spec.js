@@ -380,6 +380,38 @@ describe('containersTab', () => {
 			wrapper.unmount()
 		})
 
+		it('extends the curve with each sample, after the history even when the browser clock is behind', async () => {
+			vi.useFakeTimers({ now: 0 })
+			try {
+				statsApi.list.mockResolvedValue(ITEMS)
+				statsApi.series.mockResolvedValue(SERIES)
+				const { wrapper, getContainerStats } = await setup(undefined, withStats())
+				await flushPromises()
+				const segments = () => (wrapper.find('tbody tr svg.sparkline path').attributes('d').match(/[ML]/g) || []).length
+				const before = segments()
+
+				const calls = getContainerStats.mock.calls.length
+				await vi.advanceTimersByTimeAsync(5000)
+				await flushPromises()
+				expect(getContainerStats.mock.calls.length).toBe(calls + 1)
+				// at the end of the curve: a sample stamped before the history would be dropped among its points
+				expect(segments()).toBe(before + 1)
+				// 100 % of one core over 4 is 25 %: y = 28 - 7 on a 28-high box; the history (10 %) ends at 25.2
+				expect(wrapper.find('tbody tr svg.sparkline path').attributes('d')).toMatch(/ 21$/)
+				wrapper.unmount()
+			} finally {
+				vi.useRealTimers()
+			}
+		})
+
+		it('does not call a container alarming on the one-core figure it shows without a history', async () => {
+			const getContainerStats = vi.fn().mockResolvedValue({ data: { data: [{ container_id: 'j1', cpu_percent: 150, memory_used: 1, memory_limit: 0 }] } })
+			const { wrapper } = await setup(undefined, { getContainerStats })
+			await flushPromises()
+			expect(wrapper.findAll('tbody tr')[0].find('.containers-tab__cpu .is-alert').exists()).toBe(false)
+			wrapper.unmount()
+		})
+
 		it('shows the value of a container without history, with no curve and no error', async () => {
 			statsApi.list.mockResolvedValue(ITEMS)
 			statsApi.series.mockResolvedValue(SERIES)
