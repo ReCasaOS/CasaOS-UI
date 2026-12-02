@@ -110,7 +110,7 @@ import { percent } from './healthTiles.js'
 
 const ALERT = 90
 const MAX_BARS = 32
-const ICONS = { cpu: 'cpu-64-bit', mem: 'memory', storage: 'harddisk', net: 'swap-vertical', backup: 'backup-restore' }
+const ICONS = { cpu: 'cpu-64-bit', mem: 'expansion-card-variant', storage: 'harddisk', net: 'swap-vertical', backup: 'backup-restore' }
 
 // The five cards on top of the beta home. HealthStrip gives the figures and the curves; null for what the account may not read.
 export default {
