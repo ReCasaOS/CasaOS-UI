@@ -480,12 +480,12 @@ $muted: rgba(249, 250, 251, 0.78);
 		white-space: nowrap;
 	}
 
+	// a date, an app's name or "No backup yet": wrapped rather than cut
 	b.card-when {
 		font-size: 1.125rem;
 		line-height: 1.47;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		max-width: 100%;
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 
 	.is-alert & b {
@@ -580,6 +580,8 @@ $muted: rgba(249, 250, 251, 0.78);
 
 .core-bars {
 	display: flex;
+	// beside the figures the bars keep their 8 px: up to 12 of them fit
+	flex-shrink: 0;
 	gap: 3px;
 	min-width: 0;
 	height: 1.125rem;
@@ -587,8 +589,10 @@ $muted: rgba(249, 250, 251, 0.78);
 
 .core-bar {
 	display: flex;
-	flex: 0 1 8px;
+	// a width, not a flex-basis: the row's own width is worked out from it
+	flex: 0 1 auto;
 	align-items: flex-end;
+	width: 8px;
 	min-width: 2px;
 	border-radius: 2px;
 	background: rgba(255, 255, 255, 0.22);
