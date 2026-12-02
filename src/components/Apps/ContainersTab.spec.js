@@ -1,9 +1,18 @@
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
 import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ContainersTab from './ContainersTab.vue'
 import i18n from '@/plugins/i18n'
+
+// importing the real client pulls the router
+const statsApi = vi.hoisted(() => ({ list: vi.fn(), series: vi.fn() }))
+vi.mock('@/service/stats', () => ({ statsApi }))
+
+beforeEach(() => {
+	statsApi.list.mockReset().mockResolvedValue({ items: [] })
+	statsApi.series.mockReset().mockResolvedValue(null)
+})
 
 // require.context has no Vite equivalent; an empty table makes $t return its key.
 // A key with a value to fill is listed: a missing key comes back unfilled.
@@ -73,6 +82,7 @@ async function setup(response = { data: { data: DATA } }, overrides = {}) {
 		global: {
 			plugins: [Buefy, i18n],
 			mocks: {
+				$baseIp: '10.0.0.5',
 				$openAPI: { appManagement: { compose: { composeAppContainers } } },
 				$api: { container: { setContainerStatus, getContainerStats, getContainerHealth } },
 				...(toast ? { $buefy: { toast: { open: toast } } } : {}),
@@ -93,7 +103,7 @@ describe('containersTab', () => {
 		expect(rows).toHaveLength(5)
 		expect(rows[0].text()).toContain('jellyfin')
 		expect(rows[0].text()).toContain('Running')
-		expect(rows[0].text()).toContain('8096 -> 8096/tcp')
+		expect(rows[0].text()).toContain('8096 → 8096/tcp')
 		expect(rows[0].text()).toContain('2 minutes')
 		expect(rows[1].text()).toContain('Stopped')
 		expect(rows[1].text()).toContain('137')
@@ -211,7 +221,7 @@ describe('containersTab', () => {
 			const before = getContainerStats.mock.calls.length
 
 			wrapper.unmount()
-			vi.advanceTimersByTime(60_000)
+			await vi.advanceTimersByTimeAsync(60_000)
 
 			// an interval outliving its component is how this dashboard once made
 			// people log in twice
@@ -325,5 +335,146 @@ describe('containersTab', () => {
 		expect(wrapper.find('[data-action="health"]').exists()).toBe(false)
 		expect(wrapper.find('[data-health-detail]').exists()).toBe(false)
 		wrapper.unmount()
+	})
+
+	describe('measures', () => {
+		// AppManagement names a compose container app:<project>:<service>:<n>
+		const ITEMS = {
+			items: [
+				{ id: 'app:jellyfin:jellyfin:1', name: 'jellyfin', app: 'jellyfin', kind: 'app-container' },
+				// the same service in another app must not be taken for this one
+				{ id: 'app:other:backup:1', name: 'backup', app: 'other', kind: 'app-container' },
+			],
+		}
+		const points = v => [[1000, v, v, v], [1005, v, v, v], [1010, v, v, v]]
+		const SERIES = {
+			id: 'app:jellyfin:jellyfin:1',
+			step_seconds: 5,
+			scale: { cpu: 'percent_of_one_core', cpu_allocation: 4 },
+			notes: ['no_cpu_limit'],
+			series: [
+				{ chart: 'cpu', name: 'user', unit: 'percent', points: points(30) },
+				{ chart: 'cpu', name: 'system', unit: 'percent', points: points(10) },
+			],
+		}
+		const STATS = [
+			{ container_id: 'j1', cpu_percent: 100, memory_used: 264241152, memory_limit: 25125558682 },
+			{ container_id: 'w1', cpu_percent: 12.34, memory_used: 1048576, memory_limit: 0 },
+		]
+		const withStats = () => ({ getContainerStats: vi.fn().mockResolvedValue({ data: { data: STATS } }) })
+
+		it('draws the load of a container whose history it found, at the scale of its share of the processor', async () => {
+			statsApi.list.mockResolvedValue(ITEMS)
+			statsApi.series.mockResolvedValue(SERIES)
+			const { wrapper } = await setup(undefined, withStats())
+			await flushPromises()
+			const rows = wrapper.findAll('tbody tr')
+
+			expect(statsApi.list).toHaveBeenCalledTimes(1)
+			expect(statsApi.list).toHaveBeenCalledWith('app_management')
+			expect(statsApi.series).toHaveBeenCalledTimes(1)
+			expect(statsApi.series).toHaveBeenCalledWith('app_management', 'app:jellyfin:jellyfin:1', 'live')
+			expect(rows[0].find('svg.sparkline').exists()).toBe(true)
+			// 100 % of one core on a box of 4
+			expect(rows[0].text()).toContain('25.0%')
+			wrapper.unmount()
+		})
+
+		it('shows the value of a container without history, with no curve and no error', async () => {
+			statsApi.list.mockResolvedValue(ITEMS)
+			statsApi.series.mockResolvedValue(SERIES)
+			const { wrapper } = await setup(undefined, withStats())
+			await flushPromises()
+			const worker = wrapper.findAll('tbody tr')[3]
+
+			expect(worker.find('svg.sparkline').exists()).toBe(false)
+			expect(worker.text()).toContain('12.3%')
+			expect(wrapper.find('.message.is-danger').exists()).toBe(false)
+			wrapper.unmount()
+		})
+
+		it('keeps the values when the history cannot be listed', async () => {
+			statsApi.list.mockRejectedValue(new Error('forbidden'))
+			const { wrapper } = await setup(undefined, withStats())
+			await flushPromises()
+			const rows = wrapper.findAll('tbody tr')
+
+			expect(wrapper.find('svg.sparkline').exists()).toBe(false)
+			expect(statsApi.series).not.toHaveBeenCalled()
+			expect(rows[0].text()).toContain('100.0%')
+			expect(rows[0].text()).toContain('252 MB / 23.4 GB')
+			wrapper.unmount()
+		})
+
+		it('says the memory on one line, with a bar and its share', async () => {
+			const { wrapper } = await setup(undefined, withStats())
+			await flushPromises()
+			const memory = wrapper.findAll('tbody tr')[0].find('[data-memory]')
+
+			expect(memory.text()).toContain('252 MB / 23.4 GB')
+			expect(memory.text()).toContain('1%')
+			expect(memory.find('.containers-tab__bar').exists()).toBe(true)
+			// no limit: the amount alone
+			const worker = wrapper.findAll('tbody tr')[3].find('[data-memory]')
+			expect(worker.text()).toBe('1 MB')
+			expect(worker.find('.containers-tab__bar').exists()).toBe(false)
+			wrapper.unmount()
+		})
+
+		it('copies the whole image name', async () => {
+			const writeText = vi.fn().mockResolvedValue()
+			Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+			const { wrapper } = await setup(undefined, { toast: vi.fn() })
+			const row = wrapper.findAll('tbody tr')[0]
+
+			expect(row.find('[title="jellyfin/jellyfin:10.9"]').exists()).toBe(true)
+			await row.find('[data-action="copy-image"]').trigger('click')
+			await flushPromises()
+			expect(writeText).toHaveBeenCalledWith('jellyfin/jellyfin:10.9')
+			wrapper.unmount()
+		})
+
+		it('adds up the containers in the head only when there are several', async () => {
+			const { wrapper } = await setup(undefined, withStats())
+			await flushPromises()
+			expect(wrapper.find('[data-total]').text()).toContain('% CPU')
+			expect(wrapper.find('[data-total]').text()).toContain('253 MB')
+			wrapper.unmount()
+
+			const one = { main: 'jellyfin', containers: { jellyfin: DATA.containers.jellyfin } }
+			const single = await setup({ data: { data: one } }, withStats())
+			await flushPromises()
+			expect(single.wrapper.find('[data-total]').exists()).toBe(false)
+			single.wrapper.unmount()
+		})
+
+		it('links the port of the app\'s web interface, and only that one', async () => {
+			const { wrapper } = await setup(undefined, { props: { webUi: { port_map: '8096', scheme: 'http', hostname: '', index: '/web' } } })
+			const chip = wrapper.findAll('tbody tr')[0].find('a.containers-tab__port')
+
+			expect(chip.attributes('href')).toBe('http://10.0.0.5:8096/web')
+			expect(chip.text()).toBe('8096 → 8096/tcp')
+			wrapper.unmount()
+
+			const other = await setup(undefined, { props: { webUi: { port_map: '9000' } } })
+			expect(other.wrapper.find('a.containers-tab__port').exists()).toBe(false)
+			other.wrapper.unmount()
+		})
+
+		it('stops reading the history once the tab is gone', async () => {
+			statsApi.list.mockResolvedValue(ITEMS)
+			let answer
+			statsApi.series.mockReturnValue(new Promise((resolve) => {
+				answer = resolve
+			}))
+			const { wrapper } = await setup(undefined, withStats())
+			await flushPromises()
+			wrapper.unmount()
+			answer(SERIES)
+			await flushPromises()
+			document.dispatchEvent(new Event('visibilitychange'))
+			await flushPromises()
+			expect(statsApi.list).toHaveBeenCalledTimes(1)
+		})
 	})
 })

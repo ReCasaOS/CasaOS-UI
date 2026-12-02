@@ -10,7 +10,8 @@
 					</p>
 				</div>
 				<span v-if="withContainer.length" class="_chip">{{ countText }}</span>
-				<b-button :loading="isLoading" rounded size="is-small" @click="load">
+				<span v-if="total" class="_chip" data-total>{{ total }}</span>
+				<b-button :loading="isLoading" rounded size="is-small" @click="load()">
 					{{ $t('Refresh') }}
 				</b-button>
 			</div>
@@ -51,26 +52,41 @@
 				</b-table-column>
 
 				<b-table-column v-slot="{ row }" :label="$t('Image')" field="image">
-					<span class="containers-tab__mono">{{ row.image }}</span>
+					<div v-if="row.image" class="containers-tab__image">
+						<span :title="row.image" class="containers-tab__mono">{{ row.image }}</span>
+						<button :aria-label="$t('Copy the image name')" :title="$t('Copy the image name')" class="containers-tab__copy" data-action="copy-image" type="button" @click="copyImage(row)">
+							<b-icon custom-size="mdi-16px" icon="content-copy" />
+						</button>
+					</div>
 				</b-table-column>
 
 				<b-table-column v-slot="{ row }" :label="$t('CPU')" field="cpu" numeric>
-					<span v-if="statsOf(row)">{{ cpuText(statsOf(row)) }}</span>
+					<div v-if="statsOf(row)" class="containers-tab__cpu">
+						<span :class="{ 'is-alert': cpuOf(row) > ALERT }">{{ cpuOf(row).toFixed(1) }}%</span>
+						<Sparkline v-if="historyOf(row)" :label="$t('CPU, last 15 minutes')" :lines="[{ points: historyOf(row).points, label: 'CPU', tone: cpuOf(row) > ALERT ? 'danger' : 'primary' }]" />
+					</div>
 					<span v-else class="has-text-full-03">-</span>
 				</b-table-column>
 
 				<b-table-column v-slot="{ row }" :label="$t('Memory')" field="memory">
-					<span v-if="statsOf(row)" class="containers-tab__mono">{{ memoryText(statsOf(row)) }}</span>
+					<div v-if="statsOf(row)" class="containers-tab__memory" data-memory>
+						<span>{{ memoryText(statsOf(row)) }}</span>
+						<template v-if="memoryShare(statsOf(row)) !== null">
+							<span class="containers-tab__bar"><span :class="{ 'is-alert': memoryShare(statsOf(row)) > ALERT }" :style="{ width: `${memoryShare(statsOf(row))}%` }"></span></span>
+							<span>{{ memoryShare(statsOf(row)) }}%</span>
+						</template>
+					</div>
 					<span v-else class="has-text-full-03">-</span>
 				</b-table-column>
 
 				<b-table-column v-slot="{ row }" :label="$t('Published ports')" field="ports">
 					<span v-if="!row.ports.length" class="has-text-full-03">{{ $t('None') }}</span>
-					<template v-else>
-						<div v-for="port in row.ports" :key="port" class="containers-tab__port">
-							{{ port }}
-						</div>
-					</template>
+					<div v-else class="containers-tab__ports">
+						<template v-for="port in row.ports" :key="port">
+							<a v-if="webLink(port)" :href="webLink(port)" :title="$t('Open the web interface')" class="_chip containers-tab__port" rel="noreferrer" target="_blank">{{ port }}</a>
+							<span v-else class="_chip containers-tab__port">{{ port }}</span>
+						</template>
+					</div>
 				</b-table-column>
 
 				<b-table-column v-slot="{ row }" :label="$t('Uptime')" field="uptime">
@@ -189,16 +205,44 @@
 </template>
 
 <script>
+import copy from 'clipboard-copy'
 import escape from 'lodash/escape'
 import { CONTAINER_STATES, containerActions, containerRows, healthCell, healthRuns } from './containerSummary'
-import { renderSize } from '@/mixins/file_utils'
+import Sparkline from '@/components/dashboard/Sparkline.vue'
+import { appendPoint, shortSize } from '@/components/dashboard/metricCards'
+import { createPoller } from '@/components/Stats/poller'
+import { cleanSeries } from '@/components/Stats/statsData'
+import { webScheme } from '@/mixins/app/webScheme'
+import { statsApi } from '@/service/stats'
+
+const ALERT = 90
+
+// The container's CPU as AppManagement samples it (user + system, percent of one
+// core), over its share of the processor: its limit, or all the cores without one.
+function cpuHistory(response) {
+	const alloc = response?.scale?.cpu_allocation
+	if (!(alloc > 0) || !Array.isArray(response.series))
+		return null
+	const byTime = new Map()
+	for (const s of response.series.filter(s => s?.chart === 'cpu' && (s.name === 'user' || s.name === 'system'))) {
+		for (const p of cleanSeries(s.points, { stepSeconds: response.step_seconds }).points) {
+			const before = byTime.has(p.t) ? byTime.get(p.t) : 0
+			byTime.set(p.t, p.avg === null || before === null ? null : before + p.avg)
+		}
+	}
+	const points = [...byTime].sort((a, b) => a[0] - b[0]).map(([t, v]) => ({ t, v: v === null ? null : Math.min(100, v / alloc) }))
+	return { alloc, points, machine: (response.notes || []).includes('no_cpu_limit') }
+}
 
 export default {
 	name: 'ContainersTab',
+	components: { Sparkline },
 	props: {
 		appId: { type: String, required: true },
 		// false for an app whose compose file is not edited here (built from a repository)
 		canEditCompose: { type: Boolean, default: true },
+		// the app's x-casaos block: the port its card opens is the one chip that links
+		webUi: { type: Object, default: () => ({}) },
 	},
 	emits: ['open', 'compose'],
 	data() {
@@ -213,7 +257,10 @@ export default {
 			// rebuilt on every reload: merged in, a refresh would blank both columns
 			// for as long as the sample takes, which is most of the time between two.
 			stats: {},
-			statsTimer: null,
+			// the items AppManagement keeps a history for; item id -> { alloc, points, machine }
+			items: [],
+			history: {},
+			ALERT,
 			// the keys of the rows whose health check is open
 			opened: [],
 			// container id -> its health check, as last read; and what went wrong reading it
@@ -232,16 +279,42 @@ export default {
 			const services = new Set(this.rows.map(row => row.service)).size
 			return `${this.$t(containers === 1 ? '{count} container' : '{count} containers', { count: containers })} · ${this.$t(services === 1 ? '{count} service' : '{count} services', { count: services })}`
 		},
+		// Intl wants fr-fr, the interface says fr_fr
+		locale() {
+			return this.$i18n?.locale?.replace('_', '-')
+		},
+		// "N containers · 252 MB · 0.2 % CPU" for an app of several containers. The CPU is
+		// a share of the whole machine when a history said how many cores it has, else
+		// percent of one core like `docker stats`.
+		total() {
+			const sampled = this.withContainer.map(row => this.stats[row.id]).filter(Boolean)
+			if (this.withContainer.length < 2 || !sampled.length)
+				return ''
+			const machine = Object.values(this.history).find(h => h.machine)
+			const cpu = sampled.reduce((sum, stat) => sum + stat.cpu_percent, 0) / (machine ? machine.alloc : 1)
+			const memory = sampled.reduce((sum, stat) => sum + stat.memory_used, 0)
+			return `${this.$t('{count} containers', { count: this.withContainer.length })} · ${shortSize(memory, this.locale)} · ${cpu.toFixed(1)} % CPU`
+		},
 	},
 	mounted() {
-		this.load()
-		// Numbers nobody refreshes are not worth a column. Cleared below -- an
-		// interval that outlives its component is how this dashboard once made
-		// people log in twice.
-		this.statsTimer = setInterval(this.loadStats, 5000)
+		this.stopped = false
+		// Numbers nobody refreshes are not worth a column. Stopped on unmount -- a timer
+		// that outlives its component is how this dashboard once made people log in twice.
+		this.poller = createPoller({ run: this.loadStats, intervalMs: 5000 })
+		this.onVisibility = () => {
+			this.poller.visibilityChanged()
+			// back on the tab: the curves have a hole the 5 s samples cannot fill
+			if (!document.hidden)
+				this.loadHistory()
+		}
+		document.addEventListener('visibilitychange', this.onVisibility)
+		this.poller.start()
+		this.load({ stats: false }).then(() => this.loadHistory())
 	},
 	beforeUnmount() {
-		clearInterval(this.statsTimer)
+		this.stopped = true
+		document.removeEventListener('visibilitychange', this.onVisibility)
+		this.poller.stop()
 	},
 	methods: {
 		// a state or a health as the chip of the cards: the light tag cannot be read on a dark card
@@ -256,17 +329,83 @@ export default {
 			return row.id ? this.stats[row.id] : null
 		},
 
-		cpuText(stat) {
-			// Percent of ONE CPU, like `docker stats`: a container using two whole
-			// cores reads 200%, which is information rather than an error.
-			return `${stat.cpu_percent.toFixed(1)}%`
+		// The history item of a row: AppManagement names a compose container
+		// app:<project>:<service>:<n>, and the project is the app's id.
+		itemOf(row) {
+			if (!row.id)
+				return null
+			const prefix = `app:${this.appId}:${row.service}:`
+			const found = this.items.filter(item => item.app === this.appId && !item.removed && item.id.startsWith(prefix))
+			if (found.length === 1)
+				return found[0].id
+			const n = /-(\d+)$/.exec(row.name)?.[1] || '1'
+			return found.find(item => item.id === prefix + n)?.id || null
+		},
+
+		historyOf(row) {
+			const id = this.itemOf(row)
+			return id ? this.history[id] : null
+		},
+
+		// A share of the container's processor when its history gave one; without it,
+		// percent of ONE CPU like `docker stats` (two whole cores read 200%).
+		cpuOf(row) {
+			const stat = this.statsOf(row)
+			const history = this.historyOf(row)
+			return history ? stat.cpu_percent / history.alloc : stat.cpu_percent
 		},
 
 		memoryText(stat) {
 			if (!stat.memory_limit)
-				return renderSize(stat.memory_used)
+				return shortSize(stat.memory_used, this.locale)
 
-			return `${renderSize(stat.memory_used)} / ${renderSize(stat.memory_limit)}`
+			return `${shortSize(stat.memory_used, this.locale)} / ${shortSize(stat.memory_limit, this.locale)}`
+		},
+
+		memoryShare(stat) {
+			return stat.memory_limit > 0 ? Math.min(100, Math.round((stat.memory_used / stat.memory_limit) * 100)) : null
+		},
+
+		// only the port the app's card opens is known to speak HTTP
+		webLink(port) {
+			const ui = this.webUi || {}
+			const [published, target = ''] = port.split(' → ')
+			if (!ui.port_map || String(ui.port_map) !== published || !target.endsWith('/tcp'))
+				return ''
+			return `${webScheme(ui.scheme)}://${ui.hostname || this.$baseIp}:${published}${ui.index || ''}`
+		},
+
+		// A browser may refuse the clipboard (a box served over plain http): say so.
+		copyImage(row) {
+			Promise.resolve(copy(row.image)).then(
+				() => this.$buefy.toast.open({ message: this.$t('Copied to clipboard'), type: 'is-success' }),
+				() => this.$buefy.toast.open({ message: this.$t('The text could not be copied.'), type: 'is-danger' }),
+			)
+		},
+
+		// Read on open and on coming back to the tab; the 5 s samples extend it. A
+		// refused or failed read leaves the rows without curves; their values stay.
+		async loadHistory() {
+			let items = []
+			try {
+				const list = await statsApi.list('app_management')
+				items = Array.isArray(list?.items) ? list.items.filter(item => item && typeof item.id === 'string') : []
+			} catch {
+				// no history: values only
+			}
+			if (this.stopped)
+				return
+			this.items = items
+			const ids = this.withContainer.map(row => this.itemOf(row)).filter(Boolean)
+			const read = await Promise.all(ids.map(id => statsApi.series('app_management', id, 'live').then(cpuHistory, () => null)))
+			if (this.stopped)
+				return
+			const history = {}
+			ids.forEach((id, i) => {
+				if (read[i])
+					history[id] = read[i]
+			})
+			this.history = history
 		},
 
 		// Failure here is silent on purpose: this runs every few seconds in the
@@ -279,7 +418,18 @@ export default {
 				for (const stat of res.data.data || [])
 					byId[stat.container_id] = stat
 
+				if (this.stopped)
+					return
 				this.stats = byId
+				// each sample extends its container's curve, in Unix seconds like the series
+				const t = Math.round(Date.now() / 1000)
+				const history = { ...this.history }
+				for (const row of this.withContainer) {
+					const id = this.itemOf(row)
+					if (id && history[id] && byId[row.id])
+						history[id] = { ...history[id], points: appendPoint(history[id].points, t, Math.min(100, byId[row.id].cpu_percent / history[id].alloc)) }
+				}
+				this.history = history
 			} catch {
 				// keep the last sample rather than blanking the columns on one bad tick
 			}
@@ -383,13 +533,14 @@ export default {
 			this.$emit('open', { service: row.service, containerId: row.id, tab })
 		},
 
-		async load() {
+		async load({ stats = true } = {}) {
 			this.isLoading = true
 			this.error = ''
 			try {
 				const res = await this.$openAPI.appManagement.compose.composeAppContainers(this.appId)
 				this.rows = containerRows(res.data.data)
-				this.loadStats()
+				if (stats)
+					this.poller.now()
 				// An open check is re-read with its row. It is closed when its container is
 				// gone or stopped: the chip that would close it is no longer drawn.
 				this.opened = this.opened.filter(key => this.rows.some(row => row.key === key && healthCell(row).tag))
@@ -418,12 +569,83 @@ export default {
     word-break: break-all;
   }
 
-  // An image reference is long and has to break somewhere; a port mapping is
-  // short and breaking it mid-token turned `6881 -> 6881/tcp` into a column one
-  // character wide.
+  // the image on one line, cut with an ellipsis; the whole name is in its title and the copy button
+  &__image {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 14rem;
+
+    .containers-tab__mono {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      word-break: normal;
+    }
+  }
+
+  &__copy {
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--casa-text-secondary);
+    cursor: pointer;
+  }
+
+  // a port mapping breaking mid-token turned `6881 → 6881/tcp` into a column one character wide
+  &__ports {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
   &__port {
     font-family: 'Monaco', 'Consolas', monospace;
     white-space: nowrap;
+  }
+
+  a.containers-tab__port {
+    color: var(--casa-chart-primary);
+  }
+
+  &__cpu {
+    min-width: 5rem;
+
+    .sparkline {
+      height: 1.25rem;
+    }
+  }
+
+  .is-alert {
+    color: var(--casa-text-danger);
+  }
+
+  // used / limit, bar and share on one line
+  &__memory {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+  }
+
+  &__bar {
+    flex: none;
+    width: 3rem;
+    height: 0.25rem;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--casa-divider-soft);
+
+    > span {
+      display: block;
+      height: 100%;
+      background: var(--casa-chart-primary);
+
+      &.is-alert {
+        background: var(--casa-text-danger);
+      }
+    }
   }
 
   &__actions {

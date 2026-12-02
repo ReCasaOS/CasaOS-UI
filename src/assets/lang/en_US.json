@@ -4244,5 +4244,7 @@
   "Memory, last 15 minutes": "Memory, last 15 minutes",
   "Network, last 15 minutes": "Network, last 15 minutes",
   "Backup failed": "Backup failed",
-  "Not known": "Not known"
+  "Not known": "Not known",
+  "Copy the image name": "Copy the image name",
+  "Open the web interface": "Open the web interface"
 }

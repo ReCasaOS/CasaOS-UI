@@ -4245,5 +4245,7 @@
   "Memory, last 15 minutes": "Memória, últimos 15 minutos",
   "Network, last 15 minutes": "Rede, últimos 15 minutos",
   "Backup failed": "Backup falhou",
-  "Not known": "Desconhecido"
+  "Not known": "Desconhecido",
+  "Copy the image name": "Copiar o nome da imagem",
+  "Open the web interface": "Abrir a interface web"
 }

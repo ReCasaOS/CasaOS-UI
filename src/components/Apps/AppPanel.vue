@@ -482,6 +482,7 @@
 				<ContainersTab v-if="isCasa && state == 'update' && editorTab === 'containers'"
 					:app-id="id"
 					:can-edit-compose="!gitApp"
+					:web-ui="webUi"
 					@compose="setEditorTab('compose')"
 					@open="openServicePanel" />
 
@@ -950,6 +951,14 @@ export default {
 				return parse(this.dockerComposeConfig)?.['x-casaos']?.icon || ''
 			} catch {
 				return ''
+			}
+		},
+		// where the app's card opens it (port_map, scheme, hostname, index): the Containers tab links that port
+		webUi() {
+			try {
+				return parse(this.dockerComposeConfig)?.['x-casaos'] || {}
+			} catch {
+				return {}
 			}
 		},
 		// the state the app had when its settings were opened, in the words of the Containers tab

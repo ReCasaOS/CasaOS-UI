@@ -66,7 +66,7 @@ describe('uptime', () => {
 
 describe('publishedPorts', () => {
 	it('lists each mapping once and drops a port nobody published', () => {
-		expect(publishedPorts(DATA.containers.jellyfin[0].Publishers)).toEqual(['8096 -> 8096/tcp'])
+		expect(publishedPorts(DATA.containers.jellyfin[0].Publishers)).toEqual(['8096 → 8096/tcp'])
 		expect(publishedPorts([])).toEqual([])
 		expect(publishedPorts(undefined)).toEqual([])
 	})
@@ -154,7 +154,7 @@ describe('containerRows', () => {
 			state: 'running',
 			health: 'healthy',
 			uptime: '2 minutes',
-			ports: ['8096 -> 8096/tcp'],
+			ports: ['8096 → 8096/tcp'],
 		})
 	})
 

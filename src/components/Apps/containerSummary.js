@@ -80,7 +80,7 @@ export function uptime(status) {
 export function publishedPorts(publishers) {
 	const mappings = (publishers || [])
 		.filter(publisher => publisher && publisher.PublishedPort)
-		.map(publisher => `${publisher.PublishedPort} -> ${publisher.TargetPort}/${publisher.Protocol || 'tcp'}`)
+		.map(publisher => `${publisher.PublishedPort} → ${publisher.TargetPort}/${publisher.Protocol || 'tcp'}`)
 
 	return [...new Set(mappings)]
 }
