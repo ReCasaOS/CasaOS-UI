@@ -1653,17 +1653,43 @@ describe('the layout of the new dashboard, and its window', () => {
 		before.wrapper.unmount()
 	})
 
-	it('draws a card in the zone it was moved to: the storage as its panel in the left column, a measure as its card under the apps', async () => {
-		saved = [{ name: 'home:attention', show: true }, { name: 'home:storage', show: true, zone: 'side' }, { name: 'home:cpu', show: true, zone: 'below' }, { name: 'module:m', show: true, zone: 'below' }]
+	it('draws a card in the zone it was moved to, and the same card as on top: the storage and the backups in the left column, a measure under the apps', async () => {
+		saved = [{ name: 'home:attention', show: true }, { name: 'home:storage', show: true, zone: 'side' }, { name: 'home:backup', show: true, zone: 'side' }, { name: 'home:cpu', show: true, zone: 'below' }, { name: 'module:m', show: true, zone: 'below' }]
 		const { wrapper } = home({ compactTiles: false })
 		await ready()
-		// neither is on top any more
-		expect(wrapper.findAll('.health-strip-beta > .metric-cards > .metric-card').map(card => card.attributes('data-key'))).toEqual(['net', 'backup', 'mem'])
-		expect(wrapper.findAll('.beta-aside > *').map(el => el.classes().find(name => ['attention', 'storage', 'backups', 'module-panel'].includes(name)))).toEqual(['attention', 'storage', 'module-panel', 'module-panel', 'module-panel'])
+		// none of the three is on top any more
+		expect(wrapper.findAll('.health-strip-beta > .metric-cards > .metric-card').map(card => card.attributes('data-key'))).toEqual(['net', 'mem'])
+		// the cards of the top row, not the panels of before
+		expect(wrapper.findAll('.beta-aside .metric-card').map(card => card.attributes('data-key'))).toEqual(['storage', 'backup'])
+		expect(wrapper.find('.beta-aside .panel.storage').exists()).toBe(false)
+		expect(wrapper.find('.beta-aside .panel.backups').exists()).toBe(false)
+		expect(wrapper.findAll('.beta-aside > *').map(el => el.classes().find(name => ['attention', 'metric-cards', 'module-panel'].includes(name)))).toEqual(['attention', 'metric-cards', 'metric-cards', 'module-panel', 'module-panel', 'module-panel'])
 		expect(wrapper.find('.beta-below .metric-card').attributes('data-key')).toBe('cpu')
 		expect(wrapper.findAll('.beta-below .module-panel')).toHaveLength(1)
 		// the apps are between the column and the row under them
 		expect([...wrapper.find('.beta-body').element.children].map(el => el.className)).toEqual(['beta-aside', 'beta-main', 'beta-below'])
+		wrapper.unmount()
+	})
+
+	// an account that is not the administrator reads no list of cards: its layout is read all the same, when the page opens
+	it('keeps the panel of the drives for a reader who moves the storage, whose card would open nothing, and gives them the card of the backups', async () => {
+		saved = [{ name: 'home:storage', show: true, zone: 'side' }, { name: 'home:backup', show: true, zone: 'below' }]
+		const { wrapper } = home({ compactTiles: false, getters: { canWrite: false, isAdmin: false, canReadModule: () => true } })
+		await ready()
+		expect(wrapper.find('.beta-aside .panel.storage').exists()).toBe(true)
+		expect(wrapper.findAll('.beta-aside .metric-card')).toHaveLength(0)
+		expect(wrapper.find('.beta-below .metric-card').attributes('data-key')).toBe('backup')
+		wrapper.unmount()
+	})
+
+	it('draws the moved storage as its card with the compact tiles too, and leaves the backups panel beside the tile that stays on top', async () => {
+		saved = [{ name: 'home:attention', show: true }, { name: 'home:storage', show: true, zone: 'side' }]
+		const { wrapper } = home()
+		await ready()
+		expect(labels(wrapper)).toEqual(['CPU', 'Memory', 'Network', 'Backups'])
+		expect(wrapper.find('.beta-aside .metric-card').attributes('data-key')).toBe('storage')
+		expect(wrapper.find('.beta-aside .panel.storage').exists()).toBe(false)
+		expect(wrapper.find('.beta-aside .panel.backups').exists()).toBe(true)
 		wrapper.unmount()
 	})
 
@@ -1734,7 +1760,7 @@ describe('the layout of the new dashboard, and its window', () => {
 	})
 
 	it('follows no history once the choice says that no card with a curve is drawn, and opens the window on a choice it reads first when it has none yet', async () => {
-		saved = ['cpu', 'mem', 'net'].map(key => ({ name: `home:${key}`, show: false })).concat([{ name: 'home:storage', show: true, zone: 'side' }])
+		saved = ['cpu', 'mem', 'net', 'storage'].map(key => ({ name: `home:${key}`, show: false }))
 		const { wrapper, window } = home({ compactTiles: false })
 		await ready()
 		expect(wrapper.findAll('.metric-cards > .metric-card').map(card => card.attributes('data-key'))).toEqual(['backup'])

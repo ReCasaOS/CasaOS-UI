@@ -103,8 +103,8 @@
 						<!-- a measure that was moved here is drawn as its card, alone in its row -->
 						<MetricCards v-if="block.kind === 'measure'" :only="[block.key]" v-bind="metricProps" @open="openCard" />
 
-						<!-- with the rich cards, the Storage and Backups cards on top say what these two did (one click away from the rest):
-					these two are here when the account moved them here, or beside a top card that does not say it all (`zoneBlocks`) -->
+						<!-- with the rich cards, the Storage and Backups cards say what these two did (one click away from the rest):
+					these two stand beside a top card that does not say it all, and the Storage one is a reader's view of the drives (`zoneBlocks`) -->
 						<section v-if="block.kind === 'storage'" class="widget has-text-grey-100 panel storage">
 							<div class="blur-background"></div>
 							<div class="widget-content">
@@ -444,11 +444,10 @@ export default {
 				const key = card.name.slice('home:'.length)
 				if (card.name === 'home:attention' || card.name === 'home:fleet')
 					zone.push({ name: card.name, kind: key })
-				// its panel is the storage's to read; without that right the card of the box says the system disk
-				else if (card.name === 'home:storage')
-					zone.push({ name: card.name, kind: this.mayRead('storage') ? 'storage' : 'measure', key })
-				else if (card.name === 'home:backup')
-					zone.push({ name: card.name, kind: 'backups' })
+				// Beside or under the apps, the home's five are the cards they are on top. A reader keeps the panel of the drives:
+				// the Storage card does not open for them, the panel is their view of the drives (as it is beside the cards on top).
+				else if (card.name === 'home:storage' && this.mayRead('storage') && !(this.mayRead('system') && this.canWrite))
+					zone.push({ name: card.name, kind: 'storage' })
 				else if (card.name.startsWith('home:'))
 					zone.push({ name: card.name, kind: 'measure', key })
 				// a card that is not read yet, or is a chip, has no panel
@@ -834,6 +833,10 @@ export default {
 		this.refreshSlow()
 		this.timer = setInterval(this.refreshSlow, SLOW_REFRESH)
 		this.followHistory()
+		// The saved choice is read with the list of the modules' cards, which is the administrator's alone: another account has a
+		// layout too, and nothing else would read it.
+		if (!this.cardsAllowed)
+			this.cardsBefore()
 	},
 	beforeUnmount() {
 		this.history?.stop()
