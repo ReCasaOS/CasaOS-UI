@@ -103,8 +103,8 @@
 						<!-- a measure that was moved here is drawn as its card, alone in its row -->
 						<MetricCards v-if="block.kind === 'measure'" :only="[block.key]" v-bind="metricProps" @open="openCard" />
 
-						<!-- with the rich cards, the Storage and Backups cards on top say what these two did (one click away from the rest):
-					these two are here when the account moved them here, or beside a top card that does not say it all (`zoneBlocks`) -->
+						<!-- with the rich cards, the Storage and Backups cards say what these two did (one click away from the rest):
+					these two stand beside a top card that does not say it all, and the Storage one is a reader's view of the drives (`zoneBlocks`) -->
 						<section v-if="block.kind === 'storage'" class="widget has-text-grey-100 panel storage">
 							<div class="blur-background"></div>
 							<div class="widget-content">
@@ -370,6 +370,8 @@ export default {
 			// the saves of the settings go one after the other, and only the last one says what is shown
 			widgetsSave: Promise.resolve(),
 			widgetsSerial: 0,
+			// the readings of the saved choice are counted: only the answer to the newest one is kept, and none that comes after a save
+			savedSerial: 0,
 			// the box's history for the cards: a copy of what the host history holds, for the template
 			curves: hostCurves(null),
 			historyAvailable: false,
@@ -444,11 +446,10 @@ export default {
 				const key = card.name.slice('home:'.length)
 				if (card.name === 'home:attention' || card.name === 'home:fleet')
 					zone.push({ name: card.name, kind: key })
-				// its panel is the storage's to read; without that right the card of the box says the system disk
-				else if (card.name === 'home:storage')
-					zone.push({ name: card.name, kind: this.mayRead('storage') ? 'storage' : 'measure', key })
-				else if (card.name === 'home:backup')
-					zone.push({ name: card.name, kind: 'backups' })
+				// Beside or under the apps, the home's five are the cards they are on top. A reader keeps the panel of the drives:
+				// the Storage card does not open for them, the panel is their view of the drives (as it is beside the cards on top).
+				else if (card.name === 'home:storage' && this.mayRead('storage') && !(this.mayRead('system') && this.canWrite))
+					zone.push({ name: card.name, kind: 'storage' })
 				else if (card.name.startsWith('home:'))
 					zone.push({ name: card.name, kind: 'measure', key })
 				// a card that is not read yet, or is a chip, has no panel
@@ -467,7 +468,7 @@ export default {
 		},
 		// a card with curves is drawn: one of the box's on top (the backups card has none), or a measure that was moved beside or under the apps
 		cardsDrawn() {
-			return (!this.compact && this.topKeys.some(key => key !== 'backup')) || [...this.zoneBlocks.side, ...this.zoneBlocks.below].some(block => block.kind === 'measure')
+			return (!this.compact && this.topKeys.some(key => key !== 'backup')) || [...this.zoneBlocks.side, ...this.zoneBlocks.below].some(block => block.kind === 'measure' && block.key !== 'backup')
 		},
 		metricProps() {
 			return {
@@ -834,6 +835,10 @@ export default {
 		this.refreshSlow()
 		this.timer = setInterval(this.refreshSlow, SLOW_REFRESH)
 		this.followHistory()
+		// The saved choice is read with the list of the modules' cards, which is the administrator's alone: another account has a
+		// layout too, and nothing else would read it.
+		if (!this.cardsAllowed)
+			this.cardsBefore()
 	},
 	beforeUnmount() {
 		this.history?.stop()
@@ -845,13 +850,17 @@ export default {
 	methods: {
 		// a list of the cards has been read: the saved choice of the widgets says which are hidden, and their order
 		async cardsBefore() {
+			const serial = ++this.savedSerial
 			try {
 				const res = await this.$api.users.getCustomStorage('widgets_config')
 				const saved = res?.data?.data
-				this.savedWidgets = Array.isArray(saved) ? saved : []
+				// an answer that comes after a newer reading, or after a save, would put an older choice back on the page
+				if (serial === this.savedSerial)
+					this.savedWidgets = Array.isArray(saved) ? saved : []
 			} catch {
 				// not knowing which are hidden, none is shown
-				this.savedWidgets = false
+				if (serial === this.savedSerial)
+					this.savedWidgets = false
 			}
 		},
 		// the widgets changed: what is hidden, and the order, may have been written by the window that changed them
@@ -895,6 +904,7 @@ export default {
 						throw new Error('not saved')
 					if (serial !== this.widgetsSerial)
 						return
+					this.savedSerial++
 					this.savedWidgets = full
 					// a card that was hidden until now has never been read
 					this.loadCards()
