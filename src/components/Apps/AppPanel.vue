@@ -782,6 +782,11 @@ export default {
 			type: Boolean,
 			default: false,
 		},
+		// the tab the panel opens on when it is not Settings: 'containers', from the card of the app
+		initialTab: {
+			type: String,
+			default: '',
+		},
 	},
 
 	data() {
@@ -1144,6 +1149,10 @@ export default {
 
 	mounted() {
 		document.addEventListener('keyup', this.onEscape)
+		// The card of an app can ask for the Containers tab. The panel is still made on Settings: only that form, once made, says
+		// the name the title shows and the service the terminal of the head opens on. The tab is changed in the same tick.
+		if (this.initialTab === 'containers' && this.isCasa && this.state === 'update' && !this.repositoryOnly)
+			this.$nextTick(() => this.switchEditorTab('containers'))
 		this.currentSlide === 0
 		&& !this.isMobile
 		&& this.$nextTick().then(() => {

@@ -107,6 +107,17 @@ describe('app section opening a git app', () => {
 		expect(myComposeApp).toHaveBeenCalledTimes(1)
 		expect(open.mock.calls[0][0].props).toMatchObject({ settingComposeData: 'name: jarvis\n', repositoryOnly: false })
 	})
+
+	it('opens the panel on the tab the card asks for, and on its first tab without one', async () => {
+		const item = { name: 'jarvis', app_type: 'v2app', status: 'running', title: { en_us: 'jarvis' } }
+		const asked = section(vi.fn().mockResolvedValue({ data: 'name: jarvis\n' }))
+		await AppSection.methods.showConfigPanel.call(asked.vm, item, true, 'containers')
+		expect(asked.open.mock.calls[0][0].props.initialTab).toBe('containers')
+
+		const plain = section(vi.fn().mockResolvedValue({ data: 'name: jarvis\n' }))
+		await AppSection.methods.showConfigPanel.call(plain.vm, item, true)
+		expect(plain.open.mock.calls[0][0].props.initialTab).toBe('')
+	})
 })
 
 describe('app section update outcome', () => {

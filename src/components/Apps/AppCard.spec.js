@@ -1742,3 +1742,93 @@ describe('app card copy before an update', () => {
 		})
 	})
 })
+
+describe('the way to the containers of an app, from its card', () => {
+	const item = { name: 'jellyfin', app_type: 'v2app', status: 'running', title: { en_us: 'Jellyfin' } }
+	function compactCard(canWrite = true, props = {}) {
+		return mount(AppCard, {
+			props: { compact: true, item, ...props },
+			global: {
+				plugins: [Buefy, i18n],
+				provide: { homeShowFiles: () => {}, openAppStore: () => {} },
+				mocks: { $baseIp: 'localhost', $messageBus: () => {}, $store: { getters: { canWrite, canReadModule: () => true } } },
+			},
+			attachTo: document.body,
+		})
+	}
+
+	it('opens the settings on the Containers tab from the state line, and not the app', async () => {
+		// the card's own click is what opens the app: taken before the card is made, so that the card calls the spy
+		const opened = vi.spyOn(AppCard.methods, 'openApp').mockImplementation(() => {})
+		const wrapper = compactCard()
+		const link = wrapper.find('[data-state-link]')
+
+		expect(link.text()).toBe('Running')
+		expect(link.attributes('title')).toBe('See its containers')
+		// read aloud, the state and where it leads
+		expect(link.attributes('aria-label')).toBe('Running. See its containers')
+		await link.trigger('click')
+		expect(wrapper.emitted('configApp')).toEqual([[item, true, 'containers']])
+		// the card heard the click, as an open menu elsewhere must, and did not open the app
+		expect(opened).not.toHaveBeenCalled()
+		// while a click beside it is the card's
+		await wrapper.find('.app-text .title-row').trigger('click')
+		expect(opened).toHaveBeenCalledTimes(1)
+		opened.mockRestore()
+		wrapper.unmount()
+	})
+
+	it('has a Containers entry in the menu of the card, under Setting, on both dashboards', async () => {
+		for (const compact of [true, false]) {
+			const wrapper = compactCard(true, { compact })
+			await nextTick()
+			const entries = [...document.body.querySelectorAll('.dropdown-item button, .dropdown-item a')].map(b => b.textContent.trim())
+			expect(entries.indexOf('Containers')).toBe(entries.indexOf('Setting') + 1)
+			document.body.querySelector('[data-containers]').click()
+			expect(wrapper.emitted('configApp')).toEqual([[item, true, 'containers']])
+			wrapper.unmount()
+			document.body.innerHTML = ''
+		}
+	})
+
+	it('offers no way to the containers of an app built from a repository that has none yet', async () => {
+		const wrapper = compactCard(true, { item: { ...item, status: '', git: { new_commits: false, state: 'build_failed', deployed: false } } })
+		await nextTick()
+
+		expect(wrapper.find('[data-state-link]').exists()).toBe(false)
+		expect(document.body.querySelector('[data-containers]')).toBeNull()
+		wrapper.unmount()
+	})
+
+	it('says how many containers the app has past one, on hover of the link, and leaves the line as it was', async () => {
+		// the tests read no language file: this sentence is given, or its figure would stay a name in braces
+		i18n.global.mergeLocaleMessage('en_us', { 'See its {count} containers': 'See its {count} containers' })
+		const several = compactCard(true, { containers: 5 })
+		const reader = compactCard(false, { containers: 5 })
+		const one = compactCard(true, { containers: 1 })
+
+		expect(several.find('[data-state-link]').attributes('title')).toBe('See its 5 containers')
+		expect(several.find('.app-state').text()).toBe('Running')
+		expect(reader.find('.app-state').text()).toBe('Running')
+		expect(one.find('[data-state-link]').attributes('title')).toBe('See its containers')
+		for (const wrapper of [several, reader, one])
+			wrapper.unmount()
+	})
+
+	it('keeps the plain way to the settings as it was', async () => {
+		const wrapper = compactCard()
+		wrapper.vm.configApp()
+		expect(wrapper.emitted('configApp')).toEqual([[item, true]])
+		wrapper.unmount()
+	})
+
+	it('leaves the state as plain words, and the menu without the entry, for an account that may not change the app', async () => {
+		const wrapper = compactCard(false)
+		await nextTick()
+
+		expect(wrapper.find('[data-state-link]').exists()).toBe(false)
+		expect(wrapper.find('.app-state').text()).toContain('Running')
+		expect(document.body.querySelector('[data-containers]')).toBeNull()
+		wrapper.unmount()
+	})
+})
