@@ -1,5 +1,5 @@
 <template>
-	<svg v-if="paths.length" class="sparkline" role="img" :aria-label="label" :viewBox="`0 0 ${width} ${height}`" preserveAspectRatio="none">
+	<svg v-if="paths.length" class="sparkline" role="img" :aria-label="label" :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" preserveAspectRatio="none">
 		<title>{{ label }}</title>
 		<path v-for="(line, i) in paths" :key="i" :d="line.d" :class="`tone-${line.tone}`" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke">
 			<title>{{ line.label }}</title>
@@ -10,6 +10,9 @@
 <script>
 import { sparkPath } from './metricCards.js'
 
+const WIDTH = 100
+const HEIGHT = 28
+
 // Static by design: no transition or animation, so prefers-reduced-motion needs nothing.
 export default {
 	name: 'Sparkline',
@@ -19,12 +22,13 @@ export default {
 		label: { type: String, default: '' },
 	},
 	data() {
-		return { width: 100, height: 28 }
+		return { WIDTH, HEIGHT }
 	},
 	computed: {
 		paths() {
 			return this.lines
-				.map(l => ({ ...l, d: sparkPath(l.points, { width: this.width, height: this.height, max: this.max }) }))
+				// a lone point is "M x y" alone, which draws nothing: repeat it so the round cap shows a dot
+				.map(l => ({ ...l, tone: l.tone || 'primary', d: sparkPath(l.points, { width: WIDTH, height: HEIGHT, max: this.max }).replace(/M(\S+ [^ML]+)(?=M|$)/g, 'M$1L$1') }))
 				.filter(l => l.d)
 		},
 	},
@@ -38,15 +42,15 @@ export default {
 	height: 1.75rem;
 
 	.tone-primary {
-		stroke: var(--casa-primary, #3b82f6);
+		stroke: var(--casa-chart-primary);
 	}
 
 	.tone-secondary {
-		stroke: var(--casa-text-secondary, #94a3b8);
+		stroke: var(--casa-text-secondary);
 	}
 
 	.tone-danger {
-		stroke: var(--casa-text-danger, #f87171);
+		stroke: var(--casa-text-danger);
 	}
 }
 </style>

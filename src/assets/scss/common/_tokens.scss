@@ -55,6 +55,7 @@
 	--casa-text-warning: hsl(36, 100%, 26%);
 	// Red for words, on a card and on --casa-danger-soft (5.8:1 and 5.2:1): what could not be read, a refusal.
 	--casa-text-danger: hsl(348, 86%, 41%);
+	--casa-chart-primary: #2563eb; // 5.2:1 on white, 4.9:1 on a card
 	--casa-scrollbar-thumb: rgba(0, 0, 0, 0.3);
 	--casa-scrollbar-thumb-soft: rgba(0, 0, 0, 0.2);
 
@@ -132,6 +133,7 @@ html[data-theme='dark'] {
 	--casa-warning-tint: hsla(40, 100%, 43%, 0.18);
 	--casa-text-warning: hsl(40, 100%, 60%);
 	--casa-text-danger: hsl(348, 86%, 78%); // 6.7:1 on a card, 5.5:1 on --casa-danger-soft
+	--casa-chart-primary: #60a5fa; // 6.3:1 on a card
 	--casa-scrollbar-thumb: rgba(255, 255, 255, 0.3);
 	--casa-scrollbar-thumb-soft: rgba(255, 255, 255, 0.2);
 	--casa-hover-soft: rgba(255, 255, 255, 0.05);
