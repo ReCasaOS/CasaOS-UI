@@ -35,6 +35,12 @@ describe('hostCurves', () => {
 		expect(hostCurves(response, { iface: 'eth0' }).write.map(p => p.v)).toEqual([8, null, 8])
 	})
 
+	it('gives no network curve without an interface', () => {
+		const c = hostCurves(response)
+		expect(c.rx).toEqual([])
+		expect(c.tx).toEqual([])
+	})
+
 	it('gives empty curves without a response', () => {
 		expect(hostCurves(null)).toEqual({ cpu: [], mem: [], rx: [], tx: [], read: [], write: [] })
 	})
@@ -82,8 +88,18 @@ describe('backupDays', () => {
 		expect(states([run(7, 3), run(7, 2, 0, { error: 'x' }), run(1, 1)])[6]).toBe('ok')
 	})
 
-	it('ignores restores and syncs', () => {
-		expect(states([run(7, 2, 0, { error: 'x', restore: true }), run(7, 3, 0, { error: 'x', sync: true }), run(1, 1)])[6]).toBe('none')
+	it('a success then a later failure the same day is failed', () => {
+		expect(states([run(7, 3, 0, { error: 'x' }), run(7, 2), run(1, 1)])[6]).toBe('failed')
+	})
+
+	it('ignores restores', () => {
+		expect(states([run(7, 2, 0, { error: 'x', restore: true }), run(1, 1)])[6]).toBe('none')
+	})
+
+	it('an old restore makes the days after it none, not unknown', () => {
+		const s = states([run(2, 1, 0, { restore: true }), run(5, 1)])
+		expect(s.slice(0, 1)).toEqual(['unknown'])
+		expect(s.slice(1, 4)).toEqual(['none', 'none', 'none'])
 	})
 
 	it('is unknown before the oldest run and none on a quiet day since', () => {
@@ -119,5 +135,8 @@ describe('shortSize', () => {
 		expect(shortSize(252 * 1024 ** 2, 'en')).toBe('252 MB')
 		expect(shortSize(23.4 * 1024 ** 3, 'en')).toBe('23.4 GB')
 		expect(shortSize(null, 'en')).toBe('-')
+		expect(shortSize(1000 * 1024 ** 2, 'en')).toBe('1,000 MB')
+		expect(shortSize(1020 * 1024 ** 2, 'en')).toBe('0.996 GB')
+		expect(shortSize(1023 * 1024 ** 2, 'en')).toBe('0.999 GB')
 	})
 })

@@ -24,13 +24,11 @@ export function hostCurves(response, { iface } = {}) {
 	}
 	const step = response.step_seconds
 	const get = base => curveOf(response, base, step)
-	// without a named interface, the first one the box reports
-	const name = iface || response.series.find(s => s && s.chart === 'network' && typeof s.name === 'string' && s.name.startsWith('rx:'))?.name.slice(3)
 	return {
 		cpu: ratio(get('cpu/total'), get('cpu/vcpus'), 1),
 		mem: ratio(get('memory/rss'), get('memory/limit'), 100),
-		rx: get(`network/rx:${name}`),
-		tx: get(`network/tx:${name}`),
+		rx: iface ? get(`network/rx:${iface}`) : [],
+		tx: iface ? get(`network/tx:${iface}`) : [],
 		read: get('disk/read'),
 		write: get('disk/write'),
 	}
@@ -45,8 +43,10 @@ export const latest = curve => curve.at(-1)?.v ?? null
 const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 export function backupDays(runs, now = Date.now()) {
-	const own = (Array.isArray(runs) ? runs : []).filter(r => r && !r.restore && !r.sync && Number.isFinite(Date.parse(r.started_at)))
-	const oldest = Math.min(...own.map(r => Date.parse(r.started_at)))
+	const valid = (Array.isArray(runs) ? runs : []).filter(r => r && Number.isFinite(Date.parse(r.started_at)))
+	// the oldest record of any kind: a restore proves the log reaches back that far
+	const oldest = Math.min(...valid.map(r => Date.parse(r.started_at)))
+	const own = valid.filter(r => !r.restore)
 	// per day: the last run of each app and destination decides for that pair
 	const byDay = new Map()
 	for (const r of [...own].sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at))) {
@@ -100,7 +100,7 @@ export function shortSize(bytes, locale) {
 	const names = /^fr/i.test(locale || '') ? BYTES_FR : BYTES_EN
 	let n = bytes
 	let i = 0
-	while (i < names.length - 1 && Number(n.toPrecision(3)) >= 1024) {
+	while (i < names.length - 1 && Number(n.toPrecision(3)) >= 1020) {
 		n /= 1024
 		i++
 	}
