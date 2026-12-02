@@ -47,8 +47,8 @@
 					<div class="card-bar">
 						<div :class="{ 'is-alert': alert.storage }" :style="{ width: `${diskPercent}%` }"></div>
 					</div>
-					<!-- a failed drive takes the line of the free space: it is what matters then -->
-					<div v-if="failedReason" class="card-foot"><span :title="failedReason" class="card-reason">{{ failedReason }}</span></div>
+					<!-- a failed drive, else a full one beside the system disk, takes the line of the free space: it is what matters then -->
+					<div v-if="driveReason" class="card-foot"><span :title="driveReason" class="card-reason">{{ driveReason }}</span></div>
 					<div v-else class="card-foot">{{ [$t('{free} free', { free: size(diskFree) }), diskCount].filter(Boolean).join(' · ') }}</div>
 					<div v-if="diskSpeed" :title="$t('Read / write, all disks')" class="card-foot">
 						<span>{{ $t('Read {speed}', { speed: diskSpeed.read }) }}</span>
@@ -91,12 +91,8 @@
 					</div>
 					<div v-if="running && backup.good !== false && backup.at" class="card-foot">{{ $t('Last: {when}', { when: when(backup.at) }) }}</div>
 					<div v-else-if="!running && nextBackup" class="card-foot">{{ $t('Next: {when}', { when: nextBackup }) }}</div>
-					<!-- scheduled tasks wait until its report is closed: said here, and opened from here by the owner -->
-					<div v-if="rebuildOpen" class="card-foot">
-						<component :is="canWrite ? 'button' : 'span'" :type="canWrite ? 'button' : undefined" class="card-rebuild" @click.stop="openRebuild">
-							{{ $t('A rebuild of this box is open.') }}
-						</component>
-					</div>
+					<!-- scheduled tasks wait until its report is closed: said here in words, opened from the attention list (no control inside a card that is one) -->
+					<div v-if="rebuildOpen" class="card-foot">{{ $t('A rebuild of this box is open.') }}</div>
 				</template>
 			</div>
 		</div>
@@ -158,15 +154,16 @@ export default {
 		},
 		subs() {
 			return {
-				cpu: [this.cores > 0 ? this.$t('{count} cores', { count: this.cores }) : '', this.frequency].filter(Boolean).join(' · '),
+				cpu: [this.cores > 0 ? this.$t(this.cores === 1 ? '{count} core' : '{count} cores', { count: this.cores }) : '', this.frequency].filter(Boolean).join(' · '),
 				mem: this.mem?.total ? this.size(this.mem.total) : '',
 				storage: this.disk?.size ? this.size(this.disk.size) : '',
 				net: this.iface,
 			}
 		},
 		chips() {
-			const high = { level: 'danger', text: this.$t('High (load)') }
-			return { cpu: this.alert.cpu ? high : null, mem: this.alert.mem ? high : null, storage: this.storageChip, backup: this.backupChip }
+			// two keys: French and Portuguese give the load and the memory a gender each
+			const high = key => ({ level: 'danger', text: this.$t(key) })
+			return { cpu: this.alert.cpu ? high('High (load)') : null, mem: this.alert.mem ? high('High (memory)') : null, storage: this.storageChip, backup: this.backupChip }
 		},
 		cpuPercent() {
 			return Math.round(Number(this.cpu?.percent) || 0)
@@ -183,16 +180,24 @@ export default {
 		failedDrives() {
 			return this.drives.filter(drive => drive.health === 'failed')
 		},
-		failedReason() {
-			const first = this.failedDrives[0]
-			return first ? `${first.name} ${first.healthText || this.$t('Damage')}` : ''
+		// the fullest drive past ALERT other than the system disk, whose figure is the card's own
+		fullDrive() {
+			const full = this.drives.filter(drive => drive.role !== 'system' && drive.percent > ALERT)
+			return full.length ? full.reduce((a, b) => (b.percent > a.percent ? b : a)) : null
+		},
+		driveReason() {
+			const failed = this.failedDrives[0]
+			if (failed) {
+				return `${failed.name} ${failed.healthText || this.$t('Damage')}`
+			}
+			return this.fullDrive ? this.$t('{name} {percent} % full', { name: this.fullDrive.name, percent: this.fullDrive.percent }) : ''
 		},
 		storageChip() {
 			const count = this.failedDrives.length
 			if (count) {
 				return { level: 'danger', text: this.$t(count === 1 ? '{count} disk failed' : '{count} disks failed', { count }) }
 			}
-			if (this.diskPercent > ALERT) {
+			if (this.diskPercent > ALERT || this.fullDrive) {
 				return { level: 'danger', text: this.$t('Almost full') }
 			}
 			// a drive without a SMART word (USB, an unknown pool) neither vouches nor accuses
@@ -266,7 +271,8 @@ export default {
 		lastWhen() {
 			const b = this.backup || {}
 			const at = b.status === 'failed' ? (b.tried || b.at) : b.at
-			return b.status === 'none' || !at ? '' : this.when(at)
+			// a stopped run with no good copy before it is no "last one": the chip says it was stopped
+			return b.status === 'none' || (b.status === 'stopped' && b.good === false) || !at ? '' : this.when(at)
 		},
 	},
 	methods: {
@@ -307,9 +313,6 @@ export default {
 			if (this.canWrite) {
 				this.$emit('open', key)
 			}
-		},
-		openRebuild() {
-			this.open('rebuild')
 		},
 	},
 }
@@ -548,20 +551,6 @@ $muted: rgba(249, 250, 251, 0.78);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-
-.card-rebuild {
-	padding: 0;
-	border: 0;
-	background: none;
-	color: inherit;
-	font: inherit;
-	text-align: left;
-
-	&:is(button) {
-		cursor: pointer;
-		text-decoration: underline;
-	}
 }
 
 // the bars at the left, the watts and the temperature at the right; past 12 cores the bars take the line

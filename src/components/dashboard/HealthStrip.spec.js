@@ -1824,6 +1824,15 @@ describe('health strip, rich cards', () => {
 		wrapper.unmount()
 	})
 
+	it('keeps the Storage section for a reader: the card does not open, the section is their view of the drives', async () => {
+		const wrapper = strip({ compactTiles: false, getters: { canWrite: false, canReadModule: () => true } })
+		await settle()
+		expect(wrapper.find('[data-key="storage"]').exists()).toBe(true)
+		expect(wrapper.find('.panel.storage').exists()).toBe(true)
+		expect(wrapper.find('.panel.backups').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
 	it('keeps the Storage section for an account that reads the storage but not the box', async () => {
 		const getters = { canWrite: false, canReadModule: module => module !== 'system' }
 		const wrapper = strip({ compactTiles: false, getters })
@@ -1899,16 +1908,24 @@ describe('health strip, rich cards', () => {
 		wrapper.unmount()
 	})
 
-	it('names a backup only the operations know of, and opens an open rebuild from the card', async () => {
+	it('names a backup only the operations know of, and opens an open rebuild from the attention list', async () => {
 		const open = vi.fn()
 		const wrapper = strip({ compactTiles: false, operations: [{ app: 'happy_rik', kind: 'backup' }, { kind: 'rebuild' }], buefy: { modal: { open } } })
 		await settle()
 		const card = wrapper.find('[data-key="backup"]')
 		expect(card.find('.card-value').text()).toContain('happy_rik')
 		expect(card.text()).toContain('A rebuild of this box is open.')
-		await card.find('.card-rebuild').trigger('click')
+		expect(card.find('button').exists()).toBe(false)
+		const item = wrapper.findAll('.attention-item').find(b => b.text().includes('A rebuild of this box is open.'))
+		await item.trigger('click')
 		expect(open).toHaveBeenCalledTimes(1)
 		expect(open.mock.calls[0][0].props).toBeUndefined()
 		wrapper.unmount()
+
+		// a reader cannot open it: no line of attention
+		const reader = strip({ compactTiles: false, operations: [{ kind: 'rebuild' }], getters: { canWrite: false, canReadModule: () => true } })
+		await settle()
+		expect(reader.find('.panel.attention').text()).not.toContain('rebuild')
+		reader.unmount()
 	})
 })

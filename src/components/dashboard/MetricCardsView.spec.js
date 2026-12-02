@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // MetricCards.vue's spec: MetricCards.spec.js would be metricCards.spec.js on a case-blind disk
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import MetricCards from './MetricCards.vue'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
@@ -37,7 +37,7 @@ function translate(key, params) {
 	return params ? text.replace(/\{(\w+)\}/g, (_, name) => params[name]) : text
 }
 
-function cards(props = {}, locale = 'en_us') {
+function cards(props = {}, locale = 'en_us', t = translate) {
 	return mount(MetricCards, {
 		props: {
 			cpu: { percent: 31.6, num: 4, per_core: [10, 20, 60, 36] },
@@ -55,7 +55,7 @@ function cards(props = {}, locale = 'en_us') {
 			canWrite: true,
 			...props,
 		},
-		global: { mocks: { $i18n: { locale }, $t: translate } },
+		global: { mocks: { $i18n: { locale }, $t: t } },
 	})
 }
 const text = (wrapper, key) => wrapper.find(`[data-key="${key}"]`).text()
@@ -155,6 +155,33 @@ describe('metric cards', () => {
 		expect(cards({ mem: { usedPercent: 95, used: 9, total: 10 } }).find('[data-key="mem"] .card-chip').text()).toBe('High')
 	})
 
+	it('words the memory chip with a key of its own, the language gives it its gender', () => {
+		const t = vi.fn(translate)
+		cards({ mem: { usedPercent: 95, used: 9, total: 10 } }, 'en_us', t)
+		expect(t).toHaveBeenCalledWith('High (memory)')
+	})
+
+	it('says a full drive other than the system disk: the chip, and its name on the foot line', () => {
+		const full = cards({ drives: [{ ...drives[0], percent: 40 }, { ...drives[1], percent: 92 }, { ...drives[2], percent: 95 }] })
+		const storage = full.find('[data-key="storage"]')
+		expect(storage.find('.card-chip.is-danger').text()).toBe('Almost full')
+		const line = storage.find('.card-reason')
+		expect(line.text()).toBe('Data 2 (sdc) 95 % full')
+		expect(line.attributes('title')).toBe('Data 2 (sdc) 95 % full')
+		// 90 is not above 90
+		const ninety = cards({ drives: [drives[0], { ...drives[1], percent: 90 }] })
+		expect(ninety.find('[data-key="storage"] .card-chip').text()).toBe('Healthy')
+		expect(ninety.find('.card-reason').exists()).toBe(false)
+		// the system disk is the card's own figure: the chip, no line of its own
+		const system = cards({ disk: { size: 100 * GB, used: 93 * GB, avail: 7 * GB }, drives: [{ ...drives[0], percent: 93 }, drives[1]] })
+		expect(system.find('[data-key="storage"] .card-chip').text()).toBe('Almost full')
+		expect(system.find('.card-reason').exists()).toBe(false)
+		// a failed drive comes first
+		const both = cards({ drives: [drives[0], { ...drives[1], health: 'failed' }, { ...drives[2], percent: 95 }] })
+		expect(both.find('[data-key="storage"] .card-chip').text()).toBe('1 disk failed')
+		expect(both.find('.card-reason').text()).toBe('Data 1 (sdb) Damaged')
+	})
+
 	it('says a disk almost full in a word', () => {
 		const wrapper = cards({ disk: { size: 100 * GB, used: 93 * GB, avail: 7 * GB } })
 		expect(wrapper.find('[data-key="storage"]').classes()).toContain('is-alert')
@@ -200,11 +227,25 @@ describe('metric cards', () => {
 		expect(bare).not.toMatch(/GHz|MHz| W|°C/)
 	})
 
+	it('says one core in the singular', () => {
+		expect(cards({ cpu: { percent: 20, num: 1 } }).find('[data-key="cpu"] .card-sub').text()).toBe('1 core')
+		expect(cards({ cpu: { percent: 20, num: 1, per_core: [20] } }).find('[data-key="cpu"] .card-sub').text()).toBe('1 core')
+	})
+
 	it('dates the last backup alone, its word beside it', () => {
 		const value = cards().find('[data-key="backup"] .card-value').text()
 		expect(value).toContain(new Date('2026-12-02T03:00:00Z').toLocaleString('en-us', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))
 		expect(value).toContain('the last one')
 		expect(text(cards({ backup: { status: 'none' }, backupChip: null }), 'backup')).toContain('No backup yet')
+	})
+
+	it('dates no stopped run as the last one when no backup went well before it', () => {
+		const chip = { level: 'warning', text: 'Stopped' }
+		const never = cards({ backup: { status: 'stopped', at: '2026-12-01T03:00:00Z', good: false }, backupChip: chip })
+		expect(never.find('[data-key="backup"] .card-value').text()).toBe('No backup yet')
+		// a good copy before it: that one is dated
+		const before = cards({ backup: { status: 'stopped', at: '2026-11-30T03:00:00Z', good: true }, backupChip: chip })
+		expect(before.find('[data-key="backup"] .card-value').text()).toContain('the last one')
 	})
 
 	it('dates a failed last run as the failure, says it failed, and gives its reason to the owner only', () => {
@@ -239,14 +280,12 @@ describe('metric cards', () => {
 		expect(counting.find('[data-key="backup"] .card-value').text()).toContain('Taking stock')
 	})
 
-	it('tells an open rebuild, and opens it for the owner without opening the backups', async () => {
-		const wrapper = cards({ rebuildOpen: true })
-		expect(text(wrapper, 'backup')).toContain('A rebuild of this box is open.')
-		await wrapper.find('.card-rebuild').trigger('click')
-		expect(wrapper.emitted('open')).toEqual([['rebuild']])
-		const reader = cards({ rebuildOpen: true, canWrite: false })
-		expect(text(reader, 'backup')).toContain('A rebuild of this box is open.')
-		expect(reader.find('button.card-rebuild').exists()).toBe(false)
+	it('tells an open rebuild in plain text: no control inside the card that is a button', () => {
+		for (const canWrite of [true, false]) {
+			const card = cards({ rebuildOpen: true, canWrite }).find('[data-key="backup"]')
+			expect(card.text()).toContain('A rebuild of this box is open.')
+			expect(card.find('.widget-content').find('button, a, [role="button"], [tabindex]').exists()).toBe(false)
+		}
 	})
 
 	it('groups the cores past 32 so each bar stays readable, and says which it holds', () => {
@@ -318,8 +357,15 @@ describe('metric cards texts', () => {
 		expect(fr['Read {speed}']).toBe('Lecture {speed}')
 		expect(fr['Write {speed}']).toBe('Écriture {speed}')
 		expect(fr['no measure yet']).toBe('pas encore de mesure')
+		expect(en['High (memory)']).toBe('High')
+		expect(fr['High (memory)']).toBe('Élevée')
+		expect(pt['High (memory)']).toBe('Alta')
+		expect(en['{name} {percent} % full']).toBe('{name} {percent} % full')
+		expect(fr['{name} {percent} % full']).toBe('{name} plein à {percent} %')
+		expect(pt['{name} {percent} % full']).toBe('{name} {percent} % cheio')
+		expect(fr['{count} core']).toBe('{count} cœur')
 		for (const lang of [en, fr, pt]) {
-			for (const key of ['High (load)', 'Almost full', 'today (short)', 'load', 'the last one', 'failed (last backup)', '{count} disk', '{count} disk failed', '{count} disks failed', 'The curves come with the first minute of history.', 'Read {speed}', 'Write {speed}', 'no measure yet', '{free} free']) {
+			for (const key of ['High (load)', 'High (memory)', '{name} {percent} % full', '{count} core', 'Almost full', 'today (short)', 'load', 'the last one', 'failed (last backup)', '{count} disk', '{count} disk failed', '{count} disks failed', 'The curves come with the first minute of history.', 'Read {speed}', 'Write {speed}', 'no measure yet', '{free} free']) {
 				expect(lang[key], key).toBeTruthy()
 			}
 		}

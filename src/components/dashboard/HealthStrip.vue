@@ -390,9 +390,10 @@ export default {
 		compact() {
 			return this.compactTiles || this.isMobile
 		},
-		// the top cards drawn: those say what the left column's Storage and Backups would say again
+		// the top cards drawn: those say what the left column's Storage and Backups would say again.
+		// A reader keeps the Storage section: the card does not open for them, the section is their view of the drives.
 		richCards() {
-			return { storage: !this.compact && this.mayRead('system'), backup: !this.compact && this.mayRead('backups') }
+			return { storage: !this.compact && this.mayRead('system') && this.canWrite, backup: !this.compact && this.mayRead('backups') }
 		},
 		// an API widget that was made small is a chip in the top bar, and no panel
 		compactNames() {
@@ -477,7 +478,7 @@ export default {
 			return this.destinations.includes(this.backup.destination) ? this.backup.destination : (this.destinations[0] || '')
 		},
 		attention() {
-			return attentionItems({ health: this.health, snapraid: this.snapraidState, backup: this.backup, fleet: this.fleetState, mounts: this.unreadableMounts, guard: shareGuard.view }, this.translate)
+			return attentionItems({ health: this.health, snapraid: this.snapraidState, backup: this.backup, fleet: this.fleetState, mounts: this.unreadableMounts, guard: shareGuard.view, rebuild: this.canWrite && this.rebuildOpen }, this.translate)
 		},
 		// the chips of the heads: what each card says before it is read. The attention list is worst first.
 		attentionChip() {
@@ -910,6 +911,8 @@ export default {
 			}
 			if (item.key === 'backup') {
 				this.openBackups()
+			} else if (item.key === 'rebuild') {
+				this.openRebuild()
 			} else if (item.key.startsWith('fleet_')) {
 				this.openFleetPage()
 			} else if (item.key.startsWith('share-')) {
@@ -1052,8 +1055,6 @@ export default {
 			} else if (key === 'backup') {
 				// on what runs, as the panel's See details did
 				this.openBackups(this.liveBackup ? 'running' : undefined)
-			} else if (key === 'rebuild') {
-				this.openRebuild()
 			} else {
 				openStatistics(this.$buefy, this.$store.state, { item: 'core|host' })
 			}
