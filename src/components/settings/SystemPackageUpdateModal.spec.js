@@ -18,7 +18,10 @@ const withSlot = {
 }
 
 let wrapper
-afterEach(() => wrapper?.unmount())
+afterEach(() => {
+	wrapper?.unmount()
+	localStorage.clear()
+})
 
 async function open(sys, mocks = {}) {
 	wrapper = mount(SystemPackageUpdateModal, {
@@ -1722,6 +1725,37 @@ describe('what the Docker update ended with', () => {
 			const without = await ended({ state: 'failed', outcome: 'failed', error_code: 'daemon', rollback_command: '' })
 			expect(without.find('.docker-job').text()).not.toContain('you do not need this')
 		})
+	})
+
+	// CasaOS#231: the result of 11 November came back at every opening, beside a Docker that had moved on
+	it('stays dismissed at the next opening, until another run ends', async () => {
+		const first = await ended({ state: 'failed', outcome: 'failed', error_code: 'download' })
+		await first.find('.docker-job button').trigger('click')
+		first.unmount()
+
+		const again = await ended({ state: 'failed', outcome: 'failed', error_code: 'download' })
+		expect(again.find('.docker-job').exists()).toBe(false)
+		again.unmount()
+
+		const later = await ended({ state: 'failed', outcome: 'failed', error_code: 'download', completed_at: '2026-10-10T08:00:00Z' })
+		expect(later.find('.docker-job').text()).toContain('The Docker update failed.')
+	})
+
+	it('does not show an old success once a newer Docker is installed, and still shows a failure', async () => {
+		const newer = dockerPackages({ available: false }, { version: '29.10.1', updates: [] })
+		const success = await openDocker({ getDockerUpdateStatus: answer({ ...succeeded, to: '29.9.3' }), getSystemPackages: newer })
+		expect(success.find('.docker-job').exists()).toBe(false)
+		expect(success.find('.docker-line').text()).toContain('29.10.1')
+		success.unmount()
+
+		const failure = await openDocker({ getDockerUpdateStatus: answer({ ...succeeded, state: 'failed', outcome: 'failed', error_code: 'download', to: '29.9.3' }), getSystemPackages: newer })
+		expect(failure.find('.docker-job').text()).toContain('The Docker update failed.')
+	})
+
+	it('keeps a success whose restart is still to do, whatever Docker says it is', async () => {
+		const w = await openDocker({ getDockerUpdateStatus: answer({ ...succeeded, outcome: 'restart_pending', to: '29.9.3' }), getSystemPackages: dockerPackages({ available: false }, { version: '29.10.1', updates: [] }) })
+
+		expect(w.find('.docker-job').exists()).toBe(true)
 	})
 
 	it('can be dismissed, and the Docker line is there again', async () => {
