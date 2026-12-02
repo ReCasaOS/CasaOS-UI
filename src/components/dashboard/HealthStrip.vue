@@ -42,7 +42,7 @@
 			</div>
 		</Teleport>
 		<!-- the five cards of the box and its backups; the compact tiles are the owner's option (SnapRAID stays a tile) -->
-		<MetricCards v-if="!compactTiles"
+		<MetricCards v-if="!compact"
 			:backup="mayRead('backups') ? backup : null"
 			:backup-chip="backupChip"
 			:can-write="canWrite"
@@ -50,15 +50,17 @@
 			:curves="curves"
 			:days="backupDays"
 			:disk="disk"
-			:health="health"
+			:drives="drives"
 			:history-available="historyAvailable"
 			:iface="iface"
 			:mem="mem"
 			:next-backup="nextBackup.text"
+			:rebuild-open="rebuildOpen"
+			:running="backupInProgress"
 			:speed="speed"
 			:watts="watts"
 			@open="openCard" />
-		<div v-if="tiles.length > 0" :class="{ 'is-beside-cards': !compactTiles }" class="tiles">
+		<div v-if="tiles.length > 0" :class="{ 'is-beside-cards': !compact }" class="tiles">
 			<!-- a div that acts as a button: a real <button> is not stretched to the row by every browser, and the clickable tiles sat lower -->
 			<div v-for="tile in tiles"
 				:key="tile.key"
@@ -107,7 +109,8 @@
 					</div>
 				</section>
 
-				<section v-if="mayRead('storage')" class="widget has-text-grey-100 panel storage">
+				<!-- with the rich cards, the Storage and Backups cards on top say what these two did (one click away from the rest) -->
+				<section v-if="mayRead('storage') && !richCards.storage" class="widget has-text-grey-100 panel storage">
 					<div class="blur-background"></div>
 					<div class="widget-content">
 						<div class="panel-head">
@@ -140,7 +143,7 @@
 					</div>
 				</section>
 
-				<section v-if="mayRead('backups')" class="widget has-text-grey-100 panel backups">
+				<section v-if="mayRead('backups') && !richCards.backup" class="widget has-text-grey-100 panel backups">
 					<div class="blur-background"></div>
 					<div class="widget-content">
 						<div class="panel-head">
@@ -302,6 +305,7 @@ import { cardsMixin } from '@/components/moduleCards/cardsMixin'
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { CARD_ICON_FALLBACK, isTileOnly } from '@/components/moduleCards/moduleCards'
 import { mixin } from '@/mixins/mixin'
+import breakpoint from '@/mixins/breakpoint'
 import { openFleet } from '@/components/Fleet/entry'
 import { snapraidHeld } from '@/components/Storage/snapraidPool'
 import { attentionItems, backupTile, cpuFrequency, cpuWatts, diskRows, fleetPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
@@ -323,7 +327,7 @@ const LIVE_REFRESH = 5 * 1000
 export default {
 	name: 'HealthStrip',
 	components: { MetricCards, ModuleCard, Settings },
-	mixins: [mixin, cardsMixin, apiWidgetsMixin],
+	mixins: [mixin, cardsMixin, apiWidgetsMixin, breakpoint],
 	props: {
 		// where the chips go: a selector of the home that holds the strip; without one they stay at the top of the strip
 		chipsTo: { type: String, default: '' },
@@ -382,6 +386,14 @@ export default {
 		}
 	},
 	computed: {
+		// a phone has the compact tiles whatever the setting: the rich cards would push the apps a screen down
+		compact() {
+			return this.compactTiles || this.isMobile
+		},
+		// the top cards drawn: those say what the left column's Storage and Backups would say again
+		richCards() {
+			return { storage: !this.compact && this.mayRead('system'), backup: !this.compact && this.mayRead('backups') }
+		},
 		// an API widget that was made small is a chip in the top bar, and no panel
 		compactNames() {
 			return Array.isArray(this.savedWidgets) ? this.savedWidgets.filter(isCompact).map(item => item.name) : []
@@ -514,6 +526,27 @@ export default {
 			}
 
 			return parts.join(' · ')
+		},
+		// what the top Backups card says runs: the box's figures, else what the socket announced, else what only the operations know of
+		backupInProgress() {
+			if (this.liveBackup) {
+				const percent = this.liveFigures.percent
+				return {
+					title: this.liveBackupTitle,
+					detail: [this.liveBackup.destination ? this.$t('to {destination}', { destination: this.liveBackup.destination }) : '', percent !== null ? `${percent} %` : this.$t('Taking stock')].filter(Boolean).join(' · '),
+					percent,
+				}
+			}
+			const announced = this.announced
+			if (announced) {
+				return {
+					title: announced.restore ? this.$t('Restoring {title}', { title: announced.title }) : announced.title,
+					detail: `${announced.percent} %`,
+					percent: announced.percent,
+				}
+			}
+			const app = backupRunning(this.operations)
+			return app ? { title: backupSubject({ 'app:name': app }, this.translate), detail: '', percent: null } : null
 		},
 		// one line for what the socket announced: a backup rather than a restore, for the same reason
 		runningBackup() {
@@ -682,8 +715,8 @@ export default {
 				},
 			]
 			// the cards say all but SnapRAID
-			const tiles = this.mayRead('system') && this.compactTiles ? system : []
-			if (this.mayRead('backups') && this.compactTiles) {
+			const tiles = this.mayRead('system') && this.compact ? system : []
+			if (this.mayRead('backups') && this.compact) {
 				tiles.push(this.backupTileData())
 			}
 			if (this.raid) {
@@ -715,7 +748,7 @@ export default {
 			this.follow(info.net || [])
 		},
 		// the cards read the history, the compact tiles do not
-		compactTiles() {
+		compact() {
 			this.followHistory()
 		},
 		// the bell of the beta bar counts them
@@ -998,7 +1031,7 @@ export default {
 			this.history?.stop()
 			this.history = null
 			this.historyAvailable = false
-			if (this.compactTiles || !this.mayRead('system')) {
+			if (this.compact || !this.mayRead('system')) {
 				return
 			}
 			this.historyIface = this.iface
@@ -1017,7 +1050,10 @@ export default {
 			if (key === 'storage') {
 				this.openStorage()
 			} else if (key === 'backup') {
-				this.openBackups()
+				// on what runs, as the panel's See details did
+				this.openBackups(this.liveBackup ? 'running' : undefined)
+			} else if (key === 'rebuild') {
+				this.openRebuild()
 			} else {
 				openStatistics(this.$buefy, this.$store.state, { item: 'core|host' })
 			}

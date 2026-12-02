@@ -4248,5 +4248,18 @@
   "Backup failed": "Sauvegarde échouée",
   "Not known": "Inconnu",
   "Copy the image name": "Copier le nom de l'image",
-  "Open the web interface": "Ouvrir l'interface web"
+  "Open the web interface": "Ouvrir l'interface web",
+  "High (load)": "Élevé",
+  "Almost full": "Presque plein",
+  "today (short)": "auj.",
+  "load": "de charge",
+  "the last one": "la dernière",
+  "failed (last backup)": "a échoué",
+  "{count} disk": "{count} disque",
+  "{count} disk failed": "{count} disque en panne",
+  "{count} disks failed": "{count} disques en panne",
+  "The curves come with the first minute of history.": "Les courbes arrivent avec la première minute d’historique.",
+  "Read {speed}": "Lecture {speed}",
+  "Write {speed}": "Écriture {speed}",
+  "no measure yet": "pas encore de mesure"
 }

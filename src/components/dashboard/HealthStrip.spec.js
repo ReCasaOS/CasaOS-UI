@@ -140,6 +140,8 @@ describe('health strip', () => {
 
 	it('lists the system drive and the USB disks in the storage panel, and the apps go in the main column', () => {
 		const wrapper = mount(HealthStrip, {
+			// the left Storage and Backups sections are those of the compact tiles
+			props: { compactTiles: true },
 			slots: { default: '<p class="apps-here">apps</p>' },
 			global: {
 				mocks: {
@@ -168,6 +170,8 @@ describe('health strip', () => {
 			{ name: 'cold', known: false, state: '', size: -1, allocated: -1 },
 		] } } })
 		const wrapper = mount(HealthStrip, {
+			// the left Storage and Backups sections are those of the compact tiles
+			props: { compactTiles: true },
 			global: {
 				mocks: {
 					$t: key => key,
@@ -205,6 +209,8 @@ describe('health strip', () => {
 
 	it('lists the disks the box reports with their role, SMART state and temperature', async () => {
 		const wrapper = mount(HealthStrip, {
+			// the left Storage and Backups sections are those of the compact tiles
+			props: { compactTiles: true },
 			global: {
 				mocks: {
 					$t: key => key,
@@ -247,6 +253,8 @@ describe('health strip', () => {
 
 	it('says how long the longest run of the last go took, how much it read and where it went, and when the next one comes', async () => {
 		const wrapper = mount(HealthStrip, {
+			// the left Storage and Backups sections are those of the compact tiles
+			props: { compactTiles: true },
 			global: {
 				mocks: {
 					$t: (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, name) => params[name]) : key),
@@ -1799,6 +1807,108 @@ describe('health strip, rich cards', () => {
 
 		await wrapper.setProps({ compactTiles: true })
 		expect(wrapper.findAll('.tile')).toHaveLength(5)
+		wrapper.unmount()
+	})
+
+	it('says Storage and Backups once: the left column drops them with the rich cards, and has them back with the tiles', async () => {
+		const wrapper = strip({ compactTiles: false })
+		await settle()
+		expect(wrapper.find('.panel.storage').exists()).toBe(false)
+		expect(wrapper.find('.panel.backups').exists()).toBe(false)
+		// the rest of the column stays
+		expect(wrapper.find('.panel.attention').exists()).toBe(true)
+
+		await wrapper.setProps({ compactTiles: true })
+		expect(wrapper.find('.panel.storage').exists()).toBe(true)
+		expect(wrapper.find('.panel.backups').exists()).toBe(true)
+		wrapper.unmount()
+	})
+
+	it('keeps the Storage section for an account that reads the storage but not the box', async () => {
+		const getters = { canWrite: false, canReadModule: module => module !== 'system' }
+		const wrapper = strip({ compactTiles: false, getters })
+		await settle()
+		expect(wrapper.find('[data-key="storage"]').exists()).toBe(false)
+		expect(wrapper.find('.panel.storage').exists()).toBe(true)
+		// the backup card is there: its section goes
+		expect(wrapper.find('[data-key="backup"]').exists()).toBe(true)
+		expect(wrapper.find('.panel.backups').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('shows the compact tiles on a phone whatever the setting', async () => {
+		const original = window.matchMedia
+		window.matchMedia = query => ({ matches: query.includes('max-width: 767'), addEventListener() {}, removeEventListener() {} })
+		try {
+			statsApi.series.mockClear()
+			const wrapper = strip({ compactTiles: false })
+			await settle()
+			expect(wrapper.find('.metric-cards').exists()).toBe(false)
+			expect(wrapper.findAll('.tile')).toHaveLength(5)
+			expect(wrapper.find('.panel.storage').exists()).toBe(true)
+			expect(wrapper.find('.panel.backups').exists()).toBe(true)
+			// the tiles read no history
+			expect(statsApi.series).not.toHaveBeenCalled()
+			wrapper.unmount()
+		} finally {
+			window.matchMedia = original
+		}
+	})
+
+	it('gives the Storage card the health of every drive', async () => {
+		const wrapper = mount(HealthStrip, {
+			props: { compactTiles: false },
+			global: {
+				mocks: {
+					$t: (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, name) => params[name]) : key),
+					$store: { getters: owner, state: { hardwareInfo } },
+					$EventBus: { $emit: vi.fn() },
+					$api: {
+						backup: { getRuns: () => Promise.resolve({ data: { data: [] } }) },
+						disks: {
+							snapraid: () => Promise.reject(new Error('404')),
+							getDiskList: () => Promise.resolve({ data: { data: { disks: [{ path: '/dev/sdb', smart_status: 'failed' }] } } }),
+						},
+						storage: {
+							list: () => Promise.resolve({ data: { data: [
+								{ path: '/dev/sda', disk_name: 'System', disk_model: 'Samsung SSD', children: [{ mount_point: '/', size: '100', used: '40' }] },
+								{ path: '/dev/sdb', disk_name: 'Disk1', disk_model: 'WD Red', children: [{ mount_point: '/media/a', size: '1000', used: '250' }] },
+							] } }),
+						},
+					},
+				},
+			},
+		})
+		await settle()
+		const card = wrapper.find('[data-key="storage"]')
+		expect(card.find('.card-chip').text()).toBe('{count} disk failed'.replace('{count}', '1'))
+		expect(card.find('.card-reason').text()).toContain('WD Red')
+		wrapper.unmount()
+	})
+
+	it('gives the Backups card the backup that runs, and opens the backups on what runs', async () => {
+		const open = vi.fn()
+		const backup = { app: 'happy_rik', destination: 'GDrive', stats: { bytes: 50, total_bytes: 100 } }
+		const wrapper = strip({ compactTiles: false, getRunning: () => Promise.resolve({ data: { backups: [backup], passes: [] } }), buefy: { modal: { open } } })
+		await settle()
+		const card = wrapper.find('[data-key="backup"]')
+		expect(card.find('.card-chip').text()).toBe('Running')
+		expect(card.find('.card-value').text()).toMatch(/^happy_rik\s*to GDrive · 50 %$/)
+		await card.trigger('click')
+		expect(open.mock.calls[0][0].props).toEqual({ initialTab: 'running' })
+		wrapper.unmount()
+	})
+
+	it('names a backup only the operations know of, and opens an open rebuild from the card', async () => {
+		const open = vi.fn()
+		const wrapper = strip({ compactTiles: false, operations: [{ app: 'happy_rik', kind: 'backup' }, { kind: 'rebuild' }], buefy: { modal: { open } } })
+		await settle()
+		const card = wrapper.find('[data-key="backup"]')
+		expect(card.find('.card-value').text()).toContain('happy_rik')
+		expect(card.text()).toContain('A rebuild of this box is open.')
+		await card.find('.card-rebuild').trigger('click')
+		expect(open).toHaveBeenCalledTimes(1)
+		expect(open.mock.calls[0][0].props).toBeUndefined()
 		wrapper.unmount()
 	})
 })

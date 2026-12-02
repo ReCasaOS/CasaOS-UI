@@ -7,87 +7,95 @@
 			:data-key="key"
 			:role="canWrite ? 'button' : undefined"
 			:tabindex="canWrite ? 0 : undefined"
-			:title="key === 'backup' && backup.status === 'failed' ? backup.error : undefined"
 			class="widget has-text-grey-100 metric-card"
 			@click="open(key)"
 			@keydown.enter.self.prevent="open(key)"
 			@keydown.space.self.prevent="open(key)">
 			<div class="blur-background"></div>
 			<div class="widget-content">
+				<!-- the anatomy of the side panels: an icon tile and the name, what it is about at the right, a word when it is bad news -->
+				<div class="card-head">
+					<span class="card-tile"><b-icon :icon="ICONS[key]" size="is-small" /></span>
+					<span class="card-title">{{ titles[key] }}</span>
+					<span v-if="subs[key]" class="card-sub">{{ subs[key] }}</span>
+					<span v-if="chips[key]" :class="`is-${chips[key].level}`" class="card-chip">{{ chips[key].text }}</span>
+				</div>
+
 				<template v-if="key === 'cpu'">
-					<div class="card-head">
-						<span class="card-label">CPU</span>
-						<span v-if="cores > 0" class="card-sub">{{ $t('{count} cores', { count: cores }) }}</span>
-					</div>
-					<div class="card-value">{{ cpuPercent }} %</div>
-					<Sparkline v-if="historyAvailable" :label="$t('CPU, last 15 minutes')" :lines="[{ points: curves.cpu, label: 'CPU', tone: tone('cpu') }]" />
-					<div v-if="coreBars.length" :aria-label="perCoreLabel" class="core-bars" role="img">
-						<span v-for="bar in coreBars" :key="bar.label" :title="`${bar.label} · ${Math.round(bar.v)} %`" class="core-bar">
-							<span :class="{ 'is-alert': bar.v > ALERT }" :style="{ height: `${clamp(bar.v)}%` }"></span>
+					<div class="card-value"><b>{{ cpuPercent }} %</b><span class="card-word">{{ $t('load') }}</span></div>
+					<Sparkline v-if="drawn(curves.cpu)" :label="$t('CPU, last 15 minutes')" :lines="[{ points: curves.cpu, label: 'CPU', tone: tone('cpu'), fill: true }]" note="15 min" />
+					<p v-else-if="historyAvailable" class="spark-empty">{{ $t('The curves come with the first minute of history.') }}</p>
+					<div v-if="coreBars.length || cpuFigures" :class="{ 'is-wide': coreBars.length > 12 }" class="card-foot cpu-foot">
+						<span v-if="coreBars.length" :aria-label="perCoreLabel" class="core-bars" role="img">
+							<span v-for="bar in coreBars" :key="bar.label" :title="`${bar.label} · ${Math.round(bar.v)} %`" class="core-bar">
+								<span :class="{ 'is-alert': bar.v > ALERT }" :style="{ height: `${clamp(bar.v)}%` }"></span>
+							</span>
 						</span>
+						<span v-if="cpuFigures" class="cpu-figures">{{ cpuFigures }}</span>
 					</div>
-					<div v-if="cpuDetail" class="card-foot">{{ cpuDetail }}</div>
 				</template>
 
 				<template v-else-if="key === 'mem'">
-					<div class="card-head">
-						<span class="card-label">{{ $t('Memory') }}</span>
-						<span v-if="mem.total" class="card-sub">{{ size(mem.total) }}</span>
-					</div>
-					<div class="card-value">{{ memPercent }} %</div>
-					<Sparkline v-if="historyAvailable" :label="$t('Memory, last 15 minutes')" :lines="[{ points: curves.mem, label: $t('Memory'), tone: tone('mem') }]" />
-					<div class="card-foot">
-						<span>{{ $t('Used memory') }} <b>{{ size(mem.used) }}</b></span>
-						<span>{{ $t('Free') }} <b>{{ size(memFree) }}</b></span>
-					</div>
+					<div class="card-value"><b>{{ memPercent }} %</b><span class="card-word">{{ $t('{size} used', { size: size(mem.used) }) }}</span></div>
+					<Sparkline v-if="drawn(curves.mem)" :label="$t('Memory, last 15 minutes')" :lines="[{ points: curves.mem, label: $t('Memory'), tone: tone('mem'), fill: true }]" note="15 min" />
+					<p v-else-if="historyAvailable" class="spark-empty">{{ $t('The curves come with the first minute of history.') }}</p>
+					<div class="card-foot">{{ $t('{free} free', { free: size(memFree) }) }}</div>
 				</template>
 
 				<template v-else-if="key === 'storage'">
-					<div class="card-head">
-						<span class="card-label">{{ $t('Storage') }}</span>
-						<span v-if="health === 'failed'" class="card-sub card-damage">{{ $t('Damage') }}</span>
-						<span v-else-if="disk.size" class="card-sub">{{ size(disk.size) }}</span>
-					</div>
-					<div class="card-value">{{ diskPercent }} % <small>{{ size(disk.used) }}</small></div>
+					<div class="card-value"><b>{{ diskPercent }} %</b><span class="card-word">{{ $t('{size} used', { size: size(disk.used) }) }}</span></div>
 					<div class="card-bar">
 						<div :class="{ 'is-alert': alert.storage }" :style="{ width: `${diskPercent}%` }"></div>
 					</div>
-					<div class="card-foot">
-						<span>{{ $t('{free} free', { free: size(diskFree) }) }}</span>
-						<span v-if="diskSpeed" :title="$t('Read / write, all disks')">{{ $t('Read / write, all disks') }} <b>{{ diskSpeed }}</b></span>
+					<!-- a failed drive takes the line of the free space: it is what matters then -->
+					<div v-if="failedReason" class="card-foot"><span :title="failedReason" class="card-reason">{{ failedReason }}</span></div>
+					<div v-else class="card-foot">{{ [$t('{free} free', { free: size(diskFree) }), diskCount].filter(Boolean).join(' · ') }}</div>
+					<div v-if="diskSpeed" :title="$t('Read / write, all disks')" class="card-foot">
+						<span>{{ $t('Read {speed}', { speed: diskSpeed.read }) }}</span>
+						<span>{{ $t('Write {speed}', { speed: diskSpeed.write }) }}</span>
 					</div>
 				</template>
 
 				<template v-else-if="key === 'net'">
-					<div class="card-head">
-						<span class="card-label">{{ $t('Network') }}</span>
-						<span v-if="iface" class="card-sub">{{ iface }}</span>
+					<!-- the arrows wear the colours of their curves: no legend needed -->
+					<div v-if="speed" class="card-value">
+						<b><span class="arrow tone-primary">↓</span> {{ size(speed.down) }}/s</b>
+						<span class="card-word"><span class="arrow tone-secondary">↑</span> {{ size(speed.up) }}/s</span>
 					</div>
-					<div class="card-value">
-						<template v-if="speed">↓ {{ size(speed.down) }}/s <span class="card-up">↑ {{ size(speed.up) }}/s</span></template>
-						<template v-else>—</template>
-					</div>
-					<template v-if="historyAvailable">
-						<Sparkline :label="$t('Network, last 15 minutes')" :lines="netLines" :max="netMax" />
-						<div v-if="netLines.some(l => l.points.length)" class="card-legend">
-							<span><i class="swatch tone-primary"></i>{{ $t('Received') }}</span>
-							<span><i class="swatch tone-secondary"></i>{{ $t('Sent') }}</span>
-						</div>
-					</template>
+					<div v-else class="card-value"><b>—</b><span class="card-word">{{ $t('no measure yet') }}</span></div>
+					<Sparkline v-if="drawn(curves.rx) || drawn(curves.tx)" :label="$t('Network, last 15 minutes')" :lines="netLines" :max="netMax" note="15 min" />
+					<p v-else-if="historyAvailable" class="spark-empty">{{ $t('The curves come with the first minute of history.') }}</p>
 				</template>
 
 				<template v-else>
-					<div class="card-head">
-						<span class="card-label">{{ $t('Backups') }}</span>
-						<span v-if="backupChip" :class="`is-${backupChip.level}`" class="card-chip">{{ backupChip.text }}</span>
+					<template v-if="running">
+						<div class="card-value"><b class="card-when">{{ running.title }}</b><span class="card-word">{{ running.detail }}</span></div>
+						<div v-if="running.percent !== null" :aria-label="running.title" :aria-valuenow="running.percent" aria-valuemax="100" aria-valuemin="0" class="card-bar is-thin" role="progressbar">
+							<div :style="{ width: `${clamp(running.percent)}%` }"></div>
+						</div>
+					</template>
+					<div v-else-if="lastWhen" class="card-value">
+						<b class="card-when">{{ lastWhen }}</b>
+						<span class="card-word">{{ backup.status === 'failed' ? $t('failed (last backup)') : $t('the last one') }}</span>
 					</div>
-					<div class="card-value card-when">{{ lastBackup }}</div>
+					<div v-else class="card-value"><b class="card-when">{{ $t('No backup yet') }}</b></div>
+					<!-- the reason of a failure is the owner's, as the Backups panel had it -->
+					<div v-if="!running && backup.status === 'failed' && backup.error && canWrite" class="card-foot">
+						<span :title="backup.error" class="card-reason">{{ backup.error }}</span>
+					</div>
 					<div class="day-row">
 						<span v-for="day in days" :key="day.date" :aria-label="dayLabel(day)" :class="`is-${day.state}`" :title="dayLabel(day)" class="day-block" role="img"></span>
 					</div>
-					<div class="card-foot">
-						<span>{{ $t('Last 7 days') }}</span>
-						<span v-if="nextBackup">{{ $t('Next: {when}', { when: nextBackup }) }}</span>
+					<div aria-hidden="true" class="day-row day-marks">
+						<span v-for="(day, i) in days" :key="day.date">{{ i === days.length - 1 ? $t('today (short)') : dayMark(day) }}</span>
+					</div>
+					<div v-if="running && backup.good !== false && backup.at" class="card-foot">{{ $t('Last: {when}', { when: when(backup.at) }) }}</div>
+					<div v-else-if="!running && nextBackup" class="card-foot">{{ $t('Next: {when}', { when: nextBackup }) }}</div>
+					<!-- scheduled tasks wait until its report is closed: said here, and opened from here by the owner -->
+					<div v-if="rebuildOpen" class="card-foot">
+						<component :is="canWrite ? 'button' : 'span'" :type="canWrite ? 'button' : undefined" class="card-rebuild" @click.stop="openRebuild">
+							{{ $t('A rebuild of this box is open.') }}
+						</component>
 					</div>
 				</template>
 			</div>
@@ -97,11 +105,12 @@
 
 <script>
 import Sparkline from './Sparkline.vue'
-import { latest, shortSize } from './metricCards.js'
-import { cpuFrequency, percent } from './healthTiles.js'
+import { latest, localNumber, shortSize } from './metricCards.js'
+import { percent } from './healthTiles.js'
 
 const ALERT = 90
 const MAX_BARS = 32
+const ICONS = { cpu: 'cpu-64-bit', mem: 'memory', storage: 'harddisk', net: 'swap-vertical', backup: 'backup-restore' }
 
 // The five cards on top of the beta home. HealthStrip gives the figures and the curves; null for what the account may not read.
 export default {
@@ -112,8 +121,8 @@ export default {
 		cpu: { type: Object, default: null },
 		mem: { type: Object, default: null },
 		disk: { type: Object, default: null },
-		// the SMART word of the system disk: 'failed' says Damage
-		health: { type: String, default: '' },
+		// HealthStrip's drives: every disk and ZFS pool with its name, role, health ('passed', 'failed' or '') and healthText
+		drives: { type: Array, default: () => [] },
 		// the CPU's power between two samples, null on a box without the counter
 		watts: { type: Number, default: null },
 		// bytes per second down and up, null before a second sample
@@ -122,6 +131,9 @@ export default {
 		// backupTile(runs); null leaves the backup card out
 		backup: { type: Object, default: null },
 		backupChip: { type: Object, default: null },
+		// what runs now: { title, detail, percent }, percent null before the figures
+		running: { type: Object, default: null },
+		rebuildOpen: { type: Boolean, default: false },
 		// backupDays(runs)
 		days: { type: Array, default: () => [] },
 		nextBackup: { type: String, default: '' },
@@ -131,7 +143,7 @@ export default {
 	},
 	emits: ['open'],
 	data() {
-		return { ALERT }
+		return { ALERT, ICONS }
 	},
 	computed: {
 		shown() {
@@ -140,6 +152,21 @@ export default {
 		// Intl wants fr-fr, the interface says fr_fr
 		locale() {
 			return this.$i18n?.locale?.replace('_', '-')
+		},
+		titles() {
+			return { cpu: 'CPU', mem: this.$t('Memory'), storage: this.$t('Storage'), net: this.$t('Network'), backup: this.$t('Backups') }
+		},
+		subs() {
+			return {
+				cpu: [this.cores > 0 ? this.$t('{count} cores', { count: this.cores }) : '', this.frequency].filter(Boolean).join(' · '),
+				mem: this.mem?.total ? this.size(this.mem.total) : '',
+				storage: this.disk?.size ? this.size(this.disk.size) : '',
+				net: this.iface,
+			}
+		},
+		chips() {
+			const high = { level: 'danger', text: this.$t('High (load)') }
+			return { cpu: this.alert.cpu ? high : null, mem: this.alert.mem ? high : null, storage: this.storageChip, backup: this.backupChip }
 		},
 		cpuPercent() {
 			return Math.round(Number(this.cpu?.percent) || 0)
@@ -151,12 +178,43 @@ export default {
 			return percent(this.disk?.used, this.disk?.size)
 		},
 		alert() {
-			return { cpu: this.cpuPercent > ALERT, mem: this.memPercent > ALERT, storage: this.diskPercent > ALERT || this.health === 'failed' }
+			return { cpu: this.cpuPercent > ALERT, mem: this.memPercent > ALERT, storage: this.diskPercent > ALERT || this.failedDrives.length > 0 }
 		},
-		// what the compact tile said beside the load: what the box does not measure is left out, not shown as 0
-		cpuDetail() {
+		failedDrives() {
+			return this.drives.filter(drive => drive.health === 'failed')
+		},
+		failedReason() {
+			const first = this.failedDrives[0]
+			return first ? `${first.name} ${first.healthText || this.$t('Damage')}` : ''
+		},
+		storageChip() {
+			const count = this.failedDrives.length
+			if (count) {
+				return { level: 'danger', text: this.$t(count === 1 ? '{count} disk failed' : '{count} disks failed', { count }) }
+			}
+			if (this.diskPercent > ALERT) {
+				return { level: 'danger', text: this.$t('Almost full') }
+			}
+			// a drive without a SMART word (USB, an unknown pool) neither vouches nor accuses
+			const known = this.drives.filter(drive => drive.health)
+			return known.length && known.every(drive => drive.health === 'passed') ? { level: 'ok', text: this.$t('Healthy') } : null
+		},
+		// the pools are not disks
+		diskCount() {
+			const count = this.drives.filter(drive => drive.role !== 'zfs').length
+			return count ? this.$t(count === 1 ? '{count} disk' : '{count} disks', { count }) : ''
+		},
+		frequency() {
+			const mhz = Number(this.cpu?.freq)
+			if (!(mhz > 0)) {
+				return ''
+			}
+			return mhz >= 1000 ? `${this.number(mhz / 1000, 1)} GHz` : `${this.number(Math.round(mhz), 0)} MHz`
+		},
+		// what the box does not measure is left out, not shown as 0; a narrow no-break space before °C
+		cpuFigures() {
 			const temperature = Number(this.cpu?.temperature) || 0
-			return [cpuFrequency(this.cpu?.freq), this.watts === null ? '' : `${this.watts.toFixed(1)} W`, temperature ? `${temperature}°C` : ''].filter(Boolean).join(' · ')
+			return [this.watts === null ? '' : `${this.number(this.watts, 1)} W`, temperature ? `${this.number(temperature, 0)}\u202F°C` : ''].filter(Boolean).join(' · ')
 		},
 		perCore() {
 			return Array.isArray(this.cpu?.per_core) ? this.cpu.per_core.filter(Number.isFinite) : []
@@ -190,13 +248,13 @@ export default {
 			const read = latest(this.curves.read || [])
 			const write = latest(this.curves.write || [])
 			if (!this.historyAvailable || read === null || write === null) {
-				return ''
+				return null
 			}
-			return `${this.size(read)}/s / ${this.size(write)}/s`
+			return { read: `${this.size(read)}/s`, write: `${this.size(write)}/s` }
 		},
 		netLines() {
 			return [
-				{ points: this.curves.rx || [], label: this.$t('Received'), tone: 'primary' },
+				{ points: this.curves.rx || [], label: this.$t('Received'), tone: 'primary', fill: true },
 				{ points: this.curves.tx || [], label: this.$t('Sent'), tone: 'secondary' },
 			]
 		},
@@ -204,21 +262,23 @@ export default {
 		netMax() {
 			return Math.max(1, ...this.netLines.flatMap(l => l.points.map(p => p.v)).filter(Number.isFinite))
 		},
-		lastBackup() {
-			if (!this.backup || this.backup.status === 'none' || !this.backup.at) {
-				return this.$t('No backup yet')
-			}
-			const when = at => new Date(at).toLocaleString(this.locale, { dateStyle: 'medium', timeStyle: 'short' })
-			// a failed last run is dated as the failure: the good date would read as a recent success
-			if (this.backup.status === 'failed' && this.backup.tried) {
-				return this.$t('Failed: {when}', { when: when(this.backup.tried) })
-			}
-			return this.$t('Last: {when}', { when: when(this.backup.at) })
+		// a failed last run is dated as the failure: the good date would read as a recent success
+		lastWhen() {
+			const b = this.backup || {}
+			const at = b.status === 'failed' ? (b.tried || b.at) : b.at
+			return b.status === 'none' || !at ? '' : this.when(at)
 		},
 	},
 	methods: {
 		size(bytes) {
 			return shortSize(bytes, this.locale)
+		},
+		number(value, digits) {
+			return localNumber(value, this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+		},
+		// the year is left out: the 7 days below say how recent it is, and it would wrap the line
+		when(at) {
+			return new Date(at).toLocaleString(this.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 		},
 		clamp(v) {
 			return Math.min(100, Math.max(0, v))
@@ -226,17 +286,30 @@ export default {
 		tone(key) {
 			return this.alert[key] ? 'danger' : 'primary'
 		},
+		// a curve with a point to draw; without the history there is neither curve nor word
+		drawn(points) {
+			return this.historyAvailable && (points || []).some(p => Number.isFinite(p?.v))
+		},
 		// a local YYYY-MM-DD: new Date('2026-12-02') would be UTC midnight, the day before west of Greenwich
-		dayLabel({ date, state }) {
+		localDay(date) {
 			const [y, m, d] = date.split('-').map(Number)
-			const day = new Date(y, m - 1, d).toLocaleDateString(this.locale, { weekday: 'short', day: 'numeric', month: 'short' })
+			return new Date(y, m - 1, d)
+		},
+		dayLabel({ date, state }) {
+			const day = this.localDay(date).toLocaleDateString(this.locale, { weekday: 'short', day: 'numeric', month: 'short' })
 			const word = { ok: this.$t('Backed up'), failed: this.$t('Backup failed'), none: this.$t('No backup'), unknown: this.$t('Not known') }[state]
 			return `${day}: ${word}`
+		},
+		dayMark({ date }) {
+			return this.localDay(date).toLocaleDateString(this.locale, { weekday: 'narrow' })
 		},
 		open(key) {
 			if (this.canWrite) {
 				this.$emit('open', key)
 			}
+		},
+		openRebuild() {
+			this.open('rebuild')
 		},
 	},
 }
@@ -248,8 +321,9 @@ $alert: #ff9d9d;
 // the curves are on the dark glass in both themes: fixed light colours, not the theme's chart tokens (Sparkline keeps those elsewhere)
 $line-primary: #93c5fd;
 $line-secondary: #fcd34d;
+$muted: rgba(249, 250, 251, 0.78);
 
-// CPU, Memory, Storage on one row, Network and Backups wider on the next; five in a row on a very wide screen; one column on a phone
+// three then two below 1440 px, five in a row from there (the board was drawn at 1440 with the side column); one column on a phone
 .metric-cards {
 	display: grid;
 	grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -257,7 +331,7 @@ $line-secondary: #fcd34d;
 	margin-bottom: 1rem;
 	align-items: stretch;
 
-	@media (min-width: 1800px) {
+	@media (min-width: 1440px) {
 		grid-template-columns: repeat(5, minmax(0, 1fr));
 	}
 
@@ -276,7 +350,7 @@ $line-secondary: #fcd34d;
 		grid-column: span 3;
 	}
 
-	@media (min-width: 1800px) {
+	@media (min-width: 1440px) {
 		&,
 		&.card-net,
 		&.card-backup {
@@ -292,23 +366,30 @@ $line-secondary: #fcd34d;
 		}
 	}
 
-	:deep(.sparkline .tone-danger) {
-		stroke: $alert;
+	:deep(.sparkline .tone-danger),
+	.arrow.tone-danger {
+		color: $alert;
 	}
 
-	:deep(.sparkline .tone-primary) {
-		stroke: $line-primary;
+	:deep(.sparkline .tone-primary),
+	.arrow.tone-primary {
+		color: $line-primary;
 	}
 
-	:deep(.sparkline .tone-secondary) {
-		stroke: $line-secondary;
+	:deep(.sparkline .tone-secondary),
+	.arrow.tone-secondary {
+		color: $line-secondary;
+	}
+
+	:deep(.sparkline) {
+		height: 2.25rem;
 	}
 
 	.widget-content {
 		display: flex;
 		flex-direction: column;
-		gap: 0.375rem;
-		padding: 0.75rem 1rem;
+		gap: 0.5rem;
+		padding: 0.875rem 1rem;
 	}
 
 	&.is-clickable {
@@ -324,66 +405,121 @@ $line-secondary: #fcd34d;
 .card-head {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
 	gap: 0.5rem;
+	min-height: 1.5rem;
 	font-size: 0.75rem;
 }
 
-.card-label {
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
-	opacity: 0.8;
+.card-tile {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 1.5rem;
+	height: 1.5rem;
+	border-radius: 0.5rem;
+	background: rgba(255, 255, 255, 0.1);
+}
+
+.card-title {
+	flex: 1;
+	min-width: 0;
+	font-weight: 600;
 }
 
 .card-sub {
-	opacity: 0.8;
+	color: $muted;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
+// the look of the side panels' chips
 .card-chip {
-	padding: 0 0.5rem;
-	border-radius: 1rem;
-	background: rgba(255, 255, 255, 0.2);
+	flex-shrink: 0;
+	height: 1.375rem;
+	padding: 0 0.5625rem;
+	border-radius: 0.6875rem;
+	background: rgba(255, 255, 255, 0.1);
+	font-weight: 600;
+	line-height: 1.375rem;
+	white-space: nowrap;
+
+	&.is-ok {
+		background: rgba(34, 197, 94, 0.16);
+		color: #4ade80;
+	}
+
+	&.is-warning {
+		background: rgba(245, 158, 11, 0.18);
+		color: #fbbf24;
+	}
 
 	&.is-danger {
-		background: $alert;
-		color: #000;
+		background: rgba(239, 68, 68, 0.18);
+		color: #fca5a5;
 	}
 
 	&.is-info {
-		background: #3e8ed0;
+		background: rgba(59, 130, 246, 0.18);
+		color: #93c5fd;
 	}
 }
 
 .card-value {
-	font-size: 1.375rem;
-	font-weight: 600;
-	line-height: 1.75rem;
-	overflow-wrap: anywhere;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 0.5rem;
+	min-width: 0;
 
-	small,
-	.card-up {
-		font-size: 0.875rem;
-		font-weight: 400;
-		opacity: 0.85;
+	b {
+		font-size: 1.375rem;
+		font-weight: 600;
+		line-height: 1.2;
+		white-space: nowrap;
 	}
 
-	.is-alert & {
+	b.card-when {
+		font-size: 1.125rem;
+		line-height: 1.47;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		max-width: 100%;
+	}
+
+	.is-alert & b {
 		color: $alert;
 	}
 }
 
-.card-when {
-	font-size: 1rem;
+.card-word {
+	font-size: 0.75rem;
+	color: $muted;
+	white-space: nowrap;
+}
+
+.spark-empty {
+	display: flex;
+	align-items: center;
+	min-height: 2.25rem;
+	padding: 0 0.5rem;
+	border: 1px dashed rgba(255, 255, 255, 0.22);
+	border-radius: 0.5rem;
+	font-size: 0.6875rem;
+	line-height: 1.25;
+	color: $muted;
 }
 
 .card-bar {
-	height: 4px;
-	border-radius: 2px;
+	height: 6px;
+	border-radius: 3px;
 	background: rgba(255, 255, 255, 0.2);
 	overflow: hidden;
+
+	&.is-thin {
+		height: 4px;
+	}
 
 	div {
 		height: 100%;
@@ -395,67 +531,84 @@ $line-secondary: #fcd34d;
 	}
 }
 
-.core-bars {
+.card-foot {
 	display: flex;
-	gap: 2px;
-	height: 1.25rem;
+	flex-wrap: wrap;
 	align-items: flex-end;
+	justify-content: space-between;
+	gap: 0.25rem 0.5rem;
+	min-width: 0;
+	font-size: 0.75rem;
+	color: rgba(249, 250, 251, 0.85);
 }
 
-.core-bar {
-	flex: 1;
-	height: 100%;
-	display: flex;
-	align-items: flex-end;
-	background: rgba(255, 255, 255, 0.15);
-	border-radius: 1px;
+// one line, the whole text on hover
+.card-reason {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
 
-	span {
-		width: 100%;
-		background: #fff;
-		border-radius: 1px;
+.card-rebuild {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
 
-		&.is-alert {
-			background: $alert;
+	&:is(button) {
+		cursor: pointer;
+		text-decoration: underline;
+	}
+}
+
+// the bars at the left, the watts and the temperature at the right; past 12 cores the bars take the line
+.cpu-foot {
+	flex-wrap: nowrap;
+	margin-top: auto;
+
+	&.is-wide {
+		flex-wrap: wrap;
+
+		.core-bars {
+			flex-basis: 100%;
 		}
 	}
 }
 
-.card-damage {
-	color: $alert;
-	opacity: 1;
-}
-
-.card-foot,
-.card-legend {
+.core-bars {
 	display: flex;
-	flex-wrap: wrap;
-	justify-content: space-between;
-	gap: 0.25rem 0.75rem;
-	font-size: 0.75rem;
-	opacity: 0.85;
-	margin-top: auto;
+	gap: 3px;
+	min-width: 0;
+	height: 1.125rem;
 }
 
-.card-legend {
-	justify-content: flex-start;
-	margin-top: 0;
-}
+.core-bar {
+	display: flex;
+	flex: 0 1 8px;
+	align-items: flex-end;
+	min-width: 2px;
+	border-radius: 2px;
+	background: rgba(255, 255, 255, 0.22);
+	overflow: hidden;
 
-.swatch {
-	display: inline-block;
-	width: 0.625rem;
-	height: 2px;
-	margin-right: 0.25rem;
-	vertical-align: middle;
-
-	&.tone-primary {
+	span {
+		width: 100%;
+		border-radius: 2px;
 		background: $line-primary;
-	}
+		opacity: 0.85;
 
-	&.tone-secondary {
-		background: $line-secondary;
+		&.is-alert {
+			background: $alert;
+			opacity: 1;
+		}
 	}
+}
+
+.cpu-figures {
+	white-space: nowrap;
 }
 
 .day-row {
@@ -464,10 +617,18 @@ $line-secondary: #fcd34d;
 	gap: 0.25rem;
 }
 
+.day-marks {
+	margin-top: -0.25rem;
+	font-size: 0.625rem;
+	color: rgba(249, 250, 251, 0.7);
+	text-align: center;
+}
+
 .day-block {
-	height: 0.75rem;
-	border-radius: 2px;
-	background: rgba(255, 255, 255, 0.15);
+	box-sizing: border-box;
+	height: 0.625rem;
+	border-radius: 3px;
+	background: rgba(255, 255, 255, 0.14);
 
 	&.is-ok {
 		background: #48c78e;
@@ -475,14 +636,13 @@ $line-secondary: #fcd34d;
 
 	// hatched as well as red: the colour is not the only sign
 	&.is-failed {
-		background: repeating-linear-gradient(45deg, $alert 0 3px, rgba(0, 0, 0, 0.45) 3px 5px);
-		box-shadow: inset 0 0 0 1px $alert;
+		background: repeating-linear-gradient(135deg, $alert 0 4px, #7f1d1d 4px 7px);
 	}
 
 	// unknown: no record reaches back that far, outlined rather than filled
 	&.is-unknown {
 		background: transparent;
-		border: 1px dashed rgba(255, 255, 255, 0.4);
+		border: 1px dashed rgba(255, 255, 255, 0.45);
 	}
 }
 </style>

@@ -4247,5 +4247,18 @@
   "Backup failed": "Backup falhou",
   "Not known": "Desconhecido",
   "Copy the image name": "Copiar o nome da imagem",
-  "Open the web interface": "Abrir a interface web"
+  "Open the web interface": "Abrir a interface web",
+  "High (load)": "Alto",
+  "Almost full": "Quase cheio",
+  "today (short)": "hoje",
+  "load": "de carga",
+  "the last one": "o último",
+  "failed (last backup)": "falhou",
+  "{count} disk": "{count} disco",
+  "{count} disk failed": "{count} disco com falha",
+  "{count} disks failed": "{count} discos com falha",
+  "The curves come with the first minute of history.": "As curvas chegam com o primeiro minuto de histórico.",
+  "Read {speed}": "Leitura {speed}",
+  "Write {speed}": "Gravação {speed}",
+  "no measure yet": "ainda sem medição"
 }

@@ -106,11 +106,14 @@ export function shortSize(bytes, locale) {
 		n /= 1024
 		i++
 	}
-	let text
+	return `${localNumber(n, locale, { maximumSignificantDigits: 3 })} ${names[i]}`
+}
+
+// a number the way the interface language writes it (41,3 in French); an unknown locale falls back to English
+export function localNumber(n, locale, options) {
 	try {
-		text = new Intl.NumberFormat(locale, { maximumSignificantDigits: 3 }).format(n)
+		return new Intl.NumberFormat(locale, options).format(n)
 	} catch {
-		text = new Intl.NumberFormat('en', { maximumSignificantDigits: 3 }).format(n)
+		return new Intl.NumberFormat('en', options).format(n)
 	}
-	return `${text} ${names[i]}`
 }

@@ -3,6 +3,9 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import MetricCards from './MetricCards.vue'
+import en from '@/assets/lang/en_US.json'
+import fr from '@/assets/lang/fr_FR.json'
+import pt from '@/assets/lang/pt_BR.json'
 
 const GB = 1024 ** 3
 const pts = vs => vs.map((v, i) => ({ t: 1000 + i * 5, v }))
@@ -23,13 +26,24 @@ const days = [
 	{ date: '2026-12-01', state: 'ok' },
 	{ date: '2026-12-02', state: 'none' },
 ]
+const drives = [
+	{ key: 'sda', name: 'System drive', role: 'system', health: 'passed' },
+	{ key: 'sdb', name: 'Data 1 (sdb)', role: 'data', health: 'passed' },
+	{ key: 'sdc', name: 'Data 2 (sdc)', role: 'data', health: 'passed' },
+]
+// the strings as the English locale has them: a key missing from en_US shows as itself
+function translate(key, params) {
+	const text = en[key] ?? key
+	return params ? text.replace(/\{(\w+)\}/g, (_, name) => params[name]) : text
+}
 
-function cards(props = {}) {
+function cards(props = {}, locale = 'en_us') {
 	return mount(MetricCards, {
 		props: {
 			cpu: { percent: 31.6, num: 4, per_core: [10, 20, 60, 36] },
 			mem: { usedPercent: 49, used: 2 * GB, total: 4 * GB, available: 1.5 * GB },
 			disk: { size: 100 * GB, used: 40 * GB, avail: 60 * GB },
+			drives,
 			speed: { down: 2048, up: 1024 },
 			iface: 'eth0',
 			backup: { status: 'ok', at: '2026-12-02T03:00:00Z' },
@@ -41,37 +55,39 @@ function cards(props = {}) {
 			canWrite: true,
 			...props,
 		},
-		global: { mocks: { $i18n: { locale: 'en_us' }, $t: (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, name) => params[name]) : key) } },
+		global: { mocks: { $i18n: { locale }, $t: translate } },
 	})
 }
+const text = (wrapper, key) => wrapper.find(`[data-key="${key}"]`).text()
 
 describe('metric cards', () => {
-	it('renders the five cards from the props', () => {
+	it('renders the five cards from the props, each figure with its word', () => {
 		const wrapper = cards()
 		expect(wrapper.findAll('.metric-card').map(c => c.attributes('data-key'))).toEqual(['cpu', 'mem', 'storage', 'net', 'backup'])
-		const text = key => wrapper.find(`[data-key="${key}"]`).text()
-		expect(text('cpu')).toContain('4 cores')
-		expect(text('cpu')).toContain('32 %')
-		expect(text('mem')).toContain('4 GB')
-		expect(text('mem')).toContain('49 %')
-		expect(text('mem')).toContain('2 GB')
-		expect(text('mem')).toContain('Used memory')
-		expect(text('mem')).toContain('1.5 GB')
-		expect(text('storage')).toContain('100 GB')
-		expect(text('storage')).toContain('40 %')
-		expect(text('storage')).toContain('60 GB free')
-		expect(text('storage')).toContain('Read / write, all disks')
-		expect(text('storage')).toContain('1 MB/s')
-		expect(text('net')).toContain('eth0')
-		expect(text('net')).toContain('↓ 2 KB/s')
-		expect(text('net')).toContain('↑ 1 KB/s')
-		expect(text('net')).toContain('Received')
-		expect(text('backup')).toContain('Succeeded')
-		expect(text('backup')).toContain('Last 7 days')
-		expect(text('backup')).toContain('Next: tomorrow at 03:00')
+		expect(text(wrapper, 'cpu')).toContain('4 cores')
+		expect(wrapper.find('[data-key="cpu"] .card-value').text()).toMatch(/^32 %\s*load$/)
+		expect(text(wrapper, 'mem')).toContain('4 GB')
+		expect(wrapper.find('[data-key="mem"] .card-value').text()).toMatch(/^49 %\s*2 GB used$/)
+		expect(text(wrapper, 'mem')).toContain('1.5 GB free')
+		expect(text(wrapper, 'storage')).toContain('100 GB')
+		expect(wrapper.find('[data-key="storage"] .card-value').text()).toMatch(/^40 %\s*40 GB used$/)
+		expect(text(wrapper, 'storage')).toContain('60 GB free · 3 disks')
+		expect(text(wrapper, 'storage')).toContain('Read 1 MB/s')
+		expect(text(wrapper, 'storage')).toContain('Write 2 KB/s')
+		expect(text(wrapper, 'net')).toContain('eth0')
+		expect(wrapper.find('[data-key="net"] .card-value').text()).toMatch(/^↓ 2 KB\/s\s*↑ 1 KB\/s$/)
+		expect(text(wrapper, 'backup')).toContain('Succeeded')
+		expect(text(wrapper, 'backup')).toContain('the last one')
+		expect(text(wrapper, 'backup')).toContain('Next: tomorrow at 03:00')
 		// a sparkline on CPU, Memory and Network, two lines on the network one
 		expect(wrapper.findAll('svg.sparkline')).toHaveLength(3)
-		expect(wrapper.findAll('[data-key="net"] svg path')).toHaveLength(2)
+		expect(wrapper.findAll('[data-key="net"] svg path.sparkline-line')).toHaveLength(2)
+	})
+
+	it('heads each card with an icon tile and its name in clear', () => {
+		const wrapper = cards()
+		expect(wrapper.findAll('.card-tile')).toHaveLength(5)
+		expect(wrapper.findAll('.card-title').map(t => t.text())).toEqual(['CPU', 'Memory', 'Storage', 'Network', 'Backups'])
 	})
 
 	it('draws one bar per core, and none without per_core', () => {
@@ -79,44 +95,158 @@ describe('metric cards', () => {
 		const old = cards({ cpu: { percent: 12, num: 8 } })
 		expect(old.findAll('.core-bar')).toHaveLength(0)
 		// the count falls back to the cores the box reports
-		expect(old.find('[data-key="cpu"]').text()).toContain('8 cores')
+		expect(text(old, 'cpu')).toContain('8 cores')
 	})
 
-	it('has no sparkline and no disk speed without the history', () => {
+	it('puts the bars beside the watts up to 12 cores, on a line of their own past that', () => {
+		expect(cards().find('.cpu-foot').classes()).not.toContain('is-wide')
+		const many = cards({ cpu: { percent: 20, num: 16, per_core: Array.from({ length: 16 }, () => 20) } })
+		expect(many.find('.cpu-foot').classes()).toContain('is-wide')
+	})
+
+	it('has no sparkline, no note and no disk speed without the history', () => {
 		const wrapper = cards({ historyAvailable: false })
 		expect(wrapper.findAll('svg.sparkline')).toHaveLength(0)
-		expect(wrapper.find('[data-key="storage"]').text()).not.toContain('Read / write, all disks')
+		expect(wrapper.find('.spark-empty').exists()).toBe(false)
+		expect(text(wrapper, 'storage')).not.toContain('Read ')
 		// the instant figures stay
-		expect(wrapper.find('[data-key="cpu"]').text()).toContain('32 %')
+		expect(text(wrapper, 'cpu')).toContain('32 %')
 	})
 
-	it('says Damage on a failing system disk and puts the storage card in alert', () => {
-		const wrapper = cards({ health: 'failed' })
+	it('writes 15 min in a corner of each curve, hidden from screen readers', () => {
+		const notes = cards().findAll('.sparkline-note')
+		expect(notes).toHaveLength(3)
+		for (const note of notes) {
+			expect(note.text()).toBe('15 min')
+			expect(note.attributes('aria-hidden')).toBe('true')
+		}
+	})
+
+	it('fills the area under the curves, but not under the sent one', () => {
+		const wrapper = cards()
+		expect(wrapper.findAll('[data-key="cpu"] path.sparkline-area')).toHaveLength(1)
+		expect(wrapper.findAll('[data-key="net"] path.sparkline-area')).toHaveLength(1)
+	})
+
+	it('says the curves are coming while the history has no point yet', () => {
+		const wrapper = cards({ speed: null, curves: { cpu: [], mem: [], rx: [], tx: [], read: [], write: [] } })
+		expect(wrapper.findAll('svg.sparkline')).toHaveLength(0)
+		expect(wrapper.findAll('.spark-empty')).toHaveLength(3)
+		expect(text(wrapper, 'net')).toContain('The curves come with the first minute of history.')
+		expect(wrapper.find('[data-key="net"] .card-value').text()).toMatch(/^—\s*no measure yet$/)
+	})
+
+	it('colours the network arrows as their curves, and has no legend', () => {
+		const wrapper = cards()
+		expect(wrapper.find('.card-legend').exists()).toBe(false)
+		expect(wrapper.find('.swatch').exists()).toBe(false)
+		expect(wrapper.find('[data-key="net"] .arrow.tone-primary').text()).toBe('↓')
+		expect(wrapper.find('[data-key="net"] .arrow.tone-secondary').text()).toBe('↑')
+	})
+
+	it('says a high load or memory in a word, not by the colour alone', () => {
+		const wrapper = cards({ cpu: { percent: 93, num: 2 }, mem: { usedPercent: 90, used: 9, total: 10 } })
+		expect(wrapper.find('[data-key="cpu"]').classes()).toContain('is-alert')
+		expect(wrapper.find('[data-key="cpu"] .card-chip.is-danger').text()).toBe('High')
+		expect(wrapper.find('[data-key="cpu"] path.sparkline-line').classes()).toContain('tone-danger')
+		// 90 is not above 90
+		expect(wrapper.find('[data-key="mem"]').classes()).not.toContain('is-alert')
+		expect(wrapper.find('[data-key="mem"] .card-chip').exists()).toBe(false)
+		expect(cards({ mem: { usedPercent: 95, used: 9, total: 10 } }).find('[data-key="mem"] .card-chip').text()).toBe('High')
+	})
+
+	it('says a disk almost full in a word', () => {
+		const wrapper = cards({ disk: { size: 100 * GB, used: 93 * GB, avail: 7 * GB } })
 		expect(wrapper.find('[data-key="storage"]').classes()).toContain('is-alert')
-		expect(wrapper.find('[data-key="storage"]').text()).toContain('Damage')
-		expect(cards().find('[data-key="storage"]').text()).not.toContain('Damage')
+		expect(wrapper.find('[data-key="storage"] .card-chip.is-danger').text()).toBe('Almost full')
 	})
 
-	it('keeps the frequency, watts and temperature of the CPU, each left out when missing', () => {
-		const wrapper = cards({ cpu: { percent: 20, num: 4, freq: 3400, temperature: 46 }, watts: 7.5 })
-		expect(wrapper.find('[data-key="cpu"]').text()).toContain('3.4 GHz · 7.5 W · 46°C')
-		const bare = cards({ cpu: { percent: 20, num: 4 } }).find('[data-key="cpu"]').text()
+	it('says Healthy when every drive with a SMART word passed, nothing when none has one', () => {
+		expect(cards().find('[data-key="storage"] .card-chip.is-ok').text()).toBe('Healthy')
+		const unknown = cards({ drives: [{ key: 'usb', name: 'USB', role: '', health: '' }] })
+		expect(unknown.find('[data-key="storage"] .card-chip').exists()).toBe(false)
+	})
+
+	it('counts the failed drives of the box and names the first one', () => {
+		const wrapper = cards({ drives: [drives[0], { ...drives[1], health: 'failed' }, drives[2]] })
+		const storage = wrapper.find('[data-key="storage"]')
+		expect(storage.classes()).toContain('is-alert')
+		expect(storage.find('.card-chip.is-danger').text()).toBe('1 disk failed')
+		const line = storage.find('.card-reason')
+		expect(line.text()).toBe('Data 1 (sdb) Damaged')
+		expect(line.attributes('title')).toBe('Data 1 (sdb) Damaged')
+		// it takes the place of the free space
+		expect(storage.text()).not.toContain('60 GB free')
+
+		const two = cards({ drives: [drives[0], { ...drives[1], health: 'failed' }, { ...drives[2], health: 'failed', healthText: 'Degraded' }] })
+		expect(two.find('[data-key="storage"] .card-chip').text()).toBe('2 disks failed')
+		// a ZFS pool says more than Damaged
+		const pool = cards({ drives: [{ key: 'zfs_tank', name: 'tank', role: 'zfs', health: 'failed', healthText: 'Degraded' }] })
+		expect(pool.find('.card-reason').text()).toBe('tank Degraded')
+	})
+
+	it('counts one disk in the singular, and the ZFS pools as no disk', () => {
+		const one = cards({ drives: [drives[0], { key: 'zfs_tank', name: 'tank', role: 'zfs', health: 'passed' }] })
+		expect(text(one, 'storage')).toContain('60 GB free · 1 disk')
+	})
+
+	it('writes the CPU units the way the interface language does', () => {
+		const wrapper = cards({ cpu: { percent: 20, num: 4, freq: 3400, temperature: 45 }, watts: 41.3 }, 'fr_fr')
+		expect(wrapper.find('[data-key="cpu"] .card-sub').text()).toBe('4 cores · 3,4 GHz')
+		expect(wrapper.find('.cpu-figures').text()).toBe('41,3 W · 45 °C')
+		const english = cards({ cpu: { percent: 20, num: 4, freq: 3400, temperature: 45 }, watts: 6.5 })
+		expect(english.find('.cpu-figures').text()).toBe('6.5 W · 45 °C')
+		const bare = text(cards({ cpu: { percent: 20, num: 4 } }), 'cpu')
 		expect(bare).not.toMatch(/GHz|MHz| W|°C/)
 	})
 
-	it('labels the last backup date, and carries the error of a failed last run as the title', () => {
-		expect(cards().find('[data-key="backup"]').text()).toContain('Last: ')
-		const failed = cards({ backup: { status: 'failed', at: '2026-12-01T03:00:00Z', error: 'no route to host' }, backupChip: { level: 'danger', text: 'Failed' } })
-		expect(failed.find('[data-key="backup"]').attributes('title')).toBe('no route to host')
-		expect(cards().find('[data-key="backup"]').attributes('title')).toBeUndefined()
+	it('dates the last backup alone, its word beside it', () => {
+		const value = cards().find('[data-key="backup"] .card-value').text()
+		expect(value).toContain(new Date('2026-12-02T03:00:00Z').toLocaleString('en-us', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))
+		expect(value).toContain('the last one')
+		expect(text(cards({ backup: { status: 'none' }, backupChip: null }), 'backup')).toContain('No backup yet')
 	})
 
-	it('dates a failed last run as the failure, not with the last good date', () => {
-		const failed = cards({ backup: { status: 'failed', at: '2026-11-20T03:00:00Z', tried: '2026-12-01T03:00:00Z', error: 'x' } })
-		const text = failed.find('[data-key="backup"]').text()
-		expect(text).toContain('Failed: ')
-		expect(text).not.toContain('Last: ')
-		expect(text).toContain(new Date('2026-12-01T03:00:00Z').toLocaleString('en-us', { dateStyle: 'medium', timeStyle: 'short' }))
+	it('dates a failed last run as the failure, says it failed, and gives its reason to the owner only', () => {
+		const props = { backup: { status: 'failed', at: '2026-11-20T03:00:00Z', tried: '2026-12-01T03:00:00Z', error: 'no route to host' }, backupChip: { level: 'danger', text: 'Failed' } }
+		const failed = cards(props)
+		const value = failed.find('[data-key="backup"] .card-value').text()
+		expect(value).toContain(new Date('2026-12-01T03:00:00Z').toLocaleString('en-us', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))
+		expect(value).toContain('failed')
+		expect(value).not.toContain('the last one')
+		const reason = failed.find('[data-key="backup"] .card-reason')
+		expect(reason.text()).toBe('no route to host')
+		expect(reason.attributes('title')).toBe('no route to host')
+		// the error is the owner's: neither the line nor a title on the card for another account
+		const reader = cards({ ...props, canWrite: false })
+		expect(reader.find('[data-key="backup"] .card-reason').exists()).toBe(false)
+		expect(reader.find('[data-key="backup"]').attributes('title')).toBeUndefined()
+		expect(failed.find('[data-key="backup"]').attributes('title')).toBeUndefined()
+	})
+
+	it('shows the backup that runs: the app, where to, how far, and the last one below', () => {
+		const wrapper = cards({ running: { title: 'jellyfin', detail: 'to GDrive · 42 %', percent: 42 }, backupChip: { level: 'info', text: 'Running' } })
+		const card = wrapper.find('[data-key="backup"]')
+		expect(card.find('.card-chip.is-info').text()).toBe('Running')
+		expect(card.find('.card-value').text()).toMatch(/^jellyfin\s*to GDrive · 42 %$/)
+		const bar = card.find('[role="progressbar"]')
+		expect(bar.attributes('aria-valuenow')).toBe('42')
+		expect(card.find('.card-foot').text()).toContain('Last: ')
+		expect(card.findAll('.day-block')).toHaveLength(7)
+		// no figure yet: no bar
+		const counting = cards({ running: { title: 'jellyfin', detail: 'Taking stock', percent: null } })
+		expect(counting.find('[data-key="backup"] [role="progressbar"]').exists()).toBe(false)
+		expect(counting.find('[data-key="backup"] .card-value').text()).toContain('Taking stock')
+	})
+
+	it('tells an open rebuild, and opens it for the owner without opening the backups', async () => {
+		const wrapper = cards({ rebuildOpen: true })
+		expect(text(wrapper, 'backup')).toContain('A rebuild of this box is open.')
+		await wrapper.find('.card-rebuild').trigger('click')
+		expect(wrapper.emitted('open')).toEqual([['rebuild']])
+		const reader = cards({ rebuildOpen: true, canWrite: false })
+		expect(text(reader, 'backup')).toContain('A rebuild of this box is open.')
+		expect(reader.find('button.card-rebuild').exists()).toBe(false)
 	})
 
 	it('groups the cores past 32 so each bar stays readable, and says which it holds', () => {
@@ -124,19 +254,14 @@ describe('metric cards', () => {
 		const bars = wrapper.findAll('.core-bar')
 		expect(bars).toHaveLength(32)
 		expect(bars[0].attributes('title')).toBe('1–2 · 50 %')
-		expect(wrapper.find('[data-key="cpu"]').text()).toContain('64 cores')
+		expect(text(wrapper, 'cpu')).toContain('64 cores')
 	})
 
 	it('renders nothing when the account may read no card', () => {
 		expect(cards({ cpu: null, backup: null }).find('.metric-cards').exists()).toBe(false)
 	})
 
-	it('has no network legend when the interface has no curve', () => {
-		expect(cards().find('.card-legend').exists()).toBe(true)
-		expect(cards({ curves: { ...curves, rx: [], tx: [] } }).find('.card-legend').exists()).toBe(false)
-	})
-
-	it('shows the 7 days as blocks a screen reader can tell apart', () => {
+	it('shows the 7 days as blocks a screen reader can tell apart, with the day initials and today under them', () => {
 		const blocks = cards().findAll('.day-block')
 		expect(blocks).toHaveLength(7)
 		expect(blocks.map(b => b.classes().find(c => c.startsWith('is-')))).toEqual(['is-ok', 'is-failed', 'is-none', 'is-unknown', 'is-ok', 'is-ok', 'is-none'])
@@ -147,13 +272,12 @@ describe('metric cards', () => {
 		// the local day: 26 November whatever the time zone
 		expect(blocks[0].attributes('aria-label')).toContain('26')
 		expect(blocks[1].attributes('aria-label')).toContain('Backup failed')
-	})
-
-	it('marks a card in alert above 90 %', () => {
-		const wrapper = cards({ cpu: { percent: 95, num: 2 }, mem: { usedPercent: 90, used: 9, total: 10 } })
-		expect(wrapper.find('[data-key="cpu"]').classes()).toContain('is-alert')
-		expect(wrapper.find('[data-key="mem"]').classes()).not.toContain('is-alert')
-		expect(wrapper.find('[data-key="cpu"] path').classes()).toContain('tone-danger')
+		// 26 November 2026 is a Thursday
+		const marks = cards().findAll('.day-marks span')
+		expect(marks.map(m => m.text())).toEqual(['T', 'F', 'S', 'S', 'M', 'T', 'today'])
+		expect(cards({}, 'fr_fr').findAll('.day-marks span').map(m => m.text())).toEqual(['J', 'V', 'S', 'D', 'L', 'M', 'today'])
+		// the marks repeat what the blocks say: not read twice
+		expect(cards().find('.day-marks').attributes('aria-hidden')).toBe('true')
 	})
 
 	it('leaves out the cards whose data the account may not read', () => {
@@ -173,5 +297,31 @@ describe('metric cards', () => {
 		await user.find('[data-key="storage"]').trigger('click')
 		expect(user.emitted('open')).toBeUndefined()
 		expect(user.find('[data-key="storage"]').attributes('role')).toBeUndefined()
+	})
+})
+
+describe('metric cards texts', () => {
+	it('has the new words in French and Brazilian Portuguese', () => {
+		expect(fr['High (load)']).toBe('Élevé')
+		expect(pt['High (load)']).toBe('Alto')
+		expect(fr['Almost full']).toBe('Presque plein')
+		expect(pt['Almost full']).toBe('Quase cheio')
+		expect(fr['today (short)']).toBe('auj.')
+		expect(pt['today (short)']).toBe('hoje')
+		expect(en['today (short)']).toBe('today')
+		expect(fr.load).toBe('de charge')
+		expect(fr['the last one']).toBe('la dernière')
+		expect(fr['failed (last backup)']).toBe('a échoué')
+		expect(fr['{count} disk failed']).toBe('{count} disque en panne')
+		expect(fr['{count} disks failed']).toBe('{count} disques en panne')
+		expect(fr['The curves come with the first minute of history.']).toBe('Les courbes arrivent avec la première minute d’historique.')
+		expect(fr['Read {speed}']).toBe('Lecture {speed}')
+		expect(fr['Write {speed}']).toBe('Écriture {speed}')
+		expect(fr['no measure yet']).toBe('pas encore de mesure')
+		for (const lang of [en, fr, pt]) {
+			for (const key of ['High (load)', 'Almost full', 'today (short)', 'load', 'the last one', 'failed (last backup)', '{count} disk', '{count} disk failed', '{count} disks failed', 'The curves come with the first minute of history.', 'Read {speed}', 'Write {speed}', 'no measure yet', '{free} free']) {
+				expect(lang[key], key).toBeTruthy()
+			}
+		}
 	})
 })
