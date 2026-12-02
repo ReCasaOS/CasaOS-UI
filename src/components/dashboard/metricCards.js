@@ -1,5 +1,6 @@
 // The figures behind the dashboard cards: curves at the scale of the Statistics window, the 7-day backup row, sparkline paths.
 import { cleanSeries } from '@/components/Stats/statsData'
+import { wasStopped } from '@/components/backup/liveBackup.js'
 
 const BYTES_EN = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
 const BYTES_FR = ['o', 'Ko', 'Mo', 'Go', 'To', 'Po']
@@ -46,7 +47,8 @@ export function backupDays(runs, now = Date.now()) {
 	const valid = (Array.isArray(runs) ? runs : []).filter(r => r && Number.isFinite(Date.parse(r.started_at)))
 	// the oldest record of any kind: a restore proves the log reaches back that far
 	const oldest = Math.min(...valid.map(r => Date.parse(r.started_at)))
-	const own = valid.filter(r => !r.restore)
+	// a backup somebody stopped did not fail, as backupTile has it
+	const own = valid.filter(r => !r.restore && !wasStopped(r.error))
 	// per day: the last run of each app and destination decides for that pair
 	const byDay = new Map()
 	for (const r of [...own].sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at))) {

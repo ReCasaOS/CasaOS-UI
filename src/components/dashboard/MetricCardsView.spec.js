@@ -111,6 +111,22 @@ describe('metric cards', () => {
 		expect(cards().find('[data-key="backup"]').attributes('title')).toBeUndefined()
 	})
 
+	it('dates a failed last run as the failure, not with the last good date', () => {
+		const failed = cards({ backup: { status: 'failed', at: '2026-11-20T03:00:00Z', tried: '2026-12-01T03:00:00Z', error: 'x' } })
+		const text = failed.find('[data-key="backup"]').text()
+		expect(text).toContain('Failed: ')
+		expect(text).not.toContain('Last: ')
+		expect(text).toContain(new Date('2026-12-01T03:00:00Z').toLocaleString('en-us', { dateStyle: 'medium', timeStyle: 'short' }))
+	})
+
+	it('groups the cores past 32 so each bar stays readable, and says which it holds', () => {
+		const wrapper = cards({ cpu: { percent: 50, num: 64, per_core: Array.from({ length: 64 }, (_, i) => (i % 2 ? 100 : 0)) } })
+		const bars = wrapper.findAll('.core-bar')
+		expect(bars).toHaveLength(32)
+		expect(bars[0].attributes('title')).toBe('1–2 · 50 %')
+		expect(wrapper.find('[data-key="cpu"]').text()).toContain('64 cores')
+	})
+
 	it('renders nothing when the account may read no card', () => {
 		expect(cards({ cpu: null, backup: null }).find('.metric-cards').exists()).toBe(false)
 	})

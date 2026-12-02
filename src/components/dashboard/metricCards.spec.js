@@ -80,6 +80,13 @@ describe('backupDays', () => {
 		expect(days.map(d => d.date)).toEqual(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07'])
 	})
 
+	it('a backup stopped by hand is not a failed day', () => {
+		// AM's ErrStoppedFromInterface, as wasStopped reads it
+		const STOPPED = 'stopped from the interface'
+		expect(states([run(7, 2, 0, { error: `${STOPPED}: by the user` }), run(1, 1)])[6]).toBe('none')
+		expect(states([run(7, 3, 0), run(7, 2, 0, { app: 'B', error: STOPPED })])[6]).toBe('ok')
+	})
+
 	it('a failure then a success for another app stays failed', () => {
 		expect(states([run(7, 2, 10, { app: 'B' }), run(7, 2, 0, { error: 'x' }), run(1, 1)])[6]).toBe('failed')
 	})

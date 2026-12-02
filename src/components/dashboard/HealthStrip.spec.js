@@ -1742,6 +1742,21 @@ describe('health strip, rich cards', () => {
 		withNet.unmount()
 	})
 
+	it('starts the history again on the interface the samples name when none was known at first', async () => {
+		statsApi.series.mockClear()
+		const withNet = { ...series, series: [...series.series, { chart: 'network', name: 'rx:eth0', points: [[1005, 10, 10, 10]] }, { chart: 'network', name: 'tx:eth0', points: [[1005, 5, 5, 5]] }] }
+		statsApi.series.mockResolvedValueOnce(withNet).mockResolvedValueOnce(withNet)
+		const wrapper = strip({ compactTiles: false, store: { getters: owner, state: { hardwareInfo: { ...hardwareInfo, net: [] } } } })
+		await settle()
+		expect(wrapper.vm.curves.rx).toEqual([])
+
+		wrapper.vm.$options.sockets['casaos:system:utilization'].call(wrapper.vm, utilization(1010, 70))
+		await settle()
+		expect(statsApi.series).toHaveBeenCalledTimes(2)
+		expect(wrapper.vm.curves.rx).toEqual([{ t: 1005, v: 10 }])
+		wrapper.unmount()
+	})
+
 	it('shows the cards without curves when the history cannot be read', async () => {
 		const wrapper = strip({ compactTiles: false })
 		await settle()

@@ -21,9 +21,9 @@
 					</div>
 					<div class="card-value">{{ cpuPercent }} %</div>
 					<Sparkline v-if="historyAvailable" :label="$t('CPU, last 15 minutes')" :lines="[{ points: curves.cpu, label: 'CPU', tone: tone('cpu') }]" />
-					<div v-if="perCore.length" :aria-label="perCoreLabel" class="core-bars" role="img">
-						<span v-for="(v, i) in perCore" :key="i" :title="`${i + 1} · ${Math.round(v)} %`" class="core-bar">
-							<span :class="{ 'is-alert': v > ALERT }" :style="{ height: `${clamp(v)}%` }"></span>
+					<div v-if="coreBars.length" :aria-label="perCoreLabel" class="core-bars" role="img">
+						<span v-for="bar in coreBars" :key="bar.label" :title="`${bar.label} · ${Math.round(bar.v)} %`" class="core-bar">
+							<span :class="{ 'is-alert': bar.v > ALERT }" :style="{ height: `${clamp(bar.v)}%` }"></span>
 						</span>
 					</div>
 					<div v-if="cpuDetail" class="card-foot">{{ cpuDetail }}</div>
@@ -101,6 +101,7 @@ import { latest, shortSize } from './metricCards.js'
 import { cpuFrequency, percent } from './healthTiles.js'
 
 const ALERT = 90
+const MAX_BARS = 32
 
 // The five cards on top of the beta home. HealthStrip gives the figures and the curves; null for what the account may not read.
 export default {
@@ -164,8 +165,18 @@ export default {
 		cores() {
 			return this.perCore.length || Number(this.cpu?.num) || 0
 		},
+		// past MAX_BARS the cores go in groups, each bar their average, so a bar stays a few pixels wide
+		coreBars() {
+			const size = Math.ceil(this.perCore.length / MAX_BARS)
+			const bars = []
+			for (let i = 0; i < this.perCore.length; i += size) {
+				const group = this.perCore.slice(i, i + size)
+				bars.push({ label: group.length > 1 ? `${i + 1}–${i + group.length}` : `${i + 1}`, v: group.reduce((a, b) => a + b, 0) / group.length })
+			}
+			return bars
+		},
 		perCoreLabel() {
-			return this.perCore.map((v, i) => `${i + 1}: ${Math.round(v)} %`).join(', ')
+			return this.coreBars.map(bar => `${bar.label}: ${Math.round(bar.v)} %`).join(', ')
 		},
 		memFree() {
 			const m = this.mem || {}
@@ -197,7 +208,12 @@ export default {
 			if (!this.backup || this.backup.status === 'none' || !this.backup.at) {
 				return this.$t('No backup yet')
 			}
-			return this.$t('Last: {when}', { when: new Date(this.backup.at).toLocaleString(this.locale, { dateStyle: 'medium', timeStyle: 'short' }) })
+			const when = at => new Date(at).toLocaleString(this.locale, { dateStyle: 'medium', timeStyle: 'short' })
+			// a failed last run is dated as the failure: the good date would read as a recent success
+			if (this.backup.status === 'failed' && this.backup.tried) {
+				return this.$t('Failed: {when}', { when: when(this.backup.tried) })
+			}
+			return this.$t('Last: {when}', { when: when(this.backup.at) })
 		},
 	},
 	methods: {
@@ -229,6 +245,9 @@ export default {
 <style lang="scss" scoped>
 // one alert colour for figures, bars and curves: the strip's red for text on the wallpaper
 $alert: #ff9d9d;
+// the curves are on the dark glass in both themes: fixed light colours, not the theme's chart tokens (Sparkline keeps those elsewhere)
+$line-primary: #93c5fd;
+$line-secondary: #fcd34d;
 
 // CPU, Memory, Storage on one row, Network and Backups wider on the next; five in a row on a very wide screen; one column on a phone
 .metric-cards {
@@ -275,6 +294,14 @@ $alert: #ff9d9d;
 
 	:deep(.sparkline .tone-danger) {
 		stroke: $alert;
+	}
+
+	:deep(.sparkline .tone-primary) {
+		stroke: $line-primary;
+	}
+
+	:deep(.sparkline .tone-secondary) {
+		stroke: $line-secondary;
 	}
 
 	.widget-content {
@@ -423,11 +450,11 @@ $alert: #ff9d9d;
 	vertical-align: middle;
 
 	&.tone-primary {
-		background: var(--casa-chart-primary);
+		background: $line-primary;
 	}
 
 	&.tone-secondary {
-		background: var(--casa-text-secondary);
+		background: $line-secondary;
 	}
 }
 
@@ -446,8 +473,10 @@ $alert: #ff9d9d;
 		background: #48c78e;
 	}
 
+	// hatched as well as red: the colour is not the only sign
 	&.is-failed {
-		background: $alert;
+		background: repeating-linear-gradient(45deg, $alert 0 3px, rgba(0, 0, 0, 0.45) 3px 5px);
+		box-shadow: inset 0 0 0 1px $alert;
 	}
 
 	// unknown: no record reaches back that far, outlined rather than filled

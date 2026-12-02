@@ -58,7 +58,7 @@
 			:speed="speed"
 			:watts="watts"
 			@open="openCard" />
-		<div v-if="tiles.length > 0" class="tiles">
+		<div v-if="tiles.length > 0" :class="{ 'is-beside-cards': !compactTiles }" class="tiles">
 			<!-- a div that acts as a button: a real <button> is not stretched to the row by every browser, and the clickable tiles sat lower -->
 			<div v-for="tile in tiles"
 				:key="tile.key"
@@ -984,6 +984,10 @@ export default {
 			const index = this.netIndex(sample)
 			this.speed = netSpeed(this.net[index], sample[index])
 			this.net = sample
+			// an interface named only now, or another one chosen in the Network widget: its curve is another series
+			if (this.history && this.iface !== this.historyIface) {
+				this.followHistory()
+			}
 			// the box's clock, in seconds like the series, not the browser's
 			// a read without a curve for the interface gets none made up from the samples
 			this.history?.push({ t: Number(sample[index]?.time) || Math.floor(Date.now() / 1000), cpu: Number(this.cpu.percent), mem: Number(this.mem.usedPercent), rx: this.curves.rx.length ? this.speed?.down : undefined, tx: this.curves.tx.length ? this.speed?.up : undefined })
@@ -997,6 +1001,7 @@ export default {
 			if (this.compactTiles || !this.mayRead('system')) {
 				return
 			}
+			this.historyIface = this.iface
 			const history = createHostHistory({
 				iface: this.iface,
 				onChange: () => {
@@ -1178,6 +1183,11 @@ export default {
 	gap: 0.75rem;
 	margin-bottom: 1rem;
 	align-items: stretch;
+
+	// beside the cards SnapRAID is alone: a tile's width, not the whole row
+	&.is-beside-cards {
+		grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+	}
 
 	.widget {
 		margin-bottom: 0;
