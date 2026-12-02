@@ -4293,5 +4293,7 @@
   "{size} · {share} %": "{size} · {share}%",
   "See its {count} containers": "Ver seus {count} contêineres",
   "Details of {name}": "Detalhes de {name}",
-  "Past 90 % of its processor or of its memory": "Acima de 90 % do processador ou da memória"
+  "Past 90 % of its processor or of its memory": "Acima de 90 % do processador ou da memória",
+  "Btrfs mirror - checks every file, from 2 drives": "Espelho Btrfs - verifica cada arquivo, a partir de 2 discos",
+  "Btrfs checks every file and repairs it from the other copy; a drive of another size can join it later.": "O Btrfs verifica cada arquivo e o repara a partir da outra cópia; um disco de outro tamanho poderá entrar depois."
 }

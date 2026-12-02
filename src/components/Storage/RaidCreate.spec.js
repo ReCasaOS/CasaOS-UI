@@ -47,11 +47,49 @@ describe('what an array of some disks holds', () => {
 	})
 })
 
+describe('a Btrfs mirror', () => {
+	it('holds what two copies of everything leave, and survives one failed disk', () => {
+		expect(raidEstimate('btrfs', [2 * TB, 4 * TB])).toEqual({ capacity: 2 * TB, survives: 1 })
+		expect(raidEstimate('btrfs', [2 * TB, 2 * TB, 4 * TB])).toEqual({ capacity: 4 * TB, survives: 1 })
+		expect(raidEstimate('btrfs', [2 * TB])).toBeNull()
+	})
+
+	it('is where the window starts with exactly two blank disks', async () => {
+		const { wrapper } = create({}, [avail[0], avail[1]])
+		await flushPromises()
+		expect(wrapper.vm.levels).toEqual(['btrfs', 'raid1', 'raid0'])
+		expect(wrapper.vm.level).toBe('btrfs')
+		expect(wrapper.vm.least).toBe(2)
+	})
+
+	it('is sent as the Btrfs engine at RAID 1, never with the consent of a RAID 0', async () => {
+		const createRaid = vi.fn().mockResolvedValue({})
+		const { wrapper } = create({ createRaid }, [avail[0], avail[1]])
+		await flushPromises()
+		wrapper.vm.name = 'pool'
+		wrapper.vm.selected = ['/dev/sdb']
+		wrapper.vm.typed = 'pool'
+		expect(wrapper.vm.ready).toBe(false)
+		wrapper.vm.selected = ['/dev/sdb', '/dev/sdc']
+		wrapper.vm.acceptLoss = true
+		expect(wrapper.vm.ready).toBe(true)
+		await wrapper.vm.create()
+		expect(createRaid).toHaveBeenCalledWith('pool', 'raid1', ['/dev/sdb', '/dev/sdc'], 'pool', false, 'btrfs')
+	})
+
+	it('says what Btrfs gives', async () => {
+		const { wrapper } = create({}, [avail[0], avail[1]])
+		await flushPromises()
+		expect(wrapper.text()).toContain('checks every file')
+	})
+})
+
 describe('making an array', () => {
 	it('offers the levels the blank disks are enough for, and none to start with selected', async () => {
 		const { wrapper } = create({}, [avail[0], avail[1], avail[2]])
 		await flushPromises()
-		expect(wrapper.vm.levels).toEqual(['raid1', 'raid5', 'raid0'])
+		// the Btrfs mirror comes first; with three disks the window starts on the RAID 1 of mdadm as before
+		expect(wrapper.vm.levels).toEqual(['btrfs', 'raid1', 'raid5', 'raid0'])
 		expect(wrapper.vm.level).toBe('raid1')
 		expect(wrapper.vm.selected).toEqual([])
 		expect(wrapper.vm.ready).toBe(false)

@@ -41,9 +41,29 @@ const disks = {
 	},
 
 	// erases the blank disks (their paths), makes one array of them at level (raid1, raid5, raid6, raid10), formats it
-	// and mounts it as the storage name; confirm is that name typed again. Formatting can be long, hence the 10 minutes
-	createRaid(name, level, disks, confirm, acceptDataLoss = false) {
-		return api.post(`${PREFIX}/raid`, { name, level, disks, confirm, accept_data_loss: acceptDataLoss }, { timeout: 600000 })
+	// and mounts it as the storage name; confirm is that name typed again. Formatting can be long, hence the 10 minutes.
+	// engine 'btrfs' makes a Btrfs mirror (level raid1) instead of an mdadm array; without it the body is the one of before
+	createRaid(name, level, disks, confirm, acceptDataLoss = false, engine = '') {
+		const body = { name, level, disks, confirm, accept_data_loss: acceptDataLoss }
+		return api.post(`${PREFIX}/raid`, engine ? { ...body, engine } : body, { timeout: 600000 })
+	},
+
+	// starts (or stops) a check of the array name: a scrub of a Btrfs mirror, a check of an mdadm array
+	raidCheck(name) {
+		return api.post(`${PREFIX}/raid/${encodeURIComponent(name)}/check`)
+	},
+	raidStopCheck(name) {
+		return api.delete(`${PREFIX}/raid/${encodeURIComponent(name)}/check`)
+	},
+
+	// gives a Btrfs mirror whose disks are all back its second copies again (a scrub, then a balance, in the background)
+	raidResync(name) {
+		return api.post(`${PREFIX}/raid/${encodeURIComponent(name)}/resync`)
+	},
+
+	// the hour (0 to 23) of a Btrfs mirror's monthly scrub
+	raidSchedule(name, hour) {
+		return api.put(`${PREFIX}/raid/${encodeURIComponent(name)}/schedule`, { hour })
 	},
 
 	// erases the blank disk at path and adds it to the array name; confirm is its name typed again

@@ -64,12 +64,23 @@ export function raidRemaining(seconds, t) {
 	return t('{hours} h {minutes} min left', { hours: Math.floor(minutes / 60), minutes: minutes % 60 })
 }
 
+// The Btrfs mirror, offered in the window as a level of its own: RAID 1 kept by Btrfs, from 2 drives.
+export const BTRFS_MIRROR = 'btrfs'
+
 // The levels a new array can be made at, each with the least number of disks it takes. raid0 comes last, so the first level offered stays one that survives a failed disk: it has no protection and the window asks for consent.
 export const RAID_LEVELS = { raid1: 2, raid5: 3, raid6: 4, raid10: 4, raid0: 2 }
 
 // What an array of disks of these sizes holds, and how many failed disks it is sure to survive; null when there are too few disks for the level.
 export function raidEstimate(level, sizes) {
 	const count = sizes.length
+	// a Btrfs mirror keeps two copies of every block on any two disks: half of all, unless the biggest holds more than all the others
+	if (level === BTRFS_MIRROR) {
+		if (count < 2) {
+			return null
+		}
+		const sum = sizes.reduce((a, b) => a + b, 0)
+		return { capacity: Math.min(sum / 2, sum - Math.max(...sizes)), survives: 1 }
+	}
 	if (!(count >= RAID_LEVELS[level])) {
 		return null
 	}

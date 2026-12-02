@@ -21,7 +21,7 @@
 						<b-field :label="$t('Name of the storage')" :message="$t('Letters, digits and underscores, 16 at most')" :type="name && !validName ? 'is-danger' : ''" class="mb-0">
 							<b-input v-model="name" autocomplete="off"></b-input>
 						</b-field>
-						<b-field :label="$t('RAID level')" class="mb-0">
+						<b-field :label="$t('RAID level')" :message="isBtrfs ? $t('Btrfs checks every file and repairs it from the other copy; a drive of another size can join it later.') : ''" class="mb-0">
 							<b-select v-model="level" expanded>
 								<option v-for="option in levels" :key="option" :value="option">{{ levelLabel(option) }}</option>
 							</b-select>
@@ -68,7 +68,7 @@
 
 <script>
 import escape from 'lodash/escape'
-import { RAID_LEVELS, raidEstimate, raidLevel } from './raid'
+import { BTRFS_MIRROR, RAID_LEVELS, raidEstimate, raidLevel } from './raid'
 import { renderSize } from '@/mixins/file_utils'
 
 export default {
@@ -87,12 +87,16 @@ export default {
 		}
 	},
 	computed: {
-		// the levels the blank drives are enough for
+		// the levels the blank drives are enough for, the Btrfs mirror first
 		levels() {
-			return Object.keys(RAID_LEVELS).filter(level => RAID_LEVELS[level] <= this.candidates.length)
+			const md = Object.keys(RAID_LEVELS).filter(level => RAID_LEVELS[level] <= this.candidates.length)
+			return this.candidates.length >= 2 ? [BTRFS_MIRROR, ...md] : md
 		},
 		least() {
-			return RAID_LEVELS[this.level]
+			return this.level === BTRFS_MIRROR ? 2 : RAID_LEVELS[this.level]
+		},
+		isBtrfs() {
+			return this.level === BTRFS_MIRROR
 		},
 		// a RAID 0 survives nothing: it is made only for whoever says they know
 		noProtection() {
@@ -136,6 +140,7 @@ export default {
 		renderSize,
 		levelLabel(level) {
 			return {
+				btrfs: this.$t('Btrfs mirror - checks every file, from 2 drives'),
 				raid1: this.$t('RAID 1 - a mirror, from 2 drives'),
 				raid5: this.$t('RAID 5 - one drive may fail, from 3 drives'),
 				raid6: this.$t('RAID 6 - two drives may fail, from 4 drives'),
@@ -147,7 +152,8 @@ export default {
 		async load() {
 			try {
 				this.candidates = (await this.$api.disks.getDiskList()).data.data.avail || []
-				this.level = this.levels[0] || 'raid1'
+				// two blank drives make a mirror: Btrfs, which checks its files, is the one offered; with more, the RAID 1 of mdadm as before
+				this.level = this.candidates.length === 2 ? BTRFS_MIRROR : this.levels.find(level => level !== BTRFS_MIRROR) || 'raid1'
 			} catch {
 				this.candidates = []
 			} finally {
@@ -157,7 +163,11 @@ export default {
 		async create() {
 			this.isCreating = true
 			try {
-				await this.$api.disks.createRaid(this.name, this.level, this.selected, this.typed, this.noProtection && this.acceptLoss)
+				if (this.isBtrfs) {
+					await this.$api.disks.createRaid(this.name, 'raid1', this.selected, this.typed, false, 'btrfs')
+				} else {
+					await this.$api.disks.createRaid(this.name, this.level, this.selected, this.typed, this.noProtection && this.acceptLoss)
+				}
 				const made = this.noProtection
 					? this.$t('{name} is created.', { name: this.name })
 					: this.$t('{name} is created: it synchronizes in the background.', { name: this.name })
