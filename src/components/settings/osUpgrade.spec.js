@@ -71,9 +71,9 @@ const FACTS = ['kernel', 'system', 'dpkg', 'samba', 'mounts', 'route', 'dns', 'u
 const BARRIER_CODES = ['fstab_unresolved', 'fstab_network']
 const WARNING_WORDS = ['initrd_small', 'grub_cfg_missing']
 // service/system_os_upgrade.go OSUpgradeStartCodes, system_os_upgrade_refresh.go OSUpgradeRefreshCodes, system_os_upgrade_actions.go OSUpgradeActionCodes
-const START_CODES = ['bad_request', 'beta_off', 'not_root', 'identity_unsupported', 'hop_not_planned', 'run_open', 'manual_run_found', 'no_plan', 'plan_changed', 'plan_blocked', 'plan_older_than_refresh', 'bad_safety_net', 'hostname_mismatch', 'acks_missing', 'removals_mismatch', 'paused_mismatch', 'sources_changed', 'readiness_refuses', 'busy', 'apps_busy', 'no_room', 'runbook_unsafe', 'runbook_too_large', 'start_failed']
+const START_CODES = ['bad_request', 'beta_off', 'not_root', 'identity_unsupported', 'hop_not_planned', 'run_open', 'manual_run_found', 'no_plan', 'plan_changed', 'plan_blocked', 'plan_older_than_refresh', 'bad_safety_net', 'hostname_mismatch', 'acks_missing', 'removals_mismatch', 'paused_mismatch', 'sources_changed', 'readiness_refuses', 'busy', 'apps_busy', 'no_room', 'runbook_unsafe', 'runbook_too_large', 'modules_not_ready', 'start_failed']
 const REFRESH_CODES = ['bad_request', 'beta_off', 'not_root', 'identity_unsupported', 'hop_not_planned', 'run_open', 'manual_run_found', 'readiness_refuses', 'busy', 'apps_busy', 'no_room', 'source_unrecognized', 'runbook_unsafe', 'runbook_too_large', 'start_failed']
-const ACTION_CODES = ['no_run', 'run_unreadable', 'not_abortable', 'not_awaiting_reboot', 'barrier_failed', 'unit_active', 'dpkg_locked', 'reboot_failed', 'not_resumable', 'not_terminal', 'word_required', 'bad_word', 'close_failed', 'busy']
+const ACTION_CODES = ['no_run', 'run_unreadable', 'not_abortable', 'not_awaiting_reboot', 'barrier_failed', 'unit_active', 'dpkg_locked', 'reboot_failed', 'not_resumable', 'not_terminal', 'word_required', 'bad_word', 'close_failed', 'busy', 'modules_not_ready']
 // route/v1/system_os_upgrade.go (a failure that no refusal covers), service/system_os_upgrade_power.go (the restart and the shutdown of the top bar)
 const OTHER_CODES = ['internal', 'os_upgrade_open']
 const ALL_REFUSALS = [...new Set([...START_CODES, ...REFRESH_CODES, ...ACTION_CODES, ...OTHER_CODES])]
@@ -221,9 +221,9 @@ describe('the tables, and the core\'s words', () => {
 	it('has a sentence for every code that a request can be refused with, and no other', () => {
 		expect(sorted(Object.keys(REFUSALS))).toEqual(sorted(ALL_REFUSALS))
 		// the lists of the three routes, in the core's order
-		expect(START_CODES).toHaveLength(24)
+		expect(START_CODES).toHaveLength(25)
 		expect(REFRESH_CODES).toHaveLength(15)
-		expect(ACTION_CODES).toHaveLength(14)
+		expect(ACTION_CODES).toHaveLength(15)
 	})
 
 	it('has the safety nets and the acknowledgements of the core, in its order', () => {
@@ -1586,6 +1586,10 @@ describe('why a call failed', () => {
 		expect(said('apps_busy', { unknown: true, apps: [] })).toContain('did not say')
 		expect(said('apps_busy', { apps: ['plex', 'jellyfin'] })).toBe('An app has an operation in progress (plex, jellyfin). Wait for it to end, then try again.')
 		expect(said('apps_busy', { apps: [] })).toBe('An app has an operation in progress. Wait for it to end, then try again.')
+		// a module that could not be paused: named, and told apart by why
+		expect(said('modules_not_ready', { module: 'virt', reason: 'timeout' })).toBe('The module virt was not ready in time: a virtual machine may not have shut down. Nothing was started, and what was shut down is started again. Shut the virtual machines down yourself, then try again.')
+		expect(said('modules_not_ready', { module: 'virt', reason: 'not_running' })).toBe('The module virt is not running, so it could not be asked to get ready. Start it, or remove it, then try again.')
+		expect(said('modules_not_ready', { module: '', reason: 'unreadable' })).toBe('A ReCasaOS module could not get ready for the upgrade, so nothing was started. Check that the modules work, then try again.')
 		expect(said('manual_run_found', { folder: 'casaos-os-upgrade-p1-x' })).toContain('(casaos-os-upgrade-p1-x)')
 		expect(said('manual_run_found', { folder: '', unknown: true })).toContain('could not be read')
 		expect(said('source_unrecognized', { file: 'sources.list', line: 4, reason: 'type', code: 'sources_format' })).toContain('(sources.list, line 4)')

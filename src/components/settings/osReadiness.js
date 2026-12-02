@@ -347,6 +347,18 @@ export const READINESS_CHECKS = {
 			'This machine runs server software (a database, mail, directory, virtualisation, VPN or backup server) that migrates its own data at each release, and ReCasaOS does not handle that. Upgrade by hand, following that software\'s own instructions.',
 		],
 	},
+	// with every module in order the core says which ones the upgrade pauses (info); it refuses a module that says nothing of an upgrade
+	modules: {
+		label: 'ReCasaOS modules',
+		refuse: [
+			'These ReCasaOS modules are not ready for an operating system upgrade: {names}. Update them to their latest version, then check again. If a module is still listed, remove it, or upgrade by hand.',
+			'A ReCasaOS module is not ready for an operating system upgrade. Update the modules to their latest version, then check again. If the module is still refused, remove it, or upgrade by hand.',
+		],
+		text: [
+			'These ReCasaOS modules are paused during the upgrade and started again after it: {names}. Virtual machines are shut down first, and the ones that were running are started again.',
+			'The ReCasaOS modules are paused during the upgrade and started again after it. Virtual machines are shut down first, and the ones that were running are started again.',
+		],
+	},
 	dkms: {
 		label: 'Drivers built on this machine',
 		text: 'A driver built on this machine (DKMS) runs the network card or the disk the system starts from, or Secure Boot is on with no key for such drivers. After the upgrade it can fail to load, and leave the machine unreachable or unable to start.',

@@ -14,7 +14,7 @@ const SPEC_CODES = Object.values({
 	host: 'unsupported_os vendor_os unproven_arch container virt_xen no_systemd not_root',
 	state: 'busy apps reboot_first uptime_long broken_dpkg held held_docker',
 	sources: 'sources_cdrom sources_alias sources_pin sources_proposed sources_format sources_third_party sources_backports sources_firmware sources_network_checked_later',
-	packages: 'foreign_arch keyring_old openssh_old ssh_dsa_hostkey host_services dkms',
+	packages: 'foreign_arch keyring_old openssh_old ssh_dsa_hostkey host_services modules dkms',
 	boot: 'merged_usr cgroup1 bootloader root_zfs root_luks md_degraded smart_failed fstab_unresolved fstab_network log_on_tmpfs cryptsetup_missing sysctl_conf tmp_tmpfs disk_root disk_archives disk_boot ram power',
 	network: 'network_uplink network_names',
 	docker: 'docker_swarm docker_origin docker_down docker_update_pending containers_policy containers_ports backup_age snapshot_reminder',
@@ -287,6 +287,17 @@ describe('the data of the core\'s own checks', () => {
 	// only the architectures, as an older or a different core might send: what there is is named
 	it('names the architectures when the core sent no package', () => {
 		expect(row('foreign_arch', 'refuse', { architectures: ['i386'] }).sentence.params).toEqual({ names: 'i386' })
+	})
+
+	// the modules check: a note that says which modules are paused, and a blocker that names the ones that are not ready
+	it('says the modules that are paused, and the ones that are not ready, by name', () => {
+		const note = row('modules', 'info', { modules: ['virt', 'vuln-scan'] })
+		expect(note.sentence.key).toMatch(/^These ReCasaOS modules are paused during the upgrade/)
+		expect(note.sentence.params).toEqual({ names: 'virt, vuln-scan' })
+
+		const blocker = row('modules', 'refuse', { modules: ['vuln-scan'], reasons: ['no_os_upgrade'] })
+		expect(blocker.sentence.key).toMatch(/^These ReCasaOS modules are not ready/)
+		expect(blocker.sentence.params).toEqual({ names: 'vuln-scan' })
 	})
 
 	it('says the drivers of a warning by name, and leaves the flags out', () => {

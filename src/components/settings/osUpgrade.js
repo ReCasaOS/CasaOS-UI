@@ -1089,6 +1089,14 @@ export const REFUSALS = {
 			'An app has an operation in progress. Wait for it to end, then try again.',
 		],
 	},
+	modules_not_ready: {
+		by: 'reason',
+		variants: {
+			not_running: ['The module {names} is not running, so it could not be asked to get ready. Start it, or remove it, then try again.', 'A ReCasaOS module is not running, so it could not be asked to get ready. Start it, or remove it, then try again.'],
+			timeout: ['The module {names} was not ready in time: a virtual machine may not have shut down. Nothing was started, and what was shut down is started again. Shut the virtual machines down yourself, then try again.', 'A ReCasaOS module was not ready in time: a virtual machine may not have shut down. Nothing was started, and what was shut down is started again. Shut the virtual machines down yourself, then try again.'],
+		},
+		text: ['The module {names} could not get ready for the upgrade, so nothing was started. Check that it works, then try again.', 'A ReCasaOS module could not get ready for the upgrade, so nothing was started. Check that the modules work, then try again.'],
+	},
 	no_room: [
 		'There is not enough room in {path} for the upgrade: {needed} needed, {free} free. Make room, then try again.',
 		'The room that is free in {path} could not be read ({needed} needed). Make room, then try again.',
@@ -1159,7 +1167,8 @@ function refusalParams(data, locale) {
 		if (value)
 			params[name] = value
 	}
-	const apps = names(data.apps)
+	// the things a refusal names: the apps at work, or the module that could not be paused
+	const apps = names(data.apps) || names([data.module])
 	if (apps && !params.names)
 		params.names = apps
 	return params

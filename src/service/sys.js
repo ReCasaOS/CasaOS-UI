@@ -237,9 +237,10 @@ const sys = {
 
 	// Starts the upgrade or its rehearsal. data: { plan_id, rehearsal, safety_net, hostname, accept_removals, paused_sources, acks }, as
 	// startBody of osUpgrade.js builds it: the core refuses (409, data.error_code) a body that is not the plan's, and 400 a field that
-	// is not valid. 202 with the status. It waits as long as the core does (5 minutes), as the refresh does.
+	// is not valid. 202 with the status. It waits as long as the core does: its checks (5 minutes), and then the modules it pauses (the virtual
+	// machines are given 3 minutes to shut down).
 	startOsUpgrade(data) {
-		return instance.post(`/v1${PREFIX}/os/upgrade/start`, data, { timeout: 300000 })
+		return instance.post(`/v1${PREFIX}/os/upgrade/start`, data, { timeout: 600000 })
 	},
 
 	// The restart of a machine that waits for it; going on with a run that stopped after its point of no return; calling off a run that

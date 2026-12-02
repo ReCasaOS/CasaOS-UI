@@ -231,7 +231,7 @@ describe('upgrade of the operating system client', () => {
 		expect(sent().method).toBe('post')
 		expect(sent().url).toBe('/v1/sys/os/upgrade/start')
 		expect(JSON.parse(sent().data)).toEqual(body)
-		expect(sent().timeout).toBe(300000)
+		expect(sent().timeout).toBe(600000)
 	})
 
 	// The core refuses a body that is not a JSON object: a button with nothing to say sends {}.
