@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import UpdateAllModal from './UpdateAllModal.vue'
 
 const noRun = () => Promise.reject(new Error('no run since the service started'))
@@ -105,6 +105,66 @@ describe('the icon of each app in the list', () => {
 		await bare.trigger('error')
 
 		expect(wrapper.findAll('img')[1].attributes('src')).toBe(fallback)
+		wrapper.unmount()
+	})
+})
+
+describe('an app with no room for the copy before its update', () => {
+	const plan = () => Promise.resolve({
+		data: {
+			data: {
+				apps: [
+					{ id: 'seerr', title: 'Seerr', icon: '', kind: 'image', services: [], copy_room: true, copy_bytes: 10 },
+					{ id: 'immich', title: 'Immich', icon: '', kind: 'image', services: [], copy_room: false, copy_bytes: 5 * 1024 ** 3 },
+				],
+			},
+		},
+	})
+
+	async function openWith(start) {
+		const wrapper = mount(UpdateAllModal, {
+			global: {
+				mocks: { $t: k => k, $api: { updates: { run: noRun, plan, start } }, $EventBus: { $emit() {} } },
+				stubs: {
+					'b-message': true,
+					'b-button': { template: '<button @click="$emit(\'click\')"><slot /></button>' },
+					'b-icon': true,
+					'b-checkbox': { props: ['modelValue', 'nativeValue'], emits: ['update:modelValue'], template: '<label><input type="checkbox" :value="nativeValue" :checked="modelValue.includes(nativeValue)" @change="$emit(\'update:modelValue\', $event.target.checked ? [...modelValue, nativeValue] : modelValue.filter(v => v !== nativeValue))"><slot /></label>' },
+				},
+			},
+		})
+		await flushPromises()
+		return wrapper
+	}
+
+	const startButton = wrapper => wrapper.findAll('button').at(-1)
+
+	it('names it before the start, with an unticked choice to update it without a copy', async () => {
+		const wrapper = await openWith(vi.fn())
+		const row = wrapper.find('[data-no-room="immich"]')
+		expect(row.exists()).toBe(true)
+		expect(row.text()).toContain('update without a copy')
+		expect(row.find('input').element.checked).toBe(false)
+		expect(wrapper.find('[data-no-room="seerr"]').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('skips it when its box is not ticked', async () => {
+		const start = vi.fn(() => Promise.resolve({ data: { data: { apps: [] } } }))
+		const wrapper = await openWith(start)
+		await startButton(wrapper).trigger('click')
+		await flushPromises()
+		expect(start).toHaveBeenCalledWith(['seerr'], [])
+		wrapper.unmount()
+	})
+
+	it('sends it in without_copy when ticked', async () => {
+		const start = vi.fn(() => Promise.resolve({ data: { data: { apps: [] } } }))
+		const wrapper = await openWith(start)
+		await wrapper.find('[data-no-room="immich"] input').setValue(true)
+		await startButton(wrapper).trigger('click')
+		await flushPromises()
+		expect(start).toHaveBeenCalledWith(['seerr', 'immich'], ['immich'])
 		wrapper.unmount()
 	})
 })

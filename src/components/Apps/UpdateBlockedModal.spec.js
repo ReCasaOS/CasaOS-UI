@@ -138,6 +138,14 @@ describe('updating anyway', () => {
 		wrapper.unmount()
 	})
 
+	it('keeps the word of the owner to go on without a copy of the data', async () => {
+		const { wrapper, updateComposeApp } = open({ withoutCopy: true })
+		await button(wrapper, 'Update anyway').trigger('click')
+		await flushPromises()
+		expect(updateComposeApp).toHaveBeenCalledWith('jellyfin', true, { params: { skip_scan: true, without_copy: true } })
+		wrapper.unmount()
+	})
+
 	it('stays open and says why when the box refuses', async () => {
 		const refused = Object.assign(new Error('Request failed with status code 403'), { response: { data: { message: 'only the owner can skip the scan' } } })
 		const { wrapper } = open({}, vi.fn(() => Promise.reject(refused)))

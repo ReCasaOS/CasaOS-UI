@@ -11,8 +11,9 @@ const updates = {
 	},
 
 	// The apps to update, in this order. Answered as the run starts; `run` says the rest.
-	start(ids) {
-		return api.post(`${PREFIX}/compose/updates`, { ids })
+	// withoutCopy: those of them updated without a copy of their data when there is no room for one.
+	start(ids, withoutCopy = []) {
+		return api.post(`${PREFIX}/compose/updates`, withoutCopy.length ? { ids, without_copy: withoutCopy } : { ids })
 	},
 
 	// The run in progress or the last one; 404 when none has run since the service started.
@@ -47,6 +48,24 @@ const updates = {
 	// an app left out of the update checks, or put back (CasaOS#171, owner only); an older box answers 400
 	setUpdateChecks(app, off) {
 		return api.put(`${PREFIX}/update-checks/${encodeURIComponent(app)}`, { off })
+	},
+
+	// the copy of an app taken before its last update; room=true also measures the next one (a walk of its data)
+	getBeforeUpdate(app, room = false) {
+		return api.get(`${PREFIX}/before-update/${encodeURIComponent(app)}`, room ? { params: { room: true } } : undefined)
+	},
+
+	// 202: the box goes back in the background; 409 when busy or another app runs the new image
+	restoreBeforeUpdate(app) {
+		return api.post(`${PREFIX}/before-update/${encodeURIComponent(app)}/restore`)
+	},
+
+	dropBeforeUpdate(app) {
+		return api.delete(`${PREFIX}/before-update/${encodeURIComponent(app)}`)
+	},
+
+	setUpdateWithoutCopy(app, on) {
+		return api.put(`${PREFIX}/update-without-copy/${encodeURIComponent(app)}`, { on })
 	},
 
 	setAutoUpdate(id, enabled) {

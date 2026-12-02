@@ -24,6 +24,32 @@ describe('logsModel', () => {
 		expect(toRow({ at: '2026-11-05T10:00:00Z', app: 'a', service: 's', kind: 'updated', from_image: 'x:1', to_image: 'x:2' })).toMatchObject({ level: 'info', text: 'a/s updated from x:1 to x:2' })
 	})
 
+	it('says an app brought back after an interrupted update or go-back, in words the page translates', () => {
+		const ev = (kind, extra = {}) => toRow({ at: '2026-11-05T10:00:00Z', app: 'web', service: '', container: '', kind, ...extra })
+		expect(ev('brought-back-after-interrupted-update')).toMatchObject({
+			level: 'warn',
+			text: 'web brought back after an interrupted update',
+			say: '{who} brought back after an interrupted update',
+			who: 'web',
+		})
+		// the journal names the images of a go-back: the sentence stays the one translated
+		expect(ev('brought-back-after-interrupted-go-back', { from_image: 'x:2', to_image: 'x:1' })).toMatchObject({
+			level: 'warn',
+			text: 'web brought back after an interrupted go-back',
+			say: '{who} brought back after an interrupted go-back',
+		})
+		expect(ev('died').say).toBeUndefined()
+
+		const lang = file => JSON.parse(readFileSync(new URL(`../../assets/lang/${file}`, import.meta.url), 'utf8'))
+		for (const file of ['en_US.json', 'fr_FR.json', 'pt_BR.json']) {
+			for (const key of ['{who} brought back after an interrupted update', '{who} brought back after an interrupted go-back']) {
+				expect(lang(file)[key], `${file}: ${key}`).toContain('{who}')
+			}
+		}
+		expect(lang('fr_FR.json')['{who} brought back after an interrupted update']).toBe('{who} : remise en route après une mise à jour interrompue')
+		expect(lang('fr_FR.json')['{who} brought back after an interrupted go-back']).toBe('{who} : remise en route après un retour arrière interrompu')
+	})
+
 	it('names a restart the box did itself, as a warning with its icon', () => {
 		// as the journal records it: the service and the container, no detail
 		const r = toRow({ at: '2026-11-05T10:00:00Z', app: 'a', service: 's', container: 'c', kind: 'auto-restarted', detail: '' })

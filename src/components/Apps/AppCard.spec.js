@@ -58,6 +58,10 @@ vi.mock('@/assets/lang', () => ({
 			'{name} now runs the image that was just pulled.': '{name} now runs the image that was just pulled.',
 			'{name} already runs the newest image, so it was left as it is.': '{name} already runs the newest image, so it was left as it is.',
 			'Could not check whether a newer image exists for {name}. It keeps the image it has.': 'Could not check whether a newer image exists for {name}. It keeps the image it has.',
+			'Go back to {from}, as it was on {date}? Everything {app} wrote since the update is lost.': 'Go back to {from}, as it was on {date}? Everything {app} wrote since the update is lost.',
+			' Not put back: {paths}.': ' Not put back: {paths}.',
+			'Not enough room for the copy before the update ({size} needed). Update without a copy?': 'Not enough room for the copy before the update ({size} needed). Update without a copy?',
+			'Delete the copy of {app} taken before its last update ({size})? Going back will no longer be possible.': 'Delete the copy of {app} taken before its last update ({size})? Going back will no longer be possible.',
 		},
 	},
 }))
@@ -504,6 +508,8 @@ describe('an update the box blocked for its vulnerabilities', () => {
 		const toast = vi.fn()
 		const modal = vi.fn()
 		const updateComposeApp = vi.fn(() => Promise.resolve({ status: 200, data: { message: 'In the process of asynchronous updating.' } }))
+		// the owner's update first measures the room for the copy before it
+		vi.spyOn(updates, 'getBeforeUpdate').mockResolvedValue({ data: { data: { room: { fits: true, bytes: 0 } } } })
 		const wrapper = await card({}, {
 			$buefy: { toast: { open: toast }, modal: { open: modal } },
 			$openAPI: { appManagement: { compose: { updateComposeApp } } },
@@ -620,6 +626,16 @@ describe('an update the box blocked for its vulnerabilities', () => {
 		fire('app:update-blocked', blocked())
 
 		expect(modal.mock.calls[0][0].props.canOverride).toBe(false)
+		wrapper.unmount()
+	})
+
+	// "update anyway" must not ask for the copy the owner already went without
+	it('tells the window the update went without a copy', async () => {
+		const { wrapper, modal, fire } = await setup()
+		wrapper.vm.updateApp('syncthing', true)
+		await flushPromises()
+		fire('app:update-blocked', blocked())
+		expect(modal.mock.calls[0][0].props.withoutCopy).toBe(true)
 		wrapper.unmount()
 	})
 
@@ -1455,5 +1471,207 @@ describe('app card update checks', () => {
 		expect(document.body.textContent).toContain('The update checks could not be changed')
 		put.mockRestore()
 		wrapper.unmount()
+	})
+})
+
+// the copy of an app's data taken before an update: going back to it, dropping it, and
+// updating without one
+describe('app card copy before an update', () => {
+	const owner = { $store: { getters: { canWrite: true, isAdmin: true, canReadModule: () => true } } }
+	const copy = { taken_at: '2026-11-30T10:00:00Z', from: 'syncthing/syncthing:1.27', to: 'syncthing/syncthing:1.28', bytes: 3 * 1024 ** 3, not_covered: ['/media/films'] }
+	const answer = data => Promise.resolve({ data: { data } })
+	const entries = () => ['[data-go-back]', '[data-drop-copy]', '[data-without-copy]'].map(s => document.querySelector(s))
+
+	afterEach(() => vi.restoreAllMocks())
+
+	it('offers the owner the three entries, and none to anyone else or to a git app', async () => {
+		let wrapper = await card({ before_update: true }, owner)
+		expect(entries().every(Boolean)).toBe(true)
+		expect(document.querySelector('[data-go-back]').textContent.trim()).toBe('Go back to the version before')
+		expect(document.querySelector('[data-drop-copy]').textContent.trim()).toBe('Delete the copy before the update')
+		expect(document.querySelector('[data-without-copy]').textContent.trim()).toBe('Update without a copy')
+		wrapper.unmount()
+
+		wrapper = await card({ before_update: true, update_without_copy: true }, owner)
+		expect(document.querySelector('[data-without-copy]').textContent.trim()).toBe('Update with a copy again')
+		wrapper.unmount()
+
+		wrapper = await card({ before_update: true })
+		expect(entries().some(Boolean)).toBe(false)
+		wrapper.unmount()
+
+		wrapper = await card({ before_update: true, git: { repository: 'https://github.com/x/y' } }, owner)
+		expect(entries().some(Boolean)).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('has nothing to go back to nor to delete without a copy', async () => {
+		const wrapper = await card({}, owner)
+		const [back, drop, without] = entries()
+		expect(back).toBeNull()
+		expect(drop).toBeNull()
+		expect(without).not.toBeNull()
+		wrapper.unmount()
+	})
+
+	it('says the date, the version, what is lost and what is not put back, then goes back once confirmed', async () => {
+		const get = vi.spyOn(updates, 'getBeforeUpdate').mockReturnValue(answer({ copy }))
+		const restore = vi.spyOn(updates, 'restoreBeforeUpdate').mockResolvedValue({ status: 202 })
+		const confirm = vi.fn()
+		const wrapper = await card({ before_update: true }, { ...owner, $buefy: { dialog: { confirm }, toast: { open: vi.fn() } } })
+		document.querySelector('[data-go-back]').click()
+		await flushPromises()
+
+		expect(get).toHaveBeenCalledWith('syncthing')
+		const { message, type, onConfirm } = confirm.mock.calls[0][0]
+		expect(type).toBe('is-danger')
+		expect(message).toContain('syncthing/syncthing:1.27')
+		expect(message).toContain(new Date(copy.taken_at).toLocaleString())
+		expect(message).toContain('is lost')
+		expect(message).toContain('Not put back: /media/films.')
+		expect(restore).not.toHaveBeenCalled()
+
+		await onConfirm()
+		expect(restore).toHaveBeenCalledWith('syncthing')
+		wrapper.unmount()
+	})
+
+	it('says nothing of what is not put back when everything is', async () => {
+		vi.spyOn(updates, 'getBeforeUpdate').mockReturnValue(answer({ copy: { ...copy, not_covered: [] } }))
+		const confirm = vi.fn()
+		const wrapper = await card({ before_update: true }, { ...owner, $buefy: { dialog: { confirm } } })
+		document.querySelector('[data-go-back]').click()
+		await flushPromises()
+		expect(confirm.mock.calls[0][0].message).not.toContain('Not put back')
+		wrapper.unmount()
+	})
+
+	it('shows what the box answers when it cannot go back', async () => {
+		vi.spyOn(updates, 'getBeforeUpdate').mockReturnValue(answer({ copy }))
+		vi.spyOn(updates, 'restoreBeforeUpdate').mockRejectedValue({ response: { status: 409, data: { message: 'syncthing/syncthing:1.28 is also run by relay: stop or update it first' } } })
+		const confirm = vi.fn()
+		const toast = vi.fn()
+		const wrapper = await card({ before_update: true }, { ...owner, $buefy: { dialog: { confirm }, toast: { open: toast } } })
+		document.querySelector('[data-go-back]').click()
+		await flushPromises()
+		await confirm.mock.calls[0][0].onConfirm()
+		expect(toast.mock.calls.at(-1)[0].message).toContain('is also run by relay: stop or update it first')
+		expect(toast.mock.calls.at(-1)[0].type).toBe('is-danger')
+		wrapper.unmount()
+	})
+
+	it('says the box did not answer when an error carries no message, and no copy only when the go-back finds none', async () => {
+		const toast = vi.fn()
+		const confirm = vi.fn()
+		const last = () => toast.mock.calls.at(-1)[0].message
+		vi.spyOn(updates, 'getBeforeUpdate').mockRejectedValueOnce({})
+		const wrapper = await card({ before_update: true }, { ...owner, $buefy: { dialog: { confirm }, toast: { open: toast } } })
+		document.querySelector('[data-drop-copy]').click()
+		await flushPromises()
+		expect(last()).toBe('The box did not answer: try again.')
+
+		vi.spyOn(updates, 'getBeforeUpdate').mockReturnValue(answer({ copy }))
+		document.querySelector('[data-go-back]').click()
+		await flushPromises()
+		vi.spyOn(updates, 'restoreBeforeUpdate').mockRejectedValueOnce({ response: { status: 404 } })
+		await confirm.mock.calls.at(-1)[0].onConfirm()
+		expect(last()).toBe('There is no copy from before the last update.')
+		vi.spyOn(updates, 'restoreBeforeUpdate').mockRejectedValueOnce({ response: { status: 500 } })
+		await confirm.mock.calls.at(-1)[0].onConfirm()
+		expect(last()).toBe('The box did not answer: try again.')
+
+		// the box answered with no copy at all: that is what it says
+		vi.spyOn(updates, 'getBeforeUpdate').mockReturnValue(answer({}))
+		document.querySelector('[data-go-back]').click()
+		await flushPromises()
+		expect(last()).toBe('There is no copy from before the last update.')
+		wrapper.unmount()
+	})
+
+	it('deletes the copy once confirmed, its size in the question', async () => {
+		vi.spyOn(updates, 'getBeforeUpdate').mockReturnValue(answer({ copy }))
+		const drop = vi.spyOn(updates, 'dropBeforeUpdate').mockResolvedValue({})
+		const confirm = vi.fn()
+		const wrapper = await card({ before_update: true }, { ...owner, $buefy: { dialog: { confirm } } })
+		document.querySelector('[data-drop-copy]').click()
+		await flushPromises()
+
+		expect(confirm.mock.calls[0][0].message).toContain('3 GB')
+		expect(confirm.mock.calls[0][0].message).toContain('no longer be possible')
+		expect(drop).not.toHaveBeenCalled()
+		await confirm.mock.calls[0][0].onConfirm()
+		expect(drop).toHaveBeenCalledWith('syncthing')
+		expect(wrapper.emitted('updateState')).toHaveLength(1)
+		wrapper.unmount()
+	})
+
+	it('turns the copy off for the app, then the card reads its state again', async () => {
+		const put = vi.spyOn(updates, 'setUpdateWithoutCopy').mockResolvedValue({ data: { data: { on: true } } })
+		const wrapper = await card({}, owner)
+		document.querySelector('[data-without-copy]').click()
+		await flushPromises()
+		expect(put).toHaveBeenCalledWith('syncthing', true)
+		expect(wrapper.emitted('updateState')).toHaveLength(1)
+		wrapper.unmount()
+	})
+
+	describe('an update with no room for the copy', () => {
+		async function setup(item = {}, room = { fits: false, bytes: 2 * 1024 ** 3 }) {
+			const get = vi.spyOn(updates, 'getBeforeUpdate').mockReturnValue(answer({ room }))
+			const confirm = vi.fn()
+			const updateComposeApp = vi.fn(() => Promise.resolve({ status: 200, data: { message: 'In the process of asynchronous updating.' } }))
+			const wrapper = await card(item, {
+				...owner,
+				$buefy: { dialog: { confirm }, toast: { open: vi.fn() } },
+				$openAPI: { appManagement: { compose: { updateComposeApp } } },
+				$messageBus: () => {},
+			})
+			wrapper.vm.checkAppVersion('syncthing')
+			await flushPromises()
+			return { wrapper, get, confirm, updateComposeApp }
+		}
+
+		it('asks first, and sends without_copy only after yes', async () => {
+			const { wrapper, get, confirm, updateComposeApp } = await setup()
+			expect(get).toHaveBeenCalledWith('syncthing', true)
+			expect(updateComposeApp).not.toHaveBeenCalled()
+			expect(confirm.mock.calls[0][0].message).toContain('Not enough room for the copy before the update (2 GB needed)')
+
+			await confirm.mock.calls[0][0].onConfirm()
+			await flushPromises()
+			expect(updateComposeApp).toHaveBeenCalledWith('syncthing', undefined, { params: { without_copy: true } })
+			wrapper.unmount()
+		})
+
+		it('updates nothing when the owner says no', async () => {
+			const { wrapper, confirm, updateComposeApp } = await setup()
+			confirm.mock.calls[0][0].onCancel()
+			await flushPromises()
+			expect(updateComposeApp).not.toHaveBeenCalled()
+			expect(wrapper.vm.isCheckThenUpdate).toBe(false)
+			wrapper.unmount()
+		})
+
+		it('updates at once when the copy fits', async () => {
+			const { wrapper, confirm, updateComposeApp } = await setup({}, { fits: true, bytes: 10 })
+			expect(confirm).not.toHaveBeenCalled()
+			expect(updateComposeApp).toHaveBeenCalledWith('syncthing')
+			wrapper.unmount()
+		})
+
+		it('does not measure a git app, which the box never copies', async () => {
+			const { wrapper, get, updateComposeApp } = await setup({ git: { repository: 'https://github.com/x/y' } })
+			expect(get).not.toHaveBeenCalled()
+			expect(updateComposeApp).toHaveBeenCalledWith('syncthing')
+			wrapper.unmount()
+		})
+
+		it('does not measure an app the owner updates without a copy', async () => {
+			const { wrapper, get, confirm, updateComposeApp } = await setup({ update_without_copy: true })
+			expect(get).not.toHaveBeenCalled()
+			expect(confirm).not.toHaveBeenCalled()
+			expect(updateComposeApp).toHaveBeenCalledWith('syncthing')
+			wrapper.unmount()
+		})
 	})
 })

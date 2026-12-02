@@ -2,7 +2,12 @@
 export const MAX_LINES = 20000
 
 const RANGES = { '1h': 3600000, '24h': 86400000, '7d': 7 * 86400000 }
-const EVENT_LEVELS = { 'died': 'error', 'oom-killed': 'error', 'unhealthy': 'error', 'restarting': 'error', 'auto-restarted': 'warn', 'stopped': 'warn', 'uninstalled': 'warn' }
+const EVENT_LEVELS = { 'died': 'error', 'oom-killed': 'error', 'unhealthy': 'error', 'restarting': 'error', 'auto-restarted': 'warn', 'stopped': 'warn', 'uninstalled': 'warn', 'brought-back-after-interrupted-update': 'warn', 'brought-back-after-interrupted-go-back': 'warn' }
+// events said in words the page translates, {who} being the app
+const EVENT_SAYINGS = {
+	'brought-back-after-interrupted-update': '{who} brought back after an interrupted update',
+	'brought-back-after-interrupted-go-back': '{who} brought back after an interrupted go-back',
+}
 
 // djb2: a cheap, stable 32-bit hash, for keys (written base36) and colours only
 function hash(s) {
@@ -36,8 +41,16 @@ function parseJson(text) {
 	}
 }
 
+// who an event is about: the app alone for an event of the whole app
+function whoOf(e) {
+	return e.service || e.container ? `${e.app}/${e.service || e.container}` : `${e.app}`
+}
+
 function sentence(e) {
 	const who = `${e.app}/${e.service || e.container}`
+	if (EVENT_SAYINGS[e.kind]) {
+		return EVENT_SAYINGS[e.kind].replace('{who}', whoOf(e))
+	}
 	if (e.kind === 'died') {
 		return e.exit_code == null ? `${who} died` : `${who} died, exit code ${e.exit_code}`
 	}
@@ -62,7 +75,11 @@ export function toRow(x) {
 	x ??= {}
 	const { at, app, service, container } = x
 	if (x.kind) {
-		return { kind: 'event', at: dateOf(at), key: `event/${app}/${container}/${x.kind}/${dateOf(at).getTime()}`, app, service, container, event: x, level: EVENT_LEVELS[x.kind] || 'info', text: sentence(x) }
+		const row = { kind: 'event', at: dateOf(at), key: `event/${app}/${container}/${x.kind}/${dateOf(at).getTime()}`, app, service, container, event: x, level: EVENT_LEVELS[x.kind] || 'info', text: sentence(x) }
+		if (EVENT_SAYINGS[x.kind]) {
+			Object.assign(row, { say: EVENT_SAYINGS[x.kind], who: whoOf(x) })
+		}
+		return row
 	}
 	const text = String(x.text ?? '')
 	return { kind: 'line', at: dateOf(at), key: `${app}/${service}/${container}/${at}/${hash(text).toString(36)}`, app, service, container, stream: x.stream, level: levelOf(x.stream, text), text, json: parseJson(text) }

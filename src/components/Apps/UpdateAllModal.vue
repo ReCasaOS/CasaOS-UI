@@ -35,7 +35,7 @@
 								<p class="_name">{{ titleOf(app.id) }}</p>
 								<p v-if="app.message" class="_hint">{{ app.message }}</p>
 							</div>
-							<span :class="{ updated: 'is-ok', failed: 'is-bad', blocked: 'is-warn', updating: 'is-info' }[app.state]" class="_chip">{{ $t(stateLabels[app.state] || app.state) }}</span>
+							<span :class="{ updated: 'is-ok', failed: 'is-bad', blocked: 'is-warn', no_copy_room: 'is-warn', updating: 'is-info' }[app.state]" class="_chip">{{ $t(stateLabels[app.state] || app.state) }}</span>
 						</div>
 					</div>
 				</section>
@@ -61,6 +61,11 @@
 								<p v-for="service in app.services" :key="service.name" class="_hint service-line">
 									{{ $t(describe(app, service).message, describe(app, service).params) }}
 								</p>
+								<!-- no room for the copy of its data before the update: skipped unless ticked -->
+								<div v-if="app.copy_room === false" :data-no-room="app.id" class="_hint">
+									<p>{{ $t('No room for the copy before the update ({size} needed).', { size: sizeOf(app.copy_bytes) }) }}</p>
+									<b-checkbox v-model="withoutCopy" :native-value="app.id" size="is-small">{{ $t('update without a copy') }}</b-checkbox>
+								</div>
 							</div>
 						</div>
 					</section>
@@ -70,7 +75,7 @@
 
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
 			<b-button rounded @click="$emit('close')">{{ run || !plan.length ? $t('Close') : $t('Cancel') }}</b-button>
-			<b-button v-if="!run && plan.length" :disabled="!selected.length || busy" :loading="busy" rounded type="is-primary" @click="start">
+			<b-button v-if="!run && plan.length" :disabled="!ids.length || busy" :loading="busy" rounded type="is-primary" @click="start">
 				{{ confirmLabel }}
 			</b-button>
 		</footer>
@@ -80,6 +85,7 @@
 <script>
 import { STATE_LABELS, describeService, runSummary } from './updateAll'
 import events from '@/events/events'
+import { renderSize } from '@/mixins/file_utils'
 
 // Every app at once, planned first. The menu item is the first click; this list,
 // image by image, is the second: a person confirms what will change, not a word.
@@ -92,6 +98,8 @@ export default {
 		return {
 			plan: [],
 			selected: [],
+			// the apps with no room for the copy before their update that go without one
+			withoutCopy: [],
 			run: null,
 			isPlanning: false,
 			busy: false,
@@ -108,10 +116,14 @@ export default {
 		summary() {
 			return runSummary(this.run)
 		},
+		// the ticked apps, less those with no room for their copy that are not let go without one
+		ids() {
+			return this.selected.filter(id => this.withoutCopy.includes(id) || this.plan.find(app => app.id === id)?.copy_room !== false)
+		},
 		confirmLabel() {
-			return this.selected.length === 1
+			return this.ids.length === 1
 				? this.$t('Update one app')
-				: this.$t('Update {n} apps', { n: this.selected.length })
+				: this.$t('Update {n} apps', { n: this.ids.length })
 		},
 	},
 	mounted() {
@@ -156,7 +168,8 @@ export default {
 		async start() {
 			this.busy = true
 			try {
-				const res = await this.$api.updates.start(this.selected)
+				const ids = this.ids
+				const res = await this.$api.updates.start(ids, this.withoutCopy.filter(id => ids.includes(id)))
 				this.run = res.data.data
 				this.poll()
 			} catch (error) {
@@ -183,6 +196,10 @@ export default {
 			}, 2000)
 		},
 
+		sizeOf(bytes) {
+			return renderSize(bytes || 0)
+		},
+
 		describe(app, service) {
 			return describeService(app, service)
 		},
@@ -194,11 +211,11 @@ export default {
 		},
 
 		stateIcon(state) {
-			return { queued: 'clock-outline', updating: 'loading', updated: 'check', current: 'check', failed: 'alert-circle-outline', blocked: 'shield-alert-outline' }[state] || 'help-circle-outline'
+			return { queued: 'clock-outline', updating: 'loading', updated: 'check', current: 'check', failed: 'alert-circle-outline', blocked: 'shield-alert-outline', no_copy_room: 'harddisk' }[state] || 'help-circle-outline'
 		},
 
 		stateClass(state) {
-			return { updated: 'has-text-success-on-scheme', current: '_has-text-gray', failed: 'has-text-danger-on-scheme', blocked: 'has-text-warning-on-scheme' }[state] || '_has-text-gray'
+			return { updated: 'has-text-success-on-scheme', current: '_has-text-gray', failed: 'has-text-danger-on-scheme', blocked: 'has-text-warning-on-scheme', no_copy_room: 'has-text-warning-on-scheme' }[state] || '_has-text-gray'
 		},
 
 		// A translated sentence says what failed; what the box answered goes under it.

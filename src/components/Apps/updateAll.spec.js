@@ -53,3 +53,8 @@ describe('where a run stands', () => {
 it('labels the blocked state', () => {
 	expect(STATE_LABELS.blocked).toBe('blocked')
 })
+
+it('labels the app left as it is for want of room for its copy, and counts it done', () => {
+	expect(STATE_LABELS.no_copy_room).toBe('not updated: no room for the copy')
+	expect(runSummary({ apps: [{ id: 'a', state: 'no_copy_room' }, { id: 'b', state: 'queued' }] }).params).toEqual({ done: 1, total: 2 })
+})

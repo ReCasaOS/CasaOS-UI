@@ -226,3 +226,24 @@ describe('the automatic app updates window', () => {
 		}
 	})
 })
+
+describe('a night with no room for the copy before an update', () => {
+	it('says the app was not updated, and why', async () => {
+		const view = { apps: ['jellyfin'], min_days: 3, runs: [
+			{ at: '2026-11-21T02:00:07Z', apps: [{ id: 'jellyfin', state: 'no_copy_room' }] },
+		] }
+		const { wrapper } = await open({ view })
+		expect(wrapper.find('[data-run]').text()).toContain('Jellyfin · Not updated: no room for the copy')
+		wrapper.unmount()
+	})
+
+	it('has the copy sentences in English, French and Portuguese', () => {
+		for (const key of ['Not updated: no room for the copy', 'not updated: no room for the copy', 'update without a copy', 'Go back to the version before', 'Delete the copy before the update', 'Update without a copy', 'Update with a copy again', 'Go back to {from}, as it was on {date}? Everything {app} wrote since the update is lost.', ' Not put back: {paths}.', 'Not enough room for the copy before the update ({size} needed). Update without a copy?', 'Delete the copy of {app} taken before its last update ({size})? Going back will no longer be possible.']) {
+			expect(en[key], key).toBe(key)
+			for (const lang of [fr, pt]) {
+				expect(lang[key], key).toBeTruthy()
+				expect(lang[key], key).not.toBe(key)
+			}
+		}
+	})
+})
