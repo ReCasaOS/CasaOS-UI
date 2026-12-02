@@ -16,16 +16,43 @@ beforeEach(() => {
 
 // require.context has no Vite equivalent; an empty table makes $t return its key.
 // A key with a value to fill is listed: a missing key comes back unfilled.
-vi.mock('@/assets/lang', () => ({
+// French is the shipped file, so its tests read the words people will see.
+vi.mock('@/assets/lang', async () => ({
 	default: {
 		en_us: Object.fromEntries([
 			'Every {interval} s, {timeout} s allowed per run. Failed runs in a row before it is unhealthy: {retries}.',
 			'Failed runs in the first {start} s do not count.',
 			'failed ({code})',
 			'{n} cores allocated',
+			'{count} core',
+			'{count} cores',
+			'of {n}',
+			'code {code}',
+			'since {n} min',
+			'since {n} h',
+			'since {n} d',
+			'{n} min ago',
+			'{n} h ago',
+			'{n} d ago',
+			'{count} container',
+			'{count} containers',
+			'{count} service',
+			'{count} services',
 		].map(key => [key, key])),
+		fr_fr: (await import('@/assets/lang/fr_FR.json')).default,
 	},
 }))
+
+// the French tests switch the language and put it back, even when they fail
+async function inFrench(run) {
+	const before = i18n.global.locale
+	i18n.global.locale = 'fr_fr'
+	try {
+		await run()
+	} finally {
+		i18n.global.locale = before
+	}
+}
 
 const DATA = {
 	main: 'jellyfin',
@@ -105,10 +132,54 @@ describe('containersTab', () => {
 		expect(rows[0].text()).toContain('jellyfin')
 		expect(rows[0].text()).toContain('Running')
 		expect(rows[0].text()).toContain('8096 → 8096/tcp')
-		expect(rows[0].text()).toContain('2 minutes')
-		expect(rows[1].text()).toContain('Stopped')
-		expect(rows[1].text()).toContain('137')
+		expect(rows[0].text()).toContain('since 2 min')
+		// the exit code in the chip, and how long ago it ended under it
+		expect(rows[1].find('._chip').text()).toBe('Stopped · code 137')
+		expect(rows[1].text()).toContain('5 min ago')
 		wrapper.unmount()
+	})
+
+	it('has eight columns, sized to fit the panel', async () => {
+		const { wrapper } = await setup()
+		const heads = wrapper.findAll('thead th')
+
+		expect(heads.map(th => th.text())).toEqual(['Service', 'State', 'Health', 'Image', 'CPU', 'Memory', 'Published ports', 'Actions'])
+		// the widths of the chosen design; the image takes what is left
+		expect(heads.map(th => th.attributes('style') || '')).toEqual([
+			'width: 118px;',
+			'width: 118px;',
+			'width: 60px;',
+			'',
+			'width: 96px;',
+			'width: 110px;',
+			'width: 126px;',
+			'width: 172px;',
+		])
+		wrapper.unmount()
+	})
+
+	it('says the state in French: the exit code in the chip, the time under it', async () => {
+		await inFrench(async () => {
+			const { wrapper } = await setup()
+			const rows = wrapper.findAll('tbody tr')
+
+			expect(rows[0].text()).toContain('depuis 2 min')
+			expect(rows[1].find('._chip').text()).toBe('Arrêté · code 137')
+			expect(rows[1].text()).toContain('il y a 5 min')
+			expect(rows[3].text()).toContain('depuis 3 h')
+			wrapper.unmount()
+		})
+	})
+
+	it('says a running container without a health check with a dash, not words', async () => {
+		await inFrench(async () => {
+			const { wrapper } = await setup()
+			const dash = wrapper.findAll('tbody tr')[3].find('[title="Pas de test de santé"]')
+
+			expect(dash.text()).toBe('—')
+			expect(dash.attributes('aria-label')).toBe('Pas de test de santé')
+			wrapper.unmount()
+		})
 	})
 
 	it('names the containers of a scaled service, and only those', async () => {
@@ -206,12 +277,13 @@ describe('containersTab', () => {
 		await flushPromises()
 		const rows = wrapper.findAll('tbody tr')
 
-		// percent of ONE cpu, like docker stats: two whole cores reads over 100
-		expect(rows[0].text()).toContain('212.3 %')
+		// in cores: 212.34 % of one core is 2.1 of them
+		expect(rows[0].find('.containers-tab__cpu').text()).toContain('2.1 cores')
 		expect(rows[0].text()).toContain('256 MB / 8 GB')
 		// `backup` is stopped, so it was never sampled -- and "not measured" is not
 		// the same answer as "using nothing"
-		expect(rows[1].text()).not.toContain('0.0 %')
+		expect(rows[1].findAll('td')[4].text()).toBe('—')
+		expect(rows[1].findAll('td')[5].text()).toBe('—')
 		wrapper.unmount()
 	})
 
@@ -379,8 +451,9 @@ describe('containersTab', () => {
 			expect(statsApi.series).toHaveBeenCalledTimes(1)
 			expect(statsApi.series).toHaveBeenCalledWith('app_management', 'app:jellyfin:jellyfin:1', 'live')
 			expect(rows[0].find('svg.sparkline').exists()).toBe(true)
-			expect(rows[0].text()).toContain('100.0 %')
-			expect(rows[0].find('.containers-tab__cpu').attributes('title')).toBe('% of one core · no limit set')
+			expect(rows[0].find('.containers-tab__cpu ._value').text()).toBe('1 core')
+			expect(rows[0].find('.containers-tab__cpu ._of').text()).toBe('of 4')
+			expect(rows[0].find('.containers-tab__cpu').attributes('title')).toBe('No processor limit is set: the cores of the machine are the reference.')
 			wrapper.unmount()
 		})
 
@@ -390,7 +463,8 @@ describe('containersTab', () => {
 			const calm = await setup(undefined, statsOf({ container_id: 'j1', cpu_percent: 170, memory_used: 1, memory_limit: 0 }))
 			await flushPromises()
 			const cell = calm.wrapper.findAll('tbody tr')[0].find('.containers-tab__cpu')
-			expect(cell.attributes('title')).toBe('% of one core · 2 cores allocated')
+			expect(cell.attributes('title')).toBe('2 cores allocated')
+			expect(cell.find('._of').text()).toBe('of 2')
 			expect(cell.find('.is-alert').exists()).toBe(false)
 			calm.wrapper.unmount()
 
@@ -520,7 +594,9 @@ describe('containersTab', () => {
 			const worker = wrapper.findAll('tbody tr')[3]
 
 			expect(worker.find('svg.sparkline').exists()).toBe(false)
-			expect(worker.text()).toContain('12.3 %')
+			// its allocation unknown, the machine's cores (from jellyfin's history) stand for it
+			expect(worker.find('.containers-tab__cpu ._value').text()).toBe('0.1 cores')
+			expect(worker.find('.containers-tab__cpu ._of').text()).toBe('of 4')
 			expect(wrapper.find('.message.is-danger').exists()).toBe(false)
 			wrapper.unmount()
 		})
@@ -533,7 +609,8 @@ describe('containersTab', () => {
 
 			expect(wrapper.find('svg.sparkline').exists()).toBe(false)
 			expect(statsApi.series).not.toHaveBeenCalled()
-			expect(rows[0].text()).toContain('100.0 %')
+			// no history, no allocation: the cores alone
+			expect(rows[0].find('.containers-tab__cpu').text()).toBe('1 core')
 			expect(rows[0].text()).toContain('252 MB / 23.4 GB')
 			wrapper.unmount()
 		})
@@ -569,27 +646,52 @@ describe('containersTab', () => {
 		it('adds up the containers in the head only when there are several', async () => {
 			const { wrapper } = await setup(undefined, withStats())
 			await flushPromises()
-			// the sum in percent of one core, like each row: 100 + 12.34
-			expect(wrapper.find('[data-total]').text()).toBe('253 MB · 112.3 % CPU')
+			// the sum in cores, 100 + 12.34 % of one core; no allocation known, no "of"
+			expect(wrapper.find('[data-total]').text()).toBe('253 MB · 1.1 cores')
 			wrapper.unmount()
-
-			const before = i18n.global.locale
-			i18n.global.locale = 'fr_fr'
-			try {
-				const french = await setup(undefined, withStats())
-				await flushPromises()
-				expect(french.wrapper.find('[data-total]').text()).toBe('253 Mo · 112,3 % CPU')
-				expect(french.wrapper.findAll('tbody tr')[0].text()).toContain('100,0 %')
-				french.wrapper.unmount()
-			} finally {
-				i18n.global.locale = before
-			}
 
 			const one = { main: 'jellyfin', containers: { jellyfin: DATA.containers.jellyfin } }
 			const single = await setup({ data: { data: one } }, withStats())
 			await flushPromises()
 			expect(single.wrapper.find('[data-total]').exists()).toBe(false)
 			single.wrapper.unmount()
+		})
+
+		it('says the CPU in cores of the allocation, in French', async () => {
+			statsApi.list.mockResolvedValue(ITEMS)
+			statsApi.series.mockResolvedValue(SERIES)
+			await inFrench(async () => {
+				const { wrapper } = await setup(undefined, statsOf(
+					{ container_id: 'j1', cpu_percent: 212.3, memory_used: 264241152, memory_limit: 25125558682 },
+					{ container_id: 'w1', cpu_percent: 190, memory_used: 1, memory_limit: 0 },
+					{ container_id: 'w2', cpu_percent: 0, memory_used: 1, memory_limit: 0 },
+				))
+				await flushPromises()
+				const cpu = n => wrapper.findAll('tbody tr')[n].find('.containers-tab__cpu')
+
+				expect(cpu(0).find('._value').text()).toBe('2,1 cœurs')
+				expect(cpu(0).find('._of').text()).toBe('sur 4')
+				expect(cpu(3).find('._value').text()).toBe('1,9 cœur')
+				expect(cpu(4).find('._value').text()).toBe('0 cœur')
+				// stopped: not measured
+				expect(wrapper.findAll('tbody tr')[1].findAll('td')[4].text()).toBe('—')
+				wrapper.unmount()
+			})
+		})
+
+		it('adds up the cores in the head against the machine they share: "4,1 cœurs sur 4"', async () => {
+			statsApi.list.mockResolvedValue(ITEMS)
+			statsApi.series.mockResolvedValue(SERIES)
+			await inFrench(async () => {
+				// jellyfin has no limit (4 cores) and worker-1 none known: both share the 4, not 4 each
+				const { wrapper } = await setup(undefined, statsOf(
+					{ container_id: 'j1', cpu_percent: 212.3, memory_used: 264241152, memory_limit: 0 },
+					{ container_id: 'w1', cpu_percent: 200, memory_used: 1048576, memory_limit: 0 },
+				))
+				await flushPromises()
+				expect(wrapper.find('[data-total]').text()).toBe('253 Mo · 4,1 cœurs sur 4')
+				wrapper.unmount()
+			})
 		})
 
 		it('links the port of the app\'s web interface, and only that one', async () => {

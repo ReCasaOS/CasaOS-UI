@@ -22,23 +22,29 @@
 
 			<b-table v-else :data="rows" :loading="isLoading" :mobile-cards="false" :opened-detailed="opened"
 				:show-detail-icon="false" class="is-size-7" custom-row-key="key" detail-key="key" detailed>
-				<b-table-column v-slot="{ row }" :label="$t('Service')" field="service">
-					<span class="has-text-weight-medium">{{ row.service }}</span>
+				<b-table-column v-slot="{ row }" :label="$t('Service')" :width="COLS[0]" field="service">
+					<div :title="row.service" class="containers-tab__cut has-text-weight-semibold">
+						{{ row.service }}
+					</div>
 					<!-- Almost every service holds a single container and naming it would say
 					nothing; a scaled one needs the name to tell its replicas apart. -->
-					<div v-if="row.replicas > 1" class="containers-tab__mono has-text-full-03">
+					<div v-if="row.replicas > 1" :title="row.name" class="containers-tab__cut containers-tab__mono has-text-full-03">
 						{{ row.name }}
 					</div>
 				</b-table-column>
 
-				<b-table-column v-slot="{ row }" :label="$t('State')" field="state">
+				<!-- the chip, and under it how long it has run or how long ago it stopped -->
+				<b-table-column v-slot="{ row }" :label="$t('State')" :width="COLS[1]" field="state">
 					<span v-if="stateOf(row)" :class="toneOf(stateOf(row).type)" :title="$t(stateOf(row).hint)" class="_chip">
-						{{ $t(stateOf(row).label) }}
+						{{ stateText(row) }}
 					</span>
 					<span v-else>{{ row.state }}</span>
+					<div v-if="ageText(row)" class="containers-tab__sub">
+						{{ ageText(row) }}
+					</div>
 				</b-table-column>
 
-				<b-table-column v-slot="{ row }" :label="$t('Health')" field="health">
+				<b-table-column v-slot="{ row }" :label="$t('Health')" :width="COLS[2]" field="health">
 					<!-- The chip opens what it stands for: the command, how often it runs and
 					what it last answered. -->
 					<button v-if="healthOf(row).tag" :aria-expanded="isOpen(row)" :title="isOpen(row) ? $t('Hide the health check') : $t('Show the health check')"
@@ -48,7 +54,8 @@
 						</span>
 						<b-icon :icon="isOpen(row) ? 'chevron-up' : 'chevron-down'" custom-size="mdi-18px" />
 					</button>
-					<span v-else class="has-text-full-03">{{ healthOf(row).text ? $t(healthOf(row).text) : '-' }}</span>
+					<span v-else-if="healthOf(row).text" :aria-label="$t(healthOf(row).text)" :title="$t(healthOf(row).text)" class="has-text-full-03">—</span>
+					<span v-else class="has-text-full-03">—</span>
 				</b-table-column>
 
 				<b-table-column v-slot="{ row }" :label="$t('Image')" field="image">
@@ -60,15 +67,17 @@
 					</div>
 				</b-table-column>
 
-				<b-table-column v-slot="{ row }" :label="$t('CPU')" field="cpu" numeric>
+				<!-- in cores of those it is allowed, like the memory against its limit -->
+				<b-table-column v-slot="{ row }" :label="$t('CPU')" :width="COLS[4]" field="cpu">
 					<div v-if="statsOf(row)" :title="cpuCaption(row)" class="containers-tab__cpu">
-						<span :class="{ 'is-alert': cpuAlert(row) }">{{ decimal(statsOf(row).cpu_percent) }} %</span>
+						<span :class="{ 'is-alert': cpuAlert(row) }" class="_value">{{ coresText(statsOf(row).cpu_percent / 100) }}</span>
+						<span v-if="allocOf(row)" class="_of containers-tab__sub">{{ $t('of {n}', { n: allocOf(row) }) }}</span>
 						<Sparkline v-if="historyOf(row)" :label="$t('CPU, last 15 minutes')" :lines="[{ points: historyOf(row).points, label: 'CPU', tone: cpuAlert(row) ? 'danger' : 'primary' }]" :max="cpuMax(historyOf(row))" />
 					</div>
-					<span v-else class="has-text-full-03">-</span>
+					<span v-else class="has-text-full-03">—</span>
 				</b-table-column>
 
-				<b-table-column v-slot="{ row }" :label="$t('Memory')" field="memory">
+				<b-table-column v-slot="{ row }" :label="$t('Memory')" :width="COLS[5]" field="memory">
 					<div v-if="statsOf(row)" class="containers-tab__memory" data-memory>
 						<span>{{ memoryText(statsOf(row)) }}</span>
 						<template v-if="memoryShare(statsOf(row)) !== null">
@@ -76,10 +85,10 @@
 							<span>{{ memoryShare(statsOf(row)) }} %</span>
 						</template>
 					</div>
-					<span v-else class="has-text-full-03">-</span>
+					<span v-else class="has-text-full-03">—</span>
 				</b-table-column>
 
-				<b-table-column v-slot="{ row }" :label="$t('Published ports')" field="ports">
+				<b-table-column v-slot="{ row }" :label="$t('Published ports')" :width="COLS[6]" field="ports">
 					<span v-if="!row.ports.length" class="has-text-full-03">{{ $t('None') }}</span>
 					<div v-else class="containers-tab__ports">
 						<template v-for="port in row.ports" :key="port.text">
@@ -89,34 +98,24 @@
 					</div>
 				</b-table-column>
 
-				<b-table-column v-slot="{ row }" :label="$t('Uptime')" field="uptime">
-					<span v-if="row.uptime">{{ row.uptime }}</span>
-					<span v-else class="has-text-full-03">-</span>
-				</b-table-column>
-
-				<b-table-column v-slot="{ row }" :label="$t('Exit code')" field="exitCode" numeric>
-					<span v-if="row.exitCode !== null">{{ row.exitCode }}</span>
-					<span v-else class="has-text-full-03">-</span>
-				</b-table-column>
-
-				<b-table-column v-slot="{ row }" :label="$t('Actions')">
+				<b-table-column v-slot="{ row }" :label="$t('Actions')" :width="COLS[7]" header-class="has-text-right">
 					<div class="containers-tab__actions">
 						<!-- One service at a time: the app-level buttons take the whole stack
 						down, which is a bigger outage than the fault they usually fix. -->
 						<b-tooltip v-for="act in actionsFor(row)" :key="act.action" :label="$t(act.label)"
 							position="is-left" type="is-dark">
-							<b-button :data-action="act.action"
+							<b-button :aria-label="$t(act.label)"
+								:data-action="act.action"
 								:disabled="!!busy[row.id]"
 								:icon-left="act.icon"
 								:loading="busy[row.id] === act.action"
-								class="mr-1"
 								rounded
 								size="is-small"
 								@click="run(row, act.action)" />
 						</b-tooltip>
 						<b-tooltip :label="logsTooltip(row)" position="is-left" type="is-dark">
-							<b-button :disabled="!row.id"
-								class="mr-1"
+							<b-button :aria-label="logsTooltip(row)"
+								:disabled="!row.id"
 								data-action="logs"
 								icon-left="text-box-outline"
 								rounded
@@ -124,7 +123,8 @@
 								@click="open(row, 'logs')" />
 						</b-tooltip>
 						<b-tooltip :label="terminalTooltip(row)" position="is-left" type="is-dark">
-							<b-button :disabled="row.state !== 'running'"
+							<b-button :aria-label="terminalTooltip(row)"
+								:disabled="row.state !== 'running'"
 								data-action="terminal"
 								icon-left="console"
 								rounded
@@ -133,8 +133,8 @@
 						</b-tooltip>
 						<!-- the container's files are read through its running process -->
 						<b-tooltip :label="filesTooltip(row)" position="is-left" type="is-dark">
-							<b-button :disabled="row.state !== 'running'"
-								class="ml-1"
+							<b-button :aria-label="filesTooltip(row)"
+								:disabled="row.state !== 'running'"
 								data-action="files"
 								icon-left="folder-outline"
 								rounded
@@ -211,11 +211,15 @@ import { CONTAINER_STATES, containerActions, containerRows, healthCell, healthRu
 import Sparkline from '@/components/dashboard/Sparkline.vue'
 import { appendPoint, shortSize } from '@/components/dashboard/metricCards'
 import { createPoller } from '@/components/Stats/poller'
-import { chartCaption, cleanSeries } from '@/components/Stats/statsData'
+import { cleanSeries } from '@/components/Stats/statsData'
 import { webScheme } from '@/mixins/app/webScheme'
 import { statsApi } from '@/service/stats'
 
 const ALERT = 90
+
+// The widths of the eight columns in the chosen design, at the panel's 72rem; the
+// image (null) takes what is left. Cells pad 4 px each side, the design's 8 px gap.
+const COLS = [118, 118, 60, null, 96, 110, 126, 172]
 
 // The container's CPU as Statistics shows it: user + system, in percent of ONE core.
 // The allocation (its limit, or all the cores without one) is the curve's top and
@@ -265,6 +269,7 @@ export default {
 			items: [],
 			history: {},
 			ALERT,
+			COLS,
 			// the keys of the rows whose health check is open
 			opened: [],
 			// container id -> its health check, as last read; and what went wrong reading it
@@ -287,15 +292,19 @@ export default {
 		locale() {
 			return this.$i18n?.locale?.replace('_', '-')
 		},
-		// "252 MB · 0.2 % CPU" beside the count, for an app of several containers; the CPU
-		// in percent of one core, like each row
+		// "806 MB · 4.1 cores of 4" beside the count, for an app of several containers.
+		// The "of" adds up the allocations of the sampled containers, never past the
+		// machine's cores when they are known: unlimited containers share them, not 4 each.
 		total() {
-			const sampled = this.withContainer.map(row => this.stats[row.id]).filter(Boolean)
+			const sampled = this.withContainer.filter(row => this.stats[row.id])
 			if (this.withContainer.length < 2 || !sampled.length)
 				return ''
-			const cpu = sampled.reduce((sum, stat) => sum + stat.cpu_percent, 0)
-			const memory = sampled.reduce((sum, stat) => sum + stat.memory_used, 0)
-			return `${shortSize(memory, this.locale)} · ${this.decimal(cpu)} % CPU`
+			const cpu = sampled.reduce((sum, row) => sum + this.stats[row.id].cpu_percent, 0) / 100
+			const memory = sampled.reduce((sum, row) => sum + this.stats[row.id].memory_used, 0)
+			const allocs = sampled.map(row => this.allocOf(row))
+			const alloc = allocs.every(Boolean) ? Math.min(allocs.reduce((a, b) => a + b, 0), this.machineCores || Infinity) : 0
+			const cores = this.coresText(cpu)
+			return `${shortSize(memory, this.locale)} · ${alloc ? `${cores} ${this.$t('of {n}', { n: alloc })}` : cores}`
 		},
 		// the machine's cores, when the history of a container without a limit gave them
 		machineCores() {
@@ -361,27 +370,55 @@ export default {
 			return Math.max(100, 1.1 * Math.max(0, ...history.points.map(p => p.v).filter(Number.isFinite)))
 		},
 
-		// one decimal, as the interface's language writes it (0,2 in French)
-		decimal(value) {
-			const options = { minimumFractionDigits: 1, maximumFractionDigits: 1 }
-			try {
-				return new Intl.NumberFormat(this.locale, options).format(value)
-			} catch {
-				return new Intl.NumberFormat('en', options).format(value)
-			}
+		// "2.1 cores", "1,9 cœur": one decimal at most, singular or plural as the language counts it
+		coresText(value) {
+			const options = { maximumFractionDigits: 1 }
+			// an interface language Intl does not know is written in English
+			const locale = Intl.NumberFormat.supportedLocalesOf(this.locale || []).length ? this.locale : 'en'
+			const count = new Intl.NumberFormat(locale, options).format(value)
+			const one = new Intl.PluralRules(locale, options).select(value) === 'one'
+			return this.$t(one ? '{count} core' : '{count} cores', { count })
 		},
 
-		// Percent of ONE core, like Statistics and `docker stats` (two whole cores read
-		// 200 %): an alarm past 90 % of the container's allocation, or of the machine's
-		// cores when only those are known.
+		// the cores a container may use: its limit, or the machine's without one (only known from a history)
+		allocOf(row) {
+			return this.historyOf(row)?.alloc || this.machineCores
+		},
+
+		// The sample is in percent of ONE core, like Statistics and `docker stats` (two
+		// whole cores read 200 %): an alarm past 90 % of the container's allocation.
 		cpuAlert(row) {
-			const cores = this.historyOf(row)?.alloc || this.machineCores
+			const cores = this.allocOf(row)
 			return Boolean(cores) && this.statsOf(row).cpu_percent > ALERT * cores
 		},
 
+		// what the "of" is: a limit, or the machine's cores
 		cpuCaption(row) {
 			const history = this.historyOf(row)
-			return history ? chartCaption({ id: 'cpu' }, history.scale, history.notes, this.$t, this.locale) : this.$t('% of one core')
+			if (!history)
+				return ''
+			return history.machine ? this.$t('No processor limit is set: the cores of the machine are the reference.') : this.$t('{n} cores allocated', { n: history.alloc })
+		},
+
+		// "Stopped · code 137": the exit code of a container that really stopped, in its chip
+		stateText(row) {
+			const label = this.$t(this.stateOf(row).label)
+			return row.exitCode === null || row.exitCode === undefined ? label : `${label} · ${this.$t('code {code}', { code: row.exitCode })}`
+		},
+
+		// "since 3 h" for a container that runs, "5 min ago" for one that stopped; Docker's words when they did not parse
+		ageText(row) {
+			const age = row.age
+			if (!age)
+				return ''
+			if (age.text)
+				return age.text
+			const min = Math.floor((age.since ?? age.ago) / 60)
+			if (min < 1)
+				return this.$t('just now')
+			const [unit, n] = min < 60 ? [0, min] : min < 48 * 60 ? [1, Math.floor(min / 60)] : [2, Math.floor(min / 1440)]
+			const keys = age.since === undefined ? ['{n} min ago', '{n} h ago', '{n} d ago'] : ['since {n} min', 'since {n} h', 'since {n} d']
+			return this.$t(keys[unit], { n })
 		},
 
 		memoryText(stat) {
@@ -590,10 +627,33 @@ export default {
 
 <style lang="scss" scoped>
 .containers-tab {
-  // ten columns: on a narrow window the table scrolls rather than crushing every
-  // cell to fit, and the page itself never scrolls sideways
-  .table-wrapper {
+  // Eight columns of fixed widths (COLS) that fit the panel at 72rem; on a narrower
+  // window the table scrolls inside its card rather than crushing every cell, and
+  // the dialog itself never scrolls sideways. The card's edges are the wrapper's padding.
+  :deep(.table-wrapper) {
     overflow-x: auto;
+    padding: 0 0.75rem;
+  }
+
+  :deep(.table) {
+    min-width: 60rem;
+    table-layout: fixed;
+  }
+
+  // one line, cut with an ellipsis; the whole text in its title
+  &__cut {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    word-break: normal;
+  }
+
+  // the small line under a value: since when, of how many
+  &__sub {
+    display: block;
+    margin-top: 0.125rem;
+    color: var(--casa-text-secondary);
+    font-size: 0.6875rem;
   }
 
   &__mono {
@@ -606,7 +666,7 @@ export default {
     display: flex;
     align-items: center;
     gap: 0.25rem;
-    max-width: 14rem;
+    min-width: 0;
 
     .containers-tab__mono {
       overflow: hidden;
@@ -641,11 +701,20 @@ export default {
     color: var(--casa-chart-primary);
   }
 
+  // the cores, "of 4" under them, the curve under that at 90 × 20
   &__cpu {
-    min-width: 5rem;
+    ._value {
+      font-weight: 600;
+      white-space: nowrap;
+    }
 
-    .sparkline {
-      height: 1.25rem;
+    :deep(.sparkline-box) {
+      width: 90px;
+      margin-top: 0.125rem;
+    }
+
+    :deep(.sparkline) {
+      height: 20px;
     }
   }
 
@@ -653,11 +722,12 @@ export default {
     color: var(--casa-text-danger);
   }
 
-  // used / limit, bar and share on one line
+  // used / limit, bar and share; the bar and share wrap under the amount in the narrow column
   &__memory {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    column-gap: 0.5rem;
     white-space: nowrap;
   }
 
@@ -680,19 +750,31 @@ export default {
     }
   }
 
+  // the five buttons on one line, at the right
   &__actions {
-    white-space: nowrap;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.25rem;
   }
 
   // the chip and its chevron, as one control
+  // in the 60 px column a longer word ("Healthy") puts the chevron under the chip
   &__health {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
+    max-width: 100%;
     padding: 0;
     border: 0;
     background: none;
     color: inherit;
     cursor: pointer;
+  }
+
+  // a narrower chip: "Unhealthy" and "Starting up" stay inside the column's gap
+  &__health ._chip {
+    padding-right: 5px;
+    padding-left: 5px;
   }
 
   // the health check a line opens: a card of its own inside the table
@@ -738,6 +820,14 @@ export default {
       font-weight: 600;
     }
 
+    // 4 px each side: the design's 8 px between columns, around the widths of COLS
+    th,
+    td {
+      box-sizing: content-box;
+      padding-right: 4px;
+      padding-left: 4px;
+    }
+
     td {
       border-color: var(--casa-divider-soft);
       vertical-align: middle;
@@ -755,18 +845,6 @@ export default {
       .detail-container {
         padding: 0.25rem 0;
       }
-    }
-  }
-
-  @media screen and (min-width: 769px) {
-    :deep(.table) th:first-child,
-    :deep(.table) td:first-child {
-      padding-left: 1rem;
-    }
-
-    :deep(.table) th:last-child,
-    :deep(.table) td:last-child {
-      padding-right: 1rem;
     }
   }
 }
