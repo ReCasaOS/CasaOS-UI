@@ -1693,6 +1693,54 @@ describe('the layout of the new dashboard, and its window', () => {
 		wrapper.unmount()
 	})
 
+	it('gives a reader without the storage right the Storage card when it moves it: it has no panel of the drives to keep', async () => {
+		saved = [{ name: 'home:storage', show: true, zone: 'side' }]
+		const { wrapper } = home({ compactTiles: false, getters: { canWrite: false, isAdmin: false, canReadModule: module => module !== 'storage' } })
+		await ready()
+		expect(wrapper.find('.beta-aside .metric-card').attributes('data-key')).toBe('storage')
+		expect(wrapper.find('.beta-aside .panel.storage').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('follows no history for the Backups card moved beside the apps: it has no curve, there or on top', async () => {
+		statsApi.series.mockClear()
+		saved = [{ name: 'home:backup', show: true, zone: 'side' }]
+		const { wrapper } = home()
+		await ready()
+		expect(wrapper.find('.beta-aside .metric-card').attributes('data-key')).toBe('backup')
+		expect(statsApi.series).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
+
+	it('keeps the newest reading of the saved choice when an older one answers late, and none that answers after a save', async () => {
+		const reader = { canWrite: false, isAdmin: false, canReadModule: () => true }
+		const answer = list => ({ status: 200, data: { data: list } })
+		let late
+		const answers = [new Promise((resolve) => {
+			late = resolve
+		}), Promise.resolve(answer([{ name: 'home:mem', show: false }]))]
+		const wrapper = strip({ getters: reader, users: { getCustomStorage: () => answers.shift() } })
+		// the reading of the page that opens hangs; a second one answers, then the first
+		await wrapper.vm.cardsBefore()
+		late(answer([{ name: 'home:cpu', show: false }]))
+		await ready()
+		expect(labels(wrapper)).toEqual(['CPU', 'Storage', 'Network', 'Backups'])
+		wrapper.unmount()
+
+		// a reading that hangs while the window saves
+		let slow
+		const reads = [new Promise((resolve) => {
+			slow = resolve
+		})]
+		const set = vi.fn(() => Promise.resolve({ data: { success: 200 } }))
+		const saving = strip({ getters: reader, users: { getCustomStorage: () => reads.shift() ?? Promise.resolve(answer([])), setCustomStorage: set } })
+		await saving.vm.widgetsChanged([{ name: 'home:net', show: false }])
+		slow(answer([]))
+		await ready()
+		expect(labels(saving)).toEqual(['CPU', 'Memory', 'Storage', 'Backups'])
+		saving.unmount()
+	})
+
 	it('follows the history for a measure moved beside the apps even with the compact tiles on top', async () => {
 		statsApi.series.mockClear()
 		saved = []

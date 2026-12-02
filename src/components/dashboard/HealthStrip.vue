@@ -370,6 +370,8 @@ export default {
 			// the saves of the settings go one after the other, and only the last one says what is shown
 			widgetsSave: Promise.resolve(),
 			widgetsSerial: 0,
+			// the readings of the saved choice are counted: only the answer to the newest one is kept, and none that comes after a save
+			savedSerial: 0,
 			// the box's history for the cards: a copy of what the host history holds, for the template
 			curves: hostCurves(null),
 			historyAvailable: false,
@@ -466,7 +468,7 @@ export default {
 		},
 		// a card with curves is drawn: one of the box's on top (the backups card has none), or a measure that was moved beside or under the apps
 		cardsDrawn() {
-			return (!this.compact && this.topKeys.some(key => key !== 'backup')) || [...this.zoneBlocks.side, ...this.zoneBlocks.below].some(block => block.kind === 'measure')
+			return (!this.compact && this.topKeys.some(key => key !== 'backup')) || [...this.zoneBlocks.side, ...this.zoneBlocks.below].some(block => block.kind === 'measure' && block.key !== 'backup')
 		},
 		metricProps() {
 			return {
@@ -848,13 +850,17 @@ export default {
 	methods: {
 		// a list of the cards has been read: the saved choice of the widgets says which are hidden, and their order
 		async cardsBefore() {
+			const serial = ++this.savedSerial
 			try {
 				const res = await this.$api.users.getCustomStorage('widgets_config')
 				const saved = res?.data?.data
-				this.savedWidgets = Array.isArray(saved) ? saved : []
+				// an answer that comes after a newer reading, or after a save, would put an older choice back on the page
+				if (serial === this.savedSerial)
+					this.savedWidgets = Array.isArray(saved) ? saved : []
 			} catch {
 				// not knowing which are hidden, none is shown
-				this.savedWidgets = false
+				if (serial === this.savedSerial)
+					this.savedWidgets = false
 			}
 		},
 		// the widgets changed: what is hidden, and the order, may have been written by the window that changed them
@@ -898,6 +904,7 @@ export default {
 						throw new Error('not saved')
 					if (serial !== this.widgetsSerial)
 						return
+					this.savedSerial++
 					this.savedWidgets = full
 					// a card that was hidden until now has never been read
 					this.loadCards()
