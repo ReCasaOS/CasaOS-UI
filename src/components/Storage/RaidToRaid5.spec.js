@@ -100,7 +100,8 @@ describe('the buttons of a whole array', () => {
 		wrapper.vm.$buefy.toast.open = vi.fn()
 		return wrapper
 	}
-	const buttons = wrapper => wrapper.findAll('button').map(b => b.text())
+	// Check now is on every idle array (RaidStatus.spec): left out here, where the buttons of a reshape are the matter
+	const buttons = wrapper => wrapper.findAll('button').map(b => b.text()).filter(text => text !== 'Check now')
 
 	it('offer RAID 5 on a whole mirror, and the new room once a RAID 5 holds more than its filesystem', () => {
 		expect(buttons(status(mirror, 940))).toEqual(['Change to RAID 5'])

@@ -4296,5 +4296,15 @@
   "Details of {name}": "Détail de {name}",
   "Past 90 % of its processor or of its memory": "Au-delà de 90 % de son processeur ou de sa mémoire",
   "Btrfs mirror - checks every file, from 2 drives": "Miroir Btrfs - vérifie chaque fichier, dès 2 disques",
-  "Btrfs checks every file and repairs it from the other copy; a drive of another size can join it later.": "Btrfs vérifie chaque fichier et le répare depuis l’autre copie ; un disque d’une autre taille pourra le rejoindre plus tard."
+  "Btrfs checks every file and repairs it from the other copy; a drive of another size can join it later.": "Btrfs vérifie chaque fichier et le répare depuis l’autre copie ; un disque d’une autre taille pourra le rejoindre plus tard.",
+  "Replace the disk": "Remplacer le disque",
+  "Resync": "Remettre à niveau",
+  "Stop the check": "Arrêter la vérification",
+  "Made outside ReCasaOS: manage it by hand.": "Fait hors de ReCasaOS : à gérer à la main.",
+  "Monthly check at": "Vérification mensuelle à",
+  "last on {date}": "la dernière le {date}",
+  "Btrfs mirror": "Miroir Btrfs",
+  "{name} is resyncing in the background.": "{name} se remet à niveau en arrière-plan.",
+  "The check of {name} is stopped.": "La vérification de {name} est arrêtée.",
+  "{name} is being checked in the background.": "{name} est vérifié en arrière-plan."
 }

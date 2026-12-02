@@ -47,6 +47,11 @@ export function raidRoomLeft(array, fsSize) {
 	return array.state === 'ok' && array.action === 'idle' && fsSize > 0 && array.size > fsSize * 1.25
 }
 
+// The array a storage is on: an mdadm array by the storage's device (/dev/md0), a Btrfs mirror by its mount point, its members being disks of their own.
+export function raidOfStorage(byPath, byMount, storage) {
+	return byPath[storage.disk] || byMount[storage.mount_point]
+}
+
 // An array that needs someone: one that lacks a disk, has a failed one, is rebuilding or does not run.
 export function raidNeedsAttention(array) {
 	return ['degraded', 'rebuilding', 'inactive'].includes(array.state)
