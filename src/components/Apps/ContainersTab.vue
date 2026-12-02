@@ -6,7 +6,7 @@
 				<div class="_text">
 					<p class="_name">{{ $t('Containers') }}</p>
 					<p class="_hint">
-						{{ $t('One row per container of this app, as Docker sees it right now.') }}
+						{{ $t('One card per container of this app, as Docker sees it right now.') }}
 					</p>
 				</div>
 				<span v-if="withContainer.length" class="_chip">{{ countText }}</span>
@@ -15,90 +15,65 @@
 					{{ $t('Refresh') }}
 				</b-button>
 			</div>
+		</section>
 
-			<b-message v-if="error" class="mx-4 mb-4" size="is-small" type="is-danger">
-				{{ error }}
-			</b-message>
+		<b-message v-if="error" size="is-small" type="is-danger">
+			{{ error }}
+		</b-message>
+		<div v-else-if="!rows.length && isLoading" class="containers-tab__loading" data-loading>
+			<b-loading :is-full-page="false" :model-value="true" />
+		</div>
+		<p v-else-if="!rows.length" class="has-text-centered has-text-full-03 is-size-7 py-4">
+			{{ $t('Docker knows no container for this app.') }}
+		</p>
 
-			<b-table v-else :data="rows" :loading="isLoading" :mobile-cards="false" :opened-detailed="opened"
-				:show-detail-icon="false" class="is-size-7" custom-row-key="key" detail-key="key" detailed>
-				<b-table-column v-slot="{ row }" :label="$t('Service')" :width="COLS[0]" field="service">
-					<div :title="row.service" class="containers-tab__cut has-text-weight-semibold">
-						{{ row.service }}
+		<!-- One card per container. An app of one or two containers shows them whole; past two, a card is one line that says the
+			essential and opens on its chevron: five whole cards are twice the height of the window. -->
+		<template v-if="!error">
+			<article v-for="row in rows" :key="row.key" :class="{ 'is-folded': !unfoldedOf(row), 'is-alert': alarming(row) }" class="settings-card has-chip containers-tab__card" data-container>
+				<div class="containers-tab__head">
+					<button v-if="folds" :aria-expanded="unfoldedOf(row)" :aria-label="$t('Details of {name}', { name: row.replicas > 1 ? row.name : row.service })"
+						class="containers-tab__fold" data-action="fold" type="button" @click="fold(row)">
+						<b-icon :icon="unfoldedOf(row) ? 'chevron-down' : 'chevron-right'" custom-size="mdi-18px" />
+					</button>
+					<div class="containers-tab__name">
+						<div :title="row.service" class="containers-tab__cut has-text-weight-semibold">
+							{{ row.service }}
+						</div>
+						<!-- Almost every service holds a single container and naming it would say
+						nothing; a scaled one needs the name to tell its replicas apart. -->
+						<div v-if="row.replicas > 1" :title="row.name" class="containers-tab__cut containers-tab__mono has-text-full-03">
+							{{ row.name }}
+						</div>
 					</div>
-					<!-- Almost every service holds a single container and naming it would say
-					nothing; a scaled one needs the name to tell its replicas apart. -->
-					<div v-if="row.replicas > 1" :title="row.name" class="containers-tab__cut containers-tab__mono has-text-full-03">
-						{{ row.name }}
-					</div>
-				</b-table-column>
 
-				<!-- the chip, and under it how long it has run or how long ago it stopped -->
-				<b-table-column v-slot="{ row }" :label="$t('State')" :width="COLS[1]" field="state">
-					<span v-if="stateOf(row)" :class="toneOf(stateOf(row).type)" :title="$t(stateOf(row).hint)" class="_chip containers-tab__wrap">
-						{{ stateText(row) }}
-					</span>
-					<span v-else>{{ row.state }}</span>
-					<div v-if="ageText(row)" class="containers-tab__sub">
-						{{ ageText(row) }}
-					</div>
-				</b-table-column>
+					<!-- the state, with the exit code of a container that really stopped -->
+					<span v-if="stateOf(row)" :class="toneOf(stateOf(row).type)" :title="$t(stateOf(row).hint)" class="_chip" data-state>{{ stateText(row) }}</span>
+					<span v-else data-state>{{ row.state }}</span>
 
-				<b-table-column v-slot="{ row }" :label="$t('Health')" :width="COLS[2]" field="health">
 					<!-- The chip opens what it stands for: the command, how often it runs and
 					what it last answered. -->
 					<button v-if="healthOf(row).tag" :aria-expanded="isOpen(row)" :title="isOpen(row) ? $t('Hide the health check') : $t('Show the health check')"
 						class="containers-tab__health" data-action="health" type="button" @click="toggle(row)">
-						<span :class="toneOf(healthOf(row).tag.type)" class="_chip containers-tab__wrap">
+						<span :class="toneOf(healthOf(row).tag.type)" class="_chip">
 							{{ $t(healthOf(row).tag.label) }}
 						</span>
 						<b-icon :icon="isOpen(row) ? 'chevron-up' : 'chevron-down'" custom-size="mdi-18px" />
 					</button>
-					<span v-else-if="healthOf(row).text" :title="$t(healthOf(row).text)" class="has-text-full-03"><span aria-hidden="true">—</span><span class="is-sr-only">{{ $t(healthOf(row).text) }}</span></span>
-					<span v-else class="has-text-full-03">—</span>
-				</b-table-column>
+					<!-- a container without a check shows no chip: said to who cannot see that there is none -->
+					<span v-else-if="healthOf(row).text" class="is-sr-only">{{ $t(healthOf(row).text) }}</span>
 
-				<b-table-column v-slot="{ row }" :label="$t('Image')" field="image">
-					<div v-if="row.image" class="containers-tab__image">
-						<span :title="row.image" class="containers-tab__mono">{{ row.image }}</span>
-						<button :aria-label="$t('Copy the image name')" :title="$t('Copy the image name')" class="containers-tab__copy" data-action="copy-image" type="button" @click="copyImage(row)">
-							<b-icon custom-size="mdi-16px" icon="content-copy" />
-						</button>
-					</div>
-				</b-table-column>
+					<!-- the red of a card in alert, said to who does not see it -->
+					<span v-if="alarming(row)" class="is-sr-only" data-alert>{{ $t('Past 90 % of its processor or of its memory') }}</span>
+					<span class="containers-tab__grow"></span>
 
-				<!-- in cores of those it is allowed, like the memory against its limit -->
-				<b-table-column v-slot="{ row }" :label="$t('CPU')" :width="COLS[4]" field="cpu">
-					<div v-if="statsOf(row)" :title="cpuCaption(row)" class="containers-tab__cpu">
-						<span :class="{ 'is-alert': cpuAlert(row) }" class="_value">{{ coresText(statsOf(row).cpu_percent / 100) }}</span>
-						<span v-if="allocOf(row)" class="_of containers-tab__sub">{{ $t('of {n}', { n: count(allocOf(row)).text }) }}</span>
-						<Sparkline v-if="historyOf(row)" :label="$t('CPU, last 15 minutes')" :lines="[{ points: historyOf(row).points, label: 'CPU', tone: cpuAlert(row) ? 'danger' : 'primary' }]" :max="cpuMax(historyOf(row))" />
-					</div>
-					<span v-else class="has-text-full-03">—</span>
-				</b-table-column>
+					<!-- folded, the line keeps what one looks for first -->
+					<template v-if="!unfoldedOf(row)">
+						<span v-if="statsOf(row)" :class="{ 'is-alert': cpuAlert(row) }" class="containers-tab__fig" data-fig="cpu"><span class="is-sr-only">{{ `${$t('CPU')}: ` }}</span>{{ cpuLine(row) }}</span>
+						<span v-if="statsOf(row)" :class="{ 'is-alert': memoryShare(statsOf(row)) > ALERT }" class="containers-tab__fig" data-fig="memory"><span class="is-sr-only">{{ `${$t('Memory')}: ` }}</span>{{ memoryLine(statsOf(row)) }}</span>
+						<span v-if="row.id" class="containers-tab__fig has-text-full-03" data-fig="ports">{{ portsText(row) }}</span>
+					</template>
 
-				<b-table-column v-slot="{ row }" :label="$t('Memory')" :width="COLS[5]" field="memory">
-					<div v-if="statsOf(row)" class="containers-tab__memory" data-memory>
-						<span>{{ memoryText(statsOf(row)) }}</span>
-						<template v-if="memoryShare(statsOf(row)) !== null">
-							<span class="containers-tab__bar"><span :class="{ 'is-alert': memoryShare(statsOf(row)) > ALERT }" :style="{ width: `${memoryShare(statsOf(row))}%` }"></span></span>
-							<span>{{ memoryShare(statsOf(row)) }} %</span>
-						</template>
-					</div>
-					<span v-else class="has-text-full-03">—</span>
-				</b-table-column>
-
-				<b-table-column v-slot="{ row }" :label="$t('Published ports')" :width="COLS[6]" field="ports">
-					<span v-if="!row.ports.length" class="has-text-full-03">{{ $t('None') }}</span>
-					<div v-else class="containers-tab__ports">
-						<template v-for="port in row.ports" :key="port.text">
-							<a v-if="webLink(port)" :href="webLink(port)" :title="$t('Open the web interface')" class="_chip containers-tab__port" rel="noreferrer" target="_blank">{{ port.text }}</a>
-							<span v-else class="_chip containers-tab__port">{{ port.text }}</span>
-						</template>
-					</div>
-				</b-table-column>
-
-				<b-table-column v-slot="{ row }" :label="$t('Actions')" :width="COLS[7]" header-class="has-text-right">
 					<div class="containers-tab__actions">
 						<!-- One service at a time: the app-level buttons take the whole stack
 						down, which is a bigger outage than the fault they usually fix. -->
@@ -142,10 +117,62 @@
 								@click="open(row, 'files')" />
 						</b-tooltip>
 					</div>
-				</b-table-column>
+				</div>
 
-				<template #detail="{ row }">
-					<div class="containers-tab__check" data-health-detail>
+				<template v-if="unfoldedOf(row)">
+					<!-- the image on its own line, whole in its title and behind the copy button -->
+					<div v-if="row.image" class="containers-tab__image">
+						<b-icon custom-size="mdi-16px" icon="package-variant-closed" />
+						<span :title="row.image" class="containers-tab__mono">{{ row.image }}</span>
+						<button :aria-label="$t('Copy the image name')" :title="$t('Copy the image name')" class="containers-tab__copy" data-action="copy-image" type="button" @click="copyImage(row)">
+							<b-icon custom-size="mdi-16px" icon="content-copy" />
+						</button>
+					</div>
+
+					<div class="containers-tab__tiles">
+						<!-- in cores of those it is allowed, like the memory against its limit -->
+						<div class="containers-tab__tile" data-tile="cpu">
+							<span class="containers-tab__label">{{ cpuLabel(row) }}</span>
+							<div v-if="statsOf(row)" :title="cpuCaption(row)" class="containers-tab__cpu">
+								<span :class="{ 'is-alert': cpuAlert(row) }" class="_value">{{ coresText(statsOf(row).cpu_percent / 100) }}</span>
+								<span v-if="allocOf(row)" class="_of containers-tab__sub">{{ $t('of {n}', { n: count(allocOf(row)).text }) }}</span>
+								<Sparkline v-if="historyOf(row)" :label="$t('CPU, last 15 minutes')" :lines="[{ points: historyOf(row).points, label: 'CPU', tone: cpuAlert(row) ? 'danger' : 'primary' }]" :max="cpuMax(historyOf(row))" />
+							</div>
+							<span v-else class="containers-tab__sub" data-unmeasured>{{ unmeasuredText(row) }}</span>
+						</div>
+
+						<div class="containers-tab__tile" data-tile="memory">
+							<span class="containers-tab__label">{{ $t('Memory') }}</span>
+							<div v-if="statsOf(row)" class="containers-tab__memory" data-memory>
+								<span class="_value">{{ size(statsOf(row).memory_used) }}</span>
+								<template v-if="memoryShare(statsOf(row)) !== null">
+									<span class="containers-tab__bar"><span :class="{ 'is-alert': memoryShare(statsOf(row)) > ALERT }" :style="{ width: `${memoryShare(statsOf(row))}%` }"></span></span>
+									<span class="containers-tab__sub">{{ $t('{share} % of {limit}', { share: memoryShare(statsOf(row)), limit: size(statsOf(row).memory_limit) }) }}</span>
+								</template>
+								<span v-else class="containers-tab__sub">{{ $t('No limit') }}</span>
+							</div>
+							<span v-else class="containers-tab__sub" data-unmeasured>{{ unmeasuredText(row) }}</span>
+						</div>
+
+						<div class="containers-tab__tile" data-tile="ports">
+							<span class="containers-tab__label">{{ $t('Published ports') }}</span>
+							<span v-if="!row.ports.length" class="containers-tab__sub">{{ $t('None') }}</span>
+							<div v-else class="containers-tab__ports">
+								<template v-for="port in row.ports" :key="port.text">
+									<a v-if="webLink(port)" :href="webLink(port)" :title="$t('Open the web interface')" class="_chip containers-tab__port" rel="noreferrer" target="_blank">{{ port.text }}</a>
+									<span v-else class="_chip containers-tab__port">{{ port.text }}</span>
+								</template>
+							</div>
+						</div>
+
+						<!-- how long it has run, or how long ago it stopped, under the word of its state -->
+						<div class="containers-tab__tile" data-tile="age">
+							<span class="containers-tab__label">{{ stateOf(row) ? $t(stateOf(row).label) : row.state }}</span>
+							<span class="_value" data-age>{{ ageText(row) || '—' }}</span>
+						</div>
+					</div>
+
+					<div v-if="isOpen(row)" class="containers-tab__check" data-health-detail>
 						<div class="containers-tab__check-head">
 							<div class="containers-tab__check-text">
 								<p class="has-text-weight-semibold">
@@ -190,17 +217,10 @@
 								{{ check.at }} {{ check.passed ? $t('passed') : $t('failed ({code})', { code: check.exitCode }) }}<template v-if="check.output"> — {{ check.output }}</template>
 							</p>
 						</template>
-
 					</div>
 				</template>
-
-				<template #empty>
-					<p class="has-text-centered has-text-full-03 is-size-7 py-4">
-						{{ $t('Docker knows no container for this app.') }}
-					</p>
-				</template>
-			</b-table>
-		</section>
+			</article>
+		</template>
 	</section>
 </template>
 
@@ -216,10 +236,6 @@ import { webScheme } from '@/mixins/app/webScheme'
 import { statsApi } from '@/service/stats'
 
 const ALERT = 90
-
-// The widths of the eight columns in the chosen design, at the panel's 72rem; the
-// image (null) takes what is left. Cells pad 4 px each side, the design's 8 px gap.
-const COLS = [118, 118, 60, null, 96, 110, 126, 172]
 
 // The container's CPU as Statistics shows it: user + system, in percent of ONE core.
 // The allocation (its limit, or all the cores without one) is the curve's top and
@@ -269,9 +285,14 @@ export default {
 			items: [],
 			history: {},
 			ALERT,
-			COLS,
 			// the keys of the rows whose health check is open
 			opened: [],
+			// row key -> whether its card is open, in an app of more than two containers; and the ones somebody opened or folded
+			unfolded: {},
+			touched: {},
+			// the first measures have come, and the cards in alert were opened for them
+			alertsOpened: false,
+			historyRead: false,
 			// container id -> its health check, as last read; and what went wrong reading it
 			health: {},
 			healthError: {},
@@ -305,6 +326,11 @@ export default {
 			const alloc = allocs.every(Boolean) ? Math.min(allocs.reduce((a, b) => a + b, 0), this.machineCores || Infinity) : 0
 			const cores = this.coresText(cpu)
 			return `${shortSize(memory, this.locale)} · ${alloc ? `${cores} ${this.$t('of {n}', { n: this.count(alloc).text })}` : cores}`
+		},
+		// past two cards (a service without a container has one too) they fold to a line: five whole cards are twice the
+		// height of the window
+		folds() {
+			return this.rows.length > 2
 		},
 		// the machine's cores, when the history of a container without a limit gave them
 		machineCores() {
@@ -378,10 +404,86 @@ export default {
 			return { text: new Intl.NumberFormat(locale, options).format(value), one: new Intl.PluralRules(locale, options).select(value) === 'one' }
 		},
 
-		// "2.1 cores", "1,9 cœur": one decimal at most, singular or plural as the language counts it
+		// "2.1 cores", "1,9 cœur": one decimal at most, singular or plural as the language counts it.
+		// A load that one decimal would write 0 is not none: "less than 0.1 core".
 		coresText(value) {
+			if (value > 0 && Number(value.toFixed(1)) === 0)
+				return this.$t('less than {count} core', { count: this.count(0.1, 1).text })
 			const { text, one } = this.count(value, 1)
 			return this.$t(one ? '{count} core' : '{count} cores', { count: text })
+		},
+
+		size(bytes) {
+			return shortSize(bytes, this.locale)
+		},
+
+		// the tile says what its curve covers; written on the curve, as on the home's glass, it cannot be read on a light window
+		cpuLabel(row) {
+			return this.historyOf(row) ? this.$t('CPU, last 15 minutes') : this.$t('CPU')
+		},
+
+		// a folded card's load on one line: "2.1 cores of 4", the cores alone when what it may use is not known
+		cpuLine(row) {
+			const cores = this.coresText(this.statsOf(row).cpu_percent / 100)
+			return this.allocOf(row) ? `${cores} ${this.$t('of {n}', { n: this.count(this.allocOf(row)).text })}` : cores
+		},
+
+		// a folded card's memory on one line: the amount, and its share of the limit when there is one
+		memoryLine(stat) {
+			const share = this.memoryShare(stat)
+			return share === null ? this.size(stat.memory_used) : this.$t('{size} · {share} %', { size: this.size(stat.memory_used), share })
+		},
+
+		portsText(row) {
+			const count = row.ports.length
+			return count ? this.$t(count === 1 ? '{count} port' : '{count} ports', { count }) : this.$t('no port')
+		},
+
+		// why a tile has no figure: a container that does not run has none to give, one that runs was not sampled
+		unmeasuredText(row) {
+			return row.state === 'running' || !row.id ? '—' : this.$t('No measure: the container is not running.')
+		},
+
+		// A card is known by the name of its container, which an update that recreates it keeps (its id changes); a
+		// service without a container by its own name.
+		foldKey(row) {
+			return row.name || `service:${row.service}`
+		},
+
+		unfoldedOf(row) {
+			return !this.folds || this.unfolded[this.foldKey(row)] === true
+		},
+
+		fold(row) {
+			const open = !this.unfoldedOf(row)
+			this.touched = { ...this.touched, [this.foldKey(row)]: true }
+			this.unfolded = { ...this.unfolded, [this.foldKey(row)]: open }
+			// a folded card shows no health check: it is closed with it, or its chip would say open what nobody sees
+			if (!open)
+				this.opened = this.opened.filter(key => key !== row.key)
+		},
+
+		// what makes a card arrive open: a container that is there and does not run, or one whose check fails
+		troubled(row) {
+			return (Boolean(row.id) && row.state !== 'running') || healthCell(row).tag?.type === 'is-danger'
+		},
+
+		// past 90 % of its cores or of its memory limit
+		alarming(row) {
+			const stat = this.statsOf(row)
+			return Boolean(stat) && (this.cpuAlert(row) || this.memoryShare(stat) > ALERT)
+		},
+
+		// Once, when the first measures are in: a container in alert arrives open too. Not later: a load that
+		// crosses the line back and forth would open and leave open a card nobody asked for.
+		openAlerting() {
+			// not before the containers are read: a first reading that failed would use up the one time
+			if (this.alertsOpened || !this.historyRead || !this.withContainer.length || !Object.keys(this.stats).length)
+				return
+			this.alertsOpened = true
+			const open = this.withContainer.filter(row => !this.touched[this.foldKey(row)] && this.alarming(row))
+			if (open.length)
+				this.unfolded = { ...this.unfolded, ...Object.fromEntries(open.map(row => [this.foldKey(row), true])) }
 		},
 
 		// the cores a container may use: its limit, or the machine's without one (only known from a history)
@@ -428,13 +530,6 @@ export default {
 			return this.$t(keys[unit], { n })
 		},
 
-		memoryText(stat) {
-			if (!stat.memory_limit)
-				return shortSize(stat.memory_used, this.locale)
-
-			return `${shortSize(stat.memory_used, this.locale)} / ${shortSize(stat.memory_limit, this.locale)}`
-		},
-
 		memoryShare(stat) {
 			return stat.memory_limit > 0 ? Math.min(100, Math.round((stat.memory_used / stat.memory_limit) * 100)) : null
 		},
@@ -478,6 +573,9 @@ export default {
 					history[id] = read[i]
 			})
 			this.history = history
+			// read while no container was known, it has read nothing: the alerts wait for the next one
+			this.historyRead = this.withContainer.length > 0
+			this.openAlerting()
 		},
 
 		// Failure here is silent on purpose: this runs every few seconds in the
@@ -502,6 +600,7 @@ export default {
 						history[id] = { ...history[id], points: appendPoint(history[id].points, Math.max(now, (history[id].points.at(-1)?.t ?? 0) + 1), byId[row.id].cpu_percent) }
 				}
 				this.history = history
+				this.openAlerting()
 			} catch {
 				// keep the last sample rather than blanking the columns on one bad tick
 			}
@@ -545,6 +644,8 @@ export default {
 				return
 			}
 			this.opened = [...this.opened, row.key]
+			// the check is drawn in the card: a folded one opens for it
+			this.unfolded = { ...this.unfolded, [this.foldKey(row)]: true }
 			this.loadHealth(row)
 		},
 
@@ -611,6 +712,10 @@ export default {
 			try {
 				const res = await this.$openAPI.appManagement.compose.composeAppContainers(this.appId)
 				this.rows = containerRows(res.data.data)
+				// a card that is seen for the first time arrives folded, unless its container needs a look
+				this.unfolded = { ...Object.fromEntries(this.rows.map(row => [this.foldKey(row), this.troubled(row)])), ...this.unfolded }
+				// a history read that came before the containers could open nothing
+				this.openAlerting()
 				if (stats) {
 					this.poller.now()
 					// a container started or recreated since has no history read yet
@@ -634,17 +739,70 @@ export default {
 
 <style lang="scss" scoped>
 .containers-tab {
-  // Eight columns of fixed widths (COLS) that fit the panel at 72rem; on a narrower
-  // window the table scrolls inside its card rather than crushing every cell, and
-  // the dialog itself never scrolls sideways. The card's edges are the wrapper's padding.
-  :deep(.table-wrapper) {
-    overflow-x: auto;
-    padding: 0 0.75rem;
+  // the room of the first reading's spinner
+  &__loading {
+    position: relative;
+    min-height: 6rem;
   }
 
-  :deep(.table) {
-    min-width: 60rem;
-    table-layout: fixed;
+  // a card: its head, the image, four tiles, and the health check when it is open
+  &__card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    min-width: 0;
+
+    // said by the figure in red too: the frame is for the eye that scans the list
+    &.is-alert {
+      border-color: var(--casa-text-danger);
+    }
+  }
+
+  // the name, the state and the health, then the actions at the right; on a narrow window the actions go under
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+  }
+
+  &__name {
+    min-width: 0;
+    max-width: 16rem;
+    font-size: 0.9375rem;
+  }
+
+  &__grow {
+    flex: 1 1 0;
+  }
+
+  &__fold {
+    display: inline-flex;
+    flex: none;
+    padding: 0.125rem;
+    border: 0;
+    border-radius: 0.375rem;
+    background: none;
+    color: var(--casa-text-secondary);
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid $primary;
+    }
+  }
+
+  // what a folded card says of its load, its memory and its ports: in columns from one card to the next
+  &__fig {
+    flex: none;
+    min-width: 7.5rem;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+
+    // "less than 0.1 core of 4" is the longest of the three
+    &[data-fig='cpu'] {
+      min-width: 10.5rem;
+    }
   }
 
   // one line, cut with an ellipsis; the whole text in its title
@@ -655,12 +813,11 @@ export default {
     word-break: normal;
   }
 
-  // the small line under a value: since when, of how many
+  // the small line under a value: of how many, of which limit
   &__sub {
     display: block;
-    margin-top: 0.125rem;
     color: var(--casa-text-secondary);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
   }
 
   &__mono {
@@ -672,10 +829,16 @@ export default {
   &__image {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.5rem;
     min-width: 0;
+    padding: 0.3125rem 0.5rem 0.3125rem 0.625rem;
+    border-radius: 0.5rem;
+    background: var(--casa-hover-tint);
+    font-size: 0.75rem;
 
     .containers-tab__mono {
+      flex: 1 1 0;
+      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -690,6 +853,40 @@ export default {
     background: none;
     color: var(--casa-text-secondary);
     cursor: pointer;
+  }
+
+  // four tiles in a row; two by two on a phone
+  &__tiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.625rem;
+
+    @include mobile {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  &__tile {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3125rem;
+    min-width: 0;
+    min-height: 5.75rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: 0.625rem;
+    background: var(--casa-hover-tint);
+    font-size: 0.8125rem;
+
+    ._value {
+      font-size: 1.125rem;
+      font-weight: 600;
+      line-height: 1.25;
+    }
+  }
+
+  &__label {
+    color: var(--casa-text-secondary);
+    font-size: 0.75rem;
   }
 
   // a port mapping breaking mid-token turned `6881 → 6881/tcp` into a column one character wide
@@ -708,42 +905,46 @@ export default {
     color: var(--casa-chart-primary);
   }
 
-  // the cores, "of 4" under them, the curve under that at 90 × 20
+  // the cores and "of 4" on one line, the curve under them on the width of the tile
   &__cpu {
-    ._value {
-      font-weight: 600;
-      white-space: nowrap;
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.375rem;
+
+    ._of {
+      display: inline;
     }
 
     :deep(.sparkline-box) {
-      width: 90px;
-      margin-top: 0.125rem;
+      flex: 1 0 100%;
+      align-self: flex-end;
+      margin-top: 0.25rem;
     }
 
     :deep(.sparkline) {
-      height: 20px;
+      height: 24px;
     }
   }
 
-  .is-alert {
+  // the figure past 90 % of what the container may use; the card that holds it only gets its frame
+  ._value.is-alert,
+  &__fig.is-alert {
     color: var(--casa-text-danger);
   }
 
-  // used / limit, bar and share; the bar and share wrap under the amount in the narrow column
+  // the amount, its bar, and its share of the limit under it
   &__memory {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: 0.5rem;
-    white-space: nowrap;
+    flex-direction: column;
+    gap: 0.3125rem;
   }
 
   &__bar {
-    flex: none;
-    width: 3rem;
-    height: 0.25rem;
+    height: 0.3125rem;
     overflow: hidden;
-    border-radius: 2px;
+    border-radius: 3px;
     background: var(--casa-divider-soft);
 
     > span {
@@ -757,20 +958,17 @@ export default {
     }
   }
 
-  // the five buttons on one line, at the right
+  // the five buttons on one line
   &__actions {
     display: flex;
-    justify-content: flex-end;
+    flex: none;
     gap: 0.25rem;
   }
 
   // the chip and its chevron, as one control
-  // in the 60 px column a longer word ("Healthy") puts the chevron under the chip
   &__health {
     display: inline-flex;
-    flex-wrap: wrap;
     align-items: center;
-    max-width: 100%;
     padding: 0;
     border: 0;
     background: none;
@@ -778,37 +976,11 @@ export default {
     cursor: pointer;
   }
 
-  // a narrower chip: "Unhealthy" and "Starting up" stay inside the column's gap
-  &__health ._chip {
-    padding-right: 5px;
-    padding-left: 5px;
-  }
-
-  // a state or a health in other words ("En mauvaise santé", "Parado · código 137") wraps
-  // inside its column rather than run over the next; one line keeps the chip's look. A single
-  // word wider than the 60 px column ("Inicializando") is hyphenated in the tab's language,
-  // cut anywhere where the browser has no dictionary for it
-  ._chip.containers-tab__wrap {
-    flex-shrink: 1;
-    min-width: 0;
-    max-width: 100%;
-    overflow-wrap: anywhere;
-    hyphens: auto;
-    height: auto;
-    min-height: 1.375rem;
-    padding-top: 0.125rem;
-    padding-bottom: 0.125rem;
-    line-height: 1.2;
-    text-align: left;
-    white-space: normal;
-  }
-
-  // the health check a line opens: a card of its own inside the table
+  // the health check a chip opens: under the tiles, inside the card of its container
   &__check {
-    padding: 0.75rem 1rem;
-    border: 1px solid $primary;
-    border-radius: 12px;
-    background: var(--casa-surface-card);
+    padding-top: 0.625rem;
+    border-top: 1px solid var(--casa-divider-soft);
+    font-size: 0.8125rem;
   }
 
   // what the check is and how often it runs, its two buttons at the right
@@ -829,49 +1001,6 @@ export default {
     padding: 0.375rem 0.625rem;
     border-radius: 0.5rem;
     background: var(--casa-hover-tint);
-  }
-
-  // the table is the card's body: no ground of its own, edges on the card's padding
-  .settings-card {
-    overflow: hidden;
-  }
-
-  :deep(.table) {
-    background: transparent;
-
-    th {
-      border-width: 0 0 1px;
-      color: var(--casa-text-secondary);
-      font-size: 0.75rem;
-      font-weight: 600;
-    }
-
-    // 4 px each side: the design's 8 px between columns, around the widths of COLS
-    th,
-    td {
-      box-sizing: content-box;
-      padding-right: 4px;
-      padding-left: 4px;
-    }
-
-    td {
-      border-color: var(--casa-divider-soft);
-      vertical-align: middle;
-    }
-
-    tr:last-child td {
-      border-bottom-width: 0;
-    }
-
-    // the line a health check opens under: no ground nor shadow of its own, the card inside frames it
-    tr.detail {
-      background: transparent;
-      box-shadow: none;
-
-      .detail-container {
-        padding: 0.25rem 0;
-      }
-    }
   }
 }
 </style>

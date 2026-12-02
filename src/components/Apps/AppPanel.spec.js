@@ -16,7 +16,7 @@ const COMPOSE = 'name: jarvis\nservices:\n  web:\n    image: nginx\n'
 
 // The settings panel of an installed app, as AppSection opens it. Every other
 // request it makes on its way up never settles: they are not what is under test.
-async function panel(answer, props = {}) {
+async function panel(answer, props = {}, stubs = {}) {
 	const pending = () => new Promise(() => {})
 	const get = answer instanceof Error ? vi.fn().mockRejectedValue(answer) : vi.fn().mockResolvedValue({ data: { data: answer } })
 	const wrapper = shallowMount(AppPanel, {
@@ -30,6 +30,7 @@ async function panel(answer, props = {}) {
 			...props,
 		},
 		global: {
+			stubs,
 			plugins: [Buefy],
 			// the install progress is rendered through it, and nothing here installs
 			directives: { 'dompurify-html': {} },
@@ -200,5 +201,45 @@ describe('closing the panel with a draft open', () => {
 		confirm.mock.calls[0][0].onConfirm()
 		expect(wrapper.emitted('close')).toHaveLength(1)
 		wrapper.unmount()
+	})
+})
+
+describe('appPanel opened on a tab', () => {
+	const none = () => Object.assign(new Error('404'), { response: { status: 404 } })
+	// the Settings form says, when it is made, the name of the app and the service its terminal opens on
+	const Form = {
+		name: 'ComposeConfig',
+		emits: ['updateMainName', 'updateDockerComposeServiceName', 'updateDockerComposeCommands'],
+		created() {
+			this.$emit('updateMainName', 'jarvis')
+			this.$emit('updateDockerComposeServiceName', 'web')
+		},
+		template: '<div data-form></div>',
+	}
+
+	it('opens on Containers when the card asks for it, with the name and the service that only the Settings form says', async () => {
+		const { wrapper } = await panel(none(), { initialTab: 'containers' }, { ComposeConfig: Form })
+
+		expect(wrapper.vm.editorTab).toBe('containers')
+		expect(wrapper.vm.currentInstallId).toBe('jarvis')
+		expect(wrapper.vm.dockerComposeServiceName).toBe('web')
+		expect(wrapper.vm.panelTitle).toBe('jarvis Setting')
+		// the form itself is gone with its tab
+		expect(wrapper.find('[data-form]').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('opens on Settings without a tab or with another one, and on Repository alone for an app without a container', async () => {
+		const plain = await panel(none())
+		expect(plain.wrapper.vm.editorTab).toBe('settings')
+		plain.wrapper.unmount()
+
+		const other = await panel(none(), { initialTab: 'compose' })
+		expect(other.wrapper.vm.editorTab).toBe('settings')
+		other.wrapper.unmount()
+
+		const repository = await panel(gitApp(), { initialTab: 'containers', repositoryOnly: true })
+		expect(repository.wrapper.vm.editorTab).toBe('repository')
+		repository.wrapper.unmount()
 	})
 })

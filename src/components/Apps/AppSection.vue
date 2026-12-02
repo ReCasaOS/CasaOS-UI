@@ -41,6 +41,7 @@
 					<div :id="`favorite-${item.name}`" class="handle">
 						<app-card :favorite="true"
 							:item="item"
+							:containers="containers[item.name] || 0"
 							:memory="memory[item.name] || 0"
 							compact
 							@configApp="showConfigPanel"
@@ -135,7 +136,7 @@
 			<template #item="{ element: item }">
 				<div :id="`app-${item.name}`" :class="[item.vmTile ? 'vm-tile-item' : 'handle', { 'is-dashboard-hidden': isHiddenApp(item) }]">
 					<vm-tile v-if="item.vmTile" :vm="item.vm"></vm-tile>
-					<app-card v-else :compact="compact" :favorite="isFavorite(item)" :item="item" :memory="memory[item.name] || 0"
+					<app-card v-else :compact="compact" :containers="containers[item.name] || 0" :favorite="isFavorite(item)" :item="item" :memory="memory[item.name] || 0"
 						@toggleFavorite="toggleFavorite"
 						@configApp="showConfigPanel"
 						@importApp="showContainerPanel"
@@ -208,7 +209,7 @@ import { APP_STORE_LAUNCH_ID, builtinOpensInNewTab } from '@/mixins/app/appLaunc
 import { STATS_APP_NAME } from '@/components/Stats/entry'
 import { createPoller } from '@/components/Stats/poller'
 import { refresh as refreshBackupStatus } from '@/service/backupStatus'
-import { memoryByApp } from '@/components/Apps/appMemory'
+import { containersByApp, memoryByApp } from '@/components/Apps/appMemory'
 import { FLEET_APP_NAME, fleetApplication, forgetFleet, hasFleet } from '@/components/Fleet/entry'
 import { LOGS_APP_NAME, hasLogs, logsApplication } from '@/components/Logs/entry'
 import { SECURITY_APP_NAME, forgetSecurity, hasSecurity, securityApplication } from '@/components/Security/entry'
@@ -406,6 +407,8 @@ export default {
 			favorites: [],
 			// compact grid: the bytes each app's containers use, by app name
 			memory: {},
+			// how many containers each app has, from the same reading (compact cards)
+			containers: {},
 		}
 	},
 	computed: {
@@ -547,6 +550,7 @@ export default {
 				// the service client brings the router and the store with it: loaded when the poll runs
 				run: () => import('@/service/stats').then(({ statsApi }) => statsApi.list('app_management')).then((raw) => {
 					this.memory = memoryByApp(raw)
+					this.containers = containersByApp(raw)
 				}),
 			})
 			this.memoryPoller.start()
@@ -1208,7 +1212,8 @@ export default {
 		 * @param {boolean} isCasa
 		 * @return {*}
 		 */
-		async showConfigPanel(item, isCasa) {
+		// `tab`: the tab the panel opens on, when it is not its first ('containers')
+		async showConfigPanel(item, isCasa, tab) {
 			const name = item.name
 			this.$messageBus('appsexsiting_open', name)
 			try {
@@ -1258,6 +1263,7 @@ export default {
 						repositoryOnly,
 						// the newer versions the box found for its pinned images
 						newerTags: item.newer_tags || [],
+						initialTab: typeof tab === 'string' ? tab : '',
 					},
 				})
 			} catch (e) {

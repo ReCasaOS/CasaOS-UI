@@ -761,7 +761,6 @@
   "Apps with a newer image: {count}": "Applications avec une image plus récente : {count}",
   "The check did not come back with an answer.": "La vérification n'a pas renvoyé de réponse exploitable.",
   "Containers": "Conteneurs",
-  "One row per container of this app, as Docker sees it right now.": "Une ligne par conteneur de cette application, tel que Docker le voit maintenant.",
   "Service": "Service",
   "State": "État",
   "Image": "Image",
@@ -4286,5 +4285,14 @@
   "Move {name} down": "Descendre {name}",
   "Hide {name}": "Masquer {name}",
   "This card cannot be hidden": "Cette carte ne se masque pas",
-  "Reset to the default layout": "Rétablir la disposition par défaut"
+  "Reset to the default layout": "Rétablir la disposition par défaut",
+  "One card per container of this app, as Docker sees it right now.": "Une carte par conteneur de cette application, tel que Docker le voit maintenant.",
+  "less than {count} core": "moins de {count} cœur",
+  "{share} % of {limit}": "{share} % de {limit}",
+  "No measure: the container is not running.": "Pas de mesure : le conteneur ne tourne pas.",
+  "See its containers": "Voir ses conteneurs",
+  "{size} · {share} %": "{size} · {share} %",
+  "See its {count} containers": "Voir ses {count} conteneurs",
+  "Details of {name}": "Détail de {name}",
+  "Past 90 % of its processor or of its memory": "Au-delà de 90 % de son processeur ou de sa mémoire"
 }

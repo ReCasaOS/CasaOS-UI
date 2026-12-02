@@ -11,3 +11,15 @@ export function memoryByApp(raw) {
 	}
 	return memory
 }
+
+// How many containers each app has, running or not, from the same list. One that Docker no longer lists, known by
+// its recorded history alone, is not one of them.
+export function containersByApp(raw) {
+	const containers = {}
+	for (const item of normalizeItems(raw, 'app_management')) {
+		if (item.kind === 'app-container' && item.app && !item.removed) {
+			containers[item.app] = (containers[item.app] || 0) + 1
+		}
+	}
+	return containers
+}

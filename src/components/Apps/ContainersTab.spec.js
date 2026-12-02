@@ -39,6 +39,12 @@ vi.mock('@/assets/lang', async () => ({
 			'{count} containers',
 			'{count} service',
 			'{count} services',
+			'{count} port',
+			'{count} ports',
+			'less than {count} core',
+			'{share} % of {limit}',
+			'{size} · {share} %',
+			'Details of {name}',
 		].map(key => [key, key])),
 		fr_fr: (await import('@/assets/lang/fr_FR.json')).default,
 	},
@@ -119,7 +125,16 @@ async function setup(response = { data: { data: DATA } }, overrides = {}) {
 		},
 	})
 	await flushPromises()
+	// An app of more than two containers folds its cards to a line. The tests of what a card says open them all,
+	// as somebody would; the ones of the folding ask for the tab as it arrives.
+	if (!overrides.asItArrives)
+		await unfold(wrapper)
 	return { wrapper, composeAppContainers, setContainerStatus, getContainerStats, getContainerHealth }
+}
+
+async function unfold(wrapper) {
+	for (const button of wrapper.findAll('[data-action="fold"][aria-expanded="false"]'))
+		await button.trigger('click')
 }
 
 describe('containersTab', () => {
@@ -127,7 +142,7 @@ describe('containersTab', () => {
 		const { wrapper, composeAppContainers } = await setup()
 		expect(composeAppContainers).toHaveBeenCalledWith('jellyfin')
 
-		const rows = wrapper.findAll('tbody tr')
+		const rows = wrapper.findAll('[data-container]')
 		// jellyfin, backup, idle, and BOTH workers -- five containers, four services.
 		expect(rows).toHaveLength(5)
 		expect(rows[0].text()).toContain('jellyfin')
@@ -140,38 +155,32 @@ describe('containersTab', () => {
 		wrapper.unmount()
 	})
 
-	it('lets the chips of the state and the health wrap in their columns: translated, they are longer', async () => {
+	it('says the state and the health as chips in the head of the card, the health one opening its check', async () => {
 		const { wrapper } = await setup()
-		const rows = wrapper.findAll('tbody tr')
+		const rows = wrapper.findAll('[data-container]')
 
-		expect(rows[1].find('._chip').classes()).toContain('containers-tab__wrap')
-		expect(rows[0].find('.containers-tab__health ._chip').classes()).toContain('containers-tab__wrap')
+		expect(rows[1].find('[data-state]').classes()).toContain('_chip')
+		expect(rows[1].find('[data-state]').text()).toBe('Stopped · code 137')
+		expect(rows[0].find('.containers-tab__health ._chip').text()).toBe('Healthy')
 		wrapper.unmount()
 	})
 
-	it('has eight columns, sized to fit the panel', async () => {
+	it('has four tiles per card: the load, the memory, the published ports, and how long under the word of the state', async () => {
 		const { wrapper } = await setup()
-		const heads = wrapper.findAll('thead th')
+		const rows = wrapper.findAll('[data-container]')
 
-		expect(heads.map(th => th.text())).toEqual(['Service', 'State', 'Health', 'Image', 'CPU', 'Memory', 'Published ports', 'Actions'])
-		// the widths of the chosen design; the image takes what is left
-		expect(heads.map(th => th.attributes('style') || '')).toEqual([
-			'width: 118px;',
-			'width: 118px;',
-			'width: 60px;',
-			'',
-			'width: 96px;',
-			'width: 110px;',
-			'width: 126px;',
-			'width: 172px;',
-		])
+		expect(rows[0].findAll('[data-tile]').map(tile => tile.attributes('data-tile'))).toEqual(['cpu', 'memory', 'ports', 'age'])
+		expect(rows[0].findAll('.containers-tab__label').map(label => label.text())).toEqual(['CPU', 'Memory', 'Published ports', 'Running'])
+		expect(rows[1].find('[data-tile="age"] .containers-tab__label').text()).toBe('Stopped')
+		// no table any more
+		expect(wrapper.find('table').exists()).toBe(false)
 		wrapper.unmount()
 	})
 
 	it('says the state in French: the exit code in the chip, the time under it', async () => {
 		await inFrench(async () => {
 			const { wrapper } = await setup()
-			const rows = wrapper.findAll('tbody tr')
+			const rows = wrapper.findAll('[data-container]')
 
 			expect(rows[0].text()).toContain('depuis 2 min')
 			expect(rows[1].find('._chip').text()).toBe('Arrêté · code 137')
@@ -181,22 +190,20 @@ describe('containersTab', () => {
 		})
 	})
 
-	it('says a running container without a health check with a dash, not words', async () => {
+	it('shows no health chip on a running container without a check, and says so to who cannot see there is none', async () => {
 		await inFrench(async () => {
 			const { wrapper } = await setup()
-			const dash = wrapper.findAll('tbody tr')[3].find('[title="Pas de test de santé"]')
+			const worker = wrapper.findAll('[data-container]')[3]
 
-			// the dash is not read out, the words are
-			expect(dash.find('[aria-hidden="true"]').text()).toBe('—')
-			expect(dash.find('.is-sr-only').text()).toBe('Pas de test de santé')
-			expect(dash.attributes('aria-label')).toBeUndefined()
+			expect(worker.find('.containers-tab__health').exists()).toBe(false)
+			expect(worker.find('.containers-tab__head .is-sr-only').text()).toBe('Pas de test de santé')
 			wrapper.unmount()
 		})
 	})
 
 	it('names the containers of a scaled service, and only those', async () => {
 		const { wrapper } = await setup()
-		const rows = wrapper.findAll('tbody tr')
+		const rows = wrapper.findAll('[data-container]')
 
 		expect(rows[3].text()).toContain('media-worker-1')
 		expect(rows[4].text()).toContain('media-worker-2')
@@ -208,11 +215,15 @@ describe('containersTab', () => {
 
 	it('shows a service Docker runs nothing for, with nothing to open on it', async () => {
 		const { wrapper } = await setup()
-		const idle = wrapper.findAll('tbody tr')[2]
+		const idle = wrapper.findAll('[data-container]')[2]
 
 		expect(idle.text()).toContain('idle')
 		expect(idle.text()).toContain('No container')
-		idle.findAll('button').forEach(button => expect(button.attributes('disabled')).toBeDefined())
+		idle.findAll('.containers-tab__actions button').forEach(button => expect(button.attributes('disabled')).toBeDefined())
+		// nor a container that would have stopped: its tiles keep the dash
+		expect(idle.findAll('[data-unmeasured]').map(tile => tile.text())).toEqual(['—', '—'])
+		// a line of the compose file with no container: no figure to fold onto its line
+		expect(idle.find('[data-fig]').exists()).toBe(false)
 		wrapper.unmount()
 	})
 
@@ -220,7 +231,7 @@ describe('containersTab', () => {
 		const { wrapper } = await setup()
 		// by name, not by position: the row grew start/stop/restart buttons in front
 		// of these two, and an index would have moved with them
-		const row = wrapper.findAll('tbody tr')[4]
+		const row = wrapper.findAll('[data-container]')[4]
 
 		await row.find('[data-action="logs"]').trigger('click')
 		await row.find('[data-action="terminal"]').trigger('click')
@@ -234,7 +245,7 @@ describe('containersTab', () => {
 
 	it('offers no terminal on a service that is not running', async () => {
 		const { wrapper } = await setup()
-		const stopped = wrapper.findAll('tbody tr')[1]
+		const stopped = wrapper.findAll('[data-container]')[1]
 
 		expect(stopped.find('[data-action="logs"]').attributes('disabled')).toBeUndefined()
 		expect(stopped.find('[data-action="terminal"]').attributes('disabled')).toBeDefined()
@@ -244,7 +255,7 @@ describe('containersTab', () => {
 	it('acts on one container rather than on the whole stack', async () => {
 		const { wrapper, composeAppContainers, setContainerStatus } = await setup()
 
-		await wrapper.findAll('tbody tr')[0].find('[data-action="restart"]').trigger('click')
+		await wrapper.findAll('[data-container]')[0].find('[data-action="restart"]').trigger('click')
 		await flushPromises()
 
 		// the container's own id, not the service name: a scaled service holds several
@@ -256,7 +267,7 @@ describe('containersTab', () => {
 
 	it('offers stop to a running container and start to a stopped one', async () => {
 		const { wrapper } = await setup()
-		const rows = wrapper.findAll('tbody tr')
+		const rows = wrapper.findAll('[data-container]')
 
 		expect(rows[0].find('[data-action="stop"]').exists()).toBe(true)
 		expect(rows[0].find('[data-action="start"]').exists()).toBe(false)
@@ -272,7 +283,7 @@ describe('containersTab', () => {
 		const setContainerStatus = vi.fn().mockRejectedValue({ response: { data: { message: 'container is being removed' } } })
 		const { wrapper } = await setup(undefined, { setContainerStatus, toast })
 
-		await wrapper.findAll('tbody tr')[0].find('[data-action="stop"]').trigger('click')
+		await wrapper.findAll('[data-container]')[0].find('[data-action="stop"]').trigger('click')
 		await flushPromises()
 
 		expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'container is being removed' }))
@@ -287,15 +298,17 @@ describe('containersTab', () => {
 		})
 		const { wrapper } = await setup(undefined, { getContainerStats })
 		await flushPromises()
-		const rows = wrapper.findAll('tbody tr')
+		const rows = wrapper.findAll('[data-container]')
 
 		// in cores: 212.34 % of one core is 2.1 of them
 		expect(rows[0].find('.containers-tab__cpu').text()).toContain('2.1 cores')
-		expect(rows[0].text()).toContain('256 MB / 8 GB')
+		expect(rows[0].find('[data-memory]').text()).toContain('256 MB')
+		expect(rows[0].find('[data-memory]').text()).toContain('3 % of 8 GB')
 		// `backup` is stopped, so it was never sampled -- and "not measured" is not
-		// the same answer as "using nothing"
-		expect(rows[1].findAll('td')[4].text()).toBe('—')
-		expect(rows[1].findAll('td')[5].text()).toBe('—')
+		// the same answer as "using nothing": each tile says why it has no figure
+		expect(rows[1].findAll('[data-unmeasured]').map(tile => tile.text())).toEqual(['No measure: the container is not running.', 'No measure: the container is not running.'])
+		// a container that runs and was not sampled keeps the dash
+		expect(rows[3].findAll('[data-unmeasured]').map(tile => tile.text())).toEqual(['—', '—'])
 		wrapper.unmount()
 	})
 
@@ -334,7 +347,7 @@ describe('containersTab', () => {
 		const { wrapper, getContainerHealth } = await setup()
 		expect(wrapper.find('[data-health-detail]').exists()).toBe(false)
 
-		await wrapper.findAll('tbody tr')[0].find('[data-action="health"]').trigger('click')
+		await wrapper.findAll('[data-container]')[0].find('[data-action="health"]').trigger('click')
 		await flushPromises()
 
 		expect(getContainerHealth).toHaveBeenCalledWith('jellyfin', 'j1')
@@ -347,7 +360,7 @@ describe('containersTab', () => {
 		expect(detail.text()).toContain('passed')
 
 		// the chip closes what it opened
-		await wrapper.findAll('tbody tr')[0].find('[data-action="health"]').trigger('click')
+		await wrapper.findAll('[data-container]')[0].find('[data-action="health"]').trigger('click')
 		expect(wrapper.find('[data-health-detail]').exists()).toBe(false)
 		wrapper.unmount()
 	})
@@ -456,7 +469,7 @@ describe('containersTab', () => {
 			statsApi.series.mockResolvedValue(SERIES)
 			const { wrapper } = await setup(undefined, withStats())
 			await flushPromises()
-			const rows = wrapper.findAll('tbody tr')
+			const rows = wrapper.findAll('[data-container]')
 
 			expect(statsApi.list).toHaveBeenCalledTimes(1)
 			expect(statsApi.list).toHaveBeenCalledWith('app_management')
@@ -474,7 +487,7 @@ describe('containersTab', () => {
 			statsApi.series.mockResolvedValue(LIMITED)
 			const calm = await setup(undefined, statsOf({ container_id: 'j1', cpu_percent: 170, memory_used: 1, memory_limit: 0 }))
 			await flushPromises()
-			const cell = calm.wrapper.findAll('tbody tr')[0].find('.containers-tab__cpu')
+			const cell = calm.wrapper.findAll('[data-container]')[0].find('.containers-tab__cpu')
 			expect(cell.attributes('title')).toBe('2 cores allocated')
 			expect(cell.find('._of').text()).toBe('of 2')
 			expect(cell.find('.is-alert').exists()).toBe(false)
@@ -482,7 +495,7 @@ describe('containersTab', () => {
 
 			const busy = await setup(undefined, statsOf({ container_id: 'j1', cpu_percent: 185, memory_used: 1, memory_limit: 0 }))
 			await flushPromises()
-			expect(busy.wrapper.findAll('tbody tr')[0].find('.containers-tab__cpu .is-alert').exists()).toBe(true)
+			expect(busy.wrapper.findAll('[data-container]')[0].find('.containers-tab__cpu .is-alert').exists()).toBe(true)
 			busy.wrapper.unmount()
 		})
 
@@ -492,7 +505,7 @@ describe('containersTab', () => {
 			statsApi.series.mockResolvedValue(SERIES)
 			const { wrapper } = await setup(undefined, statsOf({ container_id: 'w1', cpu_percent: 380, memory_used: 1, memory_limit: 0 }))
 			await flushPromises()
-			expect(wrapper.findAll('tbody tr')[3].find('.containers-tab__cpu .is-alert').exists()).toBe(true)
+			expect(wrapper.findAll('[data-container]')[3].find('.containers-tab__cpu .is-alert').exists()).toBe(true)
 			wrapper.unmount()
 		})
 
@@ -512,7 +525,7 @@ describe('containersTab', () => {
 				await flushPromises()
 				// 0.1 + 0.2
 				expect(wrapper.find('[data-total]').text()).toBe('2 Mo · 0,1 cœur sur 0,3')
-				expect(wrapper.findAll('tbody tr')[1].find('.containers-tab__cpu').attributes('title')).toBe('0,2 cœur alloué')
+				expect(wrapper.findAll('[data-container]')[1].find('.containers-tab__cpu').attributes('title')).toBe('0,2 cœur alloué')
 				wrapper.unmount()
 			})
 
@@ -520,7 +533,7 @@ describe('containersTab', () => {
 			await inFrench(async () => {
 				const { wrapper } = await setup(undefined, statsOf({ container_id: 'j1', cpu_percent: 5, memory_used: 1, memory_limit: 0 }))
 				await flushPromises()
-				const cell = wrapper.findAll('tbody tr')[0].find('.containers-tab__cpu')
+				const cell = wrapper.findAll('[data-container]')[0].find('.containers-tab__cpu')
 				expect(cell.find('._of').text()).toBe('sur 1,5')
 				expect(cell.attributes('title')).toBe('1,5 cœur alloué')
 				wrapper.unmount()
@@ -529,7 +542,7 @@ describe('containersTab', () => {
 			alloc['app:jellyfin:jellyfin:1'] = 1
 			const { wrapper } = await setup(undefined, statsOf({ container_id: 'j1', cpu_percent: 5, memory_used: 1, memory_limit: 0 }))
 			await flushPromises()
-			expect(wrapper.findAll('tbody tr')[0].find('.containers-tab__cpu').attributes('title')).toBe('1 core allocated')
+			expect(wrapper.findAll('[data-container]')[0].find('.containers-tab__cpu').attributes('title')).toBe('1 core allocated')
 			wrapper.unmount()
 		})
 
@@ -557,7 +570,7 @@ describe('containersTab', () => {
 					{ container_id: 'w2', cpu_percent: 400, memory_used: 1, memory_limit: 0 },
 				))
 				await flushPromises()
-				const [one, two] = wrapper.findAll('tbody tr')
+				const [one, two] = wrapper.findAll('[data-container]')
 				expect(one.find('svg.sparkline').exists()).toBe(true)
 				expect(two.find('svg.sparkline').exists()).toBe(false)
 
@@ -578,7 +591,7 @@ describe('containersTab', () => {
 				statsApi.series.mockResolvedValue(SERIES)
 				const { wrapper, getContainerStats } = await setup(undefined, withStats())
 				await flushPromises()
-				const segments = () => (wrapper.find('tbody tr svg.sparkline path').attributes('d').match(/[ML]/g) || []).length
+				const segments = () => (wrapper.find('[data-container] svg.sparkline path').attributes('d').match(/[ML]/g) || []).length
 				const before = segments()
 
 				const calls = getContainerStats.mock.calls.length
@@ -588,7 +601,7 @@ describe('containersTab', () => {
 				// at the end of the curve: a sample stamped before the history would be dropped among its points
 				expect(segments()).toBe(before + 1)
 				// no limit: scaled like Statistics, the highest point + 10 % (110): 100 % of one core is y = 28 - 28 × 100 / 110
-				expect(wrapper.find('tbody tr svg.sparkline path').attributes('d')).toMatch(/ 2\.55$/)
+				expect(wrapper.find('[data-container] svg.sparkline path').attributes('d')).toMatch(/ 2\.55$/)
 				wrapper.unmount()
 			} finally {
 				vi.useRealTimers()
@@ -601,14 +614,14 @@ describe('containersTab', () => {
 			const limited = await setup(undefined, statsOf({ container_id: 'j1', cpu_percent: 40, memory_used: 1, memory_limit: 0 }))
 			await flushPromises()
 			// 40 % of one core on 2 cores (200): y = 28 - 28 × 0.2
-			expect(limited.wrapper.find('tbody tr svg.sparkline path').attributes('d')).toMatch(/ 22\.4$/)
+			expect(limited.wrapper.find('[data-container] svg.sparkline path').attributes('d')).toMatch(/ 22\.4$/)
 			limited.wrapper.unmount()
 
 			statsApi.series.mockResolvedValue({ ...SERIES, series: [{ chart: 'cpu', name: 'user', unit: 'percent', points: points(200) }] })
 			const busy = await setup(undefined, statsOf({ container_id: 'j1', cpu_percent: 200, memory_used: 1, memory_limit: 0 }))
 			await flushPromises()
 			// 200 % without a limit: the top is 220, not the machine's 400
-			expect(busy.wrapper.find('tbody tr svg.sparkline path').attributes('d')).toMatch(/ 2\.55$/)
+			expect(busy.wrapper.find('[data-container] svg.sparkline path').attributes('d')).toMatch(/ 2\.55$/)
 			busy.wrapper.unmount()
 		})
 
@@ -631,7 +644,7 @@ describe('containersTab', () => {
 			const getContainerStats = vi.fn().mockResolvedValue({ data: { data: [{ container_id: 'j1', cpu_percent: 150, memory_used: 1, memory_limit: 0 }] } })
 			const { wrapper } = await setup(undefined, { getContainerStats })
 			await flushPromises()
-			expect(wrapper.findAll('tbody tr')[0].find('.containers-tab__cpu .is-alert').exists()).toBe(false)
+			expect(wrapper.findAll('[data-container]')[0].find('.containers-tab__cpu .is-alert').exists()).toBe(false)
 			wrapper.unmount()
 		})
 
@@ -640,7 +653,7 @@ describe('containersTab', () => {
 			statsApi.series.mockResolvedValue(SERIES)
 			const { wrapper } = await setup(undefined, withStats())
 			await flushPromises()
-			const worker = wrapper.findAll('tbody tr')[3]
+			const worker = wrapper.findAll('[data-container]')[3]
 
 			expect(worker.find('svg.sparkline').exists()).toBe(false)
 			// its allocation unknown, the machine's cores (from jellyfin's history) stand for it
@@ -654,27 +667,28 @@ describe('containersTab', () => {
 			statsApi.list.mockRejectedValue(new Error('forbidden'))
 			const { wrapper } = await setup(undefined, withStats())
 			await flushPromises()
-			const rows = wrapper.findAll('tbody tr')
+			const rows = wrapper.findAll('[data-container]')
 
 			expect(wrapper.find('svg.sparkline').exists()).toBe(false)
 			expect(statsApi.series).not.toHaveBeenCalled()
 			// no history, no allocation: the cores alone
 			expect(rows[0].find('.containers-tab__cpu').text()).toBe('1 core')
-			expect(rows[0].text()).toContain('252 MB / 23.4 GB')
+			expect(rows[0].find('[data-memory]').text()).toContain('252 MB')
 			wrapper.unmount()
 		})
 
-		it('says the memory on one line, with a bar and its share', async () => {
+		it('says the memory, its bar, and its share of the limit; "No limit" without one', async () => {
 			const { wrapper } = await setup(undefined, withStats())
 			await flushPromises()
-			const memory = wrapper.findAll('tbody tr')[0].find('[data-memory]')
+			const memory = wrapper.findAll('[data-container]')[0].find('[data-memory]')
 
-			expect(memory.text()).toContain('252 MB / 23.4 GB')
-			expect(memory.text()).toContain('1 %')
+			expect(memory.find('._value').text()).toBe('252 MB')
+			expect(memory.text()).toContain('1 % of 23.4 GB')
 			expect(memory.find('.containers-tab__bar').exists()).toBe(true)
-			// no limit: the amount alone
-			const worker = wrapper.findAll('tbody tr')[3].find('[data-memory]')
-			expect(worker.text()).toBe('1 MB')
+			// no limit: the amount, and the words
+			const worker = wrapper.findAll('[data-container]')[3].find('[data-memory]')
+			expect(worker.find('._value').text()).toBe('1 MB')
+			expect(worker.text()).toContain('No limit')
 			expect(worker.find('.containers-tab__bar').exists()).toBe(false)
 			wrapper.unmount()
 		})
@@ -683,7 +697,7 @@ describe('containersTab', () => {
 			const writeText = vi.fn().mockResolvedValue()
 			Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
 			const { wrapper } = await setup(undefined, { toast: vi.fn() })
-			const row = wrapper.findAll('tbody tr')[0]
+			const row = wrapper.findAll('[data-container]')[0]
 
 			expect(row.find('[title="jellyfin/jellyfin:10.9"]').exists()).toBe(true)
 			await row.find('[data-action="copy-image"]').trigger('click')
@@ -716,14 +730,14 @@ describe('containersTab', () => {
 					{ container_id: 'w2', cpu_percent: 0, memory_used: 1, memory_limit: 0 },
 				))
 				await flushPromises()
-				const cpu = n => wrapper.findAll('tbody tr')[n].find('.containers-tab__cpu')
+				const cpu = n => wrapper.findAll('[data-container]')[n].find('.containers-tab__cpu')
 
 				expect(cpu(0).find('._value').text()).toBe('2,1 cœurs')
 				expect(cpu(0).find('._of').text()).toBe('sur 4')
 				expect(cpu(3).find('._value').text()).toBe('1,9 cœur')
 				expect(cpu(4).find('._value').text()).toBe('0 cœur')
 				// stopped: not measured
-				expect(wrapper.findAll('tbody tr')[1].findAll('td')[4].text()).toBe('—')
+				expect(wrapper.findAll('[data-container]')[1].find('[data-tile="cpu"] [data-unmeasured]').text()).toBe('Pas de mesure : le conteneur ne tourne pas.')
 				wrapper.unmount()
 			})
 		})
@@ -745,7 +759,7 @@ describe('containersTab', () => {
 
 		it('links the port of the app\'s web interface, and only that one', async () => {
 			const { wrapper } = await setup(undefined, { props: { webUi: { port_map: '8096', scheme: 'http', hostname: '', index: '/web' } } })
-			const chip = wrapper.findAll('tbody tr')[0].find('a.containers-tab__port')
+			const chip = wrapper.findAll('[data-container]')[0].find('a.containers-tab__port')
 
 			expect(chip.attributes('href')).toBe('http://10.0.0.5:8096/web')
 			expect(chip.text()).toBe('8096 → 8096/tcp')
@@ -787,6 +801,38 @@ describe('containersTab', () => {
 			}
 		})
 
+		it('writes a load that one decimal would call 0 as less than a tenth of a core, and a load of none as 0', async () => {
+			await inFrench(async () => {
+				const { wrapper } = await setup(undefined, statsOf(
+					{ container_id: 'j1', cpu_percent: 0.2, memory_used: 1, memory_limit: 0 },
+					{ container_id: 'w1', cpu_percent: 0, memory_used: 1, memory_limit: 0 },
+					{ container_id: 'w2', cpu_percent: 5, memory_used: 1, memory_limit: 0 },
+				))
+				await flushPromises()
+				const cpu = n => wrapper.findAll('[data-container]')[n].find('.containers-tab__cpu ._value').text()
+
+				expect(cpu(0)).toBe('moins de 0,1 cœur')
+				expect(cpu(3)).toBe('0 cœur')
+				expect(cpu(4)).toBe('0,1 cœur')
+				wrapper.unmount()
+			})
+		})
+
+		it('opens the card of a container past 90 % of its cores, once the history said how many it may use', async () => {
+			statsApi.list.mockResolvedValue(ITEMS)
+			statsApi.series.mockResolvedValue(SERIES)
+			const { wrapper } = await setup(undefined, { ...statsOf({ container_id: 'j1', cpu_percent: 390, memory_used: 1, memory_limit: 0 }, { container_id: 'w1', cpu_percent: 300, memory_used: 1, memory_limit: 0 }), asItArrives: true })
+			await flushPromises()
+			const cards = wrapper.findAll('[data-container]')
+
+			// 3.9 cores of 4 is an alert, 3 of 4 is not
+			expect(cards[0].classes()).toContain('is-alert')
+			expect(cards[0].classes()).not.toContain('is-folded')
+			expect(cards[0].find('[data-tile="cpu"] .containers-tab__label').text()).toBe('CPU, last 15 minutes')
+			expect(cards[3].classes()).toContain('is-folded')
+			wrapper.unmount()
+		})
+
 		it('stops reading the history once the tab is gone', async () => {
 			statsApi.list.mockResolvedValue(ITEMS)
 			let answer
@@ -802,5 +848,204 @@ describe('containersTab', () => {
 			await flushPromises()
 			expect(statsApi.list).toHaveBeenCalledTimes(1)
 		})
+	})
+})
+
+describe('containersTab, folded past two containers', () => {
+	const two = { main: 'jellyfin', containers: { jellyfin: DATA.containers.jellyfin, worker: [DATA.containers.worker[0]] } }
+	const stats = (...list) => ({ getContainerStats: vi.fn().mockResolvedValue({ data: { data: list } }), asItArrives: true })
+	const open = wrapper => wrapper.findAll('[data-container]').map(card => !card.classes().includes('is-folded'))
+
+	it('shows the cards of one or two containers whole, with nothing to fold', async () => {
+		const { wrapper } = await setup({ data: { data: two } }, { asItArrives: true })
+
+		expect(open(wrapper)).toEqual([true, true])
+		expect(wrapper.find('[data-action="fold"]').exists()).toBe(false)
+		expect(wrapper.findAll('[data-tile]')).toHaveLength(8)
+		wrapper.unmount()
+	})
+
+	it('folds the cards of more than two to a line, and opens the one that is stopped', async () => {
+		const { wrapper } = await setup(undefined, stats({ container_id: 'j1', cpu_percent: 212.3, memory_used: 268435456, memory_limit: 8589934592 }))
+		await flushPromises()
+		const cards = wrapper.findAll('[data-container]')
+
+		// jellyfin, backup (stopped), idle (no container), two workers
+		expect(open(wrapper)).toEqual([false, true, false, false, false])
+		// the folded line keeps the load, the memory and the ports, and the five actions
+		expect(cards[0].findAll('[data-fig]').map(fig => fig.text())).toEqual(['CPU: 2.1 cores', 'Memory: 256 MB · 3 %', '1 port'])
+		expect(cards[0].findAll('.containers-tab__actions button')).toHaveLength(5)
+		expect(cards[0].find('[data-tile]').exists()).toBe(false)
+		expect(cards[3].find('[data-fig="ports"]').text()).toBe('no port')
+		// the open one has its tiles
+		expect(cards[1].findAll('[data-tile]')).toHaveLength(4)
+		wrapper.unmount()
+	})
+
+	it('opens and folds a card on its chevron, and says which way it goes', async () => {
+		const { wrapper } = await setup(undefined, { asItArrives: true })
+		const card = () => wrapper.findAll('[data-container]')[0]
+
+		expect(card().find('[data-action="fold"]').attributes()).toMatchObject({ 'aria-expanded': 'false', 'aria-label': 'Details of jellyfin' })
+		await card().find('[data-action="fold"]').trigger('click')
+		expect(card().classes()).not.toContain('is-folded')
+		expect(card().findAll('[data-tile]')).toHaveLength(4)
+		expect(card().find('[data-action="fold"]').attributes('aria-expanded')).toBe('true')
+		await card().find('[data-action="fold"]').trigger('click')
+		expect(card().classes()).toContain('is-folded')
+		// a refresh leaves the choice alone, folded or open
+		const refresh = async () => {
+			await wrapper.findAll('button').find(b => b.text() === 'Refresh').trigger('click')
+			await flushPromises()
+		}
+		await refresh()
+		expect(open(wrapper)).toEqual([false, true, false, false, false])
+		await wrapper.findAll('[data-container]')[3].find('[data-action="fold"]').trigger('click')
+		await wrapper.findAll('[data-container]')[1].find('[data-action="fold"]').trigger('click')
+		await refresh()
+		expect(open(wrapper)).toEqual([false, false, false, true, false])
+		wrapper.unmount()
+	})
+
+	it('keeps the choice of a card whose container was made again under the same name', async () => {
+		const composeAppContainers = vi.fn().mockResolvedValue({ data: { data: DATA } })
+		const wrapper = mount(ContainersTab, {
+			props: { appId: 'jellyfin' },
+			global: { plugins: [Buefy, i18n], mocks: { $baseIp: '10.0.0.5', $openAPI: { appManagement: { compose: { composeAppContainers } } }, $api: { container: { getContainerStats: vi.fn().mockResolvedValue({ data: { data: [] } }) } } } },
+		})
+		await flushPromises()
+		await wrapper.findAll('[data-container]')[0].find('[data-action="fold"]').trigger('click')
+		expect(open(wrapper)[0]).toBe(true)
+		// an update: the same container name, another id
+		const again = JSON.parse(JSON.stringify(DATA))
+		again.containers.jellyfin[0].ID = 'j2'
+		composeAppContainers.mockResolvedValue({ data: { data: again } })
+		await wrapper.findAll('button').find(b => b.text() === 'Refresh').trigger('click')
+		await flushPromises()
+		expect(open(wrapper)[0]).toBe(true)
+		wrapper.unmount()
+	})
+
+	it('opens the card of a container whose health check fails', async () => {
+		const sick = JSON.parse(JSON.stringify(DATA))
+		Object.assign(sick.containers.worker[1], { Health: 'unhealthy', Status: 'Up 3 hours (unhealthy)' })
+		const { wrapper } = await setup({ data: { data: sick } }, { asItArrives: true })
+
+		expect(open(wrapper)).toEqual([false, true, false, false, true])
+		wrapper.unmount()
+	})
+
+	it('closes the health check of a card that is folded: its chip then says closed, and one click opens both again', async () => {
+		const { wrapper, getContainerHealth } = await setup(undefined, { asItArrives: true })
+		const card = () => wrapper.findAll('[data-container]')[0]
+
+		await card().find('[data-action="health"]').trigger('click')
+		await flushPromises()
+		await card().find('[data-action="fold"]').trigger('click')
+		expect(card().classes()).toContain('is-folded')
+		expect(card().find('[data-action="health"]').attributes('aria-expanded')).toBe('false')
+		// nothing reads a check nobody sees
+		const reads = getContainerHealth.mock.calls.length
+		await wrapper.findAll('button').find(b => b.text() === 'Refresh').trigger('click')
+		await flushPromises()
+		expect(getContainerHealth.mock.calls.length).toBe(reads)
+		await card().find('[data-action="health"]').trigger('click')
+		await flushPromises()
+		expect(card().classes()).not.toContain('is-folded')
+		expect(card().find('[data-health-detail]').exists()).toBe(true)
+		wrapper.unmount()
+	})
+
+	it('opens a folded card for the health check its chip asks for', async () => {
+		const { wrapper } = await setup(undefined, { asItArrives: true })
+
+		await wrapper.findAll('[data-container]')[0].find('[data-action="health"]').trigger('click')
+		await flushPromises()
+		expect(wrapper.findAll('[data-container]')[0].classes()).not.toContain('is-folded')
+		expect(wrapper.findAll('[data-container]')[0].find('[data-health-detail]').exists()).toBe(true)
+		wrapper.unmount()
+	})
+
+	it('opens once the card of a container in alert when the first measures come, and marks it', async () => {
+		// no limit of processor is known without a history: the memory past 90 % of its limit is the alert here
+		const { wrapper } = await setup(undefined, stats(
+			{ container_id: 'w1', cpu_percent: 10, memory_used: 95, memory_limit: 100 },
+			{ container_id: 'w2', cpu_percent: 10, memory_used: 10, memory_limit: 100 },
+		))
+		await flushPromises()
+
+		expect(open(wrapper)).toEqual([false, true, false, true, false])
+		expect(wrapper.findAll('[data-container]')[3].classes()).toContain('is-alert')
+		expect(wrapper.findAll('[data-container]')[4].classes()).not.toContain('is-alert')
+		// and the red has its words
+		expect(wrapper.findAll('[data-container]')[3].find('[data-alert]').exists()).toBe(true)
+		expect(wrapper.findAll('[data-container]')[4].find('[data-alert]').exists()).toBe(false)
+		// the one time is not used up by a first reading of the containers that failed: see the next test
+		// folded again by somebody, it stays folded while the alert lasts
+		await wrapper.findAll('[data-container]')[3].find('[data-action="fold"]').trigger('click')
+		wrapper.vm.poller.now()
+		await flushPromises()
+		expect(open(wrapper)).toEqual([false, true, false, false, false])
+		wrapper.unmount()
+	})
+
+	it('still opens the card in alert when the containers could only be read at the second try', async () => {
+		const composeAppContainers = vi.fn().mockRejectedValueOnce(new Error('timeout')).mockResolvedValue({ data: { data: DATA } })
+		const wrapper = mount(ContainersTab, {
+			props: { appId: 'jellyfin' },
+			global: { plugins: [Buefy, i18n], mocks: { $baseIp: '10.0.0.5', $openAPI: { appManagement: { compose: { composeAppContainers } } }, $api: { container: { getContainerStats: vi.fn().mockResolvedValue({ data: { data: [{ container_id: 'w1', cpu_percent: 10, memory_used: 95, memory_limit: 100 }] } }) } } } },
+		})
+		await flushPromises()
+		expect(wrapper.find('.message.is-danger').exists()).toBe(true)
+		await wrapper.findAll('button').find(b => b.text() === 'Refresh').trigger('click')
+		await flushPromises()
+		expect(open(wrapper)).toEqual([false, true, false, true, false])
+		wrapper.unmount()
+	})
+
+	it('still opens the card past 90 % of its cores, which only the history tells, when the containers came at the second try', async () => {
+		const composeAppContainers = vi.fn().mockRejectedValueOnce(new Error('timeout')).mockResolvedValue({ data: { data: DATA } })
+		statsApi.list.mockResolvedValue({ items: [{ id: 'app:jellyfin:jellyfin:1', name: 'jellyfin', app: 'jellyfin', kind: 'app-container' }] })
+		const points = [[1000, 190, 190, 190], [1005, 190, 190, 190]]
+		statsApi.series.mockResolvedValue({ id: 'app:jellyfin:jellyfin:1', step_seconds: 5, scale: { cpu: 'percent_of_one_core', cpu_allocation: 2 }, notes: [], series: [{ chart: 'cpu', name: 'user', unit: 'percent', points }] })
+		const wrapper = mount(ContainersTab, {
+			props: { appId: 'jellyfin' },
+			global: { plugins: [Buefy, i18n], mocks: { $baseIp: '10.0.0.5', $openAPI: { appManagement: { compose: { composeAppContainers } } }, $api: { container: { getContainerStats: vi.fn().mockResolvedValue({ data: { data: [{ container_id: 'j1', cpu_percent: 195, memory_used: 10, memory_limit: 0 }] } }) } } } },
+		})
+		await flushPromises()
+		await wrapper.findAll('button').find(b => b.text() === 'Refresh').trigger('click')
+		await flushPromises()
+		expect(open(wrapper)).toEqual([true, true, false, false, false])
+		wrapper.unmount()
+	})
+
+	it('leaves folded a card in alert that somebody folded before the first measures came', async () => {
+		let answer
+		const getContainerStats = vi.fn().mockReturnValue(new Promise((resolve) => {
+			answer = resolve
+		}))
+		const { wrapper } = await setup(undefined, { getContainerStats, asItArrives: true })
+		const worker = () => wrapper.findAll('[data-container]')[3]
+
+		await worker().find('[data-action="fold"]').trigger('click')
+		await worker().find('[data-action="fold"]').trigger('click')
+		expect(worker().classes()).toContain('is-folded')
+		answer({ data: { data: [{ container_id: 'w1', cpu_percent: 10, memory_used: 95, memory_limit: 100 }] } })
+		await flushPromises()
+		expect(worker().classes()).toContain('is-alert')
+		expect(worker().classes()).toContain('is-folded')
+		wrapper.unmount()
+	})
+
+	it('shows that it is reading while it has nothing to show yet', async () => {
+		const composeAppContainers = vi.fn().mockReturnValue(new Promise(() => {}))
+		const wrapper = mount(ContainersTab, {
+			props: { appId: 'jellyfin' },
+			global: { plugins: [Buefy, i18n], mocks: { $baseIp: '10.0.0.5', $openAPI: { appManagement: { compose: { composeAppContainers } } }, $api: { container: { getContainerStats: vi.fn().mockResolvedValue({ data: { data: [] } }) } } } },
+		})
+		await flushPromises()
+		expect(wrapper.find('[data-loading]').exists()).toBe(true)
+		expect(wrapper.text()).not.toContain('Docker knows no container for this app.')
+		wrapper.unmount()
 	})
 })

@@ -540,7 +540,6 @@
   "Apps with a newer image: {count}": "App con un'immagine più recente: {count}",
   "The check did not come back with an answer.": "Il controllo non ha dato risposta.",
   "Containers": "Container",
-  "One row per container of this app, as Docker sees it right now.": "Una riga per ogni container di questa app, come lo vede Docker in questo momento.",
   "Service": "Servizio",
   "State": "Stato",
   "Image": "Immagine",

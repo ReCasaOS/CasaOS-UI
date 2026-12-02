@@ -53,6 +53,10 @@
 							$t('Setting')
 						}}
 					</b-button>
+					<!-- straight to the Containers tab of its settings: what it runs, and what each container uses -->
+					<b-button v-if="canWrite && isV2App" data-containers expanded type="is-text" @click="configApp('containers')">
+						{{ $t('Containers') }}
+					</b-button>
 
 					<!-- imported apps too: for those the update is a pull of the tags they already
 						name, which is the only kind of update they can have -->
@@ -229,7 +233,14 @@
 						<!-- beta dashboard: whether the app is up, under its name -->
 						<p v-if="compact && item.app_type !== 'system'" class="one-line app-state">
 							<span :class="healthWarning ? healthWarning.dot : item.status === 'running' ? 'is-running' : 'is-stopped'" class="state-dot"></span>
-							{{ healthWarning ? $t(healthWarning.label) : item.status === 'running' ? $t('Running') : $t('Stopped') }}
+							<!-- the state is the way to the containers that make it, for who may open the settings; the rest of the card opens the app -->
+							<button v-if="canWrite && isV2App && !isGitAppWithoutContainer && !isUninstalling" :aria-label="`${stateWord}. ${containersHint}`" :title="containersHint" class="app-state-link"
+								data-state-link type="button" @click="configApp('containers')">
+								{{ stateWord }}
+							</button>
+							<template v-else>
+								{{ stateWord }}
+							</template>
 							<template v-if="memory > 0 && item.status === 'running'"> · {{ renderSize(memory) }}</template>
 						</p>
 						<!-- the version it runs, from its image, on its own line: after the state and the memory it was
@@ -350,6 +361,11 @@ export default {
 			type: String,
 			default: '',
 		},
+		// how many containers the app has; said on hover of the state past one (compact card)
+		containers: {
+			type: Number,
+			default: 0,
+		},
 		// bytes the app's containers use (compact card)
 		memory: {
 			type: Number,
@@ -411,6 +427,15 @@ export default {
 		// set while the app runs and its health check fails or has not passed yet
 		healthWarning() {
 			return appHealthWarning(this.item)
+		},
+		// what the compact card says of the app under its name
+		stateWord() {
+			return this.healthWarning ? this.$t(this.healthWarning.label) : this.item.status === 'running' ? this.$t('Running') : this.$t('Stopped')
+		},
+		// what the state says on hover of where it leads. The number is not on the line: beside the memory it does not fit
+		// the width of a card.
+		containersHint() {
+			return this.containers > 1 ? this.$t('See its {count} containers', { count: this.containers }) : this.$t('See its containers')
 		},
 		// the menu scrolls inside the room it has when it fits neither above nor below the card
 		menuStyle() {
@@ -628,9 +653,10 @@ export default {
 			this.closeMenu()
 			this.$emit('toggleFavorite', this.item)
 		},
-		// the menu button has its own click; a card at work is not opened a second time
+		// The menu button and the state link have their own click; a card at work is not opened a second time. Their click is
+		// left to go up: it is what closes a menu left open on another card.
 		openFromCard(event) {
-			if (this.isLoading || (event.target.closest && event.target.closest('.action-btn'))) {
+			if (this.isLoading || (event.target.closest && event.target.closest('.action-btn, [data-state-link]'))) {
 				return
 			}
 			this.openApp(this.item)
@@ -1079,10 +1105,11 @@ export default {
 		 * @description: Emit the event that the app has been updated with custom_id
 		 * @return {*} void
 		 */
-		configApp() {
+		// `tab` opens the settings on another tab than the first: 'containers'
+		configApp(tab) {
 			this.$messageBus('apps_setting', this.item.name)
 			this.closeMenu()
-			this.$emit('configApp', this.item, this.isV2App)
+			this.$emit('configApp', ...(tab ? [this.item, this.isV2App, tab] : [this.item, this.isV2App]))
 		},
 
 		/**
@@ -1960,6 +1987,36 @@ export default {
   .system-marker {
     top: 50%;
     transform: translateY(-50%);
+  }
+
+  // the state of the compact card, as a link to the containers: a button that looks like the text it replaces
+  .app-state-link {
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    // room for the focus ring, taken back so that the word stays where it was
+    padding: 0 0.1875rem;
+    margin: 0 -0.1875rem;
+    // a button is one box: wider than the line, it would leave it whole and the state would read "…"
+    max-width: calc(100% - 0.75rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+
+    // inside the box: the line it stands on cuts what goes past it
+    &:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: -2px;
+      border-radius: 2px;
+    }
   }
 
   .app-state {
