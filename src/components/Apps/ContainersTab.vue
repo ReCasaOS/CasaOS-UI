@@ -61,9 +61,9 @@
 				</b-table-column>
 
 				<b-table-column v-slot="{ row }" :label="$t('CPU')" field="cpu" numeric>
-					<div v-if="statsOf(row)" class="containers-tab__cpu">
-						<span :class="{ 'is-alert': historyOf(row) && cpuOf(row) > ALERT }">{{ cpuOf(row).toFixed(1) }}%</span>
-						<Sparkline v-if="historyOf(row)" :label="$t('CPU, last 15 minutes')" :lines="[{ points: historyOf(row).points, label: 'CPU', tone: cpuOf(row) > ALERT ? 'danger' : 'primary' }]" />
+					<div v-if="statsOf(row)" :title="cpuCaption(row)" class="containers-tab__cpu">
+						<span :class="{ 'is-alert': cpuAlert(row) }">{{ decimal(statsOf(row).cpu_percent) }} %</span>
+						<Sparkline v-if="historyOf(row)" :label="$t('CPU, last 15 minutes')" :lines="[{ points: historyOf(row).points, label: 'CPU', tone: cpuAlert(row) ? 'danger' : 'primary' }]" :max="historyOf(row).alloc * 100" />
 					</div>
 					<span v-else class="has-text-full-03">-</span>
 				</b-table-column>
@@ -73,7 +73,7 @@
 						<span>{{ memoryText(statsOf(row)) }}</span>
 						<template v-if="memoryShare(statsOf(row)) !== null">
 							<span class="containers-tab__bar"><span :class="{ 'is-alert': memoryShare(statsOf(row)) > ALERT }" :style="{ width: `${memoryShare(statsOf(row))}%` }"></span></span>
-							<span>{{ memoryShare(statsOf(row)) }}%</span>
+							<span>{{ memoryShare(statsOf(row)) }} %</span>
 						</template>
 					</div>
 					<span v-else class="has-text-full-03">-</span>
@@ -82,9 +82,9 @@
 				<b-table-column v-slot="{ row }" :label="$t('Published ports')" field="ports">
 					<span v-if="!row.ports.length" class="has-text-full-03">{{ $t('None') }}</span>
 					<div v-else class="containers-tab__ports">
-						<template v-for="port in row.ports" :key="port">
-							<a v-if="webLink(port)" :href="webLink(port)" :title="$t('Open the web interface')" class="_chip containers-tab__port" rel="noreferrer" target="_blank">{{ port }}</a>
-							<span v-else class="_chip containers-tab__port">{{ port }}</span>
+						<template v-for="port in row.ports" :key="port.text">
+							<a v-if="webLink(port)" :href="webLink(port)" :title="$t('Open the web interface')" class="_chip containers-tab__port" rel="noreferrer" target="_blank">{{ port.text }}</a>
+							<span v-else class="_chip containers-tab__port">{{ port.text }}</span>
 						</template>
 					</div>
 				</b-table-column>
@@ -211,14 +211,15 @@ import { CONTAINER_STATES, containerActions, containerRows, healthCell, healthRu
 import Sparkline from '@/components/dashboard/Sparkline.vue'
 import { appendPoint, shortSize } from '@/components/dashboard/metricCards'
 import { createPoller } from '@/components/Stats/poller'
-import { cleanSeries } from '@/components/Stats/statsData'
+import { chartCaption, cleanSeries } from '@/components/Stats/statsData'
 import { webScheme } from '@/mixins/app/webScheme'
 import { statsApi } from '@/service/stats'
 
 const ALERT = 90
 
-// The container's CPU as AppManagement samples it (user + system, percent of one
-// core), over its share of the processor: its limit, or all the cores without one.
+// The container's CPU as Statistics shows it: user + system, in percent of ONE core.
+// The allocation (its limit, or all the cores without one) is the curve's top and
+// what the alarm is measured against. No CPU point is no history.
 function cpuHistory(response) {
 	const alloc = response?.scale?.cpu_allocation
 	if (!(alloc > 0) || !Array.isArray(response.series))
@@ -230,8 +231,11 @@ function cpuHistory(response) {
 			byTime.set(p.t, p.avg === null || before === null ? null : before + p.avg)
 		}
 	}
-	const points = [...byTime].sort((a, b) => a[0] - b[0]).map(([t, v]) => ({ t, v: v === null ? null : Math.min(100, v / alloc) }))
-	return { alloc, points, machine: (response.notes || []).includes('no_cpu_limit') }
+	if (!byTime.size)
+		return null
+	const notes = Array.isArray(response.notes) ? response.notes : []
+	const points = [...byTime].sort((a, b) => a[0] - b[0]).map(([t, v]) => ({ t, v }))
+	return { alloc, points, notes, scale: response.scale, machine: notes.includes('no_cpu_limit') }
 }
 
 export default {
@@ -283,17 +287,19 @@ export default {
 		locale() {
 			return this.$i18n?.locale?.replace('_', '-')
 		},
-		// "252 MB · 0.2 % CPU" beside the count, for an app of several containers. The CPU is
-		// a share of the whole machine when a history said how many cores it has, else
-		// percent of one core like `docker stats`.
+		// "252 MB · 0.2 % CPU" beside the count, for an app of several containers; the CPU
+		// in percent of one core, like each row
 		total() {
 			const sampled = this.withContainer.map(row => this.stats[row.id]).filter(Boolean)
 			if (this.withContainer.length < 2 || !sampled.length)
 				return ''
-			const machine = Object.values(this.history).find(h => h.machine)
-			const cpu = sampled.reduce((sum, stat) => sum + stat.cpu_percent, 0) / (machine ? machine.alloc : 1)
+			const cpu = sampled.reduce((sum, stat) => sum + stat.cpu_percent, 0)
 			const memory = sampled.reduce((sum, stat) => sum + stat.memory_used, 0)
-			return `${shortSize(memory, this.locale)} · ${cpu.toFixed(1)} % CPU`
+			return `${shortSize(memory, this.locale)} · ${this.decimal(cpu)} % CPU`
+		},
+		// the machine's cores, when the history of a container without a limit gave them
+		machineCores() {
+			return Object.values(this.history).find(h => h.machine)?.alloc || null
 		},
 	},
 	mounted() {
@@ -331,15 +337,16 @@ export default {
 
 		// The history item of a row: AppManagement names a compose container
 		// app:<project>:<service>:<n>, and the project is the app's id.
+		// Its n is the container-number label, as AppManagement reads it; a container
+		// without the label is taken for the service's one item only when it is alone.
 		itemOf(row) {
 			if (!row.id)
 				return null
 			const prefix = `app:${this.appId}:${row.service}:`
 			const found = this.items.filter(item => item.app === this.appId && !item.removed && item.id.startsWith(prefix))
-			if (found.length === 1)
-				return found[0].id
-			const n = /-(\d+)$/.exec(row.name)?.[1] || '1'
-			return found.find(item => item.id === prefix + n)?.id || null
+			if (row.number)
+				return found.find(item => item.id === prefix + row.number)?.id || null
+			return row.replicas === 1 && found.length === 1 ? found[0].id : null
 		},
 
 		historyOf(row) {
@@ -347,12 +354,27 @@ export default {
 			return id ? this.history[id] : null
 		},
 
-		// A share of the container's processor when its history gave one; without it,
-		// percent of ONE CPU like `docker stats` (two whole cores read 200%).
-		cpuOf(row) {
-			const stat = this.statsOf(row)
+		// one decimal, as the interface's language writes it (0,2 in French)
+		decimal(value) {
+			const options = { minimumFractionDigits: 1, maximumFractionDigits: 1 }
+			try {
+				return new Intl.NumberFormat(this.locale, options).format(value)
+			} catch {
+				return new Intl.NumberFormat('en', options).format(value)
+			}
+		},
+
+		// Percent of ONE core, like Statistics and `docker stats` (two whole cores read
+		// 200 %): an alarm past 90 % of the container's allocation, or of the machine's
+		// cores when only those are known.
+		cpuAlert(row) {
+			const cores = this.historyOf(row)?.alloc || this.machineCores
+			return Boolean(cores) && this.statsOf(row).cpu_percent > ALERT * cores
+		},
+
+		cpuCaption(row) {
 			const history = this.historyOf(row)
-			return history ? stat.cpu_percent / history.alloc : stat.cpu_percent
+			return history ? chartCaption({ id: 'cpu' }, history.scale, history.notes, this.$t, this.locale) : this.$t('% of one core')
 		},
 
 		memoryText(stat) {
@@ -369,10 +391,9 @@ export default {
 		// only the port the app's card opens is known to speak HTTP
 		webLink(port) {
 			const ui = this.webUi || {}
-			const [published, target = ''] = port.split(' → ')
-			if (!ui.port_map || String(ui.port_map) !== published || !target.endsWith('/tcp'))
+			if (!ui.port_map || String(ui.port_map) !== String(port.published) || port.protocol !== 'tcp')
 				return ''
-			return `${webScheme(ui.scheme)}://${ui.hostname || this.$baseIp}:${published}${ui.index || ''}`
+			return `${webScheme(ui.scheme)}://${ui.hostname || this.$baseIp}:${port.published}${ui.index || ''}`
 		},
 
 		// A browser may refuse the clipboard (a box served over plain http): say so.
@@ -427,7 +448,7 @@ export default {
 				for (const row of this.withContainer) {
 					const id = this.itemOf(row)
 					if (id && history[id] && byId[row.id])
-						history[id] = { ...history[id], points: appendPoint(history[id].points, Math.max(now, (history[id].points.at(-1)?.t ?? 0) + 1), Math.min(100, byId[row.id].cpu_percent / history[id].alloc)) }
+						history[id] = { ...history[id], points: appendPoint(history[id].points, Math.max(now, (history[id].points.at(-1)?.t ?? 0) + 1), byId[row.id].cpu_percent) }
 				}
 				this.history = history
 			} catch {

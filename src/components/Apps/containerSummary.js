@@ -78,11 +78,15 @@ export function uptime(status) {
  * container port that was never published arrives with `PublishedPort` 0.
  */
 export function publishedPorts(publishers) {
-	const mappings = (publishers || [])
-		.filter(publisher => publisher && publisher.PublishedPort)
-		.map(publisher => `${publisher.PublishedPort} → ${publisher.TargetPort}/${publisher.Protocol || 'tcp'}`)
-
-	return [...new Set(mappings)]
+	const mappings = new Map()
+	for (const publisher of publishers || []) {
+		if (!publisher || !publisher.PublishedPort)
+			continue
+		const protocol = publisher.Protocol || 'tcp'
+		const text = `${publisher.PublishedPort} → ${publisher.TargetPort}/${protocol}`
+		mappings.set(text, { text, published: publisher.PublishedPort, protocol })
+	}
+	return [...mappings.values()]
 }
 
 /**
@@ -152,6 +156,8 @@ export function containerRows(data) {
 					service,
 					name: container.Name || container.ID,
 					replicas: list.length,
+					// the n AppManagement names its history item with (app:<project>:<service>:<n>)
+					number: container.Labels?.['com.docker.compose.container-number'] || '',
 					id: container.ID,
 					image: container.Image,
 					state: container.State,

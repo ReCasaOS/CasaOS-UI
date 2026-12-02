@@ -22,6 +22,7 @@ vi.mock('@/assets/lang', () => ({
 			'Every {interval} s, {timeout} s allowed per run. Failed runs in a row before it is unhealthy: {retries}.',
 			'Failed runs in the first {start} s do not count.',
 			'failed ({code})',
+			'{n} cores allocated',
 		].map(key => [key, key])),
 	},
 }))
@@ -206,11 +207,11 @@ describe('containersTab', () => {
 		const rows = wrapper.findAll('tbody tr')
 
 		// percent of ONE cpu, like docker stats: two whole cores reads over 100
-		expect(rows[0].text()).toContain('212.3%')
+		expect(rows[0].text()).toContain('212.3 %')
 		expect(rows[0].text()).toContain('256 MB / 8 GB')
 		// `backup` is stopped, so it was never sampled -- and "not measured" is not
 		// the same answer as "using nothing"
-		expect(rows[1].text()).not.toContain('0.0%')
+		expect(rows[1].text()).not.toContain('0.0 %')
 		wrapper.unmount()
 	})
 
@@ -362,8 +363,11 @@ describe('containersTab', () => {
 			{ container_id: 'w1', cpu_percent: 12.34, memory_used: 1048576, memory_limit: 0 },
 		]
 		const withStats = () => ({ getContainerStats: vi.fn().mockResolvedValue({ data: { data: STATS } }) })
+		const statsOf = (...list) => ({ getContainerStats: vi.fn().mockResolvedValue({ data: { data: list } }) })
+		// a limit of 2 cores: the cell says it, and the alarm is 90 % of it (180 % of one core)
+		const LIMITED = { ...SERIES, scale: { cpu: 'percent_of_one_core', cpu_allocation: 2 }, notes: [] }
 
-		it('draws the load of a container whose history it found, at the scale of its share of the processor', async () => {
+		it('draws the load of a container whose history it found, in percent of one core like Statistics', async () => {
 			statsApi.list.mockResolvedValue(ITEMS)
 			statsApi.series.mockResolvedValue(SERIES)
 			const { wrapper } = await setup(undefined, withStats())
@@ -375,9 +379,73 @@ describe('containersTab', () => {
 			expect(statsApi.series).toHaveBeenCalledTimes(1)
 			expect(statsApi.series).toHaveBeenCalledWith('app_management', 'app:jellyfin:jellyfin:1', 'live')
 			expect(rows[0].find('svg.sparkline').exists()).toBe(true)
-			// 100 % of one core on a box of 4
-			expect(rows[0].text()).toContain('25.0%')
+			expect(rows[0].text()).toContain('100.0 %')
+			expect(rows[0].find('.containers-tab__cpu').attributes('title')).toBe('% of one core · no limit set')
 			wrapper.unmount()
+		})
+
+		it('says the allocation of a limited container, and alarms past 90 % of it', async () => {
+			statsApi.list.mockResolvedValue(ITEMS)
+			statsApi.series.mockResolvedValue(LIMITED)
+			const calm = await setup(undefined, statsOf({ container_id: 'j1', cpu_percent: 170, memory_used: 1, memory_limit: 0 }))
+			await flushPromises()
+			const cell = calm.wrapper.findAll('tbody tr')[0].find('.containers-tab__cpu')
+			expect(cell.attributes('title')).toBe('% of one core · 2 cores allocated')
+			expect(cell.find('.is-alert').exists()).toBe(false)
+			calm.wrapper.unmount()
+
+			const busy = await setup(undefined, statsOf({ container_id: 'j1', cpu_percent: 185, memory_used: 1, memory_limit: 0 }))
+			await flushPromises()
+			expect(busy.wrapper.findAll('tbody tr')[0].find('.containers-tab__cpu .is-alert').exists()).toBe(true)
+			busy.wrapper.unmount()
+		})
+
+		it('alarms on a container without history only when the machine\'s cores are known', async () => {
+			// jellyfin's history says the machine has 4 cores (no limit): 380 % of one core on worker-1 is past 90 % of them
+			statsApi.list.mockResolvedValue(ITEMS)
+			statsApi.series.mockResolvedValue(SERIES)
+			const { wrapper } = await setup(undefined, statsOf({ container_id: 'w1', cpu_percent: 380, memory_used: 1, memory_limit: 0 }))
+			await flushPromises()
+			expect(wrapper.findAll('tbody tr')[3].find('.containers-tab__cpu .is-alert').exists()).toBe(true)
+			wrapper.unmount()
+		})
+
+		it('draws no curve from a history without CPU points', async () => {
+			statsApi.list.mockResolvedValue(ITEMS)
+			statsApi.series.mockResolvedValue({ ...SERIES, series: [{ chart: 'memory', name: 'rss', unit: 'bytes', points: points(5) }] })
+			const { wrapper } = await setup(undefined, withStats())
+			await flushPromises()
+			expect(wrapper.find('svg.sparkline').exists()).toBe(false)
+			wrapper.unmount()
+		})
+
+		it('gives a replica no history of its own and never another replica\'s', async () => {
+			vi.useFakeTimers({ now: 2000000000000 })
+			try {
+				const number = n => ({ Labels: { 'com.docker.compose.container-number': String(n) } })
+				const workers = {
+					main: 'worker',
+					containers: { worker: DATA.containers.worker.map((c, i) => ({ ...c, ...number(i + 1) })) },
+				}
+				statsApi.list.mockResolvedValue({ items: [{ id: 'app:jellyfin:worker:1', name: 'worker', app: 'jellyfin', kind: 'app-container' }] })
+				statsApi.series.mockResolvedValue({ ...SERIES, id: 'app:jellyfin:worker:1' })
+				const { wrapper } = await setup({ data: { data: workers } }, statsOf(
+					{ container_id: 'w1', cpu_percent: 40, memory_used: 1, memory_limit: 0 },
+					{ container_id: 'w2', cpu_percent: 400, memory_used: 1, memory_limit: 0 },
+				))
+				await flushPromises()
+				const [one, two] = wrapper.findAll('tbody tr')
+				expect(one.find('svg.sparkline').exists()).toBe(true)
+				expect(two.find('svg.sparkline').exists()).toBe(false)
+
+				await vi.advanceTimersByTimeAsync(5000)
+				await flushPromises()
+				// worker-1's curve stays flat at 40 % (y 25.2 on a max of 400): worker-2's 400 % never lands on it
+				expect(one.find('svg.sparkline path').attributes('d')).toMatch(/ 25\.2$/)
+				wrapper.unmount()
+			} finally {
+				vi.useRealTimers()
+			}
 		})
 
 		it('extends the curve with each sample, after the history even when the browser clock is behind', async () => {
@@ -396,7 +464,7 @@ describe('containersTab', () => {
 				expect(getContainerStats.mock.calls.length).toBe(calls + 1)
 				// at the end of the curve: a sample stamped before the history would be dropped among its points
 				expect(segments()).toBe(before + 1)
-				// 100 % of one core over 4 is 25 %: y = 28 - 7 on a 28-high box; the history (10 %) ends at 25.2
+				// 100 % of one core on a max of 400 (4 cores): y = 28 - 7 on a 28-high box; the history (40 %) ends at 25.2
 				expect(wrapper.find('tbody tr svg.sparkline path').attributes('d')).toMatch(/ 21$/)
 				wrapper.unmount()
 			} finally {
@@ -420,7 +488,7 @@ describe('containersTab', () => {
 			const worker = wrapper.findAll('tbody tr')[3]
 
 			expect(worker.find('svg.sparkline').exists()).toBe(false)
-			expect(worker.text()).toContain('12.3%')
+			expect(worker.text()).toContain('12.3 %')
 			expect(wrapper.find('.message.is-danger').exists()).toBe(false)
 			wrapper.unmount()
 		})
@@ -433,7 +501,7 @@ describe('containersTab', () => {
 
 			expect(wrapper.find('svg.sparkline').exists()).toBe(false)
 			expect(statsApi.series).not.toHaveBeenCalled()
-			expect(rows[0].text()).toContain('100.0%')
+			expect(rows[0].text()).toContain('100.0 %')
 			expect(rows[0].text()).toContain('252 MB / 23.4 GB')
 			wrapper.unmount()
 		})
@@ -444,7 +512,7 @@ describe('containersTab', () => {
 			const memory = wrapper.findAll('tbody tr')[0].find('[data-memory]')
 
 			expect(memory.text()).toContain('252 MB / 23.4 GB')
-			expect(memory.text()).toContain('1%')
+			expect(memory.text()).toContain('1 %')
 			expect(memory.find('.containers-tab__bar').exists()).toBe(true)
 			// no limit: the amount alone
 			const worker = wrapper.findAll('tbody tr')[3].find('[data-memory]')
@@ -469,9 +537,21 @@ describe('containersTab', () => {
 		it('adds up the containers in the head only when there are several', async () => {
 			const { wrapper } = await setup(undefined, withStats())
 			await flushPromises()
-			expect(wrapper.find('[data-total]').text()).toContain('% CPU')
-			expect(wrapper.find('[data-total]').text()).toContain('253 MB')
+			// the sum in percent of one core, like each row: 100 + 12.34
+			expect(wrapper.find('[data-total]').text()).toBe('253 MB · 112.3 % CPU')
 			wrapper.unmount()
+
+			const before = i18n.global.locale
+			i18n.global.locale = 'fr_fr'
+			try {
+				const french = await setup(undefined, withStats())
+				await flushPromises()
+				expect(french.wrapper.find('[data-total]').text()).toBe('253 Mo · 112,3 % CPU')
+				expect(french.wrapper.findAll('tbody tr')[0].text()).toContain('100,0 %')
+				french.wrapper.unmount()
+			} finally {
+				i18n.global.locale = before
+			}
 
 			const one = { main: 'jellyfin', containers: { jellyfin: DATA.containers.jellyfin } }
 			const single = await setup({ data: { data: one } }, withStats())
@@ -491,6 +571,37 @@ describe('containersTab', () => {
 			const other = await setup(undefined, { props: { webUi: { port_map: '9000' } } })
 			expect(other.wrapper.find('a.containers-tab__port').exists()).toBe(false)
 			other.wrapper.unmount()
+		})
+
+		it('asks nothing while the page is hidden, and reads the history again on coming back', async () => {
+			vi.useFakeTimers()
+			let hidden = false
+			Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+			try {
+				statsApi.list.mockResolvedValue(ITEMS)
+				statsApi.series.mockResolvedValue(SERIES)
+				const { wrapper, getContainerStats } = await setup(undefined, withStats())
+				await flushPromises()
+				expect(statsApi.list).toHaveBeenCalledTimes(1)
+
+				hidden = true
+				document.dispatchEvent(new Event('visibilitychange'))
+				const calls = getContainerStats.mock.calls.length
+				await vi.advanceTimersByTimeAsync(60_000)
+				expect(getContainerStats.mock.calls.length).toBe(calls)
+				expect(statsApi.list).toHaveBeenCalledTimes(1)
+
+				hidden = false
+				document.dispatchEvent(new Event('visibilitychange'))
+				await flushPromises()
+				expect(getContainerStats.mock.calls.length).toBe(calls + 1)
+				expect(statsApi.list).toHaveBeenCalledTimes(2)
+				expect(statsApi.series).toHaveBeenCalledTimes(2)
+				wrapper.unmount()
+			} finally {
+				delete document.hidden
+				vi.useRealTimers()
+			}
 		})
 
 		it('stops reading the history once the tab is gone', async () => {
