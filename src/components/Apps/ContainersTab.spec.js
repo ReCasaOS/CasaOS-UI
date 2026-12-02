@@ -23,6 +23,7 @@ vi.mock('@/assets/lang', async () => ({
 			'Every {interval} s, {timeout} s allowed per run. Failed runs in a row before it is unhealthy: {retries}.',
 			'Failed runs in the first {start} s do not count.',
 			'failed ({code})',
+			'{n} core allocated',
 			'{n} cores allocated',
 			'{count} core',
 			'{count} cores',
@@ -139,6 +140,15 @@ describe('containersTab', () => {
 		wrapper.unmount()
 	})
 
+	it('lets the chips of the state and the health wrap in their columns: translated, they are longer', async () => {
+		const { wrapper } = await setup()
+		const rows = wrapper.findAll('tbody tr')
+
+		expect(rows[1].find('._chip').classes()).toContain('containers-tab__wrap')
+		expect(rows[0].find('.containers-tab__health ._chip').classes()).toContain('containers-tab__wrap')
+		wrapper.unmount()
+	})
+
 	it('has eight columns, sized to fit the panel', async () => {
 		const { wrapper } = await setup()
 		const heads = wrapper.findAll('thead th')
@@ -176,8 +186,10 @@ describe('containersTab', () => {
 			const { wrapper } = await setup()
 			const dash = wrapper.findAll('tbody tr')[3].find('[title="Pas de test de santé"]')
 
-			expect(dash.text()).toBe('—')
-			expect(dash.attributes('aria-label')).toBe('Pas de test de santé')
+			// the dash is not read out, the words are
+			expect(dash.find('[aria-hidden="true"]').text()).toBe('—')
+			expect(dash.find('.is-sr-only').text()).toBe('Pas de test de santé')
+			expect(dash.attributes('aria-label')).toBeUndefined()
 			wrapper.unmount()
 		})
 	})
@@ -481,6 +493,43 @@ describe('containersTab', () => {
 			const { wrapper } = await setup(undefined, statsOf({ container_id: 'w1', cpu_percent: 380, memory_used: 1, memory_limit: 0 }))
 			await flushPromises()
 			expect(wrapper.findAll('tbody tr')[3].find('.containers-tab__cpu .is-alert').exists()).toBe(true)
+			wrapper.unmount()
+		})
+
+		it('writes the allocation as the language does, never a raw float', async () => {
+			const items = { items: [
+				{ id: 'app:jellyfin:jellyfin:1', name: 'jellyfin', app: 'jellyfin', kind: 'app-container' },
+				{ id: 'app:jellyfin:backup:1', name: 'backup', app: 'jellyfin', kind: 'app-container' },
+			] }
+			const alloc = { 'app:jellyfin:jellyfin:1': 0.1, 'app:jellyfin:backup:1': 0.2 }
+			statsApi.list.mockResolvedValue(items)
+			statsApi.series.mockImplementation((_, id) => Promise.resolve({ ...LIMITED, id, scale: { cpu: 'percent_of_one_core', cpu_allocation: alloc[id] } }))
+			await inFrench(async () => {
+				const { wrapper } = await setup(undefined, statsOf(
+					{ container_id: 'j1', cpu_percent: 5, memory_used: 1048576, memory_limit: 0 },
+					{ container_id: 'b1', cpu_percent: 5, memory_used: 1048576, memory_limit: 0 },
+				))
+				await flushPromises()
+				// 0.1 + 0.2
+				expect(wrapper.find('[data-total]').text()).toBe('2 Mo · 0,1 cœur sur 0,3')
+				expect(wrapper.findAll('tbody tr')[1].find('.containers-tab__cpu').attributes('title')).toBe('0,2 cœur alloué')
+				wrapper.unmount()
+			})
+
+			alloc['app:jellyfin:jellyfin:1'] = 1.5
+			await inFrench(async () => {
+				const { wrapper } = await setup(undefined, statsOf({ container_id: 'j1', cpu_percent: 5, memory_used: 1, memory_limit: 0 }))
+				await flushPromises()
+				const cell = wrapper.findAll('tbody tr')[0].find('.containers-tab__cpu')
+				expect(cell.find('._of').text()).toBe('sur 1,5')
+				expect(cell.attributes('title')).toBe('1,5 cœur alloué')
+				wrapper.unmount()
+			})
+
+			alloc['app:jellyfin:jellyfin:1'] = 1
+			const { wrapper } = await setup(undefined, statsOf({ container_id: 'j1', cpu_percent: 5, memory_used: 1, memory_limit: 0 }))
+			await flushPromises()
+			expect(wrapper.findAll('tbody tr')[0].find('.containers-tab__cpu').attributes('title')).toBe('1 core allocated')
 			wrapper.unmount()
 		})
 

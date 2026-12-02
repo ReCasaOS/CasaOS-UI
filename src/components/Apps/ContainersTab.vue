@@ -1,5 +1,5 @@
 <template>
-	<section class="modal-card-body containers-tab">
+	<section :lang="locale" class="modal-card-body containers-tab">
 		<section class="settings-card has-anatomy">
 			<div class="_head">
 				<span class="_tile is-plain" aria-hidden="true"><b-icon icon="layers-outline" /></span>
@@ -35,7 +35,7 @@
 
 				<!-- the chip, and under it how long it has run or how long ago it stopped -->
 				<b-table-column v-slot="{ row }" :label="$t('State')" :width="COLS[1]" field="state">
-					<span v-if="stateOf(row)" :class="toneOf(stateOf(row).type)" :title="$t(stateOf(row).hint)" class="_chip">
+					<span v-if="stateOf(row)" :class="toneOf(stateOf(row).type)" :title="$t(stateOf(row).hint)" class="_chip containers-tab__wrap">
 						{{ stateText(row) }}
 					</span>
 					<span v-else>{{ row.state }}</span>
@@ -49,12 +49,12 @@
 					what it last answered. -->
 					<button v-if="healthOf(row).tag" :aria-expanded="isOpen(row)" :title="isOpen(row) ? $t('Hide the health check') : $t('Show the health check')"
 						class="containers-tab__health" data-action="health" type="button" @click="toggle(row)">
-						<span :class="toneOf(healthOf(row).tag.type)" class="_chip">
+						<span :class="toneOf(healthOf(row).tag.type)" class="_chip containers-tab__wrap">
 							{{ $t(healthOf(row).tag.label) }}
 						</span>
 						<b-icon :icon="isOpen(row) ? 'chevron-up' : 'chevron-down'" custom-size="mdi-18px" />
 					</button>
-					<span v-else-if="healthOf(row).text" :aria-label="$t(healthOf(row).text)" :title="$t(healthOf(row).text)" class="has-text-full-03">—</span>
+					<span v-else-if="healthOf(row).text" :title="$t(healthOf(row).text)" class="has-text-full-03"><span aria-hidden="true">—</span><span class="is-sr-only">{{ $t(healthOf(row).text) }}</span></span>
 					<span v-else class="has-text-full-03">—</span>
 				</b-table-column>
 
@@ -71,7 +71,7 @@
 				<b-table-column v-slot="{ row }" :label="$t('CPU')" :width="COLS[4]" field="cpu">
 					<div v-if="statsOf(row)" :title="cpuCaption(row)" class="containers-tab__cpu">
 						<span :class="{ 'is-alert': cpuAlert(row) }" class="_value">{{ coresText(statsOf(row).cpu_percent / 100) }}</span>
-						<span v-if="allocOf(row)" class="_of containers-tab__sub">{{ $t('of {n}', { n: allocOf(row) }) }}</span>
+						<span v-if="allocOf(row)" class="_of containers-tab__sub">{{ $t('of {n}', { n: count(allocOf(row)).text }) }}</span>
 						<Sparkline v-if="historyOf(row)" :label="$t('CPU, last 15 minutes')" :lines="[{ points: historyOf(row).points, label: 'CPU', tone: cpuAlert(row) ? 'danger' : 'primary' }]" :max="cpuMax(historyOf(row))" />
 					</div>
 					<span v-else class="has-text-full-03">—</span>
@@ -304,7 +304,7 @@ export default {
 			const allocs = sampled.map(row => this.allocOf(row))
 			const alloc = allocs.every(Boolean) ? Math.min(allocs.reduce((a, b) => a + b, 0), this.machineCores || Infinity) : 0
 			const cores = this.coresText(cpu)
-			return `${shortSize(memory, this.locale)} · ${alloc ? `${cores} ${this.$t('of {n}', { n: alloc })}` : cores}`
+			return `${shortSize(memory, this.locale)} · ${alloc ? `${cores} ${this.$t('of {n}', { n: this.count(alloc).text })}` : cores}`
 		},
 		// the machine's cores, when the history of a container without a limit gave them
 		machineCores() {
@@ -370,14 +370,18 @@ export default {
 			return Math.max(100, 1.1 * Math.max(0, ...history.points.map(p => p.v).filter(Number.isFinite)))
 		},
 
-		// "2.1 cores", "1,9 cœur": one decimal at most, singular or plural as the language counts it
-		coresText(value) {
-			const options = { maximumFractionDigits: 1 }
+		// "1,5" and whether the language says it in the singular; an allocation of 0.1 + 0.2 reads 0,3
+		count(value, digits = 2) {
+			const options = { maximumFractionDigits: digits }
 			// an interface language Intl does not know is written in English
 			const locale = Intl.NumberFormat.supportedLocalesOf(this.locale || []).length ? this.locale : 'en'
-			const count = new Intl.NumberFormat(locale, options).format(value)
-			const one = new Intl.PluralRules(locale, options).select(value) === 'one'
-			return this.$t(one ? '{count} core' : '{count} cores', { count })
+			return { text: new Intl.NumberFormat(locale, options).format(value), one: new Intl.PluralRules(locale, options).select(value) === 'one' }
+		},
+
+		// "2.1 cores", "1,9 cœur": one decimal at most, singular or plural as the language counts it
+		coresText(value) {
+			const { text, one } = this.count(value, 1)
+			return this.$t(one ? '{count} core' : '{count} cores', { count: text })
 		},
 
 		// the cores a container may use: its limit, or the machine's without one (only known from a history)
@@ -397,7 +401,10 @@ export default {
 			const history = this.historyOf(row)
 			if (!history)
 				return ''
-			return history.machine ? this.$t('No processor limit is set: the cores of the machine are the reference.') : this.$t('{n} cores allocated', { n: history.alloc })
+			if (history.machine)
+				return this.$t('No processor limit is set: the cores of the machine are the reference.')
+			const { text, one } = this.count(history.alloc)
+			return this.$t(one ? '{n} core allocated' : '{n} cores allocated', { n: text })
 		},
 
 		// "Stopped · code 137": the exit code of a container that really stopped, in its chip
@@ -775,6 +782,25 @@ export default {
   &__health ._chip {
     padding-right: 5px;
     padding-left: 5px;
+  }
+
+  // a state or a health in other words ("En mauvaise santé", "Parado · código 137") wraps
+  // inside its column rather than run over the next; one line keeps the chip's look. A single
+  // word wider than the 60 px column ("Inicializando") is hyphenated in the tab's language,
+  // cut anywhere where the browser has no dictionary for it
+  ._chip.containers-tab__wrap {
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+    height: auto;
+    min-height: 1.375rem;
+    padding-top: 0.125rem;
+    padding-bottom: 0.125rem;
+    line-height: 1.2;
+    text-align: left;
+    white-space: normal;
   }
 
   // the health check a line opens: a card of its own inside the table
