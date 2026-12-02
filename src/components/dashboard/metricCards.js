@@ -1,0 +1,114 @@
+// The figures behind the dashboard cards: curves at the scale of the Statistics window, the 7-day backup row, sparkline paths.
+import { cleanSeries } from '@/components/Stats/statsData'
+
+const BYTES_EN = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
+const BYTES_FR = ['o', 'Ko', 'Mo', 'Go', 'To', 'Po']
+const isNumber = v => typeof v === 'number' && Number.isFinite(v)
+
+function curveOf(response, base, step) {
+	const list = Array.isArray(response?.series) ? response.series : []
+	const s = list.find(x => x && `${x.chart}/${x.name}` === base)
+	return s ? cleanSeries(s.points, { stepSeconds: step }).points.map(p => ({ t: p.t, v: p.avg })) : []
+}
+
+function ratio(num, den, factor) {
+	return num.map((p) => {
+		const d = den.find(q => q.t === p.t)?.v
+		return { t: p.t, v: p.v === null || !isNumber(d) || d <= 0 ? null : Math.min(100, (p.v / d) * factor) }
+	})
+}
+
+export function hostCurves(response, { iface } = {}) {
+	if (!response || typeof response !== 'object' || !Array.isArray(response.series)) {
+		return { cpu: [], mem: [], rx: [], tx: [], read: [], write: [] }
+	}
+	const step = response.step_seconds
+	const get = base => curveOf(response, base, step)
+	// without a named interface, the first one the box reports
+	const name = iface || response.series.find(s => s && s.chart === 'network' && typeof s.name === 'string' && s.name.startsWith('rx:'))?.name.slice(3)
+	return {
+		cpu: ratio(get('cpu/total'), get('cpu/vcpus'), 1),
+		mem: ratio(get('memory/rss'), get('memory/limit'), 100),
+		rx: get(`network/rx:${name}`),
+		tx: get(`network/tx:${name}`),
+		read: get('disk/read'),
+		write: get('disk/write'),
+	}
+}
+
+export function appendPoint(curve, t, v, keep = 180) {
+	return [...curve.filter(p => p.t !== t), { t, v }].sort((a, b) => a.t - b.t).slice(-keep)
+}
+
+export const latest = curve => curve.at(-1)?.v ?? null
+
+const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+export function backupDays(runs, now = Date.now()) {
+	const own = (Array.isArray(runs) ? runs : []).filter(r => r && !r.restore && !r.sync && Number.isFinite(Date.parse(r.started_at)))
+	const oldest = Math.min(...own.map(r => Date.parse(r.started_at)))
+	// per day: the last run of each app and destination decides for that pair
+	const byDay = new Map()
+	for (const r of [...own].sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at))) {
+		const day = dayKey(new Date(r.started_at))
+		if (!byDay.has(day)) {
+			byDay.set(day, new Map())
+		}
+		byDay.get(day).set(`${r.app}\n${r.destination}`, !r.error)
+	}
+	const today = new Date(now)
+	return Array.from({ length: 7 }, (_, i) => {
+		const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (6 - i))
+		const date = dayKey(d)
+		const end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime()
+		const results = [...(byDay.get(date)?.values() ?? [])]
+		let state = 'none'
+		if (results.length > 0) {
+			state = results.every(Boolean) ? 'ok' : 'failed'
+		} else if (!(end > oldest)) {
+			state = 'unknown'
+		}
+		return { date, state }
+	})
+}
+
+export function sparkPath(points, { width, height, max }) {
+	const list = Array.isArray(points) ? points : []
+	if (list.length === 0 || !(max > 0)) {
+		return ''
+	}
+	const x = i => (list.length === 1 ? 0 : (i / (list.length - 1)) * width)
+	let d = ''
+	let open = false
+	list.forEach((p, i) => {
+		if (!isNumber(p?.v)) {
+			open = false
+			return
+		}
+		const y = height - (Math.min(Math.max(p.v, 0), max) / max) * height
+		d += `${open ? 'L' : 'M'}${+x(i).toFixed(2)} ${+y.toFixed(2)}`
+		open = true
+	})
+	return d
+}
+
+// 3 significant digits (252 MB, 23.4 GB); formatValue keeps one decimal only below 10
+export function shortSize(bytes, locale) {
+	if (!isNumber(bytes) || bytes < 0) {
+		return '-'
+	}
+	const names = /^fr/i.test(locale || '') ? BYTES_FR : BYTES_EN
+	let n = bytes
+	let i = 0
+	while (i < names.length - 1 && Number(n.toPrecision(3)) >= 1024) {
+		n /= 1024
+		i++
+	}
+	let text
+	try {
+		text = new Intl.NumberFormat(locale, { maximumSignificantDigits: 3 }).format(n)
+	} catch {
+		text = new Intl.NumberFormat('en', { maximumSignificantDigits: 3 }).format(n)
+	}
+	return `${text} ${names[i]}`
+}
