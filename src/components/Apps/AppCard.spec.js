@@ -14,6 +14,7 @@ import { backupStatus, refresh } from '@/service/backupStatus'
 import { publicShare } from '@/service/publicShare'
 import { refresh as refreshVulnScan, vulnScan } from '@/service/vulnScan'
 import SecurityModal from '@/components/Apps/SecurityModal.vue'
+import { askUpdate, canUpdate, updateAvailable } from '@/components/Apps/appUpdaters'
 import UpdateBlockedModal from '@/components/Apps/UpdateBlockedModal.vue'
 import events from '@/events/events'
 import updates from '@/service/updates'
@@ -496,6 +497,72 @@ describe('app store update outcome', () => {
 
 		expect(open).not.toHaveBeenCalled()
 		wrapper.unmount()
+	})
+})
+
+describe('the update a card offers to the windows that know its app by name', () => {
+	const openAPI = updateComposeApp => ({ appManagement: { compose: { updateComposeApp } } })
+
+	it('offers it while it is on screen, with what the grid knows of an update', async () => {
+		const wrapper = await card({ name: 'blog', update_available: true })
+		expect(canUpdate('blog')).toBe(true)
+		expect(updateAvailable('blog')).toBe(true)
+
+		await wrapper.setProps({ item: { ...wrapper.props('item'), update_available: false } })
+		expect(updateAvailable('blog')).toBe(false)
+
+		wrapper.unmount()
+		expect(canUpdate('blog')).toBe(false)
+	})
+
+	it('offers none for an app that is not a compose app, nor to an account that cannot write', async () => {
+		const container = await card({ name: 'blog', app_type: 'container' })
+		expect(canUpdate('blog')).toBe(false)
+		container.unmount()
+
+		const reader = await card({ name: 'blog' }, { $store: { getters: { canWrite: false, canReadModule: () => true } } })
+		expect(canUpdate('blog')).toBe(false)
+		reader.unmount()
+	})
+
+	// nobody looked for an update of an app whose update checks are off
+	it('says it cannot know when the update checks of its app are off', async () => {
+		const wrapper = await card({ name: 'blog', update_available: false, update_checks_off: true })
+		expect(updateAvailable('blog')).toBe(null)
+		wrapper.unmount()
+	})
+
+	it('updates its app when asked, as its menu does, and starts no second update while the box has not answered', async () => {
+		let answer
+		const updateComposeApp = vi.fn(() => new Promise((resolve) => {
+			answer = () => resolve({ status: 200, data: { message: 'In the process of asynchronous updating.' } })
+		}))
+		const wrapper = await card({ name: 'blog', update_available: true }, { $buefy: { toast: { open: vi.fn() } }, $openAPI: openAPI(updateComposeApp), $messageBus: vi.fn() })
+
+		expect(askUpdate('blog')).toBe(true)
+		expect(updateComposeApp).toHaveBeenCalledTimes(1)
+		expect(updateComposeApp).toHaveBeenCalledWith('blog')
+
+		expect(askUpdate('blog')).toBe(true)
+		expect(updateComposeApp).toHaveBeenCalledTimes(1)
+
+		answer()
+		await flushPromises()
+		wrapper.unmount()
+	})
+
+	// a favourite and its place in the grid: the update one of them is asking for is not asked again by the other
+	it('starts none on a second card of the app while the first is asking', async () => {
+		const updateComposeApp = vi.fn(() => new Promise(() => {}))
+		const mocks = { $buefy: { toast: { open: vi.fn() } }, $openAPI: openAPI(updateComposeApp), $messageBus: vi.fn() }
+		const first = await card({ name: 'blog', update_available: true }, mocks)
+		const second = await card({ name: 'blog', update_available: true }, mocks)
+
+		second.vm.checkAppVersion('blog')
+		expect(askUpdate('blog')).toBe(true)
+		expect(updateComposeApp).toHaveBeenCalledTimes(1)
+		first.unmount()
+		second.unmount()
 	})
 })
 
