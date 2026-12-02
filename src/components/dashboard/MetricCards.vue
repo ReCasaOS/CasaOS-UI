@@ -66,7 +66,7 @@
 					</div>
 					<template v-if="historyAvailable">
 						<Sparkline :label="$t('Network, last 15 minutes')" :lines="netLines" :max="netMax" />
-						<div class="card-legend">
+						<div v-if="netLines.some(l => l.points.length)" class="card-legend">
 							<span><i class="swatch tone-primary"></i>{{ $t('Received') }}</span>
 							<span><i class="swatch tone-secondary"></i>{{ $t('Sent') }}</span>
 						</div>

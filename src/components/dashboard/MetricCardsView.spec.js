@@ -90,6 +90,11 @@ describe('metric cards', () => {
 		expect(wrapper.find('[data-key="cpu"]').text()).toContain('32 %')
 	})
 
+	it('has no network legend when the interface has no curve', () => {
+		expect(cards().find('.card-legend').exists()).toBe(true)
+		expect(cards({ curves: { ...curves, rx: [], tx: [] } }).find('.card-legend').exists()).toBe(false)
+	})
+
 	it('shows the 7 days as blocks a screen reader can tell apart', () => {
 		const blocks = cards().findAll('.day-block')
 		expect(blocks).toHaveLength(7)
