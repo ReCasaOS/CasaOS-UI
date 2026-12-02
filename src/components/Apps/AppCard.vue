@@ -278,6 +278,7 @@ import { newerBadgeOf } from './newerTags'
 import BackupAppModal from './BackupAppModal.vue'
 import ContainerDetailPanel from './ContainerDetailPanel.vue'
 import SecurityModal from './SecurityModal.vue'
+import { offerUpdate } from './appUpdaters'
 import UpdateBlockedModal from './UpdateBlockedModal.vue'
 import { parseBlockedImages } from './updateBlocked'
 import ShareAppModal from '@/components/PublicShare/ShareAppModal.vue'
@@ -581,6 +582,24 @@ export default {
 		hasLogs().then((available) => {
 			this.logsAvailable = available
 		})
+	},
+
+	mounted() {
+		// the Security window updates an app through its card, which follows the update it asked for (appUpdaters)
+		if (this.canWrite && this.isV2App) {
+			this.withdrawUpdate = offerUpdate(this.item.name, {
+				// what "Check then update" in the card's menu does, no more and no less
+				run: () => this.checkAppVersion(this.item.name),
+				// the grid's own answer, as for the "update" chip (the scan module keeps the offers five minutes);
+				// nobody looked when the update checks of the app are off
+				available: () => (this.item.update_checks_off ? null : Boolean(this.item.update_available)),
+				busy: () => this.isCheckThenUpdate || this.isUpdating,
+			})
+		}
+	},
+
+	beforeUnmount() {
+		this.withdrawUpdate?.()
 	},
 
 	methods: {
