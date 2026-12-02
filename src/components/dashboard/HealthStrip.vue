@@ -72,7 +72,7 @@
 
 		<!-- The left column, the apps, and the row under the apps. The two zones draw the same cards, each where the account put it:
 			they are written once, in the loop, and the apps come between the two. A zone without a card is not drawn. -->
-		<div :class="{ 'has-side': zoneBlocks.side.length > 0 }" class="beta-body">
+		<div :class="{ 'has-side': zoneBlocks.side.length > 0, 'has-below': zoneBlocks.below.length > 0 }" class="beta-body">
 			<template v-for="zone in ['side', 'below']" :key="zone">
 				<div v-if="zone === 'below'" class="beta-main">
 					<slot></slot>
@@ -80,7 +80,7 @@
 				<component :is="zone === 'side' ? 'aside' : 'div'" v-if="zoneBlocks[zone].length > 0" :class="zone === 'side' ? 'beta-aside' : 'beta-below'">
 					<template v-for="block in zoneBlocks[zone]" :key="block.name">
 						<!-- the four cards share one anatomy: a head with an icon tile, the title and a chip that says the essential; rows; a foot with the action -->
-						<section v-if="block.kind === 'attention'" :ref="setAttentionPanel" :class="`is-${attentionChip.level}`" class="widget has-text-grey-100 panel attention" tabindex="-1">
+						<section v-if="block.kind === 'attention'" :class="`is-${attentionChip.level}`" class="widget has-text-grey-100 panel attention" tabindex="-1">
 							<div class="blur-background"></div>
 							<div class="widget-content">
 								<div class="panel-head">
@@ -465,9 +465,9 @@ export default {
 			blocks.side.splice(blocks.side.findIndex(block => block.kind === 'attention') + 1, 0, ...beside)
 			return blocks
 		},
-		// a card with curves is drawn: the row of cards on top, or a measure that was moved beside or under the apps
+		// a card with curves is drawn: one of the box's on top (the backups card has none), or a measure that was moved beside or under the apps
 		cardsDrawn() {
-			return !this.compact || [...this.zoneBlocks.side, ...this.zoneBlocks.below].some(block => block.kind === 'measure')
+			return (!this.compact && this.topKeys.some(key => key !== 'backup')) || [...this.zoneBlocks.side, ...this.zoneBlocks.below].some(block => block.kind === 'measure')
 		},
 		metricProps() {
 			return {
@@ -992,18 +992,20 @@ export default {
 		},
 
 		// the bell of the beta bar: brings the list into view, whatever the width (on a phone it is under the apps)
+		// The list is in the zone the account chose, and it is always somewhere: it is looked for where it is drawn now. A ref would
+		// be the one of the zone it has just left for the time of a render.
 		showAttention() {
-			const panel = this.attentionPanel
+			const panel = this.$el.querySelector('.panel.attention')
 			panel.scrollIntoView({ behavior: 'smooth', block: 'center' })
 			panel.focus({ preventScroll: true })
 		},
-		// the list is in the zone the account chose: a ref in a loop would be a list of one
-		setAttentionPanel(panel) {
-			this.attentionPanel = panel
-		},
 
 		// The window where an account says which cards it wants, in which zone and in which order. Nothing is written before Save.
-		openLayout() {
+		// It is given the layout as it is when it opens: a choice that is not read yet is read first, so that the window does not
+		// call "unreadable" what is only on its way.
+		async openLayout() {
+			if (!Array.isArray(this.savedWidgets))
+				await this.cardsBefore()
 			return import('@/components/dashboard/HomeLayoutModal.vue').then(({ default: HomeLayoutModal }) => {
 				this.$buefy.modal.open({
 					component: HomeLayoutModal,
@@ -1012,7 +1014,7 @@ export default {
 					canCancel: ['escape'],
 					scroll: 'keep',
 					animation: 'zoom-in',
-					props: { cards: this.layoutCards, searchBar: Boolean(this.$store.state.searchEngineSwitch), unread: !Array.isArray(this.savedWidgets) },
+					props: { cards: this.layoutCards, order: this.available, searchBar: Boolean(this.$store.state.searchEngineSwitch), unread: !Array.isArray(this.savedWidgets) },
 					events: {
 						save: ({ layout, searchBar }) => {
 							this.widgetsChanged(savedLayout(layout))
@@ -1505,9 +1507,11 @@ export default {
 	grid-template-columns: minmax(0, 1fr);
 	gap: 0.75rem;
 
-	// beside the apps and the row under them
+	// beside the apps and the row under them, when there is one: without it a second row would only add its gap under the page
 	@include desktop {
-		grid-row: 1 / span 2;
+		.has-below > & {
+			grid-row: 1 / span 2;
+		}
 	}
 
 	.widget,

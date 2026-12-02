@@ -33,11 +33,16 @@ export function cardRules(name) {
  */
 export function homeLayout(saved, names) {
 	const list = Array.isArray(saved) ? saved.filter(entry => entry && typeof entry.name === 'string') : []
+	const placeOf = name => list.findIndex(entry => entry.name === name)
 	const rank = (name) => {
-		const index = list.findIndex(entry => entry.name === name)
-		if (index >= 0)
-			return index
-		return BUILT_IN[name] ? -1 : list.length
+		if (placeOf(name) >= 0)
+			return placeOf(name)
+		if (!BUILT_IN[name])
+			return list.length
+		// a card of the home that comes after the choice was saved (a fleet that got its first box, a right just given) goes after
+		// the card of the home it follows by itself, not before everything
+		const before = HOME_CARDS.slice(0, HOME_CARDS.indexOf(BUILT_IN[name])).reverse().find(card => placeOf(card.name) >= 0)
+		return before ? placeOf(before.name) + 0.5 : -1
 	}
 	return names.map((name, index) => ({ name, index }))
 		.sort((a, b) => rank(a.name) - rank(b.name) || a.index - b.index)
@@ -47,12 +52,6 @@ export function homeLayout(saved, names) {
 			const chosen = isCompact(entry) ? 'bar' : entry?.zone
 			return { name, show: Boolean(rules.pinned) || entry?.show !== false, zone: rules.zones.includes(chosen) ? chosen : rules.zone }
 		})
-}
-
-/** The home before any choice, for these cards: all shown, each in its own zone, the home's own first and in their order. */
-export function defaultLayout(names) {
-	const place = name => (BUILT_IN[name] ? HOME_CARDS.indexOf(BUILT_IN[name]) : HOME_CARDS.length)
-	return homeLayout([], names.map((name, index) => ({ name, index })).sort((a, b) => place(a.name) - place(b.name) || a.index - b.index).map(item => item.name))
 }
 
 /** The layout as it is saved: a key is there only when it says something. */

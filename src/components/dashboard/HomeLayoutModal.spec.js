@@ -14,7 +14,7 @@ const cards = saved => homeLayout(saved, names).map(card => ({ ...card, title: c
 
 function open(saved = [], props = {}) {
 	return mount(HomeLayoutModal, {
-		props: { cards: cards(saved), ...props },
+		props: { cards: cards(saved), order: names, ...props },
 		attachTo: document.body,
 		global: {
 			plugins: [Buefy],
@@ -76,11 +76,17 @@ describe('the window of the home layout', () => {
 	it('moves a card to another zone, hides one and shows it again, and writes nothing before Save', async () => {
 		const wrapper = open()
 		await row(wrapper, 'home:storage').find('select').setValue('side')
+		// the row is drawn again in another card of the window: the focus goes with it, on the same control
+		await wrapper.vm.$nextTick()
+		expect(document.activeElement).toBe(row(wrapper, 'home:storage').find('select').element)
+		expect(row(wrapper, 'home:storage').find('select').attributes('aria-label')).toBe('Where storage goes')
 		await row(wrapper, 'custom:ab12cd34').find('select').setValue('bar')
 		await row(wrapper, 'home:net').find('[data-hide]').trigger('click')
 		expect(rows(wrapper, 'side')).toEqual(['home:attention', 'home:fleet', 'module:scan', 'home:storage'])
 		expect(rows(wrapper, 'bar')).toEqual(['custom:ab12cd34'])
 		expect(rows(wrapper, 'hidden')).toEqual(['home:net'])
+		await wrapper.vm.$nextTick()
+		expect(document.activeElement).toBe(row(wrapper, 'home:net').find('[data-show]').element)
 		await row(wrapper, 'home:net').find('[data-show]').trigger('click')
 		expect(rows(wrapper, 'top')).toEqual(['home:cpu', 'home:mem', 'home:net', 'home:backup'])
 		expect(wrapper.emitted('save')).toBeUndefined()
@@ -119,14 +125,26 @@ describe('the window of the home layout', () => {
 		expect(rows(wrapper, 'bar')).toEqual([])
 		expect(wrapper.find('[data-zone="hidden"]').exists()).toBe(false)
 		expect(wrapper.find('[data-reset]').attributes('disabled')).toBeDefined()
+		// the button is off: the focus is on Save, not lost
+		await wrapper.vm.$nextTick()
+		expect(document.activeElement).toBe(wrapper.find('[data-save]').element)
 		wrapper.unmount()
+
+		// two cards of modules in another order alone are something to undo
+		const reordered = open([{ name: 'custom:ab12cd34', show: true }, { name: 'module:scan', show: true }])
+		expect(rows(reordered, 'side')).toEqual(['home:attention', 'home:fleet', 'custom:ab12cd34', 'module:scan'])
+		await reordered.find('[data-reset]').trigger('click')
+		expect(rows(reordered, 'side')).toEqual(['home:attention', 'home:fleet', 'module:scan', 'custom:ab12cd34'])
+		reordered.unmount()
 	})
 
 	it('cannot save over a choice that could not be read, and says so', () => {
 		const wrapper = open([], { unread: true })
 		expect(wrapper.find('[data-layout-unread]').exists()).toBe(true)
 		expect(wrapper.find('[data-save]').attributes('disabled')).toBeDefined()
-		expect(open().find('[data-layout-unread]').exists()).toBe(false)
+		const read = open()
+		expect(read.find('[data-layout-unread]').exists()).toBe(false)
+		read.unmount()
 		wrapper.unmount()
 	})
 

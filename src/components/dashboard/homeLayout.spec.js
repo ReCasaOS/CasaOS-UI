@@ -26,9 +26,9 @@ describe('the layout of the home, from what was saved', () => {
 	})
 
 	it.each([
-		['a saved order', [{ name: 'home:net', show: true }, { name: 'home:cpu', show: true }], l => zones(l).top, ['home:mem', 'home:storage', 'home:backup', 'home:net', 'home:cpu']],
+		['a saved order', [{ name: 'home:net', show: true }, { name: 'home:cpu', show: true }], l => zones(l).top, ['home:net', 'home:backup', 'home:cpu', 'home:mem', 'home:storage']],
 		['a hidden card', [{ name: 'home:mem', show: false }], l => zones(l).top, ['home:cpu', 'home:storage', 'home:net', 'home:backup']],
-		['a card moved to the left column', [{ name: 'home:storage', show: true, zone: 'side' }], l => zones(l).side, ['home:attention', 'home:fleet', 'home:storage', 'module:scan', 'custom:ab12cd34']],
+		['a card moved to the left column', [{ name: 'home:storage', show: true, zone: 'side' }], l => zones(l).side, ['home:storage', 'home:attention', 'home:fleet', 'module:scan', 'custom:ab12cd34']],
 		['a card moved under the apps', [{ name: 'home:attention', show: true, zone: 'below' }], l => zones(l).below, ['home:attention']],
 		['an API widget made a chip', [{ name: 'custom:ab12cd34', show: true, size: 'compact' }], l => zones(l).bar, ['custom:ab12cd34']],
 		['a chip that also has a zone: the chip wins', [{ name: 'custom:ab12cd34', show: true, size: 'compact', zone: 'below' }], l => zones(l).bar, ['custom:ab12cd34']],
@@ -39,9 +39,17 @@ describe('the layout of the home, from what was saved', () => {
 		expect(read(homeLayout(saved, names))).toEqual(expected)
 	})
 
+	it('puts a card of the home that comes after the choice was saved behind the one it follows by itself, not before everything', () => {
+		// saved while the fleet had no box, by an account that could not read the backups
+		const saved = [{ name: 'module:scan', show: true }, { name: 'home:attention', show: true }, { name: 'home:net', show: true }, { name: 'home:cpu', show: true }, { name: 'home:mem', show: true }, { name: 'home:storage', show: true }]
+		const layout = homeLayout(saved, names)
+		expect(zones(layout).side).toEqual(['module:scan', 'home:attention', 'home:fleet', 'custom:ab12cd34'])
+		expect(zones(layout).top).toEqual(['home:net', 'home:backup', 'home:cpu', 'home:mem', 'home:storage'])
+	})
+
 	it('lists only the cards it is given: one the account may not read is not placed', () => {
 		const saved = [{ name: 'home:fleet', show: true, zone: 'below' }, { name: 'home:cpu', show: true }]
-		expect(homeLayout(saved, ['home:attention', 'home:cpu']).map(card => card.name)).toEqual(['home:attention', 'home:cpu'])
+		expect(homeLayout(saved, ['home:attention', 'home:cpu']).map(card => card.name).sort()).toEqual(['home:attention', 'home:cpu'])
 	})
 
 	it('says where each kind of card may go', () => {

@@ -62,13 +62,19 @@ export function resetWidgetOrder(list, names) {
 	return [...list].sort((a, b) => rank(a) - rank(b))
 }
 
-// What Settings hands back is the list of the widgets that exist now; the saved ones that do not (a module that is away) go back where they
-// were, so that choosing a place for another widget does not forget theirs.
+// What Settings hands back is the list of the widgets that exist now; the saved ones that do not (a module that is away, and on each
+// home the cards that only the other home draws) go back where they were, so that choosing a place for another widget does not forget
+// theirs. Where they were is after the one that came before them: a place counted from the start of the list would move them among
+// the widgets of the other home as soon as this one lists a different number of cards.
 export function withAbsent(listed, full, names) {
 	const result = [...listed]
-	full.forEach((widget, index) => {
-		if (!names.includes(widget.name) && !result.some(item => item.name === widget.name))
-			result.splice(Math.min(index, result.length), 0, widget)
-	})
+	let after = -1
+	for (const widget of full) {
+		const at = result.findIndex(item => item.name === widget.name)
+		if (at >= 0)
+			after = at
+		else if (!names.includes(widget.name))
+			result.splice(++after, 0, widget)
+	}
 	return result
 }

@@ -1549,9 +1549,16 @@ describe('the layout of the new dashboard, and its window', () => {
 		const layout = [...plain(props.cards).filter(card => card.name.startsWith('home:')), ...order.map(name => ({ name, show: name !== 'custom:bbbbbbbb', zone: 'side' }))]
 		events.save({ layout, searchBar: true })
 		await ready()
-		expect(written.filter(entry => !entry.name.includes(':'))).toEqual([{ name: 'clock', show: false }, { name: 'cpu', show: false }])
-		expect(written.filter(entry => /^(?:module|custom):/.test(entry.name))).toEqual(order.map(name => ({ name, show: name !== 'custom:bbbbbbbb' })))
-		expect(written.filter(entry => entry.name.startsWith('home:'))).toEqual(own.map(name => ({ name, show: true })))
+		// the whole list: each classic widget after the one it came after, the clock as it was written meanwhile
+		expect(written).toEqual([
+			{ name: 'clock', show: false },
+			...own.map(name => ({ name, show: true })),
+			{ name: 'custom:aaaaaaaa', show: true },
+			{ name: 'module:h', show: true },
+			{ name: 'cpu', show: false },
+			{ name: 'module:m', show: true },
+			{ name: 'custom:bbbbbbbb', show: false },
+		])
 		expect(getCard).toHaveBeenCalledWith('/v1/h')
 		expect(wrapper.findAll('.module-panel')).toHaveLength(3)
 		// the search bar did not change: nothing is said of it
@@ -1651,7 +1658,7 @@ describe('the layout of the new dashboard, and its window', () => {
 		const { wrapper } = home({ compactTiles: false })
 		await ready()
 		// neither is on top any more
-		expect(wrapper.findAll('.health-strip-beta > .metric-cards > .metric-card').map(card => card.attributes('data-key'))).toEqual(['mem', 'net', 'backup'])
+		expect(wrapper.findAll('.health-strip-beta > .metric-cards > .metric-card').map(card => card.attributes('data-key'))).toEqual(['net', 'backup', 'mem'])
 		expect(wrapper.findAll('.beta-aside > *').map(el => el.classes().find(name => ['attention', 'storage', 'backups', 'module-panel'].includes(name)))).toEqual(['attention', 'storage', 'module-panel', 'module-panel', 'module-panel'])
 		expect(wrapper.find('.beta-below .metric-card').attributes('data-key')).toBe('cpu')
 		expect(wrapper.findAll('.beta-below .module-panel')).toHaveLength(1)
@@ -1706,6 +1713,36 @@ describe('the layout of the new dashboard, and its window', () => {
 		wrapper.vm.showAttention()
 		expect(panel.scrollIntoView).toHaveBeenCalled()
 		expect(panel.focus).toHaveBeenCalled()
+		wrapper.unmount()
+	})
+
+	it('finds what needs attention at once in the zone it was just moved to, and gives the row under the apps a row of the grid only when there is one', async () => {
+		saved = [{ name: 'home:attention', show: true, zone: 'below' }]
+		const { wrapper, window } = home({ compactTiles: false })
+		await ready()
+		expect(wrapper.find('.beta-body').classes()).toContain('has-below')
+		const { props, events } = await window()
+		events.save({ layout: plain(props.cards).map(card => card.name === 'home:attention' ? { ...card, zone: 'side' } : card), searchBar: true })
+		await ready()
+		const panel = wrapper.find('.beta-aside .panel.attention').element
+		panel.scrollIntoView = vi.fn()
+		panel.focus = vi.fn()
+		wrapper.vm.showAttention()
+		expect(panel.focus).toHaveBeenCalled()
+		expect(wrapper.find('.beta-body').classes()).not.toContain('has-below')
+		wrapper.unmount()
+	})
+
+	it('follows no history once the choice says that no card with a curve is drawn, and opens the window on a choice it reads first when it has none yet', async () => {
+		saved = ['cpu', 'mem', 'net'].map(key => ({ name: `home:${key}`, show: false })).concat([{ name: 'home:storage', show: true, zone: 'side' }])
+		const { wrapper, window } = home({ compactTiles: false })
+		await ready()
+		expect(wrapper.findAll('.metric-cards > .metric-card').map(card => card.attributes('data-key'))).toEqual(['backup'])
+		// it was begun for the home as it is before the choice is read, and stopped when the choice came
+		expect(wrapper.vm.history).toBe(null)
+		// the choice as the strip has it is lost: the window is given a fresh one, not "unreadable"
+		wrapper.vm.savedWidgets = null
+		expect((await window()).props.unread).toBe(false)
 		wrapper.unmount()
 	})
 })

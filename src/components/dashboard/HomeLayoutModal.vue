@@ -87,7 +87,7 @@
 
 <script>
 import isEqual from 'lodash/isEqual'
-import { defaultLayout, moveInZone, moveToZone, setShown } from '@/components/dashboard/homeLayout'
+import { homeLayout, moveInZone, moveToZone, setShown } from '@/components/dashboard/homeLayout'
 
 const ICONS = { bar: 'dock-top', top: 'view-week-outline', side: 'dock-left', below: 'dock-bottom' }
 
@@ -100,6 +100,8 @@ export default {
 	props: {
 		// the cards the account may read, in their order: { name, show, zone, title, icon, pack, zones, pinned }
 		cards: { type: Array, required: true },
+		// their names in the order they have while nothing is chosen: what Reset goes back to
+		order: { type: Array, required: true },
 		searchBar: { type: Boolean, default: true },
 		// the saved choice could not be read: nothing can be written over it
 		unread: { type: Boolean, default: false },
@@ -133,28 +135,38 @@ export default {
 		hidden() {
 			return this.listed.filter(card => !card.show)
 		},
+		untouched() {
+			return homeLayout([], this.order)
+		},
 		isDefault() {
-			return isEqual(this.layout, defaultLayout(this.layout.map(card => card.name)))
+			return isEqual(this.layout, this.untouched)
 		},
 	},
 	methods: {
-		// the focus follows the card that moved, on the button that moved it
-		move(name, offset) {
-			this.layout = moveInZone(this.layout, name, offset)
+		// The focus follows the card: its row is drawn again in another place, or in another card of the window, and the control that
+		// had the focus is gone with the old one. It goes to the first of `wanted` that the new row has and that is not off.
+		follow(name, ...wanted) {
 			this.$nextTick(() => {
 				const row = [...this.$el.querySelectorAll('[data-card]')].find(el => el.dataset.card === name)
-				const button = row?.querySelector(`[data-move="${offset < 0 ? 'up' : 'down'}"]`)
-				;(button?.disabled ? row.querySelector('[data-move]:not([disabled])') : button)?.focus()
+				wanted.map(selector => row?.querySelector(`${selector}:not([disabled])`)).find(Boolean)?.focus()
 			})
+		},
+		move(name, offset) {
+			this.layout = moveInZone(this.layout, name, offset)
+			this.follow(name, `[data-move="${offset < 0 ? 'up' : 'down'}"]`, '[data-move]')
 		},
 		place(name, zone) {
 			this.layout = moveToZone(this.layout, name, zone)
+			this.follow(name, 'select')
 		},
 		show(name, shown) {
 			this.layout = setShown(this.layout, name, shown)
+			this.follow(name, shown ? '[data-hide]' : '[data-show]')
 		},
+		// the button is off once it has done its work: the focus goes to what comes next
 		reset() {
-			this.layout = defaultLayout(this.layout.map(card => card.name))
+			this.layout = this.untouched
+			this.$nextTick(() => (this.$el.querySelector('[data-save]:not([disabled])') ?? this.$el.querySelector('[data-cancel]'))?.focus())
 		},
 		save() {
 			this.$emit('save', { layout: this.layout, searchBar: this.search })
