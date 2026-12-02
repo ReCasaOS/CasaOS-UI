@@ -7,30 +7,49 @@ const EMPTY = () => hostCurves(null)
 
 export function createHostHistory({ fetch = () => statsApi.series('core', 'host', 'live'), iface, onChange = () => {}, isHidden } = {}) {
 	let curves = EMPTY()
-	let ok = true
+	let ok = false
+	let stopped = true
 
 	const poller = createPoller({
 		intervalMs: 60000,
-		...(isHidden ? { isHidden } : {}),
+		isHidden,
 		async run() {
+			let next = null
 			try {
-				curves = hostCurves(await fetch(), { iface })
-				ok = true
+				next = hostCurves(await fetch(), { iface })
 			} catch {
-				curves = EMPTY()
-				ok = false
+				// a refused or failed read leaves the cards without history
 			}
+			if (stopped) {
+				return
+			}
+			ok = next !== null
+			curves = next ?? EMPTY()
 			onChange()
 		},
 	})
 
+	const visibilityChanged = () => poller.visibilityChanged()
+
 	return {
-		start: () => poller.start(),
-		stop: () => poller.stop(),
+		start() {
+			stopped = false
+			document.addEventListener('visibilitychange', visibilityChanged)
+			poller.start()
+		},
+		stop() {
+			stopped = true
+			document.removeEventListener('visibilitychange', visibilityChanged)
+			poller.stop()
+		},
+		visibilityChanged,
 		curves: () => curves,
 		available: () => ok,
 		// t in Unix seconds like the series; values at the cards' scale
 		push({ t, cpu, mem, rx, tx }) {
+			if (!ok) {
+				return
+			}
 			const next = { ...curves }
 			for (const [key, v] of Object.entries({ cpu, mem, rx, tx })) {
 				if (Number.isFinite(v)) {

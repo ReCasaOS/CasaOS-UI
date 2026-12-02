@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createHostHistory } from './hostHistory'
 
@@ -46,6 +47,8 @@ describe('createHostHistory', () => {
 		await vi.advanceTimersByTimeAsync(0)
 		expect(h.available()).toBe(false)
 		expect(h.curves().cpu).toEqual([])
+		h.push({ t: 1015, cpu: 30 })
+		expect(h.curves().cpu).toEqual([])
 		await vi.advanceTimersByTimeAsync(60500)
 		expect(h.available()).toBe(true)
 		expect(h.curves().cpu).toHaveLength(3)
@@ -59,5 +62,44 @@ describe('createHostHistory', () => {
 		await vi.advanceTimersByTimeAsync(120000)
 		expect(fetch).not.toHaveBeenCalled()
 		h.stop()
+	})
+
+	it('is unavailable until the first read has answered', async () => {
+		const h = createHostHistory({ fetch: async () => response, isHidden: () => false })
+		expect(h.available()).toBe(false)
+		h.start()
+		await vi.advanceTimersByTimeAsync(0)
+		expect(h.available()).toBe(true)
+		h.stop()
+	})
+
+	it('reads again on return to the tab', async () => {
+		let hidden = true
+		const fetch = vi.fn().mockResolvedValue(response)
+		const h = createHostHistory({ fetch, isHidden: () => hidden })
+		h.start()
+		await vi.advanceTimersByTimeAsync(120000)
+		expect(fetch).not.toHaveBeenCalled()
+		hidden = false
+		document.dispatchEvent(new Event('visibilitychange'))
+		await vi.advanceTimersByTimeAsync(0)
+		expect(fetch).toHaveBeenCalledTimes(1)
+		h.stop()
+		document.dispatchEvent(new Event('visibilitychange'))
+		await vi.advanceTimersByTimeAsync(0)
+		expect(fetch).toHaveBeenCalledTimes(1)
+	})
+
+	it('ignores a read that answers after stop', async () => {
+		let answer
+		const onChange = vi.fn()
+		const h = createHostHistory({ fetch: () => new Promise(r => (answer = r)), isHidden: () => false, onChange })
+		h.start()
+		await vi.advanceTimersByTimeAsync(0)
+		h.stop()
+		answer(response)
+		await vi.advanceTimersByTimeAsync(0)
+		expect(onChange).not.toHaveBeenCalled()
+		expect(h.curves().cpu).toEqual([])
 	})
 })
