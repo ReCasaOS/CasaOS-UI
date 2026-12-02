@@ -63,7 +63,7 @@
 				<b-table-column v-slot="{ row }" :label="$t('CPU')" field="cpu" numeric>
 					<div v-if="statsOf(row)" :title="cpuCaption(row)" class="containers-tab__cpu">
 						<span :class="{ 'is-alert': cpuAlert(row) }">{{ decimal(statsOf(row).cpu_percent) }} %</span>
-						<Sparkline v-if="historyOf(row)" :label="$t('CPU, last 15 minutes')" :lines="[{ points: historyOf(row).points, label: 'CPU', tone: cpuAlert(row) ? 'danger' : 'primary' }]" :max="historyOf(row).alloc * 100" />
+						<Sparkline v-if="historyOf(row)" :label="$t('CPU, last 15 minutes')" :lines="[{ points: historyOf(row).points, label: 'CPU', tone: cpuAlert(row) ? 'danger' : 'primary' }]" :max="cpuMax(historyOf(row))" />
 					</div>
 					<span v-else class="has-text-full-03">-</span>
 				</b-table-column>
@@ -354,6 +354,13 @@ export default {
 			return id ? this.history[id] : null
 		},
 
+		// the curve's top: a limit is the allocation; without one, like Statistics, the highest point + 10 %, at least one core
+		cpuMax(history) {
+			if (!history.machine)
+				return history.alloc * 100
+			return Math.max(100, 1.1 * Math.max(0, ...history.points.map(p => p.v).filter(Number.isFinite)))
+		},
+
 		// one decimal, as the interface's language writes it (0,2 in French)
 		decimal(value) {
 			const options = { minimumFractionDigits: 1, maximumFractionDigits: 1 }
@@ -560,8 +567,12 @@ export default {
 			try {
 				const res = await this.$openAPI.appManagement.compose.composeAppContainers(this.appId)
 				this.rows = containerRows(res.data.data)
-				if (stats)
+				if (stats) {
 					this.poller.now()
+					// a container started or recreated since has no history read yet
+					if (this.withContainer.some(row => !this.historyOf(row)))
+						this.loadHistory()
+				}
 				// An open check is re-read with its row. It is closed when its container is
 				// gone or stopped: the chip that would close it is no longer drawn.
 				this.opened = this.opened.filter(key => this.rows.some(row => row.key === key && healthCell(row).tag))

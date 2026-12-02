@@ -440,8 +440,8 @@ describe('containersTab', () => {
 
 				await vi.advanceTimersByTimeAsync(5000)
 				await flushPromises()
-				// worker-1's curve stays flat at 40 % (y 25.2 on a max of 400): worker-2's 400 % never lands on it
-				expect(one.find('svg.sparkline path').attributes('d')).toMatch(/ 25\.2$/)
+				// worker-1's curve stays flat at 40 % (y 16.8 on the floor of 100 without a limit): worker-2's 400 % never lands on it
+				expect(one.find('svg.sparkline path').attributes('d')).toMatch(/ 16\.8$/)
 				wrapper.unmount()
 			} finally {
 				vi.useRealTimers()
@@ -464,12 +464,44 @@ describe('containersTab', () => {
 				expect(getContainerStats.mock.calls.length).toBe(calls + 1)
 				// at the end of the curve: a sample stamped before the history would be dropped among its points
 				expect(segments()).toBe(before + 1)
-				// 100 % of one core on a max of 400 (4 cores): y = 28 - 7 on a 28-high box; the history (40 %) ends at 25.2
-				expect(wrapper.find('tbody tr svg.sparkline path').attributes('d')).toMatch(/ 21$/)
+				// no limit: scaled like Statistics, the highest point + 10 % (110): 100 % of one core is y = 28 - 28 × 100 / 110
+				expect(wrapper.find('tbody tr svg.sparkline path').attributes('d')).toMatch(/ 2\.55$/)
 				wrapper.unmount()
 			} finally {
 				vi.useRealTimers()
 			}
+		})
+
+		it('tops the curve of a limited container at its allocation, and of an unlimited one like Statistics', async () => {
+			statsApi.list.mockResolvedValue(ITEMS)
+			statsApi.series.mockResolvedValue(LIMITED)
+			const limited = await setup(undefined, statsOf({ container_id: 'j1', cpu_percent: 40, memory_used: 1, memory_limit: 0 }))
+			await flushPromises()
+			// 40 % of one core on 2 cores (200): y = 28 - 28 × 0.2
+			expect(limited.wrapper.find('tbody tr svg.sparkline path').attributes('d')).toMatch(/ 22\.4$/)
+			limited.wrapper.unmount()
+
+			statsApi.series.mockResolvedValue({ ...SERIES, series: [{ chart: 'cpu', name: 'user', unit: 'percent', points: points(200) }] })
+			const busy = await setup(undefined, statsOf({ container_id: 'j1', cpu_percent: 200, memory_used: 1, memory_limit: 0 }))
+			await flushPromises()
+			// 200 % without a limit: the top is 220, not the machine's 400
+			expect(busy.wrapper.find('tbody tr svg.sparkline path').attributes('d')).toMatch(/ 2\.55$/)
+			busy.wrapper.unmount()
+		})
+
+		it('reads the history of a container that had none after a refresh', async () => {
+			statsApi.list.mockResolvedValue(ITEMS)
+			statsApi.series.mockResolvedValue(SERIES)
+			const { wrapper } = await setup()
+			await flushPromises()
+			expect(statsApi.series).toHaveBeenCalledTimes(1)
+
+			statsApi.list.mockResolvedValue({ items: [...ITEMS.items, { id: 'app:jellyfin:backup:1', name: 'backup', app: 'jellyfin', kind: 'app-container' }] })
+			await wrapper.findAll('button').find(b => b.text() === 'Refresh').trigger('click')
+			await flushPromises()
+			expect(statsApi.series).toHaveBeenCalledWith('app_management', 'app:jellyfin:backup:1', 'live')
+			expect(wrapper.vm.history['app:jellyfin:backup:1']).toBeTruthy()
+			wrapper.unmount()
 		})
 
 		it('does not call a container alarming on the one-core figure it shows without a history', async () => {
