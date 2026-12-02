@@ -4236,5 +4236,13 @@
   "No room for the copy before the update ({size} needed).": "No room for the copy before the update ({size} needed).",
   "update without a copy": "update without a copy",
   "not updated: no room for the copy": "not updated: no room for the copy",
-  "Not updated: no room for the copy": "Not updated: no room for the copy"
+  "Not updated: no room for the copy": "Not updated: no room for the copy",
+  "Compact tiles": "Compact tiles",
+  "Used memory": "Used",
+  "Read / write, all disks": "Read / write, all disks",
+  "CPU, last 15 minutes": "CPU, last 15 minutes",
+  "Memory, last 15 minutes": "Memory, last 15 minutes",
+  "Network, last 15 minutes": "Network, last 15 minutes",
+  "Backup failed": "Backup failed",
+  "Not known": "Not known"
 }

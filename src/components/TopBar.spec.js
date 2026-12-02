@@ -1288,3 +1288,49 @@ describe('the API widgets row of the settings', () => {
 		expect(vm.$buefy.dialog.confirm.mock.calls[0][0].message).toContain('query.limit: 5')
 	})
 })
+
+// The bar's settings and the home share one object: a switch saved once must still reach the dashboard the next time.
+describe('the dashboard settings saved from the bar', () => {
+	const never = () => new Promise(() => {})
+	const waiting = new Proxy({}, { get: () => never })
+
+	it('keeps the object the home shares after a save, so the compact tiles switch still reaches the dashboard', async () => {
+		const shared = { lang: 'en_us', search_engine: 'https://duckduckgo.com/?q=', search_switch: true, recommend_switch: true, existing_apps_switch: true, dashboard_beta: true }
+		const setCustomStorage = vi.fn((_, data) => Promise.resolve({ data: { success: 200, data: { ...data } } }))
+		const wrapper = shallowMount(TopBar, {
+			props: { initBarData: shared },
+			global: {
+				plugins: [Buefy],
+				mocks: {
+					$t: key => key,
+					$te: () => true,
+					$i18n: { locale: 'en_us' },
+					$api: new Proxy({ users: new Proxy({ setCustomStorage }, { get: (target, name) => target[name] ?? never }) }, { get: (target, name) => target[name] ?? waiting }),
+					$EventBus: createEventBus(),
+					$messageBus: () => {},
+					$buefy: { modal: { open: vi.fn() }, toast: { open: vi.fn() } },
+					$store: {
+						state: { isMobile: false, sidebarOpen: false, notImportList: [], appLaunchInIframe: false, user: { username: 'tester' } },
+						commit: () => {},
+						getters: { isAdmin: true, canWrite: true, canReadModule: () => true },
+					},
+				},
+			},
+		})
+
+		wrapper.vm.barData.dashboard_beta = true
+		await wrapper.vm.saveData()
+		wrapper.vm.barData.dashboard_compact_tiles = true
+		await wrapper.vm.saveData()
+
+		expect(shared.dashboard_compact_tiles).toBe(true)
+		expect(setCustomStorage).toHaveBeenLastCalledWith('system', expect.objectContaining({ dashboard_compact_tiles: true }))
+	})
+
+	it('has the compact tiles switch under the beta one, and its words in en, fr and pt_BR', () => {
+		expect(source).toMatch(/v-if="readsAModule && barData.dashboard_beta"[\s\S]*?\{\{ \$t\("Compact tiles"\) \}\}[\s\S]*?v-model="barData.dashboard_compact_tiles"/)
+		expect(en['Compact tiles']).toBe('Compact tiles')
+		expect(fr['Compact tiles']).toBe('Tuiles compactes')
+		expect(pt['Compact tiles']).toBeTruthy()
+	})
+})

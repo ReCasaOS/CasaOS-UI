@@ -225,6 +225,23 @@
 								</div>
 								<!-- Beta dashboard Switch End -->
 
+								<!-- the compact tiles of before rather than the cards, on the beta dashboard -->
+								<div v-if="readsAModule && barData.dashboard_beta"
+									class="is-flex is-align-items-center _row _box">
+									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="view-dashboard-variant-outline" size="is-20" />
+										{{ $t("Compact tiles") }}
+									</div>
+									<div>
+										<b-field>
+											<b-switch v-model="barData.dashboard_compact_tiles"
+												class="is-flex-direction-row-reverse mr-0 _small"
+												type="is-dark"
+												@update:model-value="saveData" />
+										</b-field>
+									</div>
+								</div>
+
 								<!-- Beta login page Switch Start: for the whole box, not this user -->
 								<div v-if="$store.getters.canWrite"
 									class="is-flex is-align-items-center _row _box">
@@ -913,6 +930,7 @@ export default {
 				widgets_switch: false, // Not used
 				existing_apps_switch: true,
 				dashboard_beta: false,
+				dashboard_compact_tiles: false,
 			},
 			checkingVersion: false,
 			updateInfo: {
@@ -1158,7 +1176,8 @@ export default {
 		async saveData() {
 			const saveRes = await this.$api.users.setCustomStorage(systemConfigName, this.barData)
 			if (saveRes.data.success === 200) {
-				this.barData = saveRes.data.data
+				// into the object the home shares, so that a later switch still reaches the dashboard
+				Object.assign(this.barData, saveRes.data.data)
 			}
 		},
 

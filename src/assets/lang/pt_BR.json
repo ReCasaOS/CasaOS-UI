@@ -4237,5 +4237,13 @@
   "No room for the copy before the update ({size} needed).": "Sem espaço para a cópia antes da atualização ({size} necessários).",
   "update without a copy": "atualizar sem cópia",
   "not updated: no room for the copy": "não atualizado: sem espaço para a cópia",
-  "Not updated: no room for the copy": "Não atualizado: sem espaço para a cópia"
+  "Not updated: no room for the copy": "Não atualizado: sem espaço para a cópia",
+  "Compact tiles": "Blocos compactos",
+  "Used memory": "Usada",
+  "Read / write, all disks": "Leitura / gravação, todos os discos",
+  "CPU, last 15 minutes": "CPU, últimos 15 minutos",
+  "Memory, last 15 minutes": "Memória, últimos 15 minutos",
+  "Network, last 15 minutes": "Rede, últimos 15 minutos",
+  "Backup failed": "Backup falhou",
+  "Not known": "Desconhecido"
 }

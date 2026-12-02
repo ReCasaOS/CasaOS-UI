@@ -41,6 +41,21 @@
 				</b-dropdown>
 			</div>
 		</Teleport>
+		<!-- the five cards of the box and its backups; the compact tiles are the owner's option (SnapRAID stays a tile) -->
+		<MetricCards v-if="!compactTiles"
+			:backup="mayRead('backups') ? backup : null"
+			:backup-chip="backupChip"
+			:can-write="canWrite"
+			:cpu="mayRead('system') ? cpu : null"
+			:curves="curves"
+			:days="backupDays"
+			:disk="disk"
+			:history-available="historyAvailable"
+			:iface="iface"
+			:mem="mem"
+			:next-backup="nextBackup.text"
+			:speed="speed"
+			@open="openCard" />
 		<div v-if="tiles.length > 0" class="tiles">
 			<!-- a div that acts as a button: a real <button> is not stretched to the row by every browser, and the clickable tiles sat lower -->
 			<div v-for="tile in tiles"
@@ -292,6 +307,10 @@ import { refreshGuard, shareGuard } from '@/service/shareGuard'
 import { zfsTag } from '@/components/Storage/zfs'
 import { DUE_GRACE, backupRunning, backupSubject, durationText, longestRun, nextOfAll, whenOf } from '@/components/settings/backupScheduleGroups.js'
 import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
+import MetricCards from '@/components/dashboard/MetricCards.vue'
+import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
+import { createHostHistory } from '@/components/dashboard/hostHistory'
+import { openStatistics } from '@/components/Stats/entry'
 
 // The classic widgets read these once and then follow the socket; the backup runs and
 // SnapRAID have no event, so they are read again now and then.
@@ -301,11 +320,13 @@ const LIVE_REFRESH = 5 * 1000
 
 export default {
 	name: 'HealthStrip',
-	components: { ModuleCard, Settings },
+	components: { MetricCards, ModuleCard, Settings },
 	mixins: [mixin, cardsMixin, apiWidgetsMixin],
 	props: {
 		// where the chips go: a selector of the home that holds the strip; without one they stay at the top of the strip
 		chipsTo: { type: String, default: '' },
+		// the compact tiles of before rather than the cards (a setting of the dashboard)
+		compactTiles: { type: Boolean, default: false },
 	},
 	emits: ['attention', 'searchBarChange'],
 	data() {
@@ -353,6 +374,9 @@ export default {
 			// the saves of the settings go one after the other, and only the last one says what is shown
 			widgetsSave: Promise.resolve(),
 			widgetsSerial: 0,
+			// the box's history for the cards: a copy of what the host history holds, for the template
+			curves: hostCurves(null),
+			historyAvailable: false,
 		}
 	},
 	computed: {
@@ -419,6 +443,13 @@ export default {
 
 		backup() {
 			return backupTile(this.runs)
+		},
+		backupDays() {
+			return backupDays(this.runs)
+		},
+		// the interface the network speed follows
+		iface() {
+			return this.net[this.netIndex()]?.name || ''
 		},
 		// the helpers take t as a function: $t unbound would lose its instance
 		translate() {
@@ -648,8 +679,9 @@ export default {
 					detail: this.speed ? `↑ ${this.renderSize(this.speed.up)}/s` : '',
 				},
 			]
-			const tiles = this.mayRead('system') ? system : []
-			if (this.mayRead('backups')) {
+			// the cards say all but SnapRAID
+			const tiles = this.mayRead('system') && this.compactTiles ? system : []
+			if (this.mayRead('backups') && this.compactTiles) {
 				tiles.push(this.backupTileData())
 			}
 			if (this.raid) {
@@ -682,6 +714,9 @@ export default {
 		},
 		// the bell of the beta bar counts them
 		// on the count: the list is rebuilt on each refresh
+		compactTiles() {
+			this.followHistory()
+		},
 		'attention.length': {
 			immediate: true,
 			handler(count) {
@@ -692,8 +727,10 @@ export default {
 	mounted() {
 		this.refreshSlow()
 		this.timer = setInterval(this.refreshSlow, SLOW_REFRESH)
+		this.followHistory()
 	},
 	beforeUnmount() {
+		this.history?.stop()
 		clearInterval(this.timer)
 		clearTimeout(this.liveTimer)
 		// a read still on its way must not arm the timer again: -1 says the strip is gone
@@ -935,11 +972,46 @@ export default {
 		},
 
 		// the interface is the one the Network widget shows
-		follow(sample) {
+		netIndex(list = this.net) {
 			const wanted = Number(localStorage.getItem('networkId')) || 0
-			const index = wanted < sample.length ? wanted : 0
+			return wanted < list.length ? wanted : 0
+		},
+
+		follow(sample) {
+			const index = this.netIndex(sample)
 			this.speed = netSpeed(this.net[index], sample[index])
 			this.net = sample
+			// the box's clock, in seconds like the series, not the browser's
+			this.history?.push({ t: Number(sample[index]?.time) || Math.floor(Date.now() / 1000), cpu: Number(this.cpu.percent), mem: Number(this.mem.usedPercent), rx: this.speed?.down, tx: this.speed?.up })
+		},
+
+		// The cards read the box's history while they are shown; the compact tiles need none.
+		followHistory() {
+			this.history?.stop()
+			this.history = null
+			this.historyAvailable = false
+			if (this.compactTiles || !this.mayRead('system')) {
+				return
+			}
+			const history = createHostHistory({
+				iface: this.iface,
+				onChange: () => {
+					this.curves = history.curves()
+					this.historyAvailable = history.available()
+				},
+			})
+			this.history = history
+			history.start()
+		},
+
+		openCard(key) {
+			if (key === 'storage') {
+				this.openStorage()
+			} else if (key === 'backup') {
+				this.openBackups()
+			} else {
+				openStatistics(this.$buefy, this.$store.state, { item: 'core|host' })
+			}
 		},
 
 		followBackup(properties, percent) {
