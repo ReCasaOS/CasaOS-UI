@@ -7,12 +7,17 @@ import { openFleet } from '@/components/Fleet/entry'
 import { actUrl as act, getCard, getCards } from '@/service/moduleCards'
 import { refreshGuard, shareGuard } from '@/service/shareGuard'
 import { listWidgets, widgetCard } from '@/service/apiWidgets'
+import { statsApi } from '@/service/stats'
+import { openStatistics } from '@/components/Stats/entry'
 
 vi.mock('@/service/moduleCards', async importOriginal => ({ ...(await importOriginal()), getCards: vi.fn(), getCard: vi.fn(), actUrl: vi.fn() }))
 // require.context has no Vite equivalent: the new home lists no shipped widget anyway
 vi.mock('@/components/widgets/shippedWidgets', () => ({ default: [] }))
 vi.mock('@/service/apiWidgets', () => ({ listWidgets: vi.fn(), widgetCard: vi.fn() }))
 vi.mock('@/components/Fleet/entry', () => ({ openFleet: vi.fn() }))
+// the rich cards read the box's history: no box here
+vi.mock('@/service/stats', () => ({ statsApi: { series: vi.fn(() => Promise.reject(new Error('404'))) } }))
+vi.mock('@/components/Stats/entry', () => ({ openStatistics: vi.fn() }))
 // the store the strip reads, and the read it asks for once a minute
 vi.mock('@/service/shareGuard', async () => {
 	const { reactive } = await import('vue')
@@ -29,8 +34,10 @@ const hardwareInfo = {
 	net: [{ name: 'eth0', bytesSent: 0, bytesRecv: 0, time: 100 }],
 }
 
-function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users } = {}) {
+// the tests of the tiles mount the compact option; the rich cards have their own
+function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users, compactTiles = true } = {}) {
 	return mount(HealthStrip, {
+		props: { compactTiles },
 		global: {
 			mocks: {
 				$t: (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, name) => params[name]) : key),
@@ -133,6 +140,8 @@ describe('health strip', () => {
 
 	it('lists the system drive and the USB disks in the storage panel, and the apps go in the main column', () => {
 		const wrapper = mount(HealthStrip, {
+			// the left Storage and Backups sections are those of the compact tiles
+			props: { compactTiles: true },
 			slots: { default: '<p class="apps-here">apps</p>' },
 			global: {
 				mocks: {
@@ -161,6 +170,8 @@ describe('health strip', () => {
 			{ name: 'cold', known: false, state: '', size: -1, allocated: -1 },
 		] } } })
 		const wrapper = mount(HealthStrip, {
+			// the left Storage and Backups sections are those of the compact tiles
+			props: { compactTiles: true },
 			global: {
 				mocks: {
 					$t: key => key,
@@ -198,6 +209,8 @@ describe('health strip', () => {
 
 	it('lists the disks the box reports with their role, SMART state and temperature', async () => {
 		const wrapper = mount(HealthStrip, {
+			// the left Storage and Backups sections are those of the compact tiles
+			props: { compactTiles: true },
 			global: {
 				mocks: {
 					$t: key => key,
@@ -240,6 +253,8 @@ describe('health strip', () => {
 
 	it('says how long the longest run of the last go took, how much it read and where it went, and when the next one comes', async () => {
 		const wrapper = mount(HealthStrip, {
+			// the left Storage and Backups sections are those of the compact tiles
+			props: { compactTiles: true },
 			global: {
 				mocks: {
 					$t: (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, name) => params[name]) : key),
@@ -1666,5 +1681,251 @@ describe('the chips of the new dashboard', () => {
 		expect(wrapper.find('.beta-chips').exists()).toBe(false)
 		expect(wrapper.findAll('.module-panel')).toHaveLength(3)
 		wrapper.unmount()
+	})
+})
+
+describe('health strip, rich cards', () => {
+	const series = {
+		step_seconds: 5,
+		series: [
+			{ chart: 'cpu', name: 'total', points: [[1000, 100, 100, 100], [1005, 200, 200, 200]] },
+			{ chart: 'cpu', name: 'vcpus', points: [[1000, 4, 4, 4], [1005, 4, 4, 4]] },
+		],
+	}
+	const utilization = (time, cpu) => ({
+		Properties: {
+			sys_cpu: JSON.stringify({ percent: cpu, num: 2, per_core: [cpu, cpu] }),
+			sys_mem: JSON.stringify({ usedPercent: 50, used: 512, total: 1024, available: 512 }),
+			sys_disk: JSON.stringify({ size: 100, used: 41 }),
+			sys_net: JSON.stringify([{ name: 'eth0', bytesSent: time, bytesRecv: time, time }]),
+		},
+	})
+
+	it('draws the cards by default, reads the history once and extends it with each sample', async () => {
+		statsApi.series.mockClear()
+		statsApi.series.mockResolvedValueOnce(series)
+		const removed = vi.spyOn(document, 'removeEventListener')
+		const wrapper = strip({ compactTiles: false })
+		await settle()
+
+		expect(statsApi.series).toHaveBeenCalledTimes(1)
+		expect(statsApi.series).toHaveBeenCalledWith('core', 'host', 'live')
+		expect(wrapper.findAll('.metric-card')).toHaveLength(5)
+		// SnapRAID alone would stay a tile: none on this box
+		expect(wrapper.find('.tiles').exists()).toBe(false)
+		expect(wrapper.find('[data-key="cpu"] svg.sparkline').exists()).toBe(true)
+		expect(wrapper.vm.curves.cpu.map(p => p.v)).toEqual([25, 50])
+
+		const onUtilization = wrapper.vm.$options.sockets['casaos:system:utilization']
+		onUtilization.call(wrapper.vm, utilization(1010, 70))
+		await wrapper.vm.$nextTick()
+		expect(wrapper.vm.curves.cpu.at(-1)).toEqual({ t: 1010, v: 70 })
+		expect(wrapper.findAll('.core-bar')).toHaveLength(2)
+
+		wrapper.unmount()
+		expect(removed).toHaveBeenCalledWith('visibilitychange', expect.any(Function))
+		removed.mockRestore()
+	})
+
+	it('pushes no network point into a history that had no curve for the interface', async () => {
+		statsApi.series.mockResolvedValueOnce(series)
+		const wrapper = strip({ compactTiles: false })
+		await settle()
+		const onUtilization = wrapper.vm.$options.sockets['casaos:system:utilization']
+		onUtilization.call(wrapper.vm, utilization(1010, 70))
+		onUtilization.call(wrapper.vm, utilization(1015, 70))
+		await wrapper.vm.$nextTick()
+		expect(wrapper.vm.curves.cpu.at(-1)).toEqual({ t: 1015, v: 70 })
+		expect(wrapper.vm.curves.rx).toEqual([])
+		expect(wrapper.vm.curves.tx).toEqual([])
+		wrapper.unmount()
+
+		statsApi.series.mockResolvedValueOnce({ ...series, series: [...series.series, { chart: 'network', name: 'rx:eth0', points: [[1005, 10, 10, 10]] }, { chart: 'network', name: 'tx:eth0', points: [[1005, 5, 5, 5]] }] })
+		const withNet = strip({ compactTiles: false })
+		await settle()
+		const handler = withNet.vm.$options.sockets['casaos:system:utilization']
+		handler.call(withNet.vm, utilization(1010, 70))
+		handler.call(withNet.vm, utilization(1015, 70))
+		expect(withNet.vm.curves.rx.at(-1)).toEqual({ t: 1015, v: 1 })
+		withNet.unmount()
+	})
+
+	it('starts the history again on the interface the samples name when none was known at first', async () => {
+		statsApi.series.mockClear()
+		const withNet = { ...series, series: [...series.series, { chart: 'network', name: 'rx:eth0', points: [[1005, 10, 10, 10]] }, { chart: 'network', name: 'tx:eth0', points: [[1005, 5, 5, 5]] }] }
+		statsApi.series.mockResolvedValueOnce(withNet).mockResolvedValueOnce(withNet)
+		const wrapper = strip({ compactTiles: false, store: { getters: owner, state: { hardwareInfo: { ...hardwareInfo, net: [] } } } })
+		await settle()
+		expect(wrapper.vm.curves.rx).toEqual([])
+
+		wrapper.vm.$options.sockets['casaos:system:utilization'].call(wrapper.vm, utilization(1010, 70))
+		await settle()
+		expect(statsApi.series).toHaveBeenCalledTimes(2)
+		expect(wrapper.vm.curves.rx).toEqual([{ t: 1005, v: 10 }])
+		wrapper.unmount()
+	})
+
+	it('shows the cards without curves when the history cannot be read', async () => {
+		const wrapper = strip({ compactTiles: false })
+		await settle()
+
+		expect(wrapper.findAll('.metric-card')).toHaveLength(5)
+		expect(wrapper.find('svg.sparkline').exists()).toBe(false)
+		expect(wrapper.find('[data-key="cpu"]').text()).toContain('12 %')
+		wrapper.unmount()
+	})
+
+	it('opens Statistics on the box, the storage manager and the backups from the cards', async () => {
+		openStatistics.mockClear()
+		const emit = vi.fn()
+		const open = vi.fn()
+		const wrapper = strip({ compactTiles: false, emit, buefy: { modal: { open } } })
+		await settle()
+
+		await wrapper.find('[data-key="net"]').trigger('click')
+		expect(openStatistics).toHaveBeenCalledWith(wrapper.vm.$buefy, wrapper.vm.$store.state, { item: 'core|host' })
+		await wrapper.find('[data-key="storage"]').trigger('click')
+		expect(emit).toHaveBeenCalledWith('casaUI:openStorageManager')
+		await wrapper.find('[data-key="backup"]').trigger('click')
+		expect(open).toHaveBeenCalledWith(expect.objectContaining({ customClass: 'backup-modal' }))
+		wrapper.unmount()
+	})
+
+	it('switches to the compact tiles and back without a reload, and reads no history meanwhile', async () => {
+		statsApi.series.mockClear()
+		const wrapper = strip({ compactTiles: true })
+		await settle()
+		expect(statsApi.series).not.toHaveBeenCalled()
+		expect(wrapper.findAll('.tile')).toHaveLength(5)
+		expect(wrapper.find('.metric-cards').exists()).toBe(false)
+
+		await wrapper.setProps({ compactTiles: false })
+		await settle()
+		expect(statsApi.series).toHaveBeenCalledTimes(1)
+		expect(wrapper.findAll('.metric-card')).toHaveLength(5)
+		expect(wrapper.find('.tiles').exists()).toBe(false)
+
+		await wrapper.setProps({ compactTiles: true })
+		expect(wrapper.findAll('.tile')).toHaveLength(5)
+		wrapper.unmount()
+	})
+
+	it('says Storage and Backups once: the left column drops them with the rich cards, and has them back with the tiles', async () => {
+		const wrapper = strip({ compactTiles: false })
+		await settle()
+		expect(wrapper.find('.panel.storage').exists()).toBe(false)
+		expect(wrapper.find('.panel.backups').exists()).toBe(false)
+		// the rest of the column stays
+		expect(wrapper.find('.panel.attention').exists()).toBe(true)
+
+		await wrapper.setProps({ compactTiles: true })
+		expect(wrapper.find('.panel.storage').exists()).toBe(true)
+		expect(wrapper.find('.panel.backups').exists()).toBe(true)
+		wrapper.unmount()
+	})
+
+	it('keeps the Storage section for a reader: the card does not open, the section is their view of the drives', async () => {
+		const wrapper = strip({ compactTiles: false, getters: { canWrite: false, canReadModule: () => true } })
+		await settle()
+		expect(wrapper.find('[data-key="storage"]').exists()).toBe(true)
+		expect(wrapper.find('.panel.storage').exists()).toBe(true)
+		expect(wrapper.find('.panel.backups').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('keeps the Storage section for an account that reads the storage but not the box', async () => {
+		const getters = { canWrite: false, canReadModule: module => module !== 'system' }
+		const wrapper = strip({ compactTiles: false, getters })
+		await settle()
+		expect(wrapper.find('[data-key="storage"]').exists()).toBe(false)
+		expect(wrapper.find('.panel.storage').exists()).toBe(true)
+		// the backup card is there: its section goes
+		expect(wrapper.find('[data-key="backup"]').exists()).toBe(true)
+		expect(wrapper.find('.panel.backups').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('shows the compact tiles on a phone whatever the setting', async () => {
+		const original = window.matchMedia
+		window.matchMedia = query => ({ matches: query.includes('max-width: 767'), addEventListener() {}, removeEventListener() {} })
+		try {
+			statsApi.series.mockClear()
+			const wrapper = strip({ compactTiles: false })
+			await settle()
+			expect(wrapper.find('.metric-cards').exists()).toBe(false)
+			expect(wrapper.findAll('.tile')).toHaveLength(5)
+			expect(wrapper.find('.panel.storage').exists()).toBe(true)
+			expect(wrapper.find('.panel.backups').exists()).toBe(true)
+			// the tiles read no history
+			expect(statsApi.series).not.toHaveBeenCalled()
+			wrapper.unmount()
+		} finally {
+			window.matchMedia = original
+		}
+	})
+
+	it('gives the Storage card the health of every drive', async () => {
+		const wrapper = mount(HealthStrip, {
+			props: { compactTiles: false },
+			global: {
+				mocks: {
+					$t: (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, name) => params[name]) : key),
+					$store: { getters: owner, state: { hardwareInfo } },
+					$EventBus: { $emit: vi.fn() },
+					$api: {
+						backup: { getRuns: () => Promise.resolve({ data: { data: [] } }) },
+						disks: {
+							snapraid: () => Promise.reject(new Error('404')),
+							getDiskList: () => Promise.resolve({ data: { data: { disks: [{ path: '/dev/sdb', smart_status: 'failed' }] } } }),
+						},
+						storage: {
+							list: () => Promise.resolve({ data: { data: [
+								{ path: '/dev/sda', disk_name: 'System', disk_model: 'Samsung SSD', children: [{ mount_point: '/', size: '100', used: '40' }] },
+								{ path: '/dev/sdb', disk_name: 'Disk1', disk_model: 'WD Red', children: [{ mount_point: '/media/a', size: '1000', used: '250' }] },
+							] } }),
+						},
+					},
+				},
+			},
+		})
+		await settle()
+		const card = wrapper.find('[data-key="storage"]')
+		expect(card.find('.card-chip').text()).toBe('{count} disk failed'.replace('{count}', '1'))
+		expect(card.find('.card-reason').text()).toContain('WD Red')
+		wrapper.unmount()
+	})
+
+	it('gives the Backups card the backup that runs, and opens the backups on what runs', async () => {
+		const open = vi.fn()
+		const backup = { app: 'happy_rik', destination: 'GDrive', stats: { bytes: 50, total_bytes: 100 } }
+		const wrapper = strip({ compactTiles: false, getRunning: () => Promise.resolve({ data: { backups: [backup], passes: [] } }), buefy: { modal: { open } } })
+		await settle()
+		const card = wrapper.find('[data-key="backup"]')
+		expect(card.find('.card-chip').text()).toBe('Running')
+		expect(card.find('.card-value').text()).toMatch(/^happy_rik\s*to GDrive · 50 %$/)
+		await card.trigger('click')
+		expect(open.mock.calls[0][0].props).toEqual({ initialTab: 'running' })
+		wrapper.unmount()
+	})
+
+	it('names a backup only the operations know of, and opens an open rebuild from the attention list', async () => {
+		const open = vi.fn()
+		const wrapper = strip({ compactTiles: false, operations: [{ app: 'happy_rik', kind: 'backup' }, { kind: 'rebuild' }], buefy: { modal: { open } } })
+		await settle()
+		const card = wrapper.find('[data-key="backup"]')
+		expect(card.find('.card-value').text()).toContain('happy_rik')
+		expect(card.text()).toContain('A rebuild of this box is open.')
+		expect(card.find('button').exists()).toBe(false)
+		const item = wrapper.findAll('.attention-item').find(b => b.text().includes('A rebuild of this box is open.'))
+		await item.trigger('click')
+		expect(open).toHaveBeenCalledTimes(1)
+		expect(open.mock.calls[0][0].props).toBeUndefined()
+		wrapper.unmount()
+
+		// a reader cannot open it: no line of attention
+		const reader = strip({ compactTiles: false, operations: [{ kind: 'rebuild' }], getters: { canWrite: false, canReadModule: () => true } })
+		await settle()
+		expect(reader.find('.panel.attention').text()).not.toContain('rebuild')
+		reader.unmount()
 	})
 })

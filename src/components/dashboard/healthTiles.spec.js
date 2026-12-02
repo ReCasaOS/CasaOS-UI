@@ -143,6 +143,11 @@ describe('attentionItems', () => {
 		expect(items.find(item => item.key === 'snapraid')).toMatchObject({ level: 'warning', text: 'SnapRAID: Not synced yet' })
 	})
 
+	it('lists an open rebuild, which holds the scheduled tasks', () => {
+		expect(attentionItems({ ...healthy, rebuild: true }, t)).toEqual([{ key: 'rebuild', level: 'warning', text: 'A rebuild of this box is open.' }])
+		expect(attentionItems({ ...healthy, rebuild: false }, t)).toEqual([])
+	})
+
 	it('says nothing of a SnapRAID that is protecting, or at work', () => {
 		const working = { configured: true, job: { action: 'sync', percent: 40 }, last: {} }
 

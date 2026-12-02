@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appHealthWarning, containerActions, containerRows, healthCell, healthRuns, pickContainerId, publishedPorts, uptime } from './containerSummary'
+import { appHealthWarning, containerActions, containerRows, healthCell, healthRuns, pickContainerId, publishedPorts, statusAge } from './containerSummary'
 
 // A real answer, trimmed to the fields the tab reads: each service holds a LIST of
 // containers, `worker` is scaled to two and `idle` is declared but running nothing.
@@ -48,25 +48,38 @@ const DATA = {
 	},
 }
 
-describe('uptime', () => {
-	it('reads how long the container has been up out of the Status line, parenthetical aside', () => {
-		expect(uptime('Up 3 hours')).toBe('3 hours')
-		expect(uptime('Up 2 minutes (healthy)')).toBe('2 minutes')
-		expect(uptime('Up About a minute (health: starting)')).toBe('About a minute')
-		expect(uptime('Up 5 minutes (Paused)')).toBe('5 minutes')
+describe('statusAge', () => {
+	it('reads how long a container has been up out of the Status line, in seconds, parenthetical aside', () => {
+		expect(statusAge('Up 3 hours')).toEqual({ since: 3 * 3600 })
+		expect(statusAge('Up 2 minutes (healthy)')).toEqual({ since: 120 })
+		expect(statusAge('Up About a minute (health: starting)')).toEqual({ since: 60 })
+		expect(statusAge('Up About an hour')).toEqual({ since: 3600 })
+		expect(statusAge('Up 5 minutes (Paused)')).toEqual({ since: 300 })
+		expect(statusAge('Up Less than a second')).toEqual({ since: 0 })
+		expect(statusAge('Up 3 weeks')).toEqual({ since: 3 * 7 * 86400 })
 	})
 
-	it('has nothing to say about a container that is not up', () => {
-		expect(uptime('Exited (0) 5 minutes ago')).toBe('')
-		expect(uptime('Restarting (1) 3 seconds ago')).toBe('')
-		expect(uptime('Created')).toBe('')
-		expect(uptime(undefined)).toBe('')
+	it('reads how long ago a stopped or restarting one ended', () => {
+		expect(statusAge('Exited (137) 5 minutes ago')).toEqual({ ago: 300 })
+		expect(statusAge('Exited (0) 1 second ago')).toEqual({ ago: 1 })
+		expect(statusAge('Restarting (1) 3 seconds ago')).toEqual({ ago: 3 })
+		expect(statusAge('Exited (1) 2 days ago')).toEqual({ ago: 2 * 86400 })
+	})
+
+	it('keeps the words of Docker when they are not the duration it usually writes', () => {
+		expect(statusAge('Up forever and a day')).toEqual({ text: 'forever and a day' })
+	})
+
+	it('has nothing to say about a container that never ran', () => {
+		expect(statusAge('Created')).toBeNull()
+		expect(statusAge('')).toBeNull()
+		expect(statusAge(undefined)).toBeNull()
 	})
 })
 
 describe('publishedPorts', () => {
 	it('lists each mapping once and drops a port nobody published', () => {
-		expect(publishedPorts(DATA.containers.jellyfin[0].Publishers)).toEqual(['8096 -> 8096/tcp'])
+		expect(publishedPorts(DATA.containers.jellyfin[0].Publishers)).toEqual([{ text: '8096 → 8096/tcp', published: 8096, protocol: 'tcp' }])
 		expect(publishedPorts([])).toEqual([])
 		expect(publishedPorts(undefined)).toEqual([])
 	})
@@ -153,8 +166,8 @@ describe('containerRows', () => {
 			image: 'jellyfin/jellyfin:10.9',
 			state: 'running',
 			health: 'healthy',
-			uptime: '2 minutes',
-			ports: ['8096 -> 8096/tcp'],
+			age: { since: 120 },
+			ports: [{ text: '8096 → 8096/tcp', published: 8096, protocol: 'tcp' }],
 		})
 	})
 

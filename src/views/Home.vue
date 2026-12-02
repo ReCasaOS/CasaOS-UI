@@ -9,7 +9,7 @@
 			<div class="container">
 				<!-- the beta dashboard is opt-in (Settings); the classic one stays the default -->
 				<!-- keyed by the rights: what a part decided at its creation (its widgets, cards, timers) is decided again when they change -->
-				<DashboardBeta v-if="barData.dashboard_beta && readsAModule && !hardwareInfoLoading" :key="access" @leave="setDashboardBeta(false)" @searchBarChange="handleSearchBarChange" />
+				<DashboardBeta v-if="barData.dashboard_beta && readsAModule && !hardwareInfoLoading" :key="access" :compact-tiles="Boolean(barData.dashboard_compact_tiles)" @leave="setDashboardBeta(false)" @searchBarChange="handleSearchBarChange" />
 				<div v-else class="columns is-variable is-2">
 					<div class="column is-one-quarter slider-content">
 						<!-- SideBar Start -->
@@ -199,6 +199,7 @@ export default {
 					widgets_switch: true,
 					existing_apps_switch: true,
 					dashboard_beta: false,
+					dashboard_compact_tiles: false,
 				}
 				// save
 				const saveRes = await this.$api.users.setCustomStorage('system', barData)

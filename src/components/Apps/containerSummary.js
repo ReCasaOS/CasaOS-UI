@@ -60,16 +60,38 @@ export function healthRuns(checks) {
 	}))
 }
 
-// `Created` is when the container was made, which a restart does not change, so
-// Docker's own `Status` line is the only honest source of an uptime here:
-// "Up 3 hours", "Up 2 minutes (healthy)", "Up 5 minutes (Paused)".
-export function uptime(status) {
-	const text = String(status || '').trim()
-	if (!text.startsWith('Up '))
-		return ''
+// Seconds in each unit of Docker's HumanDuration (go-units), its month 30 days.
+const SECONDS = { second: 1, minute: 60, hour: 3600, day: 86400, week: 604800, month: 2592000, year: 31536000 }
 
-	const parenthetical = text.indexOf(' (')
-	return (parenthetical === -1 ? text : text.slice(0, parenthetical)).slice(3).trim()
+// "3 hours", "About a minute", "Less than a second": the words go-units writes, back to seconds
+function dockerSeconds(text) {
+	if (/^less than a second$/i.test(text))
+		return 0
+	const match = /^(?:about )?(an?|\d+) (second|minute|hour|day|week|month|year)s?$/i.exec(text)
+	return match ? (Number(match[1]) || 1) * SECONDS[match[2].toLowerCase()] : null
+}
+
+/**
+ * How long a container has been up, or how long ago it stopped, out of Docker's
+ * `Status` line: "Up 3 hours (healthy)", "Exited (137) 5 minutes ago". The
+ * compose summary carries no start or finish time (`Created` is when the
+ * container was made, which a restart does not change), so this line is the only
+ * honest source. Seconds, so the interface says them in its own language; Docker's
+ * words when they are not the ones go-units writes.
+ *
+ * @returns {{since: number}|{ago: number}|{text: string}|null} seconds up or since it ended, Docker's words, or nothing
+ */
+export function statusAge(status) {
+	const text = String(status || '').trim()
+	const up = /^Up (.+?)(?: \(.*\))?$/.exec(text)
+	const ended = /^\w+ (?:\(-?\d+\) )?(.+) ago$/.exec(text)
+	const words = up?.[1] ?? ended?.[1]
+	if (!words)
+		return null
+	const seconds = dockerSeconds(words)
+	if (seconds === null)
+		return { text: words }
+	return up ? { since: seconds } : { ago: seconds }
 }
 
 /**
@@ -78,11 +100,15 @@ export function uptime(status) {
  * container port that was never published arrives with `PublishedPort` 0.
  */
 export function publishedPorts(publishers) {
-	const mappings = (publishers || [])
-		.filter(publisher => publisher && publisher.PublishedPort)
-		.map(publisher => `${publisher.PublishedPort} -> ${publisher.TargetPort}/${publisher.Protocol || 'tcp'}`)
-
-	return [...new Set(mappings)]
+	const mappings = new Map()
+	for (const publisher of publishers || []) {
+		if (!publisher || !publisher.PublishedPort)
+			continue
+		const protocol = publisher.Protocol || 'tcp'
+		const text = `${publisher.PublishedPort} → ${publisher.TargetPort}/${protocol}`
+		mappings.set(text, { text, published: publisher.PublishedPort, protocol })
+	}
+	return [...mappings.values()]
 }
 
 /**
@@ -141,7 +167,7 @@ export function containerRows(data) {
 			// here would hide the half of a stack that failed to come up, which is the
 			// one thing someone opens this tab to find out.
 			if (!list || !list.length)
-				return [{ key: `service:${service}`, service, name: '', replicas: 0, id: '', image: '', state: 'absent', health: '', uptime: '', ports: [], exitCode: null }]
+				return [{ key: `service:${service}`, service, name: '', replicas: 0, id: '', image: '', state: 'absent', health: '', age: null, ports: [], exitCode: null }]
 
 			// Docker answers in no particular order; by name keeps a scaled service's
 			// replicas from swapping rows between two refreshes.
@@ -152,11 +178,13 @@ export function containerRows(data) {
 					service,
 					name: container.Name || container.ID,
 					replicas: list.length,
+					// the n AppManagement names its history item with (app:<project>:<service>:<n>)
+					number: container.Labels?.['com.docker.compose.container-number'] || '',
 					id: container.ID,
 					image: container.Image,
 					state: container.State,
 					health: container.Health || '',
-					uptime: uptime(container.Status),
+					age: statusAge(container.Status),
 					ports: publishedPorts(container.Publishers),
 					exitCode: container.State === 'exited' || container.State === 'dead' ? container.ExitCode ?? null : null,
 				}))

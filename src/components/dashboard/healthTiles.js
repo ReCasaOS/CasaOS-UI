@@ -128,7 +128,8 @@ export function fleetPanel(status) {
 const FLEET_GONE_MS = 10 * 60 * 1000
 
 // `mounts` are the mounts df cannot read (GET /v1/disks/unreadable), an empty mount point when df itself hangs.
-export function attentionItems({ health, snapraid, backup, fleet, mounts, guard }, t, now = Date.now()) {
+// `rebuild`: a rebuild of this box is open and the account may open it.
+export function attentionItems({ health, snapraid, backup, fleet, mounts, guard, rebuild }, t, now = Date.now()) {
 	const items = []
 	if (health === 'failed') {
 		items.push({ key: 'disk', level: 'danger', text: t('The system drive reports a failure') })
@@ -139,6 +140,10 @@ export function attentionItems({ health, snapraid, backup, fleet, mounts, guard 
 	}
 	if (backup && backup.status === 'failed') {
 		items.push({ key: 'backup', level: 'danger', text: t('The last backup failed') })
+	}
+	// the scheduled tasks wait until its report is closed
+	if (rebuild) {
+		items.push({ key: 'rebuild', level: 'warning', text: t('A rebuild of this box is open.') })
 	}
 	for (const mount of Array.isArray(mounts) ? mounts : []) {
 		items.push(mount.mount_point

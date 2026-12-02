@@ -18,7 +18,7 @@
 		</div>
 
 		<!-- The health strip and the side panels (what needs a person, storage, backups); the apps go in its main column -->
-		<HealthStrip ref="strip" chips-to="#beta-chips" @attention="attentionCount = $event" @searchBarChange="$emit('searchBarChange', $event)">
+		<HealthStrip ref="strip" :compact-tiles="compactTiles" chips-to="#beta-chips" @attention="attentionCount = $event" @searchBarChange="$emit('searchBarChange', $event)">
 			<section>
 				<transition name="fade">
 					<SearchBar v-if="searchbarShow" />
@@ -53,6 +53,10 @@ export default {
 		HealthStrip,
 		BetaTabBar,
 		WeatherWidget,
+	},
+	props: {
+		// the compact tiles of before rather than the cards
+		compactTiles: { type: Boolean, default: false },
 	},
 	emits: ['leave', 'searchBarChange'],
 	data() {

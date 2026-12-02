@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createHostHistory } from './hostHistory'
+
+vi.mock('@/service/stats', () => ({ statsApi: { series: vi.fn() } }))
+
+const pts = v => Array.from({ length: 3 }, (_, i) => [1000 + i * 5, v, v, v])
+const serie = (chart, name, v) => ({ chart, name, points: pts(v) })
+const response = {
+	step_seconds: 5,
+	series: [serie('cpu', 'total', 200), serie('cpu', 'vcpus', 4)],
+}
+
+describe('createHostHistory', () => {
+	beforeEach(() => vi.useFakeTimers())
+	afterEach(() => vi.useRealTimers())
+
+	it('reads once at start and again only after 60 s', async () => {
+		const fetch = vi.fn().mockResolvedValue(response)
+		const h = createHostHistory({ fetch, isHidden: () => false })
+		h.start()
+		await vi.advanceTimersByTimeAsync(59000)
+		expect(fetch).toHaveBeenCalledTimes(1)
+		await vi.advanceTimersByTimeAsync(1500)
+		expect(fetch).toHaveBeenCalledTimes(2)
+		h.stop()
+	})
+
+	it('extends the curves with a pushed sample and tells onChange', async () => {
+		const onChange = vi.fn()
+		const h = createHostHistory({ fetch: async () => response, isHidden: () => false, onChange })
+		h.start()
+		await vi.advanceTimersByTimeAsync(0)
+		expect(h.curves().cpu).toHaveLength(3)
+		onChange.mockClear()
+		h.push({ t: 1015, cpu: 30, mem: 40, rx: 1, tx: 2 })
+		expect(h.curves().cpu.at(-1)).toEqual({ t: 1015, v: 30 })
+		expect(h.curves().tx.at(-1)).toEqual({ t: 1015, v: 2 })
+		expect(onChange).toHaveBeenCalled()
+		h.stop()
+	})
+
+	it('is unavailable with no curves after a refused read, until a read works', async () => {
+		const fetch = vi.fn().mockRejectedValueOnce({ response: { status: 403 } }).mockResolvedValue(response)
+		const h = createHostHistory({ fetch, isHidden: () => false })
+		h.start()
+		await vi.advanceTimersByTimeAsync(0)
+		expect(h.available()).toBe(false)
+		expect(h.curves().cpu).toEqual([])
+		h.push({ t: 1015, cpu: 30 })
+		expect(h.curves().cpu).toEqual([])
+		await vi.advanceTimersByTimeAsync(60500)
+		expect(h.available()).toBe(true)
+		expect(h.curves().cpu).toHaveLength(3)
+		h.stop()
+	})
+
+	it('reads nothing while the tab is hidden', async () => {
+		const fetch = vi.fn().mockResolvedValue(response)
+		const h = createHostHistory({ fetch, isHidden: () => true })
+		h.start()
+		await vi.advanceTimersByTimeAsync(120000)
+		expect(fetch).not.toHaveBeenCalled()
+		h.stop()
+	})
+
+	it('is unavailable until the first read has answered', async () => {
+		const h = createHostHistory({ fetch: async () => response, isHidden: () => false })
+		expect(h.available()).toBe(false)
+		h.start()
+		await vi.advanceTimersByTimeAsync(0)
+		expect(h.available()).toBe(true)
+		h.stop()
+	})
+
+	it('reads again on return to the tab', async () => {
+		let hidden = true
+		const fetch = vi.fn().mockResolvedValue(response)
+		const h = createHostHistory({ fetch, isHidden: () => hidden })
+		h.start()
+		await vi.advanceTimersByTimeAsync(120000)
+		expect(fetch).not.toHaveBeenCalled()
+		hidden = false
+		document.dispatchEvent(new Event('visibilitychange'))
+		await vi.advanceTimersByTimeAsync(0)
+		expect(fetch).toHaveBeenCalledTimes(1)
+		h.stop()
+		document.dispatchEvent(new Event('visibilitychange'))
+		await vi.advanceTimersByTimeAsync(0)
+		expect(fetch).toHaveBeenCalledTimes(1)
+	})
+
+	it('ignores a read that answers after stop', async () => {
+		let answer
+		const onChange = vi.fn()
+		const h = createHostHistory({ fetch: () => new Promise(r => (answer = r)), isHidden: () => false, onChange })
+		h.start()
+		await vi.advanceTimersByTimeAsync(0)
+		h.stop()
+		answer(response)
+		await vi.advanceTimersByTimeAsync(0)
+		expect(onChange).not.toHaveBeenCalled()
+		expect(h.curves().cpu).toEqual([])
+	})
+})

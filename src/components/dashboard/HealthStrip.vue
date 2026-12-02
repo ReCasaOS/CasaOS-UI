@@ -41,7 +41,26 @@
 				</b-dropdown>
 			</div>
 		</Teleport>
-		<div v-if="tiles.length > 0" class="tiles">
+		<!-- the five cards of the box and its backups; the compact tiles are the owner's option (SnapRAID stays a tile) -->
+		<MetricCards v-if="!compact"
+			:backup="mayRead('backups') ? backup : null"
+			:backup-chip="backupChip"
+			:can-write="canWrite"
+			:cpu="mayRead('system') ? cpu : null"
+			:curves="curves"
+			:days="backupDays"
+			:disk="disk"
+			:drives="drives"
+			:history-available="historyAvailable"
+			:iface="iface"
+			:mem="mem"
+			:next-backup="nextBackup.text"
+			:rebuild-open="rebuildOpen"
+			:running="backupInProgress"
+			:speed="speed"
+			:watts="watts"
+			@open="openCard" />
+		<div v-if="tiles.length > 0" :class="{ 'is-beside-cards': !compact }" class="tiles">
 			<!-- a div that acts as a button: a real <button> is not stretched to the row by every browser, and the clickable tiles sat lower -->
 			<div v-for="tile in tiles"
 				:key="tile.key"
@@ -90,7 +109,8 @@
 					</div>
 				</section>
 
-				<section v-if="mayRead('storage')" class="widget has-text-grey-100 panel storage">
+				<!-- with the rich cards, the Storage and Backups cards on top say what these two did (one click away from the rest) -->
+				<section v-if="mayRead('storage') && !richCards.storage" class="widget has-text-grey-100 panel storage">
 					<div class="blur-background"></div>
 					<div class="widget-content">
 						<div class="panel-head">
@@ -123,7 +143,7 @@
 					</div>
 				</section>
 
-				<section v-if="mayRead('backups')" class="widget has-text-grey-100 panel backups">
+				<section v-if="mayRead('backups') && !richCards.backup" class="widget has-text-grey-100 panel backups">
 					<div class="blur-background"></div>
 					<div class="widget-content">
 						<div class="panel-head">
@@ -285,6 +305,7 @@ import { cardsMixin } from '@/components/moduleCards/cardsMixin'
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { CARD_ICON_FALLBACK, isTileOnly } from '@/components/moduleCards/moduleCards'
 import { mixin } from '@/mixins/mixin'
+import breakpoint from '@/mixins/breakpoint'
 import { openFleet } from '@/components/Fleet/entry'
 import { snapraidHeld } from '@/components/Storage/snapraidPool'
 import { attentionItems, backupTile, cpuFrequency, cpuWatts, diskRows, fleetPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
@@ -292,6 +313,10 @@ import { refreshGuard, shareGuard } from '@/service/shareGuard'
 import { zfsTag } from '@/components/Storage/zfs'
 import { DUE_GRACE, backupRunning, backupSubject, durationText, longestRun, nextOfAll, whenOf } from '@/components/settings/backupScheduleGroups.js'
 import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
+import MetricCards from '@/components/dashboard/MetricCards.vue'
+import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
+import { createHostHistory } from '@/components/dashboard/hostHistory'
+import { openStatistics } from '@/components/Stats/entry'
 
 // The classic widgets read these once and then follow the socket; the backup runs and
 // SnapRAID have no event, so they are read again now and then.
@@ -301,11 +326,13 @@ const LIVE_REFRESH = 5 * 1000
 
 export default {
 	name: 'HealthStrip',
-	components: { ModuleCard, Settings },
-	mixins: [mixin, cardsMixin, apiWidgetsMixin],
+	components: { MetricCards, ModuleCard, Settings },
+	mixins: [mixin, cardsMixin, apiWidgetsMixin, breakpoint],
 	props: {
 		// where the chips go: a selector of the home that holds the strip; without one they stay at the top of the strip
 		chipsTo: { type: String, default: '' },
+		// the compact tiles of before rather than the cards (a setting of the dashboard)
+		compactTiles: { type: Boolean, default: false },
 	},
 	emits: ['attention', 'searchBarChange'],
 	data() {
@@ -353,9 +380,21 @@ export default {
 			// the saves of the settings go one after the other, and only the last one says what is shown
 			widgetsSave: Promise.resolve(),
 			widgetsSerial: 0,
+			// the box's history for the cards: a copy of what the host history holds, for the template
+			curves: hostCurves(null),
+			historyAvailable: false,
 		}
 	},
 	computed: {
+		// a phone has the compact tiles whatever the setting: the rich cards would push the apps a screen down
+		compact() {
+			return this.compactTiles || this.isMobile
+		},
+		// the top cards drawn: those say what the left column's Storage and Backups would say again.
+		// A reader keeps the Storage section: the card does not open for them, the section is their view of the drives.
+		richCards() {
+			return { storage: !this.compact && this.mayRead('system') && this.canWrite, backup: !this.compact && this.mayRead('backups') }
+		},
 		// an API widget that was made small is a chip in the top bar, and no panel
 		compactNames() {
 			return Array.isArray(this.savedWidgets) ? this.savedWidgets.filter(isCompact).map(item => item.name) : []
@@ -420,6 +459,13 @@ export default {
 		backup() {
 			return backupTile(this.runs)
 		},
+		backupDays() {
+			return backupDays(this.runs)
+		},
+		// the interface the network speed follows
+		iface() {
+			return this.net[this.netIndex()]?.name || ''
+		},
 		// the helpers take t as a function: $t unbound would lose its instance
 		translate() {
 			return (...args) => this.$t(...args)
@@ -432,7 +478,7 @@ export default {
 			return this.destinations.includes(this.backup.destination) ? this.backup.destination : (this.destinations[0] || '')
 		},
 		attention() {
-			return attentionItems({ health: this.health, snapraid: this.snapraidState, backup: this.backup, fleet: this.fleetState, mounts: this.unreadableMounts, guard: shareGuard.view }, this.translate)
+			return attentionItems({ health: this.health, snapraid: this.snapraidState, backup: this.backup, fleet: this.fleetState, mounts: this.unreadableMounts, guard: shareGuard.view, rebuild: this.canWrite && this.rebuildOpen }, this.translate)
 		},
 		// the chips of the heads: what each card says before it is read. The attention list is worst first.
 		attentionChip() {
@@ -481,6 +527,27 @@ export default {
 			}
 
 			return parts.join(' · ')
+		},
+		// what the top Backups card says runs: the box's figures, else what the socket announced, else what only the operations know of
+		backupInProgress() {
+			if (this.liveBackup) {
+				const percent = this.liveFigures.percent
+				return {
+					title: this.liveBackupTitle,
+					detail: [this.liveBackup.destination ? this.$t('to {destination}', { destination: this.liveBackup.destination }) : '', percent !== null ? `${percent} %` : this.$t('Taking stock')].filter(Boolean).join(' · '),
+					percent,
+				}
+			}
+			const announced = this.announced
+			if (announced) {
+				return {
+					title: announced.restore ? this.$t('Restoring {title}', { title: announced.title }) : announced.title,
+					detail: `${announced.percent} %`,
+					percent: announced.percent,
+				}
+			}
+			const app = backupRunning(this.operations)
+			return app ? { title: backupSubject({ 'app:name': app }, this.translate), detail: '', percent: null } : null
 		},
 		// one line for what the socket announced: a backup rather than a restore, for the same reason
 		runningBackup() {
@@ -648,8 +715,9 @@ export default {
 					detail: this.speed ? `↑ ${this.renderSize(this.speed.up)}/s` : '',
 				},
 			]
-			const tiles = this.mayRead('system') ? system : []
-			if (this.mayRead('backups')) {
+			// the cards say all but SnapRAID
+			const tiles = this.mayRead('system') && this.compact ? system : []
+			if (this.mayRead('backups') && this.compact) {
 				tiles.push(this.backupTileData())
 			}
 			if (this.raid) {
@@ -680,6 +748,10 @@ export default {
 			this.usb = info.sys_usb || []
 			this.follow(info.net || [])
 		},
+		// the cards read the history, the compact tiles do not
+		compact() {
+			this.followHistory()
+		},
 		// the bell of the beta bar counts them
 		// on the count: the list is rebuilt on each refresh
 		'attention.length': {
@@ -692,8 +764,10 @@ export default {
 	mounted() {
 		this.refreshSlow()
 		this.timer = setInterval(this.refreshSlow, SLOW_REFRESH)
+		this.followHistory()
 	},
 	beforeUnmount() {
+		this.history?.stop()
 		clearInterval(this.timer)
 		clearTimeout(this.liveTimer)
 		// a read still on its way must not arm the timer again: -1 says the strip is gone
@@ -837,6 +911,8 @@ export default {
 			}
 			if (item.key === 'backup') {
 				this.openBackups()
+			} else if (item.key === 'rebuild') {
+				this.openRebuild()
 			} else if (item.key.startsWith('fleet_')) {
 				this.openFleetPage()
 			} else if (item.key.startsWith('share-')) {
@@ -935,11 +1011,53 @@ export default {
 		},
 
 		// the interface is the one the Network widget shows
-		follow(sample) {
+		netIndex(list = this.net) {
 			const wanted = Number(localStorage.getItem('networkId')) || 0
-			const index = wanted < sample.length ? wanted : 0
+			return wanted < list.length ? wanted : 0
+		},
+
+		follow(sample) {
+			const index = this.netIndex(sample)
 			this.speed = netSpeed(this.net[index], sample[index])
 			this.net = sample
+			// an interface named only now, or another one chosen in the Network widget: its curve is another series
+			if (this.history && this.iface !== this.historyIface) {
+				this.followHistory()
+			}
+			// the box's clock, in seconds like the series, not the browser's
+			// a read without a curve for the interface gets none made up from the samples
+			this.history?.push({ t: Number(sample[index]?.time) || Math.floor(Date.now() / 1000), cpu: Number(this.cpu.percent), mem: Number(this.mem.usedPercent), rx: this.curves.rx.length ? this.speed?.down : undefined, tx: this.curves.tx.length ? this.speed?.up : undefined })
+		},
+
+		// The cards read the box's history while they are shown; the compact tiles need none.
+		followHistory() {
+			this.history?.stop()
+			this.history = null
+			this.historyAvailable = false
+			if (this.compact || !this.mayRead('system')) {
+				return
+			}
+			this.historyIface = this.iface
+			const history = createHostHistory({
+				iface: this.iface,
+				onChange: () => {
+					this.curves = history.curves()
+					this.historyAvailable = history.available()
+				},
+			})
+			this.history = history
+			history.start()
+		},
+
+		openCard(key) {
+			if (key === 'storage') {
+				this.openStorage()
+			} else if (key === 'backup') {
+				// on what runs, as the panel's See details did
+				this.openBackups(this.liveBackup ? 'running' : undefined)
+			} else {
+				openStatistics(this.$buefy, this.$store.state, { item: 'core|host' })
+			}
 		},
 
 		followBackup(properties, percent) {
@@ -1102,6 +1220,11 @@ export default {
 	gap: 0.75rem;
 	margin-bottom: 1rem;
 	align-items: stretch;
+
+	// beside the cards SnapRAID is alone: a tile's width, not the whole row
+	&.is-beside-cards {
+		grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+	}
 
 	.widget {
 		margin-bottom: 0;
