@@ -1466,19 +1466,21 @@ describe('the backups panel during a rebuild', () => {
 	})
 })
 
-describe('the settings of the widgets on the new dashboard', () => {
+describe('the layout of the new dashboard, and its window', () => {
 	const admin = { canWrite: true, isAdmin: true, canReadModule: () => true }
 	const listed = (id, name) => ({ id, base: 'https://example.org', recipe: { name }, inputs_set: {}, error: '' })
 	const modules = [{ name: 'm', title: 'M', route: '/v1/m' }, { name: 'h', title: 'H', route: '/v1/h' }]
+	const own = ['home:cpu', 'home:mem', 'home:storage', 'home:net', 'home:backup', 'home:attention']
 	let saved
 	let written
 
-	function home({ toast = vi.fn(), set } = {}) {
+	function home({ toast = vi.fn(), set, compactTiles = true, getters = admin, state = {} } = {}) {
 		listWidgets.mockResolvedValue({ widgets: [listed('aaaaaaaa', 'a'), listed('bbbbbbbb', '')] })
 		getCards.mockResolvedValue({ data: { data: { modules } } })
 		getCard.mockResolvedValue({ data: { schema: 1, title: 'Module', rows: [{ label: 'A' }] } })
 		widgetCard.mockResolvedValue({ title: 'W', icon: 'network-outline', rows: [], layout: 'rows', more: 0, refresh: 300 })
-		const wrapper = strip({ getters: admin, buefy: { toast: { open: toast } }, users: {
+		const open = vi.fn()
+		const wrapper = strip({ compactTiles, store: { getters, state: { hardwareInfo, searchEngineSwitch: true, ...state } }, buefy: { toast: { open: toast }, modal: { open } }, users: {
 			getCustomStorage: () => Promise.resolve(saved === '' ? { status: 200, data: '' } : { status: 200, data: { data: saved } }),
 			setCustomStorage: set || ((key, list) => {
 				written = list
@@ -1486,12 +1488,21 @@ describe('the settings of the widgets on the new dashboard', () => {
 				return Promise.resolve({ data: { success: 200, data: list } })
 			}),
 		} })
-		return { wrapper, toast, settings: () => wrapper.findComponent({ name: 'settings' }) }
+		// the window as the strip opens it: what it is given, and what its Save hands back
+		const window = async () => {
+			open.mockClear()
+			await wrapper.vm.openLayout()
+			return open.mock.calls[0][0]
+		}
+		return { wrapper, toast, window }
 	}
 	const ready = async () => {
 		for (let i = 0; i < 4; i++)
 			await settle()
 	}
+	const placed = cards => cards.map(card => [card.name, card.show, card.zone])
+	const plain = layout => layout.map(({ name, show, zone }) => ({ name, show, zone }))
+	const labels = wrapper => wrapper.findAll('.tiles .tile-label').map(label => label.text())
 
 	beforeEach(() => {
 		written = null
@@ -1499,98 +1510,203 @@ describe('the settings of the widgets on the new dashboard', () => {
 			mock.mockReset()
 	})
 
-	it('lists the cards and the API widgets in the saved order, a hidden card that was never read too, and no widget of the classic home', async () => {
+	it('lists the home\'s own cards first, then the cards and the API widgets in the saved order, a hidden card that was never read too, and no widget of the classic home', async () => {
 		saved = [{ name: 'clock', show: true }, { name: 'custom:bbbbbbbb', show: false }, { name: 'module:h', show: false }, { name: 'custom:aaaaaaaa', show: true }]
-		const { wrapper, settings } = home()
+		const { wrapper, window } = home()
 		await ready()
 		// the hidden card is not asked for
 		expect(getCard).not.toHaveBeenCalledWith('/v1/h')
-		expect(settings().props('modelValue')).toEqual([
-			{ name: 'custom:bbbbbbbb', show: false },
-			{ name: 'module:h', show: false },
-			{ name: 'custom:aaaaaaaa', show: true },
-			{ name: 'module:m', show: true },
+		const { props } = await window()
+		expect(placed(props.cards)).toEqual([
+			...own.slice(0, 5).map(name => [name, true, 'top']),
+			['home:attention', true, 'side'],
+			['custom:bbbbbbbb', false, 'side'],
+			['module:h', false, 'side'],
+			['custom:aaaaaaaa', true, 'side'],
+			['module:m', true, 'side'],
 		])
-		// a widget without a name is called by its id
-		expect(settings().props('moduleInfo')).toMatchObject({ 'module:h': { title: 'H' }, 'custom:bbbbbbbb': { title: 'bbbbbbbb' }, 'custom:aaaaaaaa': { title: 'a', icon: 'network-outline' } })
+		// a widget without a name is called by its id; what needs attention cannot be hidden, a widget can be a chip
+		const card = name => props.cards.find(item => item.name === name)
+		expect(card('module:h')).toMatchObject({ title: 'H', pack: 'casa', zones: ['side', 'below'], pinned: false })
+		expect(card('custom:bbbbbbbb')).toMatchObject({ title: 'bbbbbbbb', zones: ['bar', 'side', 'below'] })
+		expect(card('custom:aaaaaaaa')).toMatchObject({ title: 'a', icon: 'network-outline' })
+		expect(card('home:attention')).toMatchObject({ title: 'Needs attention', pinned: true })
+		expect(card('home:net')).toMatchObject({ title: 'Network', zones: ['top', 'side', 'below'] })
+		expect(props).toMatchObject({ searchBar: true, unread: false })
+		// nothing was written by looking
+		expect(written).toBe(null)
 		wrapper.unmount()
 	})
 
-	it('saves a new order over the choice as the box has it now, keeps the classic widgets where they were, and reads the card that is shown again', async () => {
+	it('saves a layout over the choice as the box has it now, keeps the classic widgets where they were, and reads the card that is shown again', async () => {
 		saved = [{ name: 'clock', show: true }, { name: 'module:h', show: false }, { name: 'cpu', show: false }, { name: 'custom:aaaaaaaa', show: true }]
-		const { wrapper, settings } = home()
+		const { wrapper, window } = home()
 		await ready()
+		const { props, events } = await window()
 		// written elsewhere meanwhile: the clock is hidden now
 		saved = saved.map(item => item.name === 'clock' ? { ...item, show: false } : item)
-		settings().vm.$emit('change', [{ name: 'custom:aaaaaaaa', show: true }, { name: 'module:h', show: true }, { name: 'module:m', show: true }, { name: 'custom:bbbbbbbb', show: false }])
+		const order = ['custom:aaaaaaaa', 'module:h', 'module:m', 'custom:bbbbbbbb']
+		const layout = [...plain(props.cards).filter(card => card.name.startsWith('home:')), ...order.map(name => ({ name, show: name !== 'custom:bbbbbbbb', zone: 'side' }))]
+		events.save({ layout, searchBar: true })
 		await ready()
-		expect(written).toEqual([
-			{ name: 'clock', show: false },
-			{ name: 'custom:aaaaaaaa', show: true },
-			{ name: 'cpu', show: false },
-			{ name: 'module:h', show: true },
-			{ name: 'module:m', show: true },
-			{ name: 'custom:bbbbbbbb', show: false },
-		])
+		expect(written.filter(entry => !entry.name.includes(':'))).toEqual([{ name: 'clock', show: false }, { name: 'cpu', show: false }])
+		expect(written.filter(entry => /^(?:module|custom):/.test(entry.name))).toEqual(order.map(name => ({ name, show: name !== 'custom:bbbbbbbb' })))
+		expect(written.filter(entry => entry.name.startsWith('home:'))).toEqual(own.map(name => ({ name, show: true })))
 		expect(getCard).toHaveBeenCalledWith('/v1/h')
 		expect(wrapper.findAll('.module-panel')).toHaveLength(3)
+		// the search bar did not change: nothing is said of it
+		expect(wrapper.emitted('searchBarChange')).toBeUndefined()
 		wrapper.unmount()
 	})
 
-	it('says that a choice could not be saved and hands the settings the saved one again; writes nothing when the saved one cannot be read', async () => {
+	it('says that a layout could not be saved and keeps the saved one; writes nothing when the saved one cannot be read', async () => {
 		saved = [{ name: 'custom:aaaaaaaa', show: true }]
 		const set = vi.fn(() => Promise.resolve({ data: { success: 500 } }))
-		const { wrapper, toast, settings } = home({ set })
+		const { wrapper, toast, window } = home({ set })
 		await ready()
-		const before = settings().props('modelValue')
-		settings().vm.$emit('change', [...before].reverse())
+		const { props, events } = await window()
+		const before = placed(props.cards)
+		events.save({ layout: [...plain(props.cards)].reverse(), searchBar: true })
 		await ready()
 		expect(set).toHaveBeenCalledTimes(1)
 		expect(toast).toHaveBeenCalledTimes(1)
-		expect(settings().props('modelValue')).toEqual(before)
-		expect(settings().props('modelValue')).not.toBe(before)
+		expect(placed(wrapper.vm.layoutCards)).toEqual(before)
 
 		// what the box has is not a list: nothing goes over it
 		saved = { broken: true }
-		settings().vm.$emit('change', [...before].reverse())
+		events.save({ layout: [...plain(props.cards)].reverse(), searchBar: true })
 		await ready()
 		expect(set).toHaveBeenCalledTimes(1)
 		expect(toast).toHaveBeenCalledTimes(2)
-		// the browser's own event of a switch is not a choice
-		settings().vm.$emit('change', new Event('change'))
+		// what is not a list is not a choice
+		wrapper.vm.widgetsChanged(new Event('change'))
 		await ready()
 		expect(toast).toHaveBeenCalledTimes(2)
 		wrapper.unmount()
 	})
 
-	it('writes the last of two choices made one upon the other, and keeps a card that is shown again in the settings while it is read', async () => {
+	it('writes the last of two layouts saved one upon the other, and keeps a card that is shown again in the window while it is read', async () => {
 		saved = [{ name: 'module:h', show: false }, { name: null }, { name: 'custom:aaaaaaaa', show: true }]
-		const { wrapper, settings } = home()
+		const { wrapper, window } = home()
 		await ready()
+		const { props, events } = await window()
 		getCard.mockImplementation(route => route === '/v1/h' ? new Promise(() => {}) : Promise.resolve({ data: { schema: 1, title: 'Module', rows: [{ label: 'A' }] } }))
-		const list = show => [{ name: 'module:h', show }, { name: 'custom:aaaaaaaa', show: false }, { name: 'module:m', show: true }, { name: 'custom:bbbbbbbb', show: true }]
-		settings().vm.$emit('change', list(false))
-		settings().vm.$emit('change', list(true))
+		const homes = plain(props.cards).filter(card => card.name.startsWith('home:'))
+		const list = show => [...homes, { name: 'module:h', show, zone: 'side' }, { name: 'custom:aaaaaaaa', show: false, zone: 'side' }, { name: 'module:m', show: true, zone: 'below' }, { name: 'custom:bbbbbbbb', show: true, zone: 'bar' }]
+		events.save({ layout: list(false), searchBar: true })
+		events.save({ layout: list(true), searchBar: true })
 		await ready()
-		// the entry without a name is dropped
-		expect(written).toEqual(list(true))
+		// the entry without a name is dropped; a zone is written only when it is not the card's own, a chip as its size
+		expect(written).toEqual([...own.map(name => ({ name, show: true })), { name: 'module:h', show: true }, { name: 'custom:aaaaaaaa', show: false }, { name: 'module:m', show: true, zone: 'below' }, { name: 'custom:bbbbbbbb', show: true, size: 'compact' }])
 		expect(getCard).toHaveBeenCalledWith('/v1/h')
-		expect(settings().props('modelValue')).toEqual(list(true))
+		expect(placed((await window()).props.cards)).toEqual(placed(list(true)))
 		wrapper.unmount()
 	})
 
-	it('passes the search bar switch up, and shows no settings to an account that is not the administrator', async () => {
+	it('passes the search bar switch up when it changed, and tells the window when the saved choice cannot be read', async () => {
 		saved = ''
-		const { wrapper, settings } = home()
+		const { wrapper, window } = home()
 		await ready()
-		settings().vm.$emit('searchBarChange', false)
+		const { props, events } = await window()
+		events.save({ layout: plain(props.cards), searchBar: false })
 		expect(wrapper.emitted('searchBarChange')).toEqual([[false]])
 		wrapper.unmount()
 
-		const plain = strip({ getters: { canWrite: false, isAdmin: false, canReadModule: () => true } })
+		const open = vi.fn()
+		const unread = strip({ getters: { canWrite: false, isAdmin: false, canReadModule: () => true }, buefy: { modal: { open } } })
 		await ready()
-		expect(plain.findComponent({ name: 'settings' }).exists()).toBe(false)
-		plain.unmount()
+		await unread.vm.openLayout()
+		expect(open.mock.calls[0][0].props.unread).toBe(true)
+		unread.unmount()
+	})
+
+	it('draws the tiles of the top row in the saved order, without the hidden one, and writes nothing by itself', async () => {
+		saved = [{ name: 'home:backup', show: true }, { name: 'home:mem', show: false }, { name: 'home:net', show: true }, { name: 'home:cpu', show: true }, { name: 'home:storage', show: true }]
+		const { wrapper } = home()
+		await ready()
+		expect(labels(wrapper)).toEqual(['Backups', 'Network', 'CPU', 'Storage'])
+		expect(written).toBe(null)
+		wrapper.unmount()
+	})
+
+	it('gives the cards of the top row their order, and shares the row out when it is not the five as they come', async () => {
+		saved = [{ name: 'home:net', show: true }, { name: 'home:mem', show: false }, { name: 'home:cpu', show: true }, { name: 'home:storage', show: true }, { name: 'home:backup', show: true }]
+		const { wrapper } = home({ compactTiles: false })
+		await ready()
+		expect(wrapper.findAll('.metric-cards > .metric-card').map(card => card.attributes('data-key'))).toEqual(['net', 'cpu', 'storage', 'backup'])
+		expect(wrapper.find('.metric-cards').classes()).toContain('is-chosen')
+		wrapper.unmount()
+
+		// untouched, the row is the one of before
+		saved = []
+		const before = home({ compactTiles: false })
+		await ready()
+		expect(before.wrapper.findAll('.metric-cards > .metric-card').map(card => card.attributes('data-key'))).toEqual(['cpu', 'mem', 'storage', 'net', 'backup'])
+		expect(before.wrapper.find('.metric-cards').classes()).not.toContain('is-chosen')
+		before.wrapper.unmount()
+	})
+
+	it('draws a card in the zone it was moved to: the storage as its panel in the left column, a measure as its card under the apps', async () => {
+		saved = [{ name: 'home:attention', show: true }, { name: 'home:storage', show: true, zone: 'side' }, { name: 'home:cpu', show: true, zone: 'below' }, { name: 'module:m', show: true, zone: 'below' }]
+		const { wrapper } = home({ compactTiles: false })
+		await ready()
+		// neither is on top any more
+		expect(wrapper.findAll('.health-strip-beta > .metric-cards > .metric-card').map(card => card.attributes('data-key'))).toEqual(['mem', 'net', 'backup'])
+		expect(wrapper.findAll('.beta-aside > *').map(el => el.classes().find(name => ['attention', 'storage', 'backups', 'module-panel'].includes(name)))).toEqual(['attention', 'storage', 'module-panel', 'module-panel', 'module-panel'])
+		expect(wrapper.find('.beta-below .metric-card').attributes('data-key')).toBe('cpu')
+		expect(wrapper.findAll('.beta-below .module-panel')).toHaveLength(1)
+		// the apps are between the column and the row under them
+		expect([...wrapper.find('.beta-body').element.children].map(el => el.className)).toEqual(['beta-aside', 'beta-main', 'beta-below'])
+		wrapper.unmount()
+	})
+
+	it('follows the history for a measure moved beside the apps even with the compact tiles on top', async () => {
+		statsApi.series.mockClear()
+		saved = []
+		const tiles = home()
+		await ready()
+		expect(statsApi.series).not.toHaveBeenCalled()
+		tiles.wrapper.unmount()
+
+		saved = [{ name: 'home:mem', show: true, zone: 'side' }]
+		const moved = home()
+		await ready()
+		expect(statsApi.series).toHaveBeenCalled()
+		expect(moved.wrapper.find('.beta-aside .metric-card').attributes('data-key')).toBe('mem')
+		expect(labels(moved.wrapper)).toEqual(['CPU', 'Storage', 'Network', 'Backups'])
+		moved.wrapper.unmount()
+	})
+
+	it('keeps the Storage and Backups panels beside compact tiles, after what needs attention, and drops both tile and panel of a hidden one', async () => {
+		saved = [{ name: 'module:m', show: true }, { name: 'home:attention', show: true }]
+		const kinds = wrapper => wrapper.findAll('.beta-aside > *').map(el => el.classes().find(name => ['attention', 'storage', 'backups', 'module-panel'].includes(name)))
+		const { wrapper } = home()
+		await ready()
+		expect(kinds(wrapper).slice(0, 4)).toEqual(['module-panel', 'attention', 'storage', 'backups'])
+		wrapper.unmount()
+
+		saved = [{ name: 'home:storage', show: false }]
+		const hidden = home()
+		await ready()
+		expect(labels(hidden.wrapper)).not.toContain('Storage')
+		expect(kinds(hidden.wrapper)).not.toContain('storage')
+		expect(kinds(hidden.wrapper)).toContain('backups')
+		hidden.wrapper.unmount()
+	})
+
+	it('has no left column when no card is in it: the apps take the width, and the bell still finds what needs attention', async () => {
+		saved = [{ name: 'home:attention', show: true, zone: 'below' }, { name: 'module:m', show: false }, { name: 'module:h', show: false }, { name: 'custom:aaaaaaaa', show: false }, { name: 'custom:bbbbbbbb', show: false }]
+		const { wrapper } = home({ compactTiles: false })
+		await ready()
+		expect(wrapper.find('.beta-aside').exists()).toBe(false)
+		expect(wrapper.find('.beta-body').classes()).not.toContain('has-side')
+		const panel = wrapper.find('.beta-below .panel.attention').element
+		panel.scrollIntoView = vi.fn()
+		panel.focus = vi.fn()
+		wrapper.vm.showAttention()
+		expect(panel.scrollIntoView).toHaveBeenCalled()
+		expect(panel.focus).toHaveBeenCalled()
+		wrapper.unmount()
 	})
 })
 
@@ -1663,20 +1779,35 @@ describe('the chips of the new dashboard', () => {
 		wrapper.unmount()
 	})
 
-	it('hands the size to the settings and writes it back with an order, and draws nothing small when there is none', async () => {
+	it('tells the window which widget is a chip and writes a chip back as its size, and draws nothing small when there is none', async () => {
 		saved = [{ name: 'clock', show: true }, compact('aaaaaaaa'), { name: 'custom:bbbbbbbb', show: true }]
-		const wrapper = home(ids.slice(0, 2))
+		const open = vi.fn()
+		listWidgets.mockResolvedValue({ widgets: ids.slice(0, 2).map(listed) })
+		getCards.mockResolvedValue({ data: { data: { modules: [{ name: 'm', title: 'M', route: '/v1/m' }] } } })
+		getCard.mockResolvedValue({ data: { schema: 1, title: 'Module', rows: [{ label: 'A' }] } })
+		widgetCard.mockImplementation(id => Promise.resolve(cards[id] ?? cards.bbbbbbbb))
+		const wrapper = strip({ getters: admin, buefy: { modal: { open } }, users: {
+			getCustomStorage: () => Promise.resolve({ status: 200, data: { data: saved } }),
+			setCustomStorage: (key, list) => {
+				written = list
+				saved = JSON.parse(JSON.stringify(list))
+				return Promise.resolve({ data: { success: 200, data: list } })
+			},
+		} })
 		await ready()
-		const settings = wrapper.findComponent({ name: 'settings' })
-		expect(settings.props('sizes')).toBe(true)
-		expect(settings.props('modelValue')).toEqual([compact('aaaaaaaa'), { name: 'custom:bbbbbbbb', show: true }, { name: 'module:m', show: true }])
+		await wrapper.vm.openLayout()
+		const { props, events } = open.mock.calls[0][0]
+		const widgets = list => list.filter(card => !card.name.startsWith('home:')).map(card => [card.name, card.zone])
+		expect(widgets(props.cards)).toEqual([['custom:aaaaaaaa', 'bar'], ['custom:bbbbbbbb', 'side'], ['module:m', 'side']])
 		expect(wrapper.findAll('.beta-chips > .beta-chip')).toHaveLength(1)
-		settings.vm.$emit('change', [{ name: 'custom:bbbbbbbb', show: true, size: 'compact' }, { name: 'custom:aaaaaaaa', show: true }, { name: 'module:m', show: true }])
+		const homes = props.cards.filter(card => card.name.startsWith('home:')).map(({ name, show, zone }) => ({ name, show, zone }))
+		const layout = zones => [...homes, { name: 'custom:bbbbbbbb', show: true, zone: zones[0] }, { name: 'custom:aaaaaaaa', show: true, zone: zones[1] }, { name: 'module:m', show: true, zone: 'side' }]
+		events.save({ layout: layout(['bar', 'side']), searchBar: true })
 		await ready()
-		expect(written).toEqual([{ name: 'clock', show: true }, { name: 'custom:bbbbbbbb', show: true, size: 'compact' }, { name: 'custom:aaaaaaaa', show: true }, { name: 'module:m', show: true }])
+		expect(written.filter(entry => !entry.name.startsWith('home:'))).toEqual([{ name: 'clock', show: true }, { name: 'custom:bbbbbbbb', show: true, size: 'compact' }, { name: 'custom:aaaaaaaa', show: true }, { name: 'module:m', show: true }])
 		expect(wrapper.findAll('.beta-chips > .beta-chip .chip-value').map(chip => chip.text())).toEqual(['UP'])
 		expect(wrapper.findAll('.module-panel')).toHaveLength(2)
-		settings.vm.$emit('change', [{ name: 'custom:bbbbbbbb', show: true }, { name: 'custom:aaaaaaaa', show: true }, { name: 'module:m', show: true }])
+		events.save({ layout: layout(['side', 'side']), searchBar: true })
 		await ready()
 		expect(wrapper.find('.beta-chips').exists()).toBe(false)
 		expect(wrapper.findAll('.module-panel')).toHaveLength(3)

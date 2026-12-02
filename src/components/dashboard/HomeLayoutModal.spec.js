@@ -1,0 +1,141 @@
+// @vitest-environment happy-dom
+import Buefy from 'buefy'
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import HomeLayoutModal from './HomeLayoutModal.vue'
+import { cardRules, homeLayout } from './homeLayout'
+import en from '@/assets/lang/en_US.json'
+import fr from '@/assets/lang/fr_FR.json'
+import pt from '@/assets/lang/pt_BR.json'
+
+const names = ['home:cpu', 'home:mem', 'home:storage', 'home:net', 'home:backup', 'home:attention', 'home:fleet', 'module:scan', 'custom:ab12cd34']
+// the cards as the strip hands them: the layout, and what the window says of each
+const cards = saved => homeLayout(saved, names).map(card => ({ ...card, title: card.name.split(':')[1], icon: 'harddisk', zones: cardRules(card.name).zones, pinned: Boolean(cardRules(card.name).pinned) }))
+
+function open(saved = [], props = {}) {
+	return mount(HomeLayoutModal, {
+		props: { cards: cards(saved), ...props },
+		attachTo: document.body,
+		global: {
+			plugins: [Buefy],
+			mocks: { $t: (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, k) => params[k]) : key) },
+		},
+	})
+}
+const rows = (wrapper, zone) => wrapper.findAll(`[data-zone="${zone}"] [data-card]`).map(row => row.attributes('data-card'))
+const row = (wrapper, name) => wrapper.find(`[data-card="${name}"]`)
+const saved = wrapper => wrapper.emitted('save').at(-1)[0]
+
+describe('the window of the home layout', () => {
+	it('lists the cards by zone, in their order, with the hidden ones apart', () => {
+		const wrapper = open([{ name: 'home:mem', show: false }, { name: 'custom:ab12cd34', show: true, size: 'compact' }, { name: 'module:scan', show: true, zone: 'below' }])
+		expect(rows(wrapper, 'bar')).toEqual(['custom:ab12cd34'])
+		expect(rows(wrapper, 'top')).toEqual(['home:cpu', 'home:storage', 'home:net', 'home:backup'])
+		expect(rows(wrapper, 'side')).toEqual(['home:attention', 'home:fleet'])
+		expect(rows(wrapper, 'below')).toEqual(['module:scan'])
+		expect(rows(wrapper, 'hidden')).toEqual(['home:mem'])
+		wrapper.unmount()
+	})
+
+	it('says a zone is empty, and has no card of hidden ones when none is', () => {
+		const wrapper = open()
+		expect(wrapper.find('[data-zone="bar"] [data-zone-empty]').exists()).toBe(true)
+		expect(wrapper.find('[data-zone="below"] [data-zone-empty]').exists()).toBe(true)
+		expect(wrapper.find('[data-zone="hidden"]').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('offers each card the zones it may go to, and no way to hide what needs attention', () => {
+		const wrapper = open()
+		const zones = name => row(wrapper, name).findAll('option').map(option => option.attributes('value'))
+		expect(zones('home:cpu')).toEqual(['top', 'side', 'below'])
+		expect(zones('home:fleet')).toEqual(['side', 'below'])
+		expect(zones('custom:ab12cd34')).toEqual(['bar', 'side', 'below'])
+		expect(row(wrapper, 'home:attention').find('[data-hide]').exists()).toBe(false)
+		expect(row(wrapper, 'home:attention').find('[data-pinned]').attributes('aria-label')).toBe('This card cannot be hidden')
+		expect(row(wrapper, 'home:fleet').find('[data-hide]').attributes('aria-label')).toBe('Hide fleet')
+		wrapper.unmount()
+	})
+
+	it('moves a card up and down in its zone, the ends having nowhere to go, and keeps the focus on the card', async () => {
+		const wrapper = open()
+		expect(row(wrapper, 'home:cpu').find('[data-move="up"]').attributes('disabled')).toBeDefined()
+		expect(row(wrapper, 'home:backup').find('[data-move="down"]').attributes('disabled')).toBeDefined()
+		await row(wrapper, 'home:storage').find('[data-move="up"]').trigger('click')
+		expect(rows(wrapper, 'top')).toEqual(['home:cpu', 'home:storage', 'home:mem', 'home:net', 'home:backup'])
+		await wrapper.vm.$nextTick()
+		expect(document.activeElement).toBe(row(wrapper, 'home:storage').find('[data-move="up"]').element)
+		// at the top the button that moved it is off: the focus goes to the one that still moves it
+		await row(wrapper, 'home:storage').find('[data-move="up"]').trigger('click')
+		await wrapper.vm.$nextTick()
+		expect(rows(wrapper, 'top')[0]).toBe('home:storage')
+		expect(document.activeElement).toBe(row(wrapper, 'home:storage').find('[data-move="down"]').element)
+		wrapper.unmount()
+	})
+
+	it('moves a card to another zone, hides one and shows it again, and writes nothing before Save', async () => {
+		const wrapper = open()
+		await row(wrapper, 'home:storage').find('select').setValue('side')
+		await row(wrapper, 'custom:ab12cd34').find('select').setValue('bar')
+		await row(wrapper, 'home:net').find('[data-hide]').trigger('click')
+		expect(rows(wrapper, 'side')).toEqual(['home:attention', 'home:fleet', 'module:scan', 'home:storage'])
+		expect(rows(wrapper, 'bar')).toEqual(['custom:ab12cd34'])
+		expect(rows(wrapper, 'hidden')).toEqual(['home:net'])
+		await row(wrapper, 'home:net').find('[data-show]').trigger('click')
+		expect(rows(wrapper, 'top')).toEqual(['home:cpu', 'home:mem', 'home:net', 'home:backup'])
+		expect(wrapper.emitted('save')).toBeUndefined()
+
+		await wrapper.find('[data-save]').trigger('click')
+		const { layout, searchBar } = saved(wrapper)
+		expect(layout.filter(card => card.zone !== cardRules(card.name).zone)).toEqual([{ name: 'home:storage', show: true, zone: 'side' }, { name: 'custom:ab12cd34', show: true, zone: 'bar' }])
+		expect(layout.every(card => card.show)).toBe(true)
+		expect(searchBar).toBe(true)
+		// then it closes
+		expect(wrapper.emitted('close')).toHaveLength(1)
+		wrapper.unmount()
+	})
+
+	it('closes without a choice on Cancel, and hands the search bar switch back with the layout', async () => {
+		const cancelled = open()
+		await row(cancelled, 'home:net').find('[data-hide]').trigger('click')
+		await cancelled.find('[data-cancel]').trigger('click')
+		expect(cancelled.emitted('save')).toBeUndefined()
+		expect(cancelled.emitted('close')).toHaveLength(1)
+		cancelled.unmount()
+
+		const wrapper = open([], { searchBar: true })
+		await wrapper.find('[data-search-bar] input').setValue(false)
+		await wrapper.find('[data-save]').trigger('click')
+		expect(saved(wrapper).searchBar).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('goes back to the home of before any choice, and offers it only when there is something to undo', async () => {
+		const wrapper = open([{ name: 'home:net', show: true }, { name: 'home:mem', show: false }, { name: 'module:scan', show: true, zone: 'below' }, { name: 'custom:ab12cd34', show: true, size: 'compact' }])
+		expect(wrapper.find('[data-reset]').attributes('disabled')).toBeUndefined()
+		await wrapper.find('[data-reset]').trigger('click')
+		expect(rows(wrapper, 'top')).toEqual(['home:cpu', 'home:mem', 'home:storage', 'home:net', 'home:backup'])
+		expect(rows(wrapper, 'side')).toEqual(['home:attention', 'home:fleet', 'module:scan', 'custom:ab12cd34'])
+		expect(rows(wrapper, 'bar')).toEqual([])
+		expect(wrapper.find('[data-zone="hidden"]').exists()).toBe(false)
+		expect(wrapper.find('[data-reset]').attributes('disabled')).toBeDefined()
+		wrapper.unmount()
+	})
+
+	it('cannot save over a choice that could not be read, and says so', () => {
+		const wrapper = open([], { unread: true })
+		expect(wrapper.find('[data-layout-unread]').exists()).toBe(true)
+		expect(wrapper.find('[data-save]').attributes('disabled')).toBeDefined()
+		expect(open().find('[data-layout-unread]').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('has every text of its own in the three languages', () => {
+		const keys = ['Customize the dashboard', 'Choose where each card goes, in which order, and the ones you do not want. Nothing changes before you save.', 'The dashboard\'s settings could not be read: the layout cannot be saved for now.', 'Top bar', 'Top row', 'Left column', 'Under the apps', 'Hidden cards', 'Chips beside the bell: API widgets only.', 'The measures of the box and of its backups.', 'As many columns as the width gives.', 'No card here', 'Where {name} goes', 'Move {name} up', 'Move {name} down', 'Hide {name}', 'Show {name}', 'This card cannot be hidden', 'Reset to the default layout', 'Show Search Bar', 'Show', 'Cancel', 'Save']
+		for (const lang of [en, fr, pt])
+			expect(keys.filter(key => !lang[key])).toEqual([])
+		// a name keeps its place in a sentence
+		for (const key of keys.filter(key => key.includes('{name}')))
+			expect([fr[key], pt[key]].every(text => text.includes('{name}'))).toBe(true)
+	})
+})

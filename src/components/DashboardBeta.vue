@@ -12,6 +12,10 @@
 				<b-icon icon="bell-outline" size="is-20" />
 				<span v-if="attentionCount > 0" class="beta-bell-count">{{ attentionCount }}</span>
 			</button>
+			<!-- which cards, where and in which order: each account's own layout -->
+			<button :aria-label="$t('Customize the dashboard')" :title="$t('Customize the dashboard')" class="beta-bell" data-customize type="button" @click="$refs.strip.openLayout()">
+				<b-icon icon="tune-variant" size="is-20" />
+			</button>
 			<b-button class="beta-leave" rounded size="is-small" type="is-dark" @click="$emit('leave')">
 				{{ $t('Back to the classic dashboard') }}
 			</b-button>

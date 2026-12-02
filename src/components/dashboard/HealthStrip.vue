@@ -42,24 +42,8 @@
 			</div>
 		</Teleport>
 		<!-- the five cards of the box and its backups; the compact tiles are the owner's option (SnapRAID stays a tile) -->
-		<MetricCards v-if="!compact"
-			:backup="mayRead('backups') ? backup : null"
-			:backup-chip="backupChip"
-			:can-write="canWrite"
-			:cpu="mayRead('system') ? cpu : null"
-			:curves="curves"
-			:days="backupDays"
-			:disk="disk"
-			:drives="drives"
-			:history-available="historyAvailable"
-			:iface="iface"
-			:mem="mem"
-			:next-backup="nextBackup.text"
-			:rebuild-open="rebuildOpen"
-			:running="backupInProgress"
-			:speed="speed"
-			:watts="watts"
-			@open="openCard" />
+		<!-- which of them, and in which order, is the account's choice (the layout) -->
+		<MetricCards v-if="!compact" :only="topKeys" v-bind="metricProps" @open="openCard" />
 		<div v-if="tiles.length > 0" :class="{ 'is-beside-cards': !compact }" class="tiles">
 			<!-- a div that acts as a button: a real <button> is not stretched to the row by every browser, and the clickable tiles sat lower -->
 			<div v-for="tile in tiles"
@@ -86,211 +70,217 @@
 			</div>
 		</div>
 
-		<div class="beta-body">
-			<aside class="beta-aside">
-				<!-- the four cards share one anatomy: a head with an icon tile, the title and a chip that says the essential; rows; a foot with the action -->
-				<section ref="attentionPanel" :class="`is-${attentionChip.level}`" class="widget has-text-grey-100 panel attention" tabindex="-1">
-					<div class="blur-background"></div>
-					<div class="widget-content">
-						<div class="panel-head">
-							<span class="panel-tile"><b-icon icon="bell-outline" /></span>
-							<span class="panel-title">{{ $t('Needs attention') }}</span>
-							<span :class="`is-${attentionChip.level}`" class="panel-chip">{{ attentionChip.text }}</span>
-						</div>
-						<ul v-if="attention.length > 0" class="panel-body">
-							<li v-for="item in attention" :key="item.key" :class="`is-${item.level}`">
-								<button class="attention-item panel-row" type="button" @click="openAttention(item)">
-									<span :class="`is-${item.level}`" class="panel-dot"></span>
-									<span class="panel-grow">{{ item.text }}</span>
-									<b-icon icon="chevron-right" size="is-small" />
-								</button>
-							</li>
-						</ul>
-					</div>
-				</section>
-
-				<!-- with the rich cards, the Storage and Backups cards on top say what these two did (one click away from the rest) -->
-				<section v-if="mayRead('storage') && !richCards.storage" class="widget has-text-grey-100 panel storage">
-					<div class="blur-background"></div>
-					<div class="widget-content">
-						<div class="panel-head">
-							<span class="panel-tile"><b-icon icon="harddisk" /></span>
-							<span class="panel-title">{{ $t('Storage') }}</span>
-							<span :class="`is-${storageChip.level}`" class="panel-chip">{{ storageChip.text }}</span>
-						</div>
-						<div class="panel-body">
-							<div v-for="drive in drives" :key="drive.key" class="drive">
-								<div class="panel-row">
-									<span :class="`is-${drive.health || 'none'}`" class="panel-dot"></span>
-									<span class="panel-grow">{{ drive.name }}</span>
-									<!-- the colour of the dot, in words, read out always and shown when it is bad news -->
-									<span v-if="drive.health" :class="[`is-${drive.health}`, { 'is-sr-only': drive.health !== 'failed' }]" class="drive-health">{{ drive.healthText || driveHealthLabel(drive.health) }}</span>
-									<span v-if="roleLabel(drive.role)" class="panel-role">{{ roleLabel(drive.role) }}</span>
-									<span class="panel-value">{{ drive.percent }} %</span>
-								</div>
-								<div class="tile-bar">
-									<div :class="drive.level" :style="{ width: `${drive.percent}%` }"></div>
-								</div>
-								<div class="tile-detail">{{ driveDetail(drive) }}</div>
-							</div>
-						</div>
-						<div v-if="canWrite" class="panel-foot">
-							<button class="panel-action" type="button" @click="openStorage">
-								<span class="panel-grow">{{ $t('Manage storage') }}</span>
-								<b-icon icon="chevron-right" size="is-small" />
-							</button>
-						</div>
-					</div>
-				</section>
-
-				<section v-if="mayRead('backups') && !richCards.backup" class="widget has-text-grey-100 panel backups">
-					<div class="blur-background"></div>
-					<div class="widget-content">
-						<div class="panel-head">
-							<span class="panel-tile"><b-icon icon="backup-restore" /></span>
-							<span class="panel-title">{{ $t('Backups') }}</span>
-							<span v-if="backupChip" :class="`is-${backupChip.level}`" class="panel-chip">{{ backupChip.text }}</span>
-						</div>
-						<!-- a thread, in the order of time: the last backup that went well, the attempt that failed since, the one that runs, the next one. The dots are decoration: the chip and the words say the state -->
-						<ul class="panel-body" role="list">
-							<li v-if="backup.good" class="thread-node">
-								<span class="panel-dot is-ok"></span>
-								<div class="thread-text">{{ $t('Last: {when}', { when: whenOf(new Date(backup.at)) }) }}</div>
-								<div class="tile-detail">{{ lastBackupDetail }}</div>
-							</li>
-							<!-- the attempt that failed or was stopped has its own date: the figures above are those of the last good copy -->
-							<li v-if="backup.tried" class="thread-node">
-								<span :class="backup.status === 'failed' ? 'is-danger' : 'is-none'" class="panel-dot"></span>
-								<div class="thread-text">{{ $t(backup.status === 'failed' ? 'Failed: {when}' : 'Stopped: {when}', { when: whenOf(new Date(backup.tried)) }) }}</div>
-								<!-- with no good copy to tell, the figures are its own -->
-								<div v-if="!backup.good && lastBackupDetail" class="tile-detail">{{ lastBackupDetail }}</div>
-								<p v-if="backup.status === 'failed' && canWrite" class="panel-error" :title="backup.error">{{ backup.error }}</p>
-							</li>
-							<!-- a first backup that runs has no last one to tell, and it is not "none yet" either; a restore or a sync that runs is no backup -->
-							<li v-if="backup.status === 'none' && !backupSeen && !waitingBackup" class="thread-node">
-								<span class="panel-dot is-next"></span>
-								<div class="thread-text panel-empty">{{ $t('No backup yet') }}</div>
-							</li>
-							<li v-if="liveBackup" class="thread-node">
-								<span class="panel-dot is-info"></span>
-								<div class="thread-text live-title">
-									{{ liveBackupTitle }} → {{ liveBackup.destination }} · {{ liveFigures.percent !== null ? `${liveFigures.percent} %` : $t('Taking stock') }}
-								</div>
-								<progress v-if="liveFigures.percent !== null" :aria-label="liveBackupTitle" class="progress is-small is-primary" :value="liveFigures.percent" max="100"></progress>
-								<progress v-else :aria-label="liveBackupTitle" class="progress is-small is-primary" max="100"></progress>
-								<div class="tile-detail">{{ liveBackupDetail }}</div>
-								<button v-if="canWrite" class="live-details tile-detail is-underlined" type="button" @click="openBackups('running')">{{ $t('See details') }}</button>
-							</li>
-							<li v-if="announced" class="thread-node">
-								<span class="panel-dot is-info"></span>
-								<div class="thread-text">
-									{{ $t(announced.restore ? 'Restoring {title}' : 'Backing up {title}', { title: announced.title }) }} · {{ $t('{percent}% done', { percent: announced.percent }) }}
-								</div>
-							</li>
-							<!-- the chip already says "Running": the thread says of what, until the figures or the socket come -->
-							<li v-if="waitingBackup" class="thread-node">
-								<span class="panel-dot is-info"></span>
-								<div class="thread-text">{{ waitingBackup }}</div>
-							</li>
-							<li v-if="nextBackup.text || rebuildOpen" class="thread-node">
-								<span :class="nextBackup.late ? 'is-warning' : 'is-next'" class="panel-dot"></span>
-								<div v-if="nextBackup.text" class="thread-text">{{ $t('Next: {when}', { when: nextBackup.text }) }}</div>
-								<!-- scheduled tasks wait until its report is closed: said where they are -->
-								<template v-if="rebuildOpen">
-									<!-- alone in its node, it is the line the dot sits at -->
-									<div :class="nextBackup.text ? 'tile-detail' : 'thread-text'">{{ $t('A rebuild of this box is open.') }}</div>
-									<button v-if="canWrite" class="tile-detail is-underlined live-details" type="button" @click="openRebuild">{{ $t('See the rebuild') }}</button>
-								</template>
-							</li>
-						</ul>
-						<div v-if="canWrite" class="panel-foot">
-							<button v-if="backupDestination" class="panel-action is-primary" type="button" @click="backupNow">{{ $t('Back up') }}</button>
-							<!-- a short word, so that both actions hold on one line of the column; its name, read out and on hover, is whole and begins with that word -->
-							<button :aria-label="$t('Manage backups and restore')" :title="$t('Manage backups and restore')" class="panel-action" type="button" @click="openBackups">
-								<span class="panel-grow">{{ $t('Manage') }}</span>
-								<b-icon icon="chevron-right" size="is-small" />
-							</button>
-						</div>
-					</div>
-				</section>
-
-				<section v-if="mayRead('fleet') && fleet && fleet.total" class="widget has-text-grey-100 panel fleet">
-					<div class="blur-background"></div>
-					<div class="widget-content">
-						<div class="panel-head">
-							<span class="panel-tile"><b-icon icon="server-network" /></span>
-							<span class="panel-title">{{ $t('Fleet') }}</span>
-							<span class="panel-chip">{{ $t('{online} of {total} boxes online', { online: fleet.online, total: fleet.total }) }}</span>
-						</div>
-						<ul class="panel-body">
-							<li v-for="box in fleet.boxes" :key="box.key" :class="`is-${box.state}`" class="panel-row">
-								<span :class="`is-${box.state}`" class="panel-dot"></span>
-								<span class="panel-grow">{{ box.name }}</span>
-								<span class="fleet-state">{{ fleetStateLabel(box.state) }}</span>
-							</li>
-						</ul>
-						<!-- the Fleet page reads the boxes through the relay: the owner's -->
-						<div v-if="canWrite" class="panel-foot">
-							<button class="fleet-open panel-action" type="button" @click="openFleetPage">
-								<span class="tag is-dark is-rounded">{{ $t('Beta') }}</span>
-								<span class="panel-grow">{{ $t('Open the Fleet page') }}</span>
-								<b-icon icon="chevron-right" size="is-small" />
-							</button>
-						</div>
-					</div>
-				</section>
-				<!-- the cards of the modules, in the same anatomy: the module describes its card, and this strip draws it -->
-				<!-- an API widget is one of them, read by its own source: it has no owner and no button -->
-				<ModuleCard v-for="item in panelCards" :key="item.name" :module="item" :source="item.source" variant="panel"
-					@gone="item.source ? apiWidgetGone($event) : cardGone($event)" @loaded="cardLoaded">
-					<template #default="{ card, state, busy, run, texts }">
-						<section class="widget has-text-grey-100 panel module-panel">
+		<!-- The left column, the apps, and the row under the apps. The two zones draw the same cards, each where the account put it:
+			they are written once, in the loop, and the apps come between the two. A zone without a card is not drawn. -->
+		<div :class="{ 'has-side': zoneBlocks.side.length > 0 }" class="beta-body">
+			<template v-for="zone in ['side', 'below']" :key="zone">
+				<div v-if="zone === 'below'" class="beta-main">
+					<slot></slot>
+				</div>
+				<component :is="zone === 'side' ? 'aside' : 'div'" v-if="zoneBlocks[zone].length > 0" :class="zone === 'side' ? 'beta-aside' : 'beta-below'">
+					<template v-for="block in zoneBlocks[zone]" :key="block.name">
+						<!-- the four cards share one anatomy: a head with an icon tile, the title and a chip that says the essential; rows; a foot with the action -->
+						<section v-if="block.kind === 'attention'" :ref="setAttentionPanel" :class="`is-${attentionChip.level}`" class="widget has-text-grey-100 panel attention" tabindex="-1">
 							<div class="blur-background"></div>
 							<div class="widget-content">
 								<div class="panel-head">
-									<span class="panel-tile"><b-icon :icon="card ? card.icon : cardFallbackIcon" pack="casa" /></span>
-									<span class="panel-title">
-										{{ (card && card.title) || item.title }}
-										<span v-if="item.foreign && item.owner" class="module-owner">{{ $t(texts.owner, { owner: item.owner }) }}</span>
-									</span>
-									<span v-if="card && card.status" :class="`is-${card.status.level}`" class="panel-chip">{{ card.status.text }}</span>
+									<span class="panel-tile"><b-icon icon="bell-outline" /></span>
+									<span class="panel-title">{{ $t('Needs attention') }}</span>
+									<span :class="`is-${attentionChip.level}`" class="panel-chip">{{ attentionChip.text }}</span>
 								</div>
-								<p v-if="state === 'unavailable'" class="panel-empty module-unavailable" role="status">{{ $t(texts.unavailable) }}</p>
-								<ul v-else-if="card.rows.length > 0" :class="{ 'is-figures': card.layout === 'figures' }" class="panel-body">
-									<li v-for="(row, index) in card.rows" :key="`row${index}`" :class="{ 'has-bar': typeof row.bar === 'number' }" class="panel-row">
-										<span :class="`is-${row.level || 'none'}`" class="panel-dot"></span>
-										<span class="panel-grow">{{ row.label }}</span>
-										<span v-if="row.value" class="module-value">{{ row.value }}</span>
-										<button v-if="row.action" :disabled="busy" class="module-row-action" type="button" @click="run(row.action)">{{ row.action.label }}</button>
-										<span v-if="typeof row.bar === 'number'" :aria-label="row.label" :aria-valuenow="row.bar" :class="`is-${row.level || 'none'}`"
-											aria-valuemax="100" aria-valuemin="0" class="module-bar" role="progressbar">
-											<span :style="{ width: `${row.bar}%` }"></span>
-										</span>
+								<ul v-if="attention.length > 0" class="panel-body">
+									<li v-for="item in attention" :key="item.key" :class="`is-${item.level}`">
+										<button class="attention-item panel-row" type="button" @click="openAttention(item)">
+											<span :class="`is-${item.level}`" class="panel-dot"></span>
+											<span class="panel-grow">{{ item.text }}</span>
+											<b-icon icon="chevron-right" size="is-small" />
+										</button>
 									</li>
 								</ul>
-								<p v-if="state !== 'unavailable' && card.more > 0" class="module-more">+{{ card.more }}</p>
-								<div v-if="state !== 'unavailable' && (card.actions.length > 0 || card.link)" class="panel-foot">
-									<button v-for="(action, index) in card.actions" :key="`action${index}`" :disabled="busy" class="panel-action"
-										type="button" @click="run(action)">
-										<span class="panel-grow">{{ action.label }}</span>
-									</button>
-									<a v-if="card.link" :href="card.link.url" class="panel-action" rel="noopener noreferrer" target="_blank">
-										<span class="panel-grow">{{ card.link.label }}</span>
+							</div>
+						</section>
+
+						<!-- a measure that was moved here is drawn as its card, alone in its row -->
+						<MetricCards v-if="block.kind === 'measure'" :only="[block.key]" v-bind="metricProps" @open="openCard" />
+
+						<!-- with the rich cards, the Storage and Backups cards on top say what these two did (one click away from the rest):
+					these two are here when the account moved them here, or beside a top card that does not say it all (`zoneBlocks`) -->
+						<section v-if="block.kind === 'storage'" class="widget has-text-grey-100 panel storage">
+							<div class="blur-background"></div>
+							<div class="widget-content">
+								<div class="panel-head">
+									<span class="panel-tile"><b-icon icon="harddisk" /></span>
+									<span class="panel-title">{{ $t('Storage') }}</span>
+									<span :class="`is-${storageChip.level}`" class="panel-chip">{{ storageChip.text }}</span>
+								</div>
+								<div class="panel-body">
+									<div v-for="drive in drives" :key="drive.key" class="drive">
+										<div class="panel-row">
+											<span :class="`is-${drive.health || 'none'}`" class="panel-dot"></span>
+											<span class="panel-grow">{{ drive.name }}</span>
+											<!-- the colour of the dot, in words, read out always and shown when it is bad news -->
+											<span v-if="drive.health" :class="[`is-${drive.health}`, { 'is-sr-only': drive.health !== 'failed' }]" class="drive-health">{{ drive.healthText || driveHealthLabel(drive.health) }}</span>
+											<span v-if="roleLabel(drive.role)" class="panel-role">{{ roleLabel(drive.role) }}</span>
+											<span class="panel-value">{{ drive.percent }} %</span>
+										</div>
+										<div class="tile-bar">
+											<div :class="drive.level" :style="{ width: `${drive.percent}%` }"></div>
+										</div>
+										<div class="tile-detail">{{ driveDetail(drive) }}</div>
+									</div>
+								</div>
+								<div v-if="canWrite" class="panel-foot">
+									<button class="panel-action" type="button" @click="openStorage">
+										<span class="panel-grow">{{ $t('Manage storage') }}</span>
 										<b-icon icon="chevron-right" size="is-small" />
-									</a>
+									</button>
 								</div>
 							</div>
 						</section>
-					</template>
-				</ModuleCard>
-				<!-- the order of these cards, and which are hidden: the settings of the classic home, with the cards alone -->
-				<Settings v-if="Array.isArray(savedWidgets)" :model-value="listedSettings" :module-info="moduleInfo" sizes
-					@change="widgetsChanged" @searchBarChange="$emit('searchBarChange', $event)" />
-			</aside>
 
-			<div class="beta-main">
-				<slot></slot>
-			</div>
+						<section v-if="block.kind === 'backups'" class="widget has-text-grey-100 panel backups">
+							<div class="blur-background"></div>
+							<div class="widget-content">
+								<div class="panel-head">
+									<span class="panel-tile"><b-icon icon="backup-restore" /></span>
+									<span class="panel-title">{{ $t('Backups') }}</span>
+									<span v-if="backupChip" :class="`is-${backupChip.level}`" class="panel-chip">{{ backupChip.text }}</span>
+								</div>
+								<!-- a thread, in the order of time: the last backup that went well, the attempt that failed since, the one that runs, the next one. The dots are decoration: the chip and the words say the state -->
+								<ul class="panel-body" role="list">
+									<li v-if="backup.good" class="thread-node">
+										<span class="panel-dot is-ok"></span>
+										<div class="thread-text">{{ $t('Last: {when}', { when: whenOf(new Date(backup.at)) }) }}</div>
+										<div class="tile-detail">{{ lastBackupDetail }}</div>
+									</li>
+									<!-- the attempt that failed or was stopped has its own date: the figures above are those of the last good copy -->
+									<li v-if="backup.tried" class="thread-node">
+										<span :class="backup.status === 'failed' ? 'is-danger' : 'is-none'" class="panel-dot"></span>
+										<div class="thread-text">{{ $t(backup.status === 'failed' ? 'Failed: {when}' : 'Stopped: {when}', { when: whenOf(new Date(backup.tried)) }) }}</div>
+										<!-- with no good copy to tell, the figures are its own -->
+										<div v-if="!backup.good && lastBackupDetail" class="tile-detail">{{ lastBackupDetail }}</div>
+										<p v-if="backup.status === 'failed' && canWrite" class="panel-error" :title="backup.error">{{ backup.error }}</p>
+									</li>
+									<!-- a first backup that runs has no last one to tell, and it is not "none yet" either; a restore or a sync that runs is no backup -->
+									<li v-if="backup.status === 'none' && !backupSeen && !waitingBackup" class="thread-node">
+										<span class="panel-dot is-next"></span>
+										<div class="thread-text panel-empty">{{ $t('No backup yet') }}</div>
+									</li>
+									<li v-if="liveBackup" class="thread-node">
+										<span class="panel-dot is-info"></span>
+										<div class="thread-text live-title">
+											{{ liveBackupTitle }} → {{ liveBackup.destination }} · {{ liveFigures.percent !== null ? `${liveFigures.percent} %` : $t('Taking stock') }}
+										</div>
+										<progress v-if="liveFigures.percent !== null" :aria-label="liveBackupTitle" class="progress is-small is-primary" :value="liveFigures.percent" max="100"></progress>
+										<progress v-else :aria-label="liveBackupTitle" class="progress is-small is-primary" max="100"></progress>
+										<div class="tile-detail">{{ liveBackupDetail }}</div>
+										<button v-if="canWrite" class="live-details tile-detail is-underlined" type="button" @click="openBackups('running')">{{ $t('See details') }}</button>
+									</li>
+									<li v-if="announced" class="thread-node">
+										<span class="panel-dot is-info"></span>
+										<div class="thread-text">
+											{{ $t(announced.restore ? 'Restoring {title}' : 'Backing up {title}', { title: announced.title }) }} · {{ $t('{percent}% done', { percent: announced.percent }) }}
+										</div>
+									</li>
+									<!-- the chip already says "Running": the thread says of what, until the figures or the socket come -->
+									<li v-if="waitingBackup" class="thread-node">
+										<span class="panel-dot is-info"></span>
+										<div class="thread-text">{{ waitingBackup }}</div>
+									</li>
+									<li v-if="nextBackup.text || rebuildOpen" class="thread-node">
+										<span :class="nextBackup.late ? 'is-warning' : 'is-next'" class="panel-dot"></span>
+										<div v-if="nextBackup.text" class="thread-text">{{ $t('Next: {when}', { when: nextBackup.text }) }}</div>
+										<!-- scheduled tasks wait until its report is closed: said where they are -->
+										<template v-if="rebuildOpen">
+											<!-- alone in its node, it is the line the dot sits at -->
+											<div :class="nextBackup.text ? 'tile-detail' : 'thread-text'">{{ $t('A rebuild of this box is open.') }}</div>
+											<button v-if="canWrite" class="tile-detail is-underlined live-details" type="button" @click="openRebuild">{{ $t('See the rebuild') }}</button>
+										</template>
+									</li>
+								</ul>
+								<div v-if="canWrite" class="panel-foot">
+									<button v-if="backupDestination" class="panel-action is-primary" type="button" @click="backupNow">{{ $t('Back up') }}</button>
+									<!-- a short word, so that both actions hold on one line of the column; its name, read out and on hover, is whole and begins with that word -->
+									<button :aria-label="$t('Manage backups and restore')" :title="$t('Manage backups and restore')" class="panel-action" type="button" @click="openBackups">
+										<span class="panel-grow">{{ $t('Manage') }}</span>
+										<b-icon icon="chevron-right" size="is-small" />
+									</button>
+								</div>
+							</div>
+						</section>
+
+						<section v-if="block.kind === 'fleet'" class="widget has-text-grey-100 panel fleet">
+							<div class="blur-background"></div>
+							<div class="widget-content">
+								<div class="panel-head">
+									<span class="panel-tile"><b-icon icon="server-network" /></span>
+									<span class="panel-title">{{ $t('Fleet') }}</span>
+									<span class="panel-chip">{{ $t('{online} of {total} boxes online', { online: fleet.online, total: fleet.total }) }}</span>
+								</div>
+								<ul class="panel-body">
+									<li v-for="box in fleet.boxes" :key="box.key" :class="`is-${box.state}`" class="panel-row">
+										<span :class="`is-${box.state}`" class="panel-dot"></span>
+										<span class="panel-grow">{{ box.name }}</span>
+										<span class="fleet-state">{{ fleetStateLabel(box.state) }}</span>
+									</li>
+								</ul>
+								<!-- the Fleet page reads the boxes through the relay: the owner's -->
+								<div v-if="canWrite" class="panel-foot">
+									<button class="fleet-open panel-action" type="button" @click="openFleetPage">
+										<span class="tag is-dark is-rounded">{{ $t('Beta') }}</span>
+										<span class="panel-grow">{{ $t('Open the Fleet page') }}</span>
+										<b-icon icon="chevron-right" size="is-small" />
+									</button>
+								</div>
+							</div>
+						</section>
+						<!-- the cards of the modules, in the same anatomy: the module describes its card, and this strip draws it -->
+						<!-- an API widget is one of them, read by its own source: it has no owner and no button -->
+						<ModuleCard v-if="block.kind === 'module'" :module="block.item" :source="block.item.source" variant="panel"
+							@gone="block.item.source ? apiWidgetGone($event) : cardGone($event)" @loaded="cardLoaded">
+							<template #default="{ card, state, busy, run, texts }">
+								<section class="widget has-text-grey-100 panel module-panel">
+									<div class="blur-background"></div>
+									<div class="widget-content">
+										<div class="panel-head">
+											<span class="panel-tile"><b-icon :icon="card ? card.icon : cardFallbackIcon" pack="casa" /></span>
+											<span class="panel-title">
+												{{ (card && card.title) || block.item.title }}
+												<span v-if="block.item.foreign && block.item.owner" class="module-owner">{{ $t(texts.owner, { owner: block.item.owner }) }}</span>
+											</span>
+											<span v-if="card && card.status" :class="`is-${card.status.level}`" class="panel-chip">{{ card.status.text }}</span>
+										</div>
+										<p v-if="state === 'unavailable'" class="panel-empty module-unavailable" role="status">{{ $t(texts.unavailable) }}</p>
+										<ul v-else-if="card.rows.length > 0" :class="{ 'is-figures': card.layout === 'figures' }" class="panel-body">
+											<li v-for="(row, index) in card.rows" :key="`row${index}`" :class="{ 'has-bar': typeof row.bar === 'number' }" class="panel-row">
+												<span :class="`is-${row.level || 'none'}`" class="panel-dot"></span>
+												<span class="panel-grow">{{ row.label }}</span>
+												<span v-if="row.value" class="module-value">{{ row.value }}</span>
+												<button v-if="row.action" :disabled="busy" class="module-row-action" type="button" @click="run(row.action)">{{ row.action.label }}</button>
+												<span v-if="typeof row.bar === 'number'" :aria-label="row.label" :aria-valuenow="row.bar" :class="`is-${row.level || 'none'}`"
+													aria-valuemax="100" aria-valuemin="0" class="module-bar" role="progressbar">
+													<span :style="{ width: `${row.bar}%` }"></span>
+												</span>
+											</li>
+										</ul>
+										<p v-if="state !== 'unavailable' && card.more > 0" class="module-more">+{{ card.more }}</p>
+										<div v-if="state !== 'unavailable' && (card.actions.length > 0 || card.link)" class="panel-foot">
+											<button v-for="(action, index) in card.actions" :key="`action${index}`" :disabled="busy" class="panel-action"
+												type="button" @click="run(action)">
+												<span class="panel-grow">{{ action.label }}</span>
+											</button>
+											<a v-if="card.link" :href="card.link.url" class="panel-action" rel="noopener noreferrer" target="_blank">
+												<span class="panel-grow">{{ card.link.label }}</span>
+												<b-icon icon="chevron-right" size="is-small" />
+											</a>
+										</div>
+									</div>
+								</section>
+							</template>
+						</ModuleCard>
+					</template>
+				</component>
+			</template>
 		</div>
 	</div>
 </template>
@@ -299,8 +289,8 @@
 import { defineAsyncComponent } from 'vue'
 import escape from 'lodash/escape'
 import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
-import Settings from '@/components/widgets/Settings.vue'
 import { isCompact, withAbsent } from '@/components/widgets/widgetOrder'
+import { cardRules, homeLayout, savedLayout } from '@/components/dashboard/homeLayout'
 import { cardsMixin } from '@/components/moduleCards/cardsMixin'
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { CARD_ICON_FALLBACK, isTileOnly } from '@/components/moduleCards/moduleCards'
@@ -326,7 +316,7 @@ const LIVE_REFRESH = 5 * 1000
 
 export default {
 	name: 'HealthStrip',
-	components: { MetricCards, ModuleCard, Settings },
+	components: { MetricCards, ModuleCard },
 	mixins: [mixin, cardsMixin, apiWidgetsMixin, breakpoint],
 	props: {
 		// where the chips go: a selector of the home that holds the strip; without one they stay at the top of the strip
@@ -418,18 +408,100 @@ export default {
 				...this.apiWidgets.map(widget => ({ name: widget.name, title: widget.title || widget.id, icon: this.cardIcons[widget.name] })),
 			]
 		},
-		// in the order that was saved, one that is not named there last, as the cards are drawn
-		listedSettings() {
-			const saved = Array.isArray(this.savedWidgets) ? this.savedWidgets : []
-			const rank = (item) => {
-				const index = saved.findIndex(entry => entry?.name === item.name)
-				return index < 0 ? saved.length : index
-			}
-			return [...this.orderable].sort((a, b) => rank(a) - rank(b))
-				.map(item => ({ name: item.name, show: saved.find(entry => entry?.name === item.name)?.show !== false, ...(this.compactNames.includes(item.name) ? { size: 'compact' } : {}) }))
+		// The cards of this home that the account may read, under the names the layout knows them by, in the order they have while
+		// nothing was chosen: the measures, what needs attention, the fleet, then the cards of the modules and the API widgets.
+		available() {
+			const system = this.mayRead('system')
+			return [
+				...(system ? ['home:cpu', 'home:mem'] : []),
+				// the top card is the box's reading, the panel of the drives is the storage's: either is enough to place it
+				...(system || this.mayRead('storage') ? ['home:storage'] : []),
+				...(system ? ['home:net'] : []),
+				...(this.mayRead('backups') ? ['home:backup'] : []),
+				'home:attention',
+				...(this.mayRead('fleet') && this.fleet?.total ? ['home:fleet'] : []),
+				...this.orderable.map(item => item.name),
+			]
 		},
-		moduleInfo() {
-			return Object.fromEntries(this.orderable.map(item => [item.name, { title: item.title, icon: item.icon || CARD_ICON_FALLBACK }]))
+		// where each of them is, and in which order: the saved choice, or the home as it always was
+		layout() {
+			return homeLayout(this.savedWidgets, this.available)
+		},
+		// the measures of the top row, in their order
+		topKeys() {
+			return this.layout.filter(card => card.show && card.zone === 'top').map(card => card.name.slice('home:'.length))
+				.filter(key => this.mayRead(key === 'backup' ? 'backups' : 'system'))
+		},
+		// What the left column and the row under the apps draw, in order.
+		zoneBlocks() {
+			const blocks = { side: [], below: [] }
+			// an API widget (it has a source) is saved under its own name, `custom:<id>`
+			const named = name => this.panelCards.find(item => (item.source ? item.name : `module:${item.name}`) === name)
+			for (const card of this.layout) {
+				const zone = blocks[card.zone]
+				if (!card.show || !zone)
+					continue
+				const key = card.name.slice('home:'.length)
+				if (card.name === 'home:attention' || card.name === 'home:fleet')
+					zone.push({ name: card.name, kind: key })
+				// its panel is the storage's to read; without that right the card of the box says the system disk
+				else if (card.name === 'home:storage')
+					zone.push({ name: card.name, kind: this.mayRead('storage') ? 'storage' : 'measure', key })
+				else if (card.name === 'home:backup')
+					zone.push({ name: card.name, kind: 'backups' })
+				else if (card.name.startsWith('home:'))
+					zone.push({ name: card.name, kind: 'measure', key })
+				// a card that is not read yet, or is a chip, has no panel
+				else if (named(card.name))
+					zone.push({ name: card.name, kind: 'module', item: named(card.name) })
+			}
+			// With the compact tiles, or for a reader, the Storage and Backups cards on top do not say what their panels do: the panels
+			// stay in the left column, after what needs attention, as before the layout could be chosen.
+			const onTop = name => this.layout.some(card => card.name === name && card.show && card.zone === 'top')
+			const beside = [
+				...(onTop('home:storage') && this.mayRead('storage') && !this.richCards.storage ? [{ name: 'beside:storage', kind: 'storage' }] : []),
+				...(onTop('home:backup') && this.mayRead('backups') && !this.richCards.backup ? [{ name: 'beside:backup', kind: 'backups' }] : []),
+			]
+			blocks.side.splice(blocks.side.findIndex(block => block.kind === 'attention') + 1, 0, ...beside)
+			return blocks
+		},
+		// a card with curves is drawn: the row of cards on top, or a measure that was moved beside or under the apps
+		cardsDrawn() {
+			return !this.compact || [...this.zoneBlocks.side, ...this.zoneBlocks.below].some(block => block.kind === 'measure')
+		},
+		metricProps() {
+			return {
+				backup: this.mayRead('backups') ? this.backup : null,
+				backupChip: this.backupChip,
+				canWrite: this.canWrite,
+				cpu: this.mayRead('system') ? this.cpu : null,
+				curves: this.curves,
+				days: this.backupDays,
+				disk: this.disk,
+				drives: this.drives,
+				historyAvailable: this.historyAvailable,
+				iface: this.iface,
+				mem: this.mem,
+				nextBackup: this.nextBackup.text,
+				rebuildOpen: this.rebuildOpen,
+				running: this.backupInProgress,
+				speed: this.speed,
+				watts: this.watts,
+			}
+		},
+		// the layout as its window lists it: each card with its name in words, its icon, and where it may go
+		layoutCards() {
+			const own = {
+				'home:cpu': { title: 'CPU', icon: 'cpu-64-bit' },
+				'home:mem': { title: this.$t('Memory'), icon: 'expansion-card-variant' },
+				'home:storage': { title: this.$t('Storage'), icon: 'harddisk' },
+				'home:net': { title: this.$t('Network'), icon: 'swap-vertical' },
+				'home:backup': { title: this.$t('Backups'), icon: 'backup-restore' },
+				'home:attention': { title: this.$t('Needs attention'), icon: 'bell-outline' },
+				'home:fleet': { title: this.$t('Fleet'), icon: 'server-network' },
+			}
+			const modules = Object.fromEntries(this.orderable.map(item => [item.name, { title: item.title, icon: item.icon || CARD_ICON_FALLBACK, pack: 'casa' }]))
+			return this.layout.map(card => ({ ...card, ...(own[card.name] ?? modules[card.name]), zones: cardRules(card.name).zones, pinned: Boolean(cardRules(card.name).pinned) }))
 		},
 		// the cards and the API widgets that are not hidden in the widgets settings, in the order that was saved there (one not named there
 		// goes last, the cards before the API widgets). A hidden one is not drawn, so its card is never asked for.
@@ -715,11 +787,8 @@ export default {
 					detail: this.speed ? `↑ ${this.renderSize(this.speed.up)}/s` : '',
 				},
 			]
-			// the cards say all but SnapRAID
-			const tiles = this.mayRead('system') && this.compact ? system : []
-			if (this.mayRead('backups') && this.compact) {
-				tiles.push(this.backupTileData())
-			}
+			// the cards say all but SnapRAID; the tiles are the measures of the top row, in the order of the layout
+			const tiles = this.compact ? this.topKeys.map(key => (key === 'backup' ? this.backupTileData() : system.find(tile => tile.key === key))) : []
 			if (this.raid) {
 				tiles.push({
 					key: 'snapraid',
@@ -749,7 +818,7 @@ export default {
 			this.follow(info.net || [])
 		},
 		// the cards read the history, the compact tiles do not
-		compact() {
+		cardsDrawn() {
 			this.followHistory()
 		},
 		// the bell of the beta bar counts them
@@ -924,9 +993,35 @@ export default {
 
 		// the bell of the beta bar: brings the list into view, whatever the width (on a phone it is under the apps)
 		showAttention() {
-			const panel = this.$refs.attentionPanel
+			const panel = this.attentionPanel
 			panel.scrollIntoView({ behavior: 'smooth', block: 'center' })
 			panel.focus({ preventScroll: true })
+		},
+		// the list is in the zone the account chose: a ref in a loop would be a list of one
+		setAttentionPanel(panel) {
+			this.attentionPanel = panel
+		},
+
+		// The window where an account says which cards it wants, in which zone and in which order. Nothing is written before Save.
+		openLayout() {
+			return import('@/components/dashboard/HomeLayoutModal.vue').then(({ default: HomeLayoutModal }) => {
+				this.$buefy.modal.open({
+					component: HomeLayoutModal,
+					hasModalCard: true,
+					trapFocus: true,
+					canCancel: ['escape'],
+					scroll: 'keep',
+					animation: 'zoom-in',
+					props: { cards: this.layoutCards, searchBar: Boolean(this.$store.state.searchEngineSwitch), unread: !Array.isArray(this.savedWidgets) },
+					events: {
+						save: ({ layout, searchBar }) => {
+							this.widgetsChanged(savedLayout(layout))
+							if (searchBar !== Boolean(this.$store.state.searchEngineSwitch))
+								this.$emit('searchBarChange', searchBar)
+						},
+					},
+				})
+			})
 		},
 
 		// the window where the shared apps are protected, as the app's sharing window opens it
@@ -1034,7 +1129,7 @@ export default {
 			this.history?.stop()
 			this.history = null
 			this.historyAvailable = false
-			if (this.compact || !this.mayRead('system')) {
+			if (!this.cardsDrawn || !this.mayRead('system')) {
 				return
 			}
 			this.historyIface = this.iface
@@ -1396,8 +1491,11 @@ export default {
 	gap: 1rem;
 	align-items: start;
 
+	// without a card in the left column there is no column: the apps take the width
 	@include desktop {
-		grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
+		&.has-side {
+			grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
+		}
 	}
 }
 
@@ -1407,7 +1505,27 @@ export default {
 	grid-template-columns: minmax(0, 1fr);
 	gap: 0.75rem;
 
-	.widget {
+	// beside the apps and the row under them
+	@include desktop {
+		grid-row: 1 / span 2;
+	}
+
+	.widget,
+	:deep(.metric-cards) {
+		margin-bottom: 0;
+	}
+}
+
+// the cards an account put under the apps: as many columns as the width gives, each card its own height
+.beta-below {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+	gap: 0.75rem;
+	align-items: start;
+	min-width: 0;
+
+	.widget,
+	:deep(.metric-cards) {
 		margin-bottom: 0;
 	}
 }

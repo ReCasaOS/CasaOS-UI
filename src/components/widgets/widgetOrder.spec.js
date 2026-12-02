@@ -146,3 +146,36 @@ describe('the size of an API widget', () => {
 		expect(combineWidgetSettings([{ name: 'clock', show: true }], combined)).toEqual(combined)
 	})
 })
+
+describe('the cards of the new home among the widgets', () => {
+	// what the new home saves: its own cards, the zone a card was moved to, a module's card moved under the apps
+	const saved = [
+		{ name: 'home:net', show: true },
+		{ name: 'clock', show: true },
+		{ name: 'home:storage', show: false, zone: 'side' },
+		{ name: 'module:wake-on-lan', show: true, zone: 'below' },
+		{ name: 'custom:ab12cd34', show: true, size: 'compact' },
+		{ name: 'cpu', show: true },
+		{ name: 'disks', show: true },
+		{ name: 'network', show: true },
+	]
+
+	it('keeps them where they are, with their zone: the classic home has nothing to write back', () => {
+		expect(combineWidgetSettings(shipped, saved)).toEqual(saved)
+	})
+
+	it('keeps a zone it knows and no other, on any entry', () => {
+		const combined = combineWidgetSettings(shipped, [{ name: 'home:cpu', show: true, zone: 'attic' }, { name: 'clock', show: true, zone: 'below' }, { name: 'home:mem', show: true, zone: 'top', colour: 'red' }])
+		expect(combined.slice(0, 3)).toEqual([{ name: 'home:cpu', show: true }, { name: 'clock', show: true, zone: 'below' }, { name: 'home:mem', show: true, zone: 'top' }])
+	})
+
+	it('drops a name that only looks like one of them', () => {
+		const names = ['home:', 'home:CPU', 'home:cpu-1', 'home:averyveryverylongname', 'xhome:cpu']
+		expect(combineWidgetSettings(shipped, names.map(name => ({ name, show: true }))).map(w => w.name)).toEqual(['clock', 'cpu', 'disks', 'network'])
+	})
+
+	it('puts them back where they were when the settings hand back the widgets they list', () => {
+		const listed = [{ name: 'cpu', show: true }, { name: 'clock', show: false }, { name: 'disks', show: true }, { name: 'network', show: true }]
+		expect(withAbsent(listed, saved, listed.map(w => w.name)).map(w => w.name)).toEqual(['home:net', 'cpu', 'home:storage', 'module:wake-on-lan', 'custom:ab12cd34', 'clock', 'disks', 'network'])
+	})
+})

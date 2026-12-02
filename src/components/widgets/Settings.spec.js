@@ -128,37 +128,3 @@ describe('widgets settings: what a parent hears', () => {
 		wrapper.unmount()
 	})
 })
-
-describe('widgets settings: the size of an API widget', () => {
-	const mounted = sizes => mount(Settings, {
-		props: { modelValue: [{ name: 'clock', show: true }, { name: 'custom:ab12cd34', show: true }], moduleInfo: { 'custom:ab12cd34': { title: 'Rate', icon: 'x' } }, sizes },
-		attachTo: document.body,
-		global: {
-			plugins: [Buefy],
-			mocks: { $t: (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, name) => params[name]) : key), $store: { state: { searchEngineSwitch: false } }, $messageBus: vi.fn() },
-		},
-	})
-
-	it('offers the top bar for an API widget only, sets the size and takes it away again', async () => {
-		const wrapper = mounted(true)
-		const buttons = wrapper.findAll('.size-toggle')
-		expect(buttons).toHaveLength(1)
-		expect(buttons[0].attributes()).toMatchObject({ 'aria-label': 'Show Rate in the top bar', 'aria-pressed': 'false' })
-
-		await buttons[0].trigger('click')
-		expect(wrapper.emitted('change').at(-1)[0]).toEqual([{ name: 'clock', show: true }, { name: 'custom:ab12cd34', show: true, size: 'compact' }])
-		expect(wrapper.find('.size-toggle').attributes('aria-pressed')).toBe('true')
-
-		await wrapper.find('.size-toggle').trigger('click')
-		expect(wrapper.emitted('change').at(-1)[0]).toEqual([{ name: 'clock', show: true }, { name: 'custom:ab12cd34', show: true }])
-		// the key is gone, not empty: the list is equal to what a box without sizes has
-		expect(Object.keys(wrapper.emitted('change').at(-1)[0][1])).toEqual(['name', 'show'])
-		wrapper.unmount()
-	})
-
-	it('offers nothing on the classic home', () => {
-		const wrapper = mounted(false)
-		expect(wrapper.find('.size-toggle').exists()).toBe(false)
-		wrapper.unmount()
-	})
-})

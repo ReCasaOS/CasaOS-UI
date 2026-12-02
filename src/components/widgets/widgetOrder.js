@@ -11,12 +11,18 @@
 // its place and its hidden state are not lost. Nothing shows it, or offers it, until the list has it again (SideBar and Settings only know the ones of the list).
 //
 // An API widget is a widget named `custom:<id>` (the id the core gives: 8 characters, a-z and 0-9), kept by the same rule.
-export const MODULE_WIDGET = /^(?:module:[a-z][a-z0-9-]{0,31}|custom:[a-z0-9]{8})$/
+//
+// A card of the new home itself (the load, the storage, what needs attention...) is named `home:<key>`. The classic home draws none of
+// them, and keeps them as it keeps the card of a module that is away: the new home's order and hidden cards are in this same list.
+export const MODULE_WIDGET = /^(?:module:[a-z][a-z0-9-]{0,31}|custom:[a-z0-9]{8}|home:[a-z]{1,16})$/
 
 // An API widget can be drawn small, as a chip in the top bar of the new home: its entry then has `size: 'compact'`. The key is there
 // only when it is set, so that a list without it is equal to what was saved. Nothing else has a size.
 export const isCompact = widget => widget?.size === 'compact' && typeof widget.name === 'string' && widget.name.startsWith('custom:')
-const sized = widget => (isCompact(widget) ? { size: 'compact' } : {})
+// Where the new home draws a card when it is not where the card goes by itself: `zone`, kept as saved. Only the new home reads it.
+export const ZONES = ['top', 'side', 'below']
+const placed = widget => (ZONES.includes(widget?.zone) ? { zone: widget.zone } : {})
+const sized = widget => ({ ...(isCompact(widget) ? { size: 'compact' } : {}), ...placed(widget) })
 
 export function combineWidgetSettings(shipped, saved) {
 	const known = new Map(shipped.map(widget => [widget.name, widget]))
