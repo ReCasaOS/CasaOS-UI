@@ -1178,7 +1178,8 @@ function refusalParams(data, locale) {
  * What a call that failed says. A refusal of the core (400, 409 or 500 with `data.error_code`) is the sentence of its code, with the things it
  * names as `items`; a code this page does not know is said as one, with the code as text. Anything else is a call that did not go through: a
  * session that ended, a core that does not have the feature, an answer that did not come, or one that could not be completed. `kind` tells
- * which. A call that changed something and got no answer at all is told like one that timed out: it may have been carried out. A read
+ * which. A call that changed something and got no answer at all, or the gateway's 502, 503 or 504 (a core that went away while the call was out,
+ * as a restart does), is told like one that timed out: it may have been carried out. A read
  * (`read: true`) changed nothing, and is told to be tried again. Never the core's own words (`data.error`): they are English, and they are
  * only ever the person's to read in the raw answer.
  */
@@ -1199,7 +1200,7 @@ export function failureOf(error, locale = 'en_us', { read = false } = {}) {
 		kind = 'signin'
 	else if (status === 404)
 		kind = 'unavailable'
-	else if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT' || (!read && unanswered(error)))
+	else if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT' || (!read && (unanswered(error) || [502, 503, 504].includes(status))))
 		kind = 'timeout'
 	return { kind, status, code: '', message: msg(CALL_ERRORS[kind]), items: [] }
 }

@@ -1503,7 +1503,8 @@ describe('the failure of a call', () => {
 		['a core without the feature', { response: { status: 404 } }, 'unavailable'],
 		['a timeout', { code: 'ECONNABORTED' }, 'timeout'],
 		['a network that failed', { code: 'ERR_NETWORK', request: {} }, 'timeout'],
-		['an answer that is not a refusal', { response: { status: 502, data: '<html>' } }, 'failed'],
+		['a gateway with nothing behind it, which may have let the call through', { response: { status: 502, data: '<html>' } }, 'timeout'],
+		['an answer that is not a refusal', { response: { status: 500, data: '<html>' } }, 'failed'],
 		['nothing', null, 'failed'],
 	])('tells %s', (_, error, kind) => {
 		const failure = moduleFailure(error)
