@@ -1,6 +1,6 @@
+import { config, shallowMount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { config, shallowMount } from '@vue/test-utils'
 import { beforeAll, expect, it } from 'vitest'
 import { reactive } from 'vue'
 import Network from './Network.vue'

@@ -1,8 +1,8 @@
 import axios from 'axios'
 import { ToastProgrammatic } from 'buefy'
+import i18n from '@/plugins/i18n'
 import router from '@/router'
 import store from '@/store'
-import i18n from '@/plugins/i18n'
 
 const axiosBaseURL = ``
 
@@ -30,7 +30,9 @@ function getInitLang() {
 // Interception before request initiation
 instance.interceptors.request.use(
 	(config) => {
-		config.headers.common.Language = getInitLang()
+		// axios 1 hands the interceptor an AxiosHeaders instance, which has no `common`
+		// bucket: `config.headers.common.Language = ...` throws on every request.
+		config.headers.set('Language', getInitLang())
 		const token = localStorage.getItem('access_token')
 		const rtoken = localStorage.getItem('refresh_token')
 		if (token) {

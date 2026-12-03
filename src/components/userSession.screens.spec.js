@@ -1,14 +1,14 @@
+import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { hasVirtualMachines } from '@/components/VirtualMachines/entry'
+import i18n from '@/plugins/i18n'
+import { statsApi } from '@/service/stats'
 import ContainerDetailPanel from './Apps/ContainerDetailPanel.vue'
 import { anItem } from './Stats/__fixtures__/contract'
 import StatsPage from './Stats/StatsPage.vue'
 import WallpaperModal from './wallpaper/WallpaperModal.vue'
-import { hasVirtualMachines } from '@/components/VirtualMachines/entry'
-import { statsApi } from '@/service/stats'
-import i18n from '@/plugins/i18n'
 
 // The screens an account of role user can still open: what they show and ask of the box.
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))

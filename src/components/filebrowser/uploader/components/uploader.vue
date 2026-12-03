@@ -13,13 +13,13 @@
 </template>
 
 <script>
-import Uploader from 'simple-uploader.js'
 import escape from 'lodash/escape'
+import Uploader from 'simple-uploader.js'
 import { kebabCase } from '../common/utils'
 import UploaderBtn from './btn.vue'
 import UploaderDrop from './drop.vue'
-import UploaderUnsupport from './unsupport.vue'
 import UploaderList from './list.vue'
+import UploaderUnsupport from './unsupport.vue'
 // import UploaderFiles from './files.vue'
 // import UploaderFile from './file.vue'
 
@@ -30,6 +30,14 @@ const UPLOAD_START_EVENT = 'uploadStart'
 
 export default {
 	name: COMPONENT_NAME,
+	components: {
+		UploaderBtn,
+		UploaderDrop,
+		UploaderUnsupport,
+		UploaderList,
+		// UploaderFiles,
+		// UploaderFile
+	},
 	provide() {
 		return {
 			uploader: this,
@@ -65,6 +73,29 @@ export default {
 			files: [],
 			fileList: [],
 		}
+	},
+	created() {
+		// eslint-disable-next-line vue/no-mutating-props
+		this.options.initialPaused = !this.autoStart
+		const uploader = new Uploader(this.options)
+		this.uploader = uploader
+		this.uploader.fileStatusText = this.fileStatusText
+		uploader.on('catchAll', this.allEvent)
+		uploader.on(FILE_ADDED_EVENT, this.fileAdded)
+		uploader.on(FILES_ADDED_EVENT, this.filesAdded)
+		uploader.on('fileRemoved', this.fileRemoved)
+		uploader.on('filesSubmitted', this.filesSubmitted)
+		uploader.on('fileError', this.fileErrorHandle)
+	},
+	unmounted() {
+		const uploader = this.uploader
+		uploader.off('catchAll', this.allEvent)
+		uploader.off(FILE_ADDED_EVENT, this.fileAdded)
+		uploader.off(FILES_ADDED_EVENT, this.filesAdded)
+		uploader.off('fileRemoved', this.fileRemoved)
+		uploader.off('filesSubmitted', this.filesSubmitted)
+		uploader.off('fileError')
+		this.uploader = null
 	},
 	methods: {
 		uploadStart() {
@@ -124,37 +155,6 @@ export default {
 			args[0] = kebabCase(name)
 			this.$emit(...args)
 		},
-	},
-	created() {
-		// eslint-disable-next-line vue/no-mutating-props
-		this.options.initialPaused = !this.autoStart
-		const uploader = new Uploader(this.options)
-		this.uploader = uploader
-		this.uploader.fileStatusText = this.fileStatusText
-		uploader.on('catchAll', this.allEvent)
-		uploader.on(FILE_ADDED_EVENT, this.fileAdded)
-		uploader.on(FILES_ADDED_EVENT, this.filesAdded)
-		uploader.on('fileRemoved', this.fileRemoved)
-		uploader.on('filesSubmitted', this.filesSubmitted)
-		uploader.on('fileError', this.fileErrorHandle)
-	},
-	unmounted() {
-		const uploader = this.uploader
-		uploader.off('catchAll', this.allEvent)
-		uploader.off(FILE_ADDED_EVENT, this.fileAdded)
-		uploader.off(FILES_ADDED_EVENT, this.filesAdded)
-		uploader.off('fileRemoved', this.fileRemoved)
-		uploader.off('filesSubmitted', this.filesSubmitted)
-		uploader.off('fileError')
-		this.uploader = null
-	},
-	components: {
-		UploaderBtn,
-		UploaderDrop,
-		UploaderUnsupport,
-		UploaderList,
-		// UploaderFiles,
-		// UploaderFile
 	},
 }
 </script>

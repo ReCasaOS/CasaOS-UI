@@ -1,6 +1,6 @@
+import { config, mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { config, mount } from '@vue/test-utils'
 import { beforeAll, describe, expect, it } from 'vitest'
 import NewFileModal from '@/components/filebrowser/modals/NewFileModal.vue'
 

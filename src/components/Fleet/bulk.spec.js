@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { actions, followAppUpdates, followPackages, runBulk } from './bulk'
 import { fleetApi } from '@/service/fleet'
+import { actions, followAppUpdates, followPackages, runBulk } from './bulk'
 
 vi.mock('@/service/fleet', () => ({ fleetApi: { relay: vi.fn() } }))
 
@@ -38,7 +38,7 @@ describe('a grouped action', () => {
 			if (row.key === 'r2') {
 				throw new Error('boom')
 			}
-			return new Promise(resolve => setTimeout(() => resolve({}), 0))
+			return new Promise(resolve => setTimeout(resolve, 0, {}))
 		})
 		expect(seen).toEqual(['r1', 'r2', 'r3'])
 	})

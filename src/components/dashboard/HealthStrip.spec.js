@@ -2,13 +2,13 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
-import HealthStrip from './HealthStrip.vue'
 import { openFleet } from '@/components/Fleet/entry'
+import { openStatistics } from '@/components/Stats/entry'
+import { listWidgets, widgetCard } from '@/service/apiWidgets'
 import { actUrl as act, getCard, getCards } from '@/service/moduleCards'
 import { refreshGuard, shareGuard } from '@/service/shareGuard'
-import { listWidgets, widgetCard } from '@/service/apiWidgets'
 import { statsApi } from '@/service/stats'
-import { openStatistics } from '@/components/Stats/entry'
+import HealthStrip from './HealthStrip.vue'
 
 vi.mock('@/service/moduleCards', async importOriginal => ({ ...(await importOriginal()), getCards: vi.fn(), getCard: vi.fn(), actUrl: vi.fn() }))
 // require.context has no Vite equivalent: the new home lists no shipped widget anyway

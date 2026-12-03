@@ -54,8 +54,8 @@ import { defineAsyncComponent } from 'vue'
 import { mixin } from '@/mixins/mixin'
 
 export default {
-	mixins: [mixin],
 	name: 'network',
+	mixins: [mixin],
 	// read from the box's own state: only an account that may read the "system" module has this widget
 	module: 'system',
 	icon: 'network-outline',
@@ -156,12 +156,6 @@ export default {
 			},
 		}
 	},
-	created() {
-		this.initNetwork = this.$store.state.hardwareInfo.net
-
-		// select the network last time
-		localStorage.getItem('networkId') && (this.networkId = localStorage.getItem('networkId'))
-	},
 
 	watch: {
 		// a session without the message bus has the box's load read again into the store (Home.vue)
@@ -174,6 +168,12 @@ export default {
 				localStorage.setItem('networkId', val)
 			}
 		},
+	},
+	created() {
+		this.initNetwork = this.$store.state.hardwareInfo.net
+
+		// select the network last time
+		localStorage.getItem('networkId') && (this.networkId = localStorage.getItem('networkId'))
 	},
 
 	methods: {

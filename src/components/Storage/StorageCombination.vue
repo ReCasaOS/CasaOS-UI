@@ -46,10 +46,10 @@
 </template>
 
 <script>
-import { raidLevel } from './raid'
-import { mixin } from '@/mixins/mixin'
-import MergeStorages from '@/components/Storage/MergeStorages.vue'
 import cToolTip from '@/components/basicComponents/tooltip/tooltip.vue'
+import MergeStorages from '@/components/Storage/MergeStorages.vue'
+import { mixin } from '@/mixins/mixin'
+import { raidLevel } from './raid'
 
 export default {
 	name: 'storage-combination',

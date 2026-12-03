@@ -63,25 +63,20 @@
 </template>
 
 <script>
+import ListViewMixin from '@/mixins/ListViewMixin'
+import { mixin } from '@/mixins/mixin'
 import ActionButton from './ActionButton.vue'
 import ContextMenu from './ContextMenu.vue'
 import IconContainer from './IconContainer.vue'
-import ListViewMixin from '@/mixins/ListViewMixin'
-import { mixin } from '@/mixins/mixin'
 
 export default {
 	name: 'gird-view',
-	mixins: [mixin, ListViewMixin],
 	components: {
 		ActionButton,
 		ContextMenu,
 		IconContainer,
 	},
-	computed: {
-		containerHeight() {
-			return this.isMobile ? 'mobile-height' : ''
-		},
-	},
+	mixins: [mixin, ListViewMixin],
 	data() {
 		return {
 			cols: 1,
@@ -90,6 +85,11 @@ export default {
 			},
 			isGird: true,
 		}
+	},
+	computed: {
+		containerHeight() {
+			return this.isMobile ? 'mobile-height' : ''
+		},
 	},
 	created() {
 		this.CARD_CONTAINER = 'card-container'

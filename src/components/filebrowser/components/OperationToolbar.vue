@@ -1,6 +1,6 @@
 <template>
 	<transition name="up-fade">
-		<div class="toolbar-container" v-if="isActive">
+		<div v-if="isActive" class="toolbar-container">
 			<div class="operation-toolbar is-flex">
 				<b-tooltip :label="$t('Download')" :type="type">
 					<div class="toolbar-item" @click.stop="download">

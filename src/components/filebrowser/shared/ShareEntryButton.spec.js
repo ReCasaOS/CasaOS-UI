@@ -1,9 +1,9 @@
+import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ShareEntryButton from './ShareEntryButton.vue'
 import i18n from '@/plugins/i18n'
+import ShareEntryButton from './ShareEntryButton.vue'
 
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
 vi.mock('@/service/service.js', () => ({ instance: { request: vi.fn() } }))

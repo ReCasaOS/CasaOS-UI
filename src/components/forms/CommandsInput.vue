@@ -5,18 +5,18 @@
 			<b-button icon-left="plus-outline" icon-pack="casa" size="is-small" rounded @click="addItem">{{ $t('Add')
 			}}</b-button>
 		</div>
-		<div class="is-flex is-align-items-center mb-5 info " v-if="items.length == 0">
+		<div v-if="items.length == 0" class="is-flex is-align-items-center mb-5 info ">
 			<b-icon icon="warning-solid" size="is-small" pack="casa" class="mr-2 "></b-icon>
 			<span>
 				{{ message }}
 			</span>
 		</div>
 
-		<div class="port-item  mr-4" v-for="(item, index) in items" :key="`port${index}`">
+		<div v-for="(item, index) in items" :key="`port${index}`" class="port-item  mr-4">
 			<b-icon icon="close-outline" pack="casa" size="is-small" class="is-clickable"
 				@click="removeItem(index)"></b-icon>
 			<b-field expanded>
-				<b-input placeholder="Commands" v-model="items[index]" expanded @update:model-value="handleInput"></b-input>
+				<b-input v-model="items[index]" placeholder="Commands" expanded @update:model-value="handleInput"></b-input>
 			</b-field>
 		</div>
 
@@ -27,18 +27,18 @@
 export default {
 	name: 'commands-input',
 	components: {},
+	props: {
+		modelValue: Array,
+		label: String,
+		message: String,
+	},
+	emits: ['update:modelValue'],
 	data() {
 		return {
 			isLoading: false,
 			items: this.modelValue,
 			min: 0,
 		}
-	},
-	emits: ['update:modelValue'],
-	props: {
-		modelValue: Array,
-		label: String,
-		message: String,
 	},
 	watch: {
 		modelValue(val) {

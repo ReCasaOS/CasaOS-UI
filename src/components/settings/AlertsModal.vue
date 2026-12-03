@@ -176,7 +176,7 @@ export default {
 	computed: {
 		// A core older than a category sends no such key: a box for it would be a switch that does nothing.
 		shownCategories() {
-			return this.categories.filter(category => !['resources', 'fleet', 'app-updates', 'cleanup', 'vulnerabilities'].includes(category.key) || Object.prototype.hasOwnProperty.call(this.view?.categories || {}, category.key))
+			return this.categories.filter(category => !['resources', 'fleet', 'app-updates', 'cleanup', 'vulnerabilities'].includes(category.key) || Object.hasOwn(this.view?.categories || {}, category.key))
 		},
 		kind() {
 			return ALERT_KINDS.find(kind => kind.id === this.draft.kind)

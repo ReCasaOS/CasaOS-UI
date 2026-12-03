@@ -1,9 +1,9 @@
-// @vitest-environment happy-dom
-import { getCurrentInstance, h, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { mount } from '@vue/test-utils'
-import { createStore } from 'vuex'
 import io from 'socket.io-client'
 import { describe, expect, it, vi } from 'vitest'
+// @vitest-environment happy-dom
+import { getCurrentInstance, h, nextTick, onBeforeUnmount, onMounted } from 'vue'
+import { createStore } from 'vuex'
 import socketPlugin, { connectBus } from './socket'
 
 // No real socket is ever opened: io() hands back a stand-in whose manager

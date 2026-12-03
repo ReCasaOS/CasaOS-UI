@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
-import Buefy from 'buefy'
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { describe, expect, it, vi } from 'vitest'
-import i18n from '@/plugins/i18n'
 import TwoFactorPanel from '@/components/account/TwoFactorPanel.vue'
+import i18n from '@/plugins/i18n'
 
 vi.mock('@/assets/lang', () => ({ default: { en_us: {} } }))
 vi.mock('qrcode', () => ({ toDataURL: vi.fn(() => Promise.resolve('data:image/png;base64,QQ==')) }))

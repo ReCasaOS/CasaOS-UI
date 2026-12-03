@@ -63,8 +63,8 @@
 </template>
 
 <script>
-import { NEVER_OFFERED, legacyUsername, shareMembers } from './shareMembers'
 import PathPicker from '@/components/VirtualMachines/PathPicker.vue'
+import { legacyUsername, NEVER_OFFERED, shareMembers } from './shareMembers'
 
 export default {
 	name: 'MemberFoldersModal',

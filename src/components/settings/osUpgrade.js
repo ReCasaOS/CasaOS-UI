@@ -70,14 +70,14 @@
  *     RESTART_LOOK_AFTER_MS, PAUSE_GAP_MS
  */
 
-import { MARKS, classOf, clean, paramsOf, planView, scrub, sentenceFor } from './osPlan'
-import { READINESS_CHECKS, formatMoment } from './osReadiness'
+import { classOf, clean, MARKS, paramsOf, planView, scrub, sentenceFor } from './osPlan'
+import { formatMoment, READINESS_CHECKS } from './osReadiness'
 
 // ---- small tools ----------------------------------------------------------------------------------------------------
 
 // Only the own properties of a table: a code named like an Object method is not one.
 function own(table, key) {
-	return typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined
+	return typeof key === 'string' && Object.hasOwn(table, key) ? table[key] : undefined
 }
 
 const isPlain = value => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -1259,39 +1259,36 @@ function barrierOf(raw) {
 }
 
 function findingsOf(raw, hideContainers) {
-	return list(raw).filter(isPlain).slice(0, 100)
-		.filter(item => !(hideContainers && item.code === 'container_not_returned'))
-		.map((item) => {
-			const code = clean(item.code, 60)
-			const severity = severityOf(item.severity)
-			const arg = shown(item.arg, 120)
-			let message
-			let argText = arg
-			if (code === 'prereboot_warning' && own(PREREBOOT_WORDS, arg)) {
-				message = msg(PREREBOOT_WORDS[arg])
-				argText = ''
-			} else if (code === 'prereboot_warning' && arg) {
-				message = msg(PREREBOOT_UNKNOWN, { code: arg })
-				argText = ''
-			} else if (own(FINDINGS, code)) {
-				message = msg(FINDINGS[code])
-			} else {
-				message = msg(FINDING_UNKNOWN, { code: code || '?' })
-			}
-			// what the check could not judge is listed beside, in words
-			if (code === 'facts_incomplete')
-				argText = ''
-			return {
-				code,
-				message,
-				severity,
-				severityLabel: severityLabel(severity),
-				tone: SEVERITY_TONES[severity],
-				arg: argText,
-				apps: list(item.apps).filter(app => typeof app === 'string' && clean(app)).slice(0, MAX_NAMES).map(app => clean(app, 80)),
-			}
-		})
-		.sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity])
+	return list(raw).filter(isPlain).slice(0, 100).filter(item => !(hideContainers && item.code === 'container_not_returned')).map((item) => {
+		const code = clean(item.code, 60)
+		const severity = severityOf(item.severity)
+		const arg = shown(item.arg, 120)
+		let message
+		let argText = arg
+		if (code === 'prereboot_warning' && own(PREREBOOT_WORDS, arg)) {
+			message = msg(PREREBOOT_WORDS[arg])
+			argText = ''
+		} else if (code === 'prereboot_warning' && arg) {
+			message = msg(PREREBOOT_UNKNOWN, { code: arg })
+			argText = ''
+		} else if (own(FINDINGS, code)) {
+			message = msg(FINDINGS[code])
+		} else {
+			message = msg(FINDING_UNKNOWN, { code: code || '?' })
+		}
+		// what the check could not judge is listed beside, in words
+		if (code === 'facts_incomplete')
+			argText = ''
+		return {
+			code,
+			message,
+			severity,
+			severityLabel: severityLabel(severity),
+			tone: SEVERITY_TONES[severity],
+			arg: argText,
+			apps: list(item.apps).filter(app => typeof app === 'string' && clean(app)).slice(0, MAX_NAMES).map(app => clean(app, 80)),
+		}
+	}).sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity])
 }
 
 function notJudgedOf(raw) {
@@ -1306,8 +1303,7 @@ function notJudgedOf(raw) {
 }
 
 function notReturnedOf(raw) {
-	return list(raw).filter(isPlain).map(item => ({ name: clean(item.container, 80), policy: clean(item.policy, 40) })).filter(item => item.name).slice(0, MAX_NAMES * 5)
-		.map(item => ({ ...item, message: item.policy ? msg(TEXT.lists.container, { name: item.name, policy: item.policy }) : msg(TEXT.lists.containerNoPolicy, { name: item.name }) }))
+	return list(raw).filter(isPlain).map(item => ({ name: clean(item.container, 80), policy: clean(item.policy, 40) })).filter(item => item.name).slice(0, MAX_NAMES * 5).map(item => ({ ...item, message: item.policy ? msg(TEXT.lists.container, { name: item.name, policy: item.policy }) : msg(TEXT.lists.containerNoPolicy, { name: item.name }) }))
 }
 
 function blockOf(raw) {

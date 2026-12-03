@@ -679,10 +679,8 @@
 </template>
 
 <script>
-import OsUpgradeCopyable from './OsUpgradeCopyable.vue'
-import { DETAIL_FORMAT } from './osReadiness'
+import events from '@/events/events'
 import {
-	TEXT,
 	installBody,
 	jobAnnouncement,
 	jobView,
@@ -694,8 +692,10 @@ import {
 	nextJobPoll,
 	onlineNote,
 	reasonMessage,
+	TEXT,
 } from './osModules'
-import events from '@/events/events'
+import { DETAIL_FORMAT } from './osReadiness'
+import OsUpgradeCopyable from './OsUpgradeCopyable.vue'
 
 // How many modules are asked about a job when the window opens, how many at the same time, and how long the whole look may take: a status that hangs
 // does not shut the buttons for longer than that, and the core refuses a job while another runs whatever the page knew.

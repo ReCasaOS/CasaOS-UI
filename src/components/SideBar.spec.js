@@ -2,11 +2,11 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h, reactive } from 'vue'
-import SideBar from './SideBar.vue'
 import shipped from '@/components/widgets/shippedWidgets'
-import { getCard, getCards } from '@/service/moduleCards'
-import { listWidgets } from '@/service/apiWidgets'
 import events from '@/events/events'
+import { listWidgets } from '@/service/apiWidgets'
+import { getCard, getCards } from '@/service/moduleCards'
+import SideBar from './SideBar.vue'
 
 // the widgets are listed by SideBar, and one of them draws with lottie, which needs a real canvas
 vi.mock('lottie-web-vue', () => ({ default: { name: 'lottie-animation', template: '<div/>' } }))

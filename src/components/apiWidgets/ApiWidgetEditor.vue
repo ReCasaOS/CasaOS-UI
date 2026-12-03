@@ -183,15 +183,15 @@
 
 <script>
 import { markRaw } from 'vue'
-import ApiWidgetRow from './ApiWidgetRow.vue'
-import JsonTree from './JsonTree.vue'
-import { widgetView } from './format'
-import { isWidgetId } from './ids'
-import { MAX_PAIRS, MAX_ROWS, MAX_TEXT, blankPair, blankRow, blankStatus, countRow, emptyInputs, formOf, isSecretName, leafRow, listRow, pointerOf, recipeOf, requestOf, secretsOf, sentParts, splitBase, splitPath } from './recipe'
 import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
 import { CARD_ICONS } from '@/components/moduleCards/moduleCards'
 import events from '@/events/events'
 import { createWidget, previewWidget, testWidget, updateWidget } from '@/service/apiWidgets'
+import ApiWidgetRow from './ApiWidgetRow.vue'
+import { widgetView } from './format'
+import { isWidgetId } from './ids'
+import JsonTree from './JsonTree.vue'
+import { blankPair, blankRow, blankStatus, countRow, emptyInputs, formOf, isSecretName, leafRow, listRow, MAX_PAIRS, MAX_ROWS, MAX_TEXT, pointerOf, recipeOf, requestOf, secretsOf, sentParts, splitBase, splitPath } from './recipe'
 
 // the card is evaluated again this long after the last change of the rows
 const PREVIEW_AFTER_MS = 500

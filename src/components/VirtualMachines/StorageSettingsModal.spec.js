@@ -1,10 +1,10 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import i18n from '@/plugins/i18n'
 import { HOST } from './__fixtures__/vm'
 import StorageSettingsModal from './StorageSettingsModal.vue'
-import i18n from '@/plugins/i18n'
 
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
 vi.mock('./api', () => ({ default: { storageFolder: vi.fn(), setStorage: vi.fn() } }))

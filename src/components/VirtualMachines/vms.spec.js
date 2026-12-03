@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-	KEYSYM,
 	addressForm,
 	addressRequest,
 	allowedActions,
@@ -25,6 +24,7 @@ import {
 	isState,
 	isUnderData,
 	keysForText,
+	KEYSYM,
 	listAddress,
 	mibToGB,
 	networkChoice,
@@ -35,8 +35,8 @@ import {
 	portLabel,
 	samePorts,
 	shareProblem,
-	shareTagFor,
 	sharesRequest,
+	shareTagFor,
 	stateDot,
 	stateLabel,
 	updateRequest,

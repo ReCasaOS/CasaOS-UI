@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
-import { h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
+// @vitest-environment happy-dom
+import { h } from 'vue'
 import TelemetryPreviewModal from './TelemetryPreviewModal.vue'
 
 // The core builds this with the function its sender uses; the modal shows it as is.

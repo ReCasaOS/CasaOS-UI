@@ -54,13 +54,6 @@ export default {
 	components: {
 		IconInput,
 	},
-	data() {
-		return {
-			isLoading: false,
-			min: 0,
-		}
-	},
-	emits: ['update:modelValue'],
 	props: {
 		modelValue: Array,
 		label: String,
@@ -76,7 +69,12 @@ export default {
 		},
 
 	},
-	created() {
+	emits: ['update:modelValue'],
+	data() {
+		return {
+			isLoading: false,
+			min: 0,
+		}
 	},
 	computed: {
 		items: {
@@ -87,6 +85,8 @@ export default {
 				this.$emit('update:modelValue', val)
 			},
 		},
+	},
+	created() {
 	},
 	methods: {
 		isNamedVolume(item) {

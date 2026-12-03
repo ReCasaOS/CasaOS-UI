@@ -13,7 +13,7 @@ vi.mock('@/store', () => ({
 		},
 	},
 }))
-vi.mock('@/events/message_bus.js', () => ({ default: { global_visit: vi.fn(() => Promise.resolve({ name: 'global:visit', properties: { a: '1' } })) } }))
+vi.mock('@/events/message_bus.mjs', () => ({ default: { global_visit: vi.fn(() => Promise.resolve({ name: 'global:visit', properties: { a: '1' } })) } }))
 
 beforeEach(() => post.mockClear())
 

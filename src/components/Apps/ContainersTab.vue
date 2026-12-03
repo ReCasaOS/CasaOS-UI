@@ -227,13 +227,13 @@
 <script>
 import copy from 'clipboard-copy'
 import escape from 'lodash/escape'
-import { CONTAINER_STATES, containerActions, containerRows, healthCell, healthRuns } from './containerSummary'
-import Sparkline from '@/components/dashboard/Sparkline.vue'
 import { appendPoint, shortSize } from '@/components/dashboard/metricCards'
+import Sparkline from '@/components/dashboard/Sparkline.vue'
 import { createPoller } from '@/components/Stats/poller'
 import { cleanSeries } from '@/components/Stats/statsData'
 import { webScheme } from '@/mixins/app/webScheme'
 import { statsApi } from '@/service/stats'
+import { CONTAINER_STATES, containerActions, containerRows, healthCell, healthRuns } from './containerSummary'
 
 const ALERT = 90
 

@@ -1,8 +1,9 @@
+import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { flushPromises, mount } from '@vue/test-utils'
-import { h } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { h } from 'vue'
+import { settleTransitions } from '../VirtualMachines/__fixtures__/page'
 import AppPanel from './AppPanel.vue'
 import '@/plugins/vee-validate'
 
@@ -57,7 +58,7 @@ const shown = () => [...document.querySelectorAll('.modal.is-active')].some(el =
 function press() {
 	document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
 	document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' }))
-	return flushPromises()
+	return settleTransitions()
 }
 const dialogShown = () => [...document.querySelectorAll('.dialog')].some(el => el.closest('.modal')?.style.display !== 'none')
 
@@ -94,7 +95,7 @@ describe('escape on the panel inside its real modal', () => {
 		await press()
 		expect(dialogShown()).toBe(true)
 		document.querySelector('.dialog .button.is-primary, .dialog footer button:last-child').click()
-		await flushPromises()
+		await settleTransitions()
 		expect(shown()).toBe(false)
 	})
 })

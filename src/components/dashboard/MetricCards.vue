@@ -100,9 +100,9 @@
 </template>
 
 <script>
-import Sparkline from './Sparkline.vue'
-import { latest, localNumber, shortSize } from './metricCards.js'
 import { percent } from './healthTiles.js'
+import { latest, localNumber, shortSize } from './metricCards.js'
+import Sparkline from './Sparkline.vue'
 
 const ALERT = 90
 const MAX_BARS = 32

@@ -1,8 +1,8 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { nextTick } from 'vue'
-import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
+import { nextTick } from 'vue'
 import dropdownAppendToBody from './dropdown-append-to-body'
 
 const Host = {

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+	builtinOpensInNewTab,
 	DEFAULT_APP_LAUNCH_EXCEPTIONS,
 	FILES_LAUNCH_ID,
-	STATS_LAUNCH_ID,
-	builtinOpensInNewTab,
 	readAppLaunchPreference,
 	shouldOpenInNewWindow,
+	STATS_LAUNCH_ID,
 } from './appLaunchPreference'
 
 const qbittorrent = { id: 'org.icewhale.qbittorrent', name: 'qbittorrent' }

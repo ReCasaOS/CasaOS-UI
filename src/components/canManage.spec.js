@@ -1,12 +1,12 @@
+import { flushPromises, mount, shallowMount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { flushPromises, mount, shallowMount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import TopBar from './TopBar.vue'
-import AppSection from '@/components/Apps/AppSection.vue'
 import AppPanel from '@/components/Apps/AppPanel.vue'
-import getters from '@/store/getters'
+import AppSection from '@/components/Apps/AppSection.vue'
 import createEventBus from '@/events/eventBus'
+import getters from '@/store/getters'
+import TopBar from './TopBar.vue'
 
 vi.mock('lottie-web-vue', () => ({ default: { name: 'lottie-animation', template: '<div/>' } }))
 vi.mock('@/assets/lang', () => ({ default: { en_us: { lang_name: 'English' } } }))

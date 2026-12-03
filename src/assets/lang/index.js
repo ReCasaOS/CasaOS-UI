@@ -1,7 +1,8 @@
-const files = require.context('./', false, /\.json$/)
+// The language files are gathered with Vite's import.meta.glob (require.context is webpack-only).
+const files = import.meta.glob('./*.json', { eager: true })
 const langs = {}
-files.keys().forEach((key) => {
-	langs[key.replace(/(\.\/|\.json$)/g, '').toLowerCase()] = files(key)
-})
+for (const [key, mod] of Object.entries(files)) {
+	langs[key.replace(/(\.\/|\.json$)/g, '').toLowerCase()] = mod.default
+}
 
 export default langs

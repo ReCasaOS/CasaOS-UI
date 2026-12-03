@@ -31,7 +31,7 @@
 								<div v-if="!isNaN(item.usage)" class="is-flex is-size-7 is-align-items-center mb-2">
 									<div class="is-flex-grow-1 is-flex is-align-items-center is-clipped">
 										<b-image :lazy="false" :src="item.icon"
-											:src-fallback="require('@/assets/img/app/default.svg')"
+											:src-fallback="$asset('/img/app/default.svg')"
 											class="is-16x16 mr-2 is-flex-shrink-0"></b-image>
 										<span class="one-line">{{ item.title }}</span>
 									</div>
@@ -45,7 +45,7 @@
 								<div v-if="!isNaN(item.usage) && renderSize(item.usage).split(' ')[0] != 0"
 									class="is-flex is-size-7 is-align-items-center mb-2">
 									<div class="is-flex-grow-1 is-flex-shrink-1 is-flex is-align-items-center is-clipped">
-										<b-image :src="item.icon" :src-fallback="require('@/assets/img/app/default.svg')"
+										<b-image :src="item.icon" :src-fallback="$asset('/img/app/default.svg')"
 											class="is-16x16 mr-2 is-flex-shrink-0"></b-image>
 										<span class="one-line">{{ item.title }}</span>
 									</div>
@@ -61,13 +61,13 @@
 </template>
 
 <script>
+import has from 'lodash/has'
 // import VueApexCharts from 'vue3-apexcharts'
 import orderBy from 'lodash/orderBy'
-import has from 'lodash/has'
 import slice from 'lodash/slice'
-import smoothReflow from '@/mixins/smoothReflow'
-import { mixin } from '@/mixins/mixin'
 import RadialBar from '@/components/widgets/RadialBar.vue'
+import { mixin } from '@/mixins/mixin'
+import smoothReflow from '@/mixins/smoothReflow'
 
 export default {
 	name: 'cpu',
@@ -76,10 +76,10 @@ export default {
 	icon: 'system-outline',
 	title: 'System Status',
 	initShow: true,
-	mixins: [smoothReflow, mixin],
 	components: {
 		RadialBar,
 	},
+	mixins: [smoothReflow, mixin],
 
 	data() {
 		return {
@@ -101,6 +101,23 @@ export default {
 			powerList: [],
 		}
 	},
+	computed: {
+		temperature() {
+			const temp
+				= this.temperatureFormat == '°C'
+					? `${this.orgTemperature}°C`
+					: `${this.celsiusToFahrenheit(this.orgTemperature)}°F`
+			return temp
+		},
+		// A VM has no RAPL counter and no thermal zone: the core sends power
+		// value "0" and temperature 0, which is not a reading worth showing.
+		readout() {
+			if (!this.power && !this.orgTemperature) {
+				return ''
+			}
+			return this.power + this.temperature
+		},
+	},
 	watch: {
 		// a session without the message bus has the box's load read again into the store (Home.vue)
 		'$store.state.hardwareInfo': function (info) {
@@ -120,23 +137,6 @@ export default {
 						break
 				}
 			},
-		},
-	},
-	computed: {
-		temperature() {
-			const temp
-				= this.temperatureFormat == '°C'
-					? `${this.orgTemperature}°C`
-					: `${this.celsiusToFahrenheit(this.orgTemperature)}°F`
-			return temp
-		},
-		// A VM has no RAPL counter and no thermal zone: the core sends power
-		// value "0" and temperature 0, which is not a reading worth showing.
-		readout() {
-			if (!this.power && !this.orgTemperature) {
-				return ''
-			}
-			return this.power + this.temperature
 		},
 	},
 	created() {

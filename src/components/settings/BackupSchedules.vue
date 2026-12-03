@@ -119,9 +119,9 @@
 </template>
 
 <script>
-import { DUE_GRACE, SYSTEM_APP, backupRunning, durationText, groupSchedules, longestRun, nextRun, spreadGroups, whenOf } from './backupScheduleGroups.js'
-import { renderSize } from '@/mixins/file_utils'
 import { ice_i18n } from '@/mixins/base/common-i18n'
+import { renderSize } from '@/mixins/file_utils'
+import { backupRunning, DUE_GRACE, durationText, groupSchedules, longestRun, nextRun, spreadGroups, SYSTEM_APP, whenOf } from './backupScheduleGroups.js'
 
 const KEEP_CHOICES = [0, 3, 7, 14, 30, 90]
 

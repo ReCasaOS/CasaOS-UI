@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { clean } from '@/components/settings/osPlan'
 import { HOSTILE } from './__fixtures__/contract'
 import { alertMessage, createAlertFeed } from './resourceAlerts'
-import { clean } from '@/components/settings/osPlan'
 
 const firing = (over = {}) => ({ item: 'app:immich', name: 'Immich / server', kind: 'app-container', situation: 'cpu_high', value: '93', minutes: '10', since: '2026-10-20T10:00:00Z', source: 'app_management', ...over })
 

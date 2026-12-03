@@ -16,7 +16,7 @@
 				<div class="header-icon mr-5">
 					<b-image :key="appDetailData.icon"
 						:src="appDetailData.icon"
-						:src-fallback="require('@/assets/img/app/default.svg')"
+						:src-fallback="$asset('/img/app/default.svg')"
 						class="is-128x128 icon-shadow"
 						webp-fallback=".jpg" />
 				</div>
@@ -119,7 +119,7 @@
 							<SwiperSlide v-for="item in appDetailData.screenshot_link" :key="`sc${item}`">
 								<div class="gap">
 									<b-image :src="item"
-										:src-fallback="require('@/assets/img/app/swiper_placeholder.png')"
+										:src-fallback="$asset('/img/app/swiper_placeholder.png')"
 										class="border-8 is-clickable"
 										placeholder
 										ratio="16by9"
@@ -144,15 +144,15 @@
 </template>
 
 <script>
-import { h } from 'vue'
 import { marked } from 'marked'
-import { Swiper, SwiperSlide } from 'swiper/vue'
 import { Autoplay, Navigation } from 'swiper/modules'
+import { Swiper, SwiperSlide } from 'swiper/vue'
+import { h } from 'vue'
 import YAML from 'yaml'
+import app from '@/App.vue'
 import business_OpenThirdApp from '@/mixins/app/Business_OpenThirdApp'
 import business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
 import commonI18n from '@/mixins/base/common-i18n'
-import app from '@/App.vue'
 
 export default {
 	name: 'AppDetailInfo',

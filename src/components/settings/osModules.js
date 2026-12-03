@@ -61,13 +61,13 @@
 
 import { clean, safe, sentenceFor } from './osPlan'
 import { formatMoment, formatSize } from './osReadiness'
-import { POLL_MS, RESTART_LOOK_AFTER_MS, failureOf, formatElapsed } from './osUpgrade'
+import { failureOf, formatElapsed, POLL_MS, RESTART_LOOK_AFTER_MS } from './osUpgrade'
 
 // ---- small tools ----------------------------------------------------------------------------------------------------
 
 // Only the own properties of a table: a code named like an Object method is not one.
 function own(table, key) {
-	return typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined
+	return typeof key === 'string' && Object.hasOwn(table, key) ? table[key] : undefined
 }
 
 const isPlain = value => value !== null && typeof value === 'object' && !Array.isArray(value)

@@ -108,6 +108,25 @@ export default {
 			immediate: true,
 		},
 	},
+	created() {
+		if (typeof window !== 'undefined') {
+			document.addEventListener('keyup', this.keyPress)
+			document.addEventListener('click', this.clickedOutside)
+		}
+	},
+	mounted() {
+		if (typeof window !== 'undefined') {
+			if (this.isFixed) {
+				document.body.appendChild(this.$el)
+			}
+		}
+	},
+	beforeUnmount() {
+		if (typeof window !== 'undefined') {
+			document.removeEventListener('keyup', this.keyPress)
+			document.removeEventListener('click', this.clickedOutside)
+		}
+	},
 	methods: {
 		close() {
 			this.isOpen = false
@@ -145,25 +164,6 @@ export default {
 			this.timer = null
 			this.isDelayOver = false
 		},
-	},
-	created() {
-		if (typeof window !== 'undefined') {
-			document.addEventListener('keyup', this.keyPress)
-			document.addEventListener('click', this.clickedOutside)
-		}
-	},
-	mounted() {
-		if (typeof window !== 'undefined') {
-			if (this.isFixed) {
-				document.body.appendChild(this.$el)
-			}
-		}
-	},
-	beforeUnmount() {
-		if (typeof window !== 'undefined') {
-			document.removeEventListener('keyup', this.keyPress)
-			document.removeEventListener('click', this.clickedOutside)
-		}
 	},
 }
 </script>

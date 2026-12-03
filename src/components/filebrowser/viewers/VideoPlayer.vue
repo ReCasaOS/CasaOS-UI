@@ -23,9 +23,9 @@
 		<!-- Player Start -->
 		<div ref="playerContainer"
 			class="is-flex is-justify-content-center is-align-items-center is-flex-grow-1 v-container video pt-4 pb-5">
-			<div class="audio-blur-background" v-if="poster != ''"></div>
+			<div v-if="poster != ''" class="audio-blur-background"></div>
 			<div class="video-container" :class="{ 'is-align-items-center': isAudio }">
-				<div key="video-player" ref="artRef" v-if="isVideo" class="player">
+				<div v-if="isVideo" key="video-player" ref="artRef" class="player">
 				</div>
 				<div v-if="isAudio" :key="item.path" class="player-audio">
 					<p class="has-text-centered one-line mb-2">{{ audioTitle }}<template v-if="audioArtist"> - {{ audioArtist }}</template></p>
@@ -45,8 +45,8 @@
 <script>
 import Artplayer from 'artplayer'
 import { parseWebStream } from 'music-metadata'
-import { defaultSubtitle, playerLang, subtitlesFor } from './subtitles'
 import { mixin } from '@/mixins/mixin'
+import { defaultSubtitle, playerLang, subtitlesFor } from './subtitles'
 
 // ArtPlayer 5 carries English and Chinese; the other languages it has are
 // loaded when the dashboard is in one of them

@@ -42,6 +42,9 @@ import { mixin } from '@/mixins/mixin'
 import '@vue-office/docx/lib/index.css'
 
 export default {
+	components: {
+		VueOfficeDocx,
+	},
 	mixins: [mixin],
 	props: {
 		item: {
@@ -53,9 +56,6 @@ export default {
 				}
 			},
 		},
-	},
-	components: {
-		VueOfficeDocx,
 	},
 	data() {
 		return {

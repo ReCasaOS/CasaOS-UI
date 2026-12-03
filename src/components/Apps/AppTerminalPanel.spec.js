@@ -1,9 +1,9 @@
+import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import AppTerminalPanel from './AppTerminalPanel.vue'
 import i18n from '@/plugins/i18n'
+import AppTerminalPanel from './AppTerminalPanel.vue'
 
 // require.context has no Vite equivalent; an empty table makes $t return its key.
 vi.mock('@/assets/lang', () => ({ default: { en_us: {} } }))

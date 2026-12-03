@@ -63,10 +63,10 @@
 </template>
 
 <script>
+import { mixin } from '@/mixins/mixin'
 import ListIconContainer from '../components/ListIconContainer.vue'
 import ActionButton from './ActionButton.vue'
 import ContextMenu from './ContextMenu.vue'
-import { mixin } from '@/mixins/mixin'
 
 export default {
 	components: {

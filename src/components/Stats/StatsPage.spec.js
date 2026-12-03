@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import Buefy from 'buefy'
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HOSTILE, aSeries, anAlerts, anItem, makePoints } from './__fixtures__/contract'
+import { hasVirtualMachines } from '@/components/VirtualMachines/entry'
+import i18n from '@/plugins/i18n'
+import { statsApi } from '@/service/stats'
+import { anAlerts, anItem, aSeries, HOSTILE, makePoints } from './__fixtures__/contract'
 import { openStatistics } from './entry'
 import StatsPage from './StatsPage.vue'
-import { hasVirtualMachines } from '@/components/VirtualMachines/entry'
-import { statsApi } from '@/service/stats'
-import i18n from '@/plugins/i18n'
 
 // the owner's store, as the dashboard gives it to the page
 const OWNER = { state: {}, getters: { canWrite: true, canReadModule: () => true } }

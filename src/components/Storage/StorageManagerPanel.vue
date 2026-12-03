@@ -180,7 +180,7 @@
 		<section v-if="isCreating" class="modal-card-body ">
 			<div class="installing-warpper mt-6 mb-6">
 				<div class="is-flex is-align-items-center is-justify-content-center mb-5">
-					<lottie-animation :animation-data="require('@/assets/ani/creating.json')" :auto-play="true" :loop="true"
+					<lottie-animation :animation-data="creatingAnimation" :auto-play="true" :loop="true"
 						class="creating-animation"></lottie-animation>
 				</div>
 				<h3 class="title is-4 has-text-centered has-text-weight-light">{{ $t('Creation in progress') }}...</h3>
@@ -205,28 +205,29 @@
 </template>
 
 <script>
-import { defineAsyncComponent } from 'vue'
-import LottieAnimation from 'lottie-web-vue'
 import delay from 'lodash/delay'
+import escape from 'lodash/escape'
 import max from 'lodash/max'
 import orderBy from 'lodash/orderBy'
+import LottieAnimation from 'lottie-web-vue'
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
-import escape from 'lodash/escape'
-import DriveItem from './DriveItem.vue'
-import StorageItem from './StorageItem.vue'
-import StorageCombination from './StorageCombination.vue'
-import RaidStatus from './RaidStatus.vue'
-import RaidCreate from './RaidCreate.vue'
-import SnapRaidPanel from './SnapRaidPanel.vue'
-import SpindownPanel from './SpindownPanel.vue'
-import SnapRaidCreate from './SnapRaidCreate.vue'
-import ZfsPanel from './ZfsPanel.vue'
-import { POOL, poolDisks, snapraidHeld } from './snapraidPool'
-import { raidOfStorage } from './raid'
-import { mixin } from '@/mixins/mixin'
-import smoothReflow from '@/mixins/smoothReflow'
+import { defineAsyncComponent } from 'vue'
+import creatingAnimation from '@/assets/ani/creating.json'
 import cToolTip from '@/components/basicComponents/tooltip/tooltip.vue'
 import events from '@/events/events'
+import { mixin } from '@/mixins/mixin'
+import smoothReflow from '@/mixins/smoothReflow'
+import DriveItem from './DriveItem.vue'
+import { raidOfStorage } from './raid'
+import RaidCreate from './RaidCreate.vue'
+import RaidStatus from './RaidStatus.vue'
+import SnapRaidCreate from './SnapRaidCreate.vue'
+import SnapRaidPanel from './SnapRaidPanel.vue'
+import { POOL, poolDisks, snapraidHeld } from './snapraidPool'
+import SpindownPanel from './SpindownPanel.vue'
+import StorageCombination from './StorageCombination.vue'
+import StorageItem from './StorageItem.vue'
+import ZfsPanel from './ZfsPanel.vue'
 
 export default {
 	name: 'storage-manager-panel',
@@ -246,6 +247,7 @@ export default {
 	mixins: [smoothReflow, mixin],
 	data() {
 		return {
+			creatingAnimation,
 			isLoading: true,
 			creatIsShow: false,
 			isCreating: false,

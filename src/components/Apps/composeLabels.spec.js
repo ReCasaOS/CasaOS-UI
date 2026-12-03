@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_KEY_LENGTH, MAX_LABELS, MAX_VALUE_BYTES, isReservedLabel, joinLabels, labelProblem, labelProblems, splitLabels } from './composeLabels'
+import { isReservedLabel, joinLabels, labelProblem, labelProblems, MAX_KEY_LENGTH, MAX_LABELS, MAX_VALUE_BYTES, splitLabels } from './composeLabels'
 
 describe('composeLabels rules', () => {
 	it.each([

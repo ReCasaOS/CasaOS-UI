@@ -9,7 +9,9 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const events = require('./src/events/message_bus.js')
+// message_bus.mjs is ESM: require(esm) returns the module namespace, so the
+// default export is the events object.
+const events = require('./src/events/message_bus.mjs').default
 
 const outPath = './build/sysroot/var/lib/casaos/'
 const outName = 'ui-message-bus.json'

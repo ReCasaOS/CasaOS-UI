@@ -75,9 +75,9 @@
 </template>
 
 <script>
-import scanRun from './scanRun'
 import SecurityModal from '@/components/Apps/SecurityModal.vue'
 import { refresh, vulnScan, vulnScanApi } from '@/service/vulnScan'
+import scanRun from './scanRun'
 
 export default {
 	name: 'SecurityOverview',

@@ -107,9 +107,9 @@
 
 <script>
 import escape from 'lodash/escape'
-import { dockerLocationApi } from './dockerLocation'
-import { PHASES, copyPercent, locationLabel, moving } from './dockerLocationState'
 import PathPicker from '@/components/VirtualMachines/PathPicker.vue'
+import { dockerLocationApi } from './dockerLocation'
+import { copyPercent, locationLabel, moving, PHASES } from './dockerLocationState'
 
 export default {
 	name: 'DockerLocationModal',

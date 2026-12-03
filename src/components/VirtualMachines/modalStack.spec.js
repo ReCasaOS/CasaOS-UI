@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { isOpen, openPage, pressEscape, settleTransitions } from './__fixtures__/page'
 import { aVm } from './__fixtures__/vm'
-import { isOpen, openPage, pressEscape } from './__fixtures__/page'
 import vmApi from './api'
 import { openWithEscape } from './modalStack'
 
@@ -27,11 +27,11 @@ describe('escape in the modals of the virtual machine page', () => {
 		const found = [...document.querySelectorAll(selector)].filter(el => !text || el.textContent.trim() === text)
 		expect(found, `${selector} ${text || ''}`).not.toHaveLength(0)
 		found[0].click()
-		return flushPromises()
+		return settleTransitions()
 	}
 	const press = async () => {
 		pressEscape()
-		await flushPromises()
+		await settleTransitions()
 	}
 	const stillOpen = (...selectors) => selectors.map(selector => [selector, isOpen(selector)])
 

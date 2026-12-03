@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { showValue, widgetKey, widgetView } from './format'
 import { CARD_ICON_FALLBACK } from '@/components/moduleCards/moduleCards'
+import { showValue, widgetKey, widgetView } from './format'
 
 const t = key => ({ Open: 'Ouvrir' })[key] ?? key
 const NOW = Date.UTC(2026, 10, 27, 12)

@@ -286,27 +286,27 @@
 </template>
 
 <script>
-import { defineAsyncComponent } from 'vue'
 import escape from 'lodash/escape'
-import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
-import { isCompact, withAbsent } from '@/components/widgets/widgetOrder'
-import { cardRules, homeLayout, savedLayout } from '@/components/dashboard/homeLayout'
-import { cardsMixin } from '@/components/moduleCards/cardsMixin'
+import { defineAsyncComponent } from 'vue'
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
-import { CARD_ICON_FALLBACK, isTileOnly } from '@/components/moduleCards/moduleCards'
-import { mixin } from '@/mixins/mixin'
-import breakpoint from '@/mixins/breakpoint'
-import { openFleet } from '@/components/Fleet/entry'
-import { snapraidHeld } from '@/components/Storage/snapraidPool'
-import { attentionItems, backupTile, cpuFrequency, cpuWatts, diskRows, fleetPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
-import { refreshGuard, shareGuard } from '@/service/shareGuard'
-import { zfsTag } from '@/components/Storage/zfs'
-import { DUE_GRACE, backupRunning, backupSubject, durationText, longestRun, nextOfAll, whenOf } from '@/components/settings/backupScheduleGroups.js'
 import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
-import MetricCards from '@/components/dashboard/MetricCards.vue'
-import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
+import { attentionItems, backupTile, cpuFrequency, cpuWatts, diskRows, fleetPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
+import { cardRules, homeLayout, savedLayout } from '@/components/dashboard/homeLayout'
 import { createHostHistory } from '@/components/dashboard/hostHistory'
+import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
+import MetricCards from '@/components/dashboard/MetricCards.vue'
+import { openFleet } from '@/components/Fleet/entry'
+import { cardsMixin } from '@/components/moduleCards/cardsMixin'
+import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
+import { CARD_ICON_FALLBACK, isTileOnly } from '@/components/moduleCards/moduleCards'
+import { backupRunning, backupSubject, DUE_GRACE, durationText, longestRun, nextOfAll, whenOf } from '@/components/settings/backupScheduleGroups.js'
 import { openStatistics } from '@/components/Stats/entry'
+import { snapraidHeld } from '@/components/Storage/snapraidPool'
+import { zfsTag } from '@/components/Storage/zfs'
+import { isCompact, withAbsent } from '@/components/widgets/widgetOrder'
+import breakpoint from '@/mixins/breakpoint'
+import { mixin } from '@/mixins/mixin'
+import { refreshGuard, shareGuard } from '@/service/shareGuard'
 
 // The classic widgets read these once and then follow the socket; the backup runs and
 // SnapRAID have no event, so they are read again now and then.
@@ -433,8 +433,7 @@ export default {
 		},
 		// the measures of the top row, in their order
 		topKeys() {
-			return this.layout.filter(card => card.show && card.zone === 'top').map(card => card.name.slice('home:'.length))
-				.filter(key => this.mayRead(key === 'backup' ? 'backups' : 'system'))
+			return this.layout.filter(card => card.show && card.zone === 'top').map(card => card.name.slice('home:'.length)).filter(key => this.mayRead(key === 'backup' ? 'backups' : 'system'))
 		},
 		// What the left column and the row under the apps draw, in order.
 		zoneBlocks() {
@@ -713,16 +712,16 @@ export default {
 			const rows = diskRows(this.storageList, this.driveList, snapraidHeld(this.snapraidState && this.snapraidState.config))
 			const list = rows.length > 0
 				? rows.map(row => ({
-					key: row.key,
-					name: row.name,
-					role: row.role,
-					// the system disk may not be among the drives: its SMART is the utilization's
-					health: row.drive ? this.smartHealth(row.drive) : (row.role === 'system' ? this.health : ''),
-					// 0 is no reading
-					temperature: row.drive && row.drive.temperature > 0 ? row.drive.temperature : 0,
-					percent: percent(row.used, row.size),
-					detail: `${this.renderSize(row.used)} / ${this.renderSize(row.size)}`,
-				}))
+						key: row.key,
+						name: row.name,
+						role: row.role,
+						// the system disk may not be among the drives: its SMART is the utilization's
+						health: row.drive ? this.smartHealth(row.drive) : (row.role === 'system' ? this.health : ''),
+						// 0 is no reading
+						temperature: row.drive && row.drive.temperature > 0 ? row.drive.temperature : 0,
+						percent: percent(row.used, row.size),
+						detail: `${this.renderSize(row.used)} / ${this.renderSize(row.size)}`,
+					}))
 				// the utilization is the "system" module's: without it there is no reading to stand in
 				: (this.mayRead('system') ? this.utilizationDrives() : [])
 			const pools = zfsPoolRows(this.zfsPools).map(pool => ({
@@ -934,7 +933,6 @@ export default {
 
 		// the event Home.vue already listens for to open the Storage manager
 		openStorage() {
-			// eslint-disable-next-line vue/custom-event-name-casing
 			this.$EventBus.$emit('casaUI:openStorageManager')
 		},
 

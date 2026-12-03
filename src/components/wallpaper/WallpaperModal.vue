@@ -23,9 +23,9 @@
 				<div class="_body pt-3">
 					<div class="preview-card">
 						<div :style="backgroundStyleObj" class="preview-image">
-							<b-image v-if="target === 'desktop'" :src="require('@/assets/background/preview-widget.svg')" class="preview-widget"></b-image>
+							<b-image v-if="target === 'desktop'" :src="$asset('/background/preview-widget.svg')" class="preview-widget"></b-image>
 							<div v-else class="preview-login"></div>
-							<b-image :src="require('@/assets/background/blank.png')"></b-image>
+							<b-image :src="$asset('/background/blank.png')"></b-image>
 						</div>
 					</div>
 
@@ -74,9 +74,9 @@
 </template>
 
 <script>
-import Uploader from 'simple-uploader.js'
 import escape from 'lodash/escape'
-import { LOGIN_WALLPAPER_KEY, LOGIN_WALLPAPER_NAME, LOGIN_WALLPAPER_USER, findLoginWallpaper, loginWallpaperPath, toJPEG } from './loginWallpaper'
+import Uploader from 'simple-uploader.js'
+import { findLoginWallpaper, LOGIN_WALLPAPER_KEY, LOGIN_WALLPAPER_NAME, LOGIN_WALLPAPER_USER, loginWallpaperPath, toJPEG } from './loginWallpaper'
 
 const wallpaperConfig = 'wallpaper'
 // where an image uploaded for the login screen goes before it is converted:
@@ -98,11 +98,11 @@ export default {
 			wallpaperItems: [
 				{
 					name: 'Built-in wallpaper 1',
-					path: require('@/assets/background/wallpaper01.jpg'),
+					path: new URL('../../assets/background/wallpaper01.jpg', import.meta.url).href,
 				},
 				{
 					name: 'Built-in wallpaper 2',
-					path: require('@/assets/background/wallpaper02.jpg'),
+					path: new URL('../../assets/background/wallpaper02.jpg', import.meta.url).href,
 				},
 			],
 			backgroundStyleObj: {
@@ -119,7 +119,7 @@ export default {
 			// login screen's is the built-in one until a file is found
 			choices: {
 				desktop: { path: this.$store.state.wallpaperObject.path, from: this.$store.state.wallpaperObject.from },
-				login: { path: require('@/assets/background/wallpaper01.jpg'), from: 'Built-in' },
+				login: { path: new URL('../../assets/background/wallpaper01.jpg', import.meta.url).href, from: 'Built-in' },
 			},
 		}
 	},
@@ -171,7 +171,7 @@ export default {
 				if (this.target === 'login') {
 					this.loginUploadPath = new URLSearchParams(res.data.online_path.split('?')[1] || '').get('path') || ''
 				}
-				const uploadPath = `SERVER_URL${res.data.online_path}&time=${new Date().getTime()}`
+				const uploadPath = `SERVER_URL${res.data.online_path}&time=${Date.now()}`
 				this.backgroundStyleObj.backgroundImage = `url(${this.parseUrl(uploadPath)})`
 				this.path = uploadPath
 				this.from = 'Upload'

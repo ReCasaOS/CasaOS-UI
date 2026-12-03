@@ -81,7 +81,7 @@ const state = {
 
 	// Wallpaper
 	wallpaperObject: {
-		path: require('@/assets/background/wallpaper01.jpg'),
+		path: new URL('../assets/background/wallpaper01.jpg', import.meta.url).href,
 		from: 'Built-in', // Built-in, Upload, Files
 	},
 

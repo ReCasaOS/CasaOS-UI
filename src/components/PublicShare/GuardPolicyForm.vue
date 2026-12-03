@@ -76,8 +76,8 @@
 
 <script>
 import CountryFlag from './CountryFlag.vue'
-import { countryName, guardErrorText } from './guardWords'
 import { lines, validAddress } from './guardIp'
+import { countryName, guardErrorText } from './guardWords'
 
 const BLOCKS = ['waf', 'rules', 'lists', 'countries', 'limit', 'ban']
 // the draft keys each block owns

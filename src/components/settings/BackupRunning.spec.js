@@ -1,9 +1,9 @@
+import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import BackupRunning from './BackupRunning.vue'
 import i18n from '@/plugins/i18n'
+import BackupRunning from './BackupRunning.vue'
 
 // the real English messages: a missing key is not interpolated, and the figures are
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))

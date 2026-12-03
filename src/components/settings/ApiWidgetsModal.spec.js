@@ -1,14 +1,14 @@
+import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import ApiWidgetsModal from './ApiWidgetsModal.vue'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
 import pt from '@/assets/lang/pt_BR.json'
 import createEventBus from '@/events/eventBus'
 import events from '@/events/events'
 import { deleteWidget, listWidgets } from '@/service/apiWidgets'
+import ApiWidgetsModal from './ApiWidgetsModal.vue'
 
 vi.mock('@/service/apiWidgets', () => ({ listWidgets: vi.fn(), deleteWidget: vi.fn() }))
 

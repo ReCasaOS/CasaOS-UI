@@ -1,15 +1,15 @@
+import { flushPromises } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { flushPromises } from '@vue/test-utils'
-import { createApp } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp } from 'vue'
 import CoreService from '@/components/CoreService.vue'
 import TelemetryPreviewModal from '@/components/settings/TelemetryPreviewModal.vue'
-import events from '@/events/events'
-import * as entry from '@/components/Stats/entry'
 import { HOSTILE } from '@/components/Stats/__fixtures__/contract'
 import { alertBadge } from '@/components/Stats/alertBadge'
+import * as entry from '@/components/Stats/entry'
 import { createAlertFeed } from '@/components/Stats/resourceAlerts'
+import events from '@/events/events'
 import { renderSize } from '@/mixins/file_utils'
 
 vi.mock('@/components/Stats/alertBadge', () => ({ alertBadge: { load: vi.fn(), refreshSoon: vi.fn(), stop: vi.fn() } }))

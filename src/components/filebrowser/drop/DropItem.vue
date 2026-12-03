@@ -44,7 +44,7 @@
 					<div :class="{ 'is-online': !device.offline }" class="up-layer">
 						<b-image :alt="device.name.displayName"
 							:class="stateClass"
-							:src="require(`@/assets/img/drop/${deviceIcon}.svg`)"
+							:src="$asset(`/img/drop${deviceIcon}.svg`)"
 							class="is-48x48 mr-0 ml-0 no-click"></b-image>
 					</div>
 					<vue-ellipse-progress v-show="progress > 0"
@@ -66,10 +66,10 @@
 </template>
 
 <script>
-import { VueEllipseProgress } from 'vue-ellipse-progress'
 import { gsap } from 'gsap'
 import CustomEase from 'gsap/CustomEase'
 import delay from 'lodash/delay'
+import { VueEllipseProgress } from 'vue-ellipse-progress'
 import events from '@/events/events'
 
 export default {
@@ -196,12 +196,6 @@ export default {
 			return this.device.id === localStorage.getItem('peerid')
 		},
 	},
-	beforeUnmount() {
-		this.$EventBus.$off('file-progress', this.handleFileProgress)
-		this.$EventBus.$off('text-received')
-		this.$EventBus.$off('close-connection')
-		this.$EventBus.$off(events.ACTIVE_DROP_UPLOAD)
-	},
 	watch: {
 		device: {
 			handler(val) {
@@ -209,6 +203,12 @@ export default {
 			},
 			deep: true,
 		},
+	},
+	beforeUnmount() {
+		this.$EventBus.$off('file-progress', this.handleFileProgress)
+		this.$EventBus.$off('text-received')
+		this.$EventBus.$off('close-connection')
+		this.$EventBus.$off(events.ACTIVE_DROP_UPLOAD)
 	},
 
 	mounted() {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { followRescan, refresh, resetVulnScan, vulnScan, vulnScanApi } from './vulnScan.js'
 import { instance } from '@/service/service.js'
+import { followRescan, refresh, resetVulnScan, vulnScan, vulnScanApi } from './vulnScan.js'
 
 vi.mock('@/service/service.js', () => {
 	const answer = () => Promise.resolve({ data: { data: [] } })

@@ -1,8 +1,8 @@
-import qs from 'qs'
-import has from 'lodash/has'
-import escape from 'lodash/escape'
-import union from 'lodash/union'
 import copy from 'clipboard-copy'
+import escape from 'lodash/escape'
+import has from 'lodash/has'
+import union from 'lodash/union'
+import qs from 'qs'
 import { renderSize } from './file_utils'
 
 // the core's answer when an item cannot go to the trash (common_err.TRASH_UNAVAILABLE)
@@ -120,7 +120,7 @@ export const mixin = {
 					}
 				})
 			}
-			return require(`@/assets/img/filebrowser/${icon}.svg`)
+			return new URL(`../assets/img/filebrowser/${icon}.svg`, import.meta.url).href
 		},
 		getPanelType(item) {
 			const ext = this.getFileExt(item)
@@ -376,7 +376,7 @@ export const mixin = {
 				if (res.data.success === 200) {
 					const resData = res.data.data
 					const wallpaperData = {
-						path: `SERVER_URL${resData.online_path}&time=${new Date().getTime()}`,
+						path: `SERVER_URL${resData.online_path}&time=${Date.now()}`,
 						from: 'Files',
 					}
 					this.$api.users.setCustomStorage(wallpaperConfig, wallpaperData).then((res) => {

@@ -37,8 +37,8 @@
 </template>
 
 <script>
-import { marked } from 'marked'
 import escape from 'lodash/escape'
+import { marked } from 'marked'
 
 export default {
 	props: {
@@ -72,25 +72,6 @@ export default {
 			updateLogs: ``,
 		}
 	},
-	mounted() {
-		if (this.logOnly) {
-			this.$api.file.getContent(`/var/log/casaos/upgrade.log`).then((res) => {
-				this.updateLogs = res.data.data
-			}).catch(() => {})
-		}
-	},
-	// This modal is opened programmatically, outside the router view, so closing it
-	// unmounts the component while its two intervals go on running. The log poll
-	// then outlives the dialog by however long the update takes -- and its success
-	// branch calls reloadWhenBackendIsBack, which DELETES the session. The restart
-	// rotates the token keys, so that poll 401s, the interceptor bounces the browser
-	// to /login, the owner signs in -- and the poll, still running, finally gets its
-	// success line with the NEW token and clears the session it never knew about.
-	// That is the second login. The sibling dialog has had this hook all along.
-	beforeUnmount() {
-		clearInterval(this.updateTimer)
-		clearInterval(this.timer)
-	},
 	computed: {
 		markdownToHtml() {
 			return marked.parse(this.changeLog)
@@ -113,6 +94,25 @@ export default {
 					log.scrollTop = log.scrollHeight
 			})
 		},
+	},
+	mounted() {
+		if (this.logOnly) {
+			this.$api.file.getContent(`/var/log/casaos/upgrade.log`).then((res) => {
+				this.updateLogs = res.data.data
+			}).catch(() => {})
+		}
+	},
+	// This modal is opened programmatically, outside the router view, so closing it
+	// unmounts the component while its two intervals go on running. The log poll
+	// then outlives the dialog by however long the update takes -- and its success
+	// branch calls reloadWhenBackendIsBack, which DELETES the session. The restart
+	// rotates the token keys, so that poll 401s, the interceptor bounces the browser
+	// to /login, the owner signs in -- and the poll, still running, finally gets its
+	// success line with the NEW token and clears the session it never knew about.
+	// That is the second login. The sibling dialog has had this hook all along.
+	beforeUnmount() {
+		clearInterval(this.updateTimer)
+		clearInterval(this.timer)
 	},
 	methods: {
 		/**

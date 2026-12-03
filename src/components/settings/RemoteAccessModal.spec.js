@@ -1,11 +1,11 @@
+import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import RemoteAccessModal from './RemoteAccessModal.vue'
+import i18n from '@/plugins/i18n'
 import { fleetApi } from '@/service/fleet'
 import { readLeaveWarning } from '@/service/publicShare'
-import i18n from '@/plugins/i18n'
+import RemoteAccessModal from './RemoteAccessModal.vue'
 
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
 vi.mock('@/service/fleet', () => ({ OFFICIAL_RELAY: 'https://relay.official.test', fleetApi: { status: vi.fn(), setRemote: vi.fn(), remote: vi.fn(), removeDevice: vi.fn(), addDevice: vi.fn() } }))

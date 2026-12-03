@@ -43,6 +43,11 @@ export default antfu(
 			// things that KeepAlive and recursive components key on.
 			'vue/component-name-in-template-casing': 'off',
 			'vue/component-definition-name-casing': 'off',
+			// New in @antfu/eslint-config 10. It splits every complex ternary, array and
+			// object literal across lines: 15,351 violations here, none of them
+			// behavioural. Landing that is a whole-tree re-flow, which is exactly what
+			// this config exists to avoid. Opt out; revisit only as its own restyle.
+			'antfu/reasonable-newline': 'off',
 			// Their autofix wraps the content in newlines, which Vue's whitespace
 			// condensing keeps as a leading/trailing space in the rendered text.
 			'vue/singleline-html-element-content-newline': 'off',
@@ -79,10 +84,13 @@ export default antfu(
 	},
 	{
 		name: 'casaos/root-scripts',
-		files: ['message_bus.build.js', 'mock/**'],
+		files: ['message_bus.build.js', 'mock/**', 'dev/**'],
 		rules: {
-			// Build and mock-server scripts talk through the console by design.
+			// Build, mock-server and dev-stack scripts talk through the console by design.
 			'no-console': 'off',
+			// dev/stack.mjs and mock/dev.mjs are top-level ESM entry points, so awaiting at
+			// module scope is how they sequence startup. Nothing bundled imports them.
+			'antfu/no-top-level-await': 'off',
 		},
 	},
 )

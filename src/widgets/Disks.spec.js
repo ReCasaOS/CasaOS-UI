@@ -1,11 +1,11 @@
+import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
+import DriveItem from '@/components/Storage/DriveItem.vue'
 import i18n from '@/plugins/i18n'
 import Disks from '@/widgets/Disks.vue'
-import DriveItem from '@/components/Storage/DriveItem.vue'
 
 // require.context has no Vite equivalent. The real en_US table stands in for it, so
 // the reclaim strings below are checked against the keys that actually ship.

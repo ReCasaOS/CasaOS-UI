@@ -46,10 +46,10 @@
 </template>
 
 <script>
-import { guardErrorText } from './guardWords'
-import { appEntry } from './shareWords'
 import { publicShare } from '@/service/publicShare'
 import { refreshGuard, shareGuard, shareGuardApi, touchGuard } from '@/service/shareGuard'
+import { guardErrorText } from './guardWords'
+import { appEntry } from './shareWords'
 
 const PER = 25
 

@@ -1,9 +1,9 @@
-import { FILE_SORT_STORAGE_KEY, emptyUser } from './state'
 import {
 	APP_LAUNCH_EXCEPTIONS_KEY,
 	APP_LAUNCH_IFRAME_KEY,
 } from '@/mixins/app/appLaunchPreference'
-import { LOGIN_STYLES, cacheLoginStyle } from '@/views/loginStyle'
+import { cacheLoginStyle, LOGIN_STYLES } from '@/views/loginStyle'
+import { emptyUser, FILE_SORT_STORAGE_KEY } from './state'
 
 const mutations = {
 	// User and tokens
@@ -87,7 +87,7 @@ const mutations = {
 
 	SET_DEFAULT_WALLPAPER(state) {
 		state.wallpaperObject = {
-			path: require('@/assets/background/wallpaper01.jpg'),
+			path: new URL('../assets/background/wallpaper01.jpg', import.meta.url).href,
 			from: 'Built-in', // Built-in, Upload, Files
 		}
 	},

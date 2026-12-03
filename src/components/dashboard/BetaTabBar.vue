@@ -3,7 +3,7 @@
 		<button v-for="tab in tabs" :key="tab.key" :aria-current="current === tab.key ? 'page' : undefined"
 			:class="{ 'is-current': current === tab.key }" type="button" @click="go(tab)">
 			<svg aria-hidden="true" fill="none" height="22" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" width="22">
-				<path v-for="d in tab.icon" :key="d" :d="d"></path>
+				<path v-for="d in tab.icon" :key="d" :d="d" />
 			</svg>
 			<span>{{ tab.label }}</span>
 		</button>
@@ -41,7 +41,6 @@ export default {
 
 		// the event TopBar listens for to open its settings menu
 		openSettings() {
-			// eslint-disable-next-line vue/custom-event-name-casing
 			this.$EventBus.$emit('casaUI:openSettings')
 		},
 

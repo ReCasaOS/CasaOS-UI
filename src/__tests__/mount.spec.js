@@ -1,11 +1,11 @@
+import { config, shallowMount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import VueDOMPurifyHTML from 'vue-dompurify-html'
-import { h } from 'vue'
-import { config, shallowMount } from '@vue/test-utils'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import VAnimateCss from '@/plugins/animate-css'
+import { h } from 'vue'
+import VueDOMPurifyHTML from 'vue-dompurify-html'
 import createEventBus from '@/events/eventBus'
+import VAnimateCss from '@/plugins/animate-css'
 
 /**
  * Smoke tests: every component below must mount without throwing and without

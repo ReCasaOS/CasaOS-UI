@@ -59,7 +59,7 @@ describe('the slots the box gives', () => {
 	const now = new Date('2026-11-07T08:00:00Z')
 
 	it('serve as they are, in the box\'s wall time whatever zone the browser is in', () => {
-		const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+		const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone
 		process.env.TZ = 'Asia/Tokyo'
 		try {
 			const due = nextRun({ ...paris, last_run: '2026-11-06T02:00:30Z' }, now)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { HOME_CARDS, cardRules, homeLayout, moveInZone, moveToZone, savedLayout, setShown } from './homeLayout'
 import { combineWidgetSettings } from '@/components/widgets/widgetOrder'
+import { cardRules, HOME_CARDS, homeLayout, moveInZone, moveToZone, savedLayout, setShown } from './homeLayout'
 
 const home = HOME_CARDS.map(card => card.name)
 const names = [...home, 'module:scan', 'custom:ab12cd34']

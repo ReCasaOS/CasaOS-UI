@@ -14,8 +14,8 @@
 			<div v-if="step == 1" class="has-text-centered">
 				<div v-animate-css="s1Ani" class=" is-flex is-justify-content-center">
 					<!-- The dark tile keeps the lime mark legible in both themes. -->
-					<b-image :src="require('@/assets/img/logo/casa-dark.svg')" alt="ReCasaOS" class="is-128x128 mb-4 logo-on-light"></b-image>
-					<b-image :src="require('@/assets/img/logo/casa-light.svg')" alt="ReCasaOS" class="is-128x128 mb-4 logo-on-dark"></b-image>
+					<b-image :src="$asset('/img/logo/casa-dark.svg')" alt="ReCasaOS" class="is-128x128 mb-4 logo-on-light"></b-image>
+					<b-image :src="$asset('/img/logo/casa-light.svg')" alt="ReCasaOS" class="is-128x128 mb-4 logo-on-dark"></b-image>
 				</div>
 
 				<h2 v-animate-css="s2Ani" class="title is-2 mb-5 has-text-centered __attached_title">{{
@@ -40,7 +40,7 @@
 				<h2 class="title is-3  has-text-centered">{{ $t('Create Account') }}</h2>
 				<div class="is-flex is-justify-content-center ">
 					<div class="has-text-centered">
-						<b-image :src="require('@/assets/img/account/default-avatar.svg')" class="is-128x128"
+						<b-image :src="$asset('/img/account/default-avatar.svg')" class="is-128x128"
 							rounded></b-image>
 					</div>
 				</div>
@@ -78,7 +78,7 @@
 			<div v-if="step == 3" class="has-text-centered ">
 				<h2 class="title is-3  has-text-centered">{{ $t('All things done!') }}</h2>
 				<div class="is-flex is-align-items-center is-justify-content-center">
-					<lottie-animation :animation-data="require('@/assets/ani/done.json')" :auto-play="true" :loop="false"
+					<lottie-animation :animation-data="doneAnimation" :auto-play="true" :loop="false"
 						class="animation" @complete="complete"></lottie-animation>
 				</div>
 			</div>
@@ -87,17 +87,24 @@
 </template>
 
 <script>
-import { Field as VeeField, Form as VeeForm } from 'vee-validate'
-import LottieAnimation from 'lottie-web-vue'
 import escape from 'lodash/escape'
+import LottieAnimation from 'lottie-web-vue'
+import { Field as VeeField, Form as VeeForm } from 'vee-validate'
+import doneAnimation from '@/assets/ani/done.json'
 import smoothReflow from '@/mixins/smoothReflow'
 
 export default {
 
 	name: 'welcome-page',
+	components: {
+		VeeField,
+		VeeForm,
+		LottieAnimation,
+	},
 	mixins: [smoothReflow],
 	data() {
 		return {
+			doneAnimation,
 			step: 1,
 			username: '',
 			password: '',
@@ -132,11 +139,6 @@ export default {
 				duration: 700,
 			},
 		}
-	},
-	components: {
-		VeeField,
-		VeeForm,
-		LottieAnimation,
 	},
 
 	mounted() {

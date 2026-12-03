@@ -1,17 +1,17 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { forgetVirtualMachines, hasVirtualMachines, listVirtualMachines } from '@/components/VirtualMachines/entry'
-import { forgetFleet, hasFleet } from '@/components/Fleet/entry'
-import { hasLogs } from '@/components/Logs/entry'
-import { forgetSecurity, hasSecurity } from '@/components/Security/entry'
 import { forgetAIAccess, hasAIAccess } from '@/components/AIAccess/entry'
-import { followRescan, refresh as refreshVulnScan, vulnScan } from '@/service/vulnScan'
-import { getCard, getCards } from '@/service/moduleCards'
-import { cardsMixin } from '@/components/moduleCards/cardsMixin'
-import events from '@/events/events'
 import AppSection from '@/components/Apps/AppSection.vue'
 import GitAppModal from '@/components/Apps/GitAppModal.vue'
+import { forgetFleet, hasFleet } from '@/components/Fleet/entry'
+import { hasLogs } from '@/components/Logs/entry'
+import { cardsMixin } from '@/components/moduleCards/cardsMixin'
+import { forgetSecurity, hasSecurity } from '@/components/Security/entry'
+import { forgetVirtualMachines, hasVirtualMachines, listVirtualMachines } from '@/components/VirtualMachines/entry'
+import events from '@/events/events'
+import { getCard, getCards } from '@/service/moduleCards'
+import { followRescan, refresh as refreshVulnScan, vulnScan } from '@/service/vulnScan'
 
 // The section pulls in the app panel, which imports lottie-web: it paints into a
 // canvas the moment it is imported and happy-dom has no 2d context, so the import
@@ -807,9 +807,7 @@ describe('app section VM tiles riding out a failed poll', () => {
 
 	it('(2) counts again from nothing once a poll works', async () => {
 		const vm = section([aVm('a')])
-		listVirtualMachines.mockRejectedValueOnce(new Error('502')).mockRejectedValueOnce(new Error('502'))
-			.mockResolvedValueOnce([aVm('b')])
-			.mockRejectedValueOnce(new Error('502')).mockRejectedValueOnce(new Error('502'))
+		listVirtualMachines.mockRejectedValueOnce(new Error('502')).mockRejectedValueOnce(new Error('502')).mockResolvedValueOnce([aVm('b')]).mockRejectedValueOnce(new Error('502')).mockRejectedValueOnce(new Error('502'))
 
 		for (let i = 0; i < 5; i++) {
 			await poll(vm)

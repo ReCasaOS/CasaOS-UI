@@ -2,10 +2,10 @@
 // MetricCards.vue's spec: MetricCards.spec.js would be metricCards.spec.js on a case-blind disk
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import MetricCards from './MetricCards.vue'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
 import pt from '@/assets/lang/pt_BR.json'
+import MetricCards from './MetricCards.vue'
 
 const GB = 1024 ** 3
 const pts = vs => vs.map((v, i) => ({ t: 1000 + i * 5, v }))
@@ -100,7 +100,7 @@ describe('metric cards', () => {
 
 	it('puts the bars beside the watts up to 12 cores, on a line of their own past that', () => {
 		expect(cards().find('.cpu-foot').classes()).not.toContain('is-wide')
-		const many = cards({ cpu: { percent: 20, num: 16, per_core: Array.from({ length: 16 }, () => 20) } })
+		const many = cards({ cpu: { percent: 20, num: 16, per_core: Array.from({ length: 16 }).fill(20) } })
 		expect(many.find('.cpu-foot').classes()).toContain('is-wide')
 	})
 

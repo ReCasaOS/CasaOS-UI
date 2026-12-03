@@ -1,11 +1,11 @@
+import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { HOSTILE, aSeries, makePoints } from './__fixtures__/contract'
+import i18n from '@/plugins/i18n'
+import { aSeries, HOSTILE, makePoints } from './__fixtures__/contract'
 import StatsChart from './StatsChart.vue'
 import { buildCharts } from './statsData'
-import i18n from '@/plugins/i18n'
 
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
 // apexcharts cannot draw in happy-dom: a component that keeps what it is given

@@ -1,9 +1,9 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import VolumesInputGroup from './VolumesInputGroup.vue'
 import i18n from '@/plugins/i18n'
+import VolumesInputGroup from './VolumesInputGroup.vue'
 
 vi.mock('@/assets/lang', () => ({ default: { en_us: {} } }))
 

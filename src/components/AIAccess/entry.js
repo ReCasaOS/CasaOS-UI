@@ -42,7 +42,7 @@ export function aiAccessApplication() {
 		id: 'ai-access',
 		name: AI_ACCESS_APP_NAME,
 		title: { en_us: 'AI access' },
-		icon: require('@/assets/img/app/ai-access.svg'),
+		icon: new URL('../../assets/img/app/ai-access.svg', import.meta.url).href,
 		status: 'running',
 		app_type: 'system',
 	}

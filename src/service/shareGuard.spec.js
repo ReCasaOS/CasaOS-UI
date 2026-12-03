@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { applyGuard, refreshGuard, resetShareGuard, shareGuard, shareGuardApi, touchGuard } from './shareGuard.js'
 import { instance } from '@/service/service.js'
+import { applyGuard, refreshGuard, resetShareGuard, shareGuard, shareGuardApi, touchGuard } from './shareGuard.js'
 
 vi.mock('@/service/service.js', () => {
 	const answer = () => Promise.resolve({ data: { data: {} } })

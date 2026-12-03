@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { ALERT_KINDS, blankValues, channelURL } from './alertChannels'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import { ALERT_KINDS, blankValues, channelURL } from './alertChannels'
 
 // The form's values for a kind, its defaults filled in as the dialog does.
 const form = (kind, values) => ({ ...blankValues(kind), ...values })

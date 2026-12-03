@@ -1,16 +1,16 @@
+import { flushPromises, mount } from '@vue/test-utils'
 // The VM page mounted for the specs, with the real Buefy (its programmatic
 // toasts, modals and dialogs render for real, in the document) and the real
 // vue-i18n. The service is faked: the spec that imports this file mocks
 // './api' and sets the answers on it.
 import Buefy from 'buefy'
-import { flushPromises, mount } from '@vue/test-utils'
 import { expect, vi } from 'vitest'
+import i18n from '@/plugins/i18n'
+import socketPlugin from '@/plugins/socket'
+import vmApi from '../api'
 import { openVirtualMachines } from '../entry'
 import VmPage from '../VmPage.vue'
-import vmApi from '../api'
-import { HOST, aVm } from './vm'
-import socketPlugin from '@/plugins/socket'
-import i18n from '@/plugins/i18n'
+import { aVm, HOST } from './vm'
 
 // the owner's store, as the dashboard gives it to the page
 const OWNER = { state: {}, getters: { canWrite: true, canReadModule: () => true } }
@@ -42,6 +42,19 @@ export function serve({ vms = [aVm()], host = HOST, list } = {}) {
 	vmApi.list.mockReturnValue(list || Promise.resolve({ data: { data: vms } }))
 	vmApi.images.mockResolvedValue({ data: { data: [] } })
 	vmApi.get.mockImplementation(async id => ({ data: { data: vms.find(vm => vm.id === id) } }))
+}
+
+// Vue runs an enter or a leave over two animation frames, and Buefy takes a
+// modal it has closed out of the document only when the leave ends. happy-dom
+// never ends a transition on its own and keeps its frames on a timer, so
+// flushPromises alone reads the document mid-transition. The frames are run by
+// hand here, so that a modal which has been closed has left by the time a spec
+// looks.
+export async function settleTransitions(frames = 3) {
+	for (let i = 0; i < frames; i++) {
+		await new Promise(resolve => requestAnimationFrame(resolve))
+	}
+	await flushPromises()
 }
 
 // Whether a modal or a dialog with this inside is on screen. One that has left

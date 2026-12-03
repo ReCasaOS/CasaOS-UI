@@ -162,12 +162,9 @@
 
 <script>
 import copy from 'clipboard-copy'
-import { appendLog, checkEnded, projectName, sensitiveLabel, sensitiveServices } from './gitApps'
 import Codemirror from '@/components/basicComponents/CodeMirror.vue'
 import events from '@/events/events'
-import 'codemirror/lib/codemirror.css'
-import 'codemirror/theme/monokai.css'
-import 'codemirror/mode/shell/shell.js'
+import { appendLog, checkEnded, projectName, sensitiveLabel, sensitiveServices } from './gitApps'
 
 // An app from a git repository, in three steps: register it (a deploy key is
 // made there), clone it and review what it runs, then deploy it and follow the

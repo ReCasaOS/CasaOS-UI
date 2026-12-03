@@ -72,9 +72,9 @@
 
 		<!-- Player Start -->
 		<div class=" v-container pl-4 pr-4">
-			<viewer :images="currentItemArray" :options="viewerOptions" class="viewer" @inited="inited">
-				<template #default="scope">
-					<img alt="image" v-for="src in scope.images" :key="src" :src="src">
+			<viewer ref="gallery" :options="viewerOptions" class="viewer" @ready="inited">
+				<template #default>
+					<img v-for="src in currentItemArray" :key="src" alt="image" :src="src">
 				</template>
 			</viewer>
 		</div>
@@ -84,12 +84,15 @@
 </template>
 
 <script>
-import { component as Viewer } from 'v-viewer'
+import { Viewer } from 'v-viewer'
 import { mixin } from '@/mixins/mixin'
 import 'viewerjs/dist/viewer.css'
 
 const XIMAGES = ['png', 'jpg', 'jpeg', 'bmp', 'gif', 'webp', 'svg', 'tiff']
 export default {
+	components: {
+		Viewer,
+	},
 	mixins: [mixin],
 	props: {
 		item: {
@@ -103,9 +106,6 @@ export default {
 		},
 
 		list: [],
-	},
-	components: {
-		Viewer,
 	},
 	data() {
 		return {
@@ -158,8 +158,8 @@ export default {
 		close() {
 			this.$emit('close')
 		},
-		inited(viewer) {
-			this.viewer = viewer
+		inited() {
+			this.viewer = this.$refs.gallery
 			this.viewer.show()
 			this.onMouseMove()
 		},

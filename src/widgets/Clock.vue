@@ -25,6 +25,14 @@ export default {
 			timeFormat: localStorage.getItem('timeFormat') ? localStorage.getItem('timeFormat') : 'HH:MM',
 		}
 	},
+	watch: {
+		'$i18n.locale': {
+			handler(data) {
+				this.lang = data.replace('_', '-')
+			},
+			deep: true,
+		},
+	},
 	mounted() {
 		if (this.timer) {
 			clearInterval(this.timer)
@@ -33,14 +41,6 @@ export default {
 		this.timer = setInterval(() => {
 			this.updateClock()
 		}, 1000)
-	},
-	watch: {
-		'$i18n.locale': {
-			handler(data) {
-				this.lang = data.replace('_', '-')
-			},
-			deep: true,
-		},
 	},
 
 	methods: {

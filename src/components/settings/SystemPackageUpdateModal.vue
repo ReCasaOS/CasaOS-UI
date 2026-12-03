@@ -423,7 +423,7 @@ const DOCKER_HALF_INSTALLED = ['install', 'no_result']
 const DOCKER_TRANSIENT = ['maintenance', 'apps']
 
 function pick(table, code) {
-	return Object.prototype.hasOwnProperty.call(table, code) ? table[code] : ''
+	return Object.hasOwn(table, code) ? table[code] : ''
 }
 
 function cleanNames(list) {

@@ -9,10 +9,10 @@
  * Copyright (c) 2022 by IceWhale, All Rights Reserved.
  */
 import { createStore } from 'vuex'
-import state from './state'
+import actions from './actions'
 import getters from './getters'
 import mutations from './mutations'
-import actions from './actions'
+import state from './state'
 
 export default createStore({
 	state,

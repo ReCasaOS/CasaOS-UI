@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { saveSort, savedSort, sortApps } from './appSort'
+import { savedSort, saveSort, sortApps } from './appSort'
 
 const apps = [
 	{ name: 'plex', title: { en_us: 'Plex' }, status: 'exited' },

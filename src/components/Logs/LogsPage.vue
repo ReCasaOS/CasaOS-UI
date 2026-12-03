@@ -197,12 +197,12 @@
 
 <script>
 import escape from 'lodash/escape'
-import LogStream from './LogStream.vue'
-import { rangeBounds } from './logsModel'
+import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
 import { listBoxes } from '@/components/Fleet/fleetLoader'
 import { fleetApi } from '@/service/fleet'
 import { logsApi } from '@/service/logs'
-import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
+import { rangeBounds } from './logsModel'
+import LogStream from './LogStream.vue'
 
 const RANGES = [
 	{ id: 'live', label: 'Live' },
@@ -246,7 +246,7 @@ export default {
 	data() {
 		return {
 			// the grid's stand-in when an app has no icon or its icon does not load
-			defaultIcon: require('@/assets/img/app/default.svg'),
+			defaultIcon: new URL('../../assets/img/app/default.svg', import.meta.url).href,
 			ranges: RANGES,
 			boxes: [],
 			// another box is read through the fleet's relay, the owner's: an account that cannot write reads this one

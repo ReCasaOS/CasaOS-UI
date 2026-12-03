@@ -1,4 +1,4 @@
-import { CARD_ICONS, CARD_ICON_FALLBACK } from '@/components/moduleCards/moduleCards'
+import { CARD_ICON_FALLBACK, CARD_ICONS } from '@/components/moduleCards/moduleCards'
 import { renderSize } from '@/mixins/file_utils'
 
 /**

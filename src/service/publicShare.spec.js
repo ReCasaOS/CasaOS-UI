@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { apply, publicShare, publicShareApi, readLeaveWarning, refresh, resetPublicShare } from './publicShare.js'
 import { RELAY_MS } from '@/service/fleet.js'
 import { instance } from '@/service/service.js'
+import { apply, publicShare, publicShareApi, readLeaveWarning, refresh, resetPublicShare } from './publicShare.js'
 
 vi.mock('@/service/service.js', () => {
 	const answer = () => Promise.resolve({ data: { data: {} } })

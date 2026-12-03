@@ -9,7 +9,7 @@
 //   down:     [source]          sources whose list answers 503
 //   rules:    Map               the rules PUT so far, by item id (optional; without it a PUT is only validated and echoed)
 // }
-import { CONTAINER_SERIES, HOST_SERIES, VM_SERIES, anAlerts, anItem } from '../../src/components/Stats/__fixtures__/contract.js'
+import { anAlerts, anItem, CONTAINER_SERIES, HOST_SERIES, VM_SERIES } from '../../src/components/Stats/__fixtures__/contract.js'
 
 const PREFIXES = {
 	'/v2/app_management/stats': 'app_management',
@@ -210,7 +210,7 @@ function route(method, source, rest, query, body, options, now) {
 			return fail(405, 'method_not_allowed')
 		}
 		const range = query?.range ?? 'live'
-		return Object.prototype.hasOwnProperty.call(RANGES, range) ? reply(200, seriesOf(source, found.item, range, now)) : fail(400, 'bad_range')
+		return Object.hasOwn(RANGES, range) ? reply(200, seriesOf(source, found.item, range, now)) : fail(400, 'bad_range')
 	}
 	if (segments[1] !== 'alerts') {
 		return fail(404, 'unknown_item')

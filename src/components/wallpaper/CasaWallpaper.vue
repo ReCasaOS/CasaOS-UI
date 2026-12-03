@@ -17,9 +17,9 @@
 
 <script>
 import { defineAsyncComponent } from 'vue'
+import events from '@/events/events'
 import ContextMenu from './ContextMenu.vue'
 import { findLoginWallpaper } from './loginWallpaper'
-import events from '@/events/events'
 
 export default {
 	name: 'casa-background',

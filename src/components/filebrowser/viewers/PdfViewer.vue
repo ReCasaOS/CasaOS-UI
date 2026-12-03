@@ -23,9 +23,8 @@
 		<!-- Player Start -->
 		<div class="is-flex is-justify-content-center is-align-items-center is-flex-grow-1 v-container video">
 			<div class="scrollbars-light doc-container">
-				<!-- @vue-office/pdf inlines pdf.js 3.2.0: with eval on, a crafted PDF runs script in the
-					dashboard (CVE-2024-4367, fixed in pdf.js 4.2.67). isEvalSupported: false is the fix
-					pdf.js documents for older versions. -->
+				<!-- @vue-office/pdf 2.x bundles pdf.js 4.7.0, past CVE-2024-4367 (fixed in 4.2.67).
+					isEvalSupported: false is kept as defence in depth. -->
 				<vue-office-pdf :src="src" :options="{ isEvalSupported: false }" @rendered="rendered" />
 			</div>
 		</div>
@@ -44,6 +43,9 @@ import VueOfficePdf from '@vue-office/pdf'
 import { mixin } from '@/mixins/mixin'
 
 export default {
+	components: {
+		VueOfficePdf,
+	},
 	mixins: [mixin],
 	props: {
 		item: {
@@ -55,9 +57,6 @@ export default {
 				}
 			},
 		},
-	},
-	components: {
-		VueOfficePdf,
 	},
 	data() {
 		return {
@@ -76,6 +75,12 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+/* v2 sizes its inner wrapper with width: 100%, so as a flex item inside a centred
+   row container it collapses to 0px and pdf.js renders nothing. Give it a basis. */
+::v-deep .vue-office-pdf {
+	width: 100%;
+}
+
 ::v-deep .vue-office-docx {
 	height: 100%;
 	width: 100%;

@@ -1,8 +1,8 @@
+import { config, shallowMount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import VueDOMPurifyHTML from 'vue-dompurify-html'
-import { config, shallowMount } from '@vue/test-utils'
 import { beforeAll, expect, it, vi } from 'vitest'
+import VueDOMPurifyHTML from 'vue-dompurify-html'
 import UpdateModal from '@/components/settings/UpdateModal.vue'
 
 beforeAll(() => {
@@ -82,7 +82,7 @@ it('moves on from a probe that never answers, and reloads only once for several 
 		.mockResolvedValue({ data: { success: 200, data: { initialized: true } } })
 	// the log answers in 700 ms, so four responses carrying the success line are in flight
 	// when the first one lands (at 900 ms); the others land at 1100, 1300 and 1500 ms
-	const getContent = vi.fn(() => new Promise(resolve => setTimeout(() => resolve({ data: { data: '[  OK  ] CasaOS upgrade successfully' } }), 700)))
+	const getContent = vi.fn(() => new Promise(resolve => setTimeout(resolve, 700, { data: { data: '[  OK  ] CasaOS upgrade successfully' } })))
 	const wrapper = shallowMount(UpdateModal, {
 		props: { changeLog: '' },
 		global: { mocks: { $t: key => key, $api: { sys: { updateCasaOS: () => Promise.resolve() }, file: { getContent }, users: { getUserStatus } } } },

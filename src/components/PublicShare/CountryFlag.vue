@@ -8,7 +8,12 @@
 // (A bare `require.context` in a condition is rewritten by webpack into something else: call it, and catch Vitest's ReferenceError.)
 let flags = null
 try {
-	flags = require.context('flag-icons/flags/4x3', false, /^\.\/[a-z]{2}\.svg$/, 'lazy')
+	const modules = import.meta.glob('../../../node_modules/flag-icons/flags/4x3/*.svg')
+	const byKey = {}
+	for (const [p, loader] of Object.entries(modules))
+		byKey[`./${p.split('/').pop()}`] = loader
+	const keys = Object.keys(byKey)
+	flags = Object.assign(key => byKey[key](), { keys: () => keys })
 } catch {
 	flags = null
 }

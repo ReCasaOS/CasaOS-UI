@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import Buefy from 'buefy'
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The Gateway is closed to an account of role `user` except for the calls of its table (ui-calls.txt, in the Gateway's worktree beside
@@ -130,7 +130,7 @@ async function boot({ minute = true } = {}) {
 		const saved = config.method === 'post' && url.pathname === '/v1/users/current/custom/widgets_config'
 		const answer = { data: saved ? reply(JSON.parse(config.data)) : answerFor(config.method, url.pathname), status: 200, statusText: 'OK', headers: {}, config }
 		// the server says who the account is late, for the case where nothing is stored
-		return url.pathname === '/v1/users/current' && slowRole ? new Promise(done => setTimeout(() => done(answer), 3000)) : Promise.resolve(answer)
+		return url.pathname === '/v1/users/current' && slowRole ? new Promise(done => setTimeout(done, 3000, answer)) : Promise.resolve(answer)
 	}
 	const { default: Home } = await import('./Home.vue')
 	const { default: api } = await import('@/service/api.js')

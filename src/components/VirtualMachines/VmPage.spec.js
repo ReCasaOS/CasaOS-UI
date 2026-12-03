@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HOST, aVm } from './__fixtures__/vm'
-import { isOpen, mountPage } from './__fixtures__/page'
+import { isOpen, mountPage, settleTransitions } from './__fixtures__/page'
+import { aVm, HOST } from './__fixtures__/vm'
 import vmApi from './api'
 
 // The English strings, so that what a spec reads is what a person reads.
@@ -88,6 +88,7 @@ describe('creating a virtual machine', () => {
 		vmApi.create.mockRejectedValue({ response: { status: 409, data: { message: `cannot start ${HOSTILE}` } } })
 		expect(vmApi.list).toHaveBeenCalledTimes(1)
 		await createFromTheForm(HOSTILE)
+		await settleTransitions()
 
 		expect(vmApi.create).toHaveBeenCalledTimes(1)
 		expect(vmApi.list).toHaveBeenCalledTimes(2)
@@ -519,7 +520,7 @@ describe('cutting a virtual machine off', () => {
 	const dialog = () => document.querySelector('.dialog')
 	const button = (text, root = document) => [...root.querySelectorAll('button, .dropdown-item')].find(b => b.textContent.trim() === text)
 	const forceOff = () => button('Force off', document.querySelector('.power-bar')).click()
-	const settle = () => flushPromises()
+	const settle = () => settleTransitions()
 
 	it('asks before Force off, and does nothing when it is cancelled', async () => {
 		page = await mountPage()

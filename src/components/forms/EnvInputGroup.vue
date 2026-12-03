@@ -41,13 +41,6 @@
 <script>
 export default {
 	name: 'env-input-group',
-	data() {
-		return {
-			isLoading: false,
-			min: 0,
-		}
-	},
-	emits: ['update:modelValue'],
 	props: {
 		modelValue: Array,
 		label: String,
@@ -61,6 +54,13 @@ export default {
 			default: 'Value',
 		},
 
+	},
+	emits: ['update:modelValue'],
+	data() {
+		return {
+			isLoading: false,
+			min: 0,
+		}
 	},
 	computed: {
 		items: {

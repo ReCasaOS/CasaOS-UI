@@ -1,11 +1,11 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
-import i18n from '@/plugins/i18n'
+import { nextTick } from 'vue'
 import AppCard from '@/components/Apps/AppCard.vue'
 import BackupAppModal from '@/components/Apps/BackupAppModal.vue'
+import i18n from '@/plugins/i18n'
 
 // Seven defects on this distribution began with one app: a compose file written
 // by hand, with no `x-casaos` block, so no title, no icon, no tips, no author,

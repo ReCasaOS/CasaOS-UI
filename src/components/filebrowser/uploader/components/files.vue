@@ -18,14 +18,14 @@ const COMPONENT_NAME = 'uploader-files'
 
 export default {
 	name: COMPONENT_NAME,
+	components: {
+		UploaderFile,
+	},
 	mixins: [uploaderMixin],
 	computed: {
 		files() {
 			return this.uploader.files
 		},
-	},
-	components: {
-		UploaderFile,
 	},
 }
 </script>

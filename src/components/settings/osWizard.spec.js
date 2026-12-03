@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { NEXT, STATE_PHASES, STEP_IDS, TEXT, WIZARD_KEYS, autoAction, forgetPlan, newMemory, notePlan, remember, wizardView } from './osWizard'
-import { statusView } from './osUpgrade'
-import real from './__fixtures__/os-plan-d11-12.json'
-import { ACK_WORD, CASES, STATES, raw } from './__fixtures__/os-run-states'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import real from './__fixtures__/os-plan-d11-12.json'
+import { ACK_WORD, CASES, raw, STATES } from './__fixtures__/os-run-states'
+import { statusView } from './osUpgrade'
+import { autoAction, forgetPlan, newMemory, NEXT, notePlan, remember, STATE_PHASES, STEP_IDS, TEXT, WIZARD_KEYS, wizardView } from './osWizard'
 
 const view = (state, extra = {}) => statusView(raw(state, { ...CASES[state].extra, actions: CASES[state].actions, ...extra }))
 
@@ -217,7 +217,7 @@ describe('the journey with no run open', () => {
 	it('says it is finished once the verdict was closed, with every step the core confirmed done', () => {
 		const result = at({ memory: memoryOf({ finished: true, refreshed: true, rehearsed: true }) })
 		expect(result.current).toBeNull()
-		expect(states(result)).toEqual(Array(6).fill('done'))
+		expect(states(result)).toEqual(Array.from({ length: 6 }).fill('done'))
 		expect(result.primary).toBeNull()
 		expect(result.next.key).toBe(NEXT.finished)
 	})
@@ -242,7 +242,7 @@ describe('hostile and unknown input', () => {
 			expect(result.blocked, state).toBe(true)
 			expect(result.current, state).toBeNull()
 			expect(result.mode, state).toBe('unknown')
-			expect(states(result), state).toEqual(Array(6).fill('todo'))
+			expect(states(result), state).toEqual(Array.from({ length: 6 }).fill('todo'))
 		}
 	})
 
@@ -486,7 +486,7 @@ describe('what is not finished, and what is only unconfirmed', () => {
 	it('keeps the steps nobody confirmed unconfirmed when the upgrade is finished, and says what was skipped', () => {
 		const result = at({ memory: memoryOf({ finished: true, rehearseSkipped: true }) })
 		expect(states(result)).toEqual(['done', 'skipped', 'done', 'omitted', 'done', 'done'])
-		expect(states(at({ memory: memoryOf({ finished: true, refreshed: true, rehearsed: true }) }))).toEqual(Array(6).fill('done'))
+		expect(states(at({ memory: memoryOf({ finished: true, refreshed: true, rehearsed: true }) }))).toEqual(Array.from({ length: 6 }).fill('done'))
 		expect(states(at({ memory: memoryOf({ finished: true, refreshed: true, rehearsed: true, findings: true }) })).at(-1)).toBe('done_findings')
 		expect(remember(newMemory(), view('succeeded_with_findings'), idle()).findings).toBe(true)
 		expect(remember(newMemory(), view('succeeded'), idle()).findings).toBe(false)

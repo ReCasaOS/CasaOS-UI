@@ -1,10 +1,10 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { HOST, aVm } from './__fixtures__/vm'
-import VmDetail from './VmDetail.vue'
 import i18n from '@/plugins/i18n'
+import { aVm, HOST } from './__fixtures__/vm'
+import VmDetail from './VmDetail.vue'
 
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
 vi.mock('./api', () => ({ default: { hostUSB: vi.fn(), setCDROM: vi.fn() } }))

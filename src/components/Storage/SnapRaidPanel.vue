@@ -78,8 +78,8 @@
 
 <script>
 import escape from 'lodash/escape'
-import { snapraidTag, snapraidWhen } from './snapraid'
 import { renderSize } from '@/mixins/file_utils'
+import { snapraidTag, snapraidWhen } from './snapraid'
 
 export default {
 	name: 'snap-raid-panel',

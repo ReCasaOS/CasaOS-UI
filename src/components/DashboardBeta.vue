@@ -41,11 +41,11 @@
 </template>
 
 <script>
-import SearchBar from '@/components/SearchBar.vue'
-import CoreService from '@/components/CoreService.vue'
 import AppSection from '@/components/Apps/AppSection.vue'
-import HealthStrip from '@/components/dashboard/HealthStrip.vue'
+import CoreService from '@/components/CoreService.vue'
 import BetaTabBar from '@/components/dashboard/BetaTabBar.vue'
+import HealthStrip from '@/components/dashboard/HealthStrip.vue'
+import SearchBar from '@/components/SearchBar.vue'
 import WeatherWidget from '@/components/weather/WeatherWidget.vue'
 
 export default {

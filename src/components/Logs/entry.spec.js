@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { forgetLogs, hasLogs } from './entry'
 import { logsApi } from '@/service/logs'
+import { forgetLogs, hasLogs } from './entry'
 
 vi.mock('@/service/logs', () => ({ logsApi: { settings: vi.fn() } }))
 vi.mock('@/components/VirtualMachines/modalStack', () => ({ openWithEscape: vi.fn() }))

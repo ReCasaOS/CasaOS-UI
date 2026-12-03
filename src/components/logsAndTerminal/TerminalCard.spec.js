@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import TerminalCard from './TerminalCard.vue'
 import { FULLSCREEN_KEY, LOGIN_PORT_KEY, LOGIN_USER_KEY } from './terminalLogin'
 
-vi.mock('xterm/css/xterm.css', () => ({}))
-vi.mock('xterm', () => ({ Terminal: class {} }))
-vi.mock('xterm-addon-fit', () => ({ FitAddon: class { fit() {} } }))
-vi.mock('xterm-addon-attach', () => ({ AttachAddon: class { dispose() {} } }))
+vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
+vi.mock('@xterm/xterm', () => ({ Terminal: class {} }))
+vi.mock('@xterm/addon-fit', () => ({ FitAddon: class { fit() {} } }))
+vi.mock('@xterm/addon-attach', () => ({ AttachAddon: class { dispose() {} } }))
 
 // xterm as far as the login sees it: what is typed comes through onData, what
 // the page shows goes through write

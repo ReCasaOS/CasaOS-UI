@@ -33,8 +33,8 @@
 </template>
 
 <script>
-import ShareDetial from './ShareDetial.vue'
 import events from '@/events/events'
+import ShareDetial from './ShareDetial.vue'
 
 export default {
 	components: {},

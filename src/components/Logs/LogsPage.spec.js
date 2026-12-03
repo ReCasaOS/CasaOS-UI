@@ -1,11 +1,11 @@
+import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import LogsPage from './LogsPage.vue'
+import i18n from '@/plugins/i18n'
 import { fleetApi } from '@/service/fleet'
 import { logsApi } from '@/service/logs'
-import i18n from '@/plugins/i18n'
+import LogsPage from './LogsPage.vue'
 
 // the owner's store, as the dashboard gives it to the page
 const OWNER = { state: {}, getters: { canWrite: true, canReadModule: () => true } }

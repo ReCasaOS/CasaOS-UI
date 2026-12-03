@@ -53,11 +53,11 @@
 </template>
 
 <script>
-import { defineAsyncComponent } from 'vue'
 import FileSaver from 'file-saver'
-import TerminalCard from '@/components/logsAndTerminal/TerminalCard.vue'
-import LogsCard from '@/components/logsAndTerminal/LogsCard.vue'
+import { defineAsyncComponent } from 'vue'
 import { hasLogs } from '@/components/Logs/entry'
+import LogsCard from '@/components/logsAndTerminal/LogsCard.vue'
+import TerminalCard from '@/components/logsAndTerminal/TerminalCard.vue'
 
 // The backend reads -1 as "every line there is".
 const WHOLE_LOG = -1
@@ -71,6 +71,12 @@ export default {
 		LogStream: defineAsyncComponent(() => import('@/components/Logs/LogStream.vue')),
 		ContainerFiles: defineAsyncComponent(() => import('./ContainerFiles.vue')),
 	},
+	props: {
+		appid: String,
+		appName: String,
+		serviceName: String,
+		initialTab: { type: String, default: 'terminal' },
+	},
 	data() {
 		return {
 			isLoading: false,
@@ -83,12 +89,6 @@ export default {
 			lines: 1000,
 			filesOpened: this.initialTab === 'files',
 		}
-	},
-	props: {
-		appid: String,
-		appName: String,
-		serviceName: String,
-		initialTab: { type: String, default: 'terminal' },
 	},
 	computed: {
 		isWholeLog() {
@@ -109,6 +109,10 @@ export default {
 				this.$nextTick(() => this.$refs.logs?.active(this.activeTab === 'logs'))
 			}
 		})
+	},
+	unmounted() {
+		this.closed = true
+		clearInterval(this.timer)
 	},
 	methods: {
 		getLogs() {
@@ -147,10 +151,6 @@ export default {
 			this.$refs.terminal.active(e === 'terminal')
 			this.$refs.logs?.active(e === 'logs')
 		},
-	},
-	unmounted() {
-		this.closed = true
-		clearInterval(this.timer)
 	},
 }
 </script>

@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
-import Buefy, { BModal } from 'buefy'
 import { mount } from '@vue/test-utils'
+import Buefy, { BModal } from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h, nextTick } from 'vue'
-import OsUpgradeRun from './OsUpgradeRun.vue'
-import { ACK_TEXTS, BUTTONS, BUTTON_LABELS, POLL_MS, RESTART_LOOK_AFTER_MS, SAFETY_NET_TEXTS, TEXT, statusView } from './osUpgrade'
-import real from './__fixtures__/os-plan-d11-12.json'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
 import i18n from '@/plugins/i18n'
+import real from './__fixtures__/os-plan-d11-12.json'
+import { ACK_TEXTS, BUTTON_LABELS, BUTTONS, POLL_MS, RESTART_LOOK_AFTER_MS, SAFETY_NET_TEXTS, statusView, TEXT } from './osUpgrade'
+import OsUpgradeRun from './OsUpgradeRun.vue'
 
 // require.context has no Vite equivalent: the real English and French tables, in the plugin's own setup (fallback to English,
 // the language's name in lower case).

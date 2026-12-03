@@ -1,15 +1,15 @@
+import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
 import copy from 'clipboard-copy'
-import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import FleetModal from './FleetModal.vue'
 import AddBoxDialog from '@/components/Fleet/AddBoxDialog.vue'
 import { forgetFleet, openFleet } from '@/components/Fleet/entry'
 import events from '@/events/events'
+import i18n from '@/plugins/i18n'
 import { fleetApi } from '@/service/fleet'
 import { readLeaveWarning } from '@/service/publicShare'
-import i18n from '@/plugins/i18n'
+import FleetModal from './FleetModal.vue'
 
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
 vi.mock('@/service/fleet', () => ({ OFFICIAL_RELAY: 'https://relay.official.test', fleetApi: { status: vi.fn(), setMaster: vi.fn(), setRelay: vi.fn(), join: vi.fn(), leave: vi.fn(), addBox: vi.fn(), rotateCode: vi.fn() } }))

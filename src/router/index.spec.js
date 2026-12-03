@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import router from '@/router'
-import store from '@/store'
 import api from '@/service/api'
+import store from '@/store'
 
 // The real store pulls webpack-only asset requires in with its state; its
 // mutations are all the guard touches.

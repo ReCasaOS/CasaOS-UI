@@ -1,10 +1,10 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import VueDOMPurifyHTML from 'vue-dompurify-html'
-import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
-import TipEditorModal from './TipEditorModal.vue'
+import VueDOMPurifyHTML from 'vue-dompurify-html'
 import { dompurifyOptions } from '@/plugins/dompurify.js'
+import TipEditorModal from './TipEditorModal.vue'
 
 function setup(tips, props = {}) {
 	return mount(TipEditorModal, {

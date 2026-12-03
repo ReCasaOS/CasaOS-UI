@@ -62,11 +62,11 @@
 
 <script>
 import copy from 'clipboard-copy'
-import ShareAppGuard from './ShareAppGuard.vue'
-import ShareNameForm from './ShareNameForm.vue'
-import { appEntry, certText, reasonText, shareErrorText, sharedApps, tunnelText } from './shareWords'
 import { apply, publicShare, publicShareApi, refresh } from '@/service/publicShare'
 import { refreshGuard, shareGuard } from '@/service/shareGuard'
+import ShareAppGuard from './ShareAppGuard.vue'
+import ShareNameForm from './ShareNameForm.vue'
+import { appEntry, certText, reasonText, sharedApps, shareErrorText, tunnelText } from './shareWords'
 
 export default {
 	name: 'ShareAppModal',

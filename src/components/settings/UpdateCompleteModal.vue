@@ -11,7 +11,7 @@
 		<!-- Modal-Card Header End -->
 		<!-- Modal-Card Body Start -->
 		<section class="modal-card-body ">
-			<div class="update-info-container  is-size-14px " v-dompurify-html="markdownToHtml"></div>
+			<div v-dompurify-html="markdownToHtml" class="update-info-container  is-size-14px "></div>
 
 			<section class="settings-card has-anatomy mt-3">
 				<div class="_head">

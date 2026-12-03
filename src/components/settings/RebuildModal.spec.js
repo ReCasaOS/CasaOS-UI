@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import Buefy from 'buefy'
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import RebuildModal from './RebuildModal.vue'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import RebuildModal from './RebuildModal.vue'
 
 // keys are shown as they are, with their values put in, so the assertions read the English
 const $t = (key, values) => key.replace(/\{(\w+)\}/g, (_, name) => values?.[name] ?? `{${name}}`)

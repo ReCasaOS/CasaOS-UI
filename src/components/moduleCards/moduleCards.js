@@ -1,6 +1,6 @@
 import { MODULE_NAME, originOf } from '@/components/settings/osModules'
 import { clean } from '@/components/settings/osPlan'
-import { ROUTE, byteLength, cardUrl, isCardPath } from '@/service/moduleCards'
+import { byteLength, cardUrl, isCardPath, ROUTE } from '@/service/moduleCards'
 
 /**
  * The cards that modules show on the home screens. A module is not trusted as the core is: its description (version 1) is read strictly,
@@ -53,7 +53,7 @@ const REFRESH_DEFAULT = 60
 // the bounds of the card format count characters as the module does, by code points (it cuts by runes): a UTF-16 unit is not a character
 const cut = (value, max) => [...value].slice(0, max).join('')
 const isPlain = value => value !== null && typeof value === 'object' && !Array.isArray(value)
-const has = (table, key) => Object.prototype.hasOwnProperty.call(table, key)
+const has = (table, key) => Object.hasOwn(table, key)
 
 /** The cards that the core lists: [{ name, title, route, foreign, owner }], one per module that is well written. */
 export function cardList(raw) {

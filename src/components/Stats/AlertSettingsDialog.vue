@@ -146,7 +146,7 @@ export default {
 	},
 	methods: {
 		ruleName(rule) {
-			return Object.prototype.hasOwnProperty.call(RULE_NAMES, rule.key) ? this.$t(RULE_NAMES[rule.key]) : this.$t('Rule {key}', { key: rule.name })
+			return Object.hasOwn(RULE_NAMES, rule.key) ? this.$t(RULE_NAMES[rule.key]) : this.$t('Rule {key}', { key: rule.name })
 		},
 		invalid(row, field) {
 			const rule = this.rules[row]

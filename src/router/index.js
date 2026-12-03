@@ -8,11 +8,11 @@
  */
 
 import { createRouter, createWebHashHistory } from 'vue-router'
-import route from './route.js'
+import { LOGIN_PORT_KEY, LOGIN_USER_KEY } from '@/components/logsAndTerminal/terminalLogin'
 import api from '@/service/api'
 import store from '@/store'
-import { LOGIN_PORT_KEY, LOGIN_USER_KEY } from '@/components/logsAndTerminal/terminalLogin'
 import { loginStyleOf } from '@/views/loginStyle'
+import route from './route.js'
 
 const routes = route
 
@@ -21,7 +21,7 @@ const routes = route
 // argument the base falls back to location.pathname, which differs under a
 // test runner where BASE_URL is undefined.
 const router = createRouter({
-	history: createWebHashHistory(process.env.BASE_URL),
+	history: createWebHashHistory(import.meta.env.BASE_URL),
 	routes,
 })
 
@@ -74,64 +74,59 @@ function pageOpen(to) {
 	return !OWNER_PAGES.includes(to.name) || store.getters.canWrite
 }
 
-router.beforeEach(async (to, from, next) => {
+// A guard returns where to go instead of calling next(): v5 deprecates the
+// callback (VUE_ROUTER_R0025, once per navigation). Returning nothing continues
+// the navigation, which is what the bare next() calls meant.
+router.beforeEach(async (to) => {
 	const accessToken = localStorage.getItem('access_token')
 	const requireAuth = to.matched.some(record => record.meta.requireAuth)
 
 	// 判断是否需要初始化
 	const needInitRes = await needInit()
 
-	if (to.path !== '/welcome') {
-		if (needInitRes) {
-			next('/welcome')
-		} else {
-			if (requireAuth && !accessToken) {
-				// where it was going, so signing in ends there and not on the dashboard
-				next(to.fullPath === '/' ? '/login' : { path: '/login', query: { redirect: to.fullPath } })
-			} else {
-				// The `return`s matter: both of these used to fall through to the
-				// unconditional next() below. v4 applies only the first call, so
-				// behaviour is unchanged, but it warns `The "next" callback was
-				// called more than once` on every login and logout.
-				if (!pageOpen(to)) {
-					return next('/')
-				}
-				switch (to.path) {
-					case '/login':
-						if (accessToken) {
-							return next('/')
-						}
-						break
+	if (to.path === '/welcome') {
+		return needInitRes ? undefined : '/login'
+	}
 
-					case '/logout':
-						forgetTokens()
-						store.commit('CLEAR_USER')
-						localStorage.removeItem('wallpaper')
-						localStorage.removeItem('user')
-						// the Terminal's last login is the signed-in person's, not the next one's
-						localStorage.removeItem(LOGIN_USER_KEY)
-						localStorage.removeItem(LOGIN_PORT_KEY)
-						return next('/login')
+	if (needInitRes) {
+		return '/welcome'
+	}
 
-					// No `default` that throws the session away when `version` is not in
-					// localStorage. Which CasaOS version this is says nothing about
-					// whether the person driving the browser is signed in, and nothing
-					// else ever read that key: the only way to fill it was to be sent to
-					// the login page, so the branch existed to undo itself. What it did
-					// in practice was delete the token of somebody who had just signed
-					// in, whenever the version call behind it had not answered -- which
-					// is exactly the minute after an update, and is why signing in took
-					// two attempts.
-				}
-				next()
+	if (requireAuth && !accessToken) {
+		// where it was going, so signing in ends there and not on the dashboard
+		return to.fullPath === '/' ? '/login' : { path: '/login', query: { redirect: to.fullPath } }
+	}
+
+	if (!pageOpen(to)) {
+		return '/'
+	}
+
+	switch (to.path) {
+		case '/login':
+			if (accessToken) {
+				return '/'
 			}
-		}
-	} else {
-		if (needInitRes) {
-			next()
-		} else {
-			next('/login')
-		}
+			break
+
+		case '/logout':
+			forgetTokens()
+			store.commit('CLEAR_USER')
+			localStorage.removeItem('wallpaper')
+			localStorage.removeItem('user')
+			// the Terminal's last login is the signed-in person's, not the next one's
+			localStorage.removeItem(LOGIN_USER_KEY)
+			localStorage.removeItem(LOGIN_PORT_KEY)
+			return '/login'
+
+		// No `default` that throws the session away when `version` is not in
+		// localStorage. Which CasaOS version this is says nothing about
+		// whether the person driving the browser is signed in, and nothing
+		// else ever read that key: the only way to fill it was to be sent to
+		// the login page, so the branch existed to undo itself. What it did
+		// in practice was delete the token of somebody who had just signed
+		// in, whenever the version call behind it had not answered -- which
+		// is exactly the minute after an update, and is why signing in took
+		// two attempts.
 	}
 })
 

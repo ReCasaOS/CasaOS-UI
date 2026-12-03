@@ -2,7 +2,7 @@
 	<div>
 		<div class="ul">
 			<!-- merge fs storage item -->
-			<div class="li" v-if="hasMergerFunction">
+			<div v-if="hasMergerFunction" class="li">
 				<div :class="{ active: isActived }" class="is-flex list-item new-list-item"
 					@click="filePanel.getFileList(filePanel.rootPath)">
 					<div class="cover mr-2 is-flex-shrink-0 is-relative">
@@ -62,11 +62,11 @@
 
 <script>
 import escape from 'lodash/escape'
-import TreeListItem from './TreeListItem.vue'
-import { apiErrorMessage, emptyCloudOnError } from './apiError.js'
 import { snapraidHeld } from '@/components/Storage/snapraidPool'
-import { mixin } from '@/mixins/mixin'
 import events from '@/events/events'
+import { mixin } from '@/mixins/mixin'
+import { apiErrorMessage, emptyCloudOnError } from './apiError.js'
+import TreeListItem from './TreeListItem.vue'
 
 // a partition's room as the storage list gives it (byte counts in strings): { free, size }, or null
 export function usageOf(part) {
@@ -158,7 +158,7 @@ export default {
 						if (held[part.mount_point] === 'parity') {
 							return
 						}
-						if (!mergeRes.find(mp => mp === part.uuid)) {
+						if (!mergeRes.some(mp => mp === part.uuid)) {
 							if (item.type === 'usb') {
 								usbStorageArray.push(part)
 							} else {

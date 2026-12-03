@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { DETAIL_FORMAT, DETAIL_LABELS, FIX_BROKEN, READINESS_ACTIONS, READINESS_CHECKS, READINESS_KEYS, READINESS_OWN_SENTENCES, READINESS_REASONS, canCheckReadiness, detailLabel, formatSize, readinessView } from './osReadiness'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import { canCheckReadiness, DETAIL_FORMAT, DETAIL_LABELS, detailLabel, FIX_BROKEN, formatSize, READINESS_ACTIONS, READINESS_CHECKS, READINESS_KEYS, READINESS_OWN_SENTENCES, READINESS_REASONS, readinessView } from './osReadiness'
 
 // what the window says of a check that did not finish, under its title
 const DID_NOT_FINISH = 'ReCasaOS could not finish this check, so it counts it as a blocker until it can. Check again in a moment.'

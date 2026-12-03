@@ -116,7 +116,7 @@ describe('backupDays', () => {
 	})
 
 	it('is unknown everywhere without runs', () => {
-		expect(states([])).toEqual(Array(7).fill('unknown'))
+		expect(states([])).toEqual(Array.from({ length: 7 }).fill('unknown'))
 	})
 })
 

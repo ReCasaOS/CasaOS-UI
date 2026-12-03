@@ -30,7 +30,7 @@ function v6(s) {
 	if (!groups.every(g => /^[0-9a-f]{1,4}$/i.test(g)) || (halves.length === 1 ? groups.length !== 8 : groups.length > 7)) {
 		return null
 	}
-	const all = [...head, ...Array(8 - groups.length).fill('0'), ...tail].map(g => Number.parseInt(g, 16))
+	const all = [...head, ...Array.from({ length: 8 - groups.length }).fill('0'), ...tail].map(g => Number.parseInt(g, 16))
 	if (embedded) {
 		all.splice(6, 2, ...embedded)
 	}

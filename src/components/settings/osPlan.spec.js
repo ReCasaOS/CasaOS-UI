@@ -1,18 +1,26 @@
 import { describe, expect, it } from 'vitest'
+import en from '@/assets/lang/en_US.json'
+import fr from '@/assets/lang/fr_FR.json'
+import core from './__fixtures__/os-plan-core-answers.json'
+import real from './__fixtures__/os-plan-d11-12.json'
+import runbookAnswer from './__fixtures__/os-plan-runbook-d11-12.json'
 import {
+	callFailure,
+	errorView,
+	phaseOf,
 	PLAN_ACTIONS,
 	PLAN_CALL_ERRORS,
-	PLAN_CONF_REASONS,
 	PLAN_CONF_REASON_UNKNOWN,
-	PLAN_DISK_NOTES,
+	PLAN_CONF_REASONS,
 	PLAN_DISK_NOTE_UNKNOWN,
-	PLAN_ERRORS,
+	PLAN_DISK_NOTES,
 	PLAN_ERROR_NONE,
 	PLAN_ERROR_UNKNOWN,
+	PLAN_ERRORS,
 	PLAN_KEYS,
 	PLAN_PHASES,
-	PLAN_PROBLEMS,
 	PLAN_PROBLEM_UNKNOWN,
+	PLAN_PROBLEMS,
 	PLAN_RUNBOOK_OTHER,
 	PLAN_RUNBOOK_REFUSALS,
 	PLAN_RUNBOOK_UNREADABLE,
@@ -23,15 +31,12 @@ import {
 	PLAN_UPDATE_KINDS,
 	PLAN_VERDICTS,
 	PLAN_WHY,
-	RUNBOOK_OTHER_FAILURE,
-	RUNBOOK_UNREADABLE_FAILURE,
-	callFailure,
-	errorView,
-	phaseOf,
 	planText,
 	planView,
 	readStatus,
 	refusalOf,
+	RUNBOOK_OTHER_FAILURE,
+	RUNBOOK_UNREADABLE_FAILURE,
 	runbookFailure,
 	runbookFileName,
 	runbookView,
@@ -39,11 +44,6 @@ import {
 	scrub,
 	startRefusal,
 } from './osPlan'
-import real from './__fixtures__/os-plan-d11-12.json'
-import core from './__fixtures__/os-plan-core-answers.json'
-import runbookAnswer from './__fixtures__/os-plan-runbook-d11-12.json'
-import en from '@/assets/lang/en_US.json'
-import fr from '@/assets/lang/fr_FR.json'
 
 // The codes of the core (pkg/osplan: plan.go ProblemCodes, failure.go ErrorCodes, seam.go Phases), pinned here: a code added to the
 // core without a sentence here, or dropped from it, is noticed.
@@ -1478,7 +1478,7 @@ describe('the bounds of what the machine says, and what only `true` is', () => {
 		const replaced = [0, 9, 10, 31, 127, 128, 133, 159, 0x202A, 0x202C, 0x202E, 0x2066, 0x2069, 0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0x061C, 0x2060, 0xFEFF, 0x2028, 0x2029, 0xAD, 0xE0000, 0xE0041, 0xE007F]
 		const stay = [32, 126, 160, 0xAC, 0xAE, 0x061B, 0x061D, 0x200A, 0x2010, 0x2027, 0x202F, 0x205F, 0x2061, 0x2065, 0x206A, 0xFEFE, 0xFF00, 0xDFFFF, 0xE0080]
 
-		expect(names(replaced)).toEqual(Array.from({ length: replaced.length }, () => 'a b'))
+		expect(names(replaced)).toEqual(Array.from({ length: replaced.length }).fill('a b'))
 		expect(names(stay)).toEqual(stay.map(code => `a${String.fromCodePoint(code)}b`))
 	})
 
@@ -1623,7 +1623,7 @@ describe('the secrets that a cut would go through', () => {
 
 		const said = errorView({ code: 'sandbox_update_failed', detail }).detail
 		expect(said.join('\n')).not.toMatch(/s3c|user:/)
-		expect(said).toEqual(Array.from({ length: 6 }, () => 'W: x'))
+		expect(said).toEqual(Array.from({ length: 6 }).fill('W: x'))
 		// a text that is not cut keeps its last line
 		expect(errorView({ code: 'sandbox_update_failed', detail: 'W: x\nW: https://user:s3cretpass@host.example/debian' }).detail).toEqual(['W: x', 'W: https://***@host.example/debian'])
 	})

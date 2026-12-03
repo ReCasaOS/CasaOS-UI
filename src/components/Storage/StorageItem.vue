@@ -64,9 +64,9 @@
 <script>
 import delay from 'lodash/delay'
 import escape from 'lodash/escape'
-import RaidStatus from './RaidStatus.vue'
-import { raidLevel } from './raid'
 import { mixin } from '@/mixins/mixin'
+import { raidLevel } from './raid'
+import RaidStatus from './RaidStatus.vue'
 
 export default {
 	name: 'storage-item',

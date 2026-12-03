@@ -52,7 +52,7 @@
 						<b-field :label="$t('Icon URL')" class="mb-0">
 							<p class="control">
 								<span class="button is-static container-icon">
-									<b-image :key="icon" :src="icon" :src-fallback="require('@/assets/img/app/default.svg')"
+									<b-image :key="icon" :src="icon" :src-fallback="$asset('/img/app/default.svg')"
 										class="is-32x32" ratio="1by1" />
 								</span>
 							</p>
@@ -70,11 +70,11 @@
 </template>
 
 <script>
-import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import escape from 'lodash/escape'
-import smoothReflow from '@/mixins/smoothReflow'
-import Business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
+import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import Business_LinkApp from '@/mixins/app/Business_LinkApp'
+import Business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
+import smoothReflow from '@/mixins/smoothReflow'
 
 export default {
 	components: { VeeField, VeeForm },
@@ -152,7 +152,7 @@ export default {
 			this.checkStep(this.$refs.ob1).then(async (valid) => {
 				if (valid) {
 					let listLinkApp = await this.getLinkAppList()
-					if (!listLinkApp.find((item) => {
+					if (!listLinkApp.some((item) => {
 						if (item.name === this.name) {
 							item.hostname = this.hostname
 							item.icon = this.icon
@@ -179,7 +179,7 @@ export default {
 				this.isLoading = false
 				if (res.status == 200) {
 					this.name = ''
-					this.icon = require('@/assets/img/app/default.svg')
+					this.icon = new URL('../../assets/img/app/default.svg', import.meta.url).href
 				} else {
 					this.$buefy.toast.open({
 						message: escape(res.data.message),

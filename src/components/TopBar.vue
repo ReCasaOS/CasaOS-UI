@@ -847,7 +847,7 @@
 				<template #header>
 					{{ $t(showPowerTitle) }}
 					<img v-if="showPowerTitle === 'Now shutting down'"
-						:src="require('@/assets/img/loading/waiting.svg')"
+						:src="$asset('/img/loading/waiting.svg')"
 						alt="pending"
 						class="ml-1 is-24x24">
 				</template>
@@ -861,7 +861,7 @@
 				<button
 					class="ml-2 mr-5 mt-3 mb-3 pr-4 pl-4 _is-normal _has-background-blue is-flex is-align-items-center is-justify-content-center">
 					{{ $t("Connecting") }}
-					<img :src="require('@/assets/img/power/waiting-white.svg')" alt="loading" class="ml-1">
+					<img :src="$asset('/img/power/waiting-white.svg')" alt="loading" class="ml-1">
 				</button>
 			</footer>
 		</b-modal>
@@ -869,37 +869,37 @@
 </template>
 
 <script>
-import { defineAsyncComponent } from 'vue'
 import escape from 'lodash/escape'
+import { defineAsyncComponent } from 'vue'
+import messages from '@/assets/lang'
+import events from '@/events/events'
+import { readThemePreference, setThemePreference } from '@/mixins/app/themePreference'
+import { mixin } from '@/mixins/mixin'
+import { readsAModule } from '@/store/confirmRole'
 import AccountPanel from './account/AccountPanel.vue'
+import ApiWidgetEditor from './apiWidgets/ApiWidgetEditor.vue'
+import { exportWidget, readImport } from './apiWidgets/share'
+import { opensFullScreen, setOpensFullScreen } from './logsAndTerminal/terminalLogin'
 import TerminalPanel from './logsAndTerminal/TerminalPanel.vue'
+import AlertsModal from './settings/AlertsModal.vue'
+import ApiWidgetsModal from './settings/ApiWidgetsModal.vue'
+import AppLaunchModal from './settings/AppLaunchModal.vue'
 import BackupDestinations from './settings/BackupDestinations.vue'
 import CloudSync from './settings/CloudSync.vue'
 import { syncAvailable } from './settings/cloudSyncText.js'
-import PortPanel from './settings/PortPanel.vue'
-import UpdateModal from './settings/UpdateModal.vue'
-import SystemPackageUpdateModal from './settings/SystemPackageUpdateModal.vue'
-import AppLaunchModal from './settings/AppLaunchModal.vue'
-import TelemetryPreviewModal from './settings/TelemetryPreviewModal.vue'
-import AlertsModal from './settings/AlertsModal.vue'
 import FeedsModal from './settings/FeedsModal.vue'
-import ApiWidgetsModal from './settings/ApiWidgetsModal.vue'
-import ApiWidgetEditor from './apiWidgets/ApiWidgetEditor.vue'
-import { exportWidget, readImport } from './apiWidgets/share'
-import { openWithEscape } from './VirtualMachines/modalStack'
-import WeatherModal from './settings/WeatherModal.vue'
-import OsSupportModal from './settings/OsSupportModal.vue'
 import ModulesModal from './settings/ModulesModal.vue'
 import { listView } from './settings/osModules'
 import { osBadge } from './settings/osSupport'
+import OsSupportModal from './settings/OsSupportModal.vue'
 import { powerRefusal } from './settings/osUpgrade'
-import { opensFullScreen, setOpensFullScreen } from './logsAndTerminal/terminalLogin'
-import { mixin } from '@/mixins/mixin'
-import { readsAModule } from '@/store/confirmRole'
-import { readThemePreference, setThemePreference } from '@/mixins/app/themePreference'
-import messages from '@/assets/lang'
+import PortPanel from './settings/PortPanel.vue'
+import SystemPackageUpdateModal from './settings/SystemPackageUpdateModal.vue'
+import TelemetryPreviewModal from './settings/TelemetryPreviewModal.vue'
+import UpdateModal from './settings/UpdateModal.vue'
+import WeatherModal from './settings/WeatherModal.vue'
 
-import events from '@/events/events'
+import { openWithEscape } from './VirtualMachines/modalStack'
 
 const systemConfigName = 'system'
 

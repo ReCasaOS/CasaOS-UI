@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LOGIN_STYLE_KEY, cacheLoginStyle, cachedLoginStyle, loginStyleOf } from './loginStyle'
+import { cachedLoginStyle, cacheLoginStyle, LOGIN_STYLE_KEY, loginStyleOf } from './loginStyle'
 
 function memory(initial = {}) {
 	const data = { ...initial }

@@ -95,8 +95,8 @@
 
 <script>
 import escape from 'lodash/escape'
-import { DEFAULT_FOLDER, POOL, POOL_STEPS, createSnapRaid, errorMessage, folderProblem, normalizeFolder, parityChoices, poolDisks, suggestParity } from './snapraidPool'
 import { renderSize } from '@/mixins/file_utils'
+import { createSnapRaid, DEFAULT_FOLDER, errorMessage, folderProblem, normalizeFolder, parityChoices, POOL, POOL_STEPS, poolDisks, suggestParity } from './snapraidPool'
 
 export default {
 	name: 'snap-raid-create',

@@ -1,6 +1,6 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import Settings from './Settings.vue'
 

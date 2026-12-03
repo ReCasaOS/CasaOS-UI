@@ -50,14 +50,14 @@
 </template>
 
 <script>
-import { shallowRef } from 'vue'
 import FileSaver from 'file-saver'
 import escape from 'lodash/escape'
-import { MAX_LINES, colorOf, cursorAt, insertRows, skippedMarker, toRow } from './logsModel'
-import { createLocalStream, createRelayPoller } from './sources'
-import { visibleRange } from './virtualList'
+import { shallowRef } from 'vue'
 import { logsApi } from '@/service/logs'
 import { instance } from '@/service/service.js'
+import { colorOf, cursorAt, insertRows, MAX_LINES, skippedMarker, toRow } from './logsModel'
+import { createLocalStream, createRelayPoller } from './sources'
+import { visibleRange } from './virtualList'
 
 const PAGE = 500
 const FORWARD_PAGE = 1000

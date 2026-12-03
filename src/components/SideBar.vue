@@ -17,32 +17,32 @@
 </template>
 
 <script>
-import lowerFirst from 'lodash/lowerFirst'
 import camelCase from 'lodash/camelCase'
 import find from 'lodash/find'
 import isEqual from 'lodash/isEqual'
-import Settings from '@/components/widgets/Settings.vue'
-import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
-import { cardsMixin } from '@/components/moduleCards/cardsMixin'
+import lowerFirst from 'lodash/lowerFirst'
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
+import { cardsMixin } from '@/components/moduleCards/cardsMixin'
+import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
 import { CARD_ICON_FALLBACK, isTileOnly } from '@/components/moduleCards/moduleCards'
+import Settings from '@/components/widgets/Settings.vue'
 import { combineWidgetSettings, withAbsent } from '@/components/widgets/widgetOrder'
 
-const widgetsComponents = require.context(
-	'@/widgets',
-	false,
-	/.vue$/,
+const widgetsModules = import.meta.glob('../widgets/*.vue', { eager: true })
+const widgetsComponents = Object.assign(
+	fileName => widgetsModules[fileName],
+	{ keys: () => Object.keys(widgetsModules) },
 )
 
 const widgetsConfig = 'widgets_config'
 
 export default {
 	name: 'SideBar',
-	mixins: [cardsMixin, apiWidgetsMixin],
 	components: {
 		ModuleCard,
 		Settings,
 	},
+	mixins: [cardsMixin, apiWidgetsMixin],
 	data() {
 		return {
 			isLoading: true,

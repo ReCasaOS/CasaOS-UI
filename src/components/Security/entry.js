@@ -42,7 +42,7 @@ export function securityApplication() {
 		id: 'security',
 		name: SECURITY_APP_NAME,
 		title: { en_us: 'Security' },
-		icon: require('@/assets/img/app/security.svg'),
+		icon: new URL('../../assets/img/app/security.svg', import.meta.url).href,
 		status: 'running',
 		app_type: 'system',
 	}

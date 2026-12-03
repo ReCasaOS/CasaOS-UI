@@ -1,11 +1,11 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import i18n from '@/plugins/i18n'
+import { raidOfStorage } from '@/components/Storage/raid'
 import RaidStatus from '@/components/Storage/RaidStatus.vue'
 import StorageManagerPanel from '@/components/Storage/StorageManagerPanel.vue'
-import { raidOfStorage } from '@/components/Storage/raid'
+import i18n from '@/plugins/i18n'
 
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
 vi.mock('lottie-web-vue', () => ({ default: { name: 'lottie-animation', template: '<div/>' } }))

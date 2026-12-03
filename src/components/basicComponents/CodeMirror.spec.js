@@ -2,9 +2,9 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { h } from 'vue'
-import CodeMirrorEditor from './CodeMirror.vue'
 import ComposeEditor from '@/components/Apps/ComposeEditor.vue'
 import EnvEditor from '@/components/Apps/EnvEditor.vue'
+import CodeMirrorEditor from './CodeMirror.vue'
 
 /**
  * The compose editor is where users type their app's YAML, so the only failures
@@ -61,11 +61,15 @@ describe('codeMirror wrapper', () => {
 	})
 
 	it('gives the textarea back on destroy', () => {
+		// CodeMirror 6 paints a contenteditable `.cm-content` instead of a hidden
+		// textarea, so teardown is proven by the editor DOM going away entirely.
 		const { wrapper } = editor('a: 1')
-		expect(wrapper.element.querySelector('.CodeMirror')).not.toBeNull()
+		expect(wrapper.element.querySelector('.cm-editor')).not.toBeNull()
+		expect(wrapper.element.querySelector('.cm-content')).not.toBeNull()
 		wrapper.unmount()
 		expect(wrapper.element.querySelector('.CodeMirror')).toBeNull()
-		expect(wrapper.element.querySelector('textarea')).not.toBeNull()
+		expect(wrapper.element.querySelector('.cm-editor')).toBeNull()
+		expect(wrapper.element.querySelector('.cm-content')).toBeNull()
 	})
 })
 
@@ -75,7 +79,7 @@ describe('codeMirror wrapper', () => {
 // .env editor sent the JSON of it ({"isTrusted":true,"_vts":...}) as the app's .env.
 describe('native input events inside the editor', () => {
 	function typed(wrapper) {
-		wrapper.element.querySelector('.CodeMirror textarea').dispatchEvent(new Event('input', { bubbles: true }))
+		wrapper.element.querySelector('.CodeMirror .cm-content').dispatchEvent(new Event('input', { bubbles: true }))
 	}
 
 	it('never reach the parent as if they were the text', () => {

@@ -53,7 +53,7 @@
 			<!-- Modal-Card Header Start -->
 			<header :class="{ 'setting-compose-panel': currentSlide == 1 && isCasa }" class="modal-card-head _b-line has-tile">
 				<span :class="{ 'is-plain': currentSlide > 0 }" class="_tile" aria-hidden="true">
-					<img v-if="headImage && failedHeadImage !== headImage" :src="headImage" alt="" class="_app-icon" @error="failedHeadImage = headImage" />
+					<img v-if="headImage && failedHeadImage !== headImage" :src="headImage" alt="" class="_app-icon" @error="failedHeadImage = headImage">
 					<b-icon v-else :icon="headIcon" />
 				</span>
 				<div class="is-flex-grow-1 _text">
@@ -118,17 +118,17 @@
 										:key="index + item.title + item.id"
 										class="pb-5">
 										<div class="gap" @click="showAppDetial(item.id)">
-											<b-image :placeholder="require('@/assets/img/app/swiper_placeholder.png')"
+											<b-image :placeholder="$asset('/img/app/swiper_placeholder.png')"
 												:src="item.thumbnail"
-												:src-fallback="require('@/assets/img/app/swiper_placeholder.png')"
+												:src-fallback="$asset('/img/app/swiper_placeholder.png')"
 												class="border-8 is-clickable"
 												ratio="16by9" />
 										</div>
 										<div class="is-flex pt-5 is-align-items-center">
 											<div class="mr-3" @click="showAppDetial(item.id)">
-												<b-image :placeholder="require('@/assets/img/app/default.svg')"
+												<b-image :placeholder="$asset('/img/app/default.svg')"
 													:src="item.icon"
-													:src-fallback="require('@/assets/img/app/default.svg')"
+													:src-fallback="$asset('/img/app/default.svg')"
 													class="is-64x64 is-clickable icon-shadow" />
 											</div>
 											<div class="is-flex-grow-1 mr-4 is-clickable"
@@ -287,7 +287,7 @@
 								<div class="is-flex">
 									<div class="mr-4 is-clickable" @click="showAppDetial(item.id)">
 										<b-image :src="item.icon"
-											:src-fallback="require('@/assets/img/app/default.svg')"
+											:src-fallback="$asset('/img/app/default.svg')"
 											class="is-64x64 icon-shadow"
 											style="display: flex; align-items: center"
 											webp-fallback=".jpg" />
@@ -354,7 +354,7 @@
 								<div class="is-flex is-align-items-center">
 									<div class="mr-4 is-clickable" @click="showAppDetial(item.id)">
 										<b-image :src="item.icon"
-											:src-fallback="require('@/assets/img/app/default.svg')"
+											:src-fallback="$asset('/img/app/default.svg')"
 											class="is-64x64 icon-shadow"
 											webp-fallback=".jpg" />
 									</div>
@@ -545,7 +545,7 @@
 									<span class="button is-static container-icon">
 										<b-image :key="settingData.icon"
 											:src="settingData.icon"
-											:src-fallback="require('@/assets/img/app/default.svg')"
+											:src-fallback="$asset('/img/app/default.svg')"
 											class="is-32x32"
 											ratio="1by1" />
 									</span>
@@ -592,7 +592,7 @@
 			<section v-if="currentSlide == 2" :class="{ _hideOverflow: !isCasa }" class="modal-card-body pt-3 _b-line">
 				<div :class="{ _failed: currentInstallAppError }" class="installing-warpper settings-card mb-5">
 					<div v-if="!currentInstallAppError" class="is-flex is-align-items-center is-justify-content-center">
-						<LottieAnimation :animation-data="require('@/assets/ani/loading.json')"
+						<LottieAnimation :animation-data="loadingAnimation"
 							:auto-play="true"
 							:loop="true"
 							class="install-animation mt-5 mb-2" />
@@ -664,37 +664,38 @@
 </template>
 
 <script>
-import { defineAsyncComponent } from 'vue'
-import LottieAnimation from 'lottie-web-vue'
-import uniq from 'lodash/uniq'
+import { vOnClickOutside } from '@vueuse/components'
+import FileSaver from 'file-saver'
+import debounce from 'lodash/debounce'
+import escape from 'lodash/escape'
 import isNull from 'lodash/isNull'
 import orderBy from 'lodash/orderBy'
-import debounce from 'lodash/debounce'
-import FileSaver from 'file-saver'
-import { Swiper, SwiperSlide } from 'swiper/vue'
+import uniq from 'lodash/uniq'
+import LottieAnimation from 'lottie-web-vue'
 import { Navigation } from 'swiper/modules'
+import { Swiper, SwiperSlide } from 'swiper/vue'
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
+import { defineAsyncComponent } from 'vue'
 import { parse } from 'yaml'
-import { vOnClickOutside } from '@vueuse/components'
-import escape from 'lodash/escape'
+import loadingAnimation from '@/assets/ani/loading.json'
+import AppDetailInfo from '@/components/Apps/AppDetailInfo.vue'
+import AppsInstallationLocation from '@/components/Apps/AppsInstallationLocation'
+import AppStoreSourceManagement from '@/components/Apps/AppStoreSourceManagement.vue'
+import ComposeConfig from '@/components/Apps/ComposeConfig.vue'
+import ComposeEditor from '@/components/Apps/ComposeEditor.vue'
+import ContainersTab from '@/components/Apps/ContainersTab.vue'
+import { CONTAINER_STATES, pickContainerId } from '@/components/Apps/containerSummary'
+import EnvEditor from '@/components/Apps/EnvEditor.vue'
+import GitRepoTab from '@/components/Apps/GitRepoTab.vue'
+import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
+import { categoryMenu } from '@/mixins/app/appStoreCategories'
+import business_OpenThirdApp from '@/mixins/app/Business_OpenThirdApp'
+import business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
+import { ice_i18n } from '@/mixins/base/common-i18n'
 import ImportPanel from '../forms/ImportPanel.vue'
 import { withInstallEnv } from '../forms/installEnv'
 import AppSideBar from './AppSideBar.vue'
 import AppTerminalPanel from './AppTerminalPanel.vue'
-import AppStoreSourceManagement from '@/components/Apps/AppStoreSourceManagement.vue'
-import { ice_i18n } from '@/mixins/base/common-i18n'
-import { categoryMenu } from '@/mixins/app/appStoreCategories'
-import AppDetailInfo from '@/components/Apps/AppDetailInfo.vue'
-import ComposeConfig from '@/components/Apps/ComposeConfig.vue'
-import ComposeEditor from '@/components/Apps/ComposeEditor.vue'
-import EnvEditor from '@/components/Apps/EnvEditor.vue'
-import ContainersTab from '@/components/Apps/ContainersTab.vue'
-import GitRepoTab from '@/components/Apps/GitRepoTab.vue'
-import { CONTAINER_STATES, pickContainerId } from '@/components/Apps/containerSummary'
-import business_OpenThirdApp from '@/mixins/app/Business_OpenThirdApp'
-import business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
-import AppsInstallationLocation from '@/components/Apps/AppsInstallationLocation'
-import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
 
 const data = [
 	'AUDIT_CONTROL',
@@ -791,6 +792,7 @@ export default {
 
 	data() {
 		return {
+			loadingAnimation,
 			// an icon that did not load: the head falls back to its tile
 			failedHeadImage: '',
 			timer: 0,

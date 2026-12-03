@@ -21,7 +21,7 @@ let adapter
 function outcome(call) {
 	return Promise.race([
 		call.then(() => 'answered', () => 'failed'),
-		new Promise(resolve => setTimeout(() => resolve('left waiting'), 2000)),
+		new Promise(resolve => setTimeout(resolve, 2000, 'left waiting')),
 	])
 }
 

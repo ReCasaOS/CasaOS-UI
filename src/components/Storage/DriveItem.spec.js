@@ -1,6 +1,6 @@
+import { shallowMount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
-import { shallowMount } from '@vue/test-utils'
 import DriveItem from './DriveItem.vue'
 
 function mountItem(props) {

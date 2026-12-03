@@ -45,10 +45,10 @@
 <script>
 import copy from 'clipboard-copy'
 import escape from 'lodash/escape'
-import ShareNameForm from './ShareNameForm.vue'
-import { certText, reasonText, shareErrorText, sharedApps, tunnelText } from './shareWords'
 import { apply, publicShare, publicShareApi, refresh } from '@/service/publicShare'
 import { refreshGuard } from '@/service/shareGuard'
+import ShareNameForm from './ShareNameForm.vue'
+import { certText, reasonText, sharedApps, shareErrorText, tunnelText } from './shareWords'
 
 export default {
 	name: 'ShareSection',

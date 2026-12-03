@@ -6,8 +6,8 @@
  * apexcharts builds its tooltip as HTML, so the series NAME it receives is escaped first (`name`); `label` is for Vue text.
  */
 import escape from 'lodash/escape'
-import { FORMAT_KEYS, formatNumber, formatTime, formatValue } from './statsFormat'
 import { clean } from '@/components/settings/osPlan'
+import { FORMAT_KEYS, formatNumber, formatTime, formatValue } from './statsFormat'
 
 const MAX_ITEMS = 500
 const MAX_SERIES = 500
@@ -32,7 +32,7 @@ export const GROUPS = [
 
 const KINDS = GROUPS.flatMap(g => g.kinds)
 
-const own = (table, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined
+const own = (table, key) => typeof key === 'string' && Object.hasOwn(table, key) ? table[key] : undefined
 const isPlain = v => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isNumber = v => typeof v === 'number' && Number.isFinite(v)
 const saneValue = v => isNumber(v) && v >= 0 && v <= MAX_VALUE ? v : null

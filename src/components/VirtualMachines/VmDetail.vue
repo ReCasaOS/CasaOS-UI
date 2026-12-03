@@ -21,15 +21,15 @@
 
 		<!-- power: the buttons the state allows, the rest in a menu -->
 		<div class="power-bar">
-			<b-button rounded v-if="actions.start" :loading="busy" icon-left="play" size="is-small" class="power-btn is-go"
+			<b-button v-if="actions.start" rounded :loading="busy" icon-left="play" size="is-small" class="power-btn is-go"
 				@click="power('start')">{{ $t('Start') }}</b-button>
-			<b-button rounded v-if="actions.resume" :loading="busy" icon-left="play" size="is-small" class="power-btn is-go"
+			<b-button v-if="actions.resume" rounded :loading="busy" icon-left="play" size="is-small" class="power-btn is-go"
 				@click="power('resume')">{{ $t('Resume') }}</b-button>
-			<b-button rounded v-if="actions.shutdown" :disabled="busy" icon-left="power" size="is-small" class="power-btn is-stop"
+			<b-button v-if="actions.shutdown" rounded :disabled="busy" icon-left="power" size="is-small" class="power-btn is-stop"
 				@click="power('shutdown')">{{ $t('Shut down') }}</b-button>
-			<b-button rounded v-if="actions.reboot" :disabled="busy" icon-left="restart" size="is-small" class="power-btn is-restart"
+			<b-button v-if="actions.reboot" rounded :disabled="busy" icon-left="restart" size="is-small" class="power-btn is-restart"
 				@click="power('reboot')">{{ $t('Restart') }}</b-button>
-			<b-button rounded v-if="actions.forceOff" :disabled="busy" icon-left="alert-outline" size="is-small"
+			<b-button v-if="actions.forceOff" rounded :disabled="busy" icon-left="alert-outline" size="is-small"
 				class="power-btn is-force" @click="power('force-off')">{{ $t('Force off') }}</b-button>
 
 			<div class="ml-auto is-flex">
@@ -43,7 +43,7 @@
 					</b-dropdown-item>
 				</b-dropdown>
 				<!-- asks first: the delete dialog says what goes and what stays -->
-				<b-button rounded v-if="actions.remove" :disabled="busy" :title="$t('Delete')" icon-left="delete-outline"
+				<b-button v-if="actions.remove" rounded :disabled="busy" :title="$t('Delete')" icon-left="delete-outline"
 					size="is-small" class="power-btn is-force ml-2" @click="$emit('action', 'delete', current)" />
 			</div>
 		</div>
@@ -111,9 +111,9 @@
 								<b-button rounded :disabled="saving" class="ml-1" size="is-small" @click="undoDisk(disk)">{{ $t('Undo') }}</b-button>
 							</template>
 							<template v-else>
-								<b-button rounded v-if="diskActions(current, disk).resize" :disabled="saving" class="ml-1" size="is-small"
+								<b-button v-if="diskActions(current, disk).resize" rounded :disabled="saving" class="ml-1" size="is-small"
 									@click="openDisk(disk, 'resize')">{{ $t('Grow…') }}</b-button>
-								<b-button rounded v-if="!disk.boot && current.managed"
+								<b-button v-if="!disk.boot && current.managed" rounded
 									:disabled="saving || !diskActions(current, disk).remove || hasSnapshots"
 									:title="removeTitle(disk)" class="ml-1" size="is-small"
 									@click="openDisk(disk, 'remove')">{{ $t('Remove…') }}</b-button>
@@ -157,7 +157,7 @@
 						</div>
 					</div>
 
-					<b-field grouped group-multiline v-if="canAddDisk(current)" class="mt-2" :message="addMessage">
+					<b-field v-if="canAddDisk(current)" grouped group-multiline class="mt-2" :message="addMessage">
 						<b-numberinput v-model="addSize" :aria-minus-label="$t('Decrease')" :aria-plus-label="$t('Increase')" :disabled="hasSnapshots" :min="1" controls-position="compact" expanded
 							size="is-small"></b-numberinput>
 						<p class="control unit">GB</p>
@@ -217,7 +217,7 @@
 								<b-button rounded :disabled="saving" class="ml-1" size="is-small"
 									@click="removedPorts = removedPorts.filter(k => k !== portKey(port))">{{ $t('Undo') }}</b-button>
 							</template>
-							<b-button rounded v-else :disabled="saving" class="ml-1" size="is-small" @click="removedPorts.push(portKey(port))">
+							<b-button v-else rounded :disabled="saving" class="ml-1" size="is-small" @click="removedPorts.push(portKey(port))">
 								{{ $t('Remove') }}
 							</b-button>
 						</div>
@@ -320,7 +320,7 @@
 								</p>
 							</b-field>
 						</div>
-						<b-button rounded v-else :disabled="!host.virtiofs || shareBusy" icon-left="folder-plus-outline"
+						<b-button v-else rounded :disabled="!host.virtiofs || shareBusy" icon-left="folder-plus-outline"
 							size="is-small" @click="pickShareFolder">{{ $t('Share a folder…') }}</b-button>
 					</div>
 				</section>
@@ -378,13 +378,13 @@
 </template>
 
 <script>
+import vmApi from './api'
 import DownloadModal from './DownloadModal.vue'
 import NetworkField from './NetworkField.vue'
 import OsField from './OsField.vue'
 import OsIcon from './OsIcon.vue'
 import PathPicker from './PathPicker.vue'
 import ResourcesFields from './ResourcesFields.vue'
-import vmApi from './api'
 import {
 	addressForm,
 	addressRequest,
@@ -408,8 +408,8 @@ import {
 	portLabel,
 	samePorts,
 	shareProblem,
-	shareTagFor,
 	sharesRequest,
+	shareTagFor,
 	stateDot,
 	stateLabel,
 	updateRequest,

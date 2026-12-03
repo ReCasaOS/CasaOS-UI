@@ -1,11 +1,11 @@
+import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { flushPromises, mount } from '@vue/test-utils'
-import { reactive } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import AccountsModal from './AccountsModal.vue'
-import getters from '@/store/getters'
+import { reactive } from 'vue'
 import i18n from '@/plugins/i18n'
+import getters from '@/store/getters'
+import AccountsModal from './AccountsModal.vue'
 
 const api = vi.hoisted(() => ({ listAccounts: vi.fn(), createAccount: vi.fn(), deleteAccount: vi.fn(), setRights: vi.fn(), setFolders: vi.fn() }))
 vi.mock('@/components/VirtualMachines/PathPicker.vue', () => ({ default: { render: () => null } }))

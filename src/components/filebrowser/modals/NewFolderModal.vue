@@ -14,9 +14,9 @@
 			<!-- the name, beside the picture of what is made -->
 			<section class="settings-card has-anatomy">
 				<div class="_head">
-					<span class="_tile is-plain" aria-hidden="true"><img :src="require('@/assets/img/filebrowser/folder-default.svg')" alt=""></span>
+					<span class="_tile is-plain" aria-hidden="true"><img :src="$asset('/img/filebrowser/folder-default.svg')" alt=""></span>
 					<b-field :message="errors" :type="errorType" class="_grow mb-0" expanded>
-						<b-input v-model="folderName" @keyup.enter="createFolder" ref="inputs"
+						<b-input ref="inputs" v-model="folderName" @keyup.enter="createFolder"
 							@update:model-value="folderName = folderName.replace(/\//g, '')"></b-input>
 					</b-field>
 				</div>
@@ -69,8 +69,8 @@
 
 <script>
 import path from 'path'
-import { mixin } from '@/mixins/mixin'
 import SambaUsersModal from '@/components/filebrowser/shared/SambaUsersModal.vue'
+import { mixin } from '@/mixins/mixin'
 
 export default {
 	mixins: [mixin],

@@ -3,7 +3,7 @@
 // `size: 'compact'` for an API widget that is a chip in the top bar).
 //
 // The zones: 'bar' (the chips of the top bar), 'top' (the row of measures), 'side' (the left column), 'below' (under the apps).
-import { ZONES, isCompact } from '@/components/widgets/widgetOrder'
+import { isCompact, ZONES } from '@/components/widgets/widgetOrder'
 
 // a panel has no form for the top row yet: only the five measures go there
 const PANEL_ZONES = ['side', 'below']

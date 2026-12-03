@@ -1,9 +1,9 @@
+import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import Ports from './Ports.vue'
 import i18n from '@/plugins/i18n'
+import Ports from './Ports.vue'
 import '@/plugins/vee-validate'
 
 vi.mock('@/assets/lang', () => ({ default: { en_us: {} } }))

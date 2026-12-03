@@ -1,9 +1,9 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
-import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import EnvEditor from './EnvEditor.vue'
 import i18n from '@/plugins/i18n'
+import EnvEditor from './EnvEditor.vue'
 
 // require.context has no Vite equivalent; an empty table makes $t return its key.
 vi.mock('@/assets/lang', () => ({ default: { en_us: {} } }))
