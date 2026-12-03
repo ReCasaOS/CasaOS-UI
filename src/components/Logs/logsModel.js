@@ -87,7 +87,8 @@ export function toRow(x) {
 
 // Merges rows into a buffer sorted by at, skipping known keys, trimmed to MAX_LINES from the front.
 // keys is the caller's Set of the buffer's keys and is updated in place (returned as is); the buffer array is never changed.
-export function insertRows(buffer, rows, keys = new Set(buffer.map(r => r.key))) {
+// Past MAX_LINES the oldest rows go; with keep 'oldest' (a page read before the buffer) the newest go instead.
+export function insertRows(buffer, rows, keys = new Set(buffer.map(r => r.key)), { keep = 'newest' } = {}) {
 	const fresh = rows.filter((r) => {
 		if (keys.has(r.key)) {
 			return false
@@ -110,10 +111,12 @@ export function insertRows(buffer, rows, keys = new Set(buffer.map(r => r.key)))
 		}
 	}
 	const dropped = Math.max(0, out.length - MAX_LINES)
-	for (let i = 0; i < dropped; i++) {
-		keys.delete(out[i].key)
+	const gone = keep === 'oldest' ? out.slice(out.length - dropped) : out.slice(0, dropped)
+	gone.forEach(r => keys.delete(r.key))
+	if (!dropped) {
+		return { buffer: out, keys, dropped }
 	}
-	return { buffer: dropped ? out.slice(dropped) : out, keys, dropped }
+	return { buffer: keep === 'oldest' ? out.slice(0, MAX_LINES) : out.slice(dropped), keys, dropped }
 }
 
 export const skippedMarker = (n, at) => ({ kind: 'marker', key: `marker/${at?.getTime?.() || 0}/${n}`, at, n, text: n ? `${n} lines skipped` : 'catching up' })

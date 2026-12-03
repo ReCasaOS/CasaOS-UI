@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FileSaver from 'file-saver'
 import LogStream from './LogStream.vue'
+import { MAX_LINES } from './logsModel'
 import { logsApi } from '@/service/logs'
 import { instance } from '@/service/service.js'
 import i18n from '@/plugins/i18n'
@@ -244,6 +245,44 @@ describe('the log stream', () => {
 		await mountStream({ box: 'b1' })
 		expect(FakeSocket.all).toHaveLength(0)
 		expect(logsApi.query).toHaveBeenLastCalledWith('b1', { app: ['plex'], since: 'c3', limit: 500 })
+	})
+
+	it('does not show again, after Clear, the rows a fleet box sends again', async () => {
+		// past its newest cursor the relay answers the same rows, without a next cursor
+		logsApi.query.mockImplementation((box, p) => (p.since === 'c3' ? page(LINES) : p.since ? page(LINES, 'c3') : page([...LINES].reverse(), 'c1')))
+		await mountStream({ box: 'b1' })
+		await tick(3100)
+		expect(rows()).toHaveLength(3)
+		wrapper.vm.clear()
+		await tick(3100)
+		expect(rows()).toHaveLength(0)
+		// a line newer than what was cleared still comes
+		logsApi.query.mockImplementation(() => page([...LINES, line(5)]))
+		await tick(3100)
+		await tick(200)
+		expect(rows().map(r => r.text())).toEqual([expect.stringContaining('line 5')])
+	})
+
+	it('goes on reading older pages past a full buffer, letting the newest rows go, and Now reads them again', async () => {
+		await mountStream()
+		const at = i => new Date(Date.parse('2026-11-06T11:00:00Z') + i * 1000)
+		wrapper.vm.buffer = Array.from({ length: MAX_LINES }, (_, i) => ({ key: `k${i}`, at: at(i), kind: 'line', app: 'plex', service: 'plex', text: `full ${i}`, level: 'info' }))
+		wrapper.vm.keys = new Set(wrapper.vm.buffer.map(r => r.key))
+		wrapper.vm.oldestCursor = 'old'
+		wrapper.vm.exhausted = false
+		logsApi.query.mockImplementation((box, p) => (p.before ? page([line(1)], 'older-cursor') : page([...LINES].reverse(), 'c1')))
+		await wrapper.vm.loadOlder()
+		expect(wrapper.vm.buffer).toHaveLength(MAX_LINES)
+		expect(wrapper.vm.buffer[0].text).toBe('line 1')
+		expect(wrapper.vm.buffer.at(-1).text).toBe(`full ${MAX_LINES - 2}`)
+		expect(wrapper.vm.exhausted).toBe(false)
+		expect(wrapper.vm.paused).toBe(true)
+		// the end of the list is no longer now: Now is a fresh live read
+		const calls = logsApi.query.mock.calls.length
+		wrapper.vm.jumpToNow()
+		await flushPromises()
+		expect(logsApi.query.mock.calls.length).toBeGreaterThan(calls)
+		expect(wrapper.vm.buffer.map(r => r.text)).toEqual(['line 1', 'line 2', 'line 3'])
 	})
 
 	it('stops the stream and the batching on unmount', async () => {

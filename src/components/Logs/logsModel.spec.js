@@ -95,6 +95,18 @@ describe('logsModel', () => {
 		expect(second.dropped).toBe(0)
 	})
 
+	it('keeps the oldest rows when asked, for a page read before the buffer', () => {
+		const full = insertRows([], Array.from({ length: MAX_LINES }, (_, i) => row(`10:${String(i % 60).padStart(2, '0')}`, `n${i}`)))
+		const older = [row('09:00', 'a'), row('09:01', 'b')]
+		const { buffer, keys, dropped } = insertRows(full.buffer, older, full.keys, { keep: 'oldest' })
+		expect(buffer).toHaveLength(MAX_LINES)
+		expect(dropped).toBe(2)
+		expect(buffer.slice(0, 2).map(r => r.text)).toEqual(older.map(r => r.text))
+		// the newest two are gone, and so are their keys
+		expect(keys.has(full.buffer.at(-1).key)).toBe(false)
+		expect(keys.has(buffer.at(-1).key)).toBe(true)
+	})
+
 	it('updates the key set of the caller in place and returns it', () => {
 		const keys = new Set()
 		const { buffer, keys: same } = insertRows([], [row('10:00')], keys)
