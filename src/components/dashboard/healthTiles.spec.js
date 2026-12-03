@@ -323,3 +323,53 @@ describe('a backup somebody stopped', () => {
 		expect(backupTile([{ app: 'happy_rik', started_at: '2026-11-09T07:00:00Z', error: 'stopped from the interface: copying /DATA/AppData/overseerr/config: context canceled' }]).status).toBe('stopped')
 	})
 })
+
+describe('a RAID in attentionItems', () => {
+	const healthy = { health: 'passed', snapraid: null, backup: { status: 'ok' } }
+	const tr = (key, values = {}) => Object.keys(values).reduce((text, k) => text.replace(`{${k}}`, values[k]), key)
+	const md = { engine: 'md', name: 'md0', state: 'degraded', missing: 1, members: [{ name: 'sdb1', disk: 'sdb', state: 'active' }] }
+	const mirror = over => ({ engine: 'btrfs', managed: true, name: 'btrfs-f7820445', state: 'ok', missing: 0, members: [{ name: 'sdb1', disk: 'sdb', state: 'active', errors: 0 }, { name: 'sdc1', disk: 'sdc', state: 'active', errors: 0 }], ...over })
+
+	it('says nothing of arrays that are fine, or when there is no list', () => {
+		expect(attentionItems({ ...healthy, raid: [mirror()] }, tr)).toEqual([])
+		expect(attentionItems({ ...healthy, raid: undefined }, tr)).toEqual([])
+	})
+
+	it('says an mdadm array lost a disk', () => {
+		expect(attentionItems({ ...healthy, raid: [md] }, tr)).toEqual([{ key: 'raid_md0', level: 'danger', text: 'The RAID md0 lost a disk: replace a disk' }])
+	})
+
+	it('names the disk a Btrfs mirror lost, as it was kept', () => {
+		const lost = mirror({ state: 'degraded', missing: 1, members: [{ name: 'sdb1', disk: 'sdb', state: 'active' }, { name: 'missing', disk: 'sdc', state: 'missing' }] })
+		expect(attentionItems({ ...healthy, raid: [lost] }, tr)).toEqual([{ key: 'raid_btrfs-f7820445', level: 'danger', text: 'The RAID btrfs-f7820445 lost a disk: replace sdc' }])
+	})
+
+	it('says an array that does not run cannot be read', () => {
+		expect(attentionItems({ ...healthy, raid: [mirror({ state: 'inactive' })] }, tr)[0]).toEqual({ key: 'raid_btrfs-f7820445', level: 'danger', text: 'The RAID btrfs-f7820445 cannot be read' })
+	})
+
+	it('warns of a disk with errors, and of a disk that came back', () => {
+		const errors = mirror({ members: [{ name: 'sdb1', disk: 'sdb', state: 'active', errors: 0 }, { name: 'sdc1', disk: 'sdc', state: 'faulty', errors: 12 }] })
+		expect(attentionItems({ ...healthy, raid: [errors] }, tr)).toEqual([{ key: 'raid_btrfs-f7820445', level: 'warning', text: 'A disk of the RAID btrfs-f7820445 reports errors (sdc)' }])
+		const back = mirror({ state: 'degraded', reason: 'a disk came back: the mirror needs a resync' })
+		expect(attentionItems({ ...healthy, raid: [back] }, tr)).toEqual([{ key: 'raid_btrfs-f7820445', level: 'warning', text: 'The RAID btrfs-f7820445 needs a resync' }])
+	})
+})
+
+describe('a Btrfs mirror in attentionItems, after the review', () => {
+	const healthy = { health: 'passed', snapraid: null, backup: { status: 'ok' } }
+	const tr = (key, values = {}) => Object.keys(values).reduce((text, k) => text.replace(`{${k}}`, values[k]), key)
+	const mirror = over => ({ engine: 'btrfs', managed: true, name: 'btrfs-f7820445', state: 'ok', missing: 0, members: [{ name: 'sdb1', disk: 'sdb', state: 'active', errors: 0 }, { name: 'sdc1', disk: 'sdc', state: 'active', errors: 0 }], ...over })
+
+	it('names a lost disk by its model and serial, its old name being only a hint', () => {
+		const lost = mirror({ state: 'degraded', missing: 1, members: [{ name: 'sdb1', disk: 'sdb', state: 'active' }, { name: 'missing', disk: 'sdc', model: 'WDC WD40EFRX', serial: 'WD-1', state: 'missing' }] })
+		expect(attentionItems({ ...healthy, raid: [lost] }, tr)[0].text).toBe('The RAID btrfs-f7820445 lost a disk: replace WDC WD40EFRX WD-1 (was sdc)')
+	})
+
+	it('says what the last check could not repair, and what it repaired', () => {
+		expect(attentionItems({ ...healthy, raid: [mirror({ scrub_errors: 10, scrub_uncorrectable: 6 })] }, tr))
+			.toEqual([{ key: 'raid_btrfs-f7820445', level: 'danger', text: 'The last check of the RAID btrfs-f7820445 found 6 errors it could not repair' }])
+		expect(attentionItems({ ...healthy, raid: [mirror({ scrub_errors: 12, scrub_uncorrectable: 0 })] }, tr))
+			.toEqual([{ key: 'raid_btrfs-f7820445', level: 'warning', text: 'The last check of the RAID btrfs-f7820445 repaired 12 errors from the other copy' }])
+	})
+})

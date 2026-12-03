@@ -11,15 +11,29 @@
 			<span class="_has-text-gray mr-1">{{ $t('Members') }}</span>
 			<span v-for="member in array.members" :key="member.name" :class="`is-${member.state}`" class="member _chip">
 				<span class="_dot"></span>
-				{{ member.disk }}<span v-if="member.state !== 'active'" :class="member.state === 'faulty' ? 'has-text-danger' : '_has-text-gray'"> ({{ memberState(member.state) }})</span>
-				<a v-if="member.state === 'faulty'" class="ml-1 is-underlined has-text-danger" @click="confirmTakeOut(member)">{{ $t('Take out') }}</a>
+				{{ member.disk }}<span v-if="member.state !== 'active'" :class="['faulty', 'missing'].includes(member.state) ? 'has-text-danger' : '_has-text-gray'"> ({{ memberState(member.state) }})</span>
+				<span v-if="member.errors > 0" class="has-text-danger">· {{ $t('{count} errors', { count: member.errors }) }}</span>
+				<a v-if="canTakeOut(member)" class="ml-1 is-underlined has-text-danger" @click="confirmTakeOut(member)">{{ $t('Take out') }}</a>
 			</span>
-			<span v-if="array.missing > 0" class="member _chip is-missing has-text-danger">{{ $t('Missing: {count}', { count: array.missing }) }}</span>
+			<span v-if="array.missing > 0 && !isBtrfs" class="member _chip is-missing has-text-danger">{{ $t('Missing: {count}', { count: array.missing }) }}</span>
 			<span class="is-flex is-flex-wrap-wrap is-gap-1 ml-auto">
-				<b-button v-if="canAdd" rounded size="is-small" @click="openAddDisk">{{ $t('Add a disk') }}</b-button>
+				<b-button v-if="canAdd" rounded size="is-small" @click="openAddDisk">{{ isBtrfs && array.missing > 0 ? $t('Replace the disk') : $t('Add a disk') }}</b-button>
 				<b-button v-if="canChange" rounded size="is-small" @click="openChange">{{ $t('Change to RAID 5') }}</b-button>
 				<b-button v-if="roomLeft" :loading="isGrowing" rounded size="is-small" type="is-link" @click="growFilesystem">{{ $t('Use the new space') }}</b-button>
+				<b-button v-if="canResync" :loading="isBusy" rounded size="is-small" type="is-link" @click="run('raidResync', $t('{name} is resyncing in the background.', { name: array.name }))">{{ $t('Resync') }}</b-button>
+				<b-button v-if="isChecking" :loading="isBusy" rounded size="is-small" @click="run('raidStopCheck', $t('The check of {name} is stopped.', { name: array.name }))">{{ $t('Stop the check') }}</b-button>
+				<b-button v-else-if="canCheck" :loading="isBusy" rounded size="is-small" @click="run('raidCheck', $t('{name} is being checked in the background.', { name: array.name }))">{{ $t('Check now') }}</b-button>
 			</span>
+		</p>
+		<p v-if="isBtrfs && !array.managed" class="mt-2 is-size-7 _has-text-gray">{{ $t('Made outside ReCasaOS: manage it by hand.') }}</p>
+		<p v-if="array.reason && array.state !== 'ok'" class="mt-2 is-size-7 has-text-danger">{{ array.reason }}</p>
+		<!-- the monthly scrub of a Btrfs mirror ReCasaOS made, at an hour that can be changed -->
+		<p v-if="isBtrfs && array.managed && array.scrub_hour !== undefined" class="mt-2 is-flex is-align-items-center is-flex-wrap-wrap is-gap-1 is-size-7">
+			<span class="_has-text-gray">{{ $t('Monthly check at') }}</span>
+			<b-select :model-value="array.scrub_hour" size="is-small" @update:model-value="setHour">
+				<option v-for="hour in 24" :key="hour" :value="hour - 1">{{ String(hour - 1).padStart(2, '0') }}:00</option>
+			</b-select>
+			<span v-if="array.last_scrub" class="_has-text-gray">· {{ $t('last on {date}', { date: new Date(array.last_scrub).toLocaleDateString() }) }}</span>
 		</p>
 	</div>
 </template>
@@ -46,24 +60,48 @@ export default {
 	// changed: a disk was added or taken out, the level changed; the list is to be read again
 	emits: ['changed'],
 	data() {
-		return { isGrowing: false }
+		return { isGrowing: false, isBusy: false }
 	},
 	computed: {
+		isBtrfs() {
+			return this.array.engine === 'btrfs'
+		},
+		// a Btrfs made outside ReCasaOS is only read and checked
+		writable() {
+			return !this.isBtrfs || this.array.managed
+		},
 		canChange() {
-			return raidCanBecomeRaid5(this.array)
+			return !this.isBtrfs && raidCanBecomeRaid5(this.array)
 		},
 		roomLeft() {
-			return raidRoomLeft(this.array, this.fsSize)
+			return !this.isBtrfs && raidRoomLeft(this.array, this.fsSize)
 		},
-		// where a disk is missing, or a failed one is still in the array (the new one waits as a spare)
+		// md: where a disk is missing, or a failed one is still in the array (the new one waits as a spare); a Btrfs mirror: whenever it is idle, to grow it or
+		// to put a disk in the place of the missing one
 		canAdd() {
+			if (this.isBtrfs) {
+				return this.writable && this.array.state !== 'inactive' && this.array.action === 'idle'
+			}
 			return this.array.state !== 'inactive' && (this.array.missing > 0 || this.array.members.some(m => m.state === 'faulty'))
+		},
+		// a Btrfs mirror whose disks are all there but that still has data with one copy, or a disk that came back
+		canResync() {
+			return this.isBtrfs && this.writable && this.array.state === 'degraded' && this.array.missing === 0 && this.array.action === 'idle'
+		},
+		isChecking() {
+			return ['scrub', 'check', 'repair'].includes(this.array.action)
+		},
+		canCheck() {
+			return this.array.state !== 'inactive' && this.array.action === 'idle'
+		},
+		present() {
+			return this.array.members.filter(m => m.state !== 'missing').length
 		},
 		tag() {
 			return raidTag(this.array, this.$t)
 		},
 		title() {
-			return `${raidLevel(this.array.level)} · ${this.array.name}`
+			return `${this.isBtrfs ? this.$t('Btrfs mirror') : raidLevel(this.array.level)} · ${this.array.name}`
 		},
 		remaining() {
 			return this.array.action === 'idle' ? '' : raidRemaining(this.array.remaining, this.$t)
@@ -100,10 +138,42 @@ export default {
 				this.isGrowing = false
 			}
 		},
+		// md: a failed disk. Btrfs: any disk while two others stay, the missing one while two are there
+		canTakeOut(member) {
+			if (!this.isBtrfs) {
+				return member.state === 'faulty'
+			}
+			if (!this.writable || this.array.action !== 'idle') {
+				return false
+			}
+			return member.state === 'missing' ? this.present >= 2 && this.array.disks > 2 : this.present - 1 >= 2
+		},
+		async run(call, done) {
+			this.isBusy = true
+			try {
+				await this.$api.disks[call](this.array.name)
+				this.$buefy.toast.open({ message: escape(done), type: 'is-success' })
+				this.$emit('changed')
+			} catch (e) {
+				this.$buefy.toast.open({ message: escape(e?.response?.data?.message || String(e)), type: 'is-danger' })
+			} finally {
+				this.isBusy = false
+			}
+		},
+		async setHour(hour) {
+			try {
+				await this.$api.disks.raidSchedule(this.array.name, Number(hour))
+				this.$emit('changed')
+			} catch (e) {
+				this.$buefy.toast.open({ message: escape(e?.response?.data?.message || String(e)), type: 'is-danger' })
+			}
+		},
 		confirmTakeOut(member) {
 			this.$buefy.dialog.confirm({
 				title: escape(this.$t('Take {disk} out of {name}?', { disk: member.disk, name: this.array.name })),
-				message: escape(this.$t('It has failed: the array goes on with its other disks. You can then unplug it.')),
+				message: escape(this.isBtrfs
+					? this.$t('Its data moves to the other disks first, which takes a while. Unplug it only once it is no longer listed here.')
+					: this.$t('It has failed: the array goes on with its other disks. You can then unplug it.')),
 				confirmText: this.$t('Take out'),
 				type: 'is-danger',
 				hasIcon: true,
@@ -113,14 +183,17 @@ export default {
 		async takeOut(member) {
 			try {
 				await this.$api.disks.removeFromRaid(this.array.name, member.name)
-				this.$buefy.toast.open({ message: escape(this.$t('{disk} is taken out of {name}.', { disk: member.disk, name: this.array.name })), type: 'is-success' })
+				const done = this.isBtrfs
+					? this.$t('{disk} is being taken out of {name}: its data moves to the other disks.', { disk: member.disk, name: this.array.name })
+					: this.$t('{disk} is taken out of {name}.', { disk: member.disk, name: this.array.name })
+				this.$buefy.toast.open({ message: escape(done), type: 'is-success' })
 				this.$emit('changed')
 			} catch (e) {
 				this.$buefy.toast.open({ message: escape(e?.response?.data?.message || String(e)), type: 'is-danger' })
 			}
 		},
 		memberState(state) {
-			return { rebuilding: this.$t('Rebuilding'), spare: this.$t('Spare'), faulty: this.$t('Faulty') }[state] || state
+			return { rebuilding: this.$t('Rebuilding'), spare: this.$t('Spare'), faulty: this.$t('Faulty'), missing: this.$t('Missing') }[state] || state
 		},
 	},
 }

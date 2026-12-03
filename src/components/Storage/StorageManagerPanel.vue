@@ -222,6 +222,7 @@ import SpindownPanel from './SpindownPanel.vue'
 import SnapRaidCreate from './SnapRaidCreate.vue'
 import ZfsPanel from './ZfsPanel.vue'
 import { POOL, poolDisks, snapraidHeld } from './snapraidPool'
+import { raidOfStorage } from './raid'
 import { mixin } from '@/mixins/mixin'
 import smoothReflow from '@/mixins/smoothReflow'
 import cToolTip from '@/components/basicComponents/tooltip/tooltip.vue'
@@ -410,10 +411,16 @@ export default {
 
 			// silent on failure: an older LocalStorage has no such route, and the storages show anyway
 			const raidByPath = {}
+			const raidByMount = {}
 			try {
 				this.raidArrays = (await this.$api.disks.raid()).data.data || []
 				this.raidArrays.forEach((array) => {
-					raidByPath[array.path] = array
+					// a Btrfs mirror's path is where it is mounted
+					if (array.engine === 'btrfs') {
+						raidByMount[array.path] = array
+					} else {
+						raidByPath[array.path] = array
+					}
 				})
 			} catch {
 				this.raidArrays = []
@@ -512,7 +519,7 @@ export default {
 						diskModel: storage.diskModel,
 						disk: storage.disk,
 						persistedIn: storage.persisted_in,
-						raid: raidByPath[storage.disk],
+						raid: raidOfStorage(raidByPath, raidByMount, storage),
 						lvm: lvmByPath[storage.path],
 						isMergeSource: storage.diskName !== 'System' && mergeConbinations.some(item => item.uuid === storage.uuid),
 						snapraid: held[storage.mount_point],

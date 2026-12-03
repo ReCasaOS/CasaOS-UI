@@ -197,3 +197,13 @@ describe('the room left in an LVM volume group', () => {
 		}
 	})
 })
+
+describe('the storage of a Btrfs mirror', () => {
+	it('is not formatted alone: one disk of the mirror would be lost for ever', () => {
+		const mirror = { engine: 'btrfs', managed: true, name: 'btrfs-f7820445', path: '/DATA/Data', level: 'raid1', state: 'ok', action: 'idle', progress: -1, remaining: -1, missing: 0, disks: 2, members: [{ name: 'sdb1', disk: 'sdb', state: 'active', slot: 1 }, { name: 'sdc1', disk: 'sdc', state: 'active', slot: 2 }] }
+		const { wrapper } = storageItem({ ...driveItem, raid: mirror })
+		const labels = wrapper.findAll('button').map(b => b.text().trim())
+		expect(labels).not.toContain('Format')
+		expect(labels).toContain('Remove')
+	})
+})
