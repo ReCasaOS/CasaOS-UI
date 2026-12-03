@@ -134,6 +134,10 @@ export default {
 			viewport: 0,
 			expanded: null,
 			focused: !!this.focusAt,
+			// rows at or before it were cleared
+			clearedAt: null,
+			// the newest rows were let go for older ones: the end of the list is not now
+			detached: false,
 			rowHeight: typeof window !== 'undefined' && window.matchMedia?.('(max-width: 768px)').matches ? 20 : 22,
 		}
 	},
@@ -219,6 +223,11 @@ export default {
 		},
 		wanted(rows) {
 			const keep = this.serviceScope().keep
+			// what Clear took away stays away, though a fleet box or a reconnect sends it again
+			const cleared = this.clearedAt
+			if (cleared) {
+				rows = rows.filter(r => r.at > cleared)
+			}
 			return keep ? rows.filter(r => r.kind === 'marker' || keep.has(`${r.app}/${r.service}`) || keep.has(`${r.app}/*`)) : rows
 		},
 		until() {
@@ -251,6 +260,8 @@ export default {
 			this.newestCursor = ''
 			this.exhausted = false
 			this.loadingOlder = false
+			this.clearedAt = null
+			this.detached = false
 			this.paused = this.focused
 			this.manual = this.focused
 			this.state = 'loading'
@@ -427,14 +438,17 @@ export default {
 			this.merge(rows)
 			this.$nextTick(() => this.scrollToBottom())
 		},
-		merge(rows) {
+		// returns how many rows went past MAX_LINES, the oldest by default, the newest with keep 'oldest'
+		merge(rows, keep = 'newest') {
 			const since = this.range?.since ? new Date(this.range.since) : null
 			const inRange = since ? rows.filter(r => r.at >= since) : rows
 			if (inRange.length < rows.length) {
 				this.exhausted = true
 			}
-			this.buffer = insertRows(this.buffer, this.wanted(inRange), this.keys).buffer
+			const { buffer, dropped } = insertRows(this.buffer, this.wanted(inRange), this.keys, { keep })
+			this.buffer = buffer
 			this.emitStatus()
+			return dropped
 		},
 		emitStatus() {
 			this.$emit('status', { connected: this.connected, lines: this.buffer.length, paused: this.paused })
@@ -467,10 +481,16 @@ export default {
 				return
 			}
 			this.oldestCursor = res.data?.next || ''
-			this.exhausted ||= !this.oldestCursor || this.buffer.length >= MAX_LINES
-			const before = this.buffer.length
-			this.merge(rowsOf(res))
-			const added = this.buffer.length - before
+			this.exhausted ||= !this.oldestCursor
+			const before = this.buffer[0]
+			// a full buffer lets its newest rows go: its end is no longer now, and Now reads it again
+			if (this.merge(rowsOf(res), 'oldest')) {
+				this.detached = true
+				this.paused = true
+				this.manual = true
+				this.emitStatus()
+			}
+			const added = before ? this.buffer.indexOf(before) : 0
 			await this.$nextTick()
 			// the rows above push the view down: move it back to the line that was on screen
 			const el = this.$refs.scroller
@@ -505,8 +525,8 @@ export default {
 			this.jumpToNow()
 		},
 		jumpToNow() {
-			if (this.focused) {
-				// the page around a moment is history: now is a fresh live read
+			if (this.focused || this.detached) {
+				// the page around a moment, or a list cut at its new end, is history: now is a fresh live read
 				this.focused = false
 				this.start()
 				return
@@ -530,6 +550,7 @@ export default {
 			this.expanded = null
 			// what was cleared does not come back from the top
 			this.exhausted = true
+			this.clearedAt = this.lastAt()
 			this.emitStatus()
 		},
 
