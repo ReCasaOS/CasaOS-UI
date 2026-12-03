@@ -1181,7 +1181,7 @@ describe('the action of a code', () => {
 
 // [c30]: the ways the boot loader is not as the upgrade needs, systemd-boot among them, each said
 describe('bootloader', () => {
-	const KINDS = ['not_grub', 'systemd_boot', 'esp_not_mounted', 'esp_full', 'install_devices_empty', 'install_device_missing']
+	const KINDS = ['not_grub', 'systemd_boot', 'esp_not_mounted', 'esp_full', 'install_devices_empty', 'install_device_missing', 'install_device_not_disk']
 
 	it('says a different sentence for each kind', () => {
 		const keys = KINDS.map(kind => row('bootloader', 'refuse', { kind }).sentence.key)
@@ -1189,9 +1189,10 @@ describe('bootloader', () => {
 		expect(new Set(keys).size).toBe(KINDS.length)
 	})
 
-	it('says what to run for the two kinds of a BIOS machine', () => {
+	it('says what to run for the kinds of a BIOS machine', () => {
 		expect(row('bootloader', 'refuse', { kind: 'install_devices_empty' }).sentence.key).toMatch(/dpkg-reconfigure grub-pc/)
 		expect(row('bootloader', 'refuse', { kind: 'install_device_missing' }).sentence.key).toMatch(/dpkg-reconfigure grub-pc/)
+		expect(row('bootloader', 'refuse', { kind: 'install_device_not_disk' }).sentence.key).toMatch(/dpkg-reconfigure grub-pc/)
 	})
 
 	it('says systemd-boot by its name', () => {
