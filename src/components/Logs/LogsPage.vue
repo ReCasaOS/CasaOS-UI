@@ -52,6 +52,24 @@
 
 				<div class="logs-main">
 					<p v-if="capText" class="logs-cap" role="status">{{ capText }}</p>
+					<!-- on a phone: one line of tools, the filters set as chips, the rest in two sheets -->
+					<div class="logs-phonebar">
+						<b-input v-model="qInput" :aria-label="$t('Search the logs')" :placeholder="$t('Search')" class="logs-phone-search" icon="magnify" type="search" />
+						<button class="logs-filters-button" type="button" @click="sheet = 'filters'">
+							<b-icon icon="filter-variant" size="is-small" />
+							<span>{{ $t('Filters') }}</span>
+							<span v-if="filterCount" class="logs-count">{{ filterCount }}</span>
+						</button>
+						<button :aria-label="$t('Actions')" class="logs-more-button" type="button" @click="sheet = 'actions'">
+							<b-icon icon="dots-horizontal" />
+						</button>
+					</div>
+					<div v-if="chips.length" class="logs-chips">
+						<span v-for="chip in chips" :key="chip.key" class="logs-chip">
+							{{ chip.label }}
+							<button :aria-label="$t('Remove this filter')" type="button" @click="clearFilter(chip.key)"><b-icon icon="close" size="is-small" /></button>
+						</span>
+					</div>
 					<div class="logs-toolbar">
 						<b-input v-model="qInput" :aria-label="$t('Search the logs')" :placeholder="$t('Search the logs')" icon="magnify" size="is-small" type="search" />
 						<b-checkbox v-model="regex" size="is-small">{{ $t('Regex') }}</b-checkbox>
@@ -81,6 +99,9 @@
 							<b-button rounded size="is-small" @click="$refs.stream.jumpToNow()">{{ $t('Jump to now') }}</b-button>
 							<b-button rounded size="is-small" @click="$refs.stream.download()">{{ $t('Download') }}</b-button>
 							<b-button rounded size="is-small" @click="$refs.stream.clear()">{{ $t('Clear') }}</b-button>
+							<b-select v-model="time" :aria-label="$t('Time')" class="logs-time" size="is-small">
+								<option v-for="t in times" :key="t.id" :value="t.id">{{ $t('Time: {how}', { how: $t(t.label) }) }}</option>
+							</b-select>
 							<template v-if="controlled && canWrite">
 								<b-button :loading="acting === 'restart'" rounded size="is-small" @click="setStatus('restart')">{{ $t('Restart') }}</b-button>
 								<b-button :loading="acting === 'stop'" outlined rounded size="is-small" type="is-danger" @click="setStatus('stop')">{{ $t('Stop') }}</b-button>
@@ -94,11 +115,72 @@
 						:focus-at="focusAt"
 						:range="range"
 						:services="selectedServices.length ? selectedServices : null"
+						:time="time"
+						:hide-label="hideLabel"
 						@event="shownEvent = $event"
 						@status="status = $event" />
 				</div>
 			</div>
 		</section>
+
+		<div v-if="sheet" class="logs-scrim" @click="sheet = ''"></div>
+		<div v-if="sheet === 'actions'" :aria-label="$t('Actions')" class="logs-sheet" role="dialog" @keydown.esc="sheet = ''">
+			<span aria-hidden="true" class="logs-grab"></span>
+			<button class="logs-sheet-row" type="button" @click="act(togglePause)"><b-icon :icon="status.paused ? 'play' : 'pause'" />{{ status.paused ? $t('Resume') : $t('Pause') }}</button>
+			<button class="logs-sheet-row" type="button" @click="act(() => $refs.stream.jumpToNow())"><b-icon icon="arrow-down" />{{ $t('Jump to now') }}</button>
+			<button class="logs-sheet-row" type="button" @click="act(() => $refs.stream.download())"><b-icon icon="download" />{{ $t('Download') }}</button>
+			<button class="logs-sheet-row" type="button" @click="act(() => $refs.stream.clear())"><b-icon icon="delete-outline" />{{ $t('Clear') }}</button>
+			<hr>
+			<div class="logs-sheet-field">
+				<span>{{ $t('Time') }}</span>
+				<div :aria-label="$t('Time')" class="logs-seg" role="radiogroup">
+					<button v-for="t in times" :key="t.id" :aria-checked="String(time === t.id)" role="radio" type="button" @click="time = t.id">{{ $t(t.label) }}</button>
+				</div>
+			</div>
+			<template v-if="controlled && canWrite">
+				<hr>
+				<span class="logs-sheet-app">{{ titleOf(selectedApp) }}</span>
+				<button class="logs-sheet-row" type="button" @click="act(() => setStatus('restart'))"><b-icon icon="restart" />{{ $t('Restart') }}</button>
+				<button class="logs-sheet-row is-danger" type="button" @click="act(() => setStatus('stop'))"><b-icon icon="stop" />{{ $t('Stop') }}</button>
+			</template>
+		</div>
+		<div v-if="sheet === 'filters'" :aria-label="$t('Filters')" class="logs-sheet" role="dialog" @keydown.esc="sheet = ''">
+			<span aria-hidden="true" class="logs-grab"></span>
+			<div class="logs-sheet-field">
+				<span>{{ $t('Range') }}</span>
+				<div :aria-label="$t('Range')" class="logs-seg" role="radiogroup">
+					<button v-for="r in ranges" :key="r.id" :aria-checked="String(rangeId === r.id)" role="radio" type="button" @click="rangeId = r.id">{{ $t(r.label) }}</button>
+				</div>
+				<template v-if="rangeId === 'custom'">
+					<b-datetimepicker v-model="custom.since" :placeholder="$t('Range start')" />
+					<b-datetimepicker v-model="custom.until" :placeholder="$t('Range end')" />
+				</template>
+			</div>
+			<div class="logs-sheet-field">
+				<span>{{ $t('Level') }}</span>
+				<div :aria-label="$t('Level')" class="logs-seg" role="radiogroup">
+					<button v-for="l in levels" :key="l.id" :aria-checked="String(level === l.id)" role="radio" type="button" @click="level = l.id">{{ $t(l.label) }}</button>
+				</div>
+			</div>
+			<div class="logs-sheet-field">
+				<span>{{ $t('Output') }}</span>
+				<div :aria-label="$t('Output')" class="logs-seg" role="radiogroup">
+					<button v-for="o in streams" :key="o.id" :aria-checked="String(stream === o.id)" role="radio" type="button" @click="stream = o.id">{{ o.id ? o.label : $t(o.label) }}</button>
+				</div>
+			</div>
+			<div v-if="boxes.length" class="logs-sheet-field">
+				<span>{{ $t('Box') }}</span>
+				<b-select v-model="box" :aria-label="$t('Box')" expanded>
+					<option :value="null">{{ $t('This box') }}</option>
+					<option v-for="b in boxes" :key="b.id" :disabled="b.online !== true" :value="b.id">{{ b.name }}</option>
+				</b-select>
+			</div>
+			<b-checkbox v-model="regex">{{ $t('Search with a regular expression') }}</b-checkbox>
+			<div class="logs-sheet-foot">
+				<b-button expanded rounded @click="resetFilters">{{ $t('Reset all') }}</b-button>
+				<b-button expanded rounded type="is-primary" @click="sheet = ''">{{ $t('Show the lines') }}</b-button>
+			</div>
+		</div>
 
 		<b-modal :model-value="!!shownEvent" width="66rem" @update:model-value="shownEvent = null">
 			<div v-if="shownEvent" class="box">
@@ -131,6 +213,26 @@ const RANGES = [
 ]
 
 const DAY_MS = 86400000
+
+const TIMES = [
+	{ id: 'hidden', label: 'Not shown' },
+	{ id: 'short', label: 'Short' },
+	{ id: 'full', label: 'Full' },
+]
+const LEVELS = [
+	{ id: '', label: 'All levels' },
+	{ id: 'warn', label: 'Warnings and errors' },
+	{ id: 'error', label: 'Errors only' },
+]
+const STREAMS = [
+	{ id: '', label: 'All streams' },
+	{ id: 'o', label: 'stdout' },
+	{ id: 'e', label: 'stderr' },
+]
+const FILTER_DEFAULTS = { stream: '', level: '', range: 'live', regex: false, box: null }
+// the time of a line, as this browser last chose it
+const TIME_KEY = 'logs.time'
+const narrow = () => !!window.matchMedia?.('(max-width: 768px)').matches
 
 export default {
 	name: 'LogsPage',
@@ -168,6 +270,13 @@ export default {
 			shownEvent: null,
 			acting: '',
 			drawer: false,
+			times: TIMES,
+			levels: LEVELS,
+			streams: STREAMS,
+			// the time this browser chose; none: a phone shows the hours and minutes, a wide screen the whole time
+			chosenTime: TIMES.some(t => t.id === localStorage.getItem(TIME_KEY)) ? localStorage.getItem(TIME_KEY) : null,
+			phone: narrow(),
+			sheet: '',
 		}
 	},
 	computed: {
@@ -197,6 +306,42 @@ export default {
 			const v1 = app?.services?.length === 1 && app.services[0].service === 'main'
 			return !!app && !app.uninstalled && app.app !== '_other' && !v1
 		},
+		time: {
+			get() {
+				return this.chosenTime || (this.phone ? 'short' : 'full')
+			},
+			set(value) {
+				this.chosenTime = value
+				localStorage.setItem(TIME_KEY, value)
+			},
+		},
+		// the filters set, as the chips under the phone's tool line say them; each chip takes its filter away
+		chips() {
+			const chips = []
+			if (this.stream) {
+				chips.push({ key: 'stream', label: this.stream === 'e' ? 'stderr' : 'stdout' })
+			}
+			if (this.level) {
+				chips.push({ key: 'level', label: this.$t(LEVELS.find(l => l.id === this.level).label) })
+			}
+			if (this.rangeId !== 'live') {
+				chips.push({ key: 'range', label: this.$t(RANGES.find(r => r.id === this.rangeId).label) })
+			}
+			if (this.regex) {
+				chips.push({ key: 'regex', label: this.$t('Regex') })
+			}
+			if (this.box) {
+				chips.push({ key: 'box', label: this.boxes.find(b => b.id === this.box)?.name || this.box })
+			}
+			return chips
+		},
+		filterCount() {
+			return this.chips.length
+		},
+		// one app (or one of its services) on a phone: its name on every line says nothing
+		hideLabel() {
+			return this.phone && this.selectedApps.length === 1 && this.selectedServices.length <= 1
+		},
 		capText() {
 			const s = this.settings
 			if (this.box || !s || !(s.used_mb >= s.max_size_mb) || !s.oldest_at) {
@@ -207,6 +352,12 @@ export default {
 		},
 	},
 	watch: {
+		// the sheets are a phone's: a wider screen has the filters card and the buttons
+		phone(narrowNow) {
+			if (!narrowNow) {
+				this.sheet = ''
+			}
+		},
 		box() {
 			if (this.keepSelection) {
 				this.keepSelection = false
@@ -226,6 +377,11 @@ export default {
 		},
 	},
 	mounted() {
+		this.narrowQuery = window.matchMedia?.('(max-width: 768px)')
+		this.onNarrow = (e) => {
+			this.phone = e.matches
+		}
+		this.narrowQuery?.addEventListener?.('change', this.onNarrow)
 		// another box's logs come through the fleet's relay, which is the owner's: an account that cannot write sees this box's logs only
 		const boxesRead = !this.$store.getters.canWrite ? Promise.resolve([]) : listBoxes().catch(() => [])
 		boxesRead.then((boxes) => {
@@ -242,6 +398,7 @@ export default {
 		})
 	},
 	beforeUnmount() {
+		this.narrowQuery?.removeEventListener?.('change', this.onNarrow)
 		clearTimeout(this.qTimer)
 	},
 	methods: {
@@ -285,6 +442,18 @@ export default {
 			if (on && !this.selectedApps.includes(app)) {
 				this.selectedApps = [...this.selectedApps, app]
 			}
+		},
+		// an action of the sheet closes it first
+		act(fn) {
+			this.sheet = ''
+			fn()
+		},
+		// a filter back to its default: the key is the data's name, as the chips name it
+		clearFilter(key) {
+			this[key === 'range' ? 'rangeId' : key] = FILTER_DEFAULTS[key]
+		},
+		resetFilters() {
+			Object.keys(FILTER_DEFAULTS).forEach(key => this.clearFilter(key))
 		},
 		togglePause() {
 			if (this.status.paused) {
@@ -495,6 +664,222 @@ export default {
 	margin: 0.25rem -1rem -0.75rem;
 	padding: 0.625rem 1rem;
 	border-top: 1px solid var(--casa-divider-soft);
+}
+
+// the phone's tool line and its chips: only under 768 px, where they stand for the filters card
+.logs-phonebar,
+.logs-chips {
+	display: none;
+}
+
+.logs-phonebar {
+	align-items: center;
+	gap: 0.5rem;
+
+	.logs-phone-search {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+
+	:deep(.input) {
+		height: 2.75rem;
+	}
+}
+
+.logs-filters-button,
+.logs-more-button {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	gap: 0.375rem;
+	height: 2.75rem;
+	padding: 0 0.875rem;
+	border: 1px solid var(--casa-border);
+	border-radius: 1.375rem;
+	color: inherit;
+	background: var(--casa-surface-card);
+	font: inherit;
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.logs-more-button {
+	width: 2.75rem;
+	padding: 0;
+}
+
+.logs-count {
+	min-width: 1.25rem;
+	height: 1.25rem;
+	padding: 0 0.25rem;
+	border-radius: 0.625rem;
+	color: #fff;
+	background: var(--casa-primary, #3273dc);
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.25rem;
+	text-align: center;
+}
+
+.logs-chips {
+	flex-wrap: wrap;
+	gap: 0.375rem;
+}
+
+.logs-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.125rem;
+	height: 1.75rem;
+	padding: 0 0.25rem 0 0.625rem;
+	border-radius: 0.875rem;
+	color: inherit;
+	background: var(--casa-selected);
+	font-size: 0.75rem;
+	font-weight: 600;
+
+	button {
+		display: inline-flex;
+		padding: 0;
+		border: 0;
+		color: inherit;
+		background: none;
+		cursor: pointer;
+	}
+}
+
+@media (max-width: 768px) {
+	.logs-phonebar,
+	.logs-chips {
+		display: flex;
+	}
+
+	.logs-toolbar {
+		display: none;
+	}
+}
+
+// the two sheets of a phone rise from the bottom of the page, over a veil
+.logs-scrim {
+	position: absolute;
+	inset: 0;
+	z-index: 20;
+	background: rgb(0 0 0 / 40%);
+}
+
+.logs-sheet {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 21;
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	max-height: 85%;
+	overflow-y: auto;
+	padding: 0.5rem 1rem 1.25rem;
+	border-top: 1px solid var(--casa-border);
+	border-radius: 1.25rem 1.25rem 0 0;
+	background: var(--casa-surface-card);
+	box-shadow: 0 -4px 16px rgb(0 0 0 / 20%);
+
+	hr {
+		margin: 0.25rem 0;
+		background: var(--casa-divider-soft);
+	}
+}
+
+.logs-grab {
+	align-self: center;
+	width: 2.5rem;
+	height: 0.25rem;
+	margin: 0.25rem 0 0.5rem;
+	border-radius: 0.125rem;
+	background: var(--casa-border-strong);
+}
+
+.logs-sheet-row {
+	display: flex;
+	align-items: center;
+	gap: 0.875rem;
+	min-height: 3rem;
+	padding: 0 0.25rem;
+	border: 0;
+	border-radius: 0.5rem;
+	color: inherit;
+	background: none;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+
+	&:hover {
+		background: var(--casa-hover-tint);
+	}
+
+	&.is-danger {
+		color: var(--casa-text-danger);
+	}
+}
+
+.logs-sheet-app {
+	padding: 0.25rem 0.25rem 0;
+	font-size: 0.75rem;
+	color: var(--casa-text-hint);
+}
+
+.logs-sheet-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	padding: 0.5rem 0.25rem;
+
+	> span {
+		font-size: 0.75rem;
+		color: var(--casa-text-hint);
+	}
+}
+
+// one choice among a few, all in sight: a segmented control
+.logs-seg {
+	display: flex;
+	flex-wrap: wrap;
+	overflow: hidden;
+	border: 1px solid var(--casa-border);
+	border-radius: 0.625rem;
+
+	button {
+		flex: 1 1 auto;
+		min-height: 2.5rem;
+		padding: 0 0.75rem;
+		border: 0;
+		color: inherit;
+		background: none;
+		font: inherit;
+		font-size: 0.875rem;
+		font-weight: 500;
+		cursor: pointer;
+
+		&[aria-checked='true'] {
+			color: #fff;
+			background: var(--casa-primary, #3273dc);
+			font-weight: 600;
+		}
+	}
+}
+
+.logs-sheet-foot {
+	display: flex;
+	gap: 0.625rem;
+	padding-top: 0.75rem;
+
+	// two buttons sharing the line: Buefy's expanded is a whole line each
+	> .button {
+		flex: 1 1 0;
+		width: auto;
+		min-width: 0;
+	}
 }
 
 .logs-cap,
