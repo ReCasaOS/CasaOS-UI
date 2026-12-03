@@ -16,14 +16,15 @@
 					tabindex="0"
 					@click="$emit('event', row.event)"
 					@keydown.enter="$emit('event', row.event)">
-					<span :title="row.at.toISOString()" class="log-time">{{ timeOf(row.at) }}</span>
+					<span v-if="time !== 'hidden'" :title="row.at.toISOString()" class="log-time">{{ timeOf(row.at) }}</span>
 					<b-icon :icon="iconOf(row.event.kind)" class="log-event-icon" size="is-small" />
 					<span class="log-text">{{ row.say ? $t(row.say, { who: row.who }) : row.text }}</span>
 				</div>
 				<div v-else-if="row.kind === 'marker'" class="log-row is-marker">{{ markerText(row) }}</div>
 				<div v-else :class="lineClass(row)" class="log-row is-line" @click="openRow(row)">
-					<span :title="row.at.toISOString()" class="log-time">{{ timeOf(row.at) }}</span>
-					<span :class="`hue-${hueOf(row)}`" class="log-label">{{ labelOf(row) }}</span>
+					<span v-if="time !== 'hidden'" :title="row.at.toISOString()" class="log-time">{{ timeOf(row.at) }}</span>
+					<span v-if="row.level === 'warn' || row.level === 'error'" :class="`is-${row.level}`" class="log-level">{{ row.level === 'error' ? $t('ERROR') : $t('WARN') }}</span>
+					<span v-if="!hideLabel" :class="`hue-${hueOf(row)}`" class="log-label">{{ labelOf(row) }}</span>
 					<span class="log-text">{{ row.text }}</span>
 					<button v-if="row.json" class="log-json" type="button" @click.stop="expanded = row">{…}</button>
 				</div>
@@ -117,6 +118,10 @@ export default {
 		range: { type: Object, default: null },
 		focusAt: { type: String, default: null },
 		embedded: { type: Boolean, default: false },
+		// the time of a line: 'full' (with the milliseconds), 'short' (hours and minutes) or 'hidden'
+		time: { type: String, default: 'full' },
+		// one app on a narrow screen: its name on every line says nothing
+		hideLabel: { type: Boolean, default: false },
 		wsFactory: { type: Function, default: null },
 	},
 	emits: ['lag', 'status', 'event'],
@@ -598,6 +603,9 @@ export default {
 		},
 
 		timeOf(at) {
+			if (this.time === 'short') {
+				return `${pad(at.getHours())}:${pad(at.getMinutes())}`
+			}
 			return `${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}.${pad(at.getMilliseconds(), 3)}`
 		},
 		labelOf(row) {
@@ -606,8 +614,9 @@ export default {
 		hueOf(row) {
 			return colorOf(`${row.app}/${row.service}`)
 		},
+		// the level of a line is its badge; only stderr colours the text
 		lineClass(row) {
-			return { 'is-level-error': row.level === 'error', 'is-level-warn': row.level === 'warn', 'is-stderr': row.stream === 'e' }
+			return { 'is-stderr': row.stream === 'e' }
 		},
 		iconOf(kind) {
 			return ICONS[kind] || 'information-outline'
@@ -698,6 +707,29 @@ export default {
 .log-time {
 	flex-shrink: 0;
 	color: var(--casa-text-hint);
+}
+
+// a warning or an error: a badge after the time, found by running the eye down one column
+.log-level {
+	flex-shrink: 0;
+	padding: 0 0.3125rem;
+	border-radius: 0.25rem;
+	font-family: inherit;
+	font-size: 0.625rem;
+	font-weight: 700;
+	line-height: 1rem;
+	letter-spacing: 0.03em;
+
+	// the theme's warning and danger words on their own tints: AA in both themes
+	&.is-warn {
+		color: var(--casa-text-warning);
+		background: var(--casa-warning-tint);
+	}
+
+	&.is-error {
+		color: var(--casa-text-danger);
+		background: var(--casa-danger-soft);
+	}
 }
 
 .log-label {

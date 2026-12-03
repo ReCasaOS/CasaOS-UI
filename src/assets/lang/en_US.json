@@ -4314,5 +4314,18 @@
   "The last check of the RAID {name} found {count} errors it could not repair": "The last check of the RAID {name} found {count} errors it could not repair",
   "The last check of the RAID {name} repaired {count} errors from the other copy": "The last check of the RAID {name} repaired {count} errors from the other copy",
   "Its data moves to the other disks first, which takes a while. Unplug it only once it is no longer listed here.": "Its data moves to the other disks first, which takes a while. Unplug it only once it is no longer listed here.",
-  "{disk} is being taken out of {name}: its data moves to the other disks.": "{disk} is being taken out of {name}: its data moves to the other disks."
+  "{disk} is being taken out of {name}: its data moves to the other disks.": "{disk} is being taken out of {name}: its data moves to the other disks.",
+  "ERROR": "ERROR",
+  "WARN": "WARN",
+  "Filters": "Filters",
+  "Remove this filter": "Remove this filter",
+  "Time: {how}": "Time: {how}",
+  "Not shown": "Not shown",
+  "Short": "Short",
+  "Full": "Full",
+  "Range": "Range",
+  "Output": "Output",
+  "Search with a regular expression": "Search with a regular expression",
+  "Reset all": "Reset all",
+  "Show the lines": "Show the lines"
 }

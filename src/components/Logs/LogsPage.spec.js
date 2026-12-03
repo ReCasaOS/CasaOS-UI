@@ -149,4 +149,74 @@ describe('the Logs page', () => {
 		await mountPage({ initialApp: 'old' })
 		expect(wrapper.findAll('.logs-apps > li')).toHaveLength(2)
 	})
+
+	describe('on a phone', () => {
+		beforeEach(() => {
+			fleetApi.status.mockRejectedValue(new Error('down'))
+			localStorage.removeItem('logs.time')
+		})
+
+		it('counts the filters set, and a chip takes one away', async () => {
+			await mountPage()
+			expect(wrapper.find('.logs-filters-button .logs-count').exists()).toBe(false)
+			wrapper.vm.level = 'error'
+			wrapper.vm.rangeId = '1h'
+			await flushPromises()
+			expect(wrapper.find('.logs-filters-button .logs-count').text()).toBe('2')
+			const chips = wrapper.findAll('.logs-chip')
+			expect(chips.map(c => c.text())).toEqual(['Errors only', 'Last hour'])
+			await chips[0].find('button').trigger('click')
+			expect(wrapper.vm.level).toBe('')
+			expect(wrapper.findAll('.logs-chip').map(c => c.text())).toEqual(['Last hour'])
+		})
+
+		it('sets the filters in a sheet, as segments', async () => {
+			await mountPage()
+			await wrapper.find('.logs-filters-button').trigger('click')
+			const sheet = wrapper.find('.logs-sheet')
+			const level = sheet.findAll('[role="radiogroup"]')[1]
+			await level.findAll('button').find(b => b.text() === 'Errors only').trigger('click')
+			expect(wrapper.vm.level).toBe('error')
+			await sheet.findAll('button').find(b => b.text() === 'Reset all').trigger('click')
+			expect(wrapper.vm.level).toBe('')
+			await wrapper.find('.logs-sheet').findAll('button').find(b => b.text() === 'Show the lines').trigger('click')
+			expect(wrapper.find('.logs-sheet').exists()).toBe(false)
+		})
+
+		it('puts the actions in a menu, Restart and Stop only for one app the account may change', async () => {
+			await mountPage()
+			await wrapper.find('.logs-more-button').trigger('click')
+			let labels = wrapper.find('.logs-sheet').findAll('button').map(b => b.text())
+			expect(labels).toEqual(expect.arrayContaining(['Pause', 'Now', 'Download', 'Clear']))
+			expect(labels).not.toContain('Restart')
+			wrapper.vm.selectedApps = ['plex']
+			await flushPromises()
+			labels = wrapper.find('.logs-sheet').findAll('button').map(b => b.text())
+			expect(labels).toEqual(expect.arrayContaining(['Restart', 'Stop']))
+		})
+
+		it('keeps the time chosen in this browser, and gives it to the stream', async () => {
+			await mountPage()
+			await wrapper.find('.logs-more-button').trigger('click')
+			await wrapper.find('.logs-sheet').findAll('button').find(b => b.text() === 'Not shown').trigger('click')
+			expect(localStorage.getItem('logs.time')).toBe('hidden')
+			expect(wrapper.findComponent({ name: 'LogStream' }).props('time')).toBe('hidden')
+			wrapper.unmount()
+			await mountPage()
+			expect(wrapper.findComponent({ name: 'LogStream' }).props('time')).toBe('hidden')
+		})
+
+		it('follows the width for the time until this browser chooses, and closes a sheet on a wider screen', async () => {
+			await mountPage()
+			wrapper.vm.phone = true
+			await flushPromises()
+			expect(wrapper.findComponent({ name: 'LogStream' }).props('time')).toBe('short')
+			await wrapper.find('.logs-filters-button').trigger('click')
+			wrapper.vm.phone = false
+			await flushPromises()
+			expect(wrapper.findComponent({ name: 'LogStream' }).props('time')).toBe('full')
+			expect(wrapper.find('.logs-sheet').exists()).toBe(false)
+			expect(localStorage.getItem('logs.time')).toBe(null)
+		})
+	})
 })

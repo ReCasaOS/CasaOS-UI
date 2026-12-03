@@ -285,6 +285,29 @@ describe('the log stream', () => {
 		expect(wrapper.vm.buffer.map(r => r.text)).toEqual(['line 1', 'line 2', 'line 3'])
 	})
 
+	it('writes the time in full, short, or not at all', async () => {
+		await mountStream()
+		expect(rows()[0].find('.log-time').text()).toMatch(/^\d\d:\d\d:\d\d\.\d{3}$/)
+		await wrapper.setProps({ time: 'short' })
+		expect(rows()[0].find('.log-time').text()).toMatch(/^\d\d:\d\d$/)
+		await wrapper.setProps({ time: 'hidden' })
+		expect(rows()[0].find('.log-time').exists()).toBe(false)
+	})
+
+	it('marks a warning and an error with a badge, and an ordinary line with none', async () => {
+		const said = [{ ...line(1), text: 'all good' }, { ...line(2), text: 'WARN slow answer' }, { ...line(3), text: 'ERROR database is locked' }]
+		logsApi.query.mockImplementation((box, p) => (p.since ? page(said, 'c3') : page([...said].reverse(), 'c1')))
+		await mountStream()
+		expect(rows().map(r => r.find('.log-level').exists() ? r.find('.log-level').text() : '')).toEqual(['', 'WARN', 'ERROR'])
+		// the badge says it: the line itself is not tinted
+		expect(rows()[2].classes()).not.toContain('is-level-error')
+	})
+
+	it('leaves out the app of each line when asked', async () => {
+		await mountStream({ hideLabel: true })
+		expect(rows()[0].find('.log-label').exists()).toBe(false)
+	})
+
 	it('stops the stream and the batching on unmount', async () => {
 		await mountStream()
 		socket().onopen()

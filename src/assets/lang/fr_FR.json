@@ -4316,5 +4316,18 @@
   "The last check of the RAID {name} found {count} errors it could not repair": "La dernière vérification du RAID {name} a trouvé {count} erreurs quelle na pas pu réparer",
   "The last check of the RAID {name} repaired {count} errors from the other copy": "La dernière vérification du RAID {name} a réparé {count} erreurs depuis lautre copie",
   "Its data moves to the other disks first, which takes a while. Unplug it only once it is no longer listed here.": "Ses données passent dabord sur les autres disques, ce qui prend du temps. Ne le débranchez quune fois quil napparaît plus ici.",
-  "{disk} is being taken out of {name}: its data moves to the other disks.": "{disk} est en cours de retrait de {name} : ses données passent sur les autres disques."
+  "{disk} is being taken out of {name}: its data moves to the other disks.": "{disk} est en cours de retrait de {name} : ses données passent sur les autres disques.",
+  "ERROR": "ERREUR",
+  "WARN": "AVERT",
+  "Filters": "Filtres",
+  "Remove this filter": "Retirer ce filtre",
+  "Time: {how}": "Heure : {how}",
+  "Not shown": "Masquée",
+  "Short": "Courte",
+  "Full": "Complète",
+  "Range": "Plage",
+  "Output": "Sortie",
+  "Search with a regular expression": "Chercher avec une expression régulière",
+  "Reset all": "Tout remettre",
+  "Show the lines": "Voir les lignes"
 }
