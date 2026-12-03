@@ -396,7 +396,7 @@ export const READINESS_CHECKS = {
 			],
 			install_devices_empty: 'GRUB is installed on a BIOS machine and the disk it must be written to is not set, so its update, which runs with nobody to answer, would end in error and could leave the machine unable to start. Set the disk with sudo dpkg-reconfigure grub-pc, then check again.',
 			install_device_missing: 'A disk that GRUB is set to be written to is not one of this machine\'s disks any more, so its update would end in error and could leave the machine unable to start. Set the disks again with sudo dpkg-reconfigure grub-pc, then check again.',
-			install_device_not_disk: 'GRUB is set to be written to a RAID array or a partition, and it can only be written to whole disks, so its update, which runs with nobody to answer, would end in error after the point of no return. Set the disks the machine starts from with sudo dpkg-reconfigure grub-pc, then check again.',
+			install_device_not_disk: 'GRUB is set to be written to something that is not a disk, such as a RAID array, and it cannot be written there, so its update, which runs with nobody to answer, would end in error after the point of no return. Set the disks the machine starts from with sudo dpkg-reconfigure grub-pc, then check again.',
 		},
 	},
 	root_zfs: {
