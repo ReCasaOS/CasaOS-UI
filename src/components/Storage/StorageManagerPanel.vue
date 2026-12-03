@@ -768,6 +768,13 @@ export default {
 	right: 0;
 	display: flex;
 	align-items: center;
+
+	// on a phone the tabs take the whole row: the buttons go above them instead of over them
+	@media (max-width: 768px) {
+		position: static;
+		justify-content: flex-end;
+		margin-bottom: 0.5rem;
+	}
 }
 
 .storage-modal {
