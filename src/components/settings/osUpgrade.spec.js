@@ -1637,7 +1637,10 @@ describe('why a call failed', () => {
 		expect(call({ message: 'Network Error' })).toEqual(['timeout', CALL_ERRORS.timeout])
 		expect(call({ code: 'ERR_NETWORK' })).toEqual(['timeout', CALL_ERRORS.timeout])
 		expect(call({ message: 'x', request: {} })).toEqual(['timeout', CALL_ERRORS.timeout])
-		expect(call({ response: { status: 502 } })).toEqual(['failed', CALL_ERRORS.failed])
+		// the gateway's answer for a core that went away while the call was out (a restart that has begun): it may have been carried out
+		for (const status of [502, 503, 504])
+			expect(call({ response: { status } }), String(status)).toEqual(['timeout', CALL_ERRORS.timeout])
+		expect(call({ response: { status: 500 } })).toEqual(['failed', CALL_ERRORS.failed])
 		expect(call({ response: { status: 400, data: { success: 400 } } })).toEqual(['failed', CALL_ERRORS.failed])
 		expect(call({ response: { status: 409, data: { success: 409, data: 'x' } } })).toEqual(['failed', CALL_ERRORS.failed])
 		for (const error of [undefined, null, 7, 'x', {}, [], new Error('x')])
@@ -1647,6 +1650,7 @@ describe('why a call failed', () => {
 	it('keeps "try again" for a read that got no answer, which nothing was changed by', () => {
 		expect(failureOf({ message: 'Network Error' }, 'en_us', { read: true }).kind).toBe('failed')
 		expect(failureOf({ code: 'ERR_NETWORK' }, 'en_us', { read: true }).kind).toBe('failed')
+		expect(failureOf({ response: { status: 502 } }, 'en_us', { read: true }).kind).toBe('failed')
 		// and the refusals and the other failures are the same for a read
 		expect(failureOf({ response: { status: 401 } }, 'en_us', { read: true }).kind).toBe('signin')
 		expect(failureOf(refusedWith('no_run', {}), 'en_us', { read: true }).kind).toBe('refusal')
