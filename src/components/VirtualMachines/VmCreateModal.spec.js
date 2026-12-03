@@ -168,3 +168,28 @@ describe('the hint under the image field', () => {
 		wrapper.unmount()
 	})
 })
+
+describe('the start-with-the-machine switch of the create dialog', () => {
+	beforeEach(() => {
+		vi.clearAllMocks()
+		vmApi.images.mockResolvedValue({ data: { data: [] } })
+	})
+
+	const switches = async (host) => {
+		const wrapper = mount(VmCreateModal, { props: { host }, global: { plugins: [Buefy, i18n] } })
+		await flushPromises()
+		const labels = wrapper.findAll('.switches .switch').map(s => s.text().trim())
+		wrapper.unmount()
+		return labels
+	}
+
+	it('is offered by a module that starts VMs with the machine', async () => {
+		expect(await switches({ ...HOST, virtiofs: true })).toContain('Start it when this machine starts')
+		// a module that has it, on a machine without virtiofsd
+		expect(await switches({ ...HOST, virtiofs: false })).toContain('Start it when this machine starts')
+	})
+
+	it('is not offered by a module older than that (before v0.2.4, whose host says nothing of virtiofs either)', async () => {
+		expect(await switches(HOST)).toEqual(['Start it once it is created'])
+	})
+})

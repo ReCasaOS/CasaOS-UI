@@ -73,7 +73,8 @@
 
 			<section class="settings-card switches">
 				<b-switch v-model="form.start" size="is-small">{{ $t('Start it once it is created') }}</b-switch>
-				<b-switch v-model="form.autostart" size="is-small">{{ $t('Start it when this machine starts') }}</b-switch>
+				<!-- absent on a module older than autostart (v0.2.4), whose host has no virtiofs either -->
+				<b-switch v-if="host.virtiofs !== undefined" v-model="form.autostart" size="is-small">{{ $t('Start it when this machine starts') }}</b-switch>
 			</section>
 		</section>
 
