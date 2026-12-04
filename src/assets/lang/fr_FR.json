@@ -4330,5 +4330,21 @@
   "Output": "Sortie",
   "Search with a regular expression": "Chercher avec une expression régulière",
   "Reset all": "Tout remettre",
-  "Show the lines": "Voir les lignes"
+  "Show the lines": "Voir les lignes",
+  "Global variables": "Variables globales",
+  "Variables given to every app of this box, an API key for example. An app that sets a variable of the same name keeps its own.": "Des variables données à toutes les apps de cette box, une clé d'API par exemple. Une app qui définit une variable du même nom garde la sienne.",
+  "No variable yet.": "Aucune variable pour l'instant.",
+  "Hide the value of {name}": "Masquer la valeur de {name}",
+  "Show the value of {name}": "Afficher la valeur de {name}",
+  "Add a variable": "Ajouter une variable",
+  "Letters, digits and _ only, and no digit first.": "Lettres, chiffres et _ seulement, sans chiffre en premier.",
+  "A variable of this name exists already: edit it.": "Une variable de ce nom existe déjà : modifiez-la.",
+  "The variables could not be loaded: {error}": "Les variables n'ont pas pu être chargées : {error}",
+  "Delete the variable {name}?": "Supprimer la variable {name} ?",
+  "The apps that run restart to take the change.": "Les apps en marche redémarrent pour prendre le changement.",
+  "1 running app restarts to take the change.": "1 app en marche redémarre pour prendre le changement.",
+  "{count} running apps restart to take the change.": "{count} apps en marche redémarrent pour prendre le changement.",
+  "Saved. The apps restart in the background.": "Enregistré. Les apps redémarrent en arrière-plan.",
+  "Saved.": "Enregistré.",
+  "The change could not be saved: {error}": "Le changement n'a pas pu être enregistré : {error}"
 }

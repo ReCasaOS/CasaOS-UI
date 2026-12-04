@@ -486,6 +486,21 @@
 								</div>
 								<!-- API widgets End -->
 
+								<!-- Global variables Start -->
+								<div v-if="$store.getters.isAdmin"
+									class="is-flex is-align-items-center _row _box">
+									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="variable" size="is-20" />
+										{{ $t("Global variables") }}
+									</div>
+									<div class="ml-2">
+										<b-button data-global-variables-configure rounded size="is-small" type="is-dark" @click="showGlobalVariables">
+											{{ $t("Configure") }}
+										</b-button>
+									</div>
+								</div>
+								<!-- Global variables End -->
+
 								<!-- Weather Start -->
 								<div v-if="weatherAvailable"
 									class="is-flex is-align-items-center _row _box">
@@ -883,6 +898,7 @@ import AppLaunchModal from './settings/AppLaunchModal.vue'
 import TelemetryPreviewModal from './settings/TelemetryPreviewModal.vue'
 import AlertsModal from './settings/AlertsModal.vue'
 import FeedsModal from './settings/FeedsModal.vue'
+import GlobalVariablesModal from './settings/GlobalVariablesModal.vue'
 import ApiWidgetsModal from './settings/ApiWidgetsModal.vue'
 import ApiWidgetEditor from './apiWidgets/ApiWidgetEditor.vue'
 import { exportWidget, readImport } from './apiWidgets/share'
@@ -1394,6 +1410,18 @@ export default {
 				animation: 'zoom-in',
 				// the footer reads the feeds again at once, not ten minutes later
 				events: { close: () => this.$EventBus.$emit('casaUI:feedsChanged') },
+			})
+		},
+
+		showGlobalVariables() {
+			this.$refs.settingsDrop.toggle()
+			this.$buefy.modal.open({
+				component: GlobalVariablesModal,
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
 			})
 		},
 

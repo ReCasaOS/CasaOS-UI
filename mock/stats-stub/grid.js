@@ -129,6 +129,7 @@ const UTILIZATION = {
 
 // the core's envelope
 const core = data => ({ status: 200, body: { success: 200, message: 'ok', data } })
+const GLOBALS = '/v2/app_management/global'
 
 const CORE_GETS = {
 	'/v1/users/status': () => core({ initialized: true, key: '' }),
@@ -864,6 +865,22 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 	}
 	if (path.startsWith('/v2/mcp/')) {
 		return mcp(verb, path, body, state)
+	}
+	// the global variables of app management: kept for the life of the stub
+	if (path === GLOBALS || path.startsWith(`${GLOBALS}/`)) {
+		const globals = (state.globals ||= { OPENAI_API_KEY: 'sk-demo-0000', TZ: 'Europe/Paris' })
+		const key = decodeURIComponent(path.slice(GLOBALS.length + 1))
+		if (verb === 'GET' && !key)
+			return { status: 200, body: { data: Object.entries(globals).map(([k, value]) => ({ key: k, value, description: k })) } }
+		if (verb === 'PUT' && key) {
+			globals[key] = String(body?.value ?? '')
+			return { status: 200, body: { data: { key, value: globals[key], description: key } } }
+		}
+		if (verb === 'DELETE' && key) {
+			delete globals[key]
+			return { status: 200, body: {} }
+		}
+		return null
 	}
 	if (verb === 'POST' && path === '/v2/vuln_scan/scan') {
 		return { status: 202, body: { message: 'scan started' } }
