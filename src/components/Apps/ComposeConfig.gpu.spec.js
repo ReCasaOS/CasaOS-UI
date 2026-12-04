@@ -58,6 +58,11 @@ describe('the "Use the GPU" switch of a service', () => {
 		expect(status().text()).toBe('No GPU on this box')
 	})
 
+	it('says the card is kept for virtual machines when no other card is left', async () => {
+		await open({ cards: [], usable: false, reason: 'reserved_for_vms' })
+		expect(status().text()).toBe('Kept for virtual machines')
+	})
+
 	it('names the card, and what the service does with it', async () => {
 		const usable = state => ({ cards: [card], usable: true, services: { jellyfin: { state } } })
 		await open(usable('active'))

@@ -5,6 +5,7 @@ import {
 	addressRequest,
 	allowedActions,
 	applyOrder,
+	appsUsingGPU,
 	canAddDisk,
 	createDefaults,
 	createRequest,
@@ -20,6 +21,8 @@ import {
 	formatNumber,
 	fstabLine,
 	gbToMib,
+	gpuRequest,
+	gpuRows,
 	guessOS,
 	imageKind,
 	isState,
@@ -511,5 +514,70 @@ describe('shared folders', () => {
 
 	it('writes the fstab line', () => {
 		expect(fstabLine(vm.shares[0])).toBe('data_cam /mnt/data_cam virtiofs defaults,nofail 0 0')
+	})
+})
+
+describe('the rows of the Graphics card tab', () => {
+	const card = fields => ({ address: '0000:01:00.0', vendor: 'nvidia', name: 'RTX', group: 12, boot_display: false, functions: [], strangers: [], reserved: false, ...fields })
+	const rowOf = (fields, vm = { id: 'me' }) => gpuRows({ iommu: true, supported: true, cards: [card(fields)] }, vm)[0]
+
+	it('offers a button for a card the box can give', () => {
+		expect(rowOf({})).toMatchObject({ address: '0000:01:00.0', name: 'RTX', attached: false, reserved: false, present: true, state: 'reservable', blocked: null })
+	})
+
+	it('offers a switch for a kept card, on when the VM has it', () => {
+		expect(rowOf({ reserved: true })).toMatchObject({ state: 'attachable', blocked: null, attached: false })
+		expect(rowOf({ reserved: true }, { id: 'me', gpus: [{ address: '0000:01:00.0' }] })).toMatchObject({ state: 'attachable', attached: true })
+	})
+
+	it.each([
+		['iommu_off', 'The box\'s IOMMU is off: turn on VT-d or AMD-Vi in the BIOS.'],
+		['group_shared', 'This card shares its IOMMU group with other devices of the box.'],
+		['only_card', 'It is the only graphics card of the box.'],
+	])('says why a card with the blocker %s cannot be given', (blocker, sentence) => {
+		expect(rowOf({ blocker })).toMatchObject({ state: 'blocked', blocked: { key: sentence } })
+	})
+
+	it('says a card that moved is another card', () => {
+		expect(rowOf({ moved: true })).toMatchObject({ state: 'blocked', blocked: { key: 'Another card sits at this place now.' } })
+	})
+
+	it('shows the sentence of the service for a card it could not take back, as it is', () => {
+		expect(rowOf({ reserved: true, pending: 'detach failed: busy' })).toMatchObject({ state: 'pending', blocked: { key: 'detach failed: busy' } })
+	})
+
+	it('gives no control to a card the box is still letting go of', () => {
+		expect(rowOf({ reserved: true, uncertain: true })).toMatchObject({ state: 'pending', blocked: { key: 'The box is still letting go of this card.' } })
+	})
+
+	it('names the VM that has the card already', () => {
+		expect(rowOf({ reserved: true, vm_id: 'other', vm_title: 'HA' })).toMatchObject({ state: 'attachable', blocked: { key: 'Given to {vm}', params: { vm: 'HA' } } })
+		expect(rowOf({ reserved: true, vm_id: 'me', vm_title: 'Me' }).blocked).toBeNull()
+	})
+
+	it('keeps a card of the VM the box no longer has, absent', () => {
+		const rows = gpuRows({ cards: [] }, { id: 'me', gpus: [{ address: '0000:09:00.0', name: 'Old', present: false, reserved: false }] })
+		expect(rows).toEqual([{ address: '0000:09:00.0', name: 'Old', attached: true, reserved: false, present: false, state: 'absent', blocked: null }])
+	})
+
+	it('sends the whole list with one card switched', () => {
+		const vm = { gpus: [{ address: 'a' }, { address: 'b', name: 'B' }] }
+		expect(gpuRequest(vm, { address: 'c' }, true)).toEqual([{ address: 'a' }, { address: 'b' }, { address: 'c' }])
+		expect(gpuRequest(vm, { address: 'a' }, false)).toEqual([{ address: 'b' }])
+		expect(gpuRequest({}, { address: 'c' }, true)).toEqual([{ address: 'c' }])
+	})
+})
+
+describe('appsUsingGPU', () => {
+	it('lists the running apps with a service that has the switch, those a restart would give it too', () => {
+		const apps = [
+			{ title: 'Jellyfin', running: true, services: { jf: { state: 'active' } } },
+			{ title: 'Plex', running: true, services: { a: { state: 'off' }, b: { state: 'pending' } } },
+			{ title: 'Nextcloud', running: true, services: { nc: { state: 'off' } } },
+			{ title: 'Stopped', running: false, services: { s: { state: 'active' } } },
+			{ title: 'Bare', running: true },
+		]
+		expect(appsUsingGPU(apps)).toEqual(['Jellyfin', 'Plex'])
+		expect(appsUsingGPU()).toEqual([])
 	})
 })

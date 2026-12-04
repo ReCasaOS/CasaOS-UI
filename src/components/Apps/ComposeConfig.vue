@@ -826,6 +826,7 @@ export default {
 				return this.$t('{name} — in use', { name })
 			switch (info.reason) {
 				case 'no_card': return this.$t('No GPU on this box')
+				case 'reserved_for_vms': return this.$t('Kept for virtual machines')
 				case 'no_render_node': return this.$t('{name} — its driver is not loaded. The app runs without the GPU.', { name })
 				case 'nvidia_not_supported': return this.$t('NVIDIA — not supported yet')
 				// the NVIDIA line explains these

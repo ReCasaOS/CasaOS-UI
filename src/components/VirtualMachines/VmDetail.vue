@@ -276,6 +276,41 @@
 				</section>
 			</b-tab-item>
 
+			<!-- Graphics card: the box's cards kept for VMs, given to this one; only where the module can read them -->
+			<b-tab-item v-if="current.managed && gpuHost && gpuHost.supported" :label="$t('Graphics card')" value="gpu">
+				<section class="settings-card">
+					<div class="is-flex is-align-items-center mb-3">
+						<p class="is-size-7 has-text-full-03 is-flex-grow-1">
+							{{ $t('A card kept for virtual machines is no longer seen by the apps. It goes to one VM at a time, and comes back to the box when you give it back.') }}
+						</p>
+						<b-button rounded :loading="gpuLoading" class="ml-2" icon-left="refresh" size="is-small" :title="$t('Refresh')" @click="loadGPU" />
+					</div>
+					<p v-if="running" class="is-size-7 pending-note mb-2" data-gpu-off>{{ $t('Turn the VM off to change its graphics card.') }}</p>
+					<p v-else-if="current.firmware !== 'uefi'" class="is-size-7 pending-note mb-2" data-gpu-uefi>{{ $t('A graphics card needs a UEFI VM.') }}</p>
+					<p v-if="(current.gpus || []).length" class="is-size-7 has-text-full-03 mb-2" data-gpu-memory>{{ $t('All of this VM\'s memory is kept for it while it runs.') }}</p>
+
+					<div v-for="row in gpuRows" :key="row.address" class="disk-row is-size-7" data-gpu-row>
+						<div class="is-flex is-align-items-center">
+							<b-icon class="mr-2 has-text-full-03" icon="expansion-card" size="is-small" />
+							<div class="is-flex-grow-1 disk-info gpu-note">
+								<span class="has-text-weight-semibold">{{ row.name }}</span>
+								<span class="has-text-full-03"> · {{ row.address }}</span>
+								<span v-if="!row.present" class="pending-note"> · {{ $t('not found in this machine') }}</span>
+								<p v-if="row.blocked" class="has-text-full-03" data-gpu-blocked>
+									{{ gpuSentence(row.blocked) }}
+									<a v-if="row.state === 'blocked'" :href="GPU_HELP" target="_blank" rel="noopener noreferrer">{{ $t('Help') }}</a>
+								</p>
+								<p v-if="row.state === 'reservable' && gpuApps && gpuApps.length" class="pending-note" data-gpu-apps>{{ $t('Stop these apps first: {apps}', { apps: gpuApps.join(', ') }) }}</p>
+								<a v-if="row.reserved && !row.attached && (row.state === 'attachable' || row.state === 'pending')" href="#" role="button" data-gpu-give-back @click.prevent="giveBackGPU(row)">{{ $t('Give back to the box') }}</a>
+							</div>
+							<b-switch v-if="row.state === 'attachable' || row.state === 'absent'" data-gpu-switch :disabled="!!row.blocked || gpuBusy || gpuLocked(row)" :model-value="row.attached" size="is-small"
+								@update:model-value="setGPU(row, $event)" />
+							<b-button v-else-if="row.state === 'reservable'" data-gpu-reserve :disabled="gpuBusy || !!(gpuApps && gpuApps.length)" rounded size="is-small" @click="reserveGPU(row)">{{ $t('Reserve for virtual machines') }}</b-button>
+						</div>
+					</div>
+				</section>
+			</b-tab-item>
+
 			<!-- Shared folders: host folders over virtiofs, at the next start; absent on a module without them -->
 			<b-tab-item v-if="current.managed && current.shares !== undefined" :label="$t('Shared folders')" value="shares">
 				<p class="is-size-7 has-text-full-03 mb-3">
@@ -369,7 +404,7 @@
 			{{ $t('Some changes take effect the next time the VM starts.') }}
 		</p>
 
-		<div v-if="tab !== 'snapshots' && tab !== 'usb'" class="detail-foot">
+		<div v-if="tab !== 'snapshots' && tab !== 'usb' && tab !== 'gpu'" class="detail-foot">
 			<b-button :disabled="!changed || saving" class="mr-2" rounded size="is-small" @click="reset">{{ $t('Undo changes') }}</b-button>
 			<b-button :disabled="!changed || !!addressError" :loading="saving" rounded size="is-small" type="is-primary"
 				@click="save">{{ $t('Save') }}</b-button>
@@ -389,6 +424,7 @@ import {
 	addressForm,
 	addressRequest,
 	allowedActions,
+	appsUsingGPU,
 	canAddDisk,
 	diskActions,
 	diskGiB,
@@ -399,6 +435,8 @@ import {
 	formatDate,
 	formatMemory,
 	fstabLine,
+	gpuRequest,
+	gpuRows,
 	isUnderData,
 	networkChoice,
 	networkLabel,
@@ -419,6 +457,10 @@ import {
 	validatePort,
 	withoutStep,
 } from './vms'
+import gpu from '@/service/gpu.js'
+
+// where the help page explains why a card cannot be kept for VMs
+const GPU_HELP = 'https://github.com/ReCasaOS/CasaOS-Install/blob/main/docs/gpu.md#a-card-for-a-virtual-machine'
 
 export default {
 	name: 'VmDetail',
@@ -445,6 +487,13 @@ export default {
 			hostUSB: [],
 			usbLoading: false,
 			usbBusy: false,
+			// GET /host/gpus: null until read, and when this module cannot say
+			gpuHost: null,
+			gpuLoading: false,
+			gpuBusy: false,
+			// the titles of the running apps that ask for a card; null when AppManagement could not be asked
+			gpuApps: [],
+			GPU_HELP,
 			shareBusy: false,
 			// { source, tag } while a folder is being added
 			newShare: null,
@@ -493,6 +542,9 @@ export default {
 		},
 		usbRows() {
 			return usbRows(this.hostUSB, this.current)
+		},
+		gpuRows() {
+			return gpuRows(this.gpuHost, this.current)
 		},
 		snapshotsNewestFirst() {
 			return [...(this.current.snapshots || [])].reverse()
@@ -564,9 +616,98 @@ export default {
 			if (tab === 'usb') {
 				this.loadUSB()
 			}
+			if (tab === 'gpu') {
+				this.loadGPU()
+			}
 		},
 	},
+	mounted() {
+		// the tab shows only where the module can read the cards: an older one has no such route
+		if (this.current.managed) {
+			this.readGPUHost()
+		}
+	},
 	methods: {
+		async readGPUHost() {
+			try {
+				this.gpuHost = (await vmApi.hostGPUs()).data.data || null
+			} catch {
+				this.gpuHost = null
+			}
+		},
+		async loadGPU() {
+			this.gpuLoading = true
+			await Promise.all([this.readGPUHost(), this.readGPUApps()])
+			this.gpuLoading = false
+		},
+		// The running apps that ask for a card (a service with the GPU switch), as AppManagement
+		// says: the list of apps, then each running one's services. null when it cannot be asked.
+		async readGPUApps() {
+			try {
+				const list = (await this.$openAPI.appManagement.compose.myComposeAppList()).data.data || {}
+				const running = Object.keys(list).filter(id => list[id]?.status === 'running')
+				const apps = await Promise.all(running.map(async (id) => {
+					const title = list[id].store_info?.title
+					return {
+						title: title?.[this.$i18n.locale] || title?.en_us || id,
+						running: true,
+						services: (await gpu.get(id)).data.data?.services,
+					}
+				}))
+				this.gpuApps = appsUsingGPU(apps)
+			} catch {
+				this.gpuApps = null
+			}
+		},
+		// a service's sentence is English text, or the service's own words: shown as it comes
+		gpuSentence(blocked) {
+			return this.$te(blocked.key) ? this.$t(blocked.key, blocked.params) : blocked.key
+		},
+		// a card cannot be given to a VM that is on, nor a first one to a VM that starts with BIOS
+		gpuLocked(row) {
+			return this.running || (!row.attached && this.current.firmware !== 'uefi')
+		},
+		async setGPU(row, on) {
+			this.gpuBusy = true
+			this.error = ''
+			try {
+				await this.send(() => vmApi.setGPUs(this.current.id, gpuRequest(this.current, row, on)))
+			} catch (e) {
+				this.error = e.response?.data?.message || e.message
+			} finally {
+				this.gpuBusy = false
+				this.readGPUHost()
+			}
+		},
+		reserveGPU(row) {
+			// the sentences are ours, put together as the dialog's message (shown as HTML) allows
+			const dark = (this.gpuHost?.cards || []).some(c => c.address === row.address && c.boot_display)
+			const unknown = this.gpuApps === null
+			this.$buefy.dialog.confirm({
+				title: this.$t('Reserve {name} for virtual machines?', { name: row.name }),
+				message: this.$t('Apps will no longer see this card until you give it back.')
+					+ (dark ? ` ${this.$t('The box\'s own screen will go dark.')}` : '')
+					+ (unknown ? ` ${this.$t('An app that uses this card must be stopped first.')}` : ''),
+				confirmText: this.$t('Reserve for virtual machines'),
+				cancelText: this.$t('Cancel'),
+				type: 'is-warning',
+				onConfirm: () => this.keepGPU(row, true),
+			})
+		},
+		giveBackGPU(row) {
+			return this.keepGPU(row, false)
+		},
+		async keepGPU(row, reserved) {
+			this.gpuBusy = true
+			this.error = ''
+			try {
+				this.gpuHost = (await vmApi.reserveGPU(row.address, reserved)).data.data
+			} catch (e) {
+				this.error = e.response?.data?.message || e.message
+			} finally {
+				this.gpuBusy = false
+			}
+		},
 		async loadUSB() {
 			this.usbLoading = true
 			try {
@@ -946,6 +1087,11 @@ export default {
 			padding-bottom: 0;
 			border-bottom: 0;
 		}
+	}
+
+	// a sentence that says why, whole
+	.gpu-note p {
+		white-space: normal;
 	}
 
 	.disk-info {

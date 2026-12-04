@@ -85,6 +85,17 @@ const vmApi = {
 	setUSB(id, devices) {
 		return api.put(`${PREFIX}/vms/${seg(id)}/usb`, { devices })
 	},
+	hostGPUs() {
+		return api.get(`${PREFIX}/host/gpus`)
+	},
+	// keeps a card for virtual machines, or gives it back to the box; answers with the list
+	reserveGPU(address, reserved) {
+		return api.put(`${PREFIX}/host/gpus/${seg(address)}`, { reserved })
+	},
+	// the whole list: those not in it are taken back
+	setGPUs(id, devices) {
+		return api.put(`${PREFIX}/vms/${seg(id)}/gpus`, { devices })
+	},
 	// the whole list of host folders shared over virtiofs; applies at the next start
 	setShares(id, shares) {
 		return api.put(`${PREFIX}/vms/${seg(id)}/shares`, { shares })

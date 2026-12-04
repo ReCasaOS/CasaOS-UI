@@ -1,0 +1,187 @@
+// @vitest-environment happy-dom
+import Buefy from 'buefy'
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { HOST, aVm } from './__fixtures__/vm'
+import VmDetail from './VmDetail.vue'
+import vmApi from './api'
+import i18n from '@/plugins/i18n'
+import gpu from '@/service/gpu.js'
+
+vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
+vi.mock('./api', () => ({ default: { hostUSB: vi.fn(), setCDROM: vi.fn(), hostGPUs: vi.fn(), reserveGPU: vi.fn(), setGPUs: vi.fn() } }))
+vi.mock('@/service/gpu.js', () => ({ default: { get: vi.fn() } }))
+
+const card = fields => ({ address: '0000:01:00.0', vendor: 'nvidia', name: 'RTX 4070', group: 12, boot_display: false, functions: [], strangers: [], reserved: false, ...fields })
+const hostGPUs = (cards, supported = true) => ({ data: { data: { iommu: true, supported, cards } } })
+
+describe('the Graphics card tab of a virtual machine', () => {
+	let wrapper
+	let apps
+
+	// the apps AppManagement lists: { id: { status, store_info } }, and what GET /gpu?app= says of each
+	beforeEach(() => {
+		vi.clearAllMocks()
+		apps = {
+			jellyfin: { status: 'running', store_info: { title: { en_us: 'Jellyfin' } }, services: { jellyfin: { state: 'active' } } },
+			notes: { status: 'running', store_info: { title: { en_us: 'Notes' } }, services: { notes: { state: 'off' } } },
+			plex: { status: 'exited', store_info: { title: { en_us: 'Plex' } }, services: { plex: { state: 'active' } } },
+		}
+		gpu.get.mockImplementation(async id => ({ data: { data: { services: apps[id].services } } }))
+		vmApi.hostGPUs.mockResolvedValue(hostGPUs([card()]))
+	})
+
+	afterEach(() => wrapper?.unmount())
+
+	const open = async (vm = aVm({ state: 'shut-off' }), { listing } = {}) => {
+		const myComposeAppList = listing || (async () => ({ data: { data: apps } }))
+		wrapper = mount(VmDetail, {
+			attachTo: document.body,
+			props: { vm, host: HOST },
+			global: { plugins: [Buefy, i18n], mocks: { $openAPI: { appManagement: { compose: { myComposeAppList } } } } },
+		})
+		await flushPromises()
+		await wrapper.setData({ tab: 'gpu' })
+		await flushPromises()
+		return wrapper
+	}
+	const confirmed = () => vi.spyOn(wrapper.vm.$buefy.dialog, 'confirm').mockImplementation(() => {})
+
+	it('shows only where the module can read the cards, for a managed VM', async () => {
+		vmApi.hostGPUs.mockResolvedValue(hostGPUs([card()], false))
+		await open()
+		expect(wrapper.text()).not.toContain('Graphics card')
+
+		wrapper.unmount()
+		vmApi.hostGPUs.mockRejectedValue(new Error('404'))
+		await open()
+		expect(wrapper.text()).not.toContain('Graphics card')
+
+		wrapper.unmount()
+		vmApi.hostGPUs.mockResolvedValue(hostGPUs([card()]))
+		await open(aVm({ state: 'shut-off', managed: false }))
+		expect(wrapper.text()).not.toContain('Graphics card')
+
+		wrapper.unmount()
+		await open()
+		expect(wrapper.text()).toContain('Graphics card')
+		expect(wrapper.find('[data-gpu-row]').text()).toContain('RTX 4070')
+	})
+
+	it('keeps the Reserve button shut, and names the apps, while one that uses the card runs', async () => {
+		await open()
+
+		expect(wrapper.find('[data-gpu-reserve]').attributes('disabled')).toBeDefined()
+		expect(wrapper.find('[data-gpu-apps]').text()).toBe('Stop these apps first: Jellyfin')
+	})
+
+	it('asks to confirm what the apps lose, and the screen that goes dark, before it keeps the card', async () => {
+		apps.jellyfin.status = 'exited'
+		vmApi.hostGPUs.mockResolvedValue(hostGPUs([card({ boot_display: true })]))
+		await open()
+		const confirm = confirmed()
+
+		expect(wrapper.find('[data-gpu-reserve]').attributes('disabled')).toBeUndefined()
+		await wrapper.find('[data-gpu-reserve]').trigger('click')
+
+		const dialog = confirm.mock.calls[0][0]
+		expect(dialog.message).toBe('Apps will no longer see this card until you give it back. The box\'s own screen will go dark.')
+		vmApi.reserveGPU.mockResolvedValue(hostGPUs([card({ reserved: true })]))
+		await dialog.onConfirm()
+		await flushPromises()
+		expect(vmApi.reserveGPU).toHaveBeenCalledWith('0000:01:00.0', true)
+		expect(wrapper.find('[data-gpu-switch]').exists()).toBe(true)
+	})
+
+	it('leaves the button usable when AppManagement cannot be asked, and says apps may use the card', async () => {
+		apps.jellyfin.status = 'running'
+		await open(aVm({ state: 'shut-off' }), { listing: () => Promise.reject(new Error('down')) })
+		const confirm = confirmed()
+
+		expect(wrapper.find('[data-gpu-reserve]').attributes('disabled')).toBeUndefined()
+		await wrapper.find('[data-gpu-reserve]').trigger('click')
+		expect(confirm.mock.calls[0][0].message).toContain('An app that uses this card must be stopped first.')
+	})
+
+	it('puts the VM\'s whole list of cards when the switch of a kept card is turned', async () => {
+		vmApi.hostGPUs.mockResolvedValue(hostGPUs([card({ reserved: true })]))
+		vmApi.setGPUs.mockResolvedValue({ data: { data: aVm({ state: 'shut-off', gpus: [{ address: '0000:01:00.0' }] }) } })
+		await open()
+
+		await wrapper.find('[data-gpu-switch] input').setValue(true)
+		await flushPromises()
+
+		expect(vmApi.setGPUs).toHaveBeenCalledWith('vm-1', [{ address: '0000:01:00.0' }])
+		expect(wrapper.emitted('updated')).toHaveLength(1)
+	})
+
+	it('locks the switch, with the reason, while the VM runs', async () => {
+		vmApi.hostGPUs.mockResolvedValue(hostGPUs([card({ reserved: true })]))
+		await open(aVm({ state: 'running' }))
+
+		expect(wrapper.find('[data-gpu-switch] input').attributes('disabled')).toBeDefined()
+		expect(wrapper.find('[data-gpu-off]').text()).toBe('Turn the VM off to change its graphics card.')
+	})
+
+	it('locks the switch of a VM that starts with BIOS, with the reason', async () => {
+		vmApi.hostGPUs.mockResolvedValue(hostGPUs([card({ reserved: true })]))
+		await open(aVm({ state: 'shut-off', firmware: 'bios' }))
+
+		expect(wrapper.find('[data-gpu-switch] input').attributes('disabled')).toBeDefined()
+		expect(wrapper.find('[data-gpu-uefi]').text()).toBe('A graphics card needs a UEFI VM.')
+	})
+
+	it('says the VM\'s memory is kept for it when it has a card', async () => {
+		vmApi.hostGPUs.mockResolvedValue(hostGPUs([card({ reserved: true })]))
+		await open(aVm({ state: 'shut-off', gpus: [{ address: '0000:01:00.0' }] }))
+
+		expect(wrapper.find('[data-gpu-memory]').text()).toBe('All of this VM\'s memory is kept for it while it runs.')
+		expect(wrapper.find('[data-gpu-switch] input').element.checked).toBe(true)
+	})
+
+	it('shows the sentence and the help link of a card that cannot be kept, with no control', async () => {
+		vmApi.hostGPUs.mockResolvedValue(hostGPUs([card({ blocker: 'iommu_off' })]))
+		await open()
+
+		expect(wrapper.find('[data-gpu-blocked]').text()).toContain('The box\'s IOMMU is off: turn on VT-d or AMD-Vi in the BIOS.')
+		expect(wrapper.find('[data-gpu-blocked] a').attributes('href')).toBe('https://github.com/ReCasaOS/CasaOS-Install/blob/main/docs/gpu.md#a-card-for-a-virtual-machine')
+		expect(wrapper.find('[data-gpu-reserve]').exists()).toBe(false)
+		expect(wrapper.find('[data-gpu-switch]').exists()).toBe(false)
+	})
+
+	it('gives a kept card back to the box', async () => {
+		vmApi.hostGPUs.mockResolvedValue(hostGPUs([card({ reserved: true })]))
+		vmApi.reserveGPU.mockResolvedValue(hostGPUs([card()]))
+		await open()
+
+		await wrapper.find('[data-gpu-give-back]').trigger('click')
+		await flushPromises()
+
+		expect(vmApi.reserveGPU).toHaveBeenCalledWith('0000:01:00.0', false)
+		expect(wrapper.find('[data-gpu-reserve]').exists()).toBe(true)
+	})
+
+	it('shows a refusal of the service as the USB tab does', async () => {
+		vmApi.hostGPUs.mockResolvedValue(hostGPUs([card({ reserved: true })]))
+		vmApi.setGPUs.mockRejectedValue({ response: { data: { message: 'The card is not kept for virtual machines.' } } })
+		await open()
+
+		await wrapper.find('[data-gpu-switch] input').setValue(true)
+		await flushPromises()
+
+		expect(wrapper.text()).toContain('The card is not kept for virtual machines.')
+	})
+
+	it('shows the refusal of a reservation too', async () => {
+		apps.jellyfin.status = 'exited'
+		vmApi.reserveGPU.mockRejectedValue({ response: { data: { message: 'detach failed: the card is busy' } } })
+		await open()
+		const confirm = confirmed()
+
+		await wrapper.find('[data-gpu-reserve]').trigger('click')
+		await confirm.mock.calls[0][0].onConfirm()
+		await flushPromises()
+
+		expect(wrapper.text()).toContain('detach failed: the card is busy')
+	})
+})
