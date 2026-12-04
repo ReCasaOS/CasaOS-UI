@@ -84,7 +84,7 @@
 </template>
 
 <script>
-import { component as Viewer } from 'v-viewer'
+import { Viewer } from 'v-viewer'
 import { mixin } from '@/mixins/mixin'
 import 'viewerjs/dist/viewer.css'
 

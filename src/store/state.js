@@ -1,5 +1,6 @@
 import { readAppLaunchPreference } from '@/mixins/app/appLaunchPreference'
 import { cachedLoginStyle } from '@/views/loginStyle'
+import { getDefaultWallpaperPath, normalizeWallpaperPath } from '@/components/wallpaper/wallpaperUtils'
 
 const appLaunch = readAppLaunchPreference()
 
@@ -81,7 +82,7 @@ const state = {
 
 	// Wallpaper
 	wallpaperObject: {
-		path: require('@/assets/background/wallpaper01.jpg'),
+		path: getDefaultWallpaperPath(),
 		from: 'Built-in', // Built-in, Upload, Files
 	},
 

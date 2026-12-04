@@ -38,10 +38,6 @@
 
 <script>
 import Codemirror from '@/components/basicComponents/CodeMirror.vue'
-import 'codemirror/lib/codemirror.css'
-import 'codemirror/theme/monokai.css'
-import 'codemirror/mode/shell/shell.js'
-import 'codemirror/addon/selection/active-line.js'
 
 // What a line must start with to be worth sending: the server's dotenv parser
 // is authoritative for everything after the `=`.

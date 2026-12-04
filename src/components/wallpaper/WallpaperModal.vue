@@ -23,9 +23,9 @@
 				<div class="_body pt-3">
 					<div class="preview-card">
 						<div :style="backgroundStyleObj" class="preview-image">
-							<b-image v-if="target === 'desktop'" :src="require('@/assets/background/preview-widget.svg')" class="preview-widget"></b-image>
+							<b-image v-if="target === 'desktop'" :src="$asset('/background/preview-widget.svg')" class="preview-widget"></b-image>
 							<div v-else class="preview-login"></div>
-							<b-image :src="require('@/assets/background/blank.png')"></b-image>
+							<b-image :src="$asset('/background/blank.png')"></b-image>
 						</div>
 					</div>
 
@@ -74,9 +74,10 @@
 </template>
 
 <script>
-import Uploader from 'simple-uploader.js'
 import escape from 'lodash/escape'
-import { LOGIN_WALLPAPER_KEY, LOGIN_WALLPAPER_NAME, LOGIN_WALLPAPER_USER, findLoginWallpaper, loginWallpaperPath, toJPEG } from './loginWallpaper'
+import Uploader from 'simple-uploader.js'
+import { findLoginWallpaper, LOGIN_WALLPAPER_KEY, LOGIN_WALLPAPER_NAME, LOGIN_WALLPAPER_USER, loginWallpaperPath, toJPEG } from './loginWallpaper'
+import { getBuiltinWallpapers, getDefaultWallpaperPath, normalizeWallpaperPath } from './wallpaperUtils'
 
 const wallpaperConfig = 'wallpaper'
 // where an image uploaded for the login screen goes before it is converted:
@@ -87,42 +88,37 @@ const FILE_DOES_NOT_EXIST = 60001
 
 export default {
 	components: {},
-	data() {
-		return {
-			isLoading: false,
-			isUpLoading: false,
-			uploader: null,
-			attributes: {
-				accept: 'image/png, image/jpeg, image/svg+xml, image/bmp, image/png, image/gif',
-			},
-			wallpaperItems: [
-				{
-					name: 'Built-in wallpaper 1',
-					path: require('@/assets/background/wallpaper01.jpg'),
+		data() {
+			const builtinWallpapers = getBuiltinWallpapers()
+			const defaultPath = getDefaultWallpaperPath()
+			const normalizedPath = normalizeWallpaperPath(this.$store.state.wallpaperObject.path)
+			const normalizedLoginPath = normalizeWallpaperPath(this.$store.state.wallpaperObject.path)
+			return {
+				isLoading: false,
+				isUpLoading: false,
+				uploader: null,
+				attributes: {
+					accept: 'image/png, image/jpeg, image/svg+xml, image/bmp, image/png, image/gif',
 				},
-				{
-					name: 'Built-in wallpaper 2',
-					path: require('@/assets/background/wallpaper02.jpg'),
+				wallpaperItems: builtinWallpapers,
+				backgroundStyleObj: {
+					backgroundImage: `url(${this.parseUrl(normalizedPath)})`,
 				},
-			],
-			backgroundStyleObj: {
-				backgroundImage: `url(${this.parseUrl(this.$store.state.wallpaperObject.path)})`,
-			},
-			path: this.$store.state.wallpaperObject.path,
-			from: this.$store.state.wallpaperObject.from,
-			target: 'desktop',
-			// whether the probe for the login screen's file has answered
-			loginProbed: false,
-			// the raw file uploaded for the login screen, deleted once converted
-			loginUploadPath: '',
-			// each wallpaper's choice, kept while the other one is shown; the
-			// login screen's is the built-in one until a file is found
-			choices: {
-				desktop: { path: this.$store.state.wallpaperObject.path, from: this.$store.state.wallpaperObject.from },
-				login: { path: require('@/assets/background/wallpaper01.jpg'), from: 'Built-in' },
-			},
-		}
-	},
+				path: normalizedPath,
+				from: this.$store.state.wallpaperObject.from,
+				target: 'desktop',
+				// whether the probe for the login screen's file has answered
+				loginProbed: false,
+				// the raw file uploaded for the login screen, deleted once converted
+				loginUploadPath: '',
+				// each wallpaper's choice, kept while the other one is shown; the
+				// login screen's is the built-in one until a file is found
+				choices: {
+					desktop: { path: normalizedPath, from: this.$store.state.wallpaperObject.from },
+					login: { path: defaultPath, from: 'Built-in' },
+				},
+			}
+		},
 	computed: {
 		// the login page reads the first account's folder only
 		canSetLogin() {
@@ -171,7 +167,7 @@ export default {
 				if (this.target === 'login') {
 					this.loginUploadPath = new URLSearchParams(res.data.online_path.split('?')[1] || '').get('path') || ''
 				}
-				const uploadPath = `SERVER_URL${res.data.online_path}&time=${new Date().getTime()}`
+				const uploadPath = `SERVER_URL${res.data.online_path}&time=${Date.now()}`
 				this.backgroundStyleObj.backgroundImage = `url(${this.parseUrl(uploadPath)})`
 				this.path = uploadPath
 				this.from = 'Upload'

@@ -30,7 +30,7 @@ function getInitLang() {
 // Interception before request initiation
 instance.interceptors.request.use(
 	(config) => {
-		config.headers.common.Language = getInitLang()
+		config.headers.Language = getInitLang()
 		const token = localStorage.getItem('access_token')
 		const rtoken = localStorage.getItem('refresh_token')
 		if (token) {
