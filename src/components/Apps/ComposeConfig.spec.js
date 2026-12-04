@@ -382,3 +382,49 @@ ${restart}`
 		expect(policy(withRestart(''))).toBe('unless-stopped')
 	})
 })
+
+describe('gpu intent', () => {
+	const withXCasaos = body => composeYaml.replace('    cpu_shares: 90', `    x-casaos:\n${body}\n    cpu_shares: 90`)
+	const service = (model, yamlText) => emitYaml(model, yamlText).services.jellyfin
+
+	it('reads the gpu intent of a service', () => {
+		expect(editorModel(withXCasaos('      gpu: true')).services.jellyfin.gpu).toBe(true)
+		expect(editorModel().services.jellyfin.gpu).toBe(false)
+	})
+
+	it('writes the gpu intent and keeps the keys of the store', () => {
+		const text = withXCasaos('      envs:\n        - container: TZ')
+		const model = editorModel(text)
+		model.services.jellyfin.gpu = true
+		const out = service(model, text)
+		expect(out['x-casaos']).toEqual({ envs: [{ container: 'TZ' }], gpu: true })
+		expect(out).not.toHaveProperty('gpu')
+	})
+
+	it('turning the gpu off leaves no trace', () => {
+		const only = withXCasaos('      gpu: true')
+		const model = editorModel(only)
+		model.services.jellyfin.gpu = false
+		expect(service(model, only)).not.toHaveProperty('x-casaos')
+		const both = withXCasaos('      envs:\n        - container: TZ\n      gpu: true')
+		const model2 = editorModel(both)
+		model2.services.jellyfin.gpu = false
+		expect(service(model2, both)['x-casaos']).toEqual({ envs: [{ container: 'TZ' }] })
+	})
+
+	it('an app that never asked is written as before', () => {
+		const out = service(editorModel())
+		expect(out).not.toHaveProperty('gpu')
+		expect(out).not.toHaveProperty('x-casaos')
+	})
+
+	it('a new app with no file', () => {
+		const model = editorModel()
+		model.services.jellyfin.gpu = true
+		let emitted = ''
+		outputConfigDataCommands.call({ dockerComposeCommands: '', $emit: (_e, v) => (emitted = v) }, model)
+		const out = YAML.parse(emitted).services.jellyfin
+		expect(out['x-casaos']).toEqual({ gpu: true })
+		expect(out).not.toHaveProperty('gpu')
+	})
+})

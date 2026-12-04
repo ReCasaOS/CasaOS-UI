@@ -842,6 +842,8 @@ export default {
 			// one, since an undefined key comes out of the save as `build: null`
 			if (composeServicesItemInput.build)
 				composeServicesItem.build = composeServicesItemInput.build
+			// the GPU intent the store (or the form) wrote; a flat flag for the form
+			composeServicesItem.gpu = composeServicesItemInput['x-casaos']?.gpu === true
 			// Envs
 			if (composeServicesItemInput.environment) {
 				const envArray = Array.isArray(composeServicesItemInput.environment)
@@ -1081,6 +1083,11 @@ export default {
 				// below, an undefined image came out as `image: null`, which compose refuses.
 				if (!service.image)
 					delete outputService.image
+				// only the intent goes to the file, never the flat flag; a service that never
+				// asked stays as it was
+				delete outputService.gpu
+				if (service.gpu)
+					outputService['x-casaos'] = { gpu: true }
 				// memory
 				outputService.deploy.resources.limits.memory = `${service.deploy.resources.limits.memory}M`
 				// cpus is a hard cap, and the field is free text: anything that is not a
@@ -1133,6 +1140,13 @@ export default {
 						delete yaml.services[key].labels
 					delete yaml.services[key]?.network_mode
 					delete yaml.services[key]?.networks
+					// the merge cannot delete: take the intent out here, ON comes back from ConfigData
+					const xCasaos = yaml.services[key]['x-casaos']
+					if (xCasaos && typeof val.services[key]?.gpu === 'boolean') {
+						delete xCasaos.gpu
+						if (!Object.keys(xCasaos).length)
+							delete yaml.services[key]['x-casaos']
+					}
 					// merge would otherwise resurrect a cpus limit the user just cleared,
 					// since clearing it means ConfigData no longer carries the key.
 					delete yaml.services[key]?.deploy?.resources?.limits?.cpus
