@@ -53,6 +53,20 @@ describe('system packages', () => {
 		expect(w.find('footer').exists()).toBe(false)
 	})
 
+	// recorded on AlmaLinux 9.9: GET /v1/sys/packages. Nothing else of sys is stubbed, so a call to Docker's routes would throw.
+	it('an AlmaLinux box is told why, with no error, no Docker update and no button that calls the refused routes', async () => {
+		const w = await open({ getSystemPackages: answer({ supported: false, reason: 'System package updates are supported on Debian-family Linux systems only.', updates: [], count: 0, reboot_required: false }) })
+
+		expect(w.text()).toContain('System package updates are not supported on this host.')
+		expect(w.text()).toContain('System package updates are supported on Debian-family Linux systems only.')
+		expect(w.text()).not.toContain('Could not check')
+		expect(w.text()).not.toContain('Docker')
+		expect(w.text()).not.toContain('Update packages')
+		expect(w.text()).not.toContain('Check for updates')
+		expect(w.find('.docker-confirm-button').exists()).toBe(false)
+		expect(w.find('footer').exists()).toBe(false)
+	})
+
 	it('shows no footer while the update runs', async () => {
 		const w = await open({
 			getSystemPackageUpdateStatus: answer({ ...idle, state: 'running', log: 'Reading package lists...' }),

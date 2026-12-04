@@ -872,6 +872,8 @@ describe('the system support badge', () => {
 
 	it.each([
 		['a system the core does not know', osView({ state: 'unknown' }, { id: 'linuxmint', known: false, next: undefined })],
+		// recorded on AlmaLinux 9.9: GET /v1/sys/os
+		['an AlmaLinux box', { id: 'almalinux', version_id: '9.9', pretty_name: 'AlmaLinux 9.9 (Chartreuse Bobcat)', arch: 'amd64', known: false, support: { state: 'unknown' } }],
 		['a known flag of false with a state that would show', osView({ state: 'security_ended' }, { known: false })],
 		// Raspberry Pi OS and its kind say debian: the core says known:false and a variant, nothing more
 		['a Raspberry Pi OS (variant)', osView({ state: 'unknown' }, { known: false, variant: 'raspberrypi', next: undefined })],
