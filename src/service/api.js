@@ -5,6 +5,7 @@ import sync from './sync.js'
 import cleanup from './cleanup.js'
 import updates from './updates.js'
 import gitApps from './gitApps.js'
+import gpu from './gpu.js'
 import batch from './batch.js'
 import container from './container.js'
 import disks from './disks.js'
@@ -31,6 +32,7 @@ export default {
 	cleanup,
 	updates,
 	gitApps,
+	gpu,
 	container,
 	webFrame,
 	// Files

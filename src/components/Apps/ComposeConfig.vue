@@ -148,6 +148,14 @@
 								<b-switch v-model="service.privileged" />
 							</b-field>
 
+							<!-- gpuInfo is null when the box cannot say (older box, not the owner): then no switch -->
+							<div v-if="gpuInfo" class="mb-4">
+								<b-field :label="$t('Use the GPU')" class="mb-1">
+									<b-switch v-model="service.gpu" data-gpu-switch />
+								</b-field>
+								<p class="help" data-gpu-status>{{ gpuStatus(key) }}</p>
+							</div>
+
 							<b-field :label="$t('Memory Limit')" class="mb-5">
 								<b-slider :custom-formatter="(v) => markData[v]" :max="markData.length - 1" :min="0" :step="1" :model-value="memoryIndex(service)" class="mx-2" @update:model-value="(v) => (service.deploy.resources.limits.memory = markData[v])">
 									<b-slider-tick v-for="(mark, index) in markData" :key="mark" :value="index">
@@ -354,6 +362,11 @@ export default {
 	},
 	props: {
 		state: String,
+		// what the box says of its graphics cards (GET /gpu), null when it cannot say
+		gpuInfo: {
+			type: Object,
+			default: null,
+		},
 		totalMemory: {
 			type: Number,
 			required: true,
@@ -653,6 +666,7 @@ export default {
 				case 'resources':
 					parts = [
 						service.privileged ? this.$t('Privileged') : '',
+						service.gpu ? 'GPU' : '',
 						// the whole memory of the box is what an app has when nothing was set
 						this.$t('Memory {value}', { value: megabytes && megabytes < this.totalMemory ? size : this.$t('no limit') }),
 						this.$t('CPU {value}', { value: limits.cpus || this.$t('no limit') }),
@@ -771,6 +785,22 @@ export default {
 			if (this.labelsSupported)
 				results.push(Object.keys(this.configData.services).every(key => this.labelProblemsOf(key, this.configData.services[key]).length === 0))
 			return results
+		},
+
+		// the line under the GPU switch: what the box has and what this service does with it
+		gpuStatus(key) {
+			const info = this.gpuInfo
+			const name = (info.cards || []).map(card => card.name).join(', ')
+			switch (info.reason) {
+				case 'no_card': return this.$t('No GPU on this box')
+				case 'no_render_node': return this.$t('{name} — its driver is not loaded. The app runs without the GPU.', { name })
+				case 'nvidia_not_supported': return this.$t('NVIDIA — not supported yet')
+			}
+			switch (info.services?.[key]?.state) {
+				case 'active': return this.$t('{name} — in use', { name })
+				case 'pending': return this.$t('{name} — restart the app to use it', { name })
+				default: return name
+			}
 		},
 
 		// what is wrong with the labels of a service as the form holds them

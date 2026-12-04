@@ -1,5 +1,11 @@
 {
   "lang_name": "Français",
+  "Use the GPU": "Utiliser le GPU",
+  "{name} — in use": "{name} — utilisé",
+  "{name} — restart the app to use it": "{name} — redémarrez l'app pour l'utiliser",
+  "No GPU on this box": "Aucun GPU sur cette box",
+  "{name} — its driver is not loaded. The app runs without the GPU.": "{name} — son pilote n'est pas chargé. L'app tourne sans GPU.",
+  "NVIDIA — not supported yet": "NVIDIA — pas encore pris en charge",
   "OK": "OK",
   "Cancel": "Annuler",
   "Submit": "Envoyer",

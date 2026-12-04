@@ -518,6 +518,7 @@
 					:cap-array="capArray"
 					:docker-compose-commands="dockerComposeConfig"
 					:err-info="errInfo"
+					:gpu-info="gpuInfo"
 					:networks="networks"
 					:newer-tags="newerTags"
 					:state="state"
@@ -830,6 +831,8 @@ export default {
 			editorTab: this.repositoryOnly ? 'repository' : 'settings',
 			// the GitApp of a git or adoptable app, null for any other app
 			gitApp: null,
+			// the box's graphics cards (GET /gpu); null when it cannot say, and then nothing GPU shows
+			gpuInfo: null,
 			editorState: { canApply: false, isApplying: false, isDirty: false },
 			envText: '',
 			envLoaded: false,
@@ -1118,6 +1121,8 @@ export default {
 		if (this.isCasa && this.state === 'update') {
 			this.loadGitApp()
 		}
+		if (this.isCasa && this.isAdmin)
+			this.loadGpu()
 		// no Settings form here to name the app in the title
 		if (this.repositoryOnly) {
 			this.currentInstallId = this.id
@@ -1921,6 +1926,19 @@ export default {
 				this.gitApp = res.data.data
 			} catch {
 				this.gitApp = null
+			}
+		},
+
+		// Any failure -- an older box without the route, an account that is not the owner --
+		// leaves gpuInfo null, and the form says nothing about the GPU.
+		async loadGpu() {
+			try {
+				const res = await this.$api.gpu.get(this.state === 'update' ? this.id : undefined)
+				const body = res.data
+				const info = Array.isArray(body?.cards) ? body : body?.data
+				this.gpuInfo = Array.isArray(info?.cards) ? info : null
+			} catch {
+				this.gpuInfo = null
 			}
 		},
 
