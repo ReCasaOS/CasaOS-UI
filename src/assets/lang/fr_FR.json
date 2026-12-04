@@ -4417,5 +4417,8 @@
 	"Leave empty for Docker Hub.": "Laissez vide pour Docker Hub.",
 	"The registries could not be loaded: {error}": "Les registres n'ont pas pu être chargés : {error}",
 	"Forget the login of {name}? The apps that pull from it will not be updated any more.": "Oublier la connexion à {name} ? Les apps qui en tirent leurs images ne seront plus mises à jour.",
-	"Not signed in: {error}": "Connexion non faite : {error}"
+	"Not signed in: {error}": "Connexion non faite : {error}",
+	"Documentation": "Documentation",
+	"Help for this window": "Aide sur cette fenêtre",
+	"New here? Read the first steps": "Nouveau ici ? Lisez les premiers pas"
 }

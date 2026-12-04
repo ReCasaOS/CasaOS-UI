@@ -34,6 +34,10 @@
 					}}
 					</b-button>
 				</template>
+				<!-- whoever makes the first account: the docs' first steps, on a tab of its own -->
+				<p v-animate-css="s4Ani" class="mt-5 is-size-7">
+					<a href="https://docs.recasaos.org/get-started/first-steps" rel="noopener noreferrer" target="_blank">{{ $t('New here? Read the first steps') }}</a>
+				</p>
 			</div>
 
 			<div v-if="step == 2">
