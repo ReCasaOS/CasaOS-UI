@@ -165,5 +165,39 @@ describe('the "Use the GPU" switch of a service', () => {
 			await open({ cards: [card, nvidiaCard], usable: true, services: { jellyfin: { state: 'pending' } }, nvidia: { state: 'no_toolkit' } })
 			expect(nv().text()).toContain(texts.no_toolkit)
 		})
+
+		describe('install button', () => {
+			const install = () => wrapper.find('[data-nvidia-install]')
+			const withButton = async (nvidia) => {
+				await open({ cards: [nvidiaCard], usable: false, ...(nvidia ? { nvidia } : {}) })
+				await wrapper.setProps({ nvidiaInstall: true })
+			}
+
+			it.each([['no_driver'], ['ready'], [undefined]])('is not there for %s', async (state) => {
+				await withButton(state ? { state } : null)
+				expect(install().exists()).toBe(false)
+			})
+
+			it.each([['no_toolkit'], ['not_configured']])('is there for %s, outside the label of the switch', async (state) => {
+				await withButton({ state })
+				expect(install().exists()).toBe(true)
+				expect(install().text()).toBe('Install')
+				expect(nv().element.contains(install().element)).toBe(true)
+				expect(toggle().element.closest('label').contains(install().element)).toBe(false)
+			})
+
+			it('is not there when the core does not have the job', async () => {
+				await open({ cards: [nvidiaCard], usable: false, nvidia: { state: 'no_toolkit' } })
+				expect(install().exists()).toBe(false)
+			})
+
+			it('says so, and does not flip the switch', async () => {
+				await withButton({ state: 'no_toolkit' })
+				const before = toggle().element.checked
+				await install().trigger('click')
+				expect(wrapper.emitted('install-nvidia-toolkit')).toHaveLength(1)
+				expect(toggle().element.checked).toBe(before)
+			})
+		})
 	})
 })

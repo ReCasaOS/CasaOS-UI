@@ -159,6 +159,10 @@
 								<p v-if="nvidiaLack" class="help" data-gpu-nvidia>
 									{{ nvidiaLack }}
 									<a href="https://github.com/ReCasaOS/CasaOS-Install/blob/main/docs/gpu.md" target="_blank" rel="noopener noreferrer">{{ $t('Help') }}</a>
+									<!-- only when the core has the job (nvidiaInstall) and the toolkit is what is missing -->
+									<b-button v-if="nvidiaCanInstall" class="ml-2" data-nvidia-install rounded size="is-small" @click="$emit('install-nvidia-toolkit')">
+										{{ $t('Install') }}
+									</b-button>
 								</p>
 							</div>
 
@@ -373,6 +377,11 @@ export default {
 			type: Object,
 			default: null,
 		},
+		// the core can install the toolkit (its job answered), so the NVIDIA line may offer it
+		nvidiaInstall: {
+			type: Boolean,
+			default: false,
+		},
 		totalMemory: {
 			type: Number,
 			required: true,
@@ -402,7 +411,7 @@ export default {
 			default: () => [],
 		},
 	},
-	emits: ['updateDockerComposeServiceName', 'updateDockerComposeCommands', 'updateMainName'],
+	emits: ['updateDockerComposeServiceName', 'updateDockerComposeCommands', 'updateMainName', 'install-nvidia-toolkit'],
 	data() {
 		return {
 			current_service: '',
@@ -475,6 +484,10 @@ export default {
 			}
 			const text = texts[this.gpuInfo?.nvidia?.state]
 			return text ? this.$t(text) : ''
+		},
+
+		nvidiaCanInstall() {
+			return this.nvidiaInstall && ['no_toolkit', 'not_configured'].includes(this.gpuInfo?.nvidia?.state)
 		},
 
 		firstAppName() {

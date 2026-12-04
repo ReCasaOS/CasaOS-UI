@@ -52,4 +52,47 @@ describe('appPanel loadGpu', () => {
 		await run(context(get, { state: 'install' }))
 		expect(get).toHaveBeenLastCalledWith(undefined)
 	})
+
+	it('reads the toolkit job only when the toolkit is what the card lacks', async () => {
+		const status = vi.fn().mockResolvedValue({ data: { data: { state: 'idle' } } })
+		for (const [nvidia, asked] of [[undefined, false], [{ state: 'ready' }, false], [{ state: 'no_driver' }, false], [{ state: 'no_toolkit' }, true], [{ state: 'not_configured' }, true]]) {
+			status.mockClear()
+			const ctx = context(vi.fn().mockResolvedValue({ data: { data: { ...info, nvidia } } }))
+			ctx.$api.sys = { getNvidiaToolkitStatus: status }
+			await run(ctx)
+			expect(status).toHaveBeenCalledTimes(asked ? 1 : 0)
+			expect(ctx.nvidiaInstall).toBe(asked)
+		}
+	})
+
+	it('offers the toolkit button only when the job answers, administrators only', async () => {
+		const get = vi.fn().mockResolvedValue({ data: { data: { ...info, nvidia: { state: 'no_toolkit' } } } })
+		const status = vi.fn().mockResolvedValue({ data: { data: { state: 'idle' } } })
+		const ctx = context(get, { nvidiaInstall: false })
+		ctx.$api.sys = { getNvidiaToolkitStatus: status }
+		await run(ctx)
+		expect(ctx.nvidiaInstall).toBe(true)
+
+		status.mockRejectedValue(Object.assign(new Error('404'), { response: { status: 404 } }))
+		await run(ctx)
+		expect(ctx.nvidiaInstall).toBe(false)
+
+		status.mockClear()
+		const guest = context(get, { isAdmin: false })
+		guest.$api.sys = { getNvidiaToolkitStatus: status }
+		await run(guest)
+		expect(status).not.toHaveBeenCalled()
+		expect(guest.nvidiaInstall).toBeUndefined()
+	})
+
+	it('opens the window, and reads the card again when it closes', () => {
+		const open = vi.fn()
+		const loadGpu = vi.fn()
+		AppPanel.methods.showNvidiaToolkit.call({ $buefy: { modal: { open } }, loadGpu })
+		expect(open).toHaveBeenCalledTimes(1)
+		expect(open.mock.calls[0][0].component.name).toBe('NvidiaToolkitModal')
+		expect(loadGpu).not.toHaveBeenCalled()
+		open.mock.calls[0][0].onClose()
+		expect(loadGpu).toHaveBeenCalledTimes(1)
+	})
 })

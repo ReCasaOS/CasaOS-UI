@@ -147,6 +147,25 @@ describe('docker update client', () => {
 	})
 })
 
+describe('nvidia toolkit client', () => {
+	beforeEach(() => adapter.mockClear())
+
+	it('reads the job status from its own route, and sends nothing', async () => {
+		await sys.getNvidiaToolkitStatus()
+		expect(sent().method).toBe('get')
+		expect(sent().url).toBe('/v1/sys/nvidia-toolkit/status')
+		expect(sent().data).toBeUndefined()
+	})
+
+	it('starts the installation with a POST that has no body', async () => {
+		await sys.startNvidiaToolkit()
+		expect(sent().method).toBe('post')
+		expect(sent().url).toBe('/v1/sys/nvidia-toolkit/install')
+		expect(sent().data).toBeUndefined()
+		expect(sent().params).toBeUndefined()
+	})
+})
+
 describe('operating system client', () => {
 	beforeEach(() => adapter.mockClear())
 

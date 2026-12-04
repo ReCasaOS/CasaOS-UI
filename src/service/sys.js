@@ -163,6 +163,18 @@ const sys = {
 		return api.get(`${PREFIX}/docker/update/status`)
 	},
 
+	// The NVIDIA Container Toolkit install job: { state, phase, outcome, error_code, log }.
+	// A core older than the job answers 404/400: the caller then hides its button.
+	getNvidiaToolkitStatus() {
+		return api.get(`${PREFIX}/nvidia-toolkit/status`)
+	},
+
+	// Starts the installation, no body. 409 refuses with data.error_code (and data.refusal_detail
+	// for `apps`); 501 is `unsupported`.
+	startNvidiaToolkit() {
+		return api.post(`${PREFIX}/nvidia-toolkit/install`)
+	},
+
 	// The operating system and the end of its security updates: { id, version_id, codename,
 	// pretty_name, arch, known, variant?, support: { state, ends, precision,
 	// extended: { name, ends, precision? }, source }, next: { id, version_id, codename,
