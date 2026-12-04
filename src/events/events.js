@@ -21,6 +21,8 @@ const events = {
 	FLEET_CHANGED: 'fleetChanged',
 	// the Widgets API window -> the two homes: a widget was added, changed, removed, shown or hidden
 	API_WIDGETS_CHANGED: 'apiWidgetsChanged',
+	// the watched addresses were changed: the home reads them again
+	MONITORS_CHANGED: 'monitorsChanged',
 	UPDATE_SYNC_STATUS: 'updateSyncStatus',
 	UN_SHARE: 'unShare',
 	GOTO: 'goto',

@@ -18,6 +18,7 @@ export const HOME_CARDS = [
 	// what needs a person can be moved, never hidden
 	{ name: 'home:attention', zone: 'side', zones: PANEL_ZONES, pinned: true },
 	{ name: 'home:fleet', zone: 'side', zones: PANEL_ZONES },
+	{ name: 'home:monitors', zone: 'side', zones: PANEL_ZONES },
 ]
 const BUILT_IN = Object.fromEntries(HOME_CARDS.map(card => [card.name, card]))
 

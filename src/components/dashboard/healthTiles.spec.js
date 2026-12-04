@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attentionItems, backupTile, cpuFrequency, cpuWatts, diskRows, fleetPanel, netSpeed, percent, runBatch, snapraidTile, usbPercent } from './healthTiles'
+import { attentionItems, backupTile, cpuFrequency, cpuWatts, diskRows, fleetPanel, monitorReading, monitorsPanel, netSpeed, percent, runBatch, snapraidTile, usbPercent } from './healthTiles'
 
 const t = key => key
 
@@ -371,5 +371,41 @@ describe('a Btrfs mirror in attentionItems, after the review', () => {
 			.toEqual([{ key: 'raid_btrfs-f7820445', level: 'danger', text: 'The last check of the RAID btrfs-f7820445 found 6 errors it could not repair' }])
 		expect(attentionItems({ ...healthy, raid: [mirror({ scrub_errors: 12, scrub_uncorrectable: 0 })] }, tr))
 			.toEqual([{ key: 'raid_btrfs-f7820445', level: 'warning', text: 'The last check of the RAID btrfs-f7820445 repaired 12 errors from the other copy' }])
+	})
+})
+
+describe('the watched addresses', () => {
+	const say = (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, k) => params[k]) : key)
+	const now = new Date(2026, 11, 4, 15, 0).getTime()
+	const up = { id: 'a', name: 'Immich', status: 'up', code: 200, ms: 84.4, checked: '2026-12-04T14:59:00Z' }
+	const down = { id: 'b', name: 'Vault', status: 'down', error: 'no answer in time', since: new Date(2026, 11, 4, 14, 2).toISOString(), checked: '2026-12-04T14:59:00Z' }
+
+	it('says the status and the time of an address that answers', () => {
+		expect(monitorReading(up, say, now)).toEqual({ level: 'ok', text: '200 · 84 ms' })
+	})
+
+	it('says since when an address is down, with the day when it is not today', () => {
+		const reading = monitorReading(down, say, now)
+		expect(reading.level).toBe('danger')
+		expect(reading.text).toMatch(/^No answer since \D*\d{1,2}.\d{2}/)
+		expect(monitorReading({ ...down, since: new Date(2026, 11, 2, 9, 30).toISOString() }, say, now).text).toMatch(/2/)
+		expect(monitorReading({ ...down, since: 'nonsense' }, say, now).text).toBe('No answer')
+	})
+
+	it('says one failed read as it is, before the address is down', () => {
+		expect(monitorReading({ ...up, code: 503, error: 'the address answered 503' }, say, now)).toEqual({ level: 'warning', text: 'Answered 503' })
+		expect(monitorReading({ ...up, code: 0, error: 'no answer in time' }, say, now)).toEqual({ level: 'warning', text: 'No answer' })
+		expect(monitorReading({ id: 'c', name: 'New', status: 'pending' }, say, now)).toEqual({ level: 'none', text: 'Waiting for the first read' })
+	})
+
+	it('makes no card while no address is watched, and counts the ones that answer', () => {
+		expect(monitorsPanel([], say, now)).toBeNull()
+		expect(monitorsPanel(undefined, say, now)).toBeNull()
+		expect(monitorsPanel([up, down, null], say, now)).toMatchObject({ total: 2, up: 1, rows: [{ key: 'a', name: 'Immich', level: 'ok' }, { key: 'b', name: 'Vault', level: 'danger' }] })
+	})
+
+	it('asks for attention for an address that is down, and for no other', () => {
+		expect(attentionItems({ monitors: [up, down, { ...up, id: 'c', code: 503, error: 'x' }] }, say, now)).toEqual([{ key: 'monitor_b', level: 'warning', text: 'The address Vault does not answer' }])
+		expect(attentionItems({}, say, now)).toEqual([])
 	})
 })
