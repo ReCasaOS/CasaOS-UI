@@ -335,3 +335,19 @@ describe('the stub of the watched addresses', () => {
 		expect(list()).toHaveLength(3)
 	})
 })
+
+describe('the stub of the private registries', () => {
+	it('lists the logins, refuses a wrong password, replaces a login and forgets one', () => {
+		const state = newGridState()
+		const call = (method, body, query) => handleGrid({ method, path: '/v2/app_management/registries', body, query }, state)
+		const servers = () => call('GET').body.data.map(registry => `${registry.server} ${registry.username}`)
+
+		expect(servers()).toEqual(['ghcr.io octocat', 'https://index.docker.io/v1/ acme'])
+		expect(call('PUT', { server: 'ghcr.io', username: 'hubot', password: 'wrong' }).status).toBe(400)
+		expect(call('PUT', { server: 'ghcr.io', username: 'hubot', password: 't0ken' }).body.data).toEqual({ server: 'ghcr.io', username: 'hubot' })
+		expect(call('PUT', { server: '', username: 'me', password: 'p' }).body.data.server).toBe('https://index.docker.io/v1/')
+		expect(call('DELETE', null, { server: 'ghcr.io' }).status).toBe(200)
+		expect(call('DELETE', null, { server: 'ghcr.io' }).status).toBe(404)
+		expect(servers()).toEqual(['https://index.docker.io/v1/ me'])
+	})
+})

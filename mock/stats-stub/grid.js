@@ -131,6 +131,7 @@ const UTILIZATION = {
 const core = data => ({ status: 200, body: { success: 200, message: 'ok', data } })
 const GLOBALS = '/v2/app_management/global'
 const MONITORS = '/v1/sys/monitors'
+const REGISTRIES = '/v2/app_management/registries'
 
 const CORE_GETS = {
 	'/v1/users/status': () => core({ initialized: true, key: '' }),
@@ -901,6 +902,28 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 			return core(null)
 		}
 		return { status: 404, body: { success: 404, message: 'no such address' } }
+	}
+	// the private registries the box has a login for (app management): a password of "wrong" is refused, as a registry would
+	if (path === REGISTRIES) {
+		const list = (state.registries ||= [{ server: 'ghcr.io', username: 'octocat' }, { server: 'https://index.docker.io/v1/', username: 'acme' }])
+		if (verb === 'GET')
+			return { status: 200, body: { message: 'OK', data: list } }
+		if (verb === 'PUT') {
+			if (!body?.username || !body?.password || body.password === 'wrong')
+				return { status: 400, body: { message: 'the registry refused the login: unauthorized: incorrect username or password' } }
+			const server = String(body.server || '').trim() || 'https://index.docker.io/v1/'
+			const login = { server, username: body.username }
+			state.registries = [...list.filter(registry => registry.server !== server), login].sort((a, b) => a.server.localeCompare(b.server))
+			return { status: 200, body: { message: 'OK', data: login } }
+		}
+		if (verb === 'DELETE') {
+			const server = query.server
+			if (!list.some(registry => registry.server === server))
+				return { status: 404, body: { message: 'no login for this registry' } }
+			state.registries = list.filter(registry => registry.server !== server)
+			return { status: 200, body: { message: 'OK' } }
+		}
+		return null
 	}
 	if (path === GLOBALS || path.startsWith(`${GLOBALS}/`)) {
 		const globals = (state.globals ||= { OPENAI_API_KEY: 'sk-demo-0000', TZ: 'Europe/Paris' })

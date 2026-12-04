@@ -501,6 +501,21 @@
 								</div>
 								<!-- Global variables End -->
 
+								<!-- Private registries Start -->
+								<div v-if="$store.getters.isAdmin && registriesAvailable"
+									class="is-flex is-align-items-center _row _box">
+									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="docker" size="is-20" />
+										{{ $t("Private registries") }}
+									</div>
+									<div class="ml-2">
+										<b-button data-registries-configure rounded size="is-small" type="is-dark" @click="showRegistries">
+											{{ $t("Configure") }}
+										</b-button>
+									</div>
+								</div>
+								<!-- Private registries End -->
+
 								<!-- Address monitoring Start -->
 								<div v-if="$store.getters.isAdmin && monitorsAvailable"
 									class="is-flex is-align-items-center _row _box">
@@ -914,6 +929,7 @@ import TelemetryPreviewModal from './settings/TelemetryPreviewModal.vue'
 import AlertsModal from './settings/AlertsModal.vue'
 import FeedsModal from './settings/FeedsModal.vue'
 import GlobalVariablesModal from './settings/GlobalVariablesModal.vue'
+import RegistriesModal from './settings/RegistriesModal.vue'
 import MonitorsModal from './settings/MonitorsModal.vue'
 import ApiWidgetsModal from './settings/ApiWidgetsModal.vue'
 import ApiWidgetEditor from './apiWidgets/ApiWidgetEditor.vue'
@@ -926,6 +942,7 @@ import { listView } from './settings/osModules'
 import { osBadge } from './settings/osSupport'
 import { powerRefusal } from './settings/osUpgrade'
 import { opensFullScreen, setOpensFullScreen } from './logsAndTerminal/terminalLogin'
+import { listRegistries } from '@/service/registries'
 import { listMonitors } from '@/service/monitors'
 import { mixin } from '@/mixins/mixin'
 import { readsAModule } from '@/store/confirmRole'
@@ -996,6 +1013,8 @@ export default {
 			// true once the core answers GET /v1/sys/alerts: a core older than the
 			// feature shows no row.
 			alertsAvailable: false,
+			// an app management older than the private registries has no such route: no row
+			registriesAvailable: false,
 			// a core older than the watched addresses has no such route: no row
 			monitorsAvailable: false,
 			feedsAvailable: false,
@@ -1176,6 +1195,7 @@ export default {
 			this.getAutoUpdate()
 			this.getAlerts()
 			this.getMonitors()
+			this.getRegistries()
 			this.getFeeds()
 			this.getWeather()
 			this.getSync()
@@ -1446,6 +1466,27 @@ export default {
 			this.$refs.settingsDrop.toggle()
 			this.$buefy.modal.open({
 				component: MonitorsModal,
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+			})
+		},
+
+		// the owner's: another account is refused by the box, and is not asked
+		getRegistries() {
+			if (this.$store.getters.isAdmin !== true)
+				return
+			listRegistries().then(() => {
+				this.registriesAvailable = true
+			}).catch(() => {})
+		},
+
+		showRegistries() {
+			this.$refs.settingsDrop.toggle()
+			this.$buefy.modal.open({
+				component: RegistriesModal,
 				hasModalCard: true,
 				trapFocus: true,
 				canCancel: ['escape'],
