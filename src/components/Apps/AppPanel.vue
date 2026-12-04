@@ -1121,7 +1121,7 @@ export default {
 		if (this.isCasa && this.state === 'update') {
 			this.loadGitApp()
 		}
-		if (this.isCasa && this.isAdmin)
+		if (this.isCasa)
 			this.loadGpu()
 		// no Settings form here to name the app in the title
 		if (this.repositoryOnly) {
@@ -1932,6 +1932,8 @@ export default {
 		// Any failure -- an older box without the route, an account that is not the owner --
 		// leaves gpuInfo null, and the form says nothing about the GPU.
 		async loadGpu() {
+			if (!this.isAdmin)
+				return
 			try {
 				const res = await this.$api.gpu.get(this.state === 'update' ? this.id : undefined)
 				const body = res.data

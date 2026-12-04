@@ -150,10 +150,11 @@
 
 							<!-- gpuInfo is null when the box cannot say (older box, not the owner): then no switch -->
 							<div v-if="gpuInfo" class="mb-4">
-								<b-field :label="$t('Use the GPU')" class="mb-1">
-									<b-switch v-model="service.gpu" data-gpu-switch />
-								</b-field>
-								<p class="help" data-gpu-status>{{ gpuStatus(key) }}</p>
+								<!-- the name and the status are the label's own text: the input is named by the first and described by the second, one pair per service -->
+								<b-switch v-model="service.gpu" data-gpu-switch>
+									<span class="has-text-weight-semibold">{{ $t('Use the GPU') }}</span>
+									<span :id="`gpu-status-${key}`" class="help is-block" data-gpu-status>{{ gpuStatus(key) }}</span>
+								</b-switch>
 							</div>
 
 							<b-field :label="$t('Memory Limit')" class="mb-5">
@@ -666,7 +667,7 @@ export default {
 				case 'resources':
 					parts = [
 						service.privileged ? this.$t('Privileged') : '',
-						service.gpu ? 'GPU' : '',
+						this.gpuInfo && service.gpu ? 'GPU' : '',
 						// the whole memory of the box is what an app has when nothing was set
 						this.$t('Memory {value}', { value: megabytes && megabytes < this.totalMemory ? size : this.$t('no limit') }),
 						this.$t('CPU {value}', { value: limits.cpus || this.$t('no limit') }),
@@ -790,7 +791,7 @@ export default {
 		// the line under the GPU switch: what the box has and what this service does with it
 		gpuStatus(key) {
 			const info = this.gpuInfo
-			const name = (info.cards || []).map(card => card.name).join(', ')
+			const name = (info.cards || []).map(card => card.name).join(', ') || 'GPU'
 			switch (info.reason) {
 				case 'no_card': return this.$t('No GPU on this box')
 				case 'no_render_node': return this.$t('{name} — its driver is not loaded. The app runs without the GPU.', { name })
@@ -1173,8 +1174,8 @@ export default {
 					delete yaml.services[key]?.networks
 					// the merge cannot delete: take the intent out here, ON comes back from ConfigData
 					const xCasaos = yaml.services[key]['x-casaos']
-					// prune only what held the intent: any other x-casaos stays as the file had it
-					if (isPlainObject(xCasaos) && 'gpu' in xCasaos && typeof val.services[key]?.gpu === 'boolean') {
+					// prune only the intent (`gpu: true`): any other x-casaos, a hand-written `gpu: false` included, stays as the file had it
+					if (isPlainObject(xCasaos) && xCasaos.gpu === true && typeof val.services[key]?.gpu === 'boolean') {
 						delete xCasaos.gpu
 						if (!Object.keys(xCasaos).length)
 							delete yaml.services[key]['x-casaos']

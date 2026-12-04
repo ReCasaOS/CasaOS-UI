@@ -70,6 +70,30 @@ describe('the "Use the GPU" switch of a service', () => {
 		expect(status().text()).toBe('Intel UHD 630, AMD Radeon')
 	})
 
+	it('calls a GPU without a PCI card by its plain name', async () => {
+		await open({ cards: [], usable: true, services: { jellyfin: { state: 'off' } } })
+		expect(status().text()).toBe('GPU')
+		await wrapper.setProps({ gpuInfo: { cards: [], usable: true, services: { jellyfin: { state: 'active' } } } })
+		expect(status().text()).toBe('GPU — in use')
+	})
+
+	it('gives the switch a name and ties the status line to it', async () => {
+		await open({ cards: [card], usable: true })
+		// the input sits in a <label> whose text is the name and the status line
+		const label = toggle().element.closest('label')
+		expect(label.textContent).toContain('Use the GPU')
+		expect(label.contains(status().element)).toBe(true)
+		expect(status().attributes('id')).toBe('gpu-status-jellyfin')
+	})
+
+	it('names the GPU on the folded card only when the switch is there', async () => {
+		await open(null)
+		wrapper.vm.configData.services.jellyfin.gpu = true
+		expect(wrapper.vm.cardSummary('resources', 'jellyfin', wrapper.vm.configData.services.jellyfin)).not.toContain('GPU')
+		await wrapper.setProps({ gpuInfo: { cards: [card], usable: true } })
+		expect(wrapper.vm.cardSummary('resources', 'jellyfin', wrapper.vm.configData.services.jellyfin)).toContain('GPU')
+	})
+
 	it('explains a card the app cannot use', async () => {
 		await open({ cards: [card], usable: false, reason: 'no_render_node' })
 		expect(status().text()).toBe('Intel UHD 630 — its driver is not loaded. The app runs without the GPU.')

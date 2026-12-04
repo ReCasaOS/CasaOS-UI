@@ -427,6 +427,55 @@ describe('gpu intent', () => {
 		expect(service(model3, scalar)['x-casaos']).toBe('kept')
 	})
 
+	it('leaves a hand-written gpu value that is not true alone', () => {
+		for (const written of ['false', '"true"']) {
+			const text = withXCasaos(`      envs:\n        - container: TZ\n      gpu: ${written}`)
+			const model = editorModel(text)
+			model.services.jellyfin.gpu = false
+			expect(service(model, text)['x-casaos']).toEqual({ envs: [{ container: 'TZ' }], gpu: YAML.parse(written) })
+		}
+	})
+
+	it('writes a whole file that never asked exactly as it was', () => {
+		const text = withXCasaos('      envs:\n        - container: TZ')
+		const out = emitYaml(editorModel(text), text)
+		// the whole text, so a key that sneaks in for an app that never asked fails here
+		expect(YAML.stringify(out)).toBe([
+			'name: jellyfin',
+			'services:',
+			'  jellyfin:',
+			'    image: jellyfin/jellyfin:latest',
+			'    ports:',
+			'      - host_ip: null',
+			'        target: 8096',
+			'        published: "8096"',
+			'        protocol: tcp',
+			'      - host_ip: null',
+			'        target: 8920',
+			'        published: "8920"',
+			'        protocol: tcp',
+			'    x-casaos:',
+			'      envs:',
+			'        - container: TZ',
+			'    cpu_shares: 90',
+			'    deploy:',
+			'      resources:',
+			'        limits:',
+			'          memory: 2048M',
+			'          cpus: "2"',
+			'    volumes: []',
+			'    devices: []',
+			'    cap_add: []',
+			'    command: []',
+			'    environment: []',
+			'    network_mode: bridge',
+			'    privileged: false',
+			'    restart: unless-stopped',
+			'    container_name: ""',
+			'    hostname: ""',
+		].join('\n').concat('\n'))
+	})
+
 	it('an app that never asked is written as before', () => {
 		const out = service(editorModel())
 		expect(out).not.toHaveProperty('gpu')
