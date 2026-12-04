@@ -280,7 +280,9 @@ export default {
 
 .update-info-container {
 	line-height: 1.5rem;
-	border-radius: 4px;
+	// UpdateCompleteModal's unscoped rule of the same name says 0.75rem and came later in the bundle;
+	// the two are kept equal so the import order cannot decide it.
+	border-radius: 0.75rem;
 	overflow: hidden;
 	min-height: 20rem;
 
