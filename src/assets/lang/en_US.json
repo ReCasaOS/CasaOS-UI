@@ -4328,5 +4328,21 @@
   "Output": "Output",
   "Search with a regular expression": "Search with a regular expression",
   "Reset all": "Reset all",
-  "Show the lines": "Show the lines"
+  "Show the lines": "Show the lines",
+  "Global variables": "Global variables",
+  "Variables given to every app of this box, an API key for example. An app that sets a variable of the same name keeps its own.": "Variables given to every app of this box, an API key for example. An app that sets a variable of the same name keeps its own.",
+  "No variable yet.": "No variable yet.",
+  "Hide the value of {name}": "Hide the value of {name}",
+  "Show the value of {name}": "Show the value of {name}",
+  "Add a variable": "Add a variable",
+  "Letters, digits and _ only, and no digit first.": "Letters, digits and _ only, and no digit first.",
+  "A variable of this name exists already: edit it.": "A variable of this name exists already: edit it.",
+  "The variables could not be loaded: {error}": "The variables could not be loaded: {error}",
+  "Delete the variable {name}?": "Delete the variable {name}?",
+  "The apps that run restart to take the change.": "The apps that run restart to take the change.",
+  "1 running app restarts to take the change.": "1 running app restarts to take the change.",
+  "{count} running apps restart to take the change.": "{count} running apps restart to take the change.",
+  "Saved. The apps restart in the background.": "Saved. The apps restart in the background.",
+  "Saved.": "Saved.",
+  "The change could not be saved: {error}": "The change could not be saved: {error}"
 }

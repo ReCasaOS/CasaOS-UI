@@ -34,6 +34,19 @@ describe('the stub of the virtual machine module', () => {
 	})
 })
 
+describe('the stub of the global variables', () => {
+	it('keeps what is written and forgets what is deleted', () => {
+		const state = newGridState()
+		const call = (method, path, body) => handleGrid({ method, path, body }, state)
+		const keys = () => call('GET', '/v2/app_management/global').body.data.map(row => row.key)
+
+		expect(keys()).toEqual(['OPENAI_API_KEY', 'TZ'])
+		expect(call('PUT', '/v2/app_management/global/PUID', { key: 'PUID', value: '1000' }).body.data).toMatchObject({ key: 'PUID', value: '1000' })
+		expect(call('DELETE', '/v2/app_management/global/TZ').status).toBe(200)
+		expect(keys()).toEqual(['OPENAI_API_KEY', 'PUID'])
+	})
+})
+
 describe('the stub of the app grid', () => {
 	it('lists four compose apps in the grid shape', () => {
 		const { status, body } = ask('GET', '/v2/app_management/web/appgrid')
