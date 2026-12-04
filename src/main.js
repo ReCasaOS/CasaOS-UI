@@ -3,6 +3,12 @@ import { createApp } from 'vue'
 import VueDOMPurifyHTML from 'vue-dompurify-html'
 // vue-fullscreen 5 has no plugin/default export; only the component
 import { Fullscreen } from 'vue-fullscreen'
+import { JSHINT } from 'jshint'
+import { CSSLint } from 'csslint'
+import HTMLHint from 'htmlhint'
+import * as jsyaml from 'js-yaml'
+import jsonlint from 'jsonlint-mod'
+import { clearMockSession, seedMockSession } from '../mock/session.js'
 import App from '@/App.vue'
 import createEventBus from '@/events/eventBus.js'
 import messageBus from '@/events/index.js'
@@ -17,7 +23,6 @@ import router from '@/router'
 import api from '@/service/api.js'
 import openAPI from '@/service/index.js'
 import store from '@/store'
-import { clearMockSession, seedMockSession } from '../mock/session.js'
 
 // vee-validate 4 throws `No such validator '<name>' exists.` for a rule nobody
 // registered, so the rules are defined once here instead of by whichever form
@@ -28,11 +33,6 @@ import '@/plugins/vee-validate'
 import '@/assets/scss/app.scss'
 
 // Linter globals for CodeMirror
-import { JSHINT } from 'jshint'
-import { CSSLint } from 'csslint'
-import HTMLHint from 'htmlhint'
-import * as jsyaml from 'js-yaml'
-import jsonlint from 'jsonlint-mod'
 
 window.JSHINT = JSHINT
 window.CSSLint = CSSLint

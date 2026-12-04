@@ -45,12 +45,8 @@
 
 <script>
 // Lint libs
-import { CSSLint } from 'csslint'
 // js-yaml 5 is ESM-only with no default export; the CodeMirror lint addon reads
 // `window.jsyaml.loadAll`, which the namespace object provides.
-import * as jsyaml from 'js-yaml'
-import { JSHINT } from 'jshint'
-import jsonlint from 'jsonlint-mod'
 
 import escape from 'lodash/escape'
 import mime from 'mime'

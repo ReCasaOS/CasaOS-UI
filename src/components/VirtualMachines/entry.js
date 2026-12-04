@@ -3,6 +3,7 @@
 // open the page. Everything else stays in this folder, loaded on demand.
 import { defineAsyncComponent } from 'vue'
 import { openWithEscape } from './modalStack'
+import { assetUrl } from '@/plugins/assetUrl'
 import { VMS_LAUNCH_ID, builtinOpensInNewTab } from '@/mixins/app/appLaunchPreference'
 import { openPage } from '@/router/pageTabs'
 
@@ -26,7 +27,7 @@ export function vmApplication() {
 		title: {
 			en_us: 'Virtual Machines',
 		},
-		icon: require('@/assets/img/app/vms.svg'),
+		icon: assetUrl('/img/app/vms.svg'),
 		status: 'running',
 		app_type: 'system',
 	}

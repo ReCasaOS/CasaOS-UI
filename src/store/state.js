@@ -1,6 +1,6 @@
 import { readAppLaunchPreference } from '@/mixins/app/appLaunchPreference'
 import { cachedLoginStyle } from '@/views/loginStyle'
-import { getDefaultWallpaperPath, normalizeWallpaperPath } from '@/components/wallpaper/wallpaperUtils'
+import { getDefaultWallpaperPath } from '@/components/wallpaper/wallpaperUtils'
 
 const appLaunch = readAppLaunchPreference()
 

@@ -1,9 +1,9 @@
+import { FILE_SORT_STORAGE_KEY, emptyUser } from './state'
 import {
 	APP_LAUNCH_EXCEPTIONS_KEY,
 	APP_LAUNCH_IFRAME_KEY,
 } from '@/mixins/app/appLaunchPreference'
-import { cacheLoginStyle, LOGIN_STYLES } from '@/views/loginStyle'
-import { emptyUser, FILE_SORT_STORAGE_KEY } from './state'
+import { LOGIN_STYLES, cacheLoginStyle } from '@/views/loginStyle'
 import { getDefaultWallpaperPath, normalizeWallpaperPath } from '@/components/wallpaper/wallpaperUtils'
 
 const mutations = {

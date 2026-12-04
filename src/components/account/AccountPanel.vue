@@ -9,7 +9,7 @@
 						<b-icon icon="edit-outline" pack="casa" />
 						<input type="file" class="file-input" accept="image/*" @change="loadImage($event)">
 					</div>
-					<b-image :src="avatarUrl" :src-fallback="require('@/assets/img/account/default-avatar.svg')" class="is-64x64" rounded />
+					<b-image :src="avatarUrl" :src-fallback="$asset('/img/account/default-avatar.svg')" class="is-64x64" rounded />
 				</div>
 				<span v-else class="_tile is-plain" aria-hidden="true"><b-icon :icon="state === 5 ? 'shield-check-outline' : state === 4 ? 'image-outline' : state === 2 ? 'account-outline' : 'lock-outline'" /></span>
 				<div class="_text">

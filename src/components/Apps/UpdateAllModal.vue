@@ -84,6 +84,7 @@
 
 <script>
 import { STATE_LABELS, describeService, runSummary } from './updateAll'
+import { assetUrl } from '@/plugins/assetUrl'
 import events from '@/events/events'
 import { renderSize } from '@/mixins/file_utils'
 
@@ -106,7 +107,7 @@ export default {
 			error: '',
 			detail: '',
 			timer: null,
-			defaultIcon: require('@/assets/img/app/default.svg'),
+			defaultIcon: assetUrl('/img/app/default.svg'),
 			// the apps whose icon did not load (a catalogue address that moved, a blocked host)
 			failedIcons: {},
 			stateLabels: STATE_LABELS,

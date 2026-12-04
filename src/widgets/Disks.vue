@@ -18,7 +18,7 @@
 					<div class="column is-full pb-0">
 						<div class="is-flex is-align-items-center">
 							<div class="header-icon">
-								<b-image :src="require('@/assets/img/storage/storage.svg')" class="is-64x64"></b-image>
+								<b-image :src="$asset('/img/storage/storage.svg')" class="is-64x64"></b-image>
 							</div>
 							<div class="ml-2 is-flex-grow-1 ">
 								<h4 class="title mb-1 mt-0 has-text-left one-line is-align-items-center is-flex">
@@ -56,7 +56,7 @@
 					<div v-for="(item) in usbDisks" :key="`usb_${item.name}`" class="column is-full pb-0">
 						<div class="is-flex">
 							<div class="header-icon is-flex-shrink-0">
-								<b-image :src="require('@/assets/img/storage/USB.svg')" class="is-64x64"></b-image>
+								<b-image :src="$asset('/img/storage/USB.svg')" class="is-64x64"></b-image>
 							</div>
 							<div class="ml-2 is-flex-grow-1 ">
 								<h4 class="title is-size-14px mb-1 mt-0 has-text-left has-text-white one-line ">
@@ -112,6 +112,20 @@ export default {
 			isReclaiming: false,
 		}
 	},
+	computed: {
+		// the first array that needs someone (a disk missing or failed, a rebuild, an array stopped); none when all are fine
+		raidTag() {
+			const array = this.raidArrays.find(raidNeedsAttention)
+			return array ? raidTag(array, this.$t) : null
+		},
+	},
+	watch: {
+		// a session without the message bus has the box's load read again into the store (Home.vue)
+		'$store.state.hardwareInfo': function (info) {
+			this.getDiskInfo(info.sys_disk)
+			this.usbDisks = info.sys_usb
+		},
+	},
 
 	mounted() {
 		this.getDiskInfo(this.$store.state.hardwareInfo.sys_disk)
@@ -127,13 +141,6 @@ export default {
 	},
 	beforeUnmount() {
 		clearInterval(this.raidTimer)
-	},
-	computed: {
-		// the first array that needs someone (a disk missing or failed, a rebuild, an array stopped); none when all are fine
-		raidTag() {
-			const array = this.raidArrays.find(raidNeedsAttention)
-			return array ? raidTag(array, this.$t) : null
-		},
 	},
 	methods: {
 		getDiskInfo(diskInfo) {
@@ -222,13 +229,6 @@ export default {
 				scroll: 'keep',
 				animation: 'zoom-in',
 			})
-		},
-	},
-	watch: {
-		// a session without the message bus has the box's load read again into the store (Home.vue)
-		'$store.state.hardwareInfo': function (info) {
-			this.getDiskInfo(info.sys_disk)
-			this.usbDisks = info.sys_usb
 		},
 	},
 	sockets: {

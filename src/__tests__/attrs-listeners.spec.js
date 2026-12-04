@@ -19,6 +19,7 @@ import NewFileModal from '@/components/filebrowser/modals/NewFileModal.vue'
 beforeAll(() => {
 	config.global.plugins = [Buefy]
 	config.global.mocks = {
+		...config.global.mocks,
 		$t: key => key,
 		$protocol: 'http:',
 		$baseURL: '127.0.0.1',

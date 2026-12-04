@@ -3,15 +3,8 @@
 </template>
 
 <script>
-// The flags of flag-icons (MIT), one SVG per country, each fetched only when shown. require.context is webpack's:
-// under Vitest there is no such thing, and the flag is simply not drawn (the country name beside it carries the meaning).
-// (A bare `require.context` in a condition is rewritten by webpack into something else: call it, and catch Vitest's ReferenceError.)
-let flags = null
-try {
-	flags = require.context('flag-icons/flags/4x3', false, /^\.\/[a-z]{2}\.svg$/, 'lazy')
-} catch {
-	flags = null
-}
+// The flags of flag-icons (MIT), one SVG per country, each fetched only when shown.
+const flags = import.meta.glob('/node_modules/flag-icons/flags/4x3/*.svg', { query: '?url', import: 'default' })
 
 export default {
 	name: 'CountryFlag',
@@ -26,13 +19,13 @@ export default {
 			immediate: true,
 			async handler(cc) {
 				this.src = ''
-				const key = `./${String(cc || '').toLowerCase()}.svg`
-				if (!flags || !/^[a-z]{2}$/i.test(cc || '') || !flags.keys().includes(key)) {
+				const load = /^[a-z]{2}$/i.test(cc || '') && flags[`/node_modules/flag-icons/flags/4x3/${cc.toLowerCase()}.svg`]
+				if (!load) {
 					return
 				}
-				const mod = await flags(key)
+				const url = await load()
 				if (this.cc === cc) {
-					this.src = mod?.default || mod
+					this.src = url
 				}
 			},
 		},

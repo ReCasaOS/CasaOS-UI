@@ -262,7 +262,7 @@
 			</section>
 			<!-- Modal-Card Body End -->
 			<b-loading v-model="isLoading" :is-full-page="false">
-				<b-image :src="require('@/assets/img/loading/waiting.svg')" alt="pending" class="is-100x100 mt-6" />
+				<b-image :src="$asset('/img/loading/waiting.svg')" alt="pending" class="is-100x100 mt-6" />
 			</b-loading>
 		</div>
 	</div>
@@ -414,39 +414,6 @@ export default {
 			hasMergerFunction: false,
 		}
 	},
-	async created() {
-		this.options = {
-			target: this.getTargetUrl(),
-			testChunks: false,
-			uploadMethod: 'POST',
-			successStatuses: [200, 201, 202, 2002],
-			// 403: a folder an account may only read, or one it was not given
-			permanentErrors: [403, 404, 409, 415, 500, 501],
-			allowDuplicateUploads: true,
-			headers: {
-				Authorization: this.token,
-			},
-			query: (file) => {
-				return {
-					path: file.targetPath,
-				}
-			},
-			// generateUniqueIdentifier: nanoid(),
-			// chunkSize: 1024 * 1024 * 1024 * 1024 * 1024,
-			// forceChunkSize: true,
-		}
-		// get merge info: the storage settings are the owner's
-		if (!this.$store.getters.canWrite)
-			return
-		try {
-			const hasMergeState = await this.$api.local_storage
-				.getMergerfsInfo()
-				.then(res => res.status)
-			this.hasMergerFunction = hasMergeState == 200
-		} catch (e) {
-			console.error(e)
-		}
-	},
 
 	computed: {
 		// an account given folders, not the owner: Files shows its folders only
@@ -528,6 +495,39 @@ export default {
 				this.isSideBarOpen = true
 			}
 		},
+	},
+	async created() {
+		this.options = {
+			target: this.getTargetUrl(),
+			testChunks: false,
+			uploadMethod: 'POST',
+			successStatuses: [200, 201, 202, 2002],
+			// 403: a folder an account may only read, or one it was not given
+			permanentErrors: [403, 404, 409, 415, 500, 501],
+			allowDuplicateUploads: true,
+			headers: {
+				Authorization: this.token,
+			},
+			query: (file) => {
+				return {
+					path: file.targetPath,
+				}
+			},
+			// generateUniqueIdentifier: nanoid(),
+			// chunkSize: 1024 * 1024 * 1024 * 1024 * 1024,
+			// forceChunkSize: true,
+		}
+		// get merge info: the storage settings are the owner's
+		if (!this.$store.getters.canWrite)
+			return
+		try {
+			const hasMergeState = await this.$api.local_storage
+				.getMergerfsInfo()
+				.then(res => res.status)
+			this.hasMergerFunction = hasMergeState == 200
+		} catch (e) {
+			console.error(e)
+		}
 	},
 
 	mounted() {

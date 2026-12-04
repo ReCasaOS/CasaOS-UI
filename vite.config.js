@@ -1,5 +1,5 @@
 import process from 'node:process'
-import { fileURLToPath, URL } from 'node:url'
+import { URL, fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import legacy from '@vitejs/plugin-legacy'
 import { defineConfig, loadEnv } from 'vite'

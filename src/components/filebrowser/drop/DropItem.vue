@@ -42,7 +42,7 @@
 					class="circle-area"
 					@contextmenu.stop.prevent="showContextMenu">
 					<div :class="{ 'is-online': !device.offline }" class="up-layer">
-							<b-image :alt="device.name.displayName"
+						<b-image :alt="device.name.displayName"
 							:class="stateClass"
 							:src="$asset(`/img/drop/${deviceIcon}.svg`)"
 							class="is-48x48 mr-0 ml-0 no-click"></b-image>

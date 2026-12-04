@@ -6,19 +6,17 @@
  * Covers what the call sites use: `value` in, `input` out, a `ready` event.
  -->
 <template>
-	<div class="vue-codemirror CodeMirror" ref="editor"></div>
+	<div ref="editor" class="vue-codemirror CodeMirror"></div>
 </template>
 
 <script>
 import { EditorView, lineNumbers } from '@codemirror/view'
-import { EditorState, Compartment } from '@codemirror/state'
+import { Compartment, EditorState } from '@codemirror/state'
 import { basicSetup } from 'codemirror'
 import { languageExtension, linterExtension, monokaiTheme } from '@/components/basicComponents/codemirrorSetup'
 
 export default {
 	name: 'CodeMirrorEditor',
-	emits: ['input', 'ready'],
-	data() { return { view: null, languageCompartment: new Compartment(), tabSizeCompartment: new Compartment() } },
 	props: {
 		value: {
 			type: String,
@@ -29,9 +27,12 @@ export default {
 			default: () => ({}),
 		},
 	},
+	emits: ['input', 'ready'],
+	data() { return { view: null, languageCompartment: new Compartment(), tabSizeCompartment: new Compartment() } },
 	computed: {
 		codemirror() {
-			if (!this.view) return null
+			if (!this.view)
+				return null
 			return {
 				getValue: () => this.view.state.doc.toString(),
 				setValue: (value) => {
@@ -117,7 +118,7 @@ export default {
 		if (this.view) {
 			try {
 				this.view.destroy()
-			} catch (e) {
+			} catch {
 				// Ignore destroy errors in test environment
 			}
 		}
@@ -127,13 +128,13 @@ export default {
 			const ext = []
 			if (options.mode) {
 				const langExt = languageExtension(options.mode)
-				if (langExt) ext.push(langExt)
+				if (langExt)
+					ext.push(langExt)
 			}
 			if (options.lint) {
 				const lintExt = linterExtension(options.mode)
-				if (lintExt) ext.push(lintExt)
-			}
-			if (options.theme === 'monokai') {
+				if (lintExt)
+					ext.push(lintExt)
 			}
 			if (options.lineNumbers !== false) {
 				ext.push(lineNumbers())

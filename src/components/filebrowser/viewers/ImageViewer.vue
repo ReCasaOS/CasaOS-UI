@@ -74,7 +74,7 @@
 		<div class=" v-container pl-4 pr-4">
 			<viewer :images="currentItemArray" :options="viewerOptions" class="viewer" @inited="inited">
 				<template #default="scope">
-					<img alt="image" v-for="src in scope.images" :key="src" :src="src">
+					<img v-for="src in scope.images" :key="src" alt="image" :src="src">
 				</template>
 			</viewer>
 		</div>
@@ -90,6 +90,9 @@ import 'viewerjs/dist/viewer.css'
 
 const XIMAGES = ['png', 'jpg', 'jpeg', 'bmp', 'gif', 'webp', 'svg', 'tiff']
 export default {
+	components: {
+		Viewer,
+	},
 	mixins: [mixin],
 	props: {
 		item: {
@@ -103,9 +106,6 @@ export default {
 		},
 
 		list: [],
-	},
-	components: {
-		Viewer,
 	},
 	data() {
 		return {

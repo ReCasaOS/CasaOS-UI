@@ -21,7 +21,7 @@
 		<share-list-view :is-loading="isLoading" :list-data="list" @change-access="changeAccess">
 			<div>
 				<div class="buttons is-justify-content-center">
-					<b-image :src="require('@/assets/img/share/share-empty.svg')"
+					<b-image :src="$asset('/img/share/share-empty.svg')"
 						class="is-160x160"></b-image>
 				</div>
 				{{

@@ -76,7 +76,7 @@
 <script>
 import escape from 'lodash/escape'
 import Uploader from 'simple-uploader.js'
-import { findLoginWallpaper, LOGIN_WALLPAPER_KEY, LOGIN_WALLPAPER_NAME, LOGIN_WALLPAPER_USER, loginWallpaperPath, toJPEG } from './loginWallpaper'
+import { LOGIN_WALLPAPER_KEY, LOGIN_WALLPAPER_NAME, LOGIN_WALLPAPER_USER, findLoginWallpaper, loginWallpaperPath, toJPEG } from './loginWallpaper'
 import { getBuiltinWallpapers, getDefaultWallpaperPath, normalizeWallpaperPath } from './wallpaperUtils'
 
 const wallpaperConfig = 'wallpaper'
@@ -88,37 +88,36 @@ const FILE_DOES_NOT_EXIST = 60001
 
 export default {
 	components: {},
-		data() {
-			const builtinWallpapers = getBuiltinWallpapers()
-			const defaultPath = getDefaultWallpaperPath()
-			const normalizedPath = normalizeWallpaperPath(this.$store.state.wallpaperObject.path)
-			const normalizedLoginPath = normalizeWallpaperPath(this.$store.state.wallpaperObject.path)
-			return {
-				isLoading: false,
-				isUpLoading: false,
-				uploader: null,
-				attributes: {
-					accept: 'image/png, image/jpeg, image/svg+xml, image/bmp, image/png, image/gif',
-				},
-				wallpaperItems: builtinWallpapers,
-				backgroundStyleObj: {
-					backgroundImage: `url(${this.parseUrl(normalizedPath)})`,
-				},
-				path: normalizedPath,
-				from: this.$store.state.wallpaperObject.from,
-				target: 'desktop',
-				// whether the probe for the login screen's file has answered
-				loginProbed: false,
-				// the raw file uploaded for the login screen, deleted once converted
-				loginUploadPath: '',
-				// each wallpaper's choice, kept while the other one is shown; the
-				// login screen's is the built-in one until a file is found
-				choices: {
-					desktop: { path: normalizedPath, from: this.$store.state.wallpaperObject.from },
-					login: { path: defaultPath, from: 'Built-in' },
-				},
-			}
-		},
+	data() {
+		const builtinWallpapers = getBuiltinWallpapers()
+		const defaultPath = getDefaultWallpaperPath()
+		const normalizedPath = normalizeWallpaperPath(this.$store.state.wallpaperObject.path)
+		return {
+			isLoading: false,
+			isUpLoading: false,
+			uploader: null,
+			attributes: {
+				accept: 'image/png, image/jpeg, image/svg+xml, image/bmp, image/png, image/gif',
+			},
+			wallpaperItems: builtinWallpapers,
+			backgroundStyleObj: {
+				backgroundImage: `url(${this.parseUrl(normalizedPath)})`,
+			},
+			path: normalizedPath,
+			from: this.$store.state.wallpaperObject.from,
+			target: 'desktop',
+			// whether the probe for the login screen's file has answered
+			loginProbed: false,
+			// the raw file uploaded for the login screen, deleted once converted
+			loginUploadPath: '',
+			// each wallpaper's choice, kept while the other one is shown; the
+			// login screen's is the built-in one until a file is found
+			choices: {
+				desktop: { path: normalizedPath, from: this.$store.state.wallpaperObject.from },
+				login: { path: defaultPath, from: 'Built-in' },
+			},
+		}
+	},
 	computed: {
 		// the login page reads the first account's folder only
 		canSetLogin() {
