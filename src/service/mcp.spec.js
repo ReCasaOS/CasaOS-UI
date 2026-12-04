@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mcpApi } from './mcp.js'
 import { instance } from '@/service/service.js'
+import { mcpApi } from './mcp.js'
 
 vi.mock('@/service/service.js', () => {
 	const answer = () => Promise.resolve({ data: {} })

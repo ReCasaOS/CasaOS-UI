@@ -108,8 +108,8 @@
 
 <script>
 import has from 'lodash/has'
-import ShareAccessModal from '../shared/ShareAccessModal.vue'
 import { mixin, wallpaperType } from '@/mixins/mixin'
+import ShareAccessModal from '../shared/ShareAccessModal.vue'
 
 export default {
 	mixins: [mixin],

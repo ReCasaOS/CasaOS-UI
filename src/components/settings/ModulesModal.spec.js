@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
-import Buefy, { BModal } from 'buefy'
 import { mount } from '@vue/test-utils'
+import Buefy, { BModal } from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h, nextTick } from 'vue'
-import ModulesModal from './ModulesModal.vue'
-import { AUTO_UPDATE_REASONS, JOB_NEXT, MODULE_POLL_MS, REASONS, STEP_TEXTS, TEXT, TIERS, onlineNote, reasonMessage } from './osModules'
-import { POLL_MS, RESTART_LOOK_AFTER_MS } from './osUpgrade'
 import i18n from '@/plugins/i18n'
+import ModulesModal from './ModulesModal.vue'
+import { AUTO_UPDATE_REASONS, JOB_NEXT, MODULE_POLL_MS, onlineNote, reasonMessage, REASONS, STEP_TEXTS, TEXT, TIERS } from './osModules'
+import { POLL_MS, RESTART_LOOK_AFTER_MS } from './osUpgrade'
 
 // require.context has no Vite equivalent: the real English and French tables, in the plugin's own setup (fallback to English,
 // the language's name in lower case).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BOX_NAME, appEntry, certText, leaveWarning, reasonText, shareErrorText, sharedApps, tunnelText } from './shareWords.js'
+import { appEntry, BOX_NAME, certText, leaveWarning, reasonText, sharedApps, shareErrorText, tunnelText } from './shareWords.js'
 
 // a translator that shows the key and fills the {placeholders}
 const t = (key, values = {}) => key.replace(/\{(\w+)\}/g, (_, k) => values[k])

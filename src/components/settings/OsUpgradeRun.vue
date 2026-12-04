@@ -487,27 +487,27 @@
 </template>
 
 <script>
-import OsUpgradeCopyable from './OsUpgradeCopyable.vue'
 import { clean, runbookView } from './osPlan'
 import { DETAIL_FORMAT } from './osReadiness'
 import {
 	ACK_TEXTS,
-	REFUSALS,
-	SAFETY_NETS,
-	SAFETY_NET_TEXTS,
-	TEXT,
 	announcement,
 	buttonBody,
 	failureOf,
 	nextPoll,
 	outageStart,
 	outageView,
+	REFUSALS,
+	SAFETY_NET_TEXTS,
+	SAFETY_NETS,
 	startBody,
 	startNeeds,
 	statusFailure,
 	statusView,
+	TEXT,
 	wordOk,
 } from './osUpgrade'
+import OsUpgradeCopyable from './OsUpgradeCopyable.vue'
 
 const newRunbook = () => ({ asked: false, loading: false, failure: null, text: '' })
 const newForm = () => ({ safetyNet: '', hostname: '', acks: [] })

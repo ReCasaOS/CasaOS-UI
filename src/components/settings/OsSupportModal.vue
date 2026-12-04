@@ -58,9 +58,9 @@
 </template>
 
 <script>
-import OsUpgradeWizard from './OsUpgradeWizard.vue'
 import { canCheckReadiness } from './osReadiness'
 import { extendedSentence, releaseLink, releaseName, supportSentence } from './osSupport'
+import OsUpgradeWizard from './OsUpgradeWizard.vue'
 
 export default {
 	name: 'OsSupportModal',

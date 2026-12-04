@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import Buefy from 'buefy'
 import copy from 'clipboard-copy'
-import i18n from '@/plugins/i18n'
-import store from '@/store'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AIAccessOverview from '@/components/AIAccess/AIAccessOverview.vue'
+import i18n from '@/plugins/i18n'
 import { mcpApi } from '@/service/mcp'
+import store from '@/store'
 
 vi.mock('@/service/mcp', () => ({
 	mcpApi: { status: vi.fn(), tokens: vi.fn(), create: vi.fn(), revoke: vi.fn() },

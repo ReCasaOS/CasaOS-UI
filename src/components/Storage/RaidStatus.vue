@@ -40,9 +40,9 @@
 
 <script>
 import escape from 'lodash/escape'
+import { raidCanBecomeRaid5, raidLevel, raidRemaining, raidRoomLeft, raidTag } from './raid'
 import RaidAddDisk from './RaidAddDisk.vue'
 import RaidToRaid5 from './RaidToRaid5.vue'
-import { raidCanBecomeRaid5, raidLevel, raidRemaining, raidRoomLeft, raidTag } from './raid'
 
 export default {
 	name: 'raid-status',

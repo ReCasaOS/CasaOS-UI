@@ -74,10 +74,10 @@
 </template>
 
 <script>
-import { APP_STORE_LAUNCH_ID, FILES_LAUNCH_ID, FLEET_LAUNCH_ID, LOGS_LAUNCH_ID, STATS_LAUNCH_ID, VMS_LAUNCH_ID } from '@/mixins/app/appLaunchPreference'
-import { hasVirtualMachines } from '@/components/VirtualMachines/entry'
 import { hasFleet } from '@/components/Fleet/entry'
 import { hasLogs } from '@/components/Logs/entry'
+import { hasVirtualMachines } from '@/components/VirtualMachines/entry'
+import { APP_STORE_LAUNCH_ID, FILES_LAUNCH_ID, FLEET_LAUNCH_ID, LOGS_LAUNCH_ID, STATS_LAUNCH_ID, VMS_LAUNCH_ID } from '@/mixins/app/appLaunchPreference'
 
 export default {
 	name: 'AppLaunchModal',

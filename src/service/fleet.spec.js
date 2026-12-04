@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { OFFICIAL_RELAY, RELAY_MS, SLOW_MS, fleetApi, isSlow } from './fleet'
 import { instance } from '@/service/service.js'
+import { fleetApi, isSlow, OFFICIAL_RELAY, RELAY_MS, SLOW_MS } from './fleet'
 
 vi.mock('@/service/service.js', () => {
 	const answer = () => Promise.resolve({ data: {} })

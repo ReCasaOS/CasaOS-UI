@@ -2,9 +2,9 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { h } from 'vue'
-import CodeMirrorEditor from './CodeMirror.vue'
 import ComposeEditor from '@/components/Apps/ComposeEditor.vue'
 import EnvEditor from '@/components/Apps/EnvEditor.vue'
+import CodeMirrorEditor from './CodeMirror.vue'
 
 /**
  * The compose editor is where users type their app's YAML, so the only failures

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
-import { CONTAINER_FILTERS, VM_FILTERS, containerRows, countRows, failureCode, filterBoxes, fleetSummary, groupByBox, overviewRow, sortBoxes, sortRows, updatesRow, vmRows } from './fleetData'
+import { CONTAINER_FILTERS, containerRows, countRows, failureCode, filterBoxes, fleetSummary, groupByBox, overviewRow, sortBoxes, sortRows, updatesRow, VM_FILTERS, vmRows } from './fleetData'
 
 // the payload of each route, as the box sends it under `data`
 const ok = data => ({ ok: true, data })

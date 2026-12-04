@@ -1,16 +1,16 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
-import Buefy from 'buefy'
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
-import ApiWidgetEditor from './ApiWidgetEditor.vue'
-import { FORMAT_LABELS, LEVEL_LABELS, OP_LABELS } from './recipe'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
 import pt from '@/assets/lang/pt_BR.json'
 import events from '@/events/events'
 import { createWidget, previewWidget, testWidget, updateWidget } from '@/service/apiWidgets'
+import ApiWidgetEditor from './ApiWidgetEditor.vue'
+import { FORMAT_LABELS, LEVEL_LABELS, OP_LABELS } from './recipe'
 
 vi.mock('@/service/apiWidgets', () => ({ createWidget: vi.fn(), updateWidget: vi.fn(), testWidget: vi.fn(), previewWidget: vi.fn() }))
 

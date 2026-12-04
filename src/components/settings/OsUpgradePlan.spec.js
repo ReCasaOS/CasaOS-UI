@@ -1,16 +1,16 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
-import Buefy from 'buefy'
 import { mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import OsUpgradePlan from './OsUpgradePlan.vue'
-import { planText } from './osPlan'
-import real from './__fixtures__/os-plan-d11-12.json'
-import core from './__fixtures__/os-plan-core-answers.json'
-import runbookAnswer from './__fixtures__/os-plan-runbook-d11-12.json'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
 import i18n from '@/plugins/i18n'
+import core from './__fixtures__/os-plan-core-answers.json'
+import real from './__fixtures__/os-plan-d11-12.json'
+import runbookAnswer from './__fixtures__/os-plan-runbook-d11-12.json'
+import { planText } from './osPlan'
+import OsUpgradePlan from './OsUpgradePlan.vue'
 
 // require.context has no Vite equivalent: the real English and French tables, in the plugin's own setup (fallback to English,
 // the language's name in lower case).

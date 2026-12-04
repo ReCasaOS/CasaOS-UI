@@ -3,7 +3,7 @@
 import { defineAsyncComponent } from 'vue'
 import logsIcon from '@/assets/img/app/logs.svg'
 import { openWithEscape } from '@/components/VirtualMachines/modalStack'
-import { LOGS_LAUNCH_ID, builtinOpensInNewTab } from '@/mixins/app/appLaunchPreference'
+import { builtinOpensInNewTab, LOGS_LAUNCH_ID } from '@/mixins/app/appLaunchPreference'
 import { openPage } from '@/router/pageTabs'
 
 const LogsPage = defineAsyncComponent(() => import('./LogsPage.vue'))

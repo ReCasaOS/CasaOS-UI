@@ -82,8 +82,8 @@
 
 <script>
 import escape from 'lodash/escape'
-import StorageManagerPanel from '@/components/Storage/StorageManagerPanel.vue'
 import { raidNeedsAttention, raidTag } from '@/components/Storage/raid'
+import StorageManagerPanel from '@/components/Storage/StorageManagerPanel.vue'
 import { mixin } from '@/mixins/mixin'
 
 export default {

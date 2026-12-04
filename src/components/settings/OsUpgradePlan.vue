@@ -369,8 +369,8 @@
 <script>
 import copy from 'clipboard-copy'
 import FileSaver from 'file-saver'
+import { callFailure, errorView, PLAN_CALL_ERRORS, PLAN_ERROR_STEP, PLAN_FAILED_ON, PLAN_LIST_CUT, PLAN_PHASE_UNKNOWN, PLAN_STEP, planText, readStatus, RUNBOOK_OTHER_FAILURE, RUNBOOK_UNREADABLE_FAILURE, runbookFailure, runbookView, startRefusal } from './osPlan'
 import { DETAIL_FORMAT, detailLabel } from './osReadiness'
-import { PLAN_CALL_ERRORS, PLAN_ERROR_STEP, PLAN_FAILED_ON, PLAN_LIST_CUT, PLAN_PHASE_UNKNOWN, PLAN_STEP, RUNBOOK_OTHER_FAILURE, RUNBOOK_UNREADABLE_FAILURE, callFailure, errorView, planText, readStatus, runbookFailure, runbookView, startRefusal } from './osPlan'
 
 // What each weight of a finding shows next to it: the icon is for the eye, the badge's words are for the ear.
 const ICONS = {

@@ -34,8 +34,8 @@
 </template>
 
 <script>
-import { parentOf } from './starred.js'
 import { renderSize } from '@/mixins/file_utils'
+import { parentOf } from './starred.js'
 
 export default {
 	inject: ['filePanel'],

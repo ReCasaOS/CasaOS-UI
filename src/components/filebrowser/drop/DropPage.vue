@@ -43,11 +43,11 @@
 </template>
 
 <script>
-import { defineAsyncComponent } from 'vue'
 import { saveAs } from 'file-saver'
 import escape from 'lodash/escape'
-import { PeersManager, ServerConnection } from './Network.js'
+import { defineAsyncComponent } from 'vue'
 import VueBreakpointMixin from '@/mixins/breakpoint'
+import { PeersManager, ServerConnection } from './Network.js'
 // import { v4 as uuidv4 } from "uuid";
 
 export default {
@@ -305,8 +305,8 @@ export default {
 			const cWidth = document.querySelector('.action-area').clientWidth - gap
 			const cHeight
 				= document.querySelector('.action-area').clientHeight
-				- gap / 2
-				- this.bottomGap
+					- gap / 2
+					- this.bottomGap
 
 			if (cWidth > cHeight * 2) {
 				this.contentsWidth = cHeight * 2

@@ -1,10 +1,10 @@
-import qs from 'qs'
-import has from 'lodash/has'
-import escape from 'lodash/escape'
-import union from 'lodash/union'
 import copy from 'clipboard-copy'
-import { renderSize } from './file_utils'
+import escape from 'lodash/escape'
+import has from 'lodash/has'
+import union from 'lodash/union'
+import qs from 'qs'
 import { assetUrl } from '@/plugins/assetUrl'
+import { renderSize } from './file_utils'
 
 // the core's answer when an item cannot go to the trash (common_err.TRASH_UNAVAILABLE)
 const TRASH_UNAVAILABLE = 60007

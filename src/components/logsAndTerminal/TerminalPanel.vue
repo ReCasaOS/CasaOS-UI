@@ -38,9 +38,9 @@
 
 <script>
 import qs from 'qs'
-import TerminalCard from './TerminalCard.vue'
-import LogsCard from './LogsCard.vue'
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
+import LogsCard from './LogsCard.vue'
+import TerminalCard from './TerminalCard.vue'
 
 export default {
 	name: 'terminal-panel',

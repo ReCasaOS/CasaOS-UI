@@ -2,7 +2,7 @@
 // (and apexcharts with it) is loaded on demand.
 import { defineAsyncComponent } from 'vue'
 import { openWithEscape } from '@/components/VirtualMachines/modalStack'
-import { STATS_LAUNCH_ID, builtinOpensInNewTab } from '@/mixins/app/appLaunchPreference'
+import { builtinOpensInNewTab, STATS_LAUNCH_ID } from '@/mixins/app/appLaunchPreference'
 import { openPage } from '@/router/pageTabs'
 
 const StatsPage = defineAsyncComponent(() => import('./StatsPage.vue'))

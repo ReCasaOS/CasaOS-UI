@@ -2,10 +2,10 @@
 // MetricCards.vue's spec: MetricCards.spec.js would be metricCards.spec.js on a case-blind disk
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import MetricCards from './MetricCards.vue'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
 import pt from '@/assets/lang/pt_BR.json'
+import MetricCards from './MetricCards.vue'
 
 const GB = 1024 ** 3
 const pts = vs => vs.map((v, i) => ({ t: 1000 + i * 5, v }))

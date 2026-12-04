@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { forgetSecurity, hasSecurity } from './entry'
 import { instance } from '@/service/service.js'
+import { forgetSecurity, hasSecurity } from './entry'
 
 vi.mock('@/service/service.js', () => ({ instance: { get: vi.fn() } }))
 vi.mock('@/components/VirtualMachines/modalStack', () => ({ openWithEscape: vi.fn() }))

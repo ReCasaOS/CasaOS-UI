@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import sys from './sys.js'
 import { instance } from './service.js'
+import sys from './sys.js'
 
 // service.js wires its 401 interceptor to the router and the store; neither
 // is exercised here.

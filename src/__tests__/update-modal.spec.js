@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
-import VueDOMPurifyHTML from 'vue-dompurify-html'
+
 import { config, shallowMount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { beforeAll, expect, it, vi } from 'vitest'
+import VueDOMPurifyHTML from 'vue-dompurify-html'
 import UpdateModal from '@/components/settings/UpdateModal.vue'
 
 beforeAll(() => {

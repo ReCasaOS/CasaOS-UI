@@ -71,7 +71,7 @@
 
 <script>
 import escape from 'lodash/escape'
-import { GLOBAL_NAME, deleteGlobal, listGlobals, setGlobal } from '@/service/globals'
+import { deleteGlobal, GLOBAL_NAME, listGlobals, setGlobal } from '@/service/globals'
 
 export default {
 	name: 'GlobalVariablesModal',

@@ -52,10 +52,10 @@
 </template>
 
 <script>
+import { applyGuard, refreshGuard, shareGuard, shareGuardApi } from '@/service/shareGuard'
 import GuardJournal from './GuardJournal.vue'
 import GuardPolicyForm from './GuardPolicyForm.vue'
 import { guardErrorText } from './guardWords'
-import { applyGuard, refreshGuard, shareGuard, shareGuardApi } from '@/service/shareGuard'
 
 export default {
 	name: 'ShareAppGuard',

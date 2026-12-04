@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { describe, expect, it, vi } from 'vitest'
-import i18n from '@/plugins/i18n'
-import RaidCreate from '@/components/Storage/RaidCreate.vue'
-import { RAID_LEVELS, raidEstimate } from '@/components/Storage/raid'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import { RAID_LEVELS, raidEstimate } from '@/components/Storage/raid'
+import RaidCreate from '@/components/Storage/RaidCreate.vue'
+import i18n from '@/plugins/i18n'
 
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
 

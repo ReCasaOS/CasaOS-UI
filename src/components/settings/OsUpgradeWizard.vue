@@ -107,7 +107,7 @@
 import OsUpgradePlan from './OsUpgradePlan.vue'
 import OsUpgradeReadiness from './OsUpgradeReadiness.vue'
 import OsUpgradeRun from './OsUpgradeRun.vue'
-import { NEXT, STEP_IDS, TEXT, autoAction, forgetPlan, newMemory, notePlan, planFacts, remember, wizardView } from './osWizard'
+import { autoAction, forgetPlan, newMemory, NEXT, notePlan, planFacts, remember, STEP_IDS, TEXT, wizardView } from './osWizard'
 
 const ICONS = {
 	done: 'check-circle-outline',

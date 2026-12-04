@@ -1,3 +1,4 @@
+import io from 'socket.io-client'
 /**
  * Stand-in for `vue-socket.io-extended` (upstream archived, no Vue 3 successor).
  *
@@ -16,7 +17,6 @@
  * mutation/action dispatch (main.js never passed a store).
  */
 import { getCurrentInstance } from 'vue'
-import io from 'socket.io-client'
 
 /**
  * The dashboard's one socket.io connection to the message bus.

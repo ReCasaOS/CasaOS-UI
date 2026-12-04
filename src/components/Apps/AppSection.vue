@@ -188,44 +188,44 @@
 </template>
 
 <script>
+import concat from 'lodash/concat'
+import escape from 'lodash/escape'
+import isEqual from 'lodash/isEqual'
+import last from 'lodash/last'
+import xor from 'lodash/xor'
 import { defineAsyncComponent } from 'vue'
 import draggable from 'vuedraggable'
-import xor from 'lodash/xor'
-import concat from 'lodash/concat'
-import last from 'lodash/last'
-import isEqual from 'lodash/isEqual'
-import escape from 'lodash/escape'
-import { SORTS, SORT_LABELS, saveSort, savedSort, sortApps } from './appSort'
-import { groupLegacyApps } from './legacyApps'
-import { isHiddenApp, shownApps, withHiddenApps } from './dashboardHidden'
+import { AI_ACCESS_APP_NAME, aiAccessApplication, forgetAIAccess, hasAIAccess } from '@/components/AIAccess/entry'
+import { containersByApp, memoryByApp } from '@/components/Apps/appMemory'
+import ExternalLinkPanel from '@/components/Apps/ExternalLinkPanel'
+import GitAppModal from '@/components/Apps/GitAppModal.vue'
+import { withoutContainer } from '@/components/Apps/gitApps'
+import { imageUpdateSummary } from '@/components/Apps/imageUpdateSummary'
+import UpdateAllModal from '@/components/Apps/UpdateAllModal.vue'
+import { FLEET_APP_NAME, fleetApplication, forgetFleet, hasFleet } from '@/components/Fleet/entry'
+import { hasLogs, LOGS_APP_NAME, logsApplication } from '@/components/Logs/entry'
+import { cardsMixin } from '@/components/moduleCards/cardsMixin'
+import { CARD_TEXT } from '@/components/moduleCards/moduleCards'
+import { forgetSecurity, hasSecurity, SECURITY_APP_NAME, securityApplication } from '@/components/Security/entry'
+import { STATS_APP_NAME } from '@/components/Stats/entry'
+import { createPoller } from '@/components/Stats/poller'
+import { forgetVirtualMachines, hasVirtualMachines, listVirtualMachines, VM_APP_NAME, vmApplication, withTimeout } from '@/components/VirtualMachines/entry'
+import events from '@/events/events'
+import { APP_STORE_LAUNCH_ID, builtinOpensInNewTab } from '@/mixins/app/appLaunchPreference'
+import business_LinkApp from '@/mixins/app/Business_LinkApp'
+import business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
+import { ice_i18n } from '@/mixins/base/common-i18n'
+import { assetUrl } from '@/plugins/assetUrl'
+import { openPage } from '@/router/pageTabs'
+import { refresh as refreshBackupStatus } from '@/service/backupStatus'
+import { followRescan, refresh as refreshVulnScan, vulnScan } from '@/service/vulnScan'
 import AppCard from './AppCard.vue'
 import AppCardSkeleton from './AppCardSkeleton.vue'
 import AppPanel from './AppPanel.vue'
 import AppSectionTitleTip from './AppSectionTitleTip.vue'
-import { assetUrl } from '@/plugins/assetUrl'
-import ExternalLinkPanel from '@/components/Apps/ExternalLinkPanel'
-import GitAppModal from '@/components/Apps/GitAppModal.vue'
-import { withoutContainer } from '@/components/Apps/gitApps'
-import { APP_STORE_LAUNCH_ID, builtinOpensInNewTab } from '@/mixins/app/appLaunchPreference'
-import { STATS_APP_NAME } from '@/components/Stats/entry'
-import { createPoller } from '@/components/Stats/poller'
-import { refresh as refreshBackupStatus } from '@/service/backupStatus'
-import { containersByApp, memoryByApp } from '@/components/Apps/appMemory'
-import { FLEET_APP_NAME, fleetApplication, forgetFleet, hasFleet } from '@/components/Fleet/entry'
-import { LOGS_APP_NAME, hasLogs, logsApplication } from '@/components/Logs/entry'
-import { SECURITY_APP_NAME, forgetSecurity, hasSecurity, securityApplication } from '@/components/Security/entry'
-import { AI_ACCESS_APP_NAME, aiAccessApplication, forgetAIAccess, hasAIAccess } from '@/components/AIAccess/entry'
-import { followRescan, refresh as refreshVulnScan, vulnScan } from '@/service/vulnScan'
-import { VM_APP_NAME, forgetVirtualMachines, hasVirtualMachines, listVirtualMachines, vmApplication, withTimeout } from '@/components/VirtualMachines/entry'
-import UpdateAllModal from '@/components/Apps/UpdateAllModal.vue'
-import { imageUpdateSummary } from '@/components/Apps/imageUpdateSummary'
-import events from '@/events/events'
-import { cardsMixin } from '@/components/moduleCards/cardsMixin'
-import { CARD_TEXT } from '@/components/moduleCards/moduleCards'
-import business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
-import business_LinkApp from '@/mixins/app/Business_LinkApp'
-import { ice_i18n } from '@/mixins/base/common-i18n'
-import { openPage } from '@/router/pageTabs'
+import { savedSort, saveSort, SORT_LABELS, sortApps, SORTS } from './appSort'
+import { isHiddenApp, shownApps, withHiddenApps } from './dashboardHidden'
+import { groupLegacyApps } from './legacyApps'
 
 // Syncthing in the app store: the old store numbered its apps, the v2 one names
 // them, and asking it for 74 is a 404
@@ -1234,11 +1234,11 @@ export default {
 				const ret = repositoryOnly
 					? { data: '' }
 					: await this.$openAPI.appManagement.compose.myComposeApp(name, {
-						headers: {
-							'content-type': 'application/yaml',
-							'accept': 'application/yaml',
-						},
-					})
+							headers: {
+								'content-type': 'application/yaml',
+								'accept': 'application/yaml',
+							},
+						})
 				this.$buefy.modal.open({
 					component: AppPanel,
 					hasModalCard: true,

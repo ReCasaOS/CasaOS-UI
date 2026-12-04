@@ -157,14 +157,14 @@
 </template>
 
 <script>
+import { createPoller } from '@/components/Stats/poller'
+import { fleetApi } from '@/service/fleet'
 import BackupMark from './BackupMark.vue'
+import { ageText, boxLevel, couplesOf, lastOkOf, lastVerifyOf, nextOf, stateLevel, summaryOf, vouchedFor } from './backupsData'
+import { actions, runBulk } from './bulk'
+import { BACKUP_WORDS, VERIFY_WORDS } from './fleetWords'
 import ResultCell from './ResultCell.vue'
 import VerificationScheduleModal from './VerificationScheduleModal.vue'
-import { actions, runBulk } from './bulk'
-import { ageText, boxLevel, couplesOf, lastOkOf, lastVerifyOf, nextOf, stateLevel, summaryOf, vouchedFor } from './backupsData'
-import { BACKUP_WORDS, VERIFY_WORDS } from './fleetWords'
-import { fleetApi } from '@/service/fleet'
-import { createPoller } from '@/components/Stats/poller'
 
 const WORST_FIRST = { danger: 0, warning: 1, none: 2, ok: 3 }
 

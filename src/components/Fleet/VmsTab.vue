@@ -81,12 +81,12 @@
 </template>
 
 <script>
-import tabMixin from './tabMixin'
-import ResultCell from './ResultCell.vue'
-import FleetIcon from './FleetIcon.vue'
 import { actions } from './bulk'
-import { VM_FILTERS, countRows, failureCode, sortRows, vmRows } from './fleetData'
+import { countRows, failureCode, sortRows, VM_FILTERS, vmRows } from './fleetData'
+import FleetIcon from './FleetIcon.vue'
 import { VM_STATE_WORDS } from './fleetWords'
+import ResultCell from './ResultCell.vue'
+import tabMixin from './tabMixin'
 
 export default {
 	name: 'VmsTab',

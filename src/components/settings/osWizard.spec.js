@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { NEXT, STATE_PHASES, STEP_IDS, TEXT, WIZARD_KEYS, autoAction, forgetPlan, newMemory, notePlan, remember, wizardView } from './osWizard'
-import { statusView } from './osUpgrade'
-import real from './__fixtures__/os-plan-d11-12.json'
-import { ACK_WORD, CASES, STATES, raw } from './__fixtures__/os-run-states'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import real from './__fixtures__/os-plan-d11-12.json'
+import { ACK_WORD, CASES, raw, STATES } from './__fixtures__/os-run-states'
+import { statusView } from './osUpgrade'
+import { autoAction, forgetPlan, newMemory, NEXT, notePlan, remember, STATE_PHASES, STEP_IDS, TEXT, WIZARD_KEYS, wizardView } from './osWizard'
 
 const view = (state, extra = {}) => statusView(raw(state, { ...CASES[state].extra, actions: CASES[state].actions, ...extra }))
 

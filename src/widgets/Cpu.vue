@@ -61,13 +61,13 @@
 </template>
 
 <script>
+import has from 'lodash/has'
 // import VueApexCharts from 'vue3-apexcharts'
 import orderBy from 'lodash/orderBy'
-import has from 'lodash/has'
 import slice from 'lodash/slice'
-import smoothReflow from '@/mixins/smoothReflow'
-import { mixin } from '@/mixins/mixin'
 import RadialBar from '@/components/widgets/RadialBar.vue'
+import { mixin } from '@/mixins/mixin'
+import smoothReflow from '@/mixins/smoothReflow'
 
 export default {
 	name: 'cpu',

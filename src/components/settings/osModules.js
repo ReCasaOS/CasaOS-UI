@@ -61,7 +61,7 @@
 
 import { clean, safe, sentenceFor } from './osPlan'
 import { formatMoment, formatSize } from './osReadiness'
-import { POLL_MS, RESTART_LOOK_AFTER_MS, failureOf, formatElapsed } from './osUpgrade'
+import { failureOf, formatElapsed, POLL_MS, RESTART_LOOK_AFTER_MS } from './osUpgrade'
 
 // ---- small tools ----------------------------------------------------------------------------------------------------
 

@@ -159,9 +159,9 @@
 
 <script>
 import escape from 'lodash/escape'
-import { createAccount, deleteAccount, listAccounts, setFolders, setRights } from '@/service/accounts'
-import PathPicker from '@/components/VirtualMachines/PathPicker.vue'
 import MemberFoldersModal from '@/components/filebrowser/shared/MemberFoldersModal.vue'
+import PathPicker from '@/components/VirtualMachines/PathPicker.vue'
+import { createAccount, deleteAccount, listAccounts, setFolders, setRights } from '@/service/accounts'
 import { forgetApp, listOrphans } from '@/service/visibility'
 
 // the names Samba takes for a share account, as the core checks them

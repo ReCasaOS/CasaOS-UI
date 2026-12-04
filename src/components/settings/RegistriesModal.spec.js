@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import RegistriesModal from './RegistriesModal.vue'
-import source from './RegistriesModal.vue?raw'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
 import { deleteRegistry, listRegistries, saveRegistry } from '@/service/registries'
+import RegistriesModal from './RegistriesModal.vue'
+import source from './RegistriesModal.vue?raw'
 
 // the name of Docker Hub is the real one: only the calls to the box are replaced
 vi.mock('@/service/registries', async original => ({ ...(await original()), listRegistries: vi.fn(), saveRegistry: vi.fn(), deleteRegistry: vi.fn() }))

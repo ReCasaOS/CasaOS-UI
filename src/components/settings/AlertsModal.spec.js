@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import { h } from 'vue'
+
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import AlertsModal from './AlertsModal.vue'
+import { h } from 'vue'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import AlertsModal from './AlertsModal.vue'
 
 // GET /v1/sys/alerts as the core answers it: never a URL.
 function view(fields = {}) {

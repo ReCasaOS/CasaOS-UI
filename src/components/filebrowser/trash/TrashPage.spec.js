@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest'
+import en from '@/assets/lang/en_US.json'
+import fr from '@/assets/lang/fr_FR.json'
 import TrashPage from '@/components/filebrowser/trash/TrashPage.vue'
 import { mixin } from '@/mixins/mixin'
 import batch from '@/service/batch'
-import en from '@/assets/lang/en_US.json'
-import fr from '@/assets/lang/fr_FR.json'
 
 vi.mock('@/service/service', () => ({ api: { delete: vi.fn((url, data) => Promise.resolve({ url, data })) } }))
 

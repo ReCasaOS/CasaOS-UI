@@ -1,8 +1,8 @@
 // The sentences on a scheduled folder sync card. Pure: `t` is the component's $t, and
 // every text is its own English key.
 
-import { whenOf } from './backupScheduleGroups.js'
 import { renderSize } from '@/mixins/file_utils'
+import { whenOf } from './backupScheduleGroups.js'
 
 const ARROWS = { download: '→', upload: '←', both: '↔' }
 

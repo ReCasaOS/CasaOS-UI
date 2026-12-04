@@ -1,6 +1,6 @@
+import { fleetApi } from '@/service/fleet'
 // The logs routes of AppManagement, on this box or on a fleet box through the relay.
 import { instance } from '@/service/service.js'
-import { fleetApi } from '@/service/fleet'
 
 const BASE = '/v2/app_management/logs'
 

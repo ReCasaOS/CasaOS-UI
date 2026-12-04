@@ -1,15 +1,16 @@
 // @vitest-environment happy-dom
+
+import { flushPromises, mount } from '@vue/test-utils'
 // The page, the real client (src/service/stats.js) and the real axios instance, whose adapter is the stub of the contract.
 import Buefy from 'buefy'
-import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { handle } from '../../../mock/stats-stub/handlers.js'
-import { createAlertBadge } from './alertBadge'
-import StatsPage from './StatsPage.vue'
 import { hasVirtualMachines } from '@/components/VirtualMachines/entry'
 import i18n from '@/plugins/i18n'
 import { instance } from '@/service/service'
 import { statsApi } from '@/service/stats'
+import { handle } from '../../../mock/stats-stub/handlers.js'
+import { createAlertBadge } from './alertBadge'
+import StatsPage from './StatsPage.vue'
 
 // the owner's store, as the dashboard gives it to the page
 const OWNER = { state: {}, getters: { canWrite: true, canReadModule: () => true } }

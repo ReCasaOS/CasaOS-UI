@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { logsApi, toQuery } from './logs'
-import { instance } from '@/service/service.js'
 import { fleetApi } from '@/service/fleet'
+import { instance } from '@/service/service.js'
+import { logsApi, toQuery } from './logs'
 
 vi.mock('@/service/service.js', () => ({ instance: { request: vi.fn() } }))
 vi.mock('@/service/fleet', () => ({ fleetApi: { relay: vi.fn() } }))

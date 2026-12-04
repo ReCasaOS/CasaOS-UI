@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import Buefy from 'buefy'
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import i18n from '@/plugins/i18n'
 import ZfsPanel from '@/components/Storage/ZfsPanel.vue'
+import i18n from '@/plugins/i18n'
 
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
 

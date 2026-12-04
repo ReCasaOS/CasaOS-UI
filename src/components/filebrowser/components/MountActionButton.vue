@@ -48,9 +48,9 @@
 </template>
 
 <script>
-import StorageManagerPanel from '@/components/Storage/StorageManagerPanel.vue'
 import ConnectCloudDrive from '@/components/filebrowser/modals/ConnectCloudDrive.vue'
 import NewNetworkStorage from '@/components/filebrowser/modals/NewNetworkStorage.vue'
+import StorageManagerPanel from '@/components/Storage/StorageManagerPanel.vue'
 
 export default {
 	data() {

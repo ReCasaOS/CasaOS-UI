@@ -43,11 +43,11 @@
 
 <script>
 import { defineAsyncComponent } from 'vue'
-import ShareListView from './ShareListView.vue'
-import ShareAccessModal from './ShareAccessModal.vue'
-import { shareMembers } from './shareMembers'
-import SambaUsersModal from './SambaUsersModal.vue'
 import events from '@/events/events'
+import SambaUsersModal from './SambaUsersModal.vue'
+import ShareAccessModal from './ShareAccessModal.vue'
+import ShareListView from './ShareListView.vue'
+import { shareMembers } from './shareMembers'
 
 export default {
 	data() {

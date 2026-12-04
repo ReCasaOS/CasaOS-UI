@@ -61,7 +61,7 @@
 </template>
 
 <script>
-import { FORMATS, FORMAT_LABELS, LEVELS, LEVEL_LABELS, MAX_LIMIT, MAX_RULES, MAX_TEXT, OPS, OP_LABELS, ruleTo } from './recipe'
+import { FORMAT_LABELS, FORMATS, LEVEL_LABELS, LEVELS, MAX_LIMIT, MAX_RULES, MAX_TEXT, OP_LABELS, OPS, ruleTo } from './recipe'
 
 /**
  * The settings of one row of an API widget, or of its status chip (`status`: no label, no list, no bar). `row` is the form's own object

@@ -83,10 +83,10 @@
 </template>
 
 <script>
-import { STATE_LABELS, describeService, runSummary } from './updateAll'
-import { assetUrl } from '@/plugins/assetUrl'
 import events from '@/events/events'
 import { renderSize } from '@/mixins/file_utils'
+import { assetUrl } from '@/plugins/assetUrl'
+import { describeService, runSummary, STATE_LABELS } from './updateAll'
 
 // Every app at once, planned first. The menu item is the first click; this list,
 // image by image, is the second: a person confirms what will change, not a word.

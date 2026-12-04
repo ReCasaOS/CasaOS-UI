@@ -66,21 +66,21 @@
 </template>
 
 <script>
-import { defineAsyncComponent } from 'vue'
 import { nanoid } from 'nanoid'
-import SearchBar from '@/components/SearchBar.vue'
-import SideBar from '@/components/SideBar.vue'
-import TopBar from '@/components/TopBar.vue'
-import CoreService from '@/components/CoreService.vue'
+import { defineAsyncComponent } from 'vue'
 import AppSection from '@/components/Apps/AppSection.vue'
+import CoreService from '@/components/CoreService.vue'
 import DashboardBeta from '@/components/DashboardBeta.vue'
 import FilePanel from '@/components/filebrowser/FilePanel.vue'
+import SearchBar from '@/components/SearchBar.vue'
 import UpdateCompleteModal from '@/components/settings/UpdateCompleteModal.vue'
-import { mixin } from '@/mixins/mixin'
-import { FILES_LAUNCH_ID, builtinOpensInNewTab } from '@/mixins/app/appLaunchPreference'
-import events from '@/events/events'
-import { openPage } from '@/router/pageTabs'
+import SideBar from '@/components/SideBar.vue'
 import { createPoller } from '@/components/Stats/poller'
+import TopBar from '@/components/TopBar.vue'
+import events from '@/events/events'
+import { builtinOpensInNewTab, FILES_LAUNCH_ID } from '@/mixins/app/appLaunchPreference'
+import { mixin } from '@/mixins/mixin'
+import { openPage } from '@/router/pageTabs'
 import { accessOf, readsAModule } from '@/store/confirmRole'
 
 // a session without the message bus (an account of role user with the system right) reads the box's load this often

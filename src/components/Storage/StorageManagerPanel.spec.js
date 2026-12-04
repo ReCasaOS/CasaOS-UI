@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { config, shallowMount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import StorageManagerPanel from '@/components/Storage/StorageManagerPanel.vue'
 

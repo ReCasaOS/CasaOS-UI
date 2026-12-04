@@ -54,9 +54,9 @@
 
 <script>
 import Uploader from 'simple-uploader.js'
+import { mixin } from '@/mixins/mixin'
 import events from '../common/file-events'
 import { secondsToStr } from '../common/utils'
-import { mixin } from '@/mixins/mixin'
 
 const COMPONENT_NAME = 'uploader-file'
 

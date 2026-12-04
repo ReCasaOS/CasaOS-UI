@@ -2,10 +2,10 @@
 // module is there, the app card that stands for them next to Files, and how to
 // open the page. Everything else stays in this folder, loaded on demand.
 import { defineAsyncComponent } from 'vue'
-import { openWithEscape } from './modalStack'
+import { builtinOpensInNewTab, VMS_LAUNCH_ID } from '@/mixins/app/appLaunchPreference'
 import { assetUrl } from '@/plugins/assetUrl'
-import { VMS_LAUNCH_ID, builtinOpensInNewTab } from '@/mixins/app/appLaunchPreference'
 import { openPage } from '@/router/pageTabs'
+import { openWithEscape } from './modalStack'
 
 // loaded when first opened: a box without the module never downloads the page
 const VmPage = defineAsyncComponent(() => import('./VmPage.vue'))

@@ -62,11 +62,11 @@
 
 <script>
 import escape from 'lodash/escape'
-import TreeListItem from './TreeListItem.vue'
-import { apiErrorMessage, emptyCloudOnError } from './apiError.js'
 import { snapraidHeld } from '@/components/Storage/snapraidPool'
-import { mixin } from '@/mixins/mixin'
 import events from '@/events/events'
+import { mixin } from '@/mixins/mixin'
+import { apiErrorMessage, emptyCloudOnError } from './apiError.js'
+import TreeListItem from './TreeListItem.vue'
 
 // a partition's room as the storage list gives it (byte counts in strings): { free, size }, or null
 export function usageOf(part) {

@@ -2,9 +2,9 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
-import { apiWidgetsMixin } from './apiWidgetsMixin'
 import events from '@/events/events'
 import { listWidgets, widgetCard } from '@/service/apiWidgets'
+import { apiWidgetsMixin } from './apiWidgetsMixin'
 
 vi.mock('@/service/apiWidgets', () => ({ listWidgets: vi.fn(), widgetCard: vi.fn() }))
 

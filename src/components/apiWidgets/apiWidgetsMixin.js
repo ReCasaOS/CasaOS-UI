@@ -1,7 +1,7 @@
-import { widgetKey, widgetView } from './format'
-import { listedWidgets } from './ids'
 import events from '@/events/events'
 import { listWidgets, widgetCard } from '@/service/apiWidgets'
+import { widgetKey, widgetView } from './format'
+import { listedWidgets } from './ids'
 
 // the list is read again this often, as the list of the cards of the modules is, and when the Widgets API window changes a widget
 const WIDGETS_EVERY_MS = 5 * 60 * 1000

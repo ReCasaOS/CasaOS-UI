@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import YAML from 'yaml'
-import '@/plugins/vee-validate'
 import ComposeConfig from './ComposeConfig.vue'
+import '@/plugins/vee-validate'
 
 // the vee-validate plugin translates its messages through i18n, whose table needs require.context
 vi.mock('@/assets/lang', () => ({ default: { en_us: {} } }))

@@ -64,7 +64,7 @@
 
 <script>
 import escape from 'lodash/escape'
-import { HUB, deleteRegistry, listRegistries, saveRegistry } from '@/service/registries'
+import { deleteRegistry, HUB, listRegistries, saveRegistry } from '@/service/registries'
 
 export default {
 	name: 'RegistriesModal',

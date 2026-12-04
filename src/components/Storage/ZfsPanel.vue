@@ -112,8 +112,8 @@
 
 <script>
 import escape from 'lodash/escape'
-import { zfsCapacityType, zfsDisks, zfsLayout, zfsMount, zfsOps, zfsRate, zfsRates, zfsRows, zfsScanText, zfsTag, zfsUsedPercent, zfsVdevRows } from './zfs'
 import { renderSize } from '@/mixins/file_utils'
+import { zfsCapacityType, zfsDisks, zfsLayout, zfsMount, zfsOps, zfsRate, zfsRates, zfsRows, zfsScanText, zfsTag, zfsUsedPercent, zfsVdevRows } from './zfs'
 
 const LIST_EVERY = 15000
 const IO_EVERY = 3000

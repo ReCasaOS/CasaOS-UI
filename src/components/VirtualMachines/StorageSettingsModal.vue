@@ -37,8 +37,8 @@
 </template>
 
 <script>
-import PathPicker from './PathPicker.vue'
 import vmApi from './api'
+import PathPicker from './PathPicker.vue'
 import { formatBytes, isUnderData } from './vms'
 
 export default {

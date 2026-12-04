@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { checkStarred, parentOf } from './starred.js'
-import actions from '@/store/actions'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import actions from '@/store/actions'
+import { checkStarred, parentOf } from './starred.js'
 
 const saveShutcutDetail = vi.fn(list => Promise.resolve({ data: { data: list } }))
 vi.mock('@/service/api.js', () => ({ default: { users: { saveShutcutDetail: list => saveShutcutDetail(list) } } }))

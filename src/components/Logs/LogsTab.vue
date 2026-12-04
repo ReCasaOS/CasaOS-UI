@@ -6,9 +6,9 @@
 </template>
 
 <script>
-import LogsPage from './LogsPage.vue'
-import { parseQuery } from './logsModel'
 import { accessOf, confirmRole } from '@/store/confirmRole'
+import { parseQuery } from './logsModel'
+import LogsPage from './LogsPage.vue'
 
 export default {
 	name: 'LogsTab',

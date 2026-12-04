@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { CARD_ICONS, CARD_ICON_FALLBACK, CARD_TEXT, MODULE_CARD_KEYS, actionNote, cardList, cardView, isTileOnly } from './moduleCards.js'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
 import pt from '@/assets/lang/pt_BR.json'
+import { actionNote, CARD_ICON_FALLBACK, CARD_ICONS, CARD_TEXT, cardList, cardView, isTileOnly, MODULE_CARD_KEYS } from './moduleCards.js'
 
 const ROUTE = '/v1/wake_on_lan'
 

@@ -18,8 +18,8 @@
 </template>
 
 <script>
-import VueBreakpointMixin from '@/mixins/breakpoint'
 import events from '@/events/events'
+import VueBreakpointMixin from '@/mixins/breakpoint'
 
 export default {
 	name: 'sidebar-button',

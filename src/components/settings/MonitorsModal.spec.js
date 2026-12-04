@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import MonitorsModal from './MonitorsModal.vue'
-import source from './MonitorsModal.vue?raw'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
 import events from '@/events/events'
 import { createMonitor, deleteMonitor, listMonitors, updateMonitor } from '@/service/monitors'
+import MonitorsModal from './MonitorsModal.vue'
+import source from './MonitorsModal.vue?raw'
 
 vi.mock('@/service/monitors', () => ({ listMonitors: vi.fn(), createMonitor: vi.fn(), updateMonitor: vi.fn(), deleteMonitor: vi.fn() }))
 

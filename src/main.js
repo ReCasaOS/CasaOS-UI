@@ -3,7 +3,6 @@ import { createApp } from 'vue'
 import VueDOMPurifyHTML from 'vue-dompurify-html'
 // vue-fullscreen 5 has no plugin/default export; only the component
 import { Fullscreen } from 'vue-fullscreen'
-import { clearMockSession, seedMockSession } from '../mock/session.js'
 import App from '@/App.vue'
 import createEventBus from '@/events/eventBus.js'
 import messageBus from '@/events/index.js'
@@ -18,6 +17,7 @@ import router from '@/router'
 import api from '@/service/api.js'
 import openAPI from '@/service/index.js'
 import store from '@/store'
+import { clearMockSession, seedMockSession } from '../mock/session.js'
 
 // vee-validate 4 throws `No such validator '<name>' exists.` for a rule nobody
 // registered, so the rules are defined once here instead of by whichever form

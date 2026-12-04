@@ -310,29 +310,29 @@
 </template>
 
 <script>
-import { defineAsyncComponent } from 'vue'
 import escape from 'lodash/escape'
-import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
-import { isCompact, withAbsent } from '@/components/widgets/widgetOrder'
-import { cardRules, homeLayout, savedLayout } from '@/components/dashboard/homeLayout'
-import { cardsMixin } from '@/components/moduleCards/cardsMixin'
+import { defineAsyncComponent } from 'vue'
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
-import { CARD_ICON_FALLBACK, isTileOnly } from '@/components/moduleCards/moduleCards'
-import { mixin } from '@/mixins/mixin'
-import breakpoint from '@/mixins/breakpoint'
-import { openFleet } from '@/components/Fleet/entry'
-import { snapraidHeld } from '@/components/Storage/snapraidPool'
+import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
 import { attentionItems, backupTile, cpuFrequency, cpuWatts, diskRows, fleetPanel, monitorsPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
+import { cardRules, homeLayout, savedLayout } from '@/components/dashboard/homeLayout'
+import { createHostHistory } from '@/components/dashboard/hostHistory'
+import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
+import MetricCards from '@/components/dashboard/MetricCards.vue'
+import { openFleet } from '@/components/Fleet/entry'
+import { cardsMixin } from '@/components/moduleCards/cardsMixin'
+import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
+import { CARD_ICON_FALLBACK, isTileOnly } from '@/components/moduleCards/moduleCards'
+import { backupRunning, backupSubject, DUE_GRACE, durationText, longestRun, nextOfAll, whenOf } from '@/components/settings/backupScheduleGroups.js'
+import { openStatistics } from '@/components/Stats/entry'
+import { snapraidHeld } from '@/components/Storage/snapraidPool'
+import { zfsTag } from '@/components/Storage/zfs'
+import { isCompact, withAbsent } from '@/components/widgets/widgetOrder'
+import events from '@/events/events'
+import breakpoint from '@/mixins/breakpoint'
+import { mixin } from '@/mixins/mixin'
 import { listMonitors } from '@/service/monitors'
 import { refreshGuard, shareGuard } from '@/service/shareGuard'
-import events from '@/events/events'
-import { zfsTag } from '@/components/Storage/zfs'
-import { DUE_GRACE, backupRunning, backupSubject, durationText, longestRun, nextOfAll, whenOf } from '@/components/settings/backupScheduleGroups.js'
-import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
-import MetricCards from '@/components/dashboard/MetricCards.vue'
-import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
-import { createHostHistory } from '@/components/dashboard/hostHistory'
-import { openStatistics } from '@/components/Stats/entry'
 
 // The classic widgets read these once and then follow the socket; the backup runs and
 // SnapRAID have no event, so they are read again now and then.
@@ -747,16 +747,16 @@ export default {
 			const rows = diskRows(this.storageList, this.driveList, snapraidHeld(this.snapraidState && this.snapraidState.config))
 			const list = rows.length > 0
 				? rows.map(row => ({
-					key: row.key,
-					name: row.name,
-					role: row.role,
-					// the system disk may not be among the drives: its SMART is the utilization's
-					health: row.drive ? this.smartHealth(row.drive) : (row.role === 'system' ? this.health : ''),
-					// 0 is no reading
-					temperature: row.drive && row.drive.temperature > 0 ? row.drive.temperature : 0,
-					percent: percent(row.used, row.size),
-					detail: `${this.renderSize(row.used)} / ${this.renderSize(row.size)}`,
-				}))
+						key: row.key,
+						name: row.name,
+						role: row.role,
+						// the system disk may not be among the drives: its SMART is the utilization's
+						health: row.drive ? this.smartHealth(row.drive) : (row.role === 'system' ? this.health : ''),
+						// 0 is no reading
+						temperature: row.drive && row.drive.temperature > 0 ? row.drive.temperature : 0,
+						percent: percent(row.used, row.size),
+						detail: `${this.renderSize(row.used)} / ${this.renderSize(row.size)}`,
+					}))
 				// the utilization is the "system" module's: without it there is no reading to stand in
 				: (this.mayRead('system') ? this.utilizationDrives() : [])
 			const pools = zfsPoolRows(this.zfsPools).map(pool => ({

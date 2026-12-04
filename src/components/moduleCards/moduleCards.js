@@ -1,6 +1,6 @@
 import { MODULE_NAME, originOf } from '@/components/settings/osModules'
 import { clean } from '@/components/settings/osPlan'
-import { ROUTE, byteLength, cardUrl, isCardPath } from '@/service/moduleCards'
+import { byteLength, cardUrl, isCardPath, ROUTE } from '@/service/moduleCards'
 
 /**
  * The cards that modules show on the home screens. A module is not trusted as the core is: its description (version 1) is read strictly,

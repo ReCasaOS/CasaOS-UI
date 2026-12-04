@@ -1,8 +1,8 @@
 import axios from 'axios'
 import { ToastProgrammatic } from 'buefy'
+import i18n from '@/plugins/i18n'
 import router from '@/router'
 import store from '@/store'
-import i18n from '@/plugins/i18n'
 
 const axiosBaseURL = ``
 

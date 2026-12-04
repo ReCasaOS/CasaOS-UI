@@ -3,7 +3,7 @@
 import { defineAsyncComponent } from 'vue'
 import fleetIcon from '@/assets/img/app/fleet.svg'
 import { openWithEscape } from '@/components/VirtualMachines/modalStack'
-import { FLEET_LAUNCH_ID, builtinOpensInNewTab } from '@/mixins/app/appLaunchPreference'
+import { builtinOpensInNewTab, FLEET_LAUNCH_ID } from '@/mixins/app/appLaunchPreference'
 import { openPage } from '@/router/pageTabs'
 
 const FleetPage = defineAsyncComponent(() => import('./FleetPage.vue'))

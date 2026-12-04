@@ -42,8 +42,8 @@
 </template>
 
 <script>
-import { marked } from 'marked'
 import escape from 'lodash/escape'
+import { marked } from 'marked'
 
 export default {
 	props: {

@@ -1,18 +1,26 @@
 import { describe, expect, it } from 'vitest'
+import en from '@/assets/lang/en_US.json'
+import fr from '@/assets/lang/fr_FR.json'
+import core from './__fixtures__/os-plan-core-answers.json'
+import real from './__fixtures__/os-plan-d11-12.json'
+import runbookAnswer from './__fixtures__/os-plan-runbook-d11-12.json'
 import {
+	callFailure,
+	errorView,
+	phaseOf,
 	PLAN_ACTIONS,
 	PLAN_CALL_ERRORS,
-	PLAN_CONF_REASONS,
 	PLAN_CONF_REASON_UNKNOWN,
-	PLAN_DISK_NOTES,
+	PLAN_CONF_REASONS,
 	PLAN_DISK_NOTE_UNKNOWN,
-	PLAN_ERRORS,
+	PLAN_DISK_NOTES,
 	PLAN_ERROR_NONE,
 	PLAN_ERROR_UNKNOWN,
+	PLAN_ERRORS,
 	PLAN_KEYS,
 	PLAN_PHASES,
-	PLAN_PROBLEMS,
 	PLAN_PROBLEM_UNKNOWN,
+	PLAN_PROBLEMS,
 	PLAN_RUNBOOK_OTHER,
 	PLAN_RUNBOOK_REFUSALS,
 	PLAN_RUNBOOK_UNREADABLE,
@@ -23,15 +31,12 @@ import {
 	PLAN_UPDATE_KINDS,
 	PLAN_VERDICTS,
 	PLAN_WHY,
-	RUNBOOK_OTHER_FAILURE,
-	RUNBOOK_UNREADABLE_FAILURE,
-	callFailure,
-	errorView,
-	phaseOf,
 	planText,
 	planView,
 	readStatus,
 	refusalOf,
+	RUNBOOK_OTHER_FAILURE,
+	RUNBOOK_UNREADABLE_FAILURE,
 	runbookFailure,
 	runbookFileName,
 	runbookView,
@@ -39,11 +44,6 @@ import {
 	scrub,
 	startRefusal,
 } from './osPlan'
-import real from './__fixtures__/os-plan-d11-12.json'
-import core from './__fixtures__/os-plan-core-answers.json'
-import runbookAnswer from './__fixtures__/os-plan-runbook-d11-12.json'
-import en from '@/assets/lang/en_US.json'
-import fr from '@/assets/lang/fr_FR.json'
 
 // The codes of the core (pkg/osplan: plan.go ProblemCodes, failure.go ErrorCodes, seam.go Phases), pinned here: a code added to the
 // core without a sentence here, or dropped from it, is noticed.

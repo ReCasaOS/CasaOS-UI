@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
+import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import i18n from '@/plugins/i18n'
+import { nextTick } from 'vue'
 import AppCard from '@/components/Apps/AppCard.vue'
+import i18n from '@/plugins/i18n'
 
 vi.mock('@/components/Logs/entry', async importOriginal => ({ ...await importOriginal(), hasLogs: vi.fn(() => Promise.resolve(false)) }))
 vi.mock('@/service/backupStatus', async () => {

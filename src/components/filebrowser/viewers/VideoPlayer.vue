@@ -45,8 +45,8 @@
 <script>
 import Artplayer from 'artplayer'
 import { parseWebStream } from 'music-metadata'
-import { defaultSubtitle, playerLang, subtitlesFor } from './subtitles'
 import { mixin } from '@/mixins/mixin'
+import { defaultSubtitle, playerLang, subtitlesFor } from './subtitles'
 
 // ArtPlayer 5 carries English and Chinese; the other languages it has are
 // loaded when the dashboard is in one of them

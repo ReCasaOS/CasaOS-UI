@@ -25,11 +25,11 @@
 
 <script>
 import has from 'lodash/has'
-import { accountFolderItems, homeFolders } from '../fileRoot.js'
-import TreeListItem from './TreeListItem.vue'
-import { checkStarred } from './starred.js'
-import { mixin } from '@/mixins/mixin'
 import events from '@/events/events'
+import { mixin } from '@/mixins/mixin'
+import { accountFolderItems, homeFolders } from '../fileRoot.js'
+import { checkStarred } from './starred.js'
+import TreeListItem from './TreeListItem.vue'
 
 export default {
 	mixins: [mixin],

@@ -26,9 +26,9 @@
 </template>
 
 <script>
-import { findSyncthing } from './syncthingApp'
 import events from '@/events/events'
 import business_OpenThirdApp from '@/mixins/app/Business_OpenThirdApp'
+import { findSyncthing } from './syncthingApp'
 
 export default {
 	name: 'sync-block',

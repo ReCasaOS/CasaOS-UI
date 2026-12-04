@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EXTENDED_SENTENCES, SUPPORT_SENTENCES, extendedSentence, formatDate, osBadge, releaseLink, releaseName, supportSentence } from './osSupport'
+import { EXTENDED_SENTENCES, extendedSentence, formatDate, osBadge, releaseLink, releaseName, SUPPORT_SENTENCES, supportSentence } from './osSupport'
 
 // GET /v1/sys/os, as the core answers it
 function view(support, fields = {}) {

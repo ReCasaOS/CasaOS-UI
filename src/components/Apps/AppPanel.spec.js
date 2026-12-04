@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, shallowMount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { describe, expect, it, vi } from 'vitest'
 import AppPanel from './AppPanel.vue'
 import ComposeConfig from './ComposeConfig.vue'

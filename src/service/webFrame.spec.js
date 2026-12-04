@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import webFrame from './webFrame.js'
 import { instance } from './service.js'
+import webFrame from './webFrame.js'
 
 vi.mock('@/router', () => ({ default: { replace() {} } }))
 vi.mock('@/store', () => ({ default: { commit() {} } }))

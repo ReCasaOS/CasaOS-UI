@@ -120,10 +120,10 @@
 </template>
 
 <script>
-import FoldCard from './FoldCard.vue'
-import { askUpdate, canUpdate, updateAvailable } from './appUpdaters'
 import scanRun from '@/components/Security/scanRun'
 import { vulnScan, vulnScanApi } from '@/service/vulnScan'
+import { askUpdate, canUpdate, updateAvailable } from './appUpdaters'
+import FoldCard from './FoldCard.vue'
 
 const NOTES = {
 	'not enough room': 'This image was not scanned: there is not enough room on the disk.',

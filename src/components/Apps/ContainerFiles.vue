@@ -118,9 +118,9 @@
 
 <script>
 import escape from 'lodash/escape'
-import { crumbsOf, join, parentOf } from './containerPaths'
-import containerFiles from '@/service/containerFiles'
 import { renderSize } from '@/mixins/file_utils'
+import containerFiles from '@/service/containerFiles'
+import { crumbsOf, join, parentOf } from './containerPaths'
 
 // The files of a running container: browse, read and edit a text, download, upload, make
 // a folder or a file, delete. What is outside a volume is lost when the app is updated.

@@ -1,9 +1,9 @@
 import escape from 'lodash/escape'
 import unescape from 'lodash/unescape'
 import { describe, expect, it } from 'vitest'
-import { CONTAINER_SERIES, HOSTILE, HOST_SERIES, VM_SERIES, aSeries, anItem } from './__fixtures__/contract'
-import { GROUPS, STATS_KEYS, buildCharts, chartCaption, chartOptions, cleanSeries, figures, groupItems, listNotes, normalizeItems, noteText, scaleMax, tableRows } from './statsData'
 import { clean } from '@/components/settings/osPlan'
+import { anItem, aSeries, CONTAINER_SERIES, HOST_SERIES, HOSTILE, VM_SERIES } from './__fixtures__/contract'
+import { buildCharts, chartCaption, chartOptions, cleanSeries, figures, groupItems, GROUPS, listNotes, normalizeItems, noteText, scaleMax, STATS_KEYS, tableRows } from './statsData'
 
 const t = (key, p = {}) => key.replaceAll(/\{(\w+)\}/g, (_, k) => p[k])
 // a Series response with the given lines: [chart, name, unit, points]

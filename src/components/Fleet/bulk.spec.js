@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { actions, followAppUpdates, followPackages, runBulk } from './bulk'
 import { fleetApi } from '@/service/fleet'
+import { actions, followAppUpdates, followPackages, runBulk } from './bulk'
 
 vi.mock('@/service/fleet', () => ({ fleetApi: { relay: vi.fn() } }))
 

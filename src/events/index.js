@@ -7,9 +7,9 @@
  * Copyright (c) 2022 by IceWhale, All Rights Reserved.
  */
 
+import message_bus from '@/events/message_bus.mjs'
 import { api } from '@/service/service.js'
 import store from '@/store'
-import message_bus from '@/events/message_bus.mjs'
 
 export default function messageBus(name, params) {
 	// the bus is box-wide: an account that cannot write neither listens to it nor posts to it

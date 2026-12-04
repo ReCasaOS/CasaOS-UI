@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { STATE_LABELS, describeService, runSummary } from './updateAll'
+import { describeService, runSummary, STATE_LABELS } from './updateAll'
 
 describe('what an update would do, said per service', () => {
 	it('names the image the catalogue moves to', () => {

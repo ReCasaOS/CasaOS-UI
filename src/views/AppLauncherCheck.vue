@@ -36,8 +36,8 @@
 </template>
 
 <script>
-import business_OpenThirdApp from '@/mixins/app/Business_OpenThirdApp'
 import events from '@/events/events'
+import business_OpenThirdApp from '@/mixins/app/Business_OpenThirdApp'
 
 export default {
 	name: 'AppLauncherCheck',

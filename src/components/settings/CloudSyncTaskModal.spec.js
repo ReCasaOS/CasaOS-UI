@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { describe, expect, it, vi } from 'vitest'
-import CloudSyncTaskModal from './CloudSyncTaskModal.vue'
 import i18n from '@/plugins/i18n'
+import CloudSyncTaskModal from './CloudSyncTaskModal.vue'
 
 // keys are shown as they are, so the assertions read the English
 vi.mock('@/assets/lang', () => ({ default: { en_us: {} } }))

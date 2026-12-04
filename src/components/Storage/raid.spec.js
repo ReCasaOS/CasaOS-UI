@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { raidCanBecomeRaid5, raidFreedMember, raidLevel, raidNeedsAttention, raidRemaining, raidRoomLeft, raidTag } from './raid'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import { raidCanBecomeRaid5, raidFreedMember, raidLevel, raidNeedsAttention, raidRemaining, raidRoomLeft, raidTag } from './raid'
 
 const t = (key, values = {}) => key.replace(/\{(\w+)\}/g, (_, k) => values[k])
 

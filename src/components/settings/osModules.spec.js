@@ -1,42 +1,42 @@
 import { describe, expect, it } from 'vitest'
+import en from '@/assets/lang/en_US.json'
+import fr from '@/assets/lang/fr_FR.json'
+import pt from '@/assets/lang/pt_BR.json'
 import {
 	AUTO_UPDATE_REASONS,
-	CHECKS,
 	CHECK_UNKNOWN,
+	CHECKS,
+	formatBytes,
+	installBody,
 	JOB_LIVE,
 	JOB_NEXT,
 	JOB_STATES,
 	JOB_TITLES,
-	MODULE_KEYS,
-	MODULE_NAME,
-	MODULE_POLL_MS,
-	PLAN_ID,
-	REASONS,
-	REASON_UNKNOWN,
-	REASON_WITHDRAWN_BARE,
-	ROLLBACK,
-	STEPS,
-	STEP_MARKS,
-	STEP_TEXTS,
-	TEXT,
-	TIERS,
-	formatBytes,
-	installBody,
 	jobAnnouncement,
 	jobView,
 	listView,
+	MODULE_KEYS,
+	MODULE_NAME,
+	MODULE_POLL_MS,
 	moduleFailure,
 	moduleOutage,
 	modulePlanView,
 	moduleStatusFailure,
 	nextJobPoll,
 	onlineNote,
+	PLAN_ID,
+	REASON_UNKNOWN,
+	REASON_WITHDRAWN_BARE,
 	reasonMessage,
+	REASONS,
+	ROLLBACK,
+	STEP_MARKS,
+	STEP_TEXTS,
+	STEPS,
+	TEXT,
+	TIERS,
 } from './osModules'
 import { POLL_MS, RESTART_LOOK_AFTER_MS } from './osUpgrade'
-import en from '@/assets/lang/en_US.json'
-import fr from '@/assets/lang/fr_FR.json'
-import pt from '@/assets/lang/pt_BR.json'
 
 // ---- the core's words, pinned here ----------------------------------------------------------------------------------------
 // These lists MIRROR the core (CasaOS pkg/modulecmd, pkg/osmodule, service/system_module.go): a code added to the core without a sentence in

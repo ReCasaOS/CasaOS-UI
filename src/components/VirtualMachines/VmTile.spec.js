@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import i18n from '@/plugins/i18n'
 import { aVm } from './__fixtures__/vm'
-import VmTile from './VmTile.vue'
 import vmApi from './api'
 import { getVirtualMachine, openVirtualMachines, openVmConsole } from './entry'
-import i18n from '@/plugins/i18n'
+import VmTile from './VmTile.vue'
 
 // The English strings, so that what a spec reads is what a person reads.
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))

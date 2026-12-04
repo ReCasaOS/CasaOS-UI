@@ -31,9 +31,9 @@
 </template>
 
 <script>
-import ShareDetial from './ShareDetial.vue'
-import { mixin } from '@/mixins/mixin'
 import events from '@/events/events'
+import { mixin } from '@/mixins/mixin'
+import ShareDetial from './ShareDetial.vue'
 
 export default {
 	mixins: [mixin],

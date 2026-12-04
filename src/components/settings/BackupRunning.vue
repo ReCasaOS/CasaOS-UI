@@ -67,10 +67,10 @@
 
 <script>
 import escape from 'lodash/escape'
-import { durationText, whenOf } from './backupScheduleGroups.js'
 import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
-import { renderSize } from '@/mixins/file_utils'
 import { ice_i18n } from '@/mixins/base/common-i18n'
+import { renderSize } from '@/mixins/file_utils'
+import { durationText, whenOf } from './backupScheduleGroups.js'
 
 const ORIGINS = { scheduled: 'scheduled', forced: 'run now', on_demand: 'on demand' }
 

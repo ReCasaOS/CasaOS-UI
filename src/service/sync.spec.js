@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import sync from './sync.js'
 import backup from './backup.js'
 import { instance } from './service.js'
+import sync from './sync.js'
 
 vi.mock('@/router', () => ({ default: { replace() {} } }))
 vi.mock('@/store', () => ({ default: { commit() {} } }))

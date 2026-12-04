@@ -64,8 +64,8 @@
 </template>
 
 <script setup>
-import { getCurrentInstance, onBeforeUnmount, onMounted, ref } from 'vue'
 import { vOnClickOutside } from '@vueuse/components'
+import { getCurrentInstance, onBeforeUnmount, onMounted, ref } from 'vue'
 
 const props = defineProps(['totalApps'])
 const emit = defineEmits(['refreshAppStore', 'refreshSize', 'close'])

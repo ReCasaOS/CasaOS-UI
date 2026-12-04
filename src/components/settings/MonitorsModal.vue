@@ -79,8 +79,8 @@
 
 <script>
 import escape from 'lodash/escape'
-import events from '@/events/events'
 import { monitorReading } from '@/components/dashboard/healthTiles'
+import events from '@/events/events'
 import { createMonitor, deleteMonitor, listMonitors, updateMonitor } from '@/service/monitors'
 
 // the list is read again while the window is open: a new address is read by the box within seconds

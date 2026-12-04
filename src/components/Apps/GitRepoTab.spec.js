@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import GitRepoTab from './GitRepoTab.vue'
 import i18n from '@/plugins/i18n'
+import GitRepoTab from './GitRepoTab.vue'
 
 // require.context has no Vite equivalent; a table this small makes $t return its
 // key, except for the messages below, which the specs need filled in.

@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
-import { h } from 'vue'
+
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import AppAutoUpdateModal from './AppAutoUpdateModal.vue'
+import { h } from 'vue'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
 import pt from '@/assets/lang/pt_BR.json'
+import AppAutoUpdateModal from './AppAutoUpdateModal.vue'
 
 const GRID = [
 	{ name: 'jellyfin', title: { en_us: 'Jellyfin' }, app_type: 'v2app', icon: '' },

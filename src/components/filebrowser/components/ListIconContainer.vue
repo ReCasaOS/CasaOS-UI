@@ -24,8 +24,8 @@
 </template>
 
 <script>
-import { mixin } from '@/mixins/mixin'
 import IconContainerMixin from '@/mixins/IconContainerMixin'
+import { mixin } from '@/mixins/mixin'
 
 export default {
 	mixins: [mixin, IconContainerMixin],

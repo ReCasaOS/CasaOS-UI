@@ -29,8 +29,8 @@
 </template>
 
 <script>
-import { validateComposeYAML } from './composeValidation'
 import Codemirror from '@/components/basicComponents/CodeMirror.vue'
+import { validateComposeYAML } from './composeValidation'
 
 // Validation codes from composeValidation.js mapped to translatable messages.
 const MESSAGES = {

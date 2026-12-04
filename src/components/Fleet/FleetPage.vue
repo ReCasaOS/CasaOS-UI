@@ -34,12 +34,12 @@
 </template>
 
 <script>
-import OverviewTab from './OverviewTab.vue'
-import ContainersTab from './ContainersTab.vue'
-import VmsTab from './VmsTab.vue'
-import UpdatesTab from './UpdatesTab.vue'
-import BackupsTab from './BackupsTab.vue'
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
+import BackupsTab from './BackupsTab.vue'
+import ContainersTab from './ContainersTab.vue'
+import OverviewTab from './OverviewTab.vue'
+import UpdatesTab from './UpdatesTab.vue'
+import VmsTab from './VmsTab.vue'
 
 export default {
 	name: 'FleetPage',

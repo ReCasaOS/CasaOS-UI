@@ -56,8 +56,8 @@
 </template>
 
 <script>
-import { defineAsyncComponent } from 'vue'
 import escape from 'lodash/escape'
+import { defineAsyncComponent } from 'vue'
 import { renderSize } from '@/mixins/file_utils'
 
 export default {

@@ -70,8 +70,8 @@
  *     RESTART_LOOK_AFTER_MS, PAUSE_GAP_MS
  */
 
-import { MARKS, classOf, clean, paramsOf, planView, scrub, sentenceFor } from './osPlan'
-import { READINESS_CHECKS, formatMoment } from './osReadiness'
+import { classOf, clean, MARKS, paramsOf, planView, scrub, sentenceFor } from './osPlan'
+import { formatMoment, READINESS_CHECKS } from './osReadiness'
 
 // ---- small tools ----------------------------------------------------------------------------------------------------
 

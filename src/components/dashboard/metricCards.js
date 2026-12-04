@@ -1,6 +1,6 @@
+import { wasStopped } from '@/components/backup/liveBackup.js'
 // The figures behind the dashboard cards: curves at the scale of the Statistics window, the 7-day backup row, sparkline paths.
 import { cleanSeries } from '@/components/Stats/statsData'
-import { wasStopped } from '@/components/backup/liveBackup.js'
 
 const BYTES_EN = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
 const BYTES_FR = ['o', 'Ko', 'Mo', 'Go', 'To', 'Po']

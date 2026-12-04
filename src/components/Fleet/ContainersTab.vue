@@ -75,16 +75,16 @@
 </template>
 
 <script>
-import tabMixin from './tabMixin'
-import ResultCell from './ResultCell.vue'
-import FleetIcon from './FleetIcon.vue'
+import { badgeOfApp } from '@/components/backup/backupStatus'
+import { fleetApi } from '@/service/fleet'
 import BackupMark from './BackupMark.vue'
 import { badgeFor, vouchedFor } from './backupsData'
 import { actions } from './bulk'
 import { CONTAINER_FILTERS, containerRows, countRows, failureCode, groupByBox, sortRows } from './fleetData'
+import FleetIcon from './FleetIcon.vue'
 import { STATE_WORDS } from './fleetWords'
-import { badgeOfApp } from '@/components/backup/backupStatus'
-import { fleetApi } from '@/service/fleet'
+import ResultCell from './ResultCell.vue'
+import tabMixin from './tabMixin'
 
 export default {
 	name: 'ContainersTab',

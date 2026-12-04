@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import { h } from 'vue'
+
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import DockerCleanupModal from './DockerCleanupModal.vue'
+import { h } from 'vue'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import DockerCleanupModal from './DockerCleanupModal.vue'
 
 const GIB = 1073741824
 

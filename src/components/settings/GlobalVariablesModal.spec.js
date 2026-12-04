@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import GlobalVariablesModal from './GlobalVariablesModal.vue'
-import source from './GlobalVariablesModal.vue?raw'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
 import { deleteGlobal, listGlobals, setGlobal } from '@/service/globals'
+import GlobalVariablesModal from './GlobalVariablesModal.vue'
+import source from './GlobalVariablesModal.vue?raw'
 
 // the name rule is the real one: only the calls to the box are replaced
 vi.mock('@/service/globals', async original => ({ ...(await original()), listGlobals: vi.fn(), setGlobal: vi.fn(), deleteGlobal: vi.fn() }))

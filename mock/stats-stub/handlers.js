@@ -9,7 +9,7 @@
 //   down:     [source]          sources whose list answers 503
 //   rules:    Map               the rules PUT so far, by item id (optional; without it a PUT is only validated and echoed)
 // }
-import { CONTAINER_SERIES, HOST_SERIES, VM_SERIES, anAlerts, anItem } from '../../src/components/Stats/__fixtures__/contract.js'
+import { anAlerts, anItem, CONTAINER_SERIES, HOST_SERIES, VM_SERIES } from '../../src/components/Stats/__fixtures__/contract.js'
 
 const PREFIXES = {
 	'/v2/app_management/stats': 'app_management',
