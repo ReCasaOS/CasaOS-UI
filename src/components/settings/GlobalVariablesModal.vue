@@ -158,9 +158,16 @@ export default {
 			try {
 				await change()
 				this.$buefy.toast.open({ message: restarts ? this.$t('Saved. The apps restart in the background.') : this.$t('Saved.'), type: 'is-success' })
-				this.rows = await listGlobals()
 			} catch (error) {
 				this.error = this.$t('The change could not be saved: {error}', { error: this.messageOf(error) })
+				this.busy = false
+				return
+			}
+			// the change is made: a list that cannot be read again is said as that, not as a change to make again
+			try {
+				this.rows = await listGlobals()
+			} catch (error) {
+				this.error = this.$t('The variables could not be loaded: {error}', { error: this.messageOf(error) })
 			} finally {
 				this.busy = false
 			}

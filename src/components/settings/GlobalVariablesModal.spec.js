@@ -138,6 +138,14 @@ describe('the global variables settings', () => {
 		expect(toast).not.toHaveBeenCalled()
 	})
 
+	it('does not call a saved change unsaved when the list cannot be read again', async () => {
+		const wrapper = await open([])
+		listGlobals.mockRejectedValue(new Error('Network Error'))
+		await fill(wrapper, 'PUID', '1000')
+		expect(toast.mock.calls[0][0].message).toBe('Saved.')
+		expect(wrapper.find('[data-globals-error]').text()).toBe('The variables could not be loaded: Network Error')
+	})
+
 	it('says a list that could not be read, and offers nothing to change', async () => {
 		listGlobals.mockRejectedValue(new Error('Network Error'))
 		const wrapper = await open()
