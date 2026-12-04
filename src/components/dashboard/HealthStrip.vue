@@ -234,6 +234,30 @@
 								</div>
 							</div>
 						</section>
+						<!-- the addresses the box watches (the owner's): each with what its last read said -->
+						<section v-if="block.kind === 'monitors'" class="widget has-text-grey-100 panel monitors">
+							<div class="blur-background"></div>
+							<div class="widget-content">
+								<div class="panel-head">
+									<span class="panel-tile"><b-icon icon="web-check" /></span>
+									<span class="panel-title">{{ $t('Addresses') }}</span>
+									<span :class="monitors.up === monitors.total ? 'is-ok' : 'is-warning'" class="panel-chip">{{ $t('{up} of {total} answer', { up: monitors.up, total: monitors.total }) }}</span>
+								</div>
+								<ul class="panel-body">
+									<li v-for="row in monitors.rows" :key="row.key" class="panel-row">
+										<span :class="`is-${row.level}`" class="panel-dot"></span>
+										<span class="panel-grow">{{ row.name }}</span>
+										<span :class="`is-${row.level}`" class="monitor-reading">{{ row.text }}</span>
+									</li>
+								</ul>
+								<div class="panel-foot">
+									<button class="monitors-open panel-action" type="button" @click="openMonitors">
+										<span class="panel-grow">{{ $t('Manage') }}</span>
+										<b-icon icon="chevron-right" size="is-small" />
+									</button>
+								</div>
+							</div>
+						</section>
 						<!-- the cards of the modules, in the same anatomy: the module describes its card, and this strip draws it -->
 						<!-- an API widget is one of them, read by its own source: it has no owner and no button -->
 						<ModuleCard v-if="block.kind === 'module'" :module="block.item" :source="block.item.source" variant="panel"
@@ -298,8 +322,10 @@ import { mixin } from '@/mixins/mixin'
 import breakpoint from '@/mixins/breakpoint'
 import { openFleet } from '@/components/Fleet/entry'
 import { snapraidHeld } from '@/components/Storage/snapraidPool'
-import { attentionItems, backupTile, cpuFrequency, cpuWatts, diskRows, fleetPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
+import { attentionItems, backupTile, cpuFrequency, cpuWatts, diskRows, fleetPanel, monitorsPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
+import { listMonitors } from '@/service/monitors'
 import { refreshGuard, shareGuard } from '@/service/shareGuard'
+import events from '@/events/events'
 import { zfsTag } from '@/components/Storage/zfs'
 import { DUE_GRACE, backupRunning, backupSubject, durationText, longestRun, nextOfAll, whenOf } from '@/components/settings/backupScheduleGroups.js'
 import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
@@ -359,6 +385,8 @@ export default {
 			destinations: [],
 			snapraidState: null,
 			fleetState: null,
+			// the addresses the box watches; none for another account than the owner, or on a core without them
+			monitorsList: [],
 			timer: 0,
 			// the choice of the widgets (hidden, order) that was saved: the cards of the modules follow it
 			// null until it is read, and false when it could not be: no card is shown, nor asked for, before the strip knows which are hidden
@@ -424,6 +452,7 @@ export default {
 				...(this.mayRead('backups') ? ['home:backup'] : []),
 				'home:attention',
 				...(this.mayRead('fleet') && this.fleet?.total ? ['home:fleet'] : []),
+				...(this.monitors ? ['home:monitors'] : []),
 				...this.orderable.map(item => item.name),
 			]
 		},
@@ -446,7 +475,7 @@ export default {
 				if (!card.show || !zone)
 					continue
 				const key = card.name.slice('home:'.length)
-				if (card.name === 'home:attention' || card.name === 'home:fleet')
+				if (card.name === 'home:attention' || card.name === 'home:fleet' || card.name === 'home:monitors')
 					zone.push({ name: card.name, kind: key })
 				// Beside or under the apps, the home's five are the cards they are on top. A reader keeps the panel of the drives:
 				// the Storage card does not open for them, the panel is their view of the drives (as it is beside the cards on top).
@@ -502,6 +531,7 @@ export default {
 				'home:backup': { title: this.$t('Backups'), icon: 'backup-restore' },
 				'home:attention': { title: this.$t('Needs attention'), icon: 'bell-outline' },
 				'home:fleet': { title: this.$t('Fleet'), icon: 'server-network' },
+				'home:monitors': { title: this.$t('Addresses'), icon: 'web-check' },
 			}
 			const modules = Object.fromEntries(this.orderable.map(item => [item.name, { title: item.title, icon: item.icon || CARD_ICON_FALLBACK, pack: 'casa' }]))
 			return this.layout.map(card => ({ ...card, ...(own[card.name] ?? modules[card.name]), zones: cardRules(card.name).zones, pinned: Boolean(cardRules(card.name).pinned) }))
@@ -553,7 +583,7 @@ export default {
 			return this.destinations.includes(this.backup.destination) ? this.backup.destination : (this.destinations[0] || '')
 		},
 		attention() {
-			return attentionItems({ health: this.health, snapraid: this.snapraidState, backup: this.backup, fleet: this.fleetState, mounts: this.unreadableMounts, raid: this.raidArrays, guard: shareGuard.view, rebuild: this.canWrite && this.rebuildOpen }, this.translate)
+			return attentionItems({ health: this.health, snapraid: this.snapraidState, backup: this.backup, fleet: this.fleetState, mounts: this.unreadableMounts, raid: this.raidArrays, monitors: this.monitorsList, guard: shareGuard.view, rebuild: this.canWrite && this.rebuildOpen }, this.translate)
 		},
 		// the chips of the heads: what each card says before it is read. The attention list is worst first.
 		attentionChip() {
@@ -708,6 +738,10 @@ export default {
 		fleet() {
 			return fleetPanel(this.fleetState)
 		},
+		// null while no address is watched
+		monitors() {
+			return monitorsPanel(this.monitorsList, this.translate)
+		},
 		// one row per disk where the box lists them, else the system drive and the USB disks of the utilization
 		drives() {
 			const rows = diskRows(this.storageList, this.driveList, snapraidHeld(this.snapraidState && this.snapraidState.config))
@@ -836,6 +870,7 @@ export default {
 	mounted() {
 		this.refreshSlow()
 		this.timer = setInterval(this.refreshSlow, SLOW_REFRESH)
+		this.$EventBus?.$on?.(events.MONITORS_CHANGED, this.readMonitors)
 		this.followHistory()
 		// The saved choice is read with the list of the modules' cards, which is the administrator's alone: another account has a
 		// layout too, and nothing else would read it.
@@ -845,6 +880,7 @@ export default {
 	beforeUnmount() {
 		this.history?.stop()
 		clearInterval(this.timer)
+		this.$EventBus?.$off?.(events.MONITORS_CHANGED, this.readMonitors)
 		clearTimeout(this.liveTimer)
 		// a read still on its way must not arm the timer again: -1 says the strip is gone
 		this.liveTimer = -1
@@ -998,6 +1034,8 @@ export default {
 				this.openFleetPage()
 			} else if (item.key.startsWith('share-')) {
 				this.openRemoteAccess()
+			} else if (item.key.startsWith('monitor_')) {
+				this.openMonitors()
 			} else {
 				this.openStorage()
 			}
@@ -1039,6 +1077,19 @@ export default {
 		},
 
 		// the window where the shared apps are protected, as the app's sharing window opens it
+		openMonitors() {
+			return import('@/components/settings/MonitorsModal.vue').then(({ default: MonitorsModal }) => {
+				this.$buefy.modal.open({
+					component: MonitorsModal,
+					hasModalCard: true,
+					trapFocus: true,
+					canCancel: ['escape'],
+					scroll: 'keep',
+					animation: 'zoom-in',
+				})
+			})
+		},
+
 		openRemoteAccess() {
 			return import('@/components/settings/RemoteAccessModal.vue').then(({ default: RemoteAccessModal }) => {
 				this.$buefy.modal.open({
@@ -1235,6 +1286,18 @@ export default {
 			// a core without the route leaves the store empty: no item. The sharing is the owner's.
 			if (this.canWrite) {
 				await refreshGuard()
+			}
+			await this.readMonitors()
+		},
+
+		// The watched addresses are the owner's. A core without them answers 400, and a box that watches none an empty list: no card.
+		async readMonitors() {
+			if (this.$store.getters.isAdmin !== true)
+				return
+			try {
+				this.monitorsList = await listMonitors()
+			} catch {
+				this.monitorsList = []
 			}
 		},
 
@@ -1989,6 +2052,17 @@ export default {
 	display: -webkit-box;
 	-webkit-line-clamp: 4;
 	-webkit-box-orient: vertical;
+}
+
+.monitor-reading {
+	flex-shrink: 0;
+	font-size: 0.75rem;
+	opacity: 0.85;
+
+	&.is-danger,
+	&.is-warning {
+		color: #ff9d9d;
+	}
 }
 
 .fleet-state {

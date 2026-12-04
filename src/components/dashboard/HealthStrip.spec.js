@@ -24,6 +24,8 @@ vi.mock('@/service/shareGuard', async () => {
 	return { shareGuard: reactive({ view: null, ok: false }), refreshGuard: vi.fn(() => Promise.resolve()) }
 })
 vi.mock('@/components/settings/RemoteAccessModal.vue', () => ({ default: { name: 'RemoteAccessModal', render: () => null } }))
+vi.mock('@/components/settings/MonitorsModal.vue', () => ({ default: { name: 'MonitorsModal', render: () => null } }))
+vi.mock('@/service/monitors', () => ({ listMonitors: vi.fn(() => Promise.resolve([])) }))
 
 // the owner reads every module and opens what a click opens; the store's getters as the strip asks them
 const owner = { canWrite: true, canReadModule: () => true }
@@ -2169,5 +2171,46 @@ describe('health strip, rich cards', () => {
 		await settle()
 		expect(reader.find('.panel.attention').text()).not.toContain('rebuild')
 		reader.unmount()
+	})
+})
+
+describe('health strip addresses panel', () => {
+	const admin = { canWrite: true, isAdmin: true, canReadModule: () => true }
+	const up = { id: 'immich01', name: 'Immich', status: 'up', code: 200, ms: 84, checked: '2026-12-04T14:59:00Z' }
+	const down = { id: 'vault001', name: 'Vault', status: 'down', error: 'no answer in time', since: 'nonsense', checked: '2026-12-04T14:59:00Z' }
+
+	it('says how many watched addresses answer, and puts one that is down in the attention list', async () => {
+		const { listMonitors } = await import('@/service/monitors')
+		listMonitors.mockResolvedValue([up, down])
+		const buefy = { modal: { open: vi.fn() } }
+		const wrapper = strip({ getters: admin, buefy })
+		await settle()
+
+		const panel = wrapper.find('.panel.monitors')
+		expect(panel.text()).toContain('1 of 2 answer')
+		expect(panel.findAll('li').map(li => li.text())).toEqual(['Immich200 · 84 ms', 'VaultNo answer'])
+		expect(wrapper.findAll('.attention li').map(li => li.text())).toEqual(['The address Vault does not answer'])
+
+		// the line and the foot of the card open the window, not the storage
+		await wrapper.find('.attention li button').trigger('click')
+		await settle()
+		await panel.find('button.monitors-open').trigger('click')
+		await settle()
+		expect(buefy.modal.open.mock.calls.map(call => call[0].component.name)).toEqual(['MonitorsModal', 'MonitorsModal'])
+	})
+
+	it('shows no panel while no address is watched, on an older core, or for another account', async () => {
+		const { listMonitors } = await import('@/service/monitors')
+		for (const answer of [() => Promise.resolve([]), () => Promise.reject(new Error('400'))]) {
+			listMonitors.mockImplementation(answer)
+			const wrapper = strip({ getters: admin })
+			await settle()
+			expect(wrapper.find('.panel.monitors').exists()).toBe(false)
+		}
+		listMonitors.mockReset().mockResolvedValue([up])
+		const wrapper = strip()
+		await settle()
+		expect(wrapper.find('.panel.monitors').exists()).toBe(false)
+		expect(listMonitors).not.toHaveBeenCalled()
 	})
 })

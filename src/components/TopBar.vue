@@ -501,6 +501,21 @@
 								</div>
 								<!-- Global variables End -->
 
+								<!-- Address monitoring Start -->
+								<div v-if="$store.getters.isAdmin && monitorsAvailable"
+									class="is-flex is-align-items-center _row _box">
+									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="web-check" size="is-20" />
+										{{ $t("Address monitoring") }}
+									</div>
+									<div class="ml-2">
+										<b-button data-monitors-configure rounded size="is-small" type="is-dark" @click="showMonitors">
+											{{ $t("Configure") }}
+										</b-button>
+									</div>
+								</div>
+								<!-- Address monitoring End -->
+
 								<!-- Weather Start -->
 								<div v-if="weatherAvailable"
 									class="is-flex is-align-items-center _row _box">
@@ -899,6 +914,7 @@ import TelemetryPreviewModal from './settings/TelemetryPreviewModal.vue'
 import AlertsModal from './settings/AlertsModal.vue'
 import FeedsModal from './settings/FeedsModal.vue'
 import GlobalVariablesModal from './settings/GlobalVariablesModal.vue'
+import MonitorsModal from './settings/MonitorsModal.vue'
 import ApiWidgetsModal from './settings/ApiWidgetsModal.vue'
 import ApiWidgetEditor from './apiWidgets/ApiWidgetEditor.vue'
 import { exportWidget, readImport } from './apiWidgets/share'
@@ -910,6 +926,7 @@ import { listView } from './settings/osModules'
 import { osBadge } from './settings/osSupport'
 import { powerRefusal } from './settings/osUpgrade'
 import { opensFullScreen, setOpensFullScreen } from './logsAndTerminal/terminalLogin'
+import { listMonitors } from '@/service/monitors'
 import { mixin } from '@/mixins/mixin'
 import { readsAModule } from '@/store/confirmRole'
 import { readThemePreference, setThemePreference } from '@/mixins/app/themePreference'
@@ -979,6 +996,8 @@ export default {
 			// true once the core answers GET /v1/sys/alerts: a core older than the
 			// feature shows no row.
 			alertsAvailable: false,
+			// a core older than the watched addresses has no such route: no row
+			monitorsAvailable: false,
 			feedsAvailable: false,
 			weatherAvailable: false,
 			// false until the box answers; an older one has no sync call and 404s
@@ -1156,6 +1175,7 @@ export default {
 			this.getTelemetry()
 			this.getAutoUpdate()
 			this.getAlerts()
+			this.getMonitors()
 			this.getFeeds()
 			this.getWeather()
 			this.getSync()
@@ -1410,6 +1430,27 @@ export default {
 				animation: 'zoom-in',
 				// the footer reads the feeds again at once, not ten minutes later
 				events: { close: () => this.$EventBus.$emit('casaUI:feedsChanged') },
+			})
+		},
+
+		// the owner's: another account is refused by the Gateway, and is not asked
+		getMonitors() {
+			if (this.$store.getters.isAdmin !== true)
+				return
+			listMonitors().then(() => {
+				this.monitorsAvailable = true
+			}).catch(() => {})
+		},
+
+		showMonitors() {
+			this.$refs.settingsDrop.toggle()
+			this.$buefy.modal.open({
+				component: MonitorsModal,
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
 			})
 		},
 

@@ -130,6 +130,7 @@ const UTILIZATION = {
 // the core's envelope
 const core = data => ({ status: 200, body: { success: 200, message: 'ok', data } })
 const GLOBALS = '/v2/app_management/global'
+const MONITORS = '/v1/sys/monitors'
 
 const CORE_GETS = {
 	'/v1/users/status': () => core({ initialized: true, key: '' }),
@@ -867,6 +868,40 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 		return mcp(verb, path, body, state)
 	}
 	// the global variables of app management: kept for the life of the stub
+	// the addresses the box watches (core): one that answers, one slow, one down; a new one answers at the next read
+	if (path === MONITORS || path.startsWith(`${MONITORS}/`)) {
+		const at = minutes => new Date(Date.now() - minutes * 60 * 1000).toISOString()
+		const list = (state.monitors ||= [
+			{ id: 'immich01', name: 'Immich', url: 'http://192.168.1.20:2283', insecure_tls: false, status: 'up', code: 200, ms: 84, since: at(600), checked: at(0) },
+			{ id: 'site0001', name: 'Site vitrine', url: 'https://example.org', insecure_tls: false, status: 'up', code: 200, ms: 312, since: at(4000), checked: at(0) },
+			{ id: 'vault001', name: 'Vaultwarden', url: 'https://192.168.1.20:8443', insecure_tls: true, status: 'down', error: 'no answer in time', since: at(14), checked: at(0) },
+		])
+		const id = path.slice(MONITORS.length + 1)
+		const index = list.findIndex(monitor => monitor.id === id)
+		if (verb === 'GET' && !id) {
+			for (const monitor of list) {
+				if (monitor.status === 'pending')
+					Object.assign(monitor, { status: 'up', code: 200, ms: 42, since: at(0), checked: at(0) })
+			}
+			return core({ monitors: list })
+		}
+		const refused = !/^https?:\/\/\S+$/.test(body?.url || '') || !String(body?.name || '').trim()
+		if ((verb === 'POST' && !id) || (verb === 'PUT' && index >= 0)) {
+			if (refused)
+				return { status: 400, body: { success: 400, message: 'the address starts with http:// or https://' } }
+			const monitor = { id: id || `m${String(list.length).padStart(7, '0')}`, name: body.name.trim(), url: body.url, insecure_tls: body.insecure_tls === true, status: 'pending' }
+			if (id)
+				list[index] = monitor
+			else
+				list.push(monitor)
+			return core(monitor)
+		}
+		if (verb === 'DELETE' && index >= 0) {
+			list.splice(index, 1)
+			return core(null)
+		}
+		return { status: 404, body: { success: 404, message: 'no such address' } }
+	}
 	if (path === GLOBALS || path.startsWith(`${GLOBALS}/`)) {
 		const globals = (state.globals ||= { OPENAI_API_KEY: 'sk-demo-0000', TZ: 'Europe/Paris' })
 		const key = decodeURIComponent(path.slice(GLOBALS.length + 1))
