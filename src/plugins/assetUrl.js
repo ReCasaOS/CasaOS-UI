@@ -3,7 +3,7 @@
 // instead of new URL(..., import.meta.url). The URLs come from an eager glob;
 // this module is registered as a global property by main.js and by the Vitest
 // setup (config.global.mocks) so the same templates resolve under tests.
-const assetUrls = import.meta.glob('../assets/{img,background}/**/*.{svg,png,jpg,jpeg,gif,webp}', {
+const assetUrls = import.meta.glob('../assets/{img,background}/**/*.{svg,png,gif,webp}', {
 	eager: true,
 	query: '?url',
 	import: 'default',

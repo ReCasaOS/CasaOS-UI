@@ -44,10 +44,6 @@
 </template>
 
 <script>
-// Lint libs
-// js-yaml 5 is ESM-only with no default export; the CodeMirror lint addon reads
-// `window.jsyaml.loadAll`, which the namespace object provides.
-
 import escape from 'lodash/escape'
 import mime from 'mime'
 

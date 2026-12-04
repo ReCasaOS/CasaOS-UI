@@ -214,11 +214,8 @@ function posFromMark(doc, mark) {
 	return Math.min(text.from + Math.max(mark?.column ?? 0, 0), text.to)
 }
 
-function lintJavascript(view) {
+function lintJavascript(view, JSHINT) {
 	const source = view.state.doc.toString()
-	const JSHINT = window.JSHINT
-	if (!JSHINT)
-		return []
 	try {
 		if (JSHINT(source, {}, {}))
 			return []
@@ -236,10 +233,7 @@ function lintJavascript(view) {
 	})
 }
 
-function lintCss(view) {
-	const CSSLint = window.CSSLint
-	if (!CSSLint)
-		return []
+function lintCss(view, CSSLint) {
 	let result = null
 	try {
 		result = CSSLint.verify(view.state.doc.toString())
@@ -271,10 +265,7 @@ const HTML_RULES = {
 	'title-require': true,
 }
 
-function lintHtml(view) {
-	const HTMLHint = window.HTMLHint
-	if (!HTMLHint)
-		return []
+function lintHtml(view, HTMLHint) {
 	let messages = []
 	try {
 		messages = HTMLHint.verify(view.state.doc.toString(), HTML_RULES)
@@ -292,10 +283,7 @@ function lintHtml(view) {
 	})
 }
 
-function lintYaml(view) {
-	const jsyaml = window.jsyaml
-	if (!jsyaml)
-		return []
+function lintYaml(view, jsyaml) {
 	const source = view.state.doc.toString()
 	try {
 		jsyaml.loadAll(source)
@@ -306,10 +294,7 @@ function lintYaml(view) {
 	}
 }
 
-function lintJson(view) {
-	const jsonlint = window.jsonlint
-	if (!jsonlint)
-		return []
+function lintJson(view, jsonlint) {
 	const source = view.state.doc.toString()
 	try {
 		jsonlint.parse(source)
@@ -318,6 +303,16 @@ function lintJson(view) {
 		const from = posFromLineCol(view.state.doc, error.loc?.first_line, error.loc?.first_column)
 		return [{ from, to: clamp(view, from + 1), severity: 'error', message: error.message || 'JSON error' }]
 	}
+}
+
+// Each linter is fetched with the first file that needs it: together they weigh
+// more than the dashboard's own entry chunk.
+const LIBRARIES = {
+	javascript: () => import('jshint').then(mod => mod.JSHINT),
+	css: () => import('csslint').then(mod => mod.CSSLint),
+	html: () => import('htmlhint').then(mod => mod.HTMLHint || mod.default),
+	yaml: () => import('js-yaml'),
+	json: () => import('jsonlint-mod').then(mod => mod.default || mod),
 }
 
 const LINTERS = {
@@ -331,7 +326,7 @@ const LINTERS = {
 /** The `linter()` extension a mode used to get from its CodeMirror 5 addon. */
 export function linterExtension(mode) {
 	const kind = LOOKUP(mode)?.lint
-	return kind && LINTERS[kind] ? linter(LINTERS[kind], { delay: 300 }) : null
+	return kind && LINTERS[kind] ? linter(async view => LINTERS[kind](view, await LIBRARIES[kind]()), { delay: 300 }) : null
 }
 
 /** Monokai, ported from CodeMirror 5's theme/monokai.css. */

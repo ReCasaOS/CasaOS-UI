@@ -3,11 +3,6 @@ import { createApp } from 'vue'
 import VueDOMPurifyHTML from 'vue-dompurify-html'
 // vue-fullscreen 5 has no plugin/default export; only the component
 import { Fullscreen } from 'vue-fullscreen'
-import { JSHINT } from 'jshint'
-import { CSSLint } from 'csslint'
-import HTMLHint from 'htmlhint'
-import * as jsyaml from 'js-yaml'
-import jsonlint from 'jsonlint-mod'
 import { clearMockSession, seedMockSession } from '../mock/session.js'
 import App from '@/App.vue'
 import createEventBus from '@/events/eventBus.js'
@@ -31,14 +26,6 @@ import store from '@/store'
 import '@/plugins/vee-validate'
 // Import Styles
 import '@/assets/scss/app.scss'
-
-// Linter globals for CodeMirror
-
-window.JSHINT = JSHINT
-window.CSSLint = CSSLint
-window.HTMLHint = HTMLHint
-window.jsyaml = jsyaml
-window.jsonlint = jsonlint
 
 // The inline script in public/index.html stamped data-theme before the first
 // paint; from here on the module owns it and follows the OS while on 'system'.

@@ -76,8 +76,7 @@ describe('native input events inside the editor', () => {
 	it('never reach the parent as if they were the text', () => {
 		const seen = []
 		const wrapper = mount({ render: () => h(CodeMirrorEditor, { value: 'A=1\n', onInput: value => seen.push(value) }) }, { attachTo: document.body })
-		// In CM6, native input events from the internal textarea don't bubble as text
-		// The wrapper handles this correctly by not re-emitting native events
+		wrapper.element.querySelector('.cm-content').dispatchEvent(new Event('input', { bubbles: true }))
 		expect(seen).toEqual([])
 		wrapper.unmount()
 	})
@@ -88,8 +87,7 @@ describe('native input events inside the editor', () => {
 			global: { mocks: { $t: key => key, $buefy: { toast: { open: () => {} } }, $api: {} }, stubs: { 'b-message': true } },
 			attachTo: document.body,
 		})
-		// In CM6, we don't dispatch native events on internal textarea
-		// The test verifies the draft stays intact without manual event dispatch
+		wrapper.element.querySelector('.cm-content').dispatchEvent(new Event('input', { bubbles: true }))
 		await wrapper.vm.$nextTick()
 
 		expect(wrapper.vm.draft).toBe('A=1\n')

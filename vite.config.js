@@ -66,6 +66,8 @@ export default defineConfig(({ mode }) => {
 			outDir: 'build/sysroot/var/lib/casaos/www',
 			emptyOutDir: true,
 			sourcemap: false,
+			// an image stays a file: inlined, the 290 icons of the asset helper would ride in the entry
+			assetsInlineLimit: 0,
 			// Use browserslist target for broader compatibility (older Safari/iOS/Chrome)
 			target: 'es2020',
 			copyPublicDir: true,
