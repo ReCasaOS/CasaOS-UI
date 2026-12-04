@@ -1001,7 +1001,12 @@ describe('the install', () => {
 		await open(listRaw([moduleRaw({ system: { supported: false, reasons: ['os'] } }), moduleRaw({ name: 'mcp', title: 'MCP', system: { supported: false, reasons: ['os'] } })]))
 
 		expect(wrapper.findAll('.modules-unsupported')).toHaveLength(2)
-		expect(texts('.modules-reason')[0]).toContain('This operating system is not one that the module supports.')
+		for (const item of wrapper.findAll('.modules-unsupported'))
+			expect(item.text()).toContain('This machine cannot have this module.')
+		expect(texts('.modules-reason')).toEqual([
+			'This operating system is not one that the module supports. os',
+			'This operating system is not one that the module supports. os',
+		])
 		expect(wrapper.find('.modules-install').exists()).toBe(false)
 		expect(calls.planModule).not.toHaveBeenCalled()
 	})
