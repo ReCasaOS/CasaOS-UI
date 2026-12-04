@@ -156,8 +156,8 @@
 									<span :id="`gpu-status-${key}`" class="help is-block" data-gpu-status>{{ gpuStatus(key) }}</span>
 								</b-switch>
 								<!-- outside the switch: a click inside its label would toggle it -->
-								<p v-if="nvidiaLack(key)" class="help" data-gpu-nvidia>
-									{{ nvidiaLack(key) }}
+								<p v-if="nvidiaLack" class="help" data-gpu-nvidia>
+									{{ nvidiaLack }}
 									<a href="https://github.com/ReCasaOS/CasaOS-Install/blob/main/docs/gpu.md" target="_blank" rel="noopener noreferrer">{{ $t('Help') }}</a>
 								</p>
 							</div>
@@ -466,6 +466,17 @@ export default {
 		}
 	},
 	computed: {
+		// what an NVIDIA card lacks; nothing without the field (no card, older backend), when ready
+		nvidiaLack() {
+			const texts = {
+				no_driver: 'NVIDIA — its driver does not answer. The app runs without it.',
+				no_toolkit: 'NVIDIA — the container toolkit is missing.',
+				not_configured: 'NVIDIA — Docker is not set up for it yet.',
+			}
+			const text = texts[this.gpuInfo?.nvidia?.state]
+			return text ? this.$t(text) : ''
+		},
+
 		firstAppName() {
 			return Object.keys(this.configData.services)[0]
 		},
@@ -791,19 +802,6 @@ export default {
 			if (this.labelsSupported)
 				results.push(Object.keys(this.configData.services).every(key => this.labelProblemsOf(key, this.configData.services[key]).length === 0))
 			return results
-		},
-
-		// what an NVIDIA card lacks; nothing without the field (no card, older backend), when ready, or for a service that already has the card
-		nvidiaLack(key) {
-			const texts = {
-				no_driver: 'NVIDIA — its driver does not answer. The app runs without it.',
-				no_toolkit: 'NVIDIA — the container toolkit is missing.',
-				not_configured: 'NVIDIA — Docker is not set up for it yet.',
-			}
-			if (this.gpuInfo?.services?.[key]?.state === 'active')
-				return ''
-			const text = texts[this.gpuInfo?.nvidia?.state]
-			return text ? this.$t(text) : ''
 		},
 
 		// the line under the GPU switch: what the box has and what this service does with it
