@@ -42,6 +42,8 @@ const KEYS = [
 	'Installed, but Docker does not see the card yet.',
 	'The installation could not be started on this box. The log below says why.',
 	'The installation stopped without saying how it ended. The log below may tell more.',
+	'Last attempt: it worked.',
+	'Last attempt: it failed.',
 	'Close',
 	'Connection lost, retrying...',
 	'Status unknown, reopen this window.',

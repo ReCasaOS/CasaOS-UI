@@ -10,6 +10,8 @@
   "NVIDIA — the container toolkit is missing.": "NVIDIA — the container toolkit is missing.",
   "NVIDIA — Docker is not set up for it yet.": "NVIDIA — Docker is not set up for it yet.",
   "Help": "Help",
+  "Last attempt: it worked.": "Last attempt: it worked.",
+  "Last attempt: it failed.": "Last attempt: it failed.",
   "Connection lost, retrying...": "Connection lost, retrying...",
   "Status unknown, reopen this window.": "Status unknown, reopen this window.",
   "NVIDIA container toolkit": "NVIDIA container toolkit",

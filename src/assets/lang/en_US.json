@@ -10,6 +10,8 @@
   "NVIDIA — the container toolkit is missing.": "NVIDIA — the container toolkit is missing.",
   "NVIDIA — Docker is not set up for it yet.": "NVIDIA — Docker is not set up for it yet.",
   "Help": "Help",
+  "Last attempt: it worked.": "Last attempt: it worked.",
+  "Last attempt: it failed.": "Last attempt: it failed.",
   "NVIDIA container toolkit": "NVIDIA container toolkit",
   "This adds NVIDIA's package source and installs its container toolkit. Docker is not restarted: your apps keep running.": "This adds NVIDIA's package source and installs its container toolkit. Docker is not restarted: your apps keep running.",
   "Checking the box": "Checking the box",

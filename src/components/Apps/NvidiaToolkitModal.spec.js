@@ -42,6 +42,7 @@ const FAILURES = {
 	start: 'The installation could not be started on this box. The log below says why.',
 	no_result: 'The installation stopped without saying how it ended. The log below may tell more.',
 }
+const INTRO = 'This adds NVIDIA\'s package source and installs its container toolkit. Docker is not restarted: your apps keep running.'
 const STEPS = ['Checking the box', 'Adding NVIDIA\'s package source', 'Installing the toolkit', 'Waiting for Docker to see the card']
 
 function translator(table) {
@@ -75,6 +76,15 @@ function sequence(...replies) {
 	return status
 }
 const install = () => wrapper.find('[data-nvidia-install]')
+// a run this window started, and the status that ends it
+async function runTo(final, table = {}) {
+	vi.useFakeTimers()
+	const w = await open({ getNvidiaToolkitStatus: sequence(idle, final), startNvidiaToolkit: vi.fn().mockResolvedValue(reply(running('preparing'))) }, table)
+	await install().trigger('click')
+	await flushPromises()
+	await vi.advanceTimersByTimeAsync(2000)
+	return w
+}
 const current = () => wrapper.findAll('[data-step]').filter(li => li.attributes('aria-current') === 'step').map(li => li.attributes('data-step'))
 const announcer = () => wrapper.find('[role="status"]').text()
 
@@ -289,7 +299,7 @@ describe('following the NVIDIA toolkit installation', () => {
 	it.each(Object.keys(FAILURES))('says what failed for %s, in both languages, with the log', async (code) => {
 		for (const table of [en, fr]) {
 			await wrapper?.unmount()
-			const w = await open({ getNvidiaToolkitStatus: vi.fn().mockResolvedValue(reply(failed(code, 'E: the log'))) }, table)
+			const w = await runTo(failed(code, 'E: the log'), table)
 			expect(table[FAILURES[code]]).toBeTruthy()
 			if (table === fr) {
 				expect(fr[FAILURES[code]]).not.toBe(FAILURES[code])
@@ -309,7 +319,7 @@ describe('following the NVIDIA toolkit installation', () => {
 	})
 
 	it('has a sentence for a code it does not know, and never the raw code', async () => {
-		const w = await open({ getNvidiaToolkitStatus: vi.fn().mockResolvedValue(reply(failed('mystery'))) })
+		const w = await runTo(failed('mystery'))
 		expect(w.find('[data-nvidia-failure]').text()).toBe('The installation failed. The log below may say why.')
 	})
 
@@ -354,5 +364,29 @@ describe('following the NVIDIA toolkit installation', () => {
 		release(reply(running('preparing')))
 		await vi.advanceTimersByTimeAsync(30000)
 		expect(getNvidiaToolkitStatus).toHaveBeenCalledTimes(2)
+	})
+
+	it.each([['succeeded', succeeded, 'Last attempt: it worked.'], ['failed', failed('install', 'E: old log'), 'Last attempt: it failed.']])('reads a %s run found on opening as history: the intro, the button, one line, no result', async (_, old, line) => {
+		for (const table of [en, fr]) {
+			await wrapper?.unmount()
+			const w = await open({ getNvidiaToolkitStatus: vi.fn().mockResolvedValue(reply(old)) }, table)
+			expect(w.text()).toContain(table[INTRO])
+			expect(install().exists()).toBe(true)
+			expect(w.text()).toContain(table[line])
+			if (table === fr) {
+				expect(fr[line]).not.toBe(line)
+			}
+			expect(w.find('[data-nvidia-done]').exists()).toBe(false)
+			expect(w.find('[data-nvidia-failure]').exists()).toBe(false)
+			expect(w.find('pre').exists()).toBe(false)
+			expect(w.text()).not.toContain('E: old log')
+		}
+	})
+
+	it('shows the result of a run it followed, and no history line with it', async () => {
+		const w = await runTo(succeeded)
+		expect(w.text()).toContain('Done. Restart the app to use the card.')
+		expect(w.text()).not.toContain('Last attempt')
+		expect(install().exists()).toBe(false)
 	})
 })

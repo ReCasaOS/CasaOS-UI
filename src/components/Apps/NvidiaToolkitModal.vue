@@ -15,7 +15,11 @@
 			</p>
 			<p v-if="startError" class="mb-2" data-nvidia-start-error>{{ $t(startError) }}</p>
 
-			<p v-if="fresh && !refusalText && !startError">{{ $t(INTRO) }}</p>
+			<template v-if="fresh && !refusalText && !startError">
+				<p>{{ $t(INTRO) }}</p>
+				<!-- an old result is history, not today's: one line, no failure text, no log -->
+				<p v-if="last" class="is-size-7 mt-1" data-nvidia-last>{{ $t(last === 'succeeded' ? 'Last attempt: it worked.' : 'Last attempt: it failed.') }}</p>
+			</template>
 
 			<ol v-if="running" class="nvidia-steps mt-3">
 				<li v-for="(step, index) in STEPS" :key="step.phase" :aria-current="index === current ? 'step' : null" :class="stepClass(index)" :data-step="step.phase">
@@ -97,6 +101,8 @@ export default {
 			STEPS,
 			HELP_URL,
 			status: null,
+			// 'succeeded' or 'failed' for a final state found on opening
+			last: '',
 			refusal: null,
 			startError: '',
 			starting: false,
@@ -163,7 +169,12 @@ export default {
 	async mounted() {
 		// a run already in progress (started here before, or by someone else) is followed, not offered again
 		const status = await this.read()
-		if (status && !this.gone && !this.active) {
+		if (this.gone || !status || this.active) {
+			return
+		}
+		if (['succeeded', 'failed'].includes(status.state)) {
+			this.last = status.state
+		} else {
 			this.follow(status)
 		}
 	},
@@ -201,6 +212,7 @@ export default {
 			this.starting = true
 			this.refusal = null
 			this.startError = ''
+			this.last = ''
 			try {
 				const response = await this.$api.sys.startNvidiaToolkit()
 				if (this.gone) {

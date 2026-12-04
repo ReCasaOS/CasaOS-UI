@@ -10,6 +10,8 @@
   "NVIDIA — the container toolkit is missing.": "NVIDIA — il manque la boîte à outils conteneur.",
   "NVIDIA — Docker is not set up for it yet.": "NVIDIA — Docker n'est pas encore réglé pour elle.",
   "Help": "Aide",
+  "Last attempt: it worked.": "Dernier essai : réussi.",
+  "Last attempt: it failed.": "Dernier essai : échec.",
   "NVIDIA container toolkit": "Boîte à outils conteneur NVIDIA",
   "This adds NVIDIA's package source and installs its container toolkit. Docker is not restarted: your apps keep running.": "Cela ajoute la source de paquets de NVIDIA et installe sa boîte à outils conteneur. Docker n'est pas redémarré : vos apps continuent de tourner.",
   "Checking the box": "Vérification de la box",
