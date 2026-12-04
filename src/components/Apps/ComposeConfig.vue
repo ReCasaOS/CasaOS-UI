@@ -155,6 +155,11 @@
 									<span class="has-text-weight-semibold">{{ $t('Use the GPU') }}</span>
 									<span :id="`gpu-status-${key}`" class="help is-block" data-gpu-status>{{ gpuStatus(key) }}</span>
 								</b-switch>
+								<!-- outside the switch: a click inside its label would toggle it -->
+								<p v-if="nvidiaLack" class="help" data-gpu-nvidia>
+									{{ nvidiaLack }}
+									<a href="https://github.com/ReCasaOS/CasaOS-Install/blob/main/docs/gpu.md" target="_blank" rel="noopener noreferrer">{{ $t('Help') }}</a>
+								</p>
 							</div>
 
 							<b-field :label="$t('Memory Limit')" class="mb-5">
@@ -461,6 +466,17 @@ export default {
 		}
 	},
 	computed: {
+		// what an NVIDIA card lacks; nothing without the field (no card, older backend) or when ready
+		nvidiaLack() {
+			const texts = {
+				no_driver: 'NVIDIA — its driver does not answer. The app runs without it.',
+				no_toolkit: 'NVIDIA — the container toolkit is missing.',
+				not_configured: 'NVIDIA — Docker is not set up for it yet.',
+			}
+			const text = texts[this.gpuInfo?.nvidia?.state]
+			return text ? this.$t(text) : ''
+		},
+
 		firstAppName() {
 			return Object.keys(this.configData.services)[0]
 		},
@@ -796,6 +812,10 @@ export default {
 				case 'no_card': return this.$t('No GPU on this box')
 				case 'no_render_node': return this.$t('{name} — its driver is not loaded. The app runs without the GPU.', { name })
 				case 'nvidia_not_supported': return this.$t('NVIDIA — not supported yet')
+				// the NVIDIA line explains these
+				case 'nvidia_no_driver':
+				case 'nvidia_no_toolkit':
+				case 'nvidia_not_configured': return name
 			}
 			switch (info.services?.[key]?.state) {
 				case 'active': return this.$t('{name} — in use', { name })
