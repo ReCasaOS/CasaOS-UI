@@ -412,6 +412,21 @@ describe('gpu intent', () => {
 		expect(service(model2, both)['x-casaos']).toEqual({ envs: [{ container: 'TZ' }] })
 	})
 
+	it('leaves an x-casaos that never held the intent as it was', () => {
+		const text = withXCasaos('      envs:\n        - container: TZ')
+		const model = editorModel(text)
+		model.services.jellyfin.gpu = false
+		expect(service(model, text)['x-casaos']).toEqual({ envs: [{ container: 'TZ' }] })
+		const empty = withXCasaos('      {}')
+		const model2 = editorModel(empty)
+		model2.services.jellyfin.gpu = false
+		expect(service(model2, empty)['x-casaos']).toEqual({})
+		const scalar = composeYaml.replace('    cpu_shares: 90', '    x-casaos: "kept"\n    cpu_shares: 90')
+		const model3 = editorModel(scalar)
+		model3.services.jellyfin.gpu = false
+		expect(service(model3, scalar)['x-casaos']).toBe('kept')
+	})
+
 	it('an app that never asked is written as before', () => {
 		const out = service(editorModel())
 		expect(out).not.toHaveProperty('gpu')

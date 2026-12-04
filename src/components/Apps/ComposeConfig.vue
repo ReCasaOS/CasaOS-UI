@@ -236,6 +236,7 @@ import { nanoid } from 'nanoid'
 import find from 'lodash/find'
 import isArray from 'lodash/isArray'
 import isObject from 'lodash/isObject'
+import isPlainObject from 'lodash/isPlainObject'
 import InputGroup from '../forms/InputGroup.vue'
 import EnvInputGroup from '../forms/EnvInputGroup.vue'
 import CommandsInput from '../forms/CommandsInput.vue'
@@ -1142,7 +1143,8 @@ export default {
 					delete yaml.services[key]?.networks
 					// the merge cannot delete: take the intent out here, ON comes back from ConfigData
 					const xCasaos = yaml.services[key]['x-casaos']
-					if (xCasaos && typeof val.services[key]?.gpu === 'boolean') {
+					// prune only what held the intent: any other x-casaos stays as the file had it
+					if (isPlainObject(xCasaos) && 'gpu' in xCasaos && typeof val.services[key]?.gpu === 'boolean') {
 						delete xCasaos.gpu
 						if (!Object.keys(xCasaos).length)
 							delete yaml.services[key]['x-casaos']
