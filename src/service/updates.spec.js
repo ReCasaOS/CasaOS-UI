@@ -15,10 +15,10 @@ const sent = () => adapter.mock.calls[0][0]
 describe('updates client', () => {
 	beforeEach(() => adapter.mockClear())
 
-	it('asks for a freshly checked plan as `check=true`, with five minutes to answer', async () => {
+	it('reads the plan without a registry sweep, with five minutes to answer', async () => {
 		await updates.plan()
 		expect(sent().method).toBe('get')
-		expect(instance.getUri(sent())).toBe('/v2/app_management/compose/updates?check=true')
+		expect(instance.getUri(sent())).toBe('/v2/app_management/compose/updates')
 		expect(sent().timeout).toBe(5 * 60 * 1000)
 	})
 
