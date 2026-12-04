@@ -4,7 +4,8 @@ import { api } from './service.js'
 // updates.js: the generated client lags the spec. `app` adds the state of its services.
 const gpu = {
 	get(app) {
-		return api.get('/v2/app_management/gpu', { params: app ? { app } : {} })
+		// api.get takes the query itself, not an axios config
+		return api.get('/v2/app_management/gpu', app ? { app } : undefined)
 	},
 }
 
