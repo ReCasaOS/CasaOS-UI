@@ -26,9 +26,9 @@ const proxy = { get: () => new Proxy(() => {}, proxy), apply: () => new Promise(
 const pending = new Proxy(() => {}, proxy)
 
 let wrapper
-async function open(gpuInfo) {
+async function open(gpuInfo, yaml = compose) {
 	wrapper = mount(ComposeConfig, {
-		props: { totalMemory: 4096, networks: [], capArray: [], dockerComposeCommands: compose, gpuInfo },
+		props: { totalMemory: 4096, networks: [], capArray: [], dockerComposeCommands: yaml, gpuInfo },
 		global: {
 			plugins: [Buefy],
 			mocks: { $t: t, $tc: t, $te: () => true, $i18n: { locale: 'en_us', t }, $api: pending, $openAPI: pending, $EventBus: { $on() {}, $off() {}, $emit() {} }, $store: { state: {}, getters: {} } },
@@ -108,5 +108,62 @@ describe('the "Use the GPU" switch of a service', () => {
 		const emitted = wrapper.emitted('updateDockerComposeCommands')
 		expect(YAML.parse(emitted.at(-1)[0]).services.jellyfin['x-casaos']).toEqual({ gpu: true })
 		expect(wrapper.vm.cardSummary('resources', 'jellyfin', wrapper.vm.configData.services.jellyfin)).toContain('GPU')
+	})
+
+	describe('the NVIDIA line', () => {
+		const nvidiaCard = { vendor: 'nvidia', name: 'RTX 3060', driver: 'nvidia' }
+		const nv = () => wrapper.find('[data-gpu-nvidia]')
+		const texts = {
+			no_driver: 'NVIDIA — its driver does not answer.',
+			no_toolkit: 'NVIDIA — the container toolkit is missing.',
+			not_configured: 'NVIDIA — Docker is not set up for it yet.',
+		}
+
+		it('is not there without the nvidia field, nor when it is ready', async () => {
+			await open({ cards: [nvidiaCard], usable: true })
+			expect(nv().exists()).toBe(false)
+			await wrapper.setProps({ gpuInfo: { cards: [nvidiaCard], usable: true, nvidia: { state: 'ready' } } })
+			expect(nv().exists()).toBe(false)
+		})
+
+		it.each(Object.entries(texts))('says %s, with a Help link outside the switch label', async (state, text) => {
+			await open({ cards: [nvidiaCard], usable: false, nvidia: { state } })
+			expect(nv().text()).toContain(text)
+			const link = nv().find('a')
+			expect(link.text()).toBe('Help')
+			expect(link.attributes('href')).toBe('https://github.com/ReCasaOS/CasaOS-Install/blob/main/docs/gpu.md')
+			expect(link.attributes('target')).toBe('_blank')
+			expect(link.attributes('rel')).toBe('noopener noreferrer')
+			expect(toggle().element.closest('label').contains(link.element)).toBe(false)
+		})
+
+		it('sits under the first line of an Intel box that uses its GPU', async () => {
+			await open({ cards: [card, nvidiaCard], usable: true, services: { jellyfin: { state: 'active' } }, nvidia: { state: 'no_toolkit' } })
+			expect(status().text()).toBe('Intel UHD 630, RTX 3060 — in use')
+			expect(nv().text()).toContain(texts.no_toolkit)
+			expect(nv().find('a').text()).toBe('Help')
+		})
+
+		it('leaves the first line bare when the NVIDIA line explains', async () => {
+			for (const reason of ['nvidia_no_driver', 'nvidia_no_toolkit', 'nvidia_not_configured']) {
+				await wrapper?.unmount()
+				await open({ cards: [nvidiaCard], usable: false, reason, nvidia: { state: reason.slice(7) } })
+				expect(status().text()).toBe('RTX 3060')
+			}
+			await wrapper.setProps({ gpuInfo: { cards: [], usable: false, reason: 'nvidia_no_driver' } })
+			expect(status().text()).toBe('GPU')
+		})
+		it('says a service that has the card uses it, whatever the reason, and keeps the NVIDIA line', async () => {
+			await open({ cards: [nvidiaCard], usable: false, reason: 'nvidia_no_driver', services: { jellyfin: { state: 'active' } }, nvidia: { state: 'no_driver' } })
+			expect(status().text()).toBe('RTX 3060 — in use')
+			expect(nv().text()).toContain(texts.no_driver)
+			await wrapper.setProps({ gpuInfo: { cards: [card], usable: false, reason: 'no_render_node', services: { jellyfin: { state: 'active' } } } })
+			expect(status().text()).toBe('Intel UHD 630 — in use')
+		})
+
+		it('keeps the NVIDIA line for a pending service', async () => {
+			await open({ cards: [card, nvidiaCard], usable: true, services: { jellyfin: { state: 'pending' } }, nvidia: { state: 'no_toolkit' } })
+			expect(nv().text()).toContain(texts.no_toolkit)
+		})
 	})
 })

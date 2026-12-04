@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// The six sentences of the GPU switch: a file that lacks one would show the bare English key.
+// The ten sentences of the GPU switch: a file that lacks one would show the bare English key.
 const KEYS = [
 	'Use the GPU',
 	'{name} — in use',
@@ -10,6 +10,10 @@ const KEYS = [
 	'No GPU on this box',
 	'{name} — its driver is not loaded. The app runs without the GPU.',
 	'NVIDIA — not supported yet',
+	'NVIDIA — its driver does not answer.',
+	'NVIDIA — the container toolkit is missing.',
+	'NVIDIA — Docker is not set up for it yet.',
+	'Help',
 ]
 const folder = join(import.meta.dirname, '../../assets/lang')
 const files = readdirSync(folder).filter(f => f.endsWith('.json'))
