@@ -10,7 +10,7 @@ const KEYS = [
 	'No GPU on this box',
 	'{name} — its driver is not loaded. The app runs without the GPU.',
 	'NVIDIA — not supported yet',
-	'NVIDIA — its driver does not answer. The app runs without it.',
+	'NVIDIA — its driver does not answer.',
 	'NVIDIA — the container toolkit is missing.',
 	'NVIDIA — Docker is not set up for it yet.',
 	'Help',

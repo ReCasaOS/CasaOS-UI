@@ -114,7 +114,7 @@ describe('the "Use the GPU" switch of a service', () => {
 		const nvidiaCard = { vendor: 'nvidia', name: 'RTX 3060', driver: 'nvidia' }
 		const nv = () => wrapper.find('[data-gpu-nvidia]')
 		const texts = {
-			no_driver: 'NVIDIA — its driver does not answer. The app runs without it.',
+			no_driver: 'NVIDIA — its driver does not answer.',
 			no_toolkit: 'NVIDIA — the container toolkit is missing.',
 			not_configured: 'NVIDIA — Docker is not set up for it yet.',
 		}

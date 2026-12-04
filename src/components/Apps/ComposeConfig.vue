@@ -469,7 +469,7 @@ export default {
 		// what an NVIDIA card lacks; nothing without the field (no card, older backend), when ready
 		nvidiaLack() {
 			const texts = {
-				no_driver: 'NVIDIA — its driver does not answer. The app runs without it.',
+				no_driver: 'NVIDIA — its driver does not answer.',
 				no_toolkit: 'NVIDIA — the container toolkit is missing.',
 				not_configured: 'NVIDIA — Docker is not set up for it yet.',
 			}
@@ -821,7 +821,6 @@ export default {
 				case 'nvidia_not_configured': return name
 			}
 			switch (info.services?.[key]?.state) {
-				case 'active': return this.$t('{name} — in use', { name })
 				case 'pending': return this.$t('{name} — restart the app to use it', { name })
 				default: return name
 			}
