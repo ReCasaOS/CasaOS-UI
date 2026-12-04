@@ -97,4 +97,21 @@ describe('escape on the panel inside its real modal', () => {
 		await flushPromises()
 		expect(shown()).toBe(false)
 	})
+	it('leaves the panel alone when Escape closes the toolkit window over it, and works again once it is gone', async () => {
+		await openPanel()
+		panelRef.showNvidiaToolkit()
+		await flushPromises()
+		expect(document.querySelector('.nvidia-toolkit-modal')).not.toBeNull()
+		panelRef.onEditorState({ canApply: true, isApplying: false, isDirty: true })
+
+		await press()
+		// the window went, the panel is still there and asked nothing
+		expect(dialogShown()).toBe(false)
+		expect(shown()).toBe(true)
+		// it stays in the page, hidden, until its transition ends (happy-dom never ends one): the end is played by hand
+		document.querySelector('.nvidia-toolkit-modal').closest('.modal').remove()
+
+		await press()
+		expect(dialogShown()).toBe(true)
+	})
 })

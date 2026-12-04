@@ -1897,8 +1897,9 @@ export default {
 
 		// The modal that holds the panel does not close on Escape (canCancel is empty): the panel does, and asks first when a
 		// draft is open. With a dialog already open, Escape belongs to the dialog. Outside a modal (the App Store tab) it does nothing.
+		// a question or the toolkit window on top takes the key: it is still in the page at the keyup of the press that closed it
 		onEscape(event) {
-			if (event.key !== 'Escape' || document.querySelector('.dialog') || !this.$el?.closest?.('.modal')) {
+			if (event.key !== 'Escape' || document.querySelector('.dialog, .nvidia-toolkit-modal') || !this.$el?.closest?.('.modal')) {
 				return
 			}
 			if (this.editorState.isDirty || this.state === 'install') {
