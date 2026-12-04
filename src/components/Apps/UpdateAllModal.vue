@@ -21,7 +21,7 @@
 
 			<p v-if="isPlanning" class="_has-text-gray is-size-7">
 				<b-icon custom-class="mdi-spin" icon="loading" size="is-small"></b-icon>
-				{{ $t('Asking every image’s registry what its tag points at now…') }}
+				{{ $t('Loading…') }}
 			</p>
 
 			<!-- the run: what became of each app, as it goes -->
@@ -139,7 +139,7 @@ export default {
 			return app.icon && !this.failedIcons[app.id] ? app.icon : this.defaultIcon
 		},
 
-		// A run in progress is shown as it is; otherwise the plan, freshly checked.
+		// A run in progress is shown as it is; otherwise the plan, from the last image check.
 		async load() {
 			try {
 				const res = await this.$api.updates.run()

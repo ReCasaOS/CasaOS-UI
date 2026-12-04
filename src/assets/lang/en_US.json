@@ -862,7 +862,6 @@
   "Move {name} up or down with the arrow keys": "Move {name} up or down with the arrow keys",
   "Update every app…": "Update every app…",
   "Update every app": "Update every app",
-  "Asking every image’s registry what its tag points at now…": "Asking every image’s registry what its tag points at now…",
   "Every app is current, as far as the catalogue and the registries say.": "Every app is current, as far as the catalogue and the registries say.",
   "Each app is pulled and restarted with what is listed, one after another, on this box: closing this page does not stop it.": "Each app is pulled and restarted with what is listed, one after another, on this box: closing this page does not stop it.",
   "{service}: {from} → {to}": "{service}: {from} → {to}",
