@@ -983,6 +983,29 @@ describe('the install', () => {
 		expect(wrapper.find('.modules-job').exists()).toBe(false)
 	})
 
+	// recorded on AlmaLinux 9.9 (core: moduleSupport refuses with ModuleUnsupported, a 409, the support reason as its text)
+	it('says in the window that a module cannot be installed on a box that is not Debian-family, and stays open', async () => {
+		await open()
+		await installDialog()
+		const reason = 'System package updates are supported on Debian-family Linux systems only.'
+		calls.installModule.mockImplementation(() => Promise.reject(Object.assign(new Error('failed'), { response: { status: 409, data: { success: 409, message: reason, data: { error_code: 'unsupported', error: reason } } } })))
+		await press('.modules-dialog-ok')
+
+		expect(dialog().exists()).toBe(true)
+		expect(text('.modules-dialog .modules-call-sentence')).toBe('This machine cannot install modules: it needs Debian or Ubuntu with apt-get and systemd.')
+		expect(wrapper.find('.modules-call').attributes('role')).toBe('alert')
+		expect(wrapper.find('.modules-job').exists()).toBe(false)
+	})
+
+	it('says why every module of an AlmaLinux box is out of reach, before any click: no plan is asked for', async () => {
+		await open(listRaw([moduleRaw({ system: { supported: false, reasons: ['os'] } }), moduleRaw({ name: 'mcp', title: 'MCP', system: { supported: false, reasons: ['os'] } })]))
+
+		expect(wrapper.findAll('.modules-unsupported')).toHaveLength(2)
+		expect(texts('.modules-reason')[0]).toContain('This operating system is not one that the module supports.')
+		expect(wrapper.find('.modules-install').exists()).toBe(false)
+		expect(calls.planModule).not.toHaveBeenCalled()
+	})
+
 	it('says that the machine is busy, with what the core saw as text, and keeps the buttons shut until it is asked again', async () => {
 		await open()
 		await installDialog()
