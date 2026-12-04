@@ -23,7 +23,8 @@ const containerFiles = {
 	upload(id, path, file, replace, onUploadProgress) {
 		const form = new FormData()
 		form.append('file', file)
-		return instance.post(`${base(id)}/upload`, form, { params: { path, replace }, timeout: 0, onUploadProgress })
+		// the instance default is JSON, under which axios would send the form as {"file":{}}
+		return instance.post(`${base(id)}/upload`, form, { headers: { 'Content-Type': 'multipart/form-data' }, params: { path, replace }, timeout: 0, onUploadProgress })
 	},
 
 	remove(id, path) {
