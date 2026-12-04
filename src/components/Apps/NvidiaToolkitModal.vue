@@ -1,7 +1,10 @@
 <template>
 	<div class="modal-card nvidia-toolkit-modal">
-		<header class="modal-card-head">
-			<h3 ref="heading" class="title is-header" tabindex="-1">{{ $t('NVIDIA container toolkit') }}</h3>
+		<header class="modal-card-head has-tile">
+			<span class="_tile" aria-hidden="true"><b-icon icon="chip" /></span>
+			<div class="_text">
+				<h3 ref="heading" class="title is-header" tabindex="-1">{{ $t('NVIDIA container toolkit') }}</h3>
+			</div>
 			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close')" />
 		</header>
 
@@ -45,7 +48,8 @@
 			<p v-else-if="status && status.state === 'failed'" class="is-size-7 mt-2" data-nvidia-no-log>{{ $t('(no log)') }}</p>
 		</section>
 
-		<footer class="modal-card-foot">
+		<!-- nothing to press while a run goes on: no empty band -->
+		<footer v-if="canInstall || !running || unknown" class="modal-card-foot">
 			<b-button v-if="canInstall" :disabled="starting" data-nvidia-install type="is-primary" @click="start">
 				{{ $t('Install') }}
 			</b-button>
@@ -330,6 +334,11 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+// the heading takes the focus by script when Install goes away: no ring for that
+h3:focus {
+	outline: none;
+}
+
 .nvidia-steps {
 	list-style: none;
 	margin: 0;
