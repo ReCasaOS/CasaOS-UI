@@ -10,7 +10,7 @@
 			</h1>
 
 			<div class="login-logo">
-				<img :src="require('@/assets/img/logo/casa-dark.svg')" alt="ReCasaOS">
+				<img :src="$asset('/img/logo/casa-dark.svg')" alt="ReCasaOS">
 			</div>
 
 			<div class="login-form">
@@ -62,7 +62,7 @@
 		<div v-if="!isLoading" class="login-panel step4">
 			<div class="is-flex is-justify-content-center pb-3 ">
 				<div class="has-text-centered">
-					<b-image :src-fallback="require('@/assets/img/account/default-avatar.svg')" src="/v1/users/image?path=/var/lib/casaos/1/avatar.png" class="is-128x128" rounded></b-image>
+					<b-image :src-fallback="$asset('/img/account/default-avatar.svg')" src="/v1/users/image?path=/var/lib/casaos/1/avatar.png" class="is-128x128" rounded></b-image>
 				</div>
 
 			</div>

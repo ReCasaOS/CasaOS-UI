@@ -1,7 +1,8 @@
+import { defineAsyncComponent } from 'vue'
+import { assetUrl } from '@/plugins/assetUrl'
 // What the rest of the dashboard knows about the vulnerability scans (the optional module
 // ReCasaOS-VulnScan): whether the module is there, its card in the app grid, and how to open its
 // window. The window itself is loaded on demand.
-import { defineAsyncComponent } from 'vue'
 import { openWithEscape } from '@/components/VirtualMachines/modalStack'
 
 const SecurityOverview = defineAsyncComponent(() => import('./SecurityOverview.vue'))
@@ -42,7 +43,7 @@ export function securityApplication() {
 		id: 'security',
 		name: SECURITY_APP_NAME,
 		title: { en_us: 'Security' },
-		icon: require('@/assets/img/app/security.svg'),
+		icon: assetUrl('/img/app/security.svg'),
 		status: 'running',
 		app_type: 'system',
 	}

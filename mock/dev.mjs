@@ -63,7 +63,7 @@ try {
 	process.exit(1)
 }
 
-const vue = spawn('pnpm', ['exec', 'vue-cli-service', 'serve', '--mode', 'mock'], {
+const vue = spawn('pnpm', ['exec', 'vite', '--mode', 'mock'], {
 	cwd: root,
 	stdio: 'inherit',
 	detached: true,

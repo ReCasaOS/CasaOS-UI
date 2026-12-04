@@ -52,7 +52,7 @@
 						<b-field :label="$t('Icon URL')" class="mb-0">
 							<p class="control">
 								<span class="button is-static container-icon">
-									<b-image :key="icon" :src="icon" :src-fallback="require('@/assets/img/app/default.svg')"
+									<b-image :key="icon" :src="icon" :src-fallback="$asset('/img/app/default.svg')"
 										class="is-32x32" ratio="1by1" />
 								</span>
 							</p>
@@ -72,6 +72,7 @@
 <script>
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import escape from 'lodash/escape'
+import { assetUrl } from '@/plugins/assetUrl'
 import smoothReflow from '@/mixins/smoothReflow'
 import Business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
 import Business_LinkApp from '@/mixins/app/Business_LinkApp'
@@ -179,7 +180,7 @@ export default {
 				this.isLoading = false
 				if (res.status == 200) {
 					this.name = ''
-					this.icon = require('@/assets/img/app/default.svg')
+					this.icon = assetUrl('/img/app/default.svg')
 				} else {
 					this.$buefy.toast.open({
 						message: escape(res.data.message),

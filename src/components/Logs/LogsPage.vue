@@ -199,6 +199,7 @@
 import escape from 'lodash/escape'
 import LogStream from './LogStream.vue'
 import { rangeBounds } from './logsModel'
+import { assetUrl } from '@/plugins/assetUrl'
 import { listBoxes } from '@/components/Fleet/fleetLoader'
 import { fleetApi } from '@/service/fleet'
 import { logsApi } from '@/service/logs'
@@ -246,7 +247,7 @@ export default {
 	data() {
 		return {
 			// the grid's stand-in when an app has no icon or its icon does not load
-			defaultIcon: require('@/assets/img/app/default.svg'),
+			defaultIcon: assetUrl('/img/app/default.svg'),
 			ranges: RANGES,
 			boxes: [],
 			// another box is read through the fleet's relay, the owner's: an account that cannot write reads this one

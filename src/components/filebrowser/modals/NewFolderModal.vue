@@ -14,7 +14,7 @@
 			<!-- the name, beside the picture of what is made -->
 			<section class="settings-card has-anatomy">
 				<div class="_head">
-					<span class="_tile is-plain" aria-hidden="true"><img :src="require('@/assets/img/filebrowser/folder-default.svg')" alt=""></span>
+					<span class="_tile is-plain" aria-hidden="true"><img :src="$asset('/img/filebrowser/folder-default.svg')" alt=""></span>
 					<b-field :message="errors" :type="errorType" class="_grow mb-0" expanded>
 						<b-input v-model="folderName" @keyup.enter="createFolder" ref="inputs"
 							@update:model-value="folderName = folderName.replace(/\//g, '')"></b-input>

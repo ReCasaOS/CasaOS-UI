@@ -19,6 +19,7 @@
 import { defineAsyncComponent } from 'vue'
 import ContextMenu from './ContextMenu.vue'
 import { findLoginWallpaper } from './loginWallpaper'
+import { normalizeWallpaperPath } from './wallpaperUtils'
 import events from '@/events/events'
 
 export default {
@@ -33,10 +34,13 @@ export default {
 		},
 	},
 	data() {
+		const savedWallpaper = localStorage.getItem('wallpaper')
+		const normalizedSaved = savedWallpaper ? normalizeWallpaperPath(savedWallpaper) : ''
+		const fallbackPath = this.$store.state.wallpaperObject.path
 		return {
 			isWelcome: false,
 			backgroundStyleObj: {
-				backgroundImage: localStorage.getItem('wallpaper') ? `url(${this.parseUrl(localStorage.getItem('wallpaper'))})` : `url(${this.$store.state.wallpaperObject.path})`,
+				backgroundImage: normalizedSaved ? `url(${this.parseUrl(normalizedSaved)})` : `url(${this.parseUrl(fallbackPath)})`,
 			},
 		}
 	},
@@ -61,7 +65,8 @@ export default {
 					})
 				} else {
 					const saved = localStorage.getItem('wallpaper')
-					this.backgroundStyleObj.backgroundImage = `url(${this.parseUrl(saved || this.$store.state.wallpaperObject.path)})`
+					const normalizedSaved = saved ? normalizeWallpaperPath(saved) : ''
+					this.backgroundStyleObj.backgroundImage = `url(${this.parseUrl(normalizedSaved || this.$store.state.wallpaperObject.path)})`
 				}
 			},
 			immediate: true,

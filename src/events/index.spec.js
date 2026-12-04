@@ -6,6 +6,11 @@ const { post, canWrite } = vi.hoisted(() => ({ post: vi.fn(() => Promise.resolve
 vi.mock('@/service/service.js', () => ({ api: { post } }))
 vi.mock('@/store', () => ({
 	default: {
+		state: {
+			device_id: 'test-device',
+			access_id: 'test-access',
+			casaos_lang: 'en_US',
+		},
 		getters: {
 			get canWrite() {
 				return canWrite.value
@@ -13,7 +18,7 @@ vi.mock('@/store', () => ({
 		},
 	},
 }))
-vi.mock('@/events/message_bus.js', () => ({ default: { global_visit: vi.fn(() => Promise.resolve({ name: 'global:visit', properties: { a: '1' } })) } }))
+vi.mock('@/events/message_bus.mjs', () => ({ default: { global_visit: vi.fn(() => Promise.resolve({ name: 'global:visit', properties: { a: '1' } })) } }))
 
 beforeEach(() => post.mockClear())
 

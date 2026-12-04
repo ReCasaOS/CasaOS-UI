@@ -21,7 +21,7 @@ const routes = route
 // argument the base falls back to location.pathname, which differs under a
 // test runner where BASE_URL is undefined.
 const router = createRouter({
-	history: createWebHashHistory(process.env.BASE_URL),
+	history: createWebHashHistory(import.meta.env.BASE_URL),
 	routes,
 })
 

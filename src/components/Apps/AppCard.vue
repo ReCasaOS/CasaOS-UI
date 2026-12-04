@@ -65,7 +65,7 @@
 							$t('Check then update')
 						}}
 						<b-loading :active="isCheckThenUpdate || isUpdating" :is-full-page="false">
-							<img :src="require('@/assets/img/loading/waiting.svg')" alt="pending" class="ml-4 is-24x24">
+							<img :src="$asset('/img/loading/waiting.svg')" alt="pending" class="ml-4 is-24x24">
 						</b-loading>
 					</b-button>
 
@@ -142,14 +142,14 @@
 					<b-button v-if="canWrite && isLinkApp" class="mb-1" expanded type="is-text" @click="uninstallApp(true)">
 						{{ $t('Delete') }}
 						<b-loading v-model="isUninstalling" :is-full-page="false">
-							<img :src="require('@/assets/img/loading/waiting.svg')" alt="pending" class="ml-4 is-24x24">
+							<img :src="$asset('/img/loading/waiting.svg')" alt="pending" class="ml-4 is-24x24">
 						</b-loading>
 					</b-button>
 					<b-button v-else-if="canWrite && !isContainerApp" class="has-text-red" expanded type="is-text"
 						@click="uninstallConfirm">
 						{{ $t('Uninstall') }}
 						<b-loading v-model="isUninstalling" :is-full-page="false">
-							<img :src="require('@/assets/img/loading/waiting.svg')" alt="pending" class="ml-4 is-24x24">
+							<img :src="$asset('/img/loading/waiting.svg')" alt="pending" class="ml-4 is-24x24">
 						</b-loading>
 					</b-button>
 
@@ -187,7 +187,7 @@
 					<div class="is-flex is-justify-content-center">
 						<div class="is-relative">
 							<b-image :alt="statsBadge ? statsBadge.label : undefined" :class="dotClass(item.status, isLoading)" :src="item.icon"
-								:src-fallback="require('@/assets/img/app/default.svg')" class="is-64x64"
+								:src-fallback="$asset('/img/app/default.svg')" class="is-64x64"
 								webp-fallback=".jpg" @click="!compact && openApp(item)" />
 							<!-- The number of active resource alerts, on the Statistics card only. Numbers only: the words are the icon's alt. -->
 							<span v-if="statsBadge" aria-hidden="true" class="stats-badge">{{ statsBadge.text }}</span>
@@ -213,7 +213,7 @@
 						<b-loading :active="isLoading" :can-cancel="false" :is-full-page="false"
 							class="has-background-gray-800 op80 is-64x64"
 							style="top: auto;bottom: auto; right: auto; left: auto; border-radius: 11.5px">
-							<img :src="require('@/assets/img/loading/waiting-white.svg')" alt="loading" class="is-20x20">
+							<img :src="$asset('/img/loading/waiting-white.svg')" alt="loading" class="is-20x20">
 						</b-loading>
 						<!-- Loading Bar End -->
 					</div>

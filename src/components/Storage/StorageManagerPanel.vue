@@ -180,7 +180,7 @@
 		<section v-if="isCreating" class="modal-card-body ">
 			<div class="installing-warpper mt-6 mb-6">
 				<div class="is-flex is-align-items-center is-justify-content-center mb-5">
-					<lottie-animation :animation-data="require('@/assets/ani/creating.json')" :auto-play="true" :loop="true"
+					<lottie-animation :animation-data="creatingAnimation" :auto-play="true" :loop="true"
 						class="creating-animation"></lottie-animation>
 				</div>
 				<h3 class="title is-4 has-text-centered has-text-weight-light">{{ $t('Creation in progress') }}...</h3>
@@ -205,7 +205,7 @@
 </template>
 
 <script>
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, markRaw } from 'vue'
 import LottieAnimation from 'lottie-web-vue'
 import delay from 'lodash/delay'
 import max from 'lodash/max'
@@ -223,6 +223,7 @@ import SnapRaidCreate from './SnapRaidCreate.vue'
 import ZfsPanel from './ZfsPanel.vue'
 import { POOL, poolDisks, snapraidHeld } from './snapraidPool'
 import { raidOfStorage } from './raid'
+import creatingAnimation from '@/assets/ani/creating.json'
 import { mixin } from '@/mixins/mixin'
 import smoothReflow from '@/mixins/smoothReflow'
 import cToolTip from '@/components/basicComponents/tooltip/tooltip.vue'
@@ -246,6 +247,8 @@ export default {
 	mixins: [smoothReflow, mixin],
 	data() {
 		return {
+			// markRaw: lottie writes into the data it is given
+			creatingAnimation: markRaw(creatingAnimation),
 			isLoading: true,
 			creatIsShow: false,
 			isCreating: false,

@@ -202,6 +202,7 @@ import AppCard from './AppCard.vue'
 import AppCardSkeleton from './AppCardSkeleton.vue'
 import AppPanel from './AppPanel.vue'
 import AppSectionTitleTip from './AppSectionTitleTip.vue'
+import { assetUrl } from '@/plugins/assetUrl'
 import ExternalLinkPanel from '@/components/Apps/ExternalLinkPanel'
 import GitAppModal from '@/components/Apps/GitAppModal.vue'
 import { withoutContainer } from '@/components/Apps/gitApps'
@@ -238,7 +239,7 @@ const builtInApplications = [
 		title: {
 			en_us: 'App Store',
 		},
-		icon: require(`@/assets/img/app/appstore.svg`),
+		icon: assetUrl('/img/app/appstore.svg'),
 		status: 'running',
 		app_type: 'system',
 	},
@@ -248,7 +249,7 @@ const builtInApplications = [
 		title: {
 			en_us: 'Files',
 		},
-		icon: require(`@/assets/img/app/files.svg`),
+		icon: assetUrl('/img/app/files.svg'),
 		status: 'running',
 		app_type: 'system',
 	},
@@ -258,7 +259,7 @@ const builtInApplications = [
 		title: {
 			en_us: 'Statistics',
 		},
-		icon: require(`@/assets/img/app/stats.svg`),
+		icon: assetUrl('/img/app/stats.svg'),
 		status: 'running',
 		app_type: 'system',
 	},
@@ -293,7 +294,7 @@ function moduleTiles(cards = [], views = {}) {
 		id: `${MODULE_TILE}${card.name}`,
 		name: `${MODULE_TILE}${card.name}`,
 		title: { en_us: views[card.name].title },
-		icon: require('@/assets/img/app/module.svg'),
+		icon: assetUrl('/img/app/module.svg'),
 		status: 'running',
 		app_type: 'system',
 		moduleLink: views[card.name].link.url,
@@ -778,7 +779,7 @@ export default {
 				orgAppList.forEach((item) => {
 					item.hostname = item.hostname || this.$baseIp
 					// Container app does not have icon.
-					item.icon = item.icon || require(`@/assets/img/app/default.svg`)
+					item.icon = item.icon || assetUrl('/img/app/default.svg')
 					if (item.app_type === 'v1app' || item.app_type === 'container') {
 						orgOldAppList.push(item)
 					} else {

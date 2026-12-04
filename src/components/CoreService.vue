@@ -11,9 +11,9 @@
 		</SwiperSlide>
 		<template #container-end>
 			<div v-show="recommendShow || noticeLength !== 0" class="swiper-pagination"></div>
-			<img :src="require('@/assets/img/widgets/swiper-left.svg')" alt="prev"
+			<img :src="$asset('/img/widgets/swiper-left.svg')" alt="prev"
 				class="swiper-button-prev">
-			<img :src="require('@/assets/img/widgets/swiper-right.svg')" alt="next"
+			<img :src="$asset('/img/widgets/swiper-right.svg')" alt="next"
 				class="swiper-button-next">
 		</template>
 	</Swiper>

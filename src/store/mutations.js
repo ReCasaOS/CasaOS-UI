@@ -4,6 +4,7 @@ import {
 	APP_LAUNCH_IFRAME_KEY,
 } from '@/mixins/app/appLaunchPreference'
 import { LOGIN_STYLES, cacheLoginStyle } from '@/views/loginStyle'
+import { getDefaultWallpaperPath, normalizeWallpaperPath } from '@/components/wallpaper/wallpaperUtils'
 
 const mutations = {
 	// User and tokens
@@ -81,13 +82,14 @@ const mutations = {
 	},
 
 	SET_WALLPAPER(state, wallpaper) {
-		localStorage.setItem('wallpaper', wallpaper.path)
-		state.wallpaperObject = wallpaper
+		const normalizedPath = normalizeWallpaperPath(wallpaper.path)
+		localStorage.setItem('wallpaper', normalizedPath)
+		state.wallpaperObject = { ...wallpaper, path: normalizedPath }
 	},
 
 	SET_DEFAULT_WALLPAPER(state) {
 		state.wallpaperObject = {
-			path: require('@/assets/background/wallpaper01.jpg'),
+			path: getDefaultWallpaperPath(),
 			from: 'Built-in', // Built-in, Upload, Files
 		}
 	},

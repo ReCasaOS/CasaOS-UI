@@ -1,9 +1,4 @@
-// The widgets this dashboard ships. Kept apart so a spec can swap the webpack-only
-// require.context for a plain list.
-const widgetsComponents = require.context(
-	'@/widgets',
-	false,
-	/.vue$/,
-)
+// The widgets this dashboard ships. Kept apart so a spec can swap the glob for a plain list.
+const widgetsModules = import.meta.glob('../../widgets/*.vue', { eager: true })
 
-export default widgetsComponents.keys().map(fileName => widgetsComponents(fileName).default)
+export default Object.values(widgetsModules).map(mod => mod.default)

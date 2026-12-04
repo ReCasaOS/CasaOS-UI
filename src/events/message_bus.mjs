@@ -1,7 +1,7 @@
 /*
  * @LastEditors: Jerryk jerry@icewhale.org
  * @LastEditTime: 2023-03-15 14:13:55
- * @FilePath: /CasaOS-UI/src/events/message_bus.js
+ * @FilePath: /CasaOS-UI/src/events/message_bus.mjs
  * @Description:
  *
  * Copyright (c) 2022 by IceWhale, All Rights Reserved.
@@ -35,7 +35,7 @@ async function intermediateProcessor(name, ownParameter) {
 	}
 }
 
-module.exports = {
+export default {
 	global_newvisit: async () => {
 		return await intermediateProcessor(`${sourceID}:global:global_newvisit`)
 	},

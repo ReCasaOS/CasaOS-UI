@@ -1,35 +1,22 @@
 <!--
- * Replaces vue-codemirror@4, a Vue 2-only wrapper. Its successor (v6) requires
- * CodeMirror 6, a rewrite in which modes become Lezer packages and addons
- * become extensions; codemirror@5 itself is still maintained and has no
- * framework binding, so the wrapper was the only Vue 2 piece to own.
+ * CodeMirror 6 wrapper for Vue 3.
+ * Replaces the old vue-codemirror@4 wrapper that used CodeMirror 5.
  *
- * Covers what the two call sites use and nothing more: `value` in, `input` out,
- * a `ready` event carrying the instance, and the same `.vue-codemirror` root
- * element - _filebrowser.scss sizes the file editor through that class.
- *
- * Dropped with the library: the merge view, `code` as an alias of `value`, the
- * gutter markers (`marker` / `unseenLines`), the `name` and `placeholder`
- * attributes, global options and events, the deep `options` watcher, and the 18
- * CodeMirror events it re-emitted under two spellings each. No call site used
- * one; both change their options through the instance, not through the prop.
+ * Uses the CodeMirror 6 API: EditorView, extensions, and basicSetup.
+ * Covers what the call sites use: `value` in, `input` out, a `ready` event.
  -->
 <template>
-	<div class="vue-codemirror">
-		<textarea ref="textarea"></textarea>
-	</div>
+	<div ref="editor" class="vue-codemirror CodeMirror"></div>
 </template>
 
 <script>
-import CodeMirror from 'codemirror'
+import { EditorView, lineNumbers } from '@codemirror/view'
+import { Compartment, EditorState } from '@codemirror/state'
+import { basicSetup } from 'codemirror'
+import { languageExtension, linterExtension, monokaiTheme } from '@/components/basicComponents/codemirrorSetup'
 
 export default {
 	name: 'CodeMirrorEditor',
-	// Declared, or Vue 3 also passes `@input` down to the root element as a native listener: the
-	// hidden textarea of CodeMirror fires a real `input` event that bubbles up to it, and the
-	// parent's handler then received that Event where it expected the text (the .env editor sent
-	// the JSON of an Event as the app's .env).
-	emits: ['input', 'ready'],
 	props: {
 		value: {
 			type: String,
@@ -40,38 +27,124 @@ export default {
 			default: () => ({}),
 		},
 	},
+	emits: ['input', 'ready'],
+	data() { return { view: null, languageCompartment: new Compartment(), tabSizeCompartment: new Compartment() } },
+	computed: {
+		codemirror() {
+			if (!this.view)
+				return null
+			return {
+				getValue: () => this.view.state.doc.toString(),
+				setValue: (value) => {
+					this.view.dispatch({ changes: { from: 0, to: this.view.state.doc.length, insert: value } })
+					this.$emit('input', value)
+				},
+				getOption: (name) => {
+					switch (name) {
+						case 'tabSize': return this.view.state.tabSize
+						case 'lineNumbers': return true
+						case 'mode': return this.options?.mode
+						case 'theme': return this.options?.theme
+						case 'readOnly': return this.options?.readOnly ?? false
+						default: return undefined
+					}
+				},
+				setOption: (name, value) => {
+					if (name === 'tabSize') {
+						this.view.dispatch({ effects: this.tabSizeCompartment.reconfigure(EditorState.tabSize.of(value)) })
+					} else if (name === 'mode') {
+						const langExt = languageExtension(value)
+						if (langExt) {
+							this.view.dispatch({ effects: this.languageCompartment.reconfigure(langExt) })
+						}
+					}
+				},
+				getCursor: () => {
+					const sel = this.view.state.selection.main
+					const pos = this.view.state.doc.lineAt(sel.head)
+					return { line: pos.number - 1, ch: sel.head - pos.from }
+				},
+				setCursor: (pos) => {
+					if (pos) {
+						const line = Math.max(1, Math.min(pos.line + 1, this.view.state.doc.lines))
+						const ch = Math.max(0, pos.ch ?? 0)
+						const lineObj = this.view.state.doc.line(line)
+						this.view.dispatch({ selection: { anchor: lineObj.from + ch } })
+					}
+				},
+				replaceSelection: (text) => {
+					const sel = this.view.state.selection.main
+					this.view.dispatch({ changes: { from: sel.from, to: sel.to, insert: text } })
+				},
+				focus: () => this.view.focus(),
+			}
+		},
+	},
 	watch: {
 		value(next) {
-			// A parent bound with v-model hands us back the value we just emitted.
-			// Writing it in again would reset the cursor to the end of the document
-			// on every keystroke, so only write a value the editor does not hold.
-			if (this.codemirror && next !== this.codemirror.getValue()) {
-				const scroll = this.codemirror.getScrollInfo()
-				this.codemirror.setValue(next)
-				this.codemirror.scrollTo(scroll.left, scroll.top)
+			if (this.view && next !== this.view.state.doc.toString()) {
+				const selection = this.view.state.selection.main
+				this.view.dispatch({
+					changes: { from: 0, to: this.view.state.doc.length, insert: next },
+					selection: { anchor: selection.anchor, head: selection.head },
+				})
 			}
 		},
 	},
 	mounted() {
-		// Deliberately not in data(): Vue 2 would deep-observe the editor, its
-		// document and its DOM. The library did that, nothing needs it.
-		this.codemirror = CodeMirror.fromTextArea(this.$refs.textarea, this.options)
-		// Before the listener, so mounting with a value does not emit `input`.
-		this.codemirror.setValue(this.value)
-		this.codemirror.on('change', cm => this.$emit('input', cm.getValue()))
+		const extensions = this.buildExtensions(this.options)
+		const parent = this.$refs.editor
+		this.view = new EditorView({
+			state: EditorState.create({
+				doc: this.value,
+				extensions: [
+					basicSetup,
+					monokaiTheme,
+					this.tabSizeCompartment.of(EditorState.tabSize.of(this.options?.tabSize ?? 4)),
+					this.languageCompartment.of([]),
+					...extensions,
+					EditorView.updateListener.of((update) => {
+						if (update.docChanged) {
+							this.$emit('input', update.state.doc.toString())
+						}
+					}),
+				],
+			}),
+			parent,
+		})
 		this.$emit('ready', this.codemirror)
-		// The editor measures itself as it is created, when a container inside a
-		// modal or behind a v-if is often not laid out yet.
-		this.$nextTick(() => this.refresh())
 	},
 	beforeUnmount() {
-		// Puts the textarea back and unhooks the editor, rather than the library's
-		// "remove the wrapper element and leave the instance running".
-		this.codemirror.toTextArea()
+		if (this.view) {
+			try {
+				this.view.destroy()
+			} catch {
+				// Ignore destroy errors in test environment
+			}
+		}
 	},
 	methods: {
+		buildExtensions(options) {
+			const ext = []
+			if (options.mode) {
+				const langExt = languageExtension(options.mode)
+				if (langExt)
+					ext.push(langExt)
+			}
+			if (options.lint) {
+				const lintExt = linterExtension(options.mode)
+				if (lintExt)
+					ext.push(lintExt)
+			}
+			if (options.lineNumbers !== false) {
+				ext.push(lineNumbers())
+			}
+			return ext
+		},
 		refresh() {
-			this.codemirror.refresh()
+			if (this.view) {
+				this.view.requestMeasure({})
+			}
 		},
 	},
 }

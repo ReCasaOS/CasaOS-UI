@@ -44,92 +44,11 @@
 </template>
 
 <script>
-import mime from 'mime'
-// Core
-import 'codemirror/lib/codemirror.css'
-// theme css
-import 'codemirror/theme/monokai.css'
-// import 'codemirror/theme/elegant.css'
-// require active-line.js
-import 'codemirror/addon/selection/active-line.js'
-
-// styleSelectedText
-import 'codemirror/addon/selection/mark-selection.js'
-import 'codemirror/addon/search/searchcursor.js'
-
-// hint
-import 'codemirror/addon/hint/show-hint.js'
-import 'codemirror/addon/hint/show-hint.css'
-import 'codemirror/addon/hint/javascript-hint.js'
-
-// lint
-import 'codemirror/addon/lint/css-lint.js'
-import 'codemirror/addon/lint/html-lint.js'
-import 'codemirror/addon/lint/javascript-lint.js'
-import 'codemirror/addon/lint/json-lint.js'
-import 'codemirror/addon/lint/yaml-lint.js'
-import 'codemirror/addon/lint/lint.js'
-import 'codemirror/addon/lint/lint.css'
-
-// highlightSelectionMatches
-import 'codemirror/addon/scroll/annotatescrollbar.js'
-import 'codemirror/addon/scroll/simplescrollbars'
-import 'codemirror/addon/scroll/simplescrollbars.css'
-import 'codemirror/addon/search/matchesonscrollbar.js'
-import 'codemirror/addon/search/match-highlighter.js'
-
-// keyMap
-import 'codemirror/mode/clike/clike.js'
-import 'codemirror/addon/edit/matchbrackets.js'
-import 'codemirror/addon/comment/comment.js'
-import 'codemirror/addon/dialog/dialog.js'
-import 'codemirror/addon/dialog/dialog.css'
-import 'codemirror/addon/search/search.js'
-import 'codemirror/keymap/sublime.js'
-
-// foldGutter
-import 'codemirror/addon/fold/foldgutter.css'
-import 'codemirror/addon/fold/brace-fold.js'
-import 'codemirror/addon/fold/comment-fold.js'
-import 'codemirror/addon/fold/foldcode.js'
-import 'codemirror/addon/fold/foldgutter.js'
-import 'codemirror/addon/fold/indent-fold.js'
-import 'codemirror/addon/fold/markdown-fold.js'
-import 'codemirror/addon/fold/xml-fold.js'
-
-// Mode
-import 'codemirror/mode/javascript/javascript'
-import 'codemirror/mode/go/go'
-import 'codemirror/mode/htmlmixed/htmlmixed'
-import 'codemirror/mode/htmlembedded/htmlembedded'
-import 'codemirror/mode/http/http'
-import 'codemirror/mode/php/php'
-import 'codemirror/mode/python/python'
-import 'codemirror/mode/sql/sql'
-import 'codemirror/mode/vue/vue'
-import 'codemirror/mode/xml/xml'
-import 'codemirror/mode/yaml/yaml'
-import 'codemirror/mode/css/css'
-import 'codemirror/mode/cmake/cmake'
-import 'codemirror/mode/markdown/markdown'
-import 'codemirror/mode/lua/lua'
-import 'codemirror/mode/ruby/ruby'
-import 'codemirror/mode/rust/rust'
-import 'codemirror/mode/shell/shell'
-
-// Lint libs
-import { CSSLint } from 'csslint'
-import { JSHINT } from 'jshint'
-import jsonlint from 'jsonlint-mod'
-import jsyaml from 'js-yaml'
 import escape from 'lodash/escape'
+import mime from 'mime'
+
 import codemirror from '@/components/basicComponents/CodeMirror.vue'
 import { mixin } from '@/mixins/mixin'
-
-window.CSSLint = CSSLint
-window.JSHINT = JSHINT
-window.jsonlint = jsonlint
-window.jsyaml = jsyaml
 
 export default {
 	components: {
@@ -209,7 +128,7 @@ export default {
 		},
 		readFile() {
 			const ext = this.getFileExt(this.item)
-			let mode = mime.getType(ext) == null ? 'text/javascript' : mime.getType(ext)
+			let mode = mime.getType(ext) ?? 'text/javascript'
 			if (ext.toLowerCase() == 'makefile') {
 				mode = 'text/x-cmake'
 			} else if (ext.toLowerCase() == 'py') {

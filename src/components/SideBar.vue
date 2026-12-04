@@ -28,21 +28,17 @@ import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { CARD_ICON_FALLBACK, isTileOnly } from '@/components/moduleCards/moduleCards'
 import { combineWidgetSettings, withAbsent } from '@/components/widgets/widgetOrder'
 
-const widgetsComponents = require.context(
-	'@/widgets',
-	false,
-	/.vue$/,
-)
+const widgetsModules = import.meta.glob('../widgets/*.vue', { eager: true })
 
 const widgetsConfig = 'widgets_config'
 
 export default {
 	name: 'SideBar',
-	mixins: [cardsMixin, apiWidgetsMixin],
 	components: {
 		ModuleCard,
 		Settings,
 	},
+	mixins: [cardsMixin, apiWidgetsMixin],
 	data() {
 		return {
 			isLoading: true,
@@ -92,7 +88,7 @@ export default {
 		},
 	},
 	created() {
-		widgetsComponents.keys().forEach((fileName) => {
+		Object.keys(widgetsModules).forEach((fileName) => {
 			const componentName = lowerFirst(
 				camelCase(
 					fileName
@@ -101,7 +97,7 @@ export default {
 						.replace(/\.\w+$/, ''),
 				),
 			)
-			const component = widgetsComponents(fileName).default
+			const component = widgetsModules[fileName].default
 			// a widget of a module the account may not read is neither shown nor offered in the settings
 			if (component.module && !this.$store.getters.canReadModule(component.module)) {
 				return
