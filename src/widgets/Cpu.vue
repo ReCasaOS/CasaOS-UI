@@ -76,10 +76,10 @@ export default {
 	icon: 'system-outline',
 	title: 'System Status',
 	initShow: true,
+	mixins: [smoothReflow, mixin],
 	components: {
 		RadialBar,
 	},
-	mixins: [smoothReflow, mixin],
 
 	data() {
 		return {
@@ -101,23 +101,6 @@ export default {
 			powerList: [],
 		}
 	},
-	computed: {
-		temperature() {
-			const temp
-				= this.temperatureFormat == '°C'
-					? `${this.orgTemperature}°C`
-					: `${this.celsiusToFahrenheit(this.orgTemperature)}°F`
-			return temp
-		},
-		// A VM has no RAPL counter and no thermal zone: the core sends power
-		// value "0" and temperature 0, which is not a reading worth showing.
-		readout() {
-			if (!this.power && !this.orgTemperature) {
-				return ''
-			}
-			return this.power + this.temperature
-		},
-	},
 	watch: {
 		// a session without the message bus has the box's load read again into the store (Home.vue)
 		'$store.state.hardwareInfo': function (info) {
@@ -137,6 +120,23 @@ export default {
 						break
 				}
 			},
+		},
+	},
+	computed: {
+		temperature() {
+			const temp
+				= this.temperatureFormat == '°C'
+					? `${this.orgTemperature}°C`
+					: `${this.celsiusToFahrenheit(this.orgTemperature)}°F`
+			return temp
+		},
+		// A VM has no RAPL counter and no thermal zone: the core sends power
+		// value "0" and temperature 0, which is not a reading worth showing.
+		readout() {
+			if (!this.power && !this.orgTemperature) {
+				return ''
+			}
+			return this.power + this.temperature
 		},
 	},
 	created() {

@@ -112,20 +112,6 @@ export default {
 			isReclaiming: false,
 		}
 	},
-	computed: {
-		// the first array that needs someone (a disk missing or failed, a rebuild, an array stopped); none when all are fine
-		raidTag() {
-			const array = this.raidArrays.find(raidNeedsAttention)
-			return array ? raidTag(array, this.$t) : null
-		},
-	},
-	watch: {
-		// a session without the message bus has the box's load read again into the store (Home.vue)
-		'$store.state.hardwareInfo': function (info) {
-			this.getDiskInfo(info.sys_disk)
-			this.usbDisks = info.sys_usb
-		},
-	},
 
 	mounted() {
 		this.getDiskInfo(this.$store.state.hardwareInfo.sys_disk)
@@ -141,6 +127,13 @@ export default {
 	},
 	beforeUnmount() {
 		clearInterval(this.raidTimer)
+	},
+	computed: {
+		// the first array that needs someone (a disk missing or failed, a rebuild, an array stopped); none when all are fine
+		raidTag() {
+			const array = this.raidArrays.find(raidNeedsAttention)
+			return array ? raidTag(array, this.$t) : null
+		},
 	},
 	methods: {
 		getDiskInfo(diskInfo) {
@@ -229,6 +222,13 @@ export default {
 				scroll: 'keep',
 				animation: 'zoom-in',
 			})
+		},
+	},
+	watch: {
+		// a session without the message bus has the box's load read again into the store (Home.vue)
+		'$store.state.hardwareInfo': function (info) {
+			this.getDiskInfo(info.sys_disk)
+			this.usbDisks = info.sys_usb
 		},
 	},
 	sockets: {

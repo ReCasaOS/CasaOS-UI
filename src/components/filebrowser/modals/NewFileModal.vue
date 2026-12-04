@@ -15,7 +15,7 @@
 				<div class="_head">
 					<span class="_tile is-plain" aria-hidden="true"><img :src="$asset('/img/filebrowser/text-x-generic.svg')" alt=""></span>
 					<b-field :message="errors" :type="errorType" class="_grow mb-0" expanded>
-						<b-input ref="inputs" v-model="fileName" @keyup.enter="createFolder"
+						<b-input v-model="fileName" @keyup.enter="createFolder" ref="inputs"
 							@update:model-value="fileName = fileName.replace(/\//g, '')"></b-input>
 					</b-field>
 				</div>
