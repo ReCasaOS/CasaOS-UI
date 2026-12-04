@@ -1,7 +1,7 @@
 <template>
 	<div class="modal-card nvidia-toolkit-modal">
 		<header class="modal-card-head">
-			<h3 class="title is-header">{{ $t('NVIDIA container toolkit') }}</h3>
+			<h3 ref="heading" class="title is-header" tabindex="-1">{{ $t('NVIDIA container toolkit') }}</h3>
 			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close')" />
 		</header>
 
@@ -21,15 +21,16 @@
 				<p v-if="last" class="is-size-7 mt-1" data-nvidia-last>{{ $t(last === 'succeeded' ? 'Last attempt: it worked.' : 'Last attempt: it failed.') }}</p>
 			</template>
 
-			<ol v-if="running" class="nvidia-steps mt-3">
+			<ol v-if="running && !unknown" class="nvidia-steps mt-3">
 				<li v-for="(step, index) in STEPS" :key="step.phase" :aria-current="index === current ? 'step' : null" :class="stepClass(index)" :data-step="step.phase">
 					<b-icon :custom-class="index === current ? 'mdi-spin' : ''" :icon="index < current ? 'check' : index === current ? 'loading' : 'circle-outline'" size="is-small" />
 					{{ $t(step.label) }}
+					<span class="is-sr-only">{{ $t(index < current ? '(done)' : index === current ? '(in progress)' : '(to do)') }}</span>
 				</li>
 			</ol>
 
-			<p v-if="lost && running" class="is-size-7 mt-2" data-nvidia-lost>{{ $t('Connection lost, retrying...') }}</p>
-			<p v-if="unknown" class="is-size-7 mt-2" data-nvidia-unknown>{{ $t('Status unknown, reopen this window.') }}</p>
+			<p v-if="lost && running && !unknown" class="is-size-7 mt-2" data-nvidia-lost>{{ $t('Connection lost, retrying...') }}</p>
+			<p v-if="unknown || unrecognised" class="is-size-7 mt-2" data-nvidia-unknown>{{ $t('Status unknown, reopen this window.') }}</p>
 
 			<p v-if="status && status.state === 'succeeded'" class="mt-2" data-nvidia-done>{{ $t('Done. Restart the app to use the card.') }}</p>
 			<p v-if="status && status.state === 'failed'" class="mt-2" data-nvidia-failure>
@@ -38,15 +39,16 @@
 			</p>
 
 			<div v-if="status && status.log && (running || status.state === 'failed')" class="mt-3">
-				<pre class="nvidia-log">{{ status.log }}</pre>
+				<pre ref="log" class="nvidia-log">{{ status.log }}</pre>
 			</div>
+			<p v-else-if="status && status.state === 'failed'" class="is-size-7 mt-2" data-nvidia-no-log>{{ $t('(no log)') }}</p>
 		</section>
 
 		<footer class="modal-card-foot">
 			<b-button v-if="canInstall" :disabled="starting" data-nvidia-install type="is-primary" @click="start">
 				{{ $t('Install') }}
 			</b-button>
-			<b-button v-if="!running" @click="$emit('close')">
+			<b-button v-if="!running || unknown" data-nvidia-close @click="$emit('close')">
 				{{ $t('Close') }}
 			</b-button>
 		</footer>
@@ -64,7 +66,7 @@ const REFUSALS = {
 	maintenance: 'Another update is running on this box. Try again when it is over.',
 	apps: 'Some apps are busy right now. Try again in a few minutes.',
 	nothing: 'The toolkit is already installed.',
-	unsupported: 'This system is not one the toolkit can be installed on from here.',
+	unsupported: 'The toolkit cannot be installed from here on this system.',
 }
 // Failures, by the `error_code` of a failed job.
 const FAILURES = {
@@ -76,7 +78,7 @@ const FAILURES = {
 	start: 'The installation could not be started on this box. The log below says why.',
 	no_result: 'The installation stopped without saying how it ended. The log below may tell more.',
 }
-const FALLBACKS = ['The installation could not start.', 'The installation failed. The log below may say why.']
+const FALLBACKS = ['Could not start the installation.', 'The installation failed. The log below may say why.']
 const INTRO = 'This adds NVIDIA\'s package source and installs its container toolkit. Docker is not restarted: your apps keep running.'
 const STEPS = [
 	{ phase: 'preparing', label: 'Checking the box' },
@@ -124,19 +126,28 @@ export default {
 		running() {
 			return ['running', 'finalizing'].includes(this.status?.state)
 		},
+		// a state of a newer core: nothing is said of it but that it is unknown
+		unrecognised() {
+			return !!this.status && !['idle', 'running', 'finalizing', 'succeeded', 'failed'].includes(this.status.state)
+		},
 		canInstall() {
-			return !this.running && this.status?.state !== 'succeeded' && !this.unknown
+			return !this.running && this.status?.state !== 'succeeded' && !this.unknown && !this.unrecognised
 		},
 		// `finalizing` is the unit having ended while its result is read: the last step
 		current() {
 			if (this.status?.state === 'finalizing') {
 				return STEPS.length - 1
 			}
-			return Math.max(0, STEPS.findIndex(s => s.phase === this.status?.phase))
+			// -1 for a phase of a newer core: no step is called current
+			return STEPS.findIndex(s => s.phase === this.status?.phase)
 		},
 		refusalText() {
 			if (!this.refusal) {
 				return ''
+			}
+			// no names, no dangling "needs: ."
+			if (this.refusal.code === 'tools' && !this.refusal.names.length) {
+				return this.$t('This box lacks a tool the installation needs.')
 			}
 			const text = pick(REFUSALS, this.refusal.code) || FALLBACKS[0]
 			return this.$t(text, { names: this.refusal.names.join(', ') })
@@ -148,14 +159,14 @@ export default {
 			return this.$t(pick(FAILURES, this.status?.error_code) || FALLBACKS[1])
 		},
 		announcement() {
-			if (this.unknown) {
+			if (this.unknown || this.unrecognised) {
 				return this.$t('Status unknown, reopen this window.')
 			}
 			if (this.lost && this.running) {
 				return this.$t('Connection lost, retrying...')
 			}
 			if (this.running) {
-				return this.$t(STEPS[this.current].label)
+				return STEPS[this.current] ? this.$t(STEPS[this.current].label) : ''
 			}
 			if (this.refusalText || this.startError) {
 				return this.refusalText || this.$t(this.startError)
@@ -176,6 +187,13 @@ export default {
 			this.last = status.state
 		} else {
 			this.follow(status)
+		}
+	},
+	updated() {
+		// the log grows at its end
+		const log = this.$refs.log
+		if (log) {
+			log.scrollTop = log.scrollHeight
 		}
 	},
 	beforeUnmount() {
@@ -256,6 +274,11 @@ export default {
 			} finally {
 				this.starting = false
 			}
+			// the Install button is gone: the focus goes to the heading, not to the page
+			if (this.running && !this.gone) {
+				await this.$nextTick()
+				this.$refs.heading?.focus()
+			}
 		},
 		// A setTimeout chain, not an interval: one request at a time, and it goes on after an error.
 		// Only a final state, the window closing, or ten minutes without an answer end it.
@@ -294,6 +317,7 @@ export default {
 			this.lost = true
 			if (now - this.lostSince >= LOST_MS) {
 				this.unknown = true
+				this.lost = false
 				this.stop()
 				return
 			}

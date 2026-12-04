@@ -27,7 +27,7 @@ const REFUSALS = {
 	maintenance: 'Another update is running on this box. Try again when it is over.',
 	apps: 'Some apps are busy right now. Try again in a few minutes.',
 	nothing: 'The toolkit is already installed.',
-	unsupported: 'This system is not one the toolkit can be installed on from here.',
+	unsupported: 'The toolkit cannot be installed from here on this system.',
 }
 // the same sentences with the placeholder, as the language files hold them
 const KEYS = {
@@ -60,6 +60,7 @@ afterEach(() => {
 
 async function open(sys, table = {}) {
 	wrapper = mount(NvidiaToolkitModal, {
+		attachTo: document.body,
 		global: {
 			mocks: { $t: translator(table), $api: { sys: { getNvidiaToolkitStatus: vi.fn().mockResolvedValue(reply(idle)), startNvidiaToolkit: vi.fn().mockResolvedValue(reply(running('preparing'))), ...sys } } },
 			stubs: { 'b-button': withSlot, 'b-icon': true },
@@ -405,5 +406,95 @@ describe('following the NVIDIA toolkit installation', () => {
 		expect(w.find('pre').exists()).toBe(false)
 		expect(w.find('[data-nvidia-refusal]').text()).toContain(REFUSALS.maintenance)
 		expect(announcer()).toBe(REFUSALS.maintenance)
+	})
+
+	it('says no more of a lost connection once it gave up, shows no spinning steps, and offers Close', async () => {
+		vi.useFakeTimers()
+		const getNvidiaToolkitStatus = vi.fn().mockResolvedValueOnce(reply(running('installing'))).mockRejectedValue(down)
+		const w = await open({ getNvidiaToolkitStatus })
+		expect(w.find('[data-nvidia-close]').exists()).toBe(false)
+		await vi.advanceTimersByTimeAsync(10 * 60 * 1000 + 4000)
+		expect(w.text()).toContain('Status unknown, reopen this window.')
+		expect(w.text()).not.toContain('Connection lost, retrying...')
+		expect(w.find('ol').exists()).toBe(false)
+		expect(w.find('[data-nvidia-close]').exists()).toBe(true)
+		expect(install().exists()).toBe(false)
+	})
+
+	it('shows no current step for a phase it does not know', async () => {
+		vi.useFakeTimers()
+		const w = await open({ getNvidiaToolkitStatus: vi.fn().mockResolvedValue(reply(running('tuning'))) })
+		expect(w.findAll('[data-step]')).toHaveLength(4)
+		expect(current()).toEqual([])
+	})
+
+	it('puts the last step current while the job is finalizing', async () => {
+		vi.useFakeTimers()
+		await open({ getNvidiaToolkitStatus: vi.fn().mockResolvedValue(reply({ ...running(''), state: 'finalizing' })) })
+		expect(current()).toEqual(['configuring'])
+		expect(install().exists()).toBe(false)
+	})
+
+	it('does not leave the body empty for a state it does not know, and offers no install', async () => {
+		const w = await open({ getNvidiaToolkitStatus: vi.fn().mockResolvedValue(reply({ ...idle, state: 'paused' })) })
+		expect(w.text()).toContain('Status unknown, reopen this window.')
+		expect(install().exists()).toBe(false)
+		expect(w.find('[data-nvidia-close]').exists()).toBe(true)
+	})
+
+	it('has a sentence for a tool-less refusal without the names, and one for a refusal without a code', async () => {
+		let w = await open({ startNvidiaToolkit: vi.fn().mockRejectedValue(refusal('tools', [])) })
+		await install().trigger('click')
+		await flushPromises()
+		expect(w.find('[data-nvidia-refusal]').text()).toBe('This box lacks a tool the installation needs.')
+		await wrapper.unmount()
+		w = await open({ startNvidiaToolkit: vi.fn().mockRejectedValue(Object.assign(new Error('409'), { response: { status: 409, data: {} } })) })
+		await install().trigger('click')
+		await flushPromises()
+		expect(w.find('[data-nvidia-refusal]').text()).toBe('Could not start the installation.')
+	})
+
+	it('reads the code of an error that is not a 409 too', async () => {
+		const error = Object.assign(new Error('500'), { response: { status: 500, data: { data: { error_code: 'nothing' } } } })
+		const w = await open({ startNvidiaToolkit: vi.fn().mockRejectedValue(error) })
+		await install().trigger('click')
+		await flushPromises()
+		expect(w.find('[data-nvidia-refusal]').text()).toBe(REFUSALS.nothing)
+	})
+
+	it('does not point at a log that is empty', async () => {
+		const w = await runTo(failed('install', ''))
+		expect(w.find('pre').exists()).toBe(false)
+		expect(w.find('[data-nvidia-no-log]').text()).toBe('(no log)')
+	})
+
+	it('scrolls the log to its end as it grows', async () => {
+		vi.useFakeTimers()
+		const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(500)
+		const w = await open({ getNvidiaToolkitStatus: sequence(running('installing', 'one'), running('installing', 'one\ntwo')) })
+		await vi.advanceTimersByTimeAsync(2000)
+		expect(w.find('pre').text()).toBe('one\ntwo')
+		expect(w.find('pre').element.scrollTop).toBe(500)
+		height.mockRestore()
+	})
+
+	it('says in words which steps are done, in progress and to do', async () => {
+		await open({ getNvidiaToolkitStatus: vi.fn().mockResolvedValue(reply(running('installing'))) })
+		const marks = wrapper.findAll('[data-step]').map(li => li.find('.is-sr-only').text())
+		expect(marks).toEqual(['(done)', '(done)', '(in progress)', '(to do)'])
+	})
+
+	it('moves the focus to the heading when the Install button goes away', async () => {
+		vi.useFakeTimers()
+		await open({ getNvidiaToolkitStatus: sequence(idle, running('preparing')), startNvidiaToolkit: vi.fn().mockResolvedValue(reply(running('preparing'))) })
+		install().element.focus()
+		await install().trigger('click')
+		await flushPromises()
+		expect(document.activeElement).toBe(wrapper.find('h3').element)
+	})
+
+	it('speaks the French wording asked for', () => {
+		expect(fr['Waiting for Docker to see the card']).toBe('Docker cherche la carte')
+		expect(fr[REFUSALS.unsupported]).toBe('La boîte à outils ne peut pas être installée d\'ici sur ce système.')
 	})
 })

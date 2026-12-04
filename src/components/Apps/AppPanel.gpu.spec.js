@@ -53,8 +53,20 @@ describe('appPanel loadGpu', () => {
 		expect(get).toHaveBeenLastCalledWith(undefined)
 	})
 
+	it('reads the toolkit job only when the toolkit is what the card lacks', async () => {
+		const status = vi.fn().mockResolvedValue({ data: { data: { state: 'idle' } } })
+		for (const [nvidia, asked] of [[undefined, false], [{ state: 'ready' }, false], [{ state: 'no_driver' }, false], [{ state: 'no_toolkit' }, true], [{ state: 'not_configured' }, true]]) {
+			status.mockClear()
+			const ctx = context(vi.fn().mockResolvedValue({ data: { data: { ...info, nvidia } } }))
+			ctx.$api.sys = { getNvidiaToolkitStatus: status }
+			await run(ctx)
+			expect(status).toHaveBeenCalledTimes(asked ? 1 : 0)
+			expect(ctx.nvidiaInstall).toBe(asked)
+		}
+	})
+
 	it('offers the toolkit button only when the job answers, administrators only', async () => {
-		const get = vi.fn().mockResolvedValue({ data: { data: info } })
+		const get = vi.fn().mockResolvedValue({ data: { data: { ...info, nvidia: { state: 'no_toolkit' } } } })
 		const status = vi.fn().mockResolvedValue({ data: { data: { state: 'idle' } } })
 		const ctx = context(get, { nvidiaInstall: false })
 		ctx.$api.sys = { getNvidiaToolkitStatus: status }

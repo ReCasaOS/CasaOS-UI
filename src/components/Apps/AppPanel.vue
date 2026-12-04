@@ -1950,7 +1950,12 @@ export default {
 			} catch {
 				this.gpuInfo = null
 			}
-			// The Install button exists only for a core that has the toolkit job: its status read answered.
+			// The Install button exists only for a core that has the toolkit job (its status read answers), and only
+			// where the toolkit is what the card lacks: no request on a box without that situation.
+			if (!['no_toolkit', 'not_configured'].includes(this.gpuInfo?.nvidia?.state)) {
+				this.nvidiaInstall = false
+				return
+			}
 			try {
 				await this.$api.sys.getNvidiaToolkitStatus()
 				this.nvidiaInstall = true
