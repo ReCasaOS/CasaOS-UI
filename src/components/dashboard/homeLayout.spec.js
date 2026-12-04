@@ -12,7 +12,7 @@ describe('the layout of the home, from what was saved', () => {
 			expect(zones(homeLayout(saved, names))).toEqual({
 				bar: [],
 				top: ['home:cpu', 'home:mem', 'home:storage', 'home:net', 'home:backup'],
-				side: ['home:attention', 'home:fleet', 'module:scan', 'custom:ab12cd34'],
+				side: ['home:attention', 'home:fleet', 'home:monitors', 'module:scan', 'custom:ab12cd34'],
 				below: [],
 			})
 		}
@@ -21,18 +21,18 @@ describe('the layout of the home, from what was saved', () => {
 	it('keeps the home\'s cards first for an account that only ordered its widgets', () => {
 		const saved = [{ name: 'custom:ab12cd34', show: true }, { name: 'clock', show: true }, { name: 'module:scan', show: false }]
 		const layout = homeLayout(saved, names)
-		expect(zones(layout).side).toEqual(['home:attention', 'home:fleet', 'custom:ab12cd34'])
+		expect(zones(layout).side).toEqual(['home:attention', 'home:fleet', 'home:monitors', 'custom:ab12cd34'])
 		expect(layout.find(card => card.name === 'module:scan')).toEqual({ name: 'module:scan', show: false, zone: 'side' })
 	})
 
 	it.each([
 		['a saved order', [{ name: 'home:net', show: true }, { name: 'home:cpu', show: true }], l => zones(l).top, ['home:net', 'home:backup', 'home:cpu', 'home:mem', 'home:storage']],
 		['a hidden card', [{ name: 'home:mem', show: false }], l => zones(l).top, ['home:cpu', 'home:storage', 'home:net', 'home:backup']],
-		['a card moved to the left column', [{ name: 'home:storage', show: true, zone: 'side' }], l => zones(l).side, ['home:storage', 'home:attention', 'home:fleet', 'module:scan', 'custom:ab12cd34']],
+		['a card moved to the left column', [{ name: 'home:storage', show: true, zone: 'side' }], l => zones(l).side, ['home:storage', 'home:attention', 'home:fleet', 'home:monitors', 'module:scan', 'custom:ab12cd34']],
 		['a card moved under the apps', [{ name: 'home:attention', show: true, zone: 'below' }], l => zones(l).below, ['home:attention']],
 		['an API widget made a chip', [{ name: 'custom:ab12cd34', show: true, size: 'compact' }], l => zones(l).bar, ['custom:ab12cd34']],
 		['a chip that also has a zone: the chip wins', [{ name: 'custom:ab12cd34', show: true, size: 'compact', zone: 'below' }], l => zones(l).bar, ['custom:ab12cd34']],
-		['a zone the card may not go to', [{ name: 'home:fleet', show: true, zone: 'top' }, { name: 'module:scan', show: true, zone: 'bar' }], l => zones(l).side, ['home:attention', 'home:fleet', 'module:scan', 'custom:ab12cd34']],
+		['a zone the card may not go to', [{ name: 'home:fleet', show: true, zone: 'top' }, { name: 'module:scan', show: true, zone: 'bar' }], l => zones(l).side, ['home:attention', 'home:fleet', 'home:monitors', 'module:scan', 'custom:ab12cd34']],
 		['a zone that does not exist', [{ name: 'home:cpu', show: true, zone: 'attic' }], l => zones(l).top.includes('home:cpu'), true],
 		['what needs attention saved as hidden: it stays shown', [{ name: 'home:attention', show: false }], l => l.find(card => card.name === 'home:attention').show, true],
 	])('follows %s', (_, saved, read, expected) => {
@@ -43,7 +43,7 @@ describe('the layout of the home, from what was saved', () => {
 		// saved while the fleet had no box, by an account that could not read the backups
 		const saved = [{ name: 'module:scan', show: true }, { name: 'home:attention', show: true }, { name: 'home:net', show: true }, { name: 'home:cpu', show: true }, { name: 'home:mem', show: true }, { name: 'home:storage', show: true }]
 		const layout = homeLayout(saved, names)
-		expect(zones(layout).side).toEqual(['module:scan', 'home:attention', 'home:fleet', 'custom:ab12cd34'])
+		expect(zones(layout).side).toEqual(['module:scan', 'home:attention', 'home:fleet', 'home:monitors', 'custom:ab12cd34'])
 		expect(zones(layout).top).toEqual(['home:net', 'home:backup', 'home:cpu', 'home:mem', 'home:storage'])
 	})
 
@@ -95,7 +95,7 @@ describe('moving a card', () => {
 	it('goes up and down among the shown cards of its zone, over a hidden one', () => {
 		expect(zones(moveInZone(start, 'home:storage', -1)).top).toEqual(['home:storage', 'home:cpu', 'home:net', 'home:backup'])
 		expect(zones(moveInZone(start, 'home:cpu', 1)).top).toEqual(['home:storage', 'home:cpu', 'home:net', 'home:backup'])
-		expect(zones(moveInZone(start, 'module:scan', -1)).side).toEqual(['home:attention', 'module:scan', 'home:fleet', 'custom:ab12cd34'])
+		expect(zones(moveInZone(start, 'module:scan', -1)).side).toEqual(['home:attention', 'home:fleet', 'module:scan', 'home:monitors', 'custom:ab12cd34'])
 	})
 
 	it('stays where it is at the end of its zone, when it is hidden, or when it is not there', () => {
@@ -106,8 +106,8 @@ describe('moving a card', () => {
 	})
 
 	it('goes last in the zone it is moved to, and nowhere it may not go', () => {
-		expect(zones(moveToZone(start, 'home:net', 'side')).side).toEqual(['home:attention', 'home:fleet', 'module:scan', 'custom:ab12cd34', 'home:net'])
-		expect(moveToZone(start, 'home:fleet', 'top')).toBe(start)
+		expect(zones(moveToZone(start, 'home:net', 'side')).side).toEqual(['home:attention', 'home:fleet', 'home:monitors', 'module:scan', 'custom:ab12cd34', 'home:net'])
+		expect(moveToZone(start, 'home:fleet', 'home:monitors', 'top')).toBe(start)
 		expect(moveToZone(start, 'module:scan', 'bar')).toBe(start)
 		expect(moveToZone(start, 'home:net', 'top')).toBe(start)
 	})

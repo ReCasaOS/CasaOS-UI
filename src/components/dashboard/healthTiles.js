@@ -124,6 +124,37 @@ export function fleetPanel(status) {
 	return { total: boxes.length, online: boxes.filter(box => box.state === 'online').length, boxes }
 }
 
+// When an outage began, as a card says it: the hour, with the day when it is not today's.
+function since(value, now) {
+	const date = new Date(value)
+	if (Number.isNaN(date.getTime()))
+		return ''
+	const hour = { hour: '2-digit', minute: '2-digit' }
+	return date.toDateString() === new Date(now).toDateString() ? date.toLocaleTimeString([], hour) : date.toLocaleString([], { day: 'numeric', month: 'short', ...hour })
+}
+
+// What the last read of a watched address said (GET /v1/sys/monitors), as { level, text }: its status and the time to the answer, or
+// that it does not answer. An address is down after three failed reads: one or two are said as they are, in orange.
+export function monitorReading(monitor, t, now = Date.now()) {
+	const code = Number.isInteger(monitor?.code) && monitor.code > 0 ? monitor.code : 0
+	if (monitor?.status === 'down') {
+		const from = since(monitor.since, now)
+		return { level: 'danger', text: from ? t('No answer since {time}', { time: from }) : t('No answer') }
+	}
+	if (!monitor?.checked)
+		return { level: 'none', text: t('Waiting for the first read') }
+	if (monitor.error)
+		return { level: 'warning', text: code ? t('Answered {code}', { code }) : t('No answer') }
+	return { level: 'ok', text: `${code} · ${Number.isFinite(monitor.ms) ? Math.round(monitor.ms) : 0} ms` }
+}
+
+// The card of the watched addresses: null when none is watched.
+export function monitorsPanel(list, t, now = Date.now()) {
+	const rows = (Array.isArray(list) ? list : []).filter(monitor => monitor && typeof monitor.id === 'string')
+		.map(monitor => ({ key: monitor.id, name: monitor.name, ...monitorReading(monitor, t, now) }))
+	return rows.length ? { total: rows.length, up: rows.filter(row => row.level === 'ok').length, rows } : null
+}
+
 // the core raises its own alert for a box after as long
 const FLEET_GONE_MS = 10 * 60 * 1000
 
@@ -168,7 +199,7 @@ function raidItems(arrays, t) {
 	return items
 }
 
-export function attentionItems({ health, snapraid, backup, fleet, mounts, guard, rebuild, raid }, t, now = Date.now()) {
+export function attentionItems({ health, snapraid, backup, fleet, mounts, guard, rebuild, raid, monitors }, t, now = Date.now()) {
 	const items = []
 	if (health === 'failed') {
 		items.push({ key: 'disk', level: 'danger', text: t('The system drive reports a failure') })
@@ -193,6 +224,10 @@ export function attentionItems({ health, snapraid, backup, fleet, mounts, guard,
 		if (box.state === 'offline' && now - Date.parse(box.lastSeen) >= FLEET_GONE_MS) {
 			items.push({ key: `fleet_${box.key}`, level: 'warning', text: t('The box {name} is offline', { name: box.name }) })
 		}
+	}
+	for (const monitor of Array.isArray(monitors) ? monitors : []) {
+		if (monitor?.status === 'down')
+			items.push({ key: `monitor_${monitor.id}`, level: 'warning', text: t('The address {name} does not answer', { name: monitor.name }) })
 	}
 	items.push(...guardItems(guard, t))
 	items.push(...raidItems(raid, t))

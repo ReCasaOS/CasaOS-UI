@@ -14,6 +14,7 @@ import UpdateModal from './settings/UpdateModal.vue'
 import LogsSettingsModal from './settings/LogsSettingsModal.vue'
 import ApiWidgetsModal from './settings/ApiWidgetsModal.vue'
 import ApiWidgetEditor from './apiWidgets/ApiWidgetEditor.vue'
+import MonitorsModal from './settings/MonitorsModal.vue'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
 import pt from '@/assets/lang/pt_BR.json'
@@ -21,6 +22,7 @@ import createEventBus from '@/events/eventBus'
 import events from '@/events/events'
 import { fleetApi } from '@/service/fleet'
 import { hasLogs } from '@/components/Logs/entry'
+import { listMonitors } from '@/service/monitors'
 
 // The locale table is assembled with webpack's `require.context`, which Vite has
 // no equivalent for; TopBar only reads the language names from it.
@@ -28,6 +30,7 @@ vi.mock('@/assets/lang', () => ({ default: { en_us: { lang_name: 'English' } } }
 vi.mock('@/service/fleet', () => ({ fleetApi: { status: vi.fn(() => new Promise(() => {})) } }))
 vi.mock('@/components/Logs/entry', () => ({ hasLogs: vi.fn() }))
 vi.mock('@/service/logs', () => ({ logsApi: {} }))
+vi.mock('@/service/monitors', () => ({ listMonitors: vi.fn(() => new Promise(() => {})) }))
 
 // From the project root: import.meta.url is not a file URL under happy-dom.
 const source = readFileSync('src/components/TopBar.vue', 'utf8')
@@ -119,6 +122,7 @@ describe('the anonymous statistics switch', () => {
 			getAlerts: vi.fn(),
 			getFeeds: vi.fn(),
 			getWeather: vi.fn(),
+			getMonitors: vi.fn(),
 			getModules: vi.fn(),
 			getFleet: vi.fn(),
 			getSync: vi.fn(),
@@ -324,6 +328,7 @@ describe('the automatic update row', () => {
 			getAlerts: vi.fn(),
 			getFeeds: vi.fn(),
 			getWeather: vi.fn(),
+			getMonitors: vi.fn(),
 			getModules: vi.fn(),
 			getFleet: vi.fn(),
 			getSync: vi.fn(),
@@ -535,6 +540,7 @@ describe('the alerts row', () => {
 			getAlerts: vi.fn(),
 			getFeeds: vi.fn(),
 			getWeather: vi.fn(),
+			getMonitors: vi.fn(),
 			getModules: vi.fn(),
 			getFleet: vi.fn(),
 			getSync: vi.fn(),
@@ -701,6 +707,7 @@ describe('the modules row', () => {
 			getAlerts: vi.fn(),
 			getFeeds: vi.fn(),
 			getWeather: vi.fn(),
+			getMonitors: vi.fn(),
 			getModules: vi.fn(),
 			getFleet: vi.fn(),
 			getSync: vi.fn(),
@@ -1043,6 +1050,7 @@ describe('the fleet row', () => {
 			getAlerts: vi.fn(),
 			getFeeds: vi.fn(),
 			getWeather: vi.fn(),
+			getMonitors: vi.fn(),
 			getModules: vi.fn(),
 			getOs: vi.fn(),
 			getFleet: vi.fn(),
@@ -1125,7 +1133,7 @@ describe('the logs row', () => {
 
 	it('asks when the bar mounts', () => {
 		const vm = { $EventBus: createEventBus() }
-		for (const name of ['getAlerts', 'getFeeds', 'getWeather', 'getLogs', 'getModules', 'getFleet', 'getSync', 'getOs', 'checkVersion', 'getUserInfo', 'getUsbStatus', 'getTelemetry', 'getAutoUpdate', 'getHardwareInfo', 'onTelemetryChanged'])
+		for (const name of ['getAlerts', 'getFeeds', 'getWeather', 'getMonitors', 'getLogs', 'getModules', 'getFleet', 'getSync', 'getOs', 'checkVersion', 'getUserInfo', 'getUsbStatus', 'getTelemetry', 'getAutoUpdate', 'getHardwareInfo', 'onTelemetryChanged'])
 			vm[name] = vi.fn()
 
 		mountBar(vm)
@@ -1332,5 +1340,44 @@ describe('the dashboard settings saved from the bar', () => {
 		expect(en['Compact tiles']).toBe('Compact tiles')
 		expect(fr['Compact tiles']).toBe('Tuiles compactes')
 		expect(pt['Compact tiles']).toBeTruthy()
+	})
+})
+
+// The Address monitoring row: the owner's, and only against a core that has the route (an older one answers 400).
+describe('the address monitoring row', () => {
+	function bar(isAdmin) {
+		const vm = {
+			monitorsAvailable: false,
+			$store: { getters: { isAdmin } },
+			$buefy: { modal: { open: vi.fn() } },
+			$refs: { settingsDrop: { toggle: vi.fn() } },
+		}
+		for (const name of ['getMonitors', 'showMonitors'])
+			vm[name] = TopBar.methods[name].bind(vm)
+		return vm
+	}
+
+	it('shows once the core answers, and opens the window', async () => {
+		listMonitors.mockReset().mockResolvedValue([])
+		const vm = bar(true)
+		vm.getMonitors()
+		await flushPromises()
+		expect(vm.monitorsAvailable).toBe(true)
+
+		vm.showMonitors()
+		expect(vm.$buefy.modal.open.mock.calls[0][0].component).toBe(MonitorsModal)
+		expect(source).toMatch(/<div v-if="\$store\.getters\.isAdmin && monitorsAvailable"/)
+	})
+
+	it('shows no row against an older core, and does not ask for another account', async () => {
+		listMonitors.mockReset().mockRejectedValue(new Error('400'))
+		const vm = bar(true)
+		vm.getMonitors()
+		await flushPromises()
+		expect(vm.monitorsAvailable).toBe(false)
+
+		listMonitors.mockReset()
+		bar(false).getMonitors()
+		expect(listMonitors).not.toHaveBeenCalled()
 	})
 })

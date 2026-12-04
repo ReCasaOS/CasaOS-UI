@@ -148,6 +148,15 @@
 								<b-switch v-model="service.privileged" />
 							</b-field>
 
+							<!-- gpuInfo is null when the box cannot say (older box, not the owner): then no switch -->
+							<div v-if="gpuInfo" class="mb-4">
+								<!-- the name and the status are the label's own text: the input is named by the first and described by the second, one pair per service -->
+								<b-switch v-model="service.gpu" data-gpu-switch>
+									<span class="has-text-weight-semibold">{{ $t('Use the GPU') }}</span>
+									<span :id="`gpu-status-${key}`" class="help is-block" data-gpu-status>{{ gpuStatus(key) }}</span>
+								</b-switch>
+							</div>
+
 							<b-field :label="$t('Memory Limit')" class="mb-5">
 								<b-slider :custom-formatter="(v) => markData[v]" :max="markData.length - 1" :min="0" :step="1" :model-value="memoryIndex(service)" class="mx-2" @update:model-value="(v) => (service.deploy.resources.limits.memory = markData[v])">
 									<b-slider-tick v-for="(mark, index) in markData" :key="mark" :value="index">
@@ -236,6 +245,7 @@ import { nanoid } from 'nanoid'
 import find from 'lodash/find'
 import isArray from 'lodash/isArray'
 import isObject from 'lodash/isObject'
+import isPlainObject from 'lodash/isPlainObject'
 import InputGroup from '../forms/InputGroup.vue'
 import EnvInputGroup from '../forms/EnvInputGroup.vue'
 import CommandsInput from '../forms/CommandsInput.vue'
@@ -353,6 +363,11 @@ export default {
 	},
 	props: {
 		state: String,
+		// what the box says of its graphics cards (GET /gpu), null when it cannot say
+		gpuInfo: {
+			type: Object,
+			default: null,
+		},
 		totalMemory: {
 			type: Number,
 			required: true,
@@ -652,6 +667,7 @@ export default {
 				case 'resources':
 					parts = [
 						service.privileged ? this.$t('Privileged') : '',
+						this.gpuInfo && service.gpu ? 'GPU' : '',
 						// the whole memory of the box is what an app has when nothing was set
 						this.$t('Memory {value}', { value: megabytes && megabytes < this.totalMemory ? size : this.$t('no limit') }),
 						this.$t('CPU {value}', { value: limits.cpus || this.$t('no limit') }),
@@ -772,6 +788,22 @@ export default {
 			return results
 		},
 
+		// the line under the GPU switch: what the box has and what this service does with it
+		gpuStatus(key) {
+			const info = this.gpuInfo
+			const name = (info.cards || []).map(card => card.name).join(', ') || 'GPU'
+			switch (info.reason) {
+				case 'no_card': return this.$t('No GPU on this box')
+				case 'no_render_node': return this.$t('{name} — its driver is not loaded. The app runs without the GPU.', { name })
+				case 'nvidia_not_supported': return this.$t('NVIDIA — not supported yet')
+			}
+			switch (info.services?.[key]?.state) {
+				case 'active': return this.$t('{name} — in use', { name })
+				case 'pending': return this.$t('{name} — restart the app to use it', { name })
+				default: return name
+			}
+		},
+
 		// what is wrong with the labels of a service as the form holds them
 		labelProblemsOf(key, service) {
 			return labelProblems(service.labels || [], this.knownLabels[key])
@@ -842,6 +874,8 @@ export default {
 			// one, since an undefined key comes out of the save as `build: null`
 			if (composeServicesItemInput.build)
 				composeServicesItem.build = composeServicesItemInput.build
+			// the GPU intent the store (or the form) wrote; a flat flag for the form
+			composeServicesItem.gpu = composeServicesItemInput['x-casaos']?.gpu === true
 			// Envs
 			if (composeServicesItemInput.environment) {
 				const envArray = Array.isArray(composeServicesItemInput.environment)
@@ -1081,6 +1115,11 @@ export default {
 				// below, an undefined image came out as `image: null`, which compose refuses.
 				if (!service.image)
 					delete outputService.image
+				// only the intent goes to the file, never the flat flag; a service that never
+				// asked stays as it was
+				delete outputService.gpu
+				if (service.gpu)
+					outputService['x-casaos'] = { gpu: true }
 				// memory
 				outputService.deploy.resources.limits.memory = `${service.deploy.resources.limits.memory}M`
 				// cpus is a hard cap, and the field is free text: anything that is not a
@@ -1133,6 +1172,14 @@ export default {
 						delete yaml.services[key].labels
 					delete yaml.services[key]?.network_mode
 					delete yaml.services[key]?.networks
+					// the merge cannot delete: take the intent out here, ON comes back from ConfigData
+					const xCasaos = yaml.services[key]['x-casaos']
+					// prune only the intent (`gpu: true`): any other x-casaos, a hand-written `gpu: false` included, stays as the file had it
+					if (isPlainObject(xCasaos) && xCasaos.gpu === true && typeof val.services[key]?.gpu === 'boolean') {
+						delete xCasaos.gpu
+						if (!Object.keys(xCasaos).length)
+							delete yaml.services[key]['x-casaos']
+					}
 					// merge would otherwise resurrect a cpus limit the user just cleared,
 					// since clearing it means ConfigData no longer carries the key.
 					delete yaml.services[key]?.deploy?.resources?.limits?.cpus

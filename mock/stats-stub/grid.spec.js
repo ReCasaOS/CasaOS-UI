@@ -317,3 +317,21 @@ describe('the stub of the cards of the modules', () => {
 		expect(ask('POST', '/v1/wake_on_lan/wake-all', {}, state).status).toBe(200)
 	})
 })
+
+describe('the stub of the watched addresses', () => {
+	it('lists them, reads a new one at the next list, and refuses what is not an address', () => {
+		const state = newGridState()
+		const call = (method, path, body) => handleGrid({ method, path, body }, state)
+		const list = () => call('GET', '/v1/sys/monitors').body.data.monitors
+
+		expect(list().map(monitor => monitor.status)).toEqual(['up', 'up', 'down'])
+		expect(call('POST', '/v1/sys/monitors', { name: 'NAS', url: 'nas.lan' }).status).toBe(400)
+		const added = call('POST', '/v1/sys/monitors', { name: 'NAS', url: 'http://nas.lan' }).body.data
+		expect(added.status).toBe('pending')
+		expect(list().at(-1)).toMatchObject({ id: added.id, status: 'up' })
+		expect(call('PUT', `/v1/sys/monitors/${added.id}`, { name: 'Box', url: 'http://nas.lan' }).body.data.name).toBe('Box')
+		expect(call('DELETE', `/v1/sys/monitors/${added.id}`).status).toBe(200)
+		expect(call('DELETE', `/v1/sys/monitors/${added.id}`).status).toBe(404)
+		expect(list()).toHaveLength(3)
+	})
+})
