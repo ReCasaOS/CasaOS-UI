@@ -127,3 +127,44 @@ it('reloads after two minutes even if the backend never answers', async () => {
 		reload.mockRestore()
 	}
 })
+
+// A box that skipped releases gets the notes of each one from the core (#243), every
+// release opening with "## [0.5.N] - date": one tab per release, newest first.
+const notesOf = (...versions) => `${versions.map(v => `## [${v}] - 2026-12-04\n\n- change of ${v}\n\n[${v}]: https://example.test/v${v}`).join('\n\n')}\n\n`
+
+function openNotes(changeLog) {
+	return shallowMount(UpdateModal, {
+		props: { changeLog },
+		// the tab items sit in b-tabs' default slot, which a shallow stub leaves out otherwise
+		global: { renderStubDefaultSlot: true, mocks: { $t: key => key, $api: {} } },
+	})
+}
+
+it('shows one tab per release, the newest open, and the next one on a click', async () => {
+	const wrapper = openNotes(`${notesOf('0.5.3', '0.5.2', '0.5.1')}Older versions are not shown here: [all releases](https://example.test/releases).\n`)
+	expect(wrapper.findAll('b-tab-item-stub').map(t => t.attributes('label'))).toEqual(['v0.5.3', 'v0.5.2', 'v0.5.1'])
+	const notes = () => wrapper.find('.update-info-container')
+	expect(notes().text()).toContain('change of 0.5.3')
+	expect(notes().text()).not.toContain('change of 0.5.2')
+	// the heading still links to its release
+	expect(notes().find('a').attributes('href')).toBe('https://example.test/v0.5.3')
+	await wrapper.setData({ noteTab: 2 })
+	expect(notes().text()).toContain('change of 0.5.1')
+	// the cut is said once, under the tabs, not inside the oldest one
+	expect(notes().text()).not.toContain('Older versions')
+	expect(wrapper.find('.release-older a').attributes('href')).toBe('https://example.test/releases')
+})
+
+it('keeps a heading inside a code block and a link defined in another release', () => {
+	const wrapper = openNotes('## [0.5.2] - d\n\n- see [0.5.1]\n\n```\n## [9.9.9] not a release\n```\n\n## [0.5.1] - d\n\n- one\n\n[0.5.1]: https://example.test/v0.5.1\n')
+	expect(wrapper.findAll('b-tab-item-stub').map(t => t.attributes('label'))).toEqual(['v0.5.2', 'v0.5.1'])
+	expect(wrapper.find('.update-info-container').text()).toContain('## [9.9.9] not a release')
+	expect(wrapper.find('.update-info-container li a').attributes('href')).toBe('https://example.test/v0.5.1')
+})
+
+it('shows a single release as before, with no tabs', () => {
+	const wrapper = openNotes(`${notesOf('0.5.3')}Older versions are not shown here: [all releases](https://example.test/releases).\n`)
+	expect(wrapper.find('b-tabs-stub').exists()).toBe(false)
+	expect(wrapper.find('.release-older').exists()).toBe(false)
+	expect(wrapper.find('.update-info-container').text()).toContain('Older versions are not shown here')
+})

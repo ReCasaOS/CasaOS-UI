@@ -19,10 +19,15 @@
 				<div v-if="!isUpdating && !logOnly" class="_head">
 					<p class="_name _text">{{ $t('What changes') }}</p>
 				</div>
+				<!-- a box that skipped releases reads each one's notes (#243): a tab per release, newest first -->
+				<b-tabs v-if="!isUpdating && !logOnly && notes.tabs.length > 1" v-model="noteTab" :animated="false" class="release-tabs" size="is-small">
+					<b-tab-item v-for="tab in notes.tabs" :key="tab.label" :label="tab.label" />
+				</b-tabs>
 				<div ref="log" class="fixed-height">
 					<div v-if="!isUpdating && !logOnly" v-dompurify-html="markdownToHtml" class="update-info-container  is-size-14px"></div>
 					<pre v-else class="update-log is-size-14px">{{ updateLogText }}</pre>
 				</div>
+				<div v-if="!isUpdating && !logOnly && notes.older" v-dompurify-html="notes.older" class="release-older is-size-7 _has-text-gray mt-2"></div>
 			</section>
 		</section>
 		<!-- Modal-Card Body End -->
@@ -70,6 +75,7 @@ export default {
 			isUpdating: false,
 			markdown: ``,
 			updateLogs: ``,
+			noteTab: 0,
 		}
 	},
 	mounted() {
@@ -93,7 +99,30 @@ export default {
 	},
 	computed: {
 		markdownToHtml() {
-			return marked.parse(this.changeLog)
+			const tabs = this.notes.tabs
+			return tabs.length > 1 ? tabs[this.noteTab]?.html ?? '' : marked.parse(this.changeLog)
+		},
+		// The core sends the notes of every release after this box's (core v0.4.148), each opening
+		// with "## [0.5.N] - date". Split on parsed tokens: a heading inside a code block stays where
+		// it is, and a reference link was resolved against the whole text before the split.
+		notes() {
+			const lead = []
+			const tabs = []
+			let older = ''
+			for (const token of marked.lexer(this.changeLog)) {
+				const version = token.type === 'heading' && token.depth === 2 && /^\[v?([^\]]+)\]/.exec(token.text)?.[1]
+				if (version)
+					tabs.push({ label: `v${version}`, tokens: [token] })
+				// the core's own last line when it cut the list (service/release_notes.go): under the tabs, not in the oldest one
+				else if (token.type === 'paragraph' && token.text.startsWith('Older versions are not shown here'))
+					older = marked.parser([token])
+				else
+					(tabs.at(-1)?.tokens ?? lead).push(token)
+			}
+			if (tabs.length < 2)
+				return { tabs: [], older: '' }
+			tabs[0].tokens.unshift(...lead)
+			return { tabs: tabs.map(tab => ({ label: tab.label, html: marked.parser(tab.tokens) })), older }
 		},
 		// the log of an update that failed ends on the installer's own words for it
 		logFailed() {
@@ -106,6 +135,10 @@ export default {
 		},
 	},
 	watch: {
+		noteTab() {
+			if (this.$refs.log)
+				this.$refs.log.scrollTop = 0
+		},
 		updateLogs() {
 			this.$nextTick(() => {
 				const log = this.$refs.log
@@ -224,6 +257,15 @@ export default {
 .fixed-height {
 	max-height: 20rem;
 	overflow-y: auto;
+}
+
+// a bar only: the notes under it are the one panel, so the empty tab panels take no room
+.update-modal .release-tabs {
+	margin-bottom: 0.75rem;
+
+	.tab-content {
+		display: none;
+	}
 }
 
 .update-log {
