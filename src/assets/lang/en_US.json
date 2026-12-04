@@ -4367,5 +4367,19 @@
 	"Answered {code}": "Answered {code}",
 	"The address {name} does not answer": "The address {name} does not answer",
 	"An address the box watches stops answering": "An address the box watches stops answering",
-	"Address to watch": "Address to watch"
+	"Address to watch": "Address to watch",
+	"Private registries": "Private registries",
+	"The registries this box signs in to, to pull the images of apps that are not public. The box tries the login before it keeps it. The next pull uses it.": "The registries this box signs in to, to pull the images of apps that are not public. The box tries the login before it keeps it. The next pull uses it.",
+	"No private registry yet.": "No private registry yet.",
+	"Registry": "Registry",
+	"User name": "User name",
+	"Give the user name.": "Give the user name.",
+	"Password or token": "Password or token",
+	"Give the password or the token.": "Give the password or the token.",
+	"Add a registry": "Add a registry",
+	"The name of the registry, with its port when it has one: ghcr.io, registry.example.org:5000": "The name of the registry, with its port when it has one: ghcr.io, registry.example.org:5000",
+	"Leave empty for Docker Hub.": "Leave empty for Docker Hub.",
+	"The registries could not be loaded: {error}": "The registries could not be loaded: {error}",
+	"Forget the login of {name}? The apps that pull from it will not be updated any more.": "Forget the login of {name}? The apps that pull from it will not be updated any more.",
+	"Not signed in: {error}": "Not signed in: {error}"
 }

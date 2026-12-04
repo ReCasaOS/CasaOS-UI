@@ -15,6 +15,8 @@ import LogsSettingsModal from './settings/LogsSettingsModal.vue'
 import ApiWidgetsModal from './settings/ApiWidgetsModal.vue'
 import ApiWidgetEditor from './apiWidgets/ApiWidgetEditor.vue'
 import MonitorsModal from './settings/MonitorsModal.vue'
+import RegistriesModal from './settings/RegistriesModal.vue'
+import { listRegistries } from '@/service/registries'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
 import pt from '@/assets/lang/pt_BR.json'
@@ -31,6 +33,7 @@ vi.mock('@/service/fleet', () => ({ fleetApi: { status: vi.fn(() => new Promise(
 vi.mock('@/components/Logs/entry', () => ({ hasLogs: vi.fn() }))
 vi.mock('@/service/logs', () => ({ logsApi: {} }))
 vi.mock('@/service/monitors', () => ({ listMonitors: vi.fn(() => new Promise(() => {})) }))
+vi.mock('@/service/registries', () => ({ listRegistries: vi.fn(() => new Promise(() => {})) }))
 
 // From the project root: import.meta.url is not a file URL under happy-dom.
 const source = readFileSync('src/components/TopBar.vue', 'utf8')
@@ -123,6 +126,7 @@ describe('the anonymous statistics switch', () => {
 			getFeeds: vi.fn(),
 			getWeather: vi.fn(),
 			getMonitors: vi.fn(),
+			getRegistries: vi.fn(),
 			getModules: vi.fn(),
 			getFleet: vi.fn(),
 			getSync: vi.fn(),
@@ -329,6 +333,7 @@ describe('the automatic update row', () => {
 			getFeeds: vi.fn(),
 			getWeather: vi.fn(),
 			getMonitors: vi.fn(),
+			getRegistries: vi.fn(),
 			getModules: vi.fn(),
 			getFleet: vi.fn(),
 			getSync: vi.fn(),
@@ -541,6 +546,7 @@ describe('the alerts row', () => {
 			getFeeds: vi.fn(),
 			getWeather: vi.fn(),
 			getMonitors: vi.fn(),
+			getRegistries: vi.fn(),
 			getModules: vi.fn(),
 			getFleet: vi.fn(),
 			getSync: vi.fn(),
@@ -708,6 +714,7 @@ describe('the modules row', () => {
 			getFeeds: vi.fn(),
 			getWeather: vi.fn(),
 			getMonitors: vi.fn(),
+			getRegistries: vi.fn(),
 			getModules: vi.fn(),
 			getFleet: vi.fn(),
 			getSync: vi.fn(),
@@ -1051,6 +1058,7 @@ describe('the fleet row', () => {
 			getFeeds: vi.fn(),
 			getWeather: vi.fn(),
 			getMonitors: vi.fn(),
+			getRegistries: vi.fn(),
 			getModules: vi.fn(),
 			getOs: vi.fn(),
 			getFleet: vi.fn(),
@@ -1133,7 +1141,7 @@ describe('the logs row', () => {
 
 	it('asks when the bar mounts', () => {
 		const vm = { $EventBus: createEventBus() }
-		for (const name of ['getAlerts', 'getFeeds', 'getWeather', 'getMonitors', 'getLogs', 'getModules', 'getFleet', 'getSync', 'getOs', 'checkVersion', 'getUserInfo', 'getUsbStatus', 'getTelemetry', 'getAutoUpdate', 'getHardwareInfo', 'onTelemetryChanged'])
+		for (const name of ['getAlerts', 'getFeeds', 'getWeather', 'getMonitors', 'getRegistries', 'getLogs', 'getModules', 'getFleet', 'getSync', 'getOs', 'checkVersion', 'getUserInfo', 'getUsbStatus', 'getTelemetry', 'getAutoUpdate', 'getHardwareInfo', 'onTelemetryChanged'])
 			vm[name] = vi.fn()
 
 		mountBar(vm)
@@ -1379,5 +1387,44 @@ describe('the address monitoring row', () => {
 		listMonitors.mockReset()
 		bar(false).getMonitors()
 		expect(listMonitors).not.toHaveBeenCalled()
+	})
+})
+
+// The Private registries row: the owner's, and only against an app management that has the route (an older one answers 400).
+describe('the private registries row', () => {
+	function bar(isAdmin) {
+		const vm = {
+			registriesAvailable: false,
+			$store: { getters: { isAdmin } },
+			$buefy: { modal: { open: vi.fn() } },
+			$refs: { settingsDrop: { toggle: vi.fn() } },
+		}
+		for (const name of ['getRegistries', 'showRegistries'])
+			vm[name] = TopBar.methods[name].bind(vm)
+		return vm
+	}
+
+	it('shows once the box answers, and opens the window', async () => {
+		listRegistries.mockReset().mockResolvedValue([])
+		const vm = bar(true)
+		vm.getRegistries()
+		await flushPromises()
+		expect(vm.registriesAvailable).toBe(true)
+
+		vm.showRegistries()
+		expect(vm.$buefy.modal.open.mock.calls[0][0].component).toBe(RegistriesModal)
+		expect(source).toContain('<div v-if="$store.getters.isAdmin && registriesAvailable"')
+	})
+
+	it('shows no row against an older box, and does not ask for another account', async () => {
+		listRegistries.mockReset().mockRejectedValue(new Error('400'))
+		const vm = bar(true)
+		vm.getRegistries()
+		await flushPromises()
+		expect(vm.registriesAvailable).toBe(false)
+
+		listRegistries.mockReset()
+		bar(false).getRegistries()
+		expect(listRegistries).not.toHaveBeenCalled()
 	})
 })

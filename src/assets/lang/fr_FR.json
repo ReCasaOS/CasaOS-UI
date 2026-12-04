@@ -4369,5 +4369,19 @@
 	"Answered {code}": "A répondu {code}",
 	"The address {name} does not answer": "L'adresse {name} ne répond pas",
 	"An address the box watches stops answering": "Une adresse surveillée par la box ne répond plus",
-	"Address to watch": "Adresse à surveiller"
+	"Address to watch": "Adresse à surveiller",
+	"Private registries": "Registres privés",
+	"The registries this box signs in to, to pull the images of apps that are not public. The box tries the login before it keeps it. The next pull uses it.": "Les registres auxquels cette box se connecte pour tirer les images d'apps qui ne sont pas publiques. La box essaie la connexion avant de la garder. Le prochain téléchargement s'en sert.",
+	"No private registry yet.": "Aucun registre privé pour l'instant.",
+	"Registry": "Registre",
+	"User name": "Identifiant",
+	"Give the user name.": "Indiquez l'identifiant.",
+	"Password or token": "Mot de passe ou jeton",
+	"Give the password or the token.": "Indiquez le mot de passe ou le jeton.",
+	"Add a registry": "Ajouter un registre",
+	"The name of the registry, with its port when it has one: ghcr.io, registry.example.org:5000": "Le nom du registre, avec son port s'il en a un : ghcr.io, registry.example.org:5000",
+	"Leave empty for Docker Hub.": "Laissez vide pour Docker Hub.",
+	"The registries could not be loaded: {error}": "Les registres n'ont pas pu être chargés : {error}",
+	"Forget the login of {name}? The apps that pull from it will not be updated any more.": "Oublier la connexion à {name} ? Les apps qui en tirent leurs images ne seront plus mises à jour.",
+	"Not signed in: {error}": "Connexion non faite : {error}"
 }
