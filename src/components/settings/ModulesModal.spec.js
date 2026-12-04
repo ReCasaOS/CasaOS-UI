@@ -31,9 +31,9 @@ const PLAN_ID = `m1-${'ab'.repeat(16)}`
 const PLAN_ID_2 = `m1-${'cd'.repeat(16)}`
 const URL_OK = 'https://github.com/ReCasaOS/CasaOS-VirtManagement/releases/download/v0.1.0/linux-amd64-casaos-virt-management-v0.1.0.tar.gz'
 // the characters that a text must not keep, by their numbers (a mark of that kind is not to be written in a source file)
-const BIDI = String.fromCodePoint(0x202E)
-const ZERO_WIDTH = String.fromCodePoint(0x200B)
-const NUL = String.fromCodePoint(0)
+const BIDI = String.fromCharCode(0x202E)
+const ZERO_WIDTH = String.fromCharCode(0x200B)
+const NUL = String.fromCharCode(0)
 const CHECK_CODES = ['catalogue', 'os', 'arch', 'recasaos', 'already_installed', 'foreign_unit', 'busy', 'disk', 'apt']
 // pkg/osmodule/plan.go: the code a plan is refused with
 const PLAN_REFUSALS = ['catalogue', 'os', 'arch', 'recasaos', 'already_installed', 'foreign_unit', 'busy', 'disk_short', 'disk_unknown', 'apt_missing', 'apt_failed', 'apt_removes', 'apt_downgrades', 'held_package', 'package_not_exact']

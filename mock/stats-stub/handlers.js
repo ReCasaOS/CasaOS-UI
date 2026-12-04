@@ -210,7 +210,7 @@ function route(method, source, rest, query, body, options, now) {
 			return fail(405, 'method_not_allowed')
 		}
 		const range = query?.range ?? 'live'
-		return Object.prototype.hasOwnProperty.call(RANGES, range) ? reply(200, seriesOf(source, found.item, range, now)) : fail(400, 'bad_range')
+		return Object.hasOwn(RANGES, range) ? reply(200, seriesOf(source, found.item, range, now)) : fail(400, 'bad_range')
 	}
 	if (segments[1] !== 'alerts') {
 		return fail(404, 'unknown_item')

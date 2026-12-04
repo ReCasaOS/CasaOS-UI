@@ -153,7 +153,7 @@ export default {
 			this.checkStep(this.$refs.ob1).then(async (valid) => {
 				if (valid) {
 					let listLinkApp = await this.getLinkAppList()
-					if (!listLinkApp.find((item) => {
+					if (!listLinkApp.some((item) => {
 						if (item.name === this.name) {
 							item.hostname = this.hostname
 							item.icon = this.icon

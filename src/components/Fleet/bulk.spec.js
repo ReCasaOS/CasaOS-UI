@@ -38,7 +38,7 @@ describe('a grouped action', () => {
 			if (row.key === 'r2') {
 				throw new Error('boom')
 			}
-			return new Promise(resolve => setTimeout(() => resolve({}), 0))
+			return new Promise(resolve => setTimeout(resolve, 0, {}))
 		})
 		expect(seen).toEqual(['r1', 'r2', 'r3'])
 	})

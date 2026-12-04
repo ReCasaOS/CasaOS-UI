@@ -191,7 +191,8 @@ describe('the alert settings against the stub', () => {
 
 	it('the stub refuses a threshold of 0 with 400 bad_rules, through the real client', async () => {
 		await expect(statsApi.setAlerts('app_management', 'app:jellyfin:web:1', [{ key: 'cpu_high', enabled: true, threshold: 0, minutes: 10 }]))
-			.rejects.toMatchObject({ response: { status: 400, data: { message: 'bad_rules: rules[0].threshold' } } })
+			.rejects
+			.toMatchObject({ response: { status: 400, data: { message: 'bad_rules: rules[0].threshold' } } })
 	})
 
 	it('shows the fixed refusal sentence and marks the threshold when the service refuses a value', async () => {

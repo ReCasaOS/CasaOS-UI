@@ -807,9 +807,12 @@ describe('app section VM tiles riding out a failed poll', () => {
 
 	it('(2) counts again from nothing once a poll works', async () => {
 		const vm = section([aVm('a')])
-		listVirtualMachines.mockRejectedValueOnce(new Error('502')).mockRejectedValueOnce(new Error('502'))
+		listVirtualMachines
+			.mockRejectedValueOnce(new Error('502'))
+			.mockRejectedValueOnce(new Error('502'))
 			.mockResolvedValueOnce([aVm('b')])
-			.mockRejectedValueOnce(new Error('502')).mockRejectedValueOnce(new Error('502'))
+			.mockRejectedValueOnce(new Error('502'))
+			.mockRejectedValueOnce(new Error('502'))
 
 		for (let i = 0; i < 5; i++) {
 			await poll(vm)

@@ -584,7 +584,9 @@ function countsOf(raw) {
 // most 200 of them and says when it cut (a list that is longer than that is cut here, and says so too). No list, no cut to say.
 function confListOf(list, truncated) {
 	const all = Array.isArray(list) ? list : []
-	const files = all.filter(isPlain).slice(0, MAX_CONF)
+	const files = all
+		.filter(isPlain)
+		.slice(0, MAX_CONF)
 		.map(item => ({ file: clean(item.file, 120), reasonKey: own(PLAN_CONF_REASONS, item.reason) ?? PLAN_CONF_REASON_UNKNOWN }))
 		.filter(item => item.file)
 	return { confLeftOut: files, confCut: files.length > 0 && (truncated === true || all.length > MAX_CONF) }

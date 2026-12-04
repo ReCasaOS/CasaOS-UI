@@ -264,7 +264,7 @@ describe('the journey from a clean Debian 11 to the verdict', () => {
 		await press()
 		expect(core.run).toBeNull()
 		await tick(POLL_MS.open)
-		expect(stepStates()).toEqual(Array(6).fill('Done'))
+		expect(stepStates()).toEqual(Array.from({ length: 6 }).fill('Done'))
 		expect(text('.os-wizard-next')).toBe(TEXT.finished)
 
 		expect(order).toEqual(['readiness', 'beta', 'refresh', 'ack', 'plan', 'start', 'ack', 'ack', 'start', 'reboot', 'ack'])

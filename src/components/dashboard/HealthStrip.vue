@@ -462,7 +462,9 @@ export default {
 		},
 		// the measures of the top row, in their order
 		topKeys() {
-			return this.layout.filter(card => card.show && card.zone === 'top').map(card => card.name.slice('home:'.length))
+			return this.layout
+				.filter(card => card.show && card.zone === 'top')
+				.map(card => card.name.slice('home:'.length))
 				.filter(key => this.mayRead(key === 'backup' ? 'backups' : 'system'))
 		},
 		// What the left column and the row under the apps draw, in order.
@@ -970,7 +972,6 @@ export default {
 
 		// the event Home.vue already listens for to open the Storage manager
 		openStorage() {
-			// eslint-disable-next-line vue/custom-event-name-casing
 			this.$EventBus.$emit('casaUI:openStorageManager')
 		},
 

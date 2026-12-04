@@ -1201,7 +1201,7 @@ describe('what the core sends is text', () => {
 			expect(commandsOf(['ls', 'pwd', 'ls', '  pwd ', 'ls -la'])).toEqual(['ls', 'pwd', 'ls -la'])
 			// twelve different ones, and not twelve of one
 			expect(commandsOf(Array.from({ length: 30 }, (_, i) => `echo ${i % 14}`))).toHaveLength(12)
-			expect(commandsOf(Array.from({ length: 30 }, () => 'echo 1'))).toEqual(['echo 1'])
+			expect(commandsOf(Array.from({ length: 30 }).fill('echo 1'))).toEqual(['echo 1'])
 		})
 
 		it('drops a command that holds a mark that shows nothing or turns the text round, at the edge of each range', () => {

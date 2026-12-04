@@ -41,7 +41,6 @@ export default {
 
 		// the event TopBar listens for to open its settings menu
 		openSettings() {
-			// eslint-disable-next-line vue/custom-event-name-casing
 			this.$EventBus.$emit('casaUI:openSettings')
 		},
 

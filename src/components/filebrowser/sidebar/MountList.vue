@@ -158,7 +158,7 @@ export default {
 						if (held[part.mount_point] === 'parity') {
 							return
 						}
-						if (!mergeRes.find(mp => mp === part.uuid)) {
+						if (!mergeRes.some(mp => mp === part.uuid)) {
 							if (item.type === 'usb') {
 								usbStorageArray.push(part)
 							} else {

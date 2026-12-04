@@ -100,7 +100,7 @@ describe('metric cards', () => {
 
 	it('puts the bars beside the watts up to 12 cores, on a line of their own past that', () => {
 		expect(cards().find('.cpu-foot').classes()).not.toContain('is-wide')
-		const many = cards({ cpu: { percent: 20, num: 16, per_core: Array.from({ length: 16 }, () => 20) } })
+		const many = cards({ cpu: { percent: 20, num: 16, per_core: Array.from({ length: 16 }).fill(20) } })
 		expect(many.find('.cpu-foot').classes()).toContain('is-wide')
 	})
 

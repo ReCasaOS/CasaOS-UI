@@ -377,7 +377,7 @@ export const mixin = {
 				if (res.data.success === 200) {
 					const resData = res.data.data
 					const wallpaperData = {
-						path: `SERVER_URL${resData.online_path}&time=${new Date().getTime()}`,
+						path: `SERVER_URL${resData.online_path}&time=${Date.now()}`,
 						from: 'Files',
 					}
 					this.$api.users.setCustomStorage(wallpaperConfig, wallpaperData).then((res) => {

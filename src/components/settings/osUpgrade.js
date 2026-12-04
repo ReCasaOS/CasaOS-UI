@@ -1260,7 +1260,9 @@ function barrierOf(raw) {
 }
 
 function findingsOf(raw, hideContainers) {
-	return list(raw).filter(isPlain).slice(0, 100)
+	return list(raw)
+		.filter(isPlain)
+		.slice(0, 100)
 		.filter(item => !(hideContainers && item.code === 'container_not_returned'))
 		.map((item) => {
 			const code = clean(item.code, 60)
@@ -1307,7 +1309,11 @@ function notJudgedOf(raw) {
 }
 
 function notReturnedOf(raw) {
-	return list(raw).filter(isPlain).map(item => ({ name: clean(item.container, 80), policy: clean(item.policy, 40) })).filter(item => item.name).slice(0, MAX_NAMES * 5)
+	return list(raw)
+		.filter(isPlain)
+		.map(item => ({ name: clean(item.container, 80), policy: clean(item.policy, 40) }))
+		.filter(item => item.name)
+		.slice(0, MAX_NAMES * 5)
 		.map(item => ({ ...item, message: item.policy ? msg(TEXT.lists.container, { name: item.name, policy: item.policy }) : msg(TEXT.lists.containerNoPolicy, { name: item.name }) }))
 }
 
