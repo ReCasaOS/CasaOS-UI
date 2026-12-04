@@ -157,13 +157,13 @@ export default {
 			if (this.running) {
 				return this.$t(STEPS[this.current].label)
 			}
+			if (this.refusalText || this.startError) {
+				return this.refusalText || this.$t(this.startError)
+			}
 			if (this.status?.state === 'succeeded') {
 				return this.$t('Done. Restart the app to use the card.')
 			}
-			if (this.status?.state === 'failed') {
-				return this.failureText
-			}
-			return this.refusalText || (this.startError ? this.$t(this.startError) : '')
+			return this.status?.state === 'failed' ? this.failureText : ''
 		},
 	},
 	async mounted() {
@@ -213,6 +213,8 @@ export default {
 			this.refusal = null
 			this.startError = ''
 			this.last = ''
+			// a retry forgets the result of the run before it
+			this.status = null
 			try {
 				const response = await this.$api.sys.startNvidiaToolkit()
 				if (this.gone) {

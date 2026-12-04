@@ -389,4 +389,21 @@ describe('following the NVIDIA toolkit installation', () => {
 		expect(w.text()).not.toContain('Last attempt')
 		expect(install().exists()).toBe(false)
 	})
+
+	it('forgets the result of the last run when it is tried again, and says what refuses the retry', async () => {
+		vi.useFakeTimers()
+		const startNvidiaToolkit = vi.fn().mockResolvedValueOnce(reply(running('preparing'))).mockRejectedValueOnce(refusal('maintenance'))
+		const w = await open({ getNvidiaToolkitStatus: sequence(idle, failed('install', 'E: first run')), startNvidiaToolkit })
+		await install().trigger('click')
+		await flushPromises()
+		await vi.advanceTimersByTimeAsync(2000)
+		expect(w.find('[data-nvidia-failure]').exists()).toBe(true)
+
+		await install().trigger('click')
+		await flushPromises()
+		expect(w.find('[data-nvidia-failure]').exists()).toBe(false)
+		expect(w.find('pre').exists()).toBe(false)
+		expect(w.find('[data-nvidia-refusal]').text()).toContain(REFUSALS.maintenance)
+		expect(announcer()).toBe(REFUSALS.maintenance)
+	})
 })
