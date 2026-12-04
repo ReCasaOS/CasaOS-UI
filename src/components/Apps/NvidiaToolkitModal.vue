@@ -11,6 +11,7 @@
 
 			<p v-if="refusalText" class="mb-2" data-nvidia-refusal>
 				{{ refusalText }}
+				<a v-if="refusal.code === 'tools'" :href="HELP_URL" rel="noopener noreferrer" target="_blank">{{ $t('Help') }}</a>
 				<span v-if="refusalNamesText" class="is-block is-size-7 mt-1">{{ refusalNamesText }}</span>
 			</p>
 			<p v-if="startError" class="mb-2" data-nvidia-start-error>{{ $t(startError) }}</p>
@@ -60,11 +61,12 @@
 // Refusals, when the install does not start (409; 501 is `unsupported`); {names} is the core's `refusal_detail`.
 const REFUSALS = {
 	no_driver: 'The NVIDIA driver does not answer on this box. Install or repair it first.',
-	docker: 'Docker on this box is too old to find the card by itself. Update Docker first.',
-	tools: 'This box lacks a tool the installation needs: {names}.',
+	docker: 'Docker did not answer, or is too old to find the card by itself. Check that Docker runs, and update it if an update is offered.',
+	tools: 'This box lacks a tool the installation needs: {names}. Install it from the system\'s packages, then try again.',
 	running: 'An installation is already running.',
 	maintenance: 'Another update is running on this box. Try again when it is over.',
-	apps: 'Some apps are busy right now. Try again in a few minutes.',
+	// the Docker update window's own sentence: with no names AppManagement did not answer
+	apps: 'Some apps are busy right now, or ReCasaOS could not check. Try again in a few minutes.',
 	nothing: 'The toolkit is already installed.',
 	unsupported: 'The toolkit cannot be installed from here on this system.',
 }
@@ -147,7 +149,7 @@ export default {
 			}
 			// no names, no dangling "needs: ."
 			if (this.refusal.code === 'tools' && !this.refusal.names.length) {
-				return this.$t('This box lacks a tool the installation needs.')
+				return this.$t('This box lacks a tool the installation needs. Install gnupg and curl from the system\'s packages, then try again.')
 			}
 			const text = pick(REFUSALS, this.refusal.code) || FALLBACKS[0]
 			return this.$t(text, { names: this.refusal.names.join(', ') })

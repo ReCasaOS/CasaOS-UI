@@ -21,17 +21,17 @@ const down = new Error('Network Error')
 
 const REFUSALS = {
 	no_driver: 'The NVIDIA driver does not answer on this box. Install or repair it first.',
-	docker: 'Docker on this box is too old to find the card by itself. Update Docker first.',
-	tools: 'This box lacks a tool the installation needs: curl, gpg.',
+	docker: 'Docker did not answer, or is too old to find the card by itself. Check that Docker runs, and update it if an update is offered.',
+	tools: 'This box lacks a tool the installation needs: curl, gpg. Install it from the system\'s packages, then try again.',
 	running: 'An installation is already running.',
 	maintenance: 'Another update is running on this box. Try again when it is over.',
-	apps: 'Some apps are busy right now. Try again in a few minutes.',
+	apps: 'Some apps are busy right now, or ReCasaOS could not check. Try again in a few minutes.',
 	nothing: 'The toolkit is already installed.',
 	unsupported: 'The toolkit cannot be installed from here on this system.',
 }
 // the same sentences with the placeholder, as the language files hold them
 const KEYS = {
-	tools: 'This box lacks a tool the installation needs: {names}.',
+	tools: 'This box lacks a tool the installation needs: {names}. Install it from the system\'s packages, then try again.',
 }
 const FAILURES = {
 	guard: 'This box did not pass the checks made before the installation. Nothing was installed.',
@@ -155,7 +155,9 @@ describe('starting the NVIDIA toolkit installation', () => {
 	})
 
 	it.each(Object.keys(REFUSALS))('says why when the core refuses with %s, in both languages', async (code) => {
-		const refuse = () => ({ startNvidiaToolkit: vi.fn().mockRejectedValue(refusal(code, code === 'tools' || code === 'apps' ? ['curl', 'gpg'] : undefined)) })
+		// `unsupported` comes as a 501 with no code, the others as a 409 with theirs
+		const error = code === 'unsupported' ? Object.assign(new Error('501'), { response: { status: 501, data: {} } }) : refusal(code, code === 'tools' || code === 'apps' ? ['curl', 'gpg'] : undefined)
+		const refuse = () => ({ startNvidiaToolkit: vi.fn().mockRejectedValue(error) })
 		const english = REFUSALS[code]
 		for (const table of [en, fr]) {
 			await wrapper?.unmount()
@@ -169,6 +171,9 @@ describe('starting the NVIDIA toolkit installation', () => {
 			}
 			const sentence = translator(table)(key, { names: 'curl, gpg' })
 			expect(w.find('[data-nvidia-refusal]').text()).toContain(sentence)
+			// the sentence of its own code, never the fallback
+			expect(w.find('[data-nvidia-refusal]').text()).not.toContain(table['Could not start the installation.'])
+			expect(w.find('[data-nvidia-refusal] a').exists()).toBe(code === 'tools')
 			// a refusal is not a run: the button stays, nothing is followed
 			expect(w.find('ol').exists()).toBe(false)
 			expect(install().exists()).toBe(true)
@@ -179,8 +184,15 @@ describe('starting the NVIDIA toolkit installation', () => {
 		const w = await open({ startNvidiaToolkit: vi.fn().mockRejectedValue(refusal('apps', ['jellyfin', 'plex'])) }, fr)
 		await install().trigger('click')
 		await flushPromises()
-		expect(w.find('[data-nvidia-refusal]').text()).toContain(fr['Some apps are busy right now. Try again in a few minutes.'])
+		expect(w.find('[data-nvidia-refusal]').text()).toContain(fr[REFUSALS.apps])
 		expect(w.find('[data-nvidia-refusal]').text()).toContain('jellyfin, plex')
+	})
+
+	it('says ReCasaOS could not check when the busy apps come with no names', async () => {
+		const w = await open({ startNvidiaToolkit: vi.fn().mockRejectedValue(refusal('apps', [])) })
+		await install().trigger('click')
+		await flushPromises()
+		expect(w.find('[data-nvidia-refusal]').text()).toBe(REFUSALS.apps)
 	})
 
 	it('answers 501 as unsupported', async () => {
@@ -446,7 +458,9 @@ describe('following the NVIDIA toolkit installation', () => {
 		let w = await open({ startNvidiaToolkit: vi.fn().mockRejectedValue(refusal('tools', [])) })
 		await install().trigger('click')
 		await flushPromises()
-		expect(w.find('[data-nvidia-refusal]').text()).toBe('This box lacks a tool the installation needs.')
+		expect(w.find('[data-nvidia-refusal]').text()).toContain('This box lacks a tool the installation needs. Install gnupg and curl from the system\'s packages, then try again.')
+		expect(w.find('[data-nvidia-refusal]').text()).not.toContain(':')
+		expect(w.find('[data-nvidia-refusal] a').attributes('href')).toBe('https://github.com/ReCasaOS/CasaOS-Install/blob/main/docs/gpu.md')
 		await wrapper.unmount()
 		w = await open({ startNvidiaToolkit: vi.fn().mockRejectedValue(Object.assign(new Error('409'), { response: { status: 409, data: {} } })) })
 		await install().trigger('click')
