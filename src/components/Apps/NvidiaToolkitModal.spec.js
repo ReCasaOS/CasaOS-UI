@@ -218,7 +218,9 @@ describe('following the NVIDIA toolkit installation', () => {
 		let release
 		const getNvidiaToolkitStatus = vi.fn()
 			.mockResolvedValueOnce(reply(running('preparing')))
-			.mockImplementationOnce(() => new Promise((resolve) => { release = resolve }))
+			.mockImplementationOnce(() => new Promise((resolve) => {
+				release = resolve
+			}))
 			.mockResolvedValue(reply(running('preparing')))
 		await open({ getNvidiaToolkitStatus })
 		await vi.advanceTimersByTimeAsync(2000)
@@ -309,5 +311,48 @@ describe('following the NVIDIA toolkit installation', () => {
 	it('has a sentence for a code it does not know, and never the raw code', async () => {
 		const w = await open({ getNvidiaToolkitStatus: vi.fn().mockResolvedValue(reply(failed('mystery'))) })
 		expect(w.find('[data-nvidia-failure]').text()).toBe('The installation failed. The log below may say why.')
+	})
+
+	it('does not start asking again when the window went away while the first read was pending', async () => {
+		vi.useFakeTimers()
+		let release
+		const getNvidiaToolkitStatus = vi.fn(() => new Promise((resolve) => {
+			release = resolve
+		}))
+		await open({ getNvidiaToolkitStatus })
+		wrapper.unmount()
+		release(reply(running('installing')))
+		await vi.advanceTimersByTimeAsync(30000)
+		expect(getNvidiaToolkitStatus).toHaveBeenCalledTimes(1)
+	})
+
+	it('does not start asking when the window went away while the POST was pending', async () => {
+		vi.useFakeTimers()
+		let release
+		const startNvidiaToolkit = vi.fn(() => new Promise((resolve) => {
+			release = resolve
+		}))
+		const getNvidiaToolkitStatus = vi.fn().mockResolvedValue(reply(idle))
+		await open({ startNvidiaToolkit, getNvidiaToolkitStatus })
+		await install().trigger('click')
+		wrapper.unmount()
+		release(reply(running('preparing')))
+		await vi.advanceTimersByTimeAsync(30000)
+		expect(getNvidiaToolkitStatus).toHaveBeenCalledTimes(1)
+	})
+
+	it('does not start asking when the window went away while the check after a lost POST was pending', async () => {
+		vi.useFakeTimers()
+		let release
+		const getNvidiaToolkitStatus = vi.fn().mockResolvedValueOnce(reply(idle)).mockImplementationOnce(() => new Promise((resolve) => {
+			release = resolve
+		}))
+		await open({ startNvidiaToolkit: vi.fn().mockRejectedValue(down), getNvidiaToolkitStatus })
+		await install().trigger('click')
+		await flushPromises()
+		wrapper.unmount()
+		release(reply(running('preparing')))
+		await vi.advanceTimersByTimeAsync(30000)
+		expect(getNvidiaToolkitStatus).toHaveBeenCalledTimes(2)
 	})
 })

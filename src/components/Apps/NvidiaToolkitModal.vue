@@ -104,6 +104,8 @@ export default {
 			unknown: false,
 			active: false,
 			busy: false,
+			// the window is closed: whatever answers now is not followed
+			gone: false,
 			timer: null,
 			lostSince: 0,
 		}
@@ -161,11 +163,12 @@ export default {
 	async mounted() {
 		// a run already in progress (started here before, or by someone else) is followed, not offered again
 		const status = await this.read()
-		if (status && !this.active) {
+		if (status && !this.gone && !this.active) {
 			this.follow(status)
 		}
 	},
 	beforeUnmount() {
+		this.gone = true
 		this.stop()
 	},
 	methods: {
@@ -181,6 +184,9 @@ export default {
 		},
 		// show a status, and go on asking while it is running
 		follow(status) {
+			if (this.gone) {
+				return
+			}
 			this.status = status
 			if (this.running) {
 				this.active = true
@@ -197,8 +203,14 @@ export default {
 			this.startError = ''
 			try {
 				const response = await this.$api.sys.startNvidiaToolkit()
+				if (this.gone) {
+					return
+				}
 				this.follow({ state: 'running', ...response.data?.data })
 			} catch (error) {
+				if (this.gone) {
+					return
+				}
 				const data = error?.response?.data?.data
 				const http = error?.response?.status
 				const code = typeof data?.error_code === 'string' && data.error_code ? data.error_code : http === 501 ? 'unsupported' : ''
@@ -207,6 +219,9 @@ export default {
 					if (code === 'running') {
 						// the job it ran into says more than the refusal
 						const status = await this.read()
+						if (this.gone) {
+							return
+						}
 						if (status && ['running', 'finalizing'].includes(status.state)) {
 							this.refusal = null
 							this.follow(status)
@@ -215,6 +230,9 @@ export default {
 				} else {
 					// A lost answer is not a refusal: the core may have started the job. Ask before saying it did not.
 					const status = await this.read()
+					if (this.gone) {
+						return
+					}
 					if (status && ['running', 'finalizing'].includes(status.state)) {
 						this.follow(status)
 					} else {
