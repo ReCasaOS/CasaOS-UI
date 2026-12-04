@@ -114,43 +114,46 @@ export default {
 			if (this.nameMessage)
 				return
 			const { key, value } = this.editing
-			this.ask(this.$t('Save'), 'is-primary', async () => {
+			this.ask(null, 'is-primary', this.$t('Save'), async () => {
 				await setGlobal(key, value)
 				this.editing = null
 			})
 		},
 		remove(row) {
-			this.ask(this.$t('Delete'), 'is-danger', () => deleteGlobal(row.key), this.$t('Delete the variable {name}?', { name: escape(row.key) }))
+			this.ask(row.key, 'is-danger', this.$t('Delete'), () => deleteGlobal(row.key))
 		},
-		// A change brings every running app up again: said before it is made, with how many they are. No app running and nothing to
-		// delete: no question.
-		async ask(confirmText, type, change, question = '') {
+		// A change brings every running app up again: said before it is made, with how many they are. `name` is the variable to delete,
+		// null for a save. No app running and nothing to delete: no question.
+		async ask(name, type, confirmText, change) {
 			this.busy = true
-			const restart = await this.restartWarning()
-			const message = [question, restart].filter(Boolean).join(' ')
-			if (!message)
+			const running = await this.runningApps()
+			if (name === null && running === 0)
 				return this.apply(change, false)
 			this.busy = false
 			this.$buefy.dialog.confirm({
-				message,
+				// shown as HTML: sentences of ours, and the name escaped
+				message: (name === null ? '' : this.$t('Delete the variable {name}?', { name: escape(name) }) + (running === 0 ? '' : ' '))
+					+ (running < 0
+						? this.$t('The apps that run restart to take the change.')
+						: running === 0
+							? ''
+							: running === 1
+								? this.$t('1 running app restarts to take the change.')
+								: this.$t('{count} running apps restart to take the change.', { count: escape(String(running)) })),
 				type,
 				confirmText,
 				cancelText: this.$t('Cancel'),
-				onConfirm: () => this.apply(change, restart !== ''),
+				onConfirm: () => this.apply(change, running !== 0),
 			})
 		},
-		async restartWarning() {
-			let running
+		// how many apps run, -1 when they could not be counted: the count is a courtesy, and the warning is then said without a number
+		async runningApps() {
 			try {
 				const grid = (await this.$openAPI.appGrid.getAppGrid()).data.data || []
-				running = grid.filter(item => item.app_type === 'v2app' && item.status === 'running').length
+				return grid.filter(item => item.app_type === 'v2app' && item.status === 'running').length
 			} catch {
-				// the count is a courtesy: without it the warning is said without a number
-				return this.$t('The apps that run restart to take the change.')
+				return -1
 			}
-			if (running === 0)
-				return ''
-			return running === 1 ? this.$t('1 running app restarts to take the change.') : this.$t('{count} running apps restart to take the change.', { count: running })
 		},
 		async apply(change, restarts) {
 			this.busy = true
