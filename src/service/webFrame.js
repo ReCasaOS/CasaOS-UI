@@ -7,7 +7,7 @@ import { api } from './service.js'
 // answer. An AppManagement older than the endpoint answers 404.
 const webFrame = {
 	check(url, origin) {
-		return api.get('/v2/app_management/web/frame-check', { params: { url, origin } })
+		return api.get('/v2/app_management/web/frame-check', { url, origin })
 	},
 }
 

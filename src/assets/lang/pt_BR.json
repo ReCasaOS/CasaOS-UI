@@ -862,7 +862,6 @@
   "Move {name} up or down with the arrow keys": "Mova {name} para cima ou para baixo com as setas do teclado",
   "Update every app…": "Atualizar todos os apps…",
   "Update every app": "Atualizar todos os apps",
-  "Asking every image’s registry what its tag points at now…": "Perguntando ao registro de cada imagem para onde sua tag aponta agora…",
   "Every app is current, as far as the catalogue and the registries say.": "Todos os apps estão atualizados, segundo o catálogo e os registros.",
   "Each app is pulled and restarted with what is listed, one after another, on this box: closing this page does not stop it.": "Cada app é baixado e reiniciado com o que está listado, um após o outro, nesta máquina: fechar esta página não interrompe o processo.",
   "{service}: {from} → {to}": "{service}: {from} → {to}",
