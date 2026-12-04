@@ -156,8 +156,8 @@
 									<span :id="`gpu-status-${key}`" class="help is-block" data-gpu-status>{{ gpuStatus(key) }}</span>
 								</b-switch>
 								<!-- outside the switch: a click inside its label would toggle it -->
-								<p v-if="nvidiaLack" class="help" data-gpu-nvidia>
-									{{ nvidiaLack }}
+								<p v-if="nvidiaLack(key)" class="help" data-gpu-nvidia>
+									{{ nvidiaLack(key) }}
 									<a href="https://github.com/ReCasaOS/CasaOS-Install/blob/main/docs/gpu.md" target="_blank" rel="noopener noreferrer">{{ $t('Help') }}</a>
 								</p>
 							</div>
@@ -466,17 +466,6 @@ export default {
 		}
 	},
 	computed: {
-		// what an NVIDIA card lacks; nothing without the field (no card, older backend) or when ready
-		nvidiaLack() {
-			const texts = {
-				no_driver: 'NVIDIA — its driver does not answer. The app runs without it.',
-				no_toolkit: 'NVIDIA — the container toolkit is missing.',
-				not_configured: 'NVIDIA — Docker is not set up for it yet.',
-			}
-			const text = texts[this.gpuInfo?.nvidia?.state]
-			return text ? this.$t(text) : ''
-		},
-
 		firstAppName() {
 			return Object.keys(this.configData.services)[0]
 		},
@@ -804,10 +793,26 @@ export default {
 			return results
 		},
 
+		// what an NVIDIA card lacks; nothing without the field (no card, older backend), when ready, or for a service that already has the card
+		nvidiaLack(key) {
+			const texts = {
+				no_driver: 'NVIDIA — its driver does not answer. The app runs without it.',
+				no_toolkit: 'NVIDIA — the container toolkit is missing.',
+				not_configured: 'NVIDIA — Docker is not set up for it yet.',
+			}
+			if (this.gpuInfo?.services?.[key]?.state === 'active')
+				return ''
+			const text = texts[this.gpuInfo?.nvidia?.state]
+			return text ? this.$t(text) : ''
+		},
+
 		// the line under the GPU switch: what the box has and what this service does with it
 		gpuStatus(key) {
 			const info = this.gpuInfo
 			const name = (info.cards || []).map(card => card.name).join(', ') || 'GPU'
+			// a service that has the card uses it, whatever the box lacks for others
+			if (info.services?.[key]?.state === 'active')
+				return this.$t('{name} — in use', { name })
 			switch (info.reason) {
 				case 'no_card': return this.$t('No GPU on this box')
 				case 'no_render_node': return this.$t('{name} — its driver is not loaded. The app runs without the GPU.', { name })

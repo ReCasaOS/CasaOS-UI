@@ -26,9 +26,9 @@ const proxy = { get: () => new Proxy(() => {}, proxy), apply: () => new Promise(
 const pending = new Proxy(() => {}, proxy)
 
 let wrapper
-async function open(gpuInfo) {
+async function open(gpuInfo, yaml = compose) {
 	wrapper = mount(ComposeConfig, {
-		props: { totalMemory: 4096, networks: [], capArray: [], dockerComposeCommands: compose, gpuInfo },
+		props: { totalMemory: 4096, networks: [], capArray: [], dockerComposeCommands: yaml, gpuInfo },
 		global: {
 			plugins: [Buefy],
 			mocks: { $t: t, $tc: t, $te: () => true, $i18n: { locale: 'en_us', t }, $api: pending, $openAPI: pending, $EventBus: { $on() {}, $off() {}, $emit() {} }, $store: { state: {}, getters: {} } },
@@ -137,9 +137,9 @@ describe('the "Use the GPU" switch of a service', () => {
 			expect(toggle().element.closest('label').contains(link.element)).toBe(false)
 		})
 
-		it('sits under the first line of an Intel box that uses its GPU', async () => {
-			await open({ cards: [card, nvidiaCard], usable: true, services: { jellyfin: { state: 'active' } }, nvidia: { state: 'no_toolkit' } })
-			expect(status().text()).toBe('Intel UHD 630, RTX 3060 — in use')
+		it('sits under the first line of an Intel box whose service is not on the GPU yet', async () => {
+			await open({ cards: [card, nvidiaCard], usable: true, services: { jellyfin: { state: 'off' } }, nvidia: { state: 'no_toolkit' } })
+			expect(status().text()).toBe('Intel UHD 630, RTX 3060')
 			expect(nv().text()).toContain(texts.no_toolkit)
 		})
 
@@ -151,6 +151,29 @@ describe('the "Use the GPU" switch of a service', () => {
 			}
 			await wrapper.setProps({ gpuInfo: { cards: [], usable: false, reason: 'nvidia_no_driver' } })
 			expect(status().text()).toBe('GPU')
+		})
+		it('says a service that has the card uses it, whatever the reason, and shows no NVIDIA line for it', async () => {
+			await open({ cards: [nvidiaCard], usable: false, reason: 'nvidia_no_driver', services: { jellyfin: { state: 'active' } }, nvidia: { state: 'no_driver' } })
+			expect(status().text()).toBe('RTX 3060 — in use')
+			expect(nv().exists()).toBe(false)
+			await wrapper.setProps({ gpuInfo: { cards: [card], usable: false, reason: 'no_render_node', services: { jellyfin: { state: 'active' } } } })
+			expect(status().text()).toBe('Intel UHD 630 — in use')
+		})
+
+		it('keeps the NVIDIA line for a pending service', async () => {
+			await open({ cards: [card, nvidiaCard], usable: true, services: { jellyfin: { state: 'pending' } }, nvidia: { state: 'no_toolkit' } })
+			expect(nv().text()).toContain(texts.no_toolkit)
+		})
+
+		it('shows the NVIDIA line under the service without the card only', async () => {
+			const two = `${compose}  other:
+    image: nginx
+`
+			await open({ cards: [nvidiaCard], usable: true, services: { jellyfin: { state: 'active' }, other: { state: 'off' } }, nvidia: { state: 'no_driver' } }, two)
+			expect(wrapper.findAll('[data-gpu-nvidia]')).toHaveLength(1)
+			expect(wrapper.find('[data-gpu-status]').text()).toBe('RTX 3060 — in use')
+			expect(wrapper.findAll('[data-gpu-status]')[1].text()).toBe('RTX 3060')
+			expect(nv().element.parentElement.querySelector('[data-gpu-status]').textContent).not.toContain('in use')
 		})
 	})
 })
