@@ -1,4 +1,4 @@
-import { api } from './service.js'
+import { api, instance } from './service.js'
 
 const PREFIX = '/v2/app_management'
 
@@ -7,7 +7,8 @@ const PREFIX = '/v2/app_management'
 // check has rather than the shared instance's minute.
 const updates = {
 	plan() {
-		return api.get(`${PREFIX}/compose/updates`, { params: { check: true }, timeout: 5 * 60 * 1000 })
+		// api.get takes the query, not an axios config: it cannot carry the timeout
+		return instance.get(`${PREFIX}/compose/updates`, { params: { check: true }, timeout: 5 * 60 * 1000 })
 	},
 
 	// The apps to update, in this order. Answered as the run starts; `run` says the rest.
@@ -52,7 +53,7 @@ const updates = {
 
 	// the copy of an app taken before its last update; room=true also measures the next one (a walk of its data)
 	getBeforeUpdate(app, room = false) {
-		return api.get(`${PREFIX}/before-update/${encodeURIComponent(app)}`, room ? { params: { room: true } } : undefined)
+		return api.get(`${PREFIX}/before-update/${encodeURIComponent(app)}`, room ? { room: true } : undefined)
 	},
 
 	// 202: the box goes back in the background; 409 when busy or another app runs the new image
