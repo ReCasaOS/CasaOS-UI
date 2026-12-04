@@ -1,5 +1,11 @@
 {
   "lang_name": "Беларуская мова",
+  "Use the GPU": "Use the GPU",
+  "{name} — in use": "{name} — in use",
+  "{name} — restart the app to use it": "{name} — restart the app to use it",
+  "No GPU on this box": "No GPU on this box",
+  "{name} — its driver is not loaded. The app runs without the GPU.": "{name} — its driver is not loaded. The app runs without the GPU.",
+  "NVIDIA — not supported yet": "NVIDIA — not supported yet",
   "OK": "ОК",
   "Cancel": "Скасаваць",
   "Submit": "Адправіць",
