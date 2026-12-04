@@ -519,6 +519,8 @@
 					:docker-compose-commands="dockerComposeConfig"
 					:err-info="errInfo"
 					:gpu-info="gpuInfo"
+					:nvidia-install="nvidiaInstall"
+					@install-nvidia-toolkit="showNvidiaToolkit"
 					:networks="networks"
 					:newer-tags="newerTags"
 					:state="state"
@@ -688,6 +690,7 @@ import { ice_i18n } from '@/mixins/base/common-i18n'
 import { categoryMenu } from '@/mixins/app/appStoreCategories'
 import AppDetailInfo from '@/components/Apps/AppDetailInfo.vue'
 import ComposeConfig from '@/components/Apps/ComposeConfig.vue'
+import NvidiaToolkitModal from '@/components/Apps/NvidiaToolkitModal.vue'
 import ComposeEditor from '@/components/Apps/ComposeEditor.vue'
 import EnvEditor from '@/components/Apps/EnvEditor.vue'
 import ContainersTab from '@/components/Apps/ContainersTab.vue'
@@ -836,6 +839,7 @@ export default {
 			gitApp: null,
 			// the box's graphics cards (GET /gpu); null when it cannot say, and then nothing GPU shows
 			gpuInfo: null,
+			nvidiaInstall: false,
 			editorState: { canApply: false, isApplying: false, isDirty: false },
 			envText: '',
 			envLoaded: false,
@@ -1945,6 +1949,26 @@ export default {
 			} catch {
 				this.gpuInfo = null
 			}
+			// The Install button exists only for a core that has the toolkit job: its status read answered.
+			try {
+				await this.$api.sys.getNvidiaToolkitStatus()
+				this.nvidiaInstall = true
+			} catch {
+				this.nvidiaInstall = false
+			}
+		},
+
+		// The window follows the job on its own; the card's state is read again when it closes.
+		showNvidiaToolkit() {
+			this.$buefy.modal.open({
+				component: NvidiaToolkitModal,
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+				onClose: () => this.loadGpu(),
+			})
 		},
 
 		setEditorTab(tab) {
