@@ -54,6 +54,9 @@
 					<b-button :aria-label="$t('Verify')" :disabled="!code" :loading="signingIn" :title="$t('Verify')"
 						class="login-go" icon-left="chevron-right" rounded @click="verify" />
 				</div>
+
+				<b-button v-if="!preAuth && passkeyOk" :disabled="signingIn" class="passkey-login mt-4" icon-left="key" size="is-small"
+					@click="passkeyLogin">{{ $t('Sign in with a passkey') }}</b-button>
 			</div>
 		</div>
 	</div>
@@ -87,6 +90,8 @@
 				</VeeField>
 				<b-button class="mt-5" expanded rounded type="is-primary" @click="handleSubmit(login)">{{ $t('Login') }}
 				</b-button>
+				<b-button v-if="passkeyOk" :disabled="signingIn" class="passkey-login mt-3" expanded icon-left="key" rounded
+					@click="passkeyLogin">{{ $t('Sign in with a passkey') }}</b-button>
 			</VeeForm>
 			<template v-else>
 				<b-field :label="useRecovery ? $t('Recovery code') : $t('Authentication code')" class="mt-3">
@@ -107,6 +112,14 @@
 <script>
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import { afterLogin } from '@/router/afterLogin'
+import { getPasskey, isCancel, passkeyUnavailable } from '@/service/passkey'
+
+// what the box says about an address it refuses (10018)
+const PASSKEY_REASONS = {
+	not_https: 'Passkeys need a secure (https) connection.',
+	ip_address: 'Passkeys do not work on an IP address: use the name of the box.',
+	no_origin: 'Passkeys cannot be used from this address.',
+}
 
 export default {
 
@@ -133,6 +146,10 @@ export default {
 		}
 	},
 	computed: {
+		// no button where the browser or the address cannot do passkeys
+		passkeyOk() {
+			return passkeyUnavailable() === null
+		},
 		// which page: the router asked the box before this page opened (needInit);
 		// what this browser saw last when it could not
 		loginStyle() {
@@ -174,6 +191,35 @@ export default {
 				await this.finishLogin(userRes.data.data)
 			} catch (err) {
 				this.showError(err)
+			} finally {
+				this.signingIn = false
+			}
+		},
+		async passkeyLogin() {
+			if (this.signingIn) {
+				return
+			}
+			this.signingIn = true
+			try {
+				const begin = await this.$api.users.passkeyLoginBegin()
+				const { ceremony, options } = begin.data.data
+				const credential = await getPasskey(options)
+				const res = await this.$api.users.passkeyLoginFinish({ ceremony, credential })
+				await this.finishLogin(res.data.data)
+			} catch (err) {
+				if (isCancel(err)) {
+					return
+				}
+				const body = err.response?.data
+				if (body?.success === 10020) {
+					this.message = this.$t('This passkey is not known here.')
+				} else if (body?.success === 10018) {
+					this.message = this.$t(PASSKEY_REASONS[body.data?.reason] || 'Passkeys cannot be used from this address.')
+				} else {
+					this.showError(err)
+					return
+				}
+				this.notificationShow = true
 			} finally {
 				this.signingIn = false
 			}

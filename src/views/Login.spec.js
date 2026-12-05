@@ -266,3 +266,82 @@ describe('the new login page', () => {
 		wrapper.unmount()
 	})
 })
+
+// The passkey button sits under the form and shares the busy state of the password sign-in.
+const passkeyMock = vi.hoisted(() => ({ passkeyUnavailable: vi.fn(() => null), getPasskey: vi.fn(), isCancel: vi.fn(e => e?.name === 'NotAllowedError') }))
+vi.mock('@/service/passkey', () => passkeyMock)
+
+describe('sign in with a passkey', () => {
+	beforeEach(() => {
+		localStorage.clear()
+		passkeyMock.passkeyUnavailable.mockReturnValue(null)
+		passkeyMock.getPasskey.mockReset().mockResolvedValue({ id: 'cred' })
+	})
+
+	function mountPasskey(users = {}) {
+		const all = {
+			login: vi.fn(),
+			passkeyLoginBegin: vi.fn(() => Promise.resolve({ data: { success: 200, data: { ceremony: 'c1', options: { challenge: 'x' } } } })),
+			passkeyLoginFinish: vi.fn(() => Promise.resolve({ data: { success: 200, data: session } })),
+			...users,
+		}
+		const $router = { push: vi.fn() }
+		const wrapper = mount(Login, { global: { plugins: [Buefy, i18n], mocks: { $api: { users: all }, $router, $route: { query: {} }, $store: { commit: vi.fn() } } } })
+		return { wrapper, $router, users: all }
+	}
+	const button = wrapper => wrapper.find('button.passkey-login')
+	const fail = (status, data) => Object.assign(new Error('x'), { response: { status, data } })
+
+	it('has no button where passkeys cannot work', () => {
+		passkeyMock.passkeyUnavailable.mockReturnValue('not_https')
+		const { wrapper } = mountPasskey()
+		expect(button(wrapper).exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('signs in through begin, the authenticator and finish', async () => {
+		const { wrapper, $router, users } = mountPasskey()
+		await button(wrapper).trigger('click')
+		await flushPromises()
+		expect(passkeyMock.getPasskey).toHaveBeenCalledWith({ challenge: 'x' })
+		expect(users.passkeyLoginFinish).toHaveBeenCalledWith({ ceremony: 'c1', credential: { id: 'cred' } })
+		expect(localStorage.getItem('access_token')).toBe('a')
+		expect($router.push).toHaveBeenCalledWith('/')
+		wrapper.unmount()
+	})
+
+	it('says nothing when the person cancels', async () => {
+		passkeyMock.getPasskey.mockRejectedValue(Object.assign(new Error('x'), { name: 'NotAllowedError' }))
+		const { wrapper, $router, users } = mountPasskey()
+		await button(wrapper).trigger('click')
+		await flushPromises()
+		expect(users.passkeyLoginFinish).not.toHaveBeenCalled()
+		expect(wrapper.vm.notificationShow).toBe(false)
+		expect($router.push).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
+
+	it('tells an unknown passkey', async () => {
+		const { wrapper } = mountPasskey({ passkeyLoginFinish: () => Promise.reject(fail(400, { success: 10020, message: 'not found' })) })
+		await button(wrapper).trigger('click')
+		await flushPromises()
+		expect(wrapper.find('.notification').text()).toContain('This passkey is not known here.')
+		wrapper.unmount()
+	})
+
+	it('tells the reason an address is refused', async () => {
+		const { wrapper } = mountPasskey({ passkeyLoginBegin: () => Promise.reject(fail(400, { success: 10018, message: 'm', data: { reason: 'ip_address' } })) })
+		await button(wrapper).trigger('click')
+		await flushPromises()
+		expect(wrapper.find('.notification').text()).toContain('Passkeys do not work on an IP address')
+		wrapper.unmount()
+	})
+
+	it('keeps the limiter message on 429', async () => {
+		const { wrapper } = mountPasskey({ passkeyLoginBegin: () => Promise.reject(fail(429, { message: 'Too many login requests' })) })
+		await button(wrapper).trigger('click')
+		await flushPromises()
+		expect(wrapper.find('.notification').text()).toContain('Too many login requests')
+		wrapper.unmount()
+	})
+})
