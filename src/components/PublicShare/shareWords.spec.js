@@ -84,8 +84,8 @@ describe('the wording of the public sharing', () => {
 	})
 
 	it('warns before the name goes', () => {
-		expect(leaveWarning({ name: 'mybox', apps: [{ shared: true }] }, t)).toBe('The public addresses of your shared apps stop answering, and the name mybox is released.')
-		expect(leaveWarning({ name: 'mybox', apps: [{ shared: false }] }, t)).toBe('The public name mybox is released.')
+		expect(leaveWarning({ name: 'mybox', apps: [{ shared: true }] }, t)).toBe('The public addresses of your shared apps stop answering, and the name mybox is given back: nobody, this box included, can take it again for about four months.')
+		expect(leaveWarning({ name: 'mybox', apps: [{ shared: false }] }, t)).toBe('The public name mybox is given back: nobody, this box included, can take it again for about four months.')
 		expect(leaveWarning({ name: '', apps: [] }, t)).toBe('')
 		expect(leaveWarning(null, t)).toBe('')
 	})
