@@ -289,7 +289,7 @@
 					<p v-else-if="current.firmware !== 'uefi'" class="is-size-7 pending-note mb-2" data-gpu-uefi>{{ $t('A graphics card needs a UEFI VM.') }}</p>
 					<p v-if="(current.gpus || []).length" class="is-size-7 has-text-full-03 mb-2" data-gpu-memory>{{ $t('All of this VM\'s memory is kept for it while it runs.') }}</p>
 
-					<div v-for="row in gpuRows" :key="row.address" class="disk-row is-size-7" data-gpu-row>
+					<div v-for="row in gpuRows" :key="row.key" class="disk-row is-size-7" data-gpu-row>
 						<div class="is-flex is-align-items-center">
 							<b-icon class="mr-2 has-text-full-03" icon="expansion-card" size="is-small" />
 							<div class="is-flex-grow-1 disk-info gpu-note">
@@ -301,11 +301,11 @@
 									<a v-if="row.state === 'blocked'" :href="GPU_HELP" target="_blank" rel="noopener noreferrer">{{ $t('Help') }}</a>
 								</p>
 								<p v-if="row.state === 'reservable' && gpuApps && gpuApps.length" class="pending-note" data-gpu-apps>{{ $t('Stop these apps first: {apps}', { apps: gpuApps.join(', ') }) }}</p>
-								<a v-if="row.reserved && !row.attached && (row.state === 'attachable' || row.state === 'pending')" href="#" role="button" data-gpu-give-back @click.prevent="giveBackGPU(row)">{{ $t('Give back to the box') }}</a>
+								<a v-if="gpuCanGiveBack(row)" href="#" role="button" data-gpu-give-back @click.prevent="giveBackGPU(row)">{{ $t('Give back to the box') }}</a>
 							</div>
-							<b-switch v-if="row.state === 'attachable' || row.state === 'absent'" data-gpu-switch :disabled="!!row.blocked || gpuBusy || gpuLocked(row)" :model-value="row.attached" size="is-small"
+							<b-switch v-if="(row.state === 'attachable' || row.state === 'absent') && !row.blocked" data-gpu-switch :disabled="!!row.blocked || gpuBusy || gpuLocked(row)" :model-value="row.attached" size="is-small"
 								@update:model-value="setGPU(row, $event)" />
-							<b-button v-else-if="row.state === 'reservable'" data-gpu-reserve :disabled="gpuBusy || !!(gpuApps && gpuApps.length)" rounded size="is-small" @click="reserveGPU(row)">{{ $t('Reserve for virtual machines') }}</b-button>
+							<b-button v-else-if="row.state === 'reservable'" data-gpu-reserve :disabled="gpuBusy || gpuApps === undefined || !!(gpuApps && gpuApps.length)" rounded size="is-small" @click="reserveGPU(row)">{{ $t('Reserve for virtual machines') }}</b-button>
 						</div>
 					</div>
 				</section>
@@ -491,8 +491,9 @@ export default {
 			gpuHost: null,
 			gpuLoading: false,
 			gpuBusy: false,
-			// the titles of the running apps that ask for a card; null when AppManagement could not be asked
-			gpuApps: [],
+			// the titles of the running apps that ask for a card; undefined until they are read,
+			// null when AppManagement could not be asked
+			gpuApps: undefined,
 			GPU_HELP,
 			shareBusy: false,
 			// { source, tag } while a folder is being added
@@ -632,7 +633,7 @@ export default {
 			try {
 				this.gpuHost = (await vmApi.hostGPUs()).data.data || null
 			} catch {
-				this.gpuHost = null
+				// keeps the last answer: a read that fails must not take the tab away
 			}
 		},
 		async loadGPU() {
@@ -661,7 +662,14 @@ export default {
 		},
 		// a service's sentence is English text, or the service's own words: shown as it comes
 		gpuSentence(blocked) {
-			return this.$te(blocked.key) ? this.$t(blocked.key, blocked.params) : blocked.key
+			return this.$t(blocked.key, blocked.params)
+		},
+		// a kept card the VM does not have goes back to the box, unless the box is letting it go or another VM has it
+		gpuCanGiveBack(row) {
+			if (row.stale) {
+				return true
+			}
+			return row.reserved && !row.attached && !row.uncertain && (row.state === 'pending' || (row.state === 'attachable' && !row.blocked))
 		},
 		// a card cannot be given to a VM that is on, nor a first one to a VM that starts with BIOS
 		gpuLocked(row) {
@@ -679,7 +687,15 @@ export default {
 				this.readGPUHost()
 			}
 		},
-		reserveGPU(row) {
+		async reserveGPU(row) {
+			if (this.gpuBusy) {
+				return
+			}
+			// the apps may have changed since the tab opened
+			await this.readGPUApps()
+			if (this.gpuApps?.length) {
+				return
+			}
 			// the sentences are ours, put together as the dialog's message (shown as HTML) allows
 			const dark = (this.gpuHost?.cards || []).some(c => c.address === row.address && c.boot_display)
 			const unknown = this.gpuApps === null
@@ -698,13 +714,21 @@ export default {
 			return this.keepGPU(row, false)
 		},
 		async keepGPU(row, reserved) {
+			if (this.gpuBusy) {
+				return
+			}
 			this.gpuBusy = true
 			this.error = ''
 			try {
-				this.gpuHost = (await vmApi.reserveGPU(row.address, reserved)).data.data
+				const answer = (await vmApi.reserveGPU(row.address, reserved)).data.data
+				if (answer?.cards) {
+					this.gpuHost = answer
+				}
 			} catch (e) {
 				this.error = e.response?.data?.message || e.message
 			} finally {
+				// what the box says now, whatever came of the call
+				await this.readGPUHost()
 				this.gpuBusy = false
 			}
 		},

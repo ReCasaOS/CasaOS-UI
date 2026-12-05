@@ -75,10 +75,12 @@ const GPU_CARDS = [
 	{ address: '0000:03:00.0', vendor: 'nvidia', name: 'NVIDIA GeForce GTX 1650', driver: 'vfio-pci', group: 16, boot_display: false, functions: ['0000:03:00.0'], strangers: [], reserved: true },
 	{ address: '0000:04:00.0', vendor: 'intel', name: 'Intel Arc A380', driver: 'i915', group: 17, boot_display: false, functions: ['0000:04:00.0'], strangers: ['0000:04:00.1'], blocker: 'group_shared', reserved: false },
 	{ address: '0000:00:02.0', vendor: 'intel', name: 'Intel UHD Graphics 770', driver: 'i915', group: 0, boot_display: true, functions: ['0000:00:02.0'], strangers: [], blocker: 'iommu_off', reserved: false },
-	{ address: '0000:05:00.0', vendor: 'amd', name: 'AMD Radeon RX 580', driver: 'amdgpu', group: 18, boot_display: false, functions: ['0000:05:00.0'], strangers: [], moved: true, reserved: false },
+	{ address: '0000:05:00.0', vendor: 'amd', name: 'AMD Radeon RX 580', driver: 'amdgpu', group: 18, boot_display: false, functions: ['0000:05:00.0'], strangers: [], reserved: false },
 	{ address: '0000:06:00.0', vendor: 'nvidia', name: 'NVIDIA Quadro P400', driver: 'vfio-pci', group: 19, boot_display: false, functions: ['0000:06:00.0'], strangers: [], reserved: true, pending: 'detach failed: the card is busy' },
 	{ address: '0000:07:00.0', vendor: 'amd', name: 'AMD Radeon Pro WX 3200', driver: 'amdgpu', group: 20, boot_display: false, functions: ['0000:07:00.0'], strangers: [], reserved: true, uncertain: true },
 ]
+// a reservation of a card that is gone, which the box lists beside the card now at its address
+const STALE_GPU = { address: '0000:05:00.0', vendor: 'amd', name: 'AMD Radeon RX 570', group: 18, boot_display: false, functions: [], strangers: [], reserved: true, moved: true }
 const GPU_ROUTE = /^\/v2\/virt_management\/host\/gpus\/([^/]+)$/
 const VM_GPUS_ROUTE = /^\/v2\/virt_management\/vms\/([^/]+)\/gpus$/
 
@@ -89,7 +91,7 @@ function gpuHost(state) {
 		const vm = VMS.find(candidate => (state.vmGpus[candidate.id] || []).includes(card.address))
 		return vm ? { ...base, vm_id: vm.id, vm_title: vm.title } : base
 	})
-	return { iommu: true, supported: true, cards }
+	return { iommu: true, supported: true, cards: state.staleGpu ? [...cards, STALE_GPU] : cards }
 }
 
 // a VM with the cards it was given
@@ -112,6 +114,11 @@ function gpuWrite(path, body, state) {
 		const card = GPU_CARDS.find(candidate => candidate.address === decodeURIComponent(route[1]))
 		if (!card) {
 			return { status: 404, body: { message: 'no such graphics card' } }
+		}
+		// giving back the address of a stale reservation drops it
+		if (!body?.reserved && card.address === STALE_GPU.address && state.staleGpu) {
+			state.staleGpu = false
+			return { status: 200, body: { data: gpuHost(state) } }
 		}
 		if (body?.reserved && (card.blocker || card.moved)) {
 			return { status: 400, body: { message: 'This card cannot be kept for virtual machines.' } }
@@ -332,6 +339,7 @@ export function newGridState(demo = false) {
 		widgets: newWidgets(),
 		// the cards kept for VMs, and the cards each VM has
 		gpuReserved: new Set(GPU_CARDS.filter(card => card.reserved).map(card => card.address)),
+		staleGpu: true,
 		vmGpus: { [WINDOWS_VM]: ['0000:03:00.0'] },
 	}
 }

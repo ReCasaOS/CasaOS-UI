@@ -557,7 +557,25 @@ describe('the rows of the Graphics card tab', () => {
 
 	it('keeps a card of the VM the box no longer has, absent', () => {
 		const rows = gpuRows({ cards: [] }, { id: 'me', gpus: [{ address: '0000:09:00.0', name: 'Old', present: false, reserved: false }] })
-		expect(rows).toEqual([{ address: '0000:09:00.0', name: 'Old', attached: true, reserved: false, present: false, state: 'absent', blocked: null }])
+		expect(rows).toEqual([{ key: '0000:09:00.0', address: '0000:09:00.0', name: 'Old', attached: true, reserved: false, present: false, state: 'absent', blocked: null }])
+	})
+
+	it('flags the card the box is still letting go of', () => {
+		expect(rowOf({ reserved: true, uncertain: true }).uncertain).toBe(true)
+		expect(rowOf({ reserved: true }).uncertain).toBeUndefined()
+	})
+
+	it('lists a stale reservation beside the card now at its address, under another key', () => {
+		const rows = gpuRows({ cards: [
+			card({ reserved: true, moved: true, functions: [], name: 'Gone' }),
+			card({ name: 'Here', functions: ['0000:01:00.0'] }),
+			card({ address: '0000:02:00.0', reserved: true, pending: 'not in this box now', functions: [] }),
+		] }, { id: 'me' })
+
+		expect(rows.map(r => r.key)).toEqual(['0000:01:00.0#reserved', '0000:01:00.0', '0000:02:00.0#reserved'])
+		expect(rows[0]).toMatchObject({ state: 'pending', stale: true, attached: false, blocked: { key: 'Another card sits at this place now.' } })
+		expect(rows[1]).toMatchObject({ state: 'reservable', blocked: null })
+		expect(rows[2]).toMatchObject({ state: 'pending', stale: true, blocked: { key: 'not in this box now' } })
 	})
 
 	it('sends the whole list with one card switched', () => {

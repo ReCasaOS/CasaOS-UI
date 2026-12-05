@@ -13,6 +13,13 @@ vi.mock('./api', () => ({ default: { hostUSB: vi.fn(), setCDROM: vi.fn(), hostGP
 vi.mock('@/service/gpu.js', () => ({ default: { get: vi.fn() } }))
 
 const card = fields => ({ address: '0000:01:00.0', vendor: 'nvidia', name: 'RTX 4070', group: 12, boot_display: false, functions: [], strangers: [], reserved: false, ...fields })
+function deferred() {
+	const d = {}
+	d.promise = new Promise((resolve) => {
+		d.resolve = resolve
+	})
+	return d
+}
 const hostGPUs = (cards, supported = true) => ({ data: { data: { iommu: true, supported, cards } } })
 
 describe('the Graphics card tab of a virtual machine', () => {
@@ -83,10 +90,12 @@ describe('the Graphics card tab of a virtual machine', () => {
 
 		expect(wrapper.find('[data-gpu-reserve]').attributes('disabled')).toBeUndefined()
 		await wrapper.find('[data-gpu-reserve]').trigger('click')
+		await flushPromises()
 
 		const dialog = confirm.mock.calls[0][0]
 		expect(dialog.message).toBe('Apps will no longer see this card until you give it back. The box\'s own screen will go dark.')
 		vmApi.reserveGPU.mockResolvedValue(hostGPUs([card({ reserved: true })]))
+		vmApi.hostGPUs.mockResolvedValue(hostGPUs([card({ reserved: true })]))
 		await dialog.onConfirm()
 		await flushPromises()
 		expect(vmApi.reserveGPU).toHaveBeenCalledWith('0000:01:00.0', true)
@@ -100,6 +109,7 @@ describe('the Graphics card tab of a virtual machine', () => {
 
 		expect(wrapper.find('[data-gpu-reserve]').attributes('disabled')).toBeUndefined()
 		await wrapper.find('[data-gpu-reserve]').trigger('click')
+		await flushPromises()
 		expect(confirm.mock.calls[0][0].message).toContain('An app that uses this card must be stopped first.')
 	})
 
@@ -153,6 +163,7 @@ describe('the Graphics card tab of a virtual machine', () => {
 		vmApi.hostGPUs.mockResolvedValue(hostGPUs([card({ reserved: true })]))
 		vmApi.reserveGPU.mockResolvedValue(hostGPUs([card()]))
 		await open()
+		vmApi.hostGPUs.mockResolvedValue(hostGPUs([card()]))
 
 		await wrapper.find('[data-gpu-give-back]').trigger('click')
 		await flushPromises()
@@ -179,9 +190,123 @@ describe('the Graphics card tab of a virtual machine', () => {
 		const confirm = confirmed()
 
 		await wrapper.find('[data-gpu-reserve]').trigger('click')
+		await flushPromises()
 		await confirm.mock.calls[0][0].onConfirm()
 		await flushPromises()
 
 		expect(wrapper.text()).toContain('detach failed: the card is busy')
+	})
+
+	it('keeps the Reserve button shut until the apps are read', async () => {
+		apps.jellyfin.status = 'exited'
+		const read = deferred()
+		await open(aVm({ state: 'shut-off' }), { listing: () => read.promise })
+
+		expect(wrapper.find('[data-gpu-reserve]').attributes('disabled')).toBeDefined()
+		read.resolve({ data: { data: apps } })
+		await flushPromises()
+		expect(wrapper.find('[data-gpu-reserve]').attributes('disabled')).toBeUndefined()
+	})
+
+	it('reads the apps again before it asks, and does not ask when one has started since', async () => {
+		apps.jellyfin.status = 'exited'
+		await open()
+		const confirm = confirmed()
+		apps.jellyfin.status = 'running'
+
+		await wrapper.find('[data-gpu-reserve]').trigger('click')
+		await flushPromises()
+
+		expect(confirm).not.toHaveBeenCalled()
+		expect(wrapper.find('[data-gpu-apps]').text()).toBe('Stop these apps first: Jellyfin')
+	})
+
+	it('reads the cards again after a refused reservation, and shows what the box says now', async () => {
+		apps.jellyfin.status = 'exited'
+		vmApi.reserveGPU.mockRejectedValue({ response: { data: { message: 'detach timed out' } } })
+		await open()
+		const confirm = confirmed()
+		vmApi.hostGPUs.mockResolvedValue(hostGPUs([card({ reserved: true, uncertain: true })]))
+
+		await wrapper.find('[data-gpu-reserve]').trigger('click')
+		await flushPromises()
+		await confirm.mock.calls[0][0].onConfirm()
+		await flushPromises()
+
+		expect(wrapper.text()).toContain('detach timed out')
+		expect(wrapper.find('[data-gpu-reserve]').exists()).toBe(false)
+		expect(wrapper.find('[data-gpu-blocked]').text()).toBe('The box is still letting go of this card.')
+	})
+
+	it('sends one request for two clicks on Give back', async () => {
+		vmApi.hostGPUs.mockResolvedValue(hostGPUs([card({ reserved: true })]))
+		const call = deferred()
+		vmApi.reserveGPU.mockReturnValue(call.promise)
+		await open()
+
+		await wrapper.find('[data-gpu-give-back]').trigger('click')
+		await wrapper.find('[data-gpu-give-back]').trigger('click')
+		call.resolve(hostGPUs([card()]))
+		await flushPromises()
+
+		expect(vmApi.reserveGPU).toHaveBeenCalledTimes(1)
+	})
+
+	it('keeps the tab when a later read of the cards fails', async () => {
+		await open()
+		vmApi.hostGPUs.mockRejectedValue(new Error('down'))
+
+		await wrapper.find('button[title="Refresh"]').trigger('click')
+		await flushPromises()
+
+		expect(wrapper.find('[data-gpu-row]').exists()).toBe(true)
+	})
+
+	describe('rows that have no control', () => {
+		const controls = '[data-gpu-reserve], [data-gpu-switch], [data-gpu-give-back]'
+
+		it.each([
+			['a card the box is letting go of', [card({ reserved: true, uncertain: true })], aVm({ state: 'shut-off' })],
+			['a card that moved', [card({ moved: true })], aVm({ state: 'shut-off' })],
+			['a card given to another VM', [card({ reserved: true, vm_id: 'other', vm_title: 'HA' })], aVm({ state: 'shut-off' })],
+		])('has none for %s', async (_name, cards, vm) => {
+			vmApi.hostGPUs.mockResolvedValue(hostGPUs(cards))
+			await open(vm)
+
+			const row = wrapper.find('[data-gpu-row]')
+			expect(row.exists()).toBe(true)
+			expect(row.findAll(controls)).toHaveLength(0)
+		})
+
+		it('has only the switch that takes it off the VM for a card the box no longer has', async () => {
+			vmApi.hostGPUs.mockResolvedValue(hostGPUs([]))
+			await open(aVm({ state: 'shut-off', gpus: [{ address: '0000:09:00.0', name: 'Old', present: false, reserved: false }] }))
+
+			const row = wrapper.find('[data-gpu-row]')
+			expect(row.find('[data-gpu-switch]').exists()).toBe(true)
+			expect(row.find('[data-gpu-reserve], [data-gpu-give-back]').exists()).toBe(false)
+		})
+
+		it('gives a stale reservation the way to drop it and nothing else, beside the card now there', async () => {
+			vmApi.hostGPUs.mockResolvedValue(hostGPUs([
+				card({ reserved: true, moved: true, functions: [], name: 'Gone' }),
+				card({ name: 'Here', functions: ['0000:01:00.0'] }),
+			]))
+			await open()
+
+			const [stale, here] = wrapper.findAll('[data-gpu-row]')
+			expect(stale.find('[data-gpu-give-back]').exists()).toBe(true)
+			expect(stale.find('[data-gpu-reserve], [data-gpu-switch]').exists()).toBe(false)
+			expect(stale.find('[data-gpu-blocked]').text()).toBe('Another card sits at this place now.')
+			expect(here.find('[data-gpu-reserve]').exists()).toBe(true)
+		})
+
+		it('keeps the way back for a card whose detach failed at start', async () => {
+			vmApi.hostGPUs.mockResolvedValue(hostGPUs([card({ reserved: true, pending: 'detach failed: busy', functions: ['0000:01:00.0'] })]))
+			await open()
+
+			expect(wrapper.find('[data-gpu-give-back]').exists()).toBe(true)
+			expect(wrapper.find('[data-gpu-reserve], [data-gpu-switch]').exists()).toBe(false)
+		})
 	})
 })

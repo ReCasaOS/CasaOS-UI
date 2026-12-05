@@ -643,11 +643,15 @@ const GPU_BLOCKERS = {
 export function gpuRows(host, vm) {
 	const mine = vm.gpus || []
 	const rows = (host?.cards || []).map((c) => {
-		const row = { address: c.address, name: c.name, attached: mine.some(m => m.address === c.address), reserved: !!c.reserved, present: true, state: 'reservable', blocked: null }
-		if (row.attached) {
+		const row = { key: c.address, address: c.address, name: c.name, attached: mine.some(m => m.address === c.address), reserved: !!c.reserved, present: true, state: 'reservable', blocked: null }
+		// a reservation whose card is gone or moved: the box lists it beside the card now at that address.
+		// Its only control is giving it back, which drops it.
+		if (c.reserved && !(c.functions || []).length && (c.moved || c.pending)) {
+			Object.assign(row, { key: `${c.address}#reserved`, attached: false, present: false, state: 'pending', stale: true, blocked: c.moved ? { key: 'Another card sits at this place now.' } : { key: c.pending } })
+		} else if (row.attached) {
 			row.state = 'attachable'
 		} else if (c.uncertain) {
-			Object.assign(row, { state: 'pending', blocked: { key: 'The box is still letting go of this card.' } })
+			Object.assign(row, { state: 'pending', uncertain: true, blocked: { key: 'The box is still letting go of this card.' } })
 		} else if (c.reserved && c.pending) {
 			Object.assign(row, { state: 'pending', blocked: { key: c.pending } })
 		} else if (c.reserved) {
@@ -664,7 +668,7 @@ export function gpuRows(host, vm) {
 	})
 	for (const m of mine) {
 		if (!rows.some(r => r.address === m.address)) {
-			rows.push({ address: m.address, name: m.name || m.address, attached: true, reserved: !!m.reserved, present: false, state: 'absent', blocked: null })
+			rows.push({ key: m.address, address: m.address, name: m.name || m.address, attached: true, reserved: !!m.reserved, present: false, state: 'absent', blocked: null })
 		}
 	}
 	return rows

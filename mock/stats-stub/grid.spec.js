@@ -379,4 +379,13 @@ describe('the stub of the graphics cards', () => {
 		expect(ask('PUT', '/v2/virt_management/vms/11111111-aaaa-4aaa-8aaa-111111111111/gpus', { devices: [] }).status).toBe(409)
 		expect(ask('PUT', `/v2/virt_management/vms/${WIN}/gpus`, { devices: [{ address: '0000:01:00.0' }] }).body.message).toMatch(/not kept/)
 	})
+
+	it('lists a stale reservation beside the card at its address, and drops it when given back', () => {
+		const state = newGridState()
+		const at = () => ask('GET', GPUS, null, state).body.data.cards.filter(card => card.address === '0000:05:00.0')
+
+		expect(at().map(card => Boolean(card.moved))).toEqual([false, true])
+		expect(ask('PUT', `${GPUS}/0000%3A05%3A00.0`, { reserved: false }, state).status).toBe(200)
+		expect(at()).toHaveLength(1)
+	})
 })
