@@ -40,6 +40,22 @@ describe('createHostHistory', () => {
 		h.stop()
 	})
 
+	it('extends a graphics card curve only when it already has points and the value is a number', async () => {
+		const withGpu = { ...response, series: [...response.series, serie('gpu', 'load:0', 20)] }
+		const h = createHostHistory({ fetch: async () => withGpu, isHidden: () => false })
+		h.start()
+		await vi.advanceTimersByTimeAsync(0)
+		h.push({ t: 1015, cpu: 30, gpu: [55, 60] })
+		expect(h.curves().gpu[0].at(-1)).toEqual({ t: 1015, v: 55 })
+		expect(h.curves().gpu[0]).toHaveLength(4)
+		expect(h.curves().gpu[1]).toEqual([])
+		h.push({ t: 1020, gpu: [undefined, 10] })
+		expect(h.curves().gpu[0]).toHaveLength(4)
+		h.push({ t: 1025 })
+		expect(h.curves().gpu[0]).toHaveLength(4)
+		h.stop()
+	})
+
 	it('is unavailable with no curves after a refused read, until a read works', async () => {
 		const fetch = vi.fn().mockRejectedValueOnce({ response: { status: 403 } }).mockResolvedValue(response)
 		const h = createHostHistory({ fetch, isHidden: () => false })

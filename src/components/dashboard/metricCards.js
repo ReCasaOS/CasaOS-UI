@@ -21,7 +21,7 @@ function ratio(num, den, factor) {
 
 export function hostCurves(response, { iface } = {}) {
 	if (!response || typeof response !== 'object' || !Array.isArray(response.series)) {
-		return { cpu: [], mem: [], rx: [], tx: [], read: [], write: [] }
+		return { cpu: [], mem: [], rx: [], tx: [], read: [], write: [], gpu: [[], []] }
 	}
 	const step = response.step_seconds
 	const get = base => curveOf(response, base, step)
@@ -32,6 +32,8 @@ export function hostCurves(response, { iface } = {}) {
 		tx: iface ? get(`network/tx:${iface}`) : [],
 		read: get('disk/read'),
 		write: get('disk/write'),
+		// at most two graphics cards, load in percent
+		gpu: [get('gpu/load:0'), get('gpu/load:1')],
 	}
 }
 

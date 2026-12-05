@@ -340,6 +340,9 @@ const SLOW_REFRESH = 60 * 1000
 // how often a backup that runs is read again for its figures
 const LIVE_REFRESH = 5 * 1000
 
+// the graphics cards as the box sends them: absent on a box without one and on an older core
+const gpuList = value => (Array.isArray(value) ? value : [])
+
 export default {
 	name: 'HealthStrip',
 	components: { MetricCards, ModuleCard },
@@ -358,6 +361,7 @@ export default {
 			mem: info.mem || {},
 			disk: info.sys_disk || {},
 			net: info.net || [],
+			gpu: gpuList(info.gpu),
 			usb: info.sys_usb || [],
 			// the disks with their volumes (GET /v1/storage) and the drives (GET /v1/disks); empty on a box that does not answer
 			storageList: [],
@@ -449,6 +453,7 @@ export default {
 				// the top card is the box's reading, the panel of the drives is the storage's: either is enough to place it
 				...(system || this.mayRead('storage') ? ['home:storage'] : []),
 				...(system ? ['home:net'] : []),
+				...(system && this.gpu.length ? ['home:gpu'] : []),
 				...(this.mayRead('backups') ? ['home:backup'] : []),
 				'home:attention',
 				...(this.mayRead('fleet') && this.fleet?.total ? ['home:fleet'] : []),
@@ -513,6 +518,7 @@ export default {
 				days: this.backupDays,
 				disk: this.disk,
 				drives: this.drives,
+				gpu: this.mayRead('system') && this.gpu.length ? this.gpu : null,
 				historyAvailable: this.historyAvailable,
 				iface: this.iface,
 				mem: this.mem,
@@ -530,6 +536,7 @@ export default {
 				'home:mem': { title: this.$t('Memory'), icon: 'expansion-card-variant' },
 				'home:storage': { title: this.$t('Storage'), icon: 'harddisk' },
 				'home:net': { title: this.$t('Network'), icon: 'swap-vertical' },
+				'home:gpu': { title: this.$t('Graphics card'), icon: 'expansion-card' },
 				'home:backup': { title: this.$t('Backups'), icon: 'backup-restore' },
 				'home:attention': { title: this.$t('Needs attention'), icon: 'bell-outline' },
 				'home:fleet': { title: this.$t('Fleet'), icon: 'server-network' },
@@ -854,6 +861,7 @@ export default {
 			this.mem = info.mem || {}
 			this.disk = info.sys_disk || {}
 			this.usb = info.sys_usb || []
+			this.gpu = gpuList(info.gpu)
 			this.follow(info.net || [])
 		},
 		// the cards read the history, the compact tiles do not
@@ -1187,7 +1195,7 @@ export default {
 			}
 			// the box's clock, in seconds like the series, not the browser's
 			// a read without a curve for the interface gets none made up from the samples
-			this.history?.push({ t: Number(sample[index]?.time) || Math.floor(Date.now() / 1000), cpu: Number(this.cpu.percent), mem: Number(this.mem.usedPercent), rx: this.curves.rx.length ? this.speed?.down : undefined, tx: this.curves.tx.length ? this.speed?.up : undefined })
+			this.history?.push({ t: Number(sample[index]?.time) || Math.floor(Date.now() / 1000), cpu: Number(this.cpu.percent), mem: Number(this.mem.usedPercent), rx: this.curves.rx.length ? this.speed?.down : undefined, tx: this.curves.tx.length ? this.speed?.up : undefined, gpu: [0, 1].map(i => this.gpu.find(card => card.index === i && card.state === 'ok')?.load) })
 		},
 
 		// The cards read the box's history while they are shown; the compact tiles need none.
@@ -1385,6 +1393,7 @@ export default {
 			this.mem = JSON.parse(data.sys_mem)
 			this.disk = JSON.parse(data.sys_disk)
 			this.usb = JSON.parse(data.sys_usb || '[]')
+			this.gpu = gpuList(JSON.parse(data.sys_gpu || '[]'))
 			this.follow(JSON.parse(data.sys_net))
 		},
 	},
