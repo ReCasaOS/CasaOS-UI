@@ -39,6 +39,10 @@ const mutations = {
 		state.user = { ...state.user, totp_enabled: on }
 	},
 
+	SET_PASSKEY_COUNT(state, count) {
+		state.user = { ...state.user, passkey_count: count }
+	},
+
 	// the server did not say who this is, asked twice: what waits for it stops waiting
 	SET_ROLE_UNCONFIRMED(state) {
 		state.roleFailed = true
