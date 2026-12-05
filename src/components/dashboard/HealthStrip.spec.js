@@ -2005,8 +2005,8 @@ describe('health strip, rich cards', () => {
 			expect(await labelsOf(wrapper)).toContain('home:gpu')
 			expect(wrapper.vm.layoutCards.find(item => item.name === 'home:gpu')).toMatchObject({ title: 'Graphics card', icon: 'expansion-card', zones: ['top', 'side', 'below'] })
 
-			// a card that does not read has no load to push
-			handler.call(wrapper.vm, sample(1015, [{ ...card, state: 'asleep', load: undefined }]))
+			// a card that is not ok pushes nothing, even with a load in the object
+			handler.call(wrapper.vm, sample(1015, [{ ...card, state: 'reserved', load: 12 }]))
 			expect(wrapper.vm.curves.gpu[0].at(-1)).toEqual({ t: 1010, v: 29 })
 			wrapper.unmount()
 		})

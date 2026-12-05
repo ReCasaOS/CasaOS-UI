@@ -67,6 +67,27 @@
 					<p v-else-if="historyAvailable" class="spark-empty">{{ $t('The curves come with the first minute of history.') }}</p>
 				</template>
 
+				<template v-else-if="key === 'gpu'">
+					<div v-if="gpuCards.length === 1" class="card-value">
+						<template v-if="gpuReads(gpuCards[0])"><b>{{ Math.round(gpuCards[0].load) }} %</b><span class="card-word">{{ $t('load') }}</span></template>
+						<b v-else class="card-when">{{ gpuState(gpuCards[0]) }}</b>
+					</div>
+					<div v-else class="gpu-rows">
+						<div v-for="item in gpuCards" :key="item.index" class="gpu-row">
+							<span :title="item.name" class="gpu-name">{{ gpuShort(item) }}</span>
+							<span class="gpu-figures">{{ gpuReads(item) ? [`${Math.round(item.load)} %`, gpuUsage(item)].filter(Boolean).join(' · ') : gpuState(item) }}</span>
+						</div>
+					</div>
+					<template v-if="gpuLines.length">
+						<Sparkline v-if="gpuLines.some(l => drawn(l.points))" :label="$t('Graphics card, last 15 minutes')" :lines="gpuLines" note="15 min" />
+						<p v-else-if="historyAvailable" class="spark-empty">{{ $t('The curves come with the first minute of history.') }}</p>
+					</template>
+					<template v-if="gpuCards.length === 1 && gpuReads(gpuCards[0])">
+						<div v-if="gpuUsage(gpuCards[0])" class="card-foot">{{ $t('Memory {used} / {total}', { used: size(gpuCards[0].memory_used), total: size(gpuCards[0].memory_total) }) }}</div>
+						<div v-if="gpuFigures" class="card-foot">{{ gpuFigures }}</div>
+					</template>
+				</template>
+
 				<template v-else>
 					<template v-if="running">
 						<div class="card-value"><b class="card-when">{{ running.title }}</b><span class="card-word">{{ running.detail }}</span></div>
@@ -106,7 +127,7 @@ import Sparkline from './Sparkline.vue'
 
 const ALERT = 90
 const MAX_BARS = 32
-const ICONS = { cpu: 'cpu-64-bit', mem: 'expansion-card-variant', storage: 'harddisk', net: 'swap-vertical', backup: 'backup-restore' }
+const ICONS = { cpu: 'cpu-64-bit', mem: 'expansion-card-variant', storage: 'harddisk', net: 'swap-vertical', gpu: 'expansion-card', backup: 'backup-restore' }
 
 // The five cards on top of the beta home. HealthStrip gives the figures and the curves; null for what the account may not read.
 export default {
@@ -124,6 +145,8 @@ export default {
 		// bytes per second down and up, null before a second sample
 		speed: { type: Object, default: null },
 		iface: { type: String, default: '' },
+		// the graphics cards as the core sends them (two at most); null or empty leaves the card out
+		gpu: { type: Array, default: null },
 		// backupTile(runs); null leaves the backup card out
 		backup: { type: Object, default: null },
 		backupChip: { type: Object, default: null },
@@ -133,7 +156,7 @@ export default {
 		// backupDays(runs)
 		days: { type: Array, default: () => [] },
 		nextBackup: { type: String, default: '' },
-		curves: { type: Object, default: () => ({ cpu: [], mem: [], rx: [], tx: [], read: [], write: [] }) },
+		curves: { type: Object, default: () => ({ cpu: [], mem: [], rx: [], tx: [], read: [], write: [], gpu: [[], []] }) },
 		historyAvailable: { type: Boolean, default: false },
 		canWrite: { type: Boolean, default: false },
 		// which of the cards, and in which order: the home's layout. null is all five, as they come.
@@ -148,7 +171,7 @@ export default {
 			return this.only ? this.only.filter(key => this.readable.includes(key)) : this.readable
 		},
 		readable() {
-			return [...(this.cpu ? ['cpu', 'mem', 'storage', 'net'] : []), ...(this.backup ? ['backup'] : [])]
+			return [...(this.cpu ? ['cpu', 'mem', 'storage', 'net'] : []), ...(this.cpu && this.gpu?.length ? ['gpu'] : []), ...(this.backup ? ['backup'] : [])]
 		},
 		// not the cards as they come: the layout hid one, moved one away, or changed the order
 		chosen() {
@@ -159,7 +182,7 @@ export default {
 			return this.$i18n?.locale?.replace('_', '-')
 		},
 		titles() {
-			return { cpu: 'CPU', mem: this.$t('Memory'), storage: this.$t('Storage'), net: this.$t('Network'), backup: this.$t('Backups') }
+			return { cpu: 'CPU', mem: this.$t('Memory'), storage: this.$t('Storage'), net: this.$t('Network'), gpu: this.$t('Graphics card'), backup: this.$t('Backups') }
 		},
 		subs() {
 			return {
@@ -167,6 +190,7 @@ export default {
 				mem: this.mem?.total ? this.size(this.mem.total) : '',
 				storage: this.disk?.size ? this.size(this.disk.size) : '',
 				net: this.iface,
+				gpu: this.gpuCards.length === 1 ? this.gpuCards[0].name : '',
 			}
 		},
 		chips() {
@@ -229,6 +253,18 @@ export default {
 		cpuFigures() {
 			const temperature = Number(this.cpu?.temperature) || 0
 			return [this.watts === null ? '' : `${this.number(this.watts, 1)} W`, temperature ? `${this.number(temperature, 0)}\u202F°C` : ''].filter(Boolean).join(' · ')
+		},
+		gpuCards() {
+			return (this.gpu || []).slice(0, 2)
+		},
+		// one line per card that reads, as the network's two: the curve of a card is the one at its index
+		gpuLines() {
+			return this.gpuCards.filter(this.gpuReads).map(item => ({ points: this.curves.gpu?.[item.index] || [], label: this.gpuShort(item), tone: item.index === 1 ? 'secondary' : 'primary', fill: item.index !== 1 }))
+		},
+		// what a card does not measure is left out, as for the CPU
+		gpuFigures() {
+			const item = this.gpuCards[0] || {}
+			return [Number.isFinite(item.power) ? `${this.number(item.power, 1)} W` : '', Number.isFinite(item.temperature) ? `${this.number(item.temperature, 0)}\u202F°C` : ''].filter(Boolean).join(' · ')
 		},
 		perCore() {
 			return Array.isArray(this.cpu?.per_core) ? this.cpu.per_core.filter(Number.isFinite) : []
@@ -294,6 +330,19 @@ export default {
 		// the year is left out: the 7 days below say how recent it is, and it would wrap the line
 		when(at) {
 			return new Date(at).toLocaleString(this.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+		},
+		// a card with a load to show; the others get their state in words
+		gpuReads(item) {
+			return item.state === 'ok' && Number.isFinite(item.load)
+		},
+		gpuState(item) {
+			return { reserved: this.$t('Reserved for virtual machines'), asleep: this.$t('Asleep') }[item.state] || this.$t('No measure available')
+		},
+		gpuUsage(item) {
+			return Number.isFinite(item.memory_used) && Number.isFinite(item.memory_total) ? `${this.size(item.memory_used)} / ${this.size(item.memory_total)}` : ''
+		},
+		gpuShort(item) {
+			return item.name.replace(/^(NVIDIA|AMD)\s+/i, '')
 		},
 		clamp(v) {
 			return Math.min(100, Math.max(0, v))
@@ -618,6 +667,34 @@ $muted: rgba(249, 250, 251, 0.78);
 			opacity: 1;
 		}
 	}
+}
+
+.gpu-rows {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+}
+
+.gpu-row {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0.5rem;
+	min-width: 0;
+	font-size: 0.75rem;
+}
+
+.gpu-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.gpu-figures {
+	flex-shrink: 0;
+	white-space: nowrap;
+	color: $muted;
 }
 
 .cpu-figures {
