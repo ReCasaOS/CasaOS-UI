@@ -4418,5 +4418,16 @@
 	"Not signed in: {error}": "Not signed in: {error}",
 	"Documentation": "Documentation",
 	"Help for this window": "Help for this window",
-	"New here? Read the first steps": "New here? Read the first steps"
+	"New here? Read the first steps": "New here? Read the first steps",
+	"Clone to this box": "Clone to this box",
+	"This box keeps its identity: it does not replace the other one, which can stay on.": "This box keeps its identity: it does not replace the other one, which can stay on.",
+	"Comes back: accounts and passwords, settings, file shares, destinations, backup plans and syncs (switched off).": "Comes back: accounts and passwords, settings, file shares, destinations, backup plans and syncs (switched off).",
+	"Stays from here: this box's identity, fleet, public sharing, disks and storage.": "Stays from here: this box's identity, fleet, public sharing, disks and storage.",
+	"Without data": "Without data",
+	"With data": "With data",
+	"Sign in again with the account of the other box.": "Sign in again with the account of the other box.",
+	"Cloud connections are shared with the other box; signing in again here separates them.": "Cloud connections are shared with the other box; signing in again here separates them.",
+	"Backup verifications": "Backup verifications",
+	"A clone of a box is open.": "A clone of a box is open.",
+	"The box this one was cloned from uses this destination. Two boxes writing there mix their backups, and one's retention deletes the other's. Add a destination in another folder, or go on.": "The box this one was cloned from uses this destination. Two boxes writing there mix their backups, and one's retention deletes the other's. Add a destination in another folder, or go on."
 }

@@ -145,6 +145,7 @@ describe('attentionItems', () => {
 
 	it('lists an open rebuild, which holds the scheduled tasks', () => {
 		expect(attentionItems({ ...healthy, rebuild: true }, t)).toEqual([{ key: 'rebuild', level: 'warning', text: 'A rebuild of this box is open.' }])
+		expect(attentionItems({ ...healthy, rebuild: true, clone: true }, t)).toEqual([{ key: 'rebuild', level: 'warning', text: 'A clone of a box is open.' }])
 		expect(attentionItems({ ...healthy, rebuild: false }, t)).toEqual([])
 	})
 

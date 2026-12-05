@@ -37,7 +37,7 @@ const hardwareInfo = {
 }
 
 // the tests of the tiles mount the compact option; the rich cards have their own
-function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users, compactTiles = true } = {}) {
+function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, rebuildJob, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users, compactTiles = true } = {}) {
 	return mount(HealthStrip, {
 		props: { compactTiles },
 		global: {
@@ -54,6 +54,7 @@ function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRu
 						// absent on an AM that predates it: the card is then as it was
 						...(getRunning ? { getRunning } : {}),
 						// /operations has no envelope
+						...(rebuildJob ? { getRebuild: () => Promise.resolve({ data: { data: rebuildJob } }) } : {}),
 						...(operations ? { getOperations: () => Promise.resolve({ data: { operations, os_upgrade_open: false } }) } : {}),
 						// absent on a core that predates the call: the button is then left out
 						...(destinations ? { getDestinations: () => Promise.resolve({ data: { data: destinations } }) } : {}),
@@ -2165,6 +2166,12 @@ describe('health strip, rich cards', () => {
 		expect(open).toHaveBeenCalledTimes(1)
 		expect(open.mock.calls[0][0].props).toBeUndefined()
 		wrapper.unmount()
+
+		// the same line, said for a clone
+		const cloning = strip({ compactTiles: false, operations: [{ kind: 'rebuild' }], rebuildJob: { phase: 'apps', mode: 'clone' } })
+		await settle()
+		expect(cloning.find('.attention-item').text()).toContain('A clone of a box is open.')
+		cloning.unmount()
 
 		// a reader cannot open it: no line of attention
 		const reader = strip({ compactTiles: false, operations: [{ kind: 'rebuild' }], getters: { canWrite: false, canReadModule: () => true } })

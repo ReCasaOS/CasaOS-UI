@@ -4368,5 +4368,16 @@
   "Output": "Saída",
   "Search with a regular expression": "Pesquisar com uma expressão regular",
   "Reset all": "Redefinir tudo",
-  "Show the lines": "Ver as linhas"
+  "Show the lines": "Ver as linhas",
+	"Clone to this box": "Clonar para esta máquina",
+	"This box keeps its identity: it does not replace the other one, which can stay on.": "Esta máquina mantém a sua identidade: não substitui a outra, que pode continuar ligada.",
+	"Comes back: accounts and passwords, settings, file shares, destinations, backup plans and syncs (switched off).": "Volta: contas e senhas, configurações, compartilhamentos de arquivos, destinos, planos de backup e sincronizações (desativados).",
+	"Stays from here: this box's identity, fleet, public sharing, disks and storage.": "Fica daqui: a identidade desta máquina, a frota, o compartilhamento público, os discos e o armazenamento.",
+	"Without data": "Sem os dados",
+	"With data": "Com os dados",
+	"Sign in again with the account of the other box.": "Entre novamente com a conta da outra máquina.",
+	"Cloud connections are shared with the other box; signing in again here separates them.": "As conexões de nuvem são compartilhadas com a outra máquina; entrar novamente aqui as separa.",
+	"Backup verifications": "Verificações de backup",
+	"A clone of a box is open.": "Há uma clonagem de máquina em aberto.",
+	"The box this one was cloned from uses this destination. Two boxes writing there mix their backups, and one's retention deletes the other's. Add a destination in another folder, or go on.": "A máquina da qual esta foi clonada usa este destino. Duas máquinas gravando ali misturam seus backups, e a retenção de uma apaga os da outra. Adicione um destino em outra pasta, ou continue."
 }

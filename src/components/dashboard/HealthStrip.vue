@@ -376,6 +376,8 @@ export default {
 			running: {},
 			// what runs on the apps now (GET /operations), which knows of a backup begun before this page opened
 			operations: [],
+			// 'clone' when the open rebuild is a clone: the operations only say it is a rebuild
+			rebuildMode: '',
 			// GET /backup/running: the backups that run, with their engine's figures; empty on an older AM
 			live: { backups: [], passes: [] },
 			liveTimer: 0,
@@ -585,7 +587,7 @@ export default {
 			return this.destinations.includes(this.backup.destination) ? this.backup.destination : (this.destinations[0] || '')
 		},
 		attention() {
-			return attentionItems({ health: this.health, snapraid: this.snapraidState, backup: this.backup, fleet: this.fleetState, mounts: this.unreadableMounts, raid: this.raidArrays, monitors: this.monitorsList, guard: shareGuard.view, rebuild: this.canWrite && this.rebuildOpen }, this.translate)
+			return attentionItems({ health: this.health, snapraid: this.snapraidState, backup: this.backup, fleet: this.fleetState, mounts: this.unreadableMounts, raid: this.raidArrays, monitors: this.monitorsList, guard: shareGuard.view, rebuild: this.canWrite && this.rebuildOpen, clone: this.rebuildMode === 'clone' }, this.translate)
 		},
 		// the chips of the heads: what each card says before it is read. The attention list is worst first.
 		attentionChip() {
@@ -1325,6 +1327,14 @@ export default {
 				this.operations = (await this.$api.backup.getOperations()).data.operations || []
 			} catch {
 				this.operations = []
+			}
+			this.rebuildMode = ''
+			if (this.rebuildOpen) {
+				try {
+					this.rebuildMode = (await this.$api.backup.getRebuild()).data.data.mode || ''
+				} catch {
+					// the line stays the plain one
+				}
 			}
 		},
 

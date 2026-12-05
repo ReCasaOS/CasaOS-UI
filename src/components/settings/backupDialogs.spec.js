@@ -89,6 +89,19 @@ describe('rebuilding from a destination', () => {
 		wrapper.unmount()
 		wrapper = await open(RestoreFromDestinationModal, { getDestinationRuns: answer([box, app]) }, { destination: 'nas' })
 		expect(wrapper.text()).toContain('Rebuild this box')
+		expect(wrapper.text()).toContain('Clone to this box')
+		wrapper.unmount()
+	})
+
+	it('opens the window in clone mode from the clone button, and with no mode from the rebuild button', async () => {
+		const wrapper = await open(RestoreFromDestinationModal, { getDestinationRuns: answer([box, app]) }, { destination: 'nas' })
+		const opened = vi.fn()
+		wrapper.vm.$buefy.modal.open = opened
+		const button = text => wrapper.findAll('button').find(b => b.text().includes(text))
+		await button('Clone to this box').trigger('click')
+		await button('Rebuild this box').trigger('click')
+		expect(opened.mock.calls[0][0].props).toEqual({ destination: 'nas', mode: 'clone' })
+		expect(opened.mock.calls[1][0].props).toEqual({ destination: 'nas' })
 		wrapper.unmount()
 	})
 
@@ -473,7 +486,23 @@ describe('the schedules', () => {
 		expect(wrapper.text()).toContain('This box')
 
 		await wrapper.vm.save()
-		expect(saveSchedules).toHaveBeenCalledWith([{ app: 'blog', ...nightly }, { app: 'casaos-system', ...nightly }])
+		expect(saveSchedules).toHaveBeenCalledWith([{ app: 'blog', ...nightly }, { app: 'casaos-system', ...nightly }], false)
+		wrapper.unmount()
+	})
+
+	it('asks before switching on a plan to a destination the source box uses, and sends confirm_shared on yes', async () => {
+		let confirmed
+		const conflict = Object.assign(new Error('x'), { response: { status: 409, data: { message: 'shared' } } })
+		const saveSchedules = vi.fn((schedules, confirmShared) => (confirmShared ? Promise.resolve() : Promise.reject(conflict)))
+		const wrapper = await open(BackupSchedules, { getSchedules: answer([{ app: 'blog', ...nightly }]), getDestinations: answer(['nas']), saveSchedules })
+		wrapper.vm.$buefy.dialog.confirm = options => (confirmed = options)
+
+		await wrapper.vm.save()
+		await flushPromises()
+		expect(saveSchedules).toHaveBeenCalledTimes(1)
+		expect(confirmed.message).toContain('The box this one was cloned from uses this destination.')
+		await confirmed.onConfirm()
+		expect(saveSchedules).toHaveBeenLastCalledWith([{ app: 'blog', ...nightly }], true)
 		wrapper.unmount()
 	})
 
