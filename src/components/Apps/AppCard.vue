@@ -1999,8 +1999,10 @@ export default {
     // room for the focus ring, taken back so that the word stays where it was
     padding: 0 0.1875rem;
     margin: 0 -0.1875rem;
-    // a button is one box: wider than the line, it would leave it whole and the state would read "…"
-    max-width: calc(100% - 0.75rem);
+    // a button is one box: wider than the line, it would leave it whole and the state would read "…".
+    // The line less the dot (0.75rem), plus what the margins give back (0.375rem): with 0.75rem alone,
+    // a line as wide as its own text (a short name above it) cut "Running" to "Runn…".
+    max-width: calc(100% - 0.375rem);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
