@@ -55,7 +55,7 @@
 						class="login-go" icon-left="chevron-right" rounded @click="verify" />
 				</div>
 
-				<b-button v-if="!preAuth && passkeyOk" :disabled="signingIn" class="passkey-login mt-4" icon-left="key" size="is-small"
+				<b-button v-if="!preAuth && passkeyOk" :disabled="signingIn" native-type="button" class="passkey-login mt-4" icon-left="key" size="is-small"
 					@click="passkeyLogin">{{ $t('Sign in with a passkey') }}</b-button>
 			</div>
 		</div>
@@ -90,7 +90,7 @@
 				</VeeField>
 				<b-button class="mt-5" expanded rounded type="is-primary" @click="handleSubmit(login)">{{ $t('Login') }}
 				</b-button>
-				<b-button v-if="passkeyOk" :disabled="signingIn" class="passkey-login mt-3" expanded icon-left="key" rounded
+				<b-button v-if="passkeyOk" :disabled="signingIn" native-type="button" class="passkey-login mt-3" expanded icon-left="key" rounded
 					@click="passkeyLogin">{{ $t('Sign in with a passkey') }}</b-button>
 			</VeeForm>
 			<template v-else>
@@ -211,7 +211,7 @@ export default {
 					return
 				}
 				const body = err.response?.data
-				if (body?.success === 10020) {
+				if (body?.success === 10019) {
 					this.message = this.$t('This passkey is not known here.')
 				} else if (body?.success === 10018) {
 					this.message = this.$t(PASSKEY_REASONS[body.data?.reason] || 'Passkeys cannot be used from this address.')

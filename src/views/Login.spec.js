@@ -322,7 +322,7 @@ describe('sign in with a passkey', () => {
 	})
 
 	it('tells an unknown passkey', async () => {
-		const { wrapper } = mountPasskey({ passkeyLoginFinish: () => Promise.reject(fail(400, { success: 10020, message: 'not found' })) })
+		const { wrapper } = mountPasskey({ passkeyLoginFinish: () => Promise.reject(fail(400, { success: 10019, message: 'not found' })) })
 		await button(wrapper).trigger('click')
 		await flushPromises()
 		expect(wrapper.find('.notification').text()).toContain('This passkey is not known here.')
