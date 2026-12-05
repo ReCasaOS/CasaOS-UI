@@ -59,6 +59,11 @@ describe('the "Use the GPU" switch of a service', () => {
 		expect(status().text()).toBe('No GPU on this box')
 	})
 
+	it('says the card is kept for virtual machines when no other card is left', async () => {
+		await open({ cards: [{ name: 'NVIDIA GTX 1650', vendor: 'nvidia', reserved: true }], usable: false, reason: 'reserved_for_vms' })
+		expect(status().text()).toBe('Kept for virtual machines')
+	})
+
 	it('names the card, and what the service does with it', async () => {
 		const usable = state => ({ cards: [card], usable: true, services: { jellyfin: { state } } })
 		await open(usable('active'))
@@ -69,6 +74,12 @@ describe('the "Use the GPU" switch of a service', () => {
 		expect(status().text()).toBe('Intel UHD 630')
 		await wrapper.setProps({ gpuInfo: { cards: [card, { ...card, name: 'AMD Radeon' }], usable: true } })
 		expect(status().text()).toBe('Intel UHD 630, AMD Radeon')
+	})
+
+	it('leaves out a card kept for virtual machines when it names what the apps use', async () => {
+		const kept = { name: 'NVIDIA GTX 1650', vendor: 'nvidia', reserved: true }
+		await open({ cards: [card, kept], usable: true, services: { jellyfin: { state: 'active' } } })
+		expect(status().text()).toBe('Intel UHD 630 — in use')
 	})
 
 	it('calls a GPU without a PCI card by its plain name', async () => {

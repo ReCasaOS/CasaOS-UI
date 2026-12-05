@@ -820,12 +820,14 @@ export default {
 		// the line under the GPU switch: what the box has and what this service does with it
 		gpuStatus(key) {
 			const info = this.gpuInfo
-			const name = (info.cards || []).map(card => card.name).join(', ') || 'GPU'
+			// a card kept for virtual machines is listed but is not what the apps use
+			const name = (info.cards || []).filter(card => !card.reserved).map(card => card.name).join(', ') || 'GPU'
 			// a service that has the card uses it, whatever the box lacks for others
 			if (info.services?.[key]?.state === 'active')
 				return this.$t('{name} — in use', { name })
 			switch (info.reason) {
 				case 'no_card': return this.$t('No GPU on this box')
+				case 'reserved_for_vms': return this.$t('Kept for virtual machines')
 				case 'no_render_node': return this.$t('{name} — its driver is not loaded. The app runs without the GPU.', { name })
 				case 'nvidia_not_supported': return this.$t('NVIDIA — not supported yet')
 				// the NVIDIA line explains these
