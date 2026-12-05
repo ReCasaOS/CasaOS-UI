@@ -23,7 +23,8 @@
 					<span class="is-block">{{ $t('Stays from here: this box\'s identity, fleet, public sharing, disks and storage.') }}</span>
 				</b-message>
 				<b-message v-else class="mb-3" size="is-small" type="is-warning">
-					{{ $t('Accounts, shares and fleet of the old box replace the ones here: you will have to sign in again with an account of the old box. Make sure the old box is off.') }}
+					{{ $t('Accounts, shares and fleet of the old box replace the ones here: you will have to sign in again with an account of the old box.') }}
+					<span class="is-block mt-2">{{ $t('The old box must stay off: on the private network it would pass for this one.') }}</span>
 				</b-message>
 				<b-message v-if="check.needs_password" class="mb-3" size="is-small" type="is-warning">
 					{{ $t('This destination keeps backups in a repository: enter its password in Backups first, or they are not read.') }}
@@ -64,6 +65,7 @@
 			<!-- under way, then the report -->
 			<template v-if="job">
 				<p class="mb-3">{{ phaseText }}</p>
+				<p v-for="(note, i) in job.box_notes || []" :key="`note-${i}`" class="is-size-7 mb-3">{{ note }}</p>
 				<b-message v-if="job.error" class="mb-3" size="is-small" type="is-danger">{{ job.error }}</b-message>
 				<div v-for="app in job.apps" :key="app.name" class="mb-2">
 					<span class="has-text-weight-medium">{{ app.name }}</span>
