@@ -1,7 +1,8 @@
 <template>
 	<div class="modal-card fleet-settings-modal touch-targets">
 		<header class="modal-card-head">
-			<h3 class="title is-header">{{ $t('Fleet') }}</h3>
+			<h3 class="title is-header mb-0">{{ $t('Fleet') }}</h3>
+			<DocsButton class="ml-auto" page="fleet/fleet" />
 		</header>
 
 		<section class="modal-card-body">
@@ -87,6 +88,7 @@
 
 <script>
 import escape from 'lodash/escape'
+import DocsButton from '@/components/basicComponents/DocsButton.vue'
 import { forgetFleet, openFleet } from '@/components/Fleet/entry'
 import events from '@/events/events'
 import { fleetApi, OFFICIAL_RELAY } from '@/service/fleet'
@@ -100,6 +102,7 @@ const REFUSED = /^refused by the master$|\b(?:401|403|unauthori[sz]ed|forbidden|
 
 export default {
 	name: 'FleetModal',
+	components: { DocsButton },
 	emits: ['close'],
 	data() {
 		return {

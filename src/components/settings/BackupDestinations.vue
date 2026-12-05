@@ -1,7 +1,8 @@
 <template>
 	<div class="modal-card backup-destinations touch-targets">
 		<header class="modal-card-head">
-			<h3 class="title is-header">{{ $t('Backups') }}</h3>
+			<h3 class="title is-header mb-0">{{ $t('Backups') }}</h3>
+			<DocsButton class="ml-auto" page="backups/how-backups-work" />
 		</header>
 		<section class="modal-card-body">
 			<b-tabs v-model="tab">
@@ -262,6 +263,7 @@
 
 <script>
 import escape from 'lodash/escape'
+import DocsButton from '@/components/basicComponents/DocsButton.vue'
 import { renderSize } from '@/mixins/file_utils'
 import { backendHelp, BACKUP_BACKENDS, canSignIn, parametersFrom, rootField, suggestedFields } from './backupBackends'
 import BackupExclusions from './BackupExclusions.vue'
@@ -277,7 +279,7 @@ const RUNNING_POLL_MS = 3000
 
 export default {
 	name: 'backup-destinations',
-	components: { BackupSchedules, BackupExclusions, BackupHistory, BackupRunning },
+	components: { BackupSchedules, BackupExclusions, BackupHistory, BackupRunning, DocsButton },
 	props: {
 		// 'running', 'destinations', 'schedules' or 'history'; the dashboard opens it on what runs
 		initialTab: { type: String, default: 'destinations' },

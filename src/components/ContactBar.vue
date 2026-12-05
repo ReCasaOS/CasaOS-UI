@@ -1,6 +1,12 @@
 <template>
 	<div class="contact-bar is-flex is-align-items-center has-text-white">
 
+		<b-tooltip :label="$t('Documentation')" content-class="contact-tip" position="is-top" type="is-primary">
+			<a :aria-label="$t('Documentation')" rel="noopener noreferrer" href="https://docs.recasaos.org" target="_blank">
+				<b-icon icon="book-open-variant"></b-icon>
+			</a>
+		</b-tooltip>
+
 		<b-tooltip :label="$t('Report an issue')" content-class="contact-tip" position="is-top" type="is-primary">
 			<a rel="noopener" href="https://github.com/ReCasaOS/CasaOS/issues" target="_blank">
 				<b-icon icon="eedback" pack="casa"></b-icon>

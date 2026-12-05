@@ -4415,5 +4415,8 @@
 	"Leave empty for Docker Hub.": "Leave empty for Docker Hub.",
 	"The registries could not be loaded: {error}": "The registries could not be loaded: {error}",
 	"Forget the login of {name}? The apps that pull from it will not be updated any more.": "Forget the login of {name}? The apps that pull from it will not be updated any more.",
-	"Not signed in: {error}": "Not signed in: {error}"
+	"Not signed in: {error}": "Not signed in: {error}",
+	"Documentation": "Documentation",
+	"Help for this window": "Help for this window",
+	"New here? Read the first steps": "New here? Read the first steps"
 }

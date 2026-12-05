@@ -4,6 +4,7 @@
 			<div class="is-flex is-align-items-center is-flex-grow-1">
 				<h3 ref="title" class="title is-header mb-0 mr-2" tabindex="-1">{{ $t('Fleet') }}</h3>
 			</div>
+			<DocsButton class="ml-2" page="fleet/fleet" />
 			<NewTabButton page="fleet" />
 			<button :aria-label="$t('Close')" class="close-button ml-2" type="button" @click="$emit('close')">
 				<b-icon icon="close-outline" pack="casa" />
@@ -34,6 +35,7 @@
 </template>
 
 <script>
+import DocsButton from '@/components/basicComponents/DocsButton.vue'
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
 import BackupsTab from './BackupsTab.vue'
 import ContainersTab from './ContainersTab.vue'
@@ -43,7 +45,7 @@ import VmsTab from './VmsTab.vue'
 
 export default {
 	name: 'FleetPage',
-	components: { NewTabButton, OverviewTab, ContainersTab, VmsTab, UpdatesTab, BackupsTab },
+	components: { DocsButton, NewTabButton, OverviewTab, ContainersTab, VmsTab, UpdatesTab, BackupsTab },
 	emits: ['close'],
 	data() {
 		return {

@@ -92,6 +92,7 @@
 					</b-tooltip>
 					<div v-if="currentSlide < 2"
 						class="is-flex is-align-items-center modal-close-container modal-close-container-line">
+						<DocsButton v-if="state === 'install' && currentSlide === 0" class="mr-2" page="apps/install-an-app" />
 						<NewTabButton v-if="state === 'install' && currentSlide === 0"
 							:params="{ store: sidebarOpen ? appDetailData.id : '' }" class="mr-2" page="appstore" />
 						<b-icon class="close-button" icon="close-outline" pack="casa" @click="requestClose" />
@@ -691,6 +692,7 @@ import { CONTAINER_STATES, pickContainerId } from '@/components/Apps/containerSu
 import EnvEditor from '@/components/Apps/EnvEditor.vue'
 import GitRepoTab from '@/components/Apps/GitRepoTab.vue'
 import NvidiaToolkitModal from '@/components/Apps/NvidiaToolkitModal.vue'
+import DocsButton from '@/components/basicComponents/DocsButton.vue'
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
 import { categoryMenu } from '@/mixins/app/appStoreCategories'
 import business_OpenThirdApp from '@/mixins/app/Business_OpenThirdApp'
@@ -733,6 +735,7 @@ const data = [
 
 export default {
 	components: {
+		DocsButton,
 		NewTabButton,
 		AppStoreSourceManagement,
 		AppVisibility: defineAsyncComponent(() => import('@/components/Apps/AppVisibility.vue')),
