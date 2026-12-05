@@ -3,7 +3,7 @@
 		<header class="modal-card-head has-tile">
 			<span class="_tile" aria-hidden="true"><b-icon icon="backup-restore" /></span>
 			<div class="_text">
-				<h3 class="title is-header">{{ $t('Rebuild this box') }}</h3>
+				<h3 class="title is-header">{{ clone ? $t('Clone to this box') : $t('Rebuild this box') }}</h3>
 				<p class="is-size-7 _has-text-gray">
 					{{ $t('Settings first, then each app, from {name}.', { name: job ? job.destination : destination }) }}
 				</p>
@@ -17,7 +17,12 @@
 
 			<!-- before: what would be restored, and what is missing -->
 			<template v-if="!job && check">
-				<b-message class="mb-3" size="is-small" type="is-warning">
+				<b-message v-if="clone" class="mb-3" size="is-small" type="is-info">
+					{{ $t('This box keeps its identity: it does not replace the other one, which can stay on.') }}
+					<span class="is-block mt-2">{{ $t('Comes back: accounts and passwords, settings, file shares, destinations, backup plans and syncs (switched off).') }}</span>
+					<span class="is-block">{{ $t('Stays from here: this box\'s identity, fleet, public sharing, disks and storage.') }}</span>
+				</b-message>
+				<b-message v-else class="mb-3" size="is-small" type="is-warning">
 					{{ $t('Accounts, shares and fleet of the old box replace the ones here: you will have to sign in again with an account of the old box. Make sure the old box is off.') }}
 				</b-message>
 				<b-message v-if="check.needs_password" class="mb-3" size="is-small" type="is-warning">
@@ -32,7 +37,16 @@
 					</b-select>
 				</b-field>
 				<div v-for="app in check.apps" :key="app.name" class="mb-2">
-					<b-checkbox :disabled="!!app.unreadable" :model-value="picked.includes(app.name)" @update:model-value="toggle(app)">
+					<template v-if="clone">
+						<span class="has-text-weight-medium">{{ app.name }}</span>
+						<span class="is-size-7 _has-text-gray"> · {{ when(app.stamp) }} · {{ app.bytes ? size(app.bytes) : $t('size unknown') }}</span>
+						<b-field :aria-label="app.name" class="mt-1" role="radiogroup">
+							<b-radio-button v-for="option in choices" :key="option.value" :disabled="!!app.unreadable" :model-value="choice(app)" :name="`clone-${app.name}`" :native-value="option.value" size="is-small" @update:model-value="choose(app, $event)">
+								{{ option.label }}
+							</b-radio-button>
+						</b-field>
+					</template>
+					<b-checkbox v-else :disabled="!!app.unreadable" :model-value="picked.includes(app.name)" @update:model-value="toggle(app)">
 						<span class="has-text-weight-medium">{{ app.name }}</span>
 						<span class="is-size-7 _has-text-gray"> · {{ when(app.stamp) }} · {{ app.bytes ? size(app.bytes) : $t('size unknown') }}</span>
 					</b-checkbox>
@@ -63,10 +77,14 @@
 					<p class="is-size-7 mt-3">{{ $t('Folders two apps share, left as the newer backup has them:') }}</p>
 					<p v-for="folder in job.shared" :key="folder" class="is-size-7 _has-text-gray">{{ folder }}</p>
 				</template>
+				<template v-if="clone">
+					<p class="is-size-7 mt-3">{{ $t('Sign in again with the account of the other box.') }}</p>
+					<p class="is-size-7 _has-text-gray">{{ $t('Cloud connections are shared with the other box; signing in again here separates them.') }}</p>
+				</template>
 				<template v-if="job.planned_pauses && job.planned_pauses.length">
 					<p class="is-size-7 mt-3">{{ $t('These stay off when you close the report:') }}</p>
 					<p v-for="(paused, i) in job.planned_pauses" :key="i" class="is-size-7 _has-text-gray">
-						{{ paused.kind === 'sync' ? $t('Cloud sync') : $t('Scheduled backup') }} · {{ paused.name }} → {{ paused.destination }} — {{ paused.reason }}
+						{{ pausedKind(paused.kind) }} · {{ paused.name }}<template v-if="paused.destination"> → {{ paused.destination }}</template> — {{ paused.reason }}
 					</p>
 				</template>
 			</template>
@@ -75,7 +93,7 @@
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
 			<b-button rounded @click="$emit('close')">{{ $t('Hide') }}</b-button>
 			<b-button v-if="!job && check" :disabled="tooBig || !boxStamp" :loading="busy" rounded type="is-primary" @click="confirmStart">
-				{{ $t('Rebuild') }}
+				{{ clone ? $t('Clone to this box') : $t('Rebuild') }}
 			</b-button>
 			<b-button v-if="underWay" :loading="busy" rounded type="is-danger" @click="abort">{{ $t('Stop after this step') }}</b-button>
 			<!-- a document nobody can read holds everything: closing it is the way out -->
@@ -101,12 +119,21 @@ export default {
 	props: {
 		// empty when the window is opened on a rebuild already there
 		destination: { type: String, default: '' },
+		// 'clone': this box keeps its identity and takes the other box's settings and chosen apps
+		mode: { type: String, default: 'rebuild' },
 	},
 	emits: ['close'],
 	data() {
-		return { job: null, check: null, boxStamp: '', picked: [], allowed: [], isLoading: false, busy: false, error: '', hint: '', unreadable: false }
+		return { job: null, check: null, boxStamp: '', picked: [], withData: [], allowed: [], isLoading: false, busy: false, error: '', hint: '', unreadable: false }
 	},
 	computed: {
+		// an open job says what it is: the window is opened on it without a mode
+		clone() {
+			return (this.job ? this.job.mode : this.mode) === 'clone'
+		},
+		choices() {
+			return [{ value: 'no', label: this.$t('No') }, { value: 'without', label: this.$t('Without data') }, { value: 'with', label: this.$t('With data') }]
+		},
 		underWay() {
 			return !!this.job && (this.job.phase === 'box' || this.job.phase === 'apps')
 		},
@@ -114,7 +141,7 @@ export default {
 			return this.job.phase !== 'report' || this.job.apps.some(app => app.state === 'failed' || app.state === 'partial')
 		},
 		need() {
-			return this.check.apps.filter(app => this.picked.includes(app.name)).reduce((sum, app) => sum + (app.bytes || 0), 0)
+			return this.check.apps.filter(app => this.picked.includes(app.name) && (!this.clone || this.withData.includes(app.name))).reduce((sum, app) => sum + (app.bytes || 0), 0)
 		},
 		tooBig() {
 			return !!this.check && this.need > this.check.free_bytes
@@ -177,6 +204,7 @@ export default {
 				this.boxStamp = this.check.box_stamps[0]
 				this.picked = this.check.apps.filter(app => !app.unreadable && !app.missing).map(app => app.name)
 				this.allowed = []
+				this.withData = []
 			} catch (error) {
 				this.error = this.message(error)
 				this.unreadable = !this.check && !!error.response && error.response.status === 500
@@ -204,22 +232,47 @@ export default {
 					// the box restore restarts the gateway and replaces the accounts:
 					// what is shown stays, and it is looked for again
 					if (error.response && error.response.status === 401)
-						this.hint = this.$t('Sign in again with an account of the old box to follow the rebuild.')
+						this.hint = this.clone ? this.$t('Sign in again with the account of the other box.') : this.$t('Sign in again with an account of the old box to follow the rebuild.')
 					this.again()
 				}
 			}, POLL_MS)
 		},
-		toggle(app) {
-			if (this.picked.includes(app.name)) {
-				this.picked = this.picked.filter(name => name !== app.name)
-				return
+		pausedKind(kind) {
+			return { sync: this.$t('Cloud sync'), verification: this.$t('Backup verifications') }[kind] || this.$t('Scheduled backup')
+		},
+		choice(app) {
+			return !this.picked.includes(app.name) ? 'no' : this.withData.includes(app.name) ? 'with' : 'without'
+		},
+		// the three positions of a clone: an app left out, or taken with or without its data
+		choose(app, value) {
+			const others = this.withData.filter(name => name !== app.name)
+			const set = () => {
+				this.withData = value === 'with' ? [...others, app.name] : others
 			}
-			const pick = () => {
+			if (value === 'no') {
+				this.picked = this.picked.filter(name => name !== app.name)
+				set()
+			} else if (this.picked.includes(app.name)) {
+				set()
+			} else {
+				this.pick(app, set)
+			}
+		},
+		toggle(app) {
+			if (this.picked.includes(app.name))
+				this.picked = this.picked.filter(name => name !== app.name)
+			else
+				this.pick(app)
+		},
+		// pick takes an app in, once the owner agreed to what its missing disk means
+		pick(app, then = () => {}) {
+			const take = () => {
 				const all = this.check.apps.map(a => a.name)
 				this.picked = all.filter(name => name === app.name || this.picked.includes(name))
+				then()
 			}
 			if (!app.missing) {
-				pick()
+				take()
 				return
 			}
 			this.$buefy.dialog.confirm({
@@ -230,7 +283,7 @@ export default {
 				hasIcon: true,
 				onConfirm: () => {
 					this.allowed = [...this.allowed, app.name]
-					pick()
+					take()
 				},
 			})
 		},
@@ -247,15 +300,20 @@ export default {
 				this.busy = false
 			}
 		},
-		// on a box in use a restore deletes what is newer than the backup: said first
+		// on a box in use a restore deletes what is newer than the backup: said first.
+		// A clone keeps this box's identity: only an app taken with its data, already here, is said.
 		confirmStart() {
-			let message = this.$t('Rebuild this box from the backup taken on {when}? Accounts, shares, fleet and settings are replaced.', { when: this.when(this.boxStamp) })
-			const here = this.check.apps.filter(app => app.installed && this.picked.includes(app.name)).map(app => app.name)
+			const here = this.check.apps.filter(app => app.installed && this.picked.includes(app.name) && (!this.clone || this.withData.includes(app.name))).map(app => app.name)
+			if (this.clone && !here.length) {
+				this.start()
+				return
+			}
+			let message = this.clone ? '' : this.$t('Rebuild this box from the backup taken on {when}? Accounts, shares, fleet and settings are replaced.', { when: this.when(this.boxStamp) })
 			if (here.length)
-				message += ` ${this.$t('The data of {names} is replaced by their backups, and newer files are removed.', { names: here.join(', ') })}`
+				message += `${message ? ' ' : ''}${this.$t('The data of {names} is replaced by their backups, and newer files are removed.', { names: here.join(', ') })}`
 			this.$buefy.dialog.confirm({
 				message: escape(message),
-				confirmText: this.$t('Rebuild'),
+				confirmText: this.clone ? this.$t('Clone to this box') : this.$t('Rebuild'),
 				cancelText: this.$t('Cancel'),
 				type: 'is-danger',
 				hasIcon: true,
@@ -268,8 +326,9 @@ export default {
 			return this.act(() => this.$api.backup.startRebuild({
 				destination: this.destination,
 				box_stamp: this.boxStamp,
-				apps: apps.map(app => ({ name: app.name, stamp: app.stamp })),
+				apps: apps.map(app => this.clone ? { name: app.name, stamp: app.stamp, data: this.withData.includes(app.name) } : { name: app.name, stamp: app.stamp }),
 				allow_missing: this.allowed.filter(name => this.picked.includes(name)),
+				...(this.clone ? { mode: 'clone' } : {}),
 			}))
 		},
 		resume() {

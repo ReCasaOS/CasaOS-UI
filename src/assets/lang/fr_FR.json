@@ -4420,5 +4420,16 @@
 	"Not signed in: {error}": "Connexion non faite : {error}",
 	"Documentation": "Documentation",
 	"Help for this window": "Aide sur cette fenêtre",
-	"New here? Read the first steps": "Nouveau ici ? Lisez les premiers pas"
+	"New here? Read the first steps": "Nouveau ici ? Lisez les premiers pas",
+	"Clone to this box": "Cloner sur cette machine",
+	"This box keeps its identity: it does not replace the other one, which can stay on.": "Cette machine garde son identité : elle ne remplace pas l'autre, qui peut rester allumée.",
+	"Comes back: accounts and passwords, settings, file shares, destinations, backup plans and syncs (switched off).": "Revient : comptes et mots de passe, réglages, partages de fichiers, destinations, plans de sauvegarde et synchronisations (désactivés).",
+	"Stays from here: this box's identity, fleet, public sharing, disks and storage.": "Reste d'ici : l'identité de cette machine, sa flotte, le partage public, les disques et le stockage.",
+	"Without data": "Sans les données",
+	"With data": "Avec les données",
+	"Sign in again with the account of the other box.": "Reconnectez-vous avec le compte de l'autre machine.",
+	"Cloud connections are shared with the other box; signing in again here separates them.": "Les connexions cloud sont partagées avec l'autre machine ; se reconnecter ici les sépare.",
+	"Backup verifications": "Vérifications de sauvegarde",
+	"A clone of a box is open.": "Un clonage de machine est ouvert.",
+	"The box this one was cloned from uses this destination. Two boxes writing there mix their backups, and one's retention deletes the other's. Add a destination in another folder, or go on.": "La machine dont celle-ci a été clonée utilise cette destination. Deux machines qui y écrivent mêlent leurs sauvegardes, et la rétention de l'une supprime celles de l'autre. Ajoutez une destination dans un autre dossier, ou continuez."
 }

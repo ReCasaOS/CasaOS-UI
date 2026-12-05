@@ -160,7 +160,7 @@ export function monitorsPanel(list, t, now = Date.now()) {
 const FLEET_GONE_MS = 10 * 60 * 1000
 
 // `mounts` are the mounts df cannot read (GET /v1/disks/unreadable), an empty mount point when df itself hangs.
-// `rebuild`: a rebuild of this box is open and the account may open it.
+// `rebuild`: a rebuild of this box is open and the account may open it; `clone`: it is a clone of another box.
 // What a RAID array asks of a person, from GET /v1/disks/raid (mdadm arrays and Btrfs mirrors): a lost disk or an array that does not run is a danger, a disk
 // that reports errors or a mirror to resync a warning. The disk a Btrfs mirror lost is named as LocalStorage kept it.
 // The disk a mirror lost: by its model and serial, which stay, its kernel name (which a reboot may give another disk) only as a hint.
@@ -200,7 +200,7 @@ function raidItems(arrays, t) {
 	return items
 }
 
-export function attentionItems({ health, snapraid, backup, fleet, mounts, guard, rebuild, raid, monitors }, t, now = Date.now()) {
+export function attentionItems({ health, snapraid, backup, fleet, mounts, guard, rebuild, clone, raid, monitors }, t, now = Date.now()) {
 	const items = []
 	if (health === 'failed') {
 		items.push({ key: 'disk', level: 'danger', text: t('The system drive reports a failure') })
@@ -214,7 +214,7 @@ export function attentionItems({ health, snapraid, backup, fleet, mounts, guard,
 	}
 	// the scheduled tasks wait until its report is closed
 	if (rebuild) {
-		items.push({ key: 'rebuild', level: 'warning', text: t('A rebuild of this box is open.') })
+		items.push({ key: 'rebuild', level: 'warning', text: clone ? t('A clone of a box is open.') : t('A rebuild of this box is open.') })
 	}
 	for (const mount of Array.isArray(mounts) ? mounts : []) {
 		items.push(mount.mount_point

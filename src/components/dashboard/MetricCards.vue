@@ -92,7 +92,7 @@
 					<div v-if="running && backup.good !== false && backup.at" class="card-foot">{{ $t('Last: {when}', { when: when(backup.at) }) }}</div>
 					<div v-else-if="!running && nextBackup" class="card-foot">{{ $t('Next: {when}', { when: nextBackup }) }}</div>
 					<!-- scheduled tasks wait until its report is closed: said here in words, opened from the attention list (no control inside a card that is one) -->
-					<div v-if="rebuildOpen" class="card-foot">{{ $t('A rebuild of this box is open.') }}</div>
+					<div v-if="rebuildOpen" class="card-foot">{{ cloneOpen ? $t('A clone of a box is open.') : $t('A rebuild of this box is open.') }}</div>
 				</template>
 			</div>
 		</div>
@@ -130,6 +130,7 @@ export default {
 		// what runs now: { title, detail, percent }, percent null before the figures
 		running: { type: Object, default: null },
 		rebuildOpen: { type: Boolean, default: false },
+		cloneOpen: { type: Boolean, default: false },
 		// backupDays(runs)
 		days: { type: Array, default: () => [] },
 		nextBackup: { type: String, default: '' },
