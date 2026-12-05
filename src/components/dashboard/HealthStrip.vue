@@ -1391,9 +1391,10 @@ export default {
 			this.watts = cpuWatts(this.cpu.power, cpu.power)
 			this.cpu = cpu
 			this.mem = JSON.parse(data.sys_mem)
+			// before the disks: a box whose storage service is down still shows its card
+			this.gpu = gpuList(JSON.parse(data.sys_gpu || '[]'))
 			this.disk = JSON.parse(data.sys_disk)
 			this.usb = JSON.parse(data.sys_usb || '[]')
-			this.gpu = gpuList(JSON.parse(data.sys_gpu || '[]'))
 			this.follow(JSON.parse(data.sys_net))
 		},
 	},
