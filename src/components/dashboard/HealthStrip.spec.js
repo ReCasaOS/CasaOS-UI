@@ -2171,6 +2171,7 @@ describe('health strip, rich cards', () => {
 		const cloning = strip({ compactTiles: false, operations: [{ kind: 'rebuild' }], rebuildJob: { phase: 'apps', mode: 'clone' } })
 		await settle()
 		expect(cloning.find('.attention-item').text()).toContain('A clone of a box is open.')
+		expect(cloning.find('[data-key="backup"]').text()).toContain('A clone of a box is open.')
 		cloning.unmount()
 
 		// a reader cannot open it: no line of attention

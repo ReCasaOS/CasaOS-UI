@@ -40,7 +40,7 @@
 					<template v-if="clone">
 						<span class="has-text-weight-medium">{{ app.name }}</span>
 						<span class="is-size-7 _has-text-gray"> · {{ when(app.stamp) }} · {{ app.bytes ? size(app.bytes) : $t('size unknown') }}</span>
-						<b-field class="mt-1">
+						<b-field :aria-label="app.name" class="mt-1" role="radiogroup">
 							<b-radio-button v-for="option in choices" :key="option.value" :disabled="!!app.unreadable" :model-value="choice(app)" :name="`clone-${app.name}`" :native-value="option.value" size="is-small" @update:model-value="choose(app, $event)">
 								{{ option.label }}
 							</b-radio-button>
@@ -93,7 +93,7 @@
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
 			<b-button rounded @click="$emit('close')">{{ $t('Hide') }}</b-button>
 			<b-button v-if="!job && check" :disabled="tooBig || !boxStamp" :loading="busy" rounded type="is-primary" @click="confirmStart">
-				{{ clone ? $t('Clone') : $t('Rebuild') }}
+				{{ clone ? $t('Clone this box') : $t('Rebuild') }}
 			</b-button>
 			<b-button v-if="underWay" :loading="busy" rounded type="is-danger" @click="abort">{{ $t('Stop after this step') }}</b-button>
 			<!-- a document nobody can read holds everything: closing it is the way out -->
@@ -313,7 +313,7 @@ export default {
 				message += `${message ? ' ' : ''}${this.$t('The data of {names} is replaced by their backups, and newer files are removed.', { names: here.join(', ') })}`
 			this.$buefy.dialog.confirm({
 				message: escape(message),
-				confirmText: this.clone ? this.$t('Clone') : this.$t('Rebuild'),
+				confirmText: this.clone ? this.$t('Clone this box') : this.$t('Rebuild'),
 				cancelText: this.$t('Cancel'),
 				type: 'is-danger',
 				hasIcon: true,

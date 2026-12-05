@@ -193,7 +193,7 @@
 										<!-- scheduled tasks wait until its report is closed: said where they are -->
 										<template v-if="rebuildOpen">
 											<!-- alone in its node, it is the line the dot sits at -->
-											<div :class="nextBackup.text ? 'tile-detail' : 'thread-text'">{{ $t('A rebuild of this box is open.') }}</div>
+											<div :class="nextBackup.text ? 'tile-detail' : 'thread-text'">{{ rebuildMode === 'clone' ? $t('A clone of a box is open.') : $t('A rebuild of this box is open.') }}</div>
 											<button v-if="canWrite" class="tile-detail is-underlined live-details" type="button" @click="openRebuild">{{ $t('See the rebuild') }}</button>
 										</template>
 									</li>
@@ -520,6 +520,7 @@ export default {
 				mem: this.mem,
 				nextBackup: this.nextBackup.text,
 				rebuildOpen: this.rebuildOpen,
+				cloneOpen: this.rebuildMode === 'clone',
 				running: this.backupInProgress,
 				speed: this.speed,
 				watts: this.watts,

@@ -124,6 +124,8 @@ describe('the check before a clone', () => {
 	it('defaults every app to "without data" in clone mode', async () => {
 		const wrapper = await clone({ getRebuild: none, checkRebuild: answer(check) })
 		expect(wrapper.text()).toContain('Clone to this box')
+		expect(button(wrapper, 'Clone this box')).toBeTruthy()
+		expect(wrapper.find('[role="radiogroup"]').attributes('aria-label')).toBe('wiki')
 		expect(wrapper.text()).toContain('This box keeps its identity')
 		expect(radio(wrapper, 'wiki')).toEqual([false, true, false])
 		// an app with a missing disk starts on No, as it starts unticked in a rebuild
