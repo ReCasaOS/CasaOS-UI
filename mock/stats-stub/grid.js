@@ -79,8 +79,8 @@ const GPU_CARDS = [
 	{ address: '0000:06:00.0', vendor: 'nvidia', name: 'NVIDIA Quadro P400', driver: 'vfio-pci', group: 19, boot_display: false, functions: ['0000:06:00.0'], strangers: [], reserved: true, pending: 'detach failed: the card is busy' },
 	{ address: '0000:07:00.0', vendor: 'amd', name: 'AMD Radeon Pro WX 3200', driver: 'amdgpu', group: 20, boot_display: false, functions: ['0000:07:00.0'], strangers: [], reserved: true, uncertain: true },
 ]
-// a reservation of a card that is gone, which the box lists beside the card now at its address
-const STALE_GPU = { address: '0000:05:00.0', vendor: 'amd', name: 'AMD Radeon RX 570', group: 18, boot_display: false, functions: [], strangers: [], reserved: true, moved: true }
+// a reservation of a card that moved to another slot: the box lists it at its old address, with nothing else
+const STALE_GPU = { address: '0000:08:00.0', vendor: 'amd', name: 'AMD Radeon RX 570', reserved: true, moved: true, moved_to: '0000:05:00.0' }
 const GPU_ROUTE = /^\/v2\/virt_management\/host\/gpus\/([^/]+)$/
 const VM_GPUS_ROUTE = /^\/v2\/virt_management\/vms\/([^/]+)\/gpus$/
 
@@ -111,16 +111,20 @@ function withGpus(vm, state) {
 function gpuWrite(path, body, state) {
 	const route = path.match(GPU_ROUTE)
 	if (route) {
-		const card = GPU_CARDS.find(candidate => candidate.address === decodeURIComponent(route[1]))
-		if (!card) {
-			return { status: 404, body: { message: 'no such graphics card' } }
+		// the service matches the raw segment against the address pattern: an encoded colon is refused
+		if (route[1].includes('%')) {
+			return { status: 400, body: { message: 'invalid PCI address' } }
 		}
 		// giving back the address of a stale reservation drops it
-		if (!body?.reserved && card.address === STALE_GPU.address && state.staleGpu) {
+		if (!body?.reserved && route[1] === STALE_GPU.address && state.staleGpu) {
 			state.staleGpu = false
 			return { status: 200, body: { data: gpuHost(state) } }
 		}
-		if (body?.reserved && (card.blocker || card.moved)) {
+		const card = GPU_CARDS.find(candidate => candidate.address === route[1])
+		if (!card) {
+			return { status: 404, body: { message: 'no such graphics card' } }
+		}
+		if (body?.reserved && card.blocker) {
 			return { status: 400, body: { message: 'This card cannot be kept for virtual machines.' } }
 		}
 		if (!body?.reserved && gpuHost(state).cards.find(candidate => candidate.address === card.address).vm_id) {

@@ -533,13 +533,9 @@ describe('the rows of the Graphics card tab', () => {
 	it.each([
 		['iommu_off', 'The box\'s IOMMU is off: turn on VT-d or AMD-Vi in the BIOS.'],
 		['group_shared', 'This card shares its IOMMU group with other devices of the box.'],
-		['only_card', 'It is the only graphics card of the box.'],
+		['only_card', 'It is the last graphics card the box keeps for itself.'],
 	])('says why a card with the blocker %s cannot be given', (blocker, sentence) => {
 		expect(rowOf({ blocker })).toMatchObject({ state: 'blocked', blocked: { key: sentence } })
-	})
-
-	it('says a card that moved is another card', () => {
-		expect(rowOf({ moved: true })).toMatchObject({ state: 'blocked', blocked: { key: 'Another card sits at this place now.' } })
 	})
 
 	it('shows the sentence of the service for a card it could not take back, as it is', () => {
@@ -565,17 +561,24 @@ describe('the rows of the Graphics card tab', () => {
 		expect(rowOf({ reserved: true }).uncertain).toBeUndefined()
 	})
 
-	it('lists a stale reservation beside the card now at its address, under another key', () => {
+	it('lists a reservation that moved or is gone at its old address, under another key', () => {
 		const rows = gpuRows({ cards: [
-			card({ reserved: true, moved: true, functions: [], name: 'Gone' }),
+			{ address: '0000:08:00.0', reserved: true, moved: true, moved_to: '0000:01:00.0', name: 'Moved', vendor: 'nvidia' },
 			card({ name: 'Here', functions: ['0000:01:00.0'] }),
-			card({ address: '0000:02:00.0', reserved: true, pending: 'not in this box now', functions: [] }),
+			{ address: '0000:02:00.0', reserved: true, pending: 'not in this box now' },
+			{ address: '0000:09:00.0', reserved: true, moved: true, name: 'No place given' },
 		] }, { id: 'me' })
 
-		expect(rows.map(r => r.key)).toEqual(['0000:01:00.0#reserved', '0000:01:00.0', '0000:02:00.0#reserved'])
-		expect(rows[0]).toMatchObject({ state: 'pending', stale: true, attached: false, blocked: { key: 'Another card sits at this place now.' } })
+		expect(rows.map(r => r.key)).toEqual(['0000:08:00.0#reserved', '0000:01:00.0', '0000:02:00.0#reserved', '0000:09:00.0#reserved'])
+		expect(rows[0]).toMatchObject({ state: 'pending', stale: true, attached: false, blocked: { key: 'This card is now in another slot ({where}): give it back, then reserve it there.', params: { where: '0000:01:00.0' } } })
 		expect(rows[1]).toMatchObject({ state: 'reservable', blocked: null })
 		expect(rows[2]).toMatchObject({ state: 'pending', stale: true, blocked: { key: 'not in this box now' } })
+		expect(rows[3].blocked).toEqual({ key: 'This card is now in another slot: give it back, then reserve it there.' })
+	})
+
+	it('keeps the card of a VM at an address a stale reservation also has', () => {
+		const rows = gpuRows({ cards: [{ address: '0000:08:00.0', reserved: true, moved: true, moved_to: '0000:01:00.0' }] }, { id: 'me', gpus: [{ address: '0000:08:00.0', name: 'Old' }] })
+		expect(rows.map(r => [r.key, r.state])).toEqual([['0000:08:00.0#reserved', 'pending'], ['0000:08:00.0', 'absent']])
 	})
 
 	it('sends the whole list with one card switched', () => {
@@ -597,5 +600,14 @@ describe('appsUsingGPU', () => {
 		]
 		expect(appsUsingGPU(apps)).toEqual(['Jellyfin', 'Plex'])
 		expect(appsUsingGPU()).toEqual([])
+	})
+
+	it('goes by uses_card when the service says it: an app that is not running can hold the card, a switch on does not', () => {
+		const apps = [
+			{ title: 'Exited', running: false, services: { a: { state: 'off', uses_card: true } } },
+			{ title: 'Switch on', running: true, services: { a: { state: 'active', uses_card: false } } },
+			{ title: 'Second service', running: true, services: { a: { state: 'off', uses_card: false }, b: { uses_card: true } } },
+		]
+		expect(appsUsingGPU(apps)).toEqual(['Exited', 'Second service'])
 	})
 })

@@ -283,12 +283,13 @@
 						<p class="is-size-7 has-text-full-03 is-flex-grow-1">
 							{{ $t('A card kept for virtual machines is no longer seen by the apps. It goes to one VM at a time, and comes back to the box when you give it back.') }}
 						</p>
-						<b-button rounded :loading="gpuLoading" class="ml-2" icon-left="refresh" size="is-small" :title="$t('Refresh')" @click="loadGPU" />
+						<b-button rounded :loading="gpuLoading" class="ml-2" data-gpu-refresh icon-left="refresh" size="is-small" :title="$t('Refresh')" @click="loadGPU" />
 					</div>
 					<p v-if="running" class="is-size-7 pending-note mb-2" data-gpu-off>{{ $t('Turn the VM off to change its graphics card.') }}</p>
 					<p v-else-if="current.firmware !== 'uefi'" class="is-size-7 pending-note mb-2" data-gpu-uefi>{{ $t('A graphics card needs a UEFI VM.') }}</p>
 					<p v-if="(current.gpus || []).length" class="is-size-7 has-text-full-03 mb-2" data-gpu-memory>{{ $t('All of this VM\'s memory is kept for it while it runs.') }}</p>
 
+					<p v-if="!gpuLoading && !gpuRows.length" class="is-size-7 has-text-full-03" data-gpu-none>{{ $t('This machine has no graphics card.') }}</p>
 					<div v-for="row in gpuRows" :key="row.key" class="disk-row is-size-7" data-gpu-row>
 						<div class="is-flex is-align-items-center">
 							<b-icon class="mr-2 has-text-full-03" icon="expansion-card" size="is-small" />
@@ -301,9 +302,9 @@
 									<a v-if="row.state === 'blocked'" :href="GPU_HELP" target="_blank" rel="noopener noreferrer">{{ $t('Help') }}</a>
 								</p>
 								<p v-if="row.state === 'reservable' && gpuApps && gpuApps.length" class="pending-note" data-gpu-apps>{{ $t('Stop these apps first: {apps}', { apps: gpuApps.join(', ') }) }}</p>
-								<a v-if="gpuCanGiveBack(row)" href="#" role="button" data-gpu-give-back @click.prevent="giveBackGPU(row)">{{ $t('Give back to the box') }}</a>
+								<p v-if="gpuCanGiveBack(row)"><b-button type="is-text" size="is-small" class="p-0" data-gpu-give-back @click="giveBackGPU(row)">{{ $t('Give back to the box') }}</b-button></p>
 							</div>
-							<b-switch v-if="(row.state === 'attachable' || row.state === 'absent') && !row.blocked" data-gpu-switch :disabled="!!row.blocked || gpuBusy || gpuLocked(row)" :model-value="row.attached" size="is-small"
+							<b-switch v-if="(row.state === 'attachable' || row.state === 'absent') && !row.blocked" data-gpu-switch :aria-label="row.name" :disabled="!!row.blocked || gpuBusy || gpuLocked(row)" :model-value="row.attached" size="is-small"
 								@update:model-value="setGPU(row, $event)" />
 							<b-button v-else-if="row.state === 'reservable'" data-gpu-reserve :disabled="gpuBusy || gpuApps === undefined || !!(gpuApps && gpuApps.length)" rounded size="is-small" @click="reserveGPU(row)">{{ $t('Reserve for virtual machines') }}</b-button>
 						</div>
@@ -618,7 +619,8 @@ export default {
 				this.loadUSB()
 			}
 			if (tab === 'gpu') {
-				this.loadGPU()
+				// the cards were read when the VM opened: only the apps are asked again
+				this.readGPUApps()
 			}
 		},
 	},
@@ -638,20 +640,22 @@ export default {
 		},
 		async loadGPU() {
 			this.gpuLoading = true
+			this.error = ''
 			await Promise.all([this.readGPUHost(), this.readGPUApps()])
 			this.gpuLoading = false
 		},
-		// The running apps that ask for a card (a service with the GPU switch), as AppManagement
-		// says: the list of apps, then each running one's services. null when it cannot be asked.
+		// The apps that hold a card, as AppManagement says: the list of apps, then each one's
+		// services. null when it cannot be asked.
 		async readGPUApps() {
 			try {
 				const list = (await this.$openAPI.appManagement.compose.myComposeAppList()).data.data || {}
-				const running = Object.keys(list).filter(id => list[id]?.status === 'running')
-				const apps = await Promise.all(running.map(async (id) => {
+				// a stopped app may still hold a card (a paused container): ask for every app whose state is known
+				const known = Object.keys(list).filter(id => list[id]?.status !== 'unknown')
+				const apps = await Promise.all(known.map(async (id) => {
 					const title = list[id].store_info?.title
 					return {
 						title: title?.[this.$i18n.locale] || title?.en_us || id,
-						running: true,
+						running: list[id].status === 'running',
 						services: (await gpu.get(id)).data.data?.services,
 					}
 				}))
@@ -691,11 +695,21 @@ export default {
 			if (this.gpuBusy) {
 				return
 			}
-			// the apps may have changed since the tab opened
-			await this.readGPUApps()
-			if (this.gpuApps?.length) {
-				return
+			// busy from the click until the dialog is open: a second click opens no second dialog
+			this.gpuBusy = true
+			this.error = ''
+			try {
+				// the apps may have changed since the tab opened
+				await this.readGPUApps()
+				if (this.gpuApps?.length) {
+					return
+				}
+				this.confirmReserve(row)
+			} finally {
+				this.gpuBusy = false
 			}
+		},
+		confirmReserve(row) {
 			// the sentences are ours, put together as the dialog's message (shown as HTML) allows
 			const dark = (this.gpuHost?.cards || []).some(c => c.address === row.address && c.boot_display)
 			const unknown = this.gpuApps === null

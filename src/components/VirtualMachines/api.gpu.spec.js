@@ -22,10 +22,10 @@ describe('the graphics card calls of the virtual machine service', () => {
 		expect(instance.getUri(sent())).toBe('/v2/virt_management/host/gpus')
 	})
 
-	it('keeps a card for virtual machines at its own segment, with the colon and the dot of its address', async () => {
+	it('keeps a card for virtual machines at its own segment, with the colons of its address raw', async () => {
 		await vmApi.reserveGPU(ADDRESS, true)
 		expect(sent().method).toBe('put')
-		expect(instance.getUri(sent())).toBe('/v2/virt_management/host/gpus/0000%3A01%3A00.0')
+		expect(instance.getUri(sent())).toBe('/v2/virt_management/host/gpus/0000:01:00.0')
 		expect(JSON.parse(sent().data)).toEqual({ reserved: true })
 	})
 
@@ -34,8 +34,8 @@ describe('the graphics card calls of the virtual machine service', () => {
 		expect(JSON.parse(sent().data)).toEqual({ reserved: false })
 	})
 
-	it('does not let an address change the route', () => {
-		expect(() => vmApi.reserveGPU('..', true)).toThrow()
+	it.each(['..', '../x', '0000%3A01%3A00.0', '0000:01:00.0/x', '0000:01:00.8', '', undefined])('sends no request for the address %s', (address) => {
+		expect(() => vmApi.reserveGPU(address, true)).toThrow()
 		expect(adapter).not.toHaveBeenCalled()
 	})
 

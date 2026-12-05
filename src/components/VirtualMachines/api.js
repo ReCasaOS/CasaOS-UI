@@ -14,6 +14,17 @@ function seg(id) {
 	return encodeURIComponent(id)
 }
 
+// A PCI address goes into its route with its colons raw: the service matches the raw segment against the
+// address pattern, and the encoded colons (%3A) fail it. Only a well-formed address gets there.
+const PCI_ADDRESS = /^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$/
+
+function pciSeg(address) {
+	if (!PCI_ADDRESS.test(address)) {
+		throw new Error('Not a PCI address')
+	}
+	return address
+}
+
 function uploadRoute(name, sha256) {
 	const query = new URLSearchParams({ name })
 	if (sha256) {
@@ -90,7 +101,7 @@ const vmApi = {
 	},
 	// keeps a card for virtual machines, or gives it back to the box; answers with the list
 	reserveGPU(address, reserved) {
-		return api.put(`${PREFIX}/host/gpus/${seg(address)}`, { reserved })
+		return api.put(`${PREFIX}/host/gpus/${pciSeg(address)}`, { reserved })
 	},
 	// the whole list: those not in it are taken back
 	setGPUs(id, devices) {
