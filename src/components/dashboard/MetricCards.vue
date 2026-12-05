@@ -74,8 +74,8 @@
 					</div>
 					<div v-else class="gpu-rows">
 						<div v-for="item in gpuCards" :key="item.index" class="gpu-row">
-							<span :title="item.name" class="gpu-name">{{ gpuShort(item) }}</span>
-							<span class="gpu-figures">{{ gpuReads(item) ? [`${Math.round(item.load)} %`, gpuUsage(item)].filter(Boolean).join(' · ') : gpuState(item) }}</span>
+							<span :title="item.name" class="gpu-name"><span v-if="gpuReads(item)" :class="`tone-${gpuTone(item)}`" class="gpu-dot" aria-hidden="true">●</span> {{ gpuShort(item) }}</span>
+							<span class="gpu-figures">{{ gpuReads(item) ? [`${Math.round(item.load)} % ${$t('load')}`, gpuUsage(item)].filter(Boolean).join(' · ') : gpuState(item) }}</span>
 						</div>
 					</div>
 					<template v-if="gpuLines.length">
@@ -259,7 +259,7 @@ export default {
 		},
 		// one line per card that reads, as the network's two: the curve of a card is the one at its index
 		gpuLines() {
-			return this.gpuCards.filter(this.gpuReads).map(item => ({ points: this.curves.gpu?.[item.index] || [], label: this.gpuShort(item), tone: item.index === 1 ? 'secondary' : 'primary', fill: item.index !== 1 }))
+			return this.gpuCards.filter(this.gpuReads).map(item => ({ points: this.curves.gpu?.[item.index] || [], label: this.gpuShort(item), tone: this.gpuTone(item), fill: item.index !== 1 }))
 		},
 		// what a card does not measure is left out, as for the CPU
 		gpuFigures() {
@@ -341,8 +341,12 @@ export default {
 		gpuUsage(item) {
 			return Number.isFinite(item.memory_used) && Number.isFinite(item.memory_total) ? `${this.size(item.memory_used)} / ${this.size(item.memory_total)}` : ''
 		},
+		// the tone of the card's line in the curve, and of its marker in the row
+		gpuTone(item) {
+			return item.index === 1 ? 'secondary' : 'primary'
+		},
 		gpuShort(item) {
-			return item.name.replace(/^(NVIDIA|AMD)\s+/i, '')
+			return (item.name || '').replace(/^(NVIDIA|AMD)\s+/i, '')
 		},
 		clamp(v) {
 			return Math.min(100, Math.max(0, v))
@@ -444,12 +448,14 @@ $muted: rgba(249, 250, 251, 0.78);
 	}
 
 	:deep(.sparkline .tone-primary),
-	.arrow.tone-primary {
+	.arrow.tone-primary,
+	.gpu-dot.tone-primary {
 		color: $line-primary;
 	}
 
 	:deep(.sparkline .tone-secondary),
-	.arrow.tone-secondary {
+	.arrow.tone-secondary,
+	.gpu-dot.tone-secondary {
 		color: $line-secondary;
 	}
 

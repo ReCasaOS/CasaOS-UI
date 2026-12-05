@@ -441,9 +441,9 @@ describe('graphics card', () => {
 		const rows = wrapper.findAll('[data-key="gpu"] .gpu-row')
 		expect(rows).toHaveLength(2)
 		expect(rows[0].text()).toContain('GeForce RTX 3080')
-		expect(rows[0].text()).toContain('29 % · 1.94 GB / 12 GB')
+		expect(rows[0].text()).toContain('29 % load · 1.94 GB / 12 GB')
 		expect(rows[1].text()).toContain('Radeon RX 6800')
-		expect(rows[1].text()).toContain('60 % · 4 GB / 16 GB')
+		expect(rows[1].text()).toContain('60 % load · 4 GB / 16 GB')
 		expect(wrapper.findAll('[data-key="gpu"] svg.sparkline')).toHaveLength(1)
 		expect(wrapper.findAll('[data-key="gpu"] path.sparkline-line')).toHaveLength(2)
 		expect(wrapper.find('[data-key="gpu"] .card-sub').exists()).toBe(false)
@@ -456,6 +456,36 @@ describe('graphics card', () => {
 		expect(rows[1].text()).not.toContain('%')
 		expect(wrapper.findAll('[data-key="gpu"] path.sparkline-line')).toHaveLength(1)
 		expect(wrapper.find('[data-key="gpu"]').classes()).not.toContain('is-alert')
+	})
+
+	it('marks each ok row in the tone of its line, and copes with a card without a name', () => {
+		const wrapper = gpuCards([card, second])
+		const dots = wrapper.findAll('[data-key="gpu"] .gpu-row .gpu-dot')
+		expect(dots.map(d => d.classes())).toEqual([expect.arrayContaining(['tone-primary']), expect.arrayContaining(['tone-secondary'])])
+		expect(wrapper.findAll('[data-key="gpu"] path.sparkline-line').map(l => l.classes('tone-primary'))).toEqual([true, false])
+		expect(gpuCards([card, { ...second, state: 'asleep' }]).findAll('[data-key="gpu"] .gpu-dot')).toHaveLength(1)
+		expect(gpuCards([{ ...card, name: undefined }, second]).findAll('[data-key="gpu"] .gpu-row')).toHaveLength(2)
+	})
+
+	it('draws the single line from the curve of the card that reads, whichever its index', () => {
+		const spark = wrapper => wrapper.find('[data-key="gpu"] path.sparkline-line').attributes('d')
+		const one = gpuCards([{ ...card, state: 'asleep' }, second])
+		expect(one.findAll('[data-key="gpu"] path.sparkline-line')).toHaveLength(1)
+		// curves.gpu[1] is [50, 60], curves.gpu[0] is [10, 20, 29]: the line differs from the first card's
+		expect(spark(one)).not.toBe(spark(gpuCards([card])))
+		// a lone card whose index is 1 reads curves.gpu[1] too
+		const lone = gpuCards([second])
+		expect(lone.find('[data-key="gpu"] .card-value').text()).toMatch(/^60 %/)
+		expect(spark(lone)).toBe(spark(one))
+	})
+
+	it('tells a measured zero from an absent figure', () => {
+		const zero = gpuCards([{ ...card, load: 0, power: 0, temperature: 0 }])
+		expect(zero.find('[data-key="gpu"] .card-value').text()).toMatch(/^0 %/)
+		expect(gpuText(zero)).toContain('0 W')
+		const absent = gpuCards([{ ...card, load: undefined, power: undefined, temperature: undefined }])
+		expect(gpuText(absent)).toContain('No measure available')
+		expect(gpuText(absent)).not.toMatch(/ W|°C|\b0 %/)
 	})
 
 	it('is out without a card, or when the layout does not ask for it', () => {
