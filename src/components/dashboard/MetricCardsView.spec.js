@@ -371,3 +371,146 @@ describe('metric cards texts', () => {
 		}
 	})
 })
+
+describe('graphics card', () => {
+	const card = { index: 0, address: '0000:08:00.0', vendor: 'nvidia', name: 'NVIDIA GeForce RTX 3080', state: 'ok', load: 29, memory_used: 2078277632, memory_total: 12884901888, temperature: 31.1, power: 40.7 }
+	const second = { index: 1, address: '0000:09:00.0', vendor: 'amd', name: 'AMD Radeon RX 6800', state: 'ok', load: 60, memory_used: 4 * GB, memory_total: 16 * GB }
+	const gcurves = { ...curves, gpu: [pts([10, 20, 29]), pts([50, 60])] }
+	const gpuCards = (gpu, props = {}) => cards({ gpu, curves: gcurves, ...props })
+	const gpuText = wrapper => wrapper.find('[data-key="gpu"]').text()
+
+	it('shows the name, the load, the curve, the memory and the figures of one card', () => {
+		const wrapper = gpuCards([card])
+		expect(wrapper.findAll('.metric-card').map(c => c.attributes('data-key'))).toEqual(['cpu', 'mem', 'storage', 'net', 'gpu', 'backup'])
+		expect(wrapper.find('[data-key="gpu"] .card-title').text()).toBe('Graphics card')
+		expect(wrapper.find('[data-key="gpu"] .card-sub').text()).toBe('NVIDIA GeForce RTX 3080')
+		expect(wrapper.find('[data-key="gpu"] .card-value').text()).toMatch(/^29 %\s*load$/)
+		expect(wrapper.findAll('[data-key="gpu"] svg.sparkline')).toHaveLength(1)
+		expect(wrapper.find('[data-key="gpu"] svg.sparkline').attributes('aria-label')).toBe('Graphics card, last 15 minutes')
+		expect(gpuText(wrapper)).toContain('Memory 1.94 GB / 12 GB')
+		expect(gpuText(wrapper)).toContain('40.7 W · 31 °C')
+	})
+
+	it('marks the root is-six only for six cards in the default layout', () => {
+		expect(gpuCards([card]).find('.metric-cards').classes()).toContain('is-six')
+		expect(cards().find('.metric-cards').classes()).not.toContain('is-six')
+	})
+
+	it('puts the card name in a title, as it can be cut', () => {
+		expect(gpuCards([card]).find('[data-key="gpu"] .card-sub').attributes('title')).toBe('NVIDIA GeForce RTX 3080')
+	})
+
+	it('leaves out what is not measured, never showing it as 0', () => {
+		const bare = gpuCards([{ index: 0, address: 'a', vendor: 'amd', name: 'AMD Radeon', state: 'ok', load: 12 }])
+		expect(bare.findAll('[data-key="gpu"] .card-foot')).toHaveLength(0)
+		expect(gpuText(bare)).not.toMatch(/\b0\b|Memory| W|°C/)
+		const noPower = gpuCards([{ ...card, power: undefined }])
+		expect(gpuText(noPower)).toContain('31 °C')
+		expect(gpuText(noPower)).not.toContain(' W')
+		const noTemperature = gpuCards([{ ...card, temperature: undefined }])
+		expect(gpuText(noTemperature)).toContain('40.7 W')
+		expect(gpuText(noTemperature)).not.toContain('°C')
+		// a memory with one end only is no line
+		expect(gpuText(gpuCards([{ ...card, memory_total: undefined }]))).not.toContain('Memory')
+	})
+
+	it('is never an alert, whatever the load', () => {
+		const wrapper = gpuCards([{ ...card, load: 100 }])
+		expect(wrapper.find('[data-key="gpu"]').classes()).not.toContain('is-alert')
+		expect(wrapper.find('[data-key="gpu"] .card-chip').exists()).toBe(false)
+		expect(wrapper.find('[data-key="gpu"] .tone-danger').exists()).toBe(false)
+		expect(wrapper.find('[data-key="gpu"] .card-value').text()).toMatch(/^100 %/)
+	})
+
+	it.each([['reserved', 'Reserved for virtual machines'], ['asleep', 'Asleep'], ['unreadable', 'No measure available']])('says %s in words, with no figure and no curve', (state, word) => {
+		const wrapper = gpuCards([{ index: 0, address: 'a', vendor: 'nvidia', name: 'NVIDIA GeForce RTX 3080', state }])
+		expect(wrapper.find('[data-key="gpu"] .card-value').text()).toContain(word)
+		expect(gpuText(wrapper)).not.toContain('%')
+		expect(wrapper.findAll('[data-key="gpu"] svg.sparkline')).toHaveLength(0)
+		expect(wrapper.find('[data-key="gpu"] .spark-empty').exists()).toBe(false)
+		expect(wrapper.find('[data-key="gpu"] .card-foot').exists()).toBe(false)
+	})
+
+	it('says the curve is coming while an ok card has no point yet', () => {
+		const wrapper = gpuCards([card], { curves: { ...curves, gpu: [[], []] } })
+		expect(wrapper.find('[data-key="gpu"] .spark-empty').exists()).toBe(true)
+		expect(wrapper.find('[data-key="gpu"] svg.sparkline').exists()).toBe(false)
+		// a parent without curves.gpu does not break the card
+		expect(gpuCards([card], { curves }).find('[data-key="gpu"] .spark-empty').exists()).toBe(true)
+	})
+
+	it('has no curve without the history', () => {
+		const wrapper = gpuCards([card], { historyAvailable: false })
+		expect(wrapper.find('[data-key="gpu"] svg.sparkline').exists()).toBe(false)
+		expect(wrapper.find('[data-key="gpu"] .card-value').text()).toMatch(/^29 %/)
+	})
+
+	it('gives two cards a row each and one curve with a line per ok card', () => {
+		const wrapper = gpuCards([card, second])
+		const rows = wrapper.findAll('[data-key="gpu"] .gpu-row')
+		expect(rows).toHaveLength(2)
+		expect(rows[0].text()).toContain('GeForce RTX 3080')
+		expect(rows[0].text()).toContain('29 % load · 1.94 GB / 12 GB')
+		expect(rows[1].text()).toContain('Radeon RX 6800')
+		expect(rows[1].text()).toContain('60 % load · 4 GB / 16 GB')
+		expect(wrapper.findAll('[data-key="gpu"] svg.sparkline')).toHaveLength(1)
+		expect(wrapper.findAll('[data-key="gpu"] path.sparkline-line')).toHaveLength(2)
+		expect(wrapper.find('[data-key="gpu"] .card-sub').exists()).toBe(false)
+	})
+
+	it('gives a card that is not ok its words in the row and no line in the curve', () => {
+		const wrapper = gpuCards([card, { index: 1, address: 'b', vendor: 'amd', name: 'AMD Radeon RX 6800', state: 'reserved' }])
+		const rows = wrapper.findAll('[data-key="gpu"] .gpu-row')
+		expect(rows[1].text()).toContain('Reserved for virtual machines')
+		expect(rows[1].text()).not.toContain('%')
+		expect(wrapper.findAll('[data-key="gpu"] path.sparkline-line')).toHaveLength(1)
+		expect(wrapper.find('[data-key="gpu"]').classes()).not.toContain('is-alert')
+	})
+
+	it('marks each ok row in the tone of its line, and copes with a card without a name', () => {
+		const wrapper = gpuCards([card, second])
+		const dots = wrapper.findAll('[data-key="gpu"] .gpu-row .gpu-dot')
+		expect(dots.map(d => d.classes())).toEqual([expect.arrayContaining(['tone-primary']), expect.arrayContaining(['tone-secondary'])])
+		expect(wrapper.findAll('[data-key="gpu"] path.sparkline-line').map(l => l.classes('tone-primary'))).toEqual([true, false])
+		expect(gpuCards([card, { ...second, state: 'asleep' }]).findAll('[data-key="gpu"] .gpu-dot')).toHaveLength(1)
+		expect(gpuCards([{ ...card, name: undefined }, second]).findAll('[data-key="gpu"] .gpu-row')).toHaveLength(2)
+	})
+
+	it('draws the single line from the curve of the card that reads, whichever its index', () => {
+		const spark = wrapper => wrapper.find('[data-key="gpu"] path.sparkline-line').attributes('d')
+		const one = gpuCards([{ ...card, state: 'asleep' }, second])
+		expect(one.findAll('[data-key="gpu"] path.sparkline-line')).toHaveLength(1)
+		// curves.gpu[1] is [50, 60], curves.gpu[0] is [10, 20, 29]: the line differs from the first card's
+		expect(spark(one)).not.toBe(spark(gpuCards([card])))
+		// a lone card whose index is 1 reads curves.gpu[1] too
+		const lone = gpuCards([second])
+		expect(lone.find('[data-key="gpu"] .card-value').text()).toMatch(/^60 %/)
+		expect(spark(lone)).toBe(spark(one))
+	})
+
+	it('tells a measured zero from an absent figure', () => {
+		const zero = gpuCards([{ ...card, load: 0, power: 0, temperature: 0 }])
+		expect(zero.find('[data-key="gpu"] .card-value').text()).toMatch(/^0 %/)
+		expect(gpuText(zero)).toContain('0 W')
+		const absent = gpuCards([{ ...card, load: undefined, power: undefined, temperature: undefined }])
+		expect(gpuText(absent)).toContain('No measure available')
+		expect(gpuText(absent)).not.toMatch(/ W|°C|\b0 %/)
+	})
+
+	it('is out without a card, or when the layout does not ask for it', () => {
+		expect(cards({ gpu: null }).find('.card-gpu').exists()).toBe(false)
+		expect(cards({ gpu: [] }).find('.card-gpu').exists()).toBe(false)
+		expect(cards({ only: ['gpu'] }).find('.card-gpu').exists()).toBe(false)
+		expect(cards({ only: ['gpu'], gpu: [card], curves: gcurves }).findAll('.metric-card')).toHaveLength(1)
+	})
+
+	it('has its words in the three languages', () => {
+		for (const lang of [en, fr, pt]) {
+			for (const key of ['Graphics card', 'Reserved for virtual machines', 'Asleep', 'No measure available', 'Graphics card, last 15 minutes', 'Memory {used} / {total}']) {
+				expect(lang[key], key).toBeTruthy()
+			}
+		}
+		expect(fr['Reserved for virtual machines']).toBe('Réservée aux machines virtuelles')
+		expect(pt['Memory {used} / {total}']).toBe('Memória {used} / {total}')
+	})
+})

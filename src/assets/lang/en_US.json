@@ -3139,6 +3139,7 @@
   "Back to the classic dashboard": "Back to the classic dashboard",
   "Built into CasaOS.": "Built into CasaOS.",
   "Needs attention": "Needs attention",
+  "Graphics card": "Graphics card",
   "The system drive reports a failure": "The system drive reports a failure",
   "The last backup failed": "The last backup failed",
   "No backup yet": "No backup yet",
@@ -4290,6 +4291,10 @@
   "Read / write, all disks": "Read / write, all disks",
   "CPU, last 15 minutes": "CPU, last 15 minutes",
   "Memory, last 15 minutes": "Memory, last 15 minutes",
+  "Reserved for virtual machines": "Reserved for virtual machines",
+  "No measure available": "No measure available",
+  "Graphics card, last 15 minutes": "Graphics card, last 15 minutes",
+  "Memory {used} / {total}": "Memory {used} / {total}",
   "Network, last 15 minutes": "Network, last 15 minutes",
   "Backup failed": "Backup failed",
   "Not known": "Not known",
@@ -4423,5 +4428,9 @@
 	"Not signed in: {error}": "Not signed in: {error}",
 	"Documentation": "Documentation",
 	"Help for this window": "Help for this window",
-	"New here? Read the first steps": "New here? Read the first steps"
+	"New here? Read the first steps": "New here? Read the first steps",
+	"Load": "Load",
+	"Graphics memory": "Graphics memory",
+	"Graphics card temperature": "Graphics card temperature",
+	"Temperature": "Temperature"
 }

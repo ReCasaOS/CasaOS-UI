@@ -3139,6 +3139,7 @@
   "Back to the classic dashboard": "Revenir au tableau de bord classique",
   "Built into CasaOS.": "Intégré à CasaOS.",
   "Needs attention": "À traiter",
+  "Graphics card": "Carte graphique",
   "The system drive reports a failure": "Le disque système signale une défaillance",
   "The last backup failed": "La dernière sauvegarde a échoué",
   "No backup yet": "Aucune sauvegarde pour l’instant",
@@ -4292,6 +4293,10 @@
   "Read / write, all disks": "Lecture / écriture, tous les disques",
   "CPU, last 15 minutes": "Processeur, 15 dernières minutes",
   "Memory, last 15 minutes": "Mémoire, 15 dernières minutes",
+  "Reserved for virtual machines": "Réservée aux machines virtuelles",
+  "No measure available": "Mesure indisponible",
+  "Graphics card, last 15 minutes": "Carte graphique, 15 dernières minutes",
+  "Memory {used} / {total}": "Mémoire {used} / {total}",
   "Network, last 15 minutes": "Réseau, 15 dernières minutes",
   "Backup failed": "Sauvegarde échouée",
   "Not known": "Inconnu",
@@ -4425,5 +4430,9 @@
 	"Not signed in: {error}": "Connexion non faite : {error}",
 	"Documentation": "Documentation",
 	"Help for this window": "Aide sur cette fenêtre",
-	"New here? Read the first steps": "Nouveau ici ? Lisez les premiers pas"
+	"New here? Read the first steps": "Nouveau ici ? Lisez les premiers pas",
+	"Load": "Charge",
+	"Graphics memory": "Mémoire graphique",
+	"Graphics card temperature": "Température de la carte graphique",
+	"Temperature": "Température"
 }

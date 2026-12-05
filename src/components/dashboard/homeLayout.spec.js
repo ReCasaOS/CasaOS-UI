@@ -11,11 +11,16 @@ describe('the layout of the home, from what was saved', () => {
 		for (const saved of [null, false, '', [], [{ name: 'clock', show: true }]]) {
 			expect(zones(homeLayout(saved, names))).toEqual({
 				bar: [],
-				top: ['home:cpu', 'home:mem', 'home:storage', 'home:net', 'home:backup'],
+				top: ['home:cpu', 'home:mem', 'home:storage', 'home:net', 'home:gpu', 'home:backup'],
 				side: ['home:attention', 'home:fleet', 'home:monitors', 'module:scan', 'custom:ab12cd34'],
 				below: [],
 			})
 		}
+	})
+
+	it('still shows the graphics card, after the network card, for a saved layout that does not name it', () => {
+		const saved = [{ name: 'home:cpu', show: true }, { name: 'home:mem', show: true }, { name: 'home:storage', show: true }, { name: 'home:net', show: true }, { name: 'home:backup', show: true }]
+		expect(zones(homeLayout(saved, names)).top).toEqual(['home:cpu', 'home:mem', 'home:storage', 'home:net', 'home:gpu', 'home:backup'])
 	})
 
 	it('keeps the home\'s cards first for an account that only ordered its widgets', () => {
@@ -26,8 +31,8 @@ describe('the layout of the home, from what was saved', () => {
 	})
 
 	it.each([
-		['a saved order', [{ name: 'home:net', show: true }, { name: 'home:cpu', show: true }], l => zones(l).top, ['home:net', 'home:backup', 'home:cpu', 'home:mem', 'home:storage']],
-		['a hidden card', [{ name: 'home:mem', show: false }], l => zones(l).top, ['home:cpu', 'home:storage', 'home:net', 'home:backup']],
+		['a saved order', [{ name: 'home:net', show: true }, { name: 'home:cpu', show: true }], l => zones(l).top, ['home:net', 'home:gpu', 'home:backup', 'home:cpu', 'home:mem', 'home:storage']],
+		['a hidden card', [{ name: 'home:mem', show: false }], l => zones(l).top, ['home:cpu', 'home:storage', 'home:net', 'home:gpu', 'home:backup']],
 		['a card moved to the left column', [{ name: 'home:storage', show: true, zone: 'side' }], l => zones(l).side, ['home:storage', 'home:attention', 'home:fleet', 'home:monitors', 'module:scan', 'custom:ab12cd34']],
 		['a card moved under the apps', [{ name: 'home:attention', show: true, zone: 'below' }], l => zones(l).below, ['home:attention']],
 		['an API widget made a chip', [{ name: 'custom:ab12cd34', show: true, size: 'compact' }], l => zones(l).bar, ['custom:ab12cd34']],
@@ -44,7 +49,7 @@ describe('the layout of the home, from what was saved', () => {
 		const saved = [{ name: 'module:scan', show: true }, { name: 'home:attention', show: true }, { name: 'home:net', show: true }, { name: 'home:cpu', show: true }, { name: 'home:mem', show: true }, { name: 'home:storage', show: true }]
 		const layout = homeLayout(saved, names)
 		expect(zones(layout).side).toEqual(['module:scan', 'home:attention', 'home:fleet', 'home:monitors', 'custom:ab12cd34'])
-		expect(zones(layout).top).toEqual(['home:net', 'home:backup', 'home:cpu', 'home:mem', 'home:storage'])
+		expect(zones(layout).top).toEqual(['home:net', 'home:gpu', 'home:backup', 'home:cpu', 'home:mem', 'home:storage'])
 	})
 
 	it('lists only the cards it is given: one the account may not read is not placed', () => {
@@ -93,8 +98,8 @@ describe('moving a card', () => {
 	const start = homeLayout([{ name: 'home:mem', show: false }], names)
 
 	it('goes up and down among the shown cards of its zone, over a hidden one', () => {
-		expect(zones(moveInZone(start, 'home:storage', -1)).top).toEqual(['home:storage', 'home:cpu', 'home:net', 'home:backup'])
-		expect(zones(moveInZone(start, 'home:cpu', 1)).top).toEqual(['home:storage', 'home:cpu', 'home:net', 'home:backup'])
+		expect(zones(moveInZone(start, 'home:storage', -1)).top).toEqual(['home:storage', 'home:cpu', 'home:net', 'home:gpu', 'home:backup'])
+		expect(zones(moveInZone(start, 'home:cpu', 1)).top).toEqual(['home:storage', 'home:cpu', 'home:net', 'home:gpu', 'home:backup'])
 		expect(zones(moveInZone(start, 'module:scan', -1)).side).toEqual(['home:attention', 'home:fleet', 'module:scan', 'home:monitors', 'custom:ab12cd34'])
 	})
 
@@ -114,8 +119,8 @@ describe('moving a card', () => {
 
 	it('hides and shows a card where it is, but never what needs attention', () => {
 		const hidden = setShown(start, 'home:net', false)
-		expect(zones(hidden).top).toEqual(['home:cpu', 'home:storage', 'home:backup'])
-		expect(zones(setShown(hidden, 'home:net', true)).top).toEqual(['home:cpu', 'home:storage', 'home:net', 'home:backup'])
+		expect(zones(hidden).top).toEqual(['home:cpu', 'home:storage', 'home:gpu', 'home:backup'])
+		expect(zones(setShown(hidden, 'home:net', true)).top).toEqual(['home:cpu', 'home:storage', 'home:net', 'home:gpu', 'home:backup'])
 		expect(setShown(start, 'home:attention', false).find(card => card.name === 'home:attention').show).toBe(true)
 	})
 })

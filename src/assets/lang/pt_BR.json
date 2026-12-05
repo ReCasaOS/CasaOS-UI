@@ -3139,6 +3139,7 @@
   "Back to the classic dashboard": "Voltar ao painel clássico",
   "Built into CasaOS.": "Integrado ao CasaOS.",
   "Needs attention": "Precisa de atenção",
+  "Graphics card": "Placa de vídeo",
   "The system drive reports a failure": "A unidade do sistema informa uma falha",
   "The last backup failed": "O último backup falhou",
   "No backup yet": "Nenhum backup ainda",
@@ -4291,6 +4292,10 @@
   "Read / write, all disks": "Leitura / gravação, todos os discos",
   "CPU, last 15 minutes": "CPU, últimos 15 minutos",
   "Memory, last 15 minutes": "Memória, últimos 15 minutos",
+  "Reserved for virtual machines": "Reservada para máquinas virtuais",
+  "No measure available": "Medição indisponível",
+  "Graphics card, last 15 minutes": "Placa de vídeo, últimos 15 minutos",
+  "Memory {used} / {total}": "Memória {used} / {total}",
   "Network, last 15 minutes": "Rede, últimos 15 minutos",
   "Backup failed": "Backup falhou",
   "Not known": "Desconhecido",
@@ -4373,5 +4378,9 @@
   "Output": "Saída",
   "Search with a regular expression": "Pesquisar com uma expressão regular",
   "Reset all": "Redefinir tudo",
-  "Show the lines": "Ver as linhas"
+  "Show the lines": "Ver as linhas",
+	"Load": "Carga",
+	"Graphics memory": "Memória gráfica",
+	"Graphics card temperature": "Temperatura da placa de vídeo",
+	"Temperature": "Temperatura"
 }
