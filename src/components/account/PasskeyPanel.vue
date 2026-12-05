@@ -8,8 +8,8 @@
 				<b-input v-model="password" :placeholder="$t('Password')" autocomplete="current-password" autofocus password-reveal type="password" @keyup.enter="confirm" />
 			</b-field>
 			<div class="is-flex">
-				<b-button :label="$t('Cancel')" class="mr-2" rounded @click="backToList" />
-				<b-button :label="target ? $t('Delete') : $t('Continue')" :loading="busy" :type="target ? 'is-danger' : 'is-dark'" expanded rounded @click="confirm" />
+				<b-button :label="$t('Cancel')" class="mr-2" rounded @click.stop="backToList" />
+				<b-button :label="target ? $t('Delete') : $t('Continue')" :loading="busy" :type="target ? 'is-danger' : 'is-dark'" expanded rounded @click.stop="confirm" />
 			</div>
 		</template>
 
@@ -21,8 +21,8 @@
 				<b-input v-model="name" :placeholder="$t('Name')" autofocus maxlength="64" @keyup.enter="finish" />
 			</b-field>
 			<div class="is-flex">
-				<b-button :label="$t('Cancel')" class="mr-2" rounded @click="backToList" />
-				<b-button :label="$t('Save')" :loading="busy" expanded rounded type="is-dark" @click="finish" />
+				<b-button :label="$t('Cancel')" class="mr-2" rounded @click.stop="backToList" />
+				<b-button :label="$t('Save')" :loading="busy" expanded rounded type="is-dark" @click.stop="finish" />
 			</div>
 		</template>
 
@@ -31,7 +31,7 @@
 				{{ unavailable === 'unsupported' ? $t('This browser cannot use passkeys. Open ReCasaOS in a recent browser to add one.') : $t('Passkeys need an https:// address with a domain name. Open ReCasaOS at that address to add one.') }}
 			</p>
 			<p v-else class="is-size-7 _has-text-gray mb-3 _scope">
-				{{ $t('A passkey signs in through https://{domain} only.', { domain }) }}
+				{{ $t('A passkey signs in through {origin} only.', { origin }) }}
 			</p>
 			<p v-if="error" class="has-text-danger mb-3">
 				{{ error }}
@@ -52,15 +52,15 @@
 					</template>
 				</div>
 				<template v-if="renaming === p.id">
-					<b-button :label="$t('Save')" :loading="busy" class="mr-1" rounded size="is-small" @click="rename(p)" />
-					<b-button :label="$t('Cancel')" rounded size="is-small" @click="renaming = null" />
+					<b-button :label="$t('Save')" :loading="busy" class="mr-1" rounded size="is-small" @click.stop="rename(p)" />
+					<b-button :label="$t('Cancel')" rounded size="is-small" @click.stop="renaming = null" />
 				</template>
 				<template v-else>
-					<b-button :label="$t('Rename')" class="mr-1" rounded size="is-small" @click="startRename(p)" />
-					<b-button :label="$t('Delete')" rounded size="is-small" type="is-danger is-light" @click="askDelete(p)" />
+					<b-button :label="$t('Rename')" class="mr-1" rounded size="is-small" @click.stop="startRename(p)" />
+					<b-button :label="$t('Delete')" rounded size="is-small" type="is-danger is-light" @click.stop="askDelete(p)" />
 				</template>
 			</div>
-			<b-button v-if="!unavailable" :label="$t('Add a passkey')" :loading="busy" expanded rounded type="is-dark" @click="startAdd" />
+			<b-button v-if="!unavailable" :label="$t('Add a passkey')" :loading="busy" expanded rounded type="is-dark" @click.stop="startAdd" />
 		</template>
 	</div>
 </template>
@@ -93,6 +93,9 @@ export default {
 		},
 		domain() {
 			return window.location.hostname
+		},
+		origin() {
+			return window.location.origin
 		},
 	},
 	mounted() {

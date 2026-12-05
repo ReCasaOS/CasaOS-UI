@@ -51,7 +51,7 @@ describe('passkeyPanel', () => {
 		expect(rows[1].text()).toContain('Phone')
 		expect(rows[1].text()).toContain('Last used')
 		expect(rows[1].text()).toContain('Works on box.example.org')
-		expect(wrapper.text()).toContain(`A passkey signs in through https://${here} only.`)
+		expect(wrapper.text()).toContain(`A passkey signs in through ${window.location.origin} only.`)
 	})
 
 	it('treats no passkeys (null) as an empty list', async () => {
@@ -163,6 +163,19 @@ describe('passkeyPanel', () => {
 	})
 })
 
+describe('inside the dropdown of the account panel', () => {
+	it('never lets a click out of its buttons, or the dropdown takes it for an outside click', async () => {
+		const outside = vi.fn()
+		const wrapper = mount({ components: { PasskeyPanel }, template: '<div @click="outside"><PasskeyPanel /></div>', methods: { outside } }, {
+			global: { plugins: [Buefy, i18n], mocks: { $api: { users: { passkeys: () => Promise.resolve({ data: { data: [mine] } }), renamePasskey: () => Promise.resolve({ data: {} }) } } } },
+		})
+		await flushPromises()
+		for (const label of ['Rename', 'Cancel', 'Delete', 'Cancel', 'Add a passkey', 'Cancel'])
+			await click(wrapper, label)
+		expect(outside).not.toHaveBeenCalled()
+	})
+})
+
 describe('the passkeys line of the account panel', () => {
 	it('shows the count, or None, and opens the screen 7', () => {
 		const src = readFileSync('src/components/account/AccountPanel.vue', 'utf8')
@@ -177,7 +190,7 @@ describe('the passkeys line of the account panel', () => {
 describe('the strings', () => {
 	it.each(['en_US', 'fr_FR', 'pt_BR'])('exist in %s', (lang) => {
 		const json = JSON.parse(readFileSync(`src/assets/lang/${lang}.json`, 'utf8'))
-		for (const key of ['Passkeys', 'Add a passkey', 'Passkey', 'A passkey signs in through https://{domain} only.', 'Passkeys need an https:// address with a domain name. Open ReCasaOS at that address to add one.', 'This browser cannot use passkeys. Open ReCasaOS in a recent browser to add one.', 'Created {date}', 'Works on {domain}'])
+		for (const key of ['Passkeys', 'Add a passkey', 'Passkey', 'A passkey signs in through {origin} only.', 'Passkeys need an https:// address with a domain name. Open ReCasaOS at that address to add one.', 'This browser cannot use passkeys. Open ReCasaOS in a recent browser to add one.', 'Created {date}', 'Works on {domain}'])
 			expect(json[key], key).toBeTruthy()
 	})
 })

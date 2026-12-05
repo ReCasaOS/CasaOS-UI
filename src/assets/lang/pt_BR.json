@@ -796,7 +796,7 @@
   "Name this passkey so you can tell it from the others.": "Dê um nome a esta passkey para distingui-la das outras.",
   "Passkeys need an https:// address with a domain name. Open ReCasaOS at that address to add one.": "As passkeys exigem um endereço https:// com um nome de domínio. Abra o ReCasaOS nesse endereço para adicionar uma.",
   "This browser cannot use passkeys. Open ReCasaOS in a recent browser to add one.": "Este navegador não pode usar passkeys. Abra o ReCasaOS em um navegador recente para adicionar uma.",
-  "A passkey signs in through https://{domain} only.": "Uma passkey só entra por https://{domain}.",
+  "A passkey signs in through {origin} only.": "Uma passkey só entra por {origin}.",
   "Created {date}": "Criada em {date}",
   "Works on {domain}": "Válida para {domain}",
   "Use a code from your app instead": "Usar um código do seu aplicativo",
