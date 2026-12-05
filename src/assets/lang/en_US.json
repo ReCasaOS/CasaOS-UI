@@ -4429,6 +4429,5 @@
 	"Cloud connections are shared with the other box; signing in again here separates them.": "Cloud connections are shared with the other box; signing in again here separates them.",
 	"Backup verifications": "Backup verifications",
 	"A clone of a box is open.": "A clone of a box is open.",
-	"The box this one was cloned from uses this destination. Two boxes writing there mix their backups, and one's retention deletes the other's. Add a destination in another folder, or go on.": "The box this one was cloned from uses this destination. Two boxes writing there mix their backups, and one's retention deletes the other's. Add a destination in another folder, or go on.",
-	"Clone this box": "Clone this box"
+	"The box this one was cloned from uses this destination. Two boxes writing there mix their backups, and one's retention deletes the other's. Add a destination in another folder, or go on.": "The box this one was cloned from uses this destination. Two boxes writing there mix their backups, and one's retention deletes the other's. Add a destination in another folder, or go on."
 }

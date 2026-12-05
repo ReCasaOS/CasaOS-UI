@@ -4379,6 +4379,5 @@
   "Backup verifications": "Verificações de backup",
   "A clone of a box is open.": "Há uma clonagem de máquina em aberto.",
   "The box this one was cloned from uses this destination. Two boxes writing there mix their backups, and one's retention deletes the other's. Add a destination in another folder, or go on.": "A máquina da qual esta foi clonada usa este destino. Duas máquinas gravando ali misturam seus backups, e a retenção de uma apaga os da outra. Adicione um destino em outra pasta, ou continue.",
-  "Clone this box": "Clonar esta máquina",
   "Show the lines": "Ver as linhas"
 }
