@@ -4425,5 +4425,9 @@
 	"Not signed in: {error}": "Connexion non faite : {error}",
 	"Documentation": "Documentation",
 	"Help for this window": "Aide sur cette fenêtre",
-	"New here? Read the first steps": "Nouveau ici ? Lisez les premiers pas"
+	"New here? Read the first steps": "Nouveau ici ? Lisez les premiers pas",
+	"Load": "Charge",
+	"Graphics memory": "Mémoire graphique",
+	"Graphics card temperature": "Température de la carte graphique",
+	"Temperature": "Température"
 }

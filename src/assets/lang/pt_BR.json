@@ -4373,5 +4373,9 @@
   "Output": "Saída",
   "Search with a regular expression": "Pesquisar com uma expressão regular",
   "Reset all": "Redefinir tudo",
-  "Show the lines": "Ver as linhas"
+  "Show the lines": "Ver as linhas",
+	"Load": "Carga",
+	"Graphics memory": "Memória gráfica",
+	"Graphics card temperature": "Temperatura da placa de vídeo",
+	"Temperature": "Temperatura"
 }

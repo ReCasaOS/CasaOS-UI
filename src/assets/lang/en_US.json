@@ -4423,5 +4423,9 @@
 	"Not signed in: {error}": "Not signed in: {error}",
 	"Documentation": "Documentation",
 	"Help for this window": "Help for this window",
-	"New here? Read the first steps": "New here? Read the first steps"
+	"New here? Read the first steps": "New here? Read the first steps",
+	"Load": "Load",
+	"Graphics memory": "Graphics memory",
+	"Graphics card temperature": "Graphics card temperature",
+	"Temperature": "Temperature"
 }

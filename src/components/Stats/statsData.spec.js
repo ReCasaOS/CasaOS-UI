@@ -112,6 +112,20 @@ describe('cleanSeries is gap-safe', () => {
 })
 
 describe('buildCharts', () => {
+	it('draws the graphics card charts, the instance in the label, one line per card', () => {
+		const one = buildCharts(resp([
+			['gpu', 'load:0', 'percent', pts([0, 0])],
+			['gpu', 'memory:0', 'percent', pts([0, 0])],
+			['gpu', 'temperature:0', 'celsius', pts([0, 0])],
+		]), { t })
+		expect(find(one, 'gpu').series.map(s => s.label)).toEqual(['Load · 0', 'Graphics memory · 0'])
+		expect(find(one, 'gpu_temperature')).toMatchObject({ unit: 'celsius', title: 'Graphics card temperature' })
+		expect(find(one, 'gpu_temperature').series.map(s => s.label)).toEqual(['Temperature · 0'])
+		const two = buildCharts(resp(['0', '1'].flatMap(n => [['gpu', `load:${n}`, 'percent', pts([1])], ['gpu', `memory:${n}`, 'percent', pts([2])]])), { t })
+		expect(find(two, 'gpu').series).toHaveLength(4)
+		expect(buildCharts(aSeries({ series: HOST_SERIES.filter(x => x.chart !== 'gpu') }), { kind: 'host', t }).map(c => c.id).filter(id => id.startsWith('gpu'))).toEqual([])
+	})
+
 	it('draws a gap, never a zero', () => {
 		const charts = buildCharts(resp([['network', 'rx:eth0', 'bytes_per_second', pts([1, null, 3])]]), { t })
 		expect(find(charts, 'network').series[0].points.map(p => p.y)).toEqual([1, null, 3])
