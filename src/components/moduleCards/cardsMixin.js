@@ -1,6 +1,6 @@
-import { cardList, cardView } from './moduleCards'
 import events from '@/events/events'
-import { GONE, getCard, getCards } from '@/service/moduleCards'
+import { getCard, getCards, GONE } from '@/service/moduleCards'
+import { cardList, cardView } from './moduleCards'
 
 // the list is read again this often, and when the Modules window installs or removes a module
 const CARDS_EVERY_MS = 5 * 60 * 1000

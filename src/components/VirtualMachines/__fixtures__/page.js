@@ -1,16 +1,16 @@
+import { flushPromises, mount } from '@vue/test-utils'
 // The VM page mounted for the specs, with the real Buefy (its programmatic
 // toasts, modals and dialogs render for real, in the document) and the real
 // vue-i18n. The service is faked: the spec that imports this file mocks
 // './api' and sets the answers on it.
 import Buefy from 'buefy'
-import { flushPromises, mount } from '@vue/test-utils'
 import { expect, vi } from 'vitest'
+import i18n from '@/plugins/i18n'
+import socketPlugin from '@/plugins/socket'
+import vmApi from '../api'
 import { openVirtualMachines } from '../entry'
 import VmPage from '../VmPage.vue'
-import vmApi from '../api'
-import { HOST, aVm } from './vm'
-import socketPlugin from '@/plugins/socket'
-import i18n from '@/plugins/i18n'
+import { aVm, HOST } from './vm'
 
 // the owner's store, as the dashboard gives it to the page
 const OWNER = { state: {}, getters: { canWrite: true, canReadModule: () => true } }

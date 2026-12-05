@@ -54,8 +54,8 @@
 
 <script>
 import escape from 'lodash/escape'
-import { raidFreedMember } from './raid'
 import { renderSize } from '@/mixins/file_utils'
+import { raidFreedMember } from './raid'
 
 export default {
 	name: 'raid-to-raid5',

@@ -164,8 +164,8 @@
 <script>
 import copy from 'clipboard-copy'
 import escape from 'lodash/escape'
-import { endpointUrl, isLocalHost, lanEndpoint } from './address'
 import { mcpApi } from '@/service/mcp'
+import { endpointUrl, isLocalHost, lanEndpoint } from './address'
 
 // the module refuses a twenty-first token
 const MAX_TOKENS = 20

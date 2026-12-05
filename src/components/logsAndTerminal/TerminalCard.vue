@@ -12,12 +12,12 @@
 </template>
 
 <script>
-import qs from 'qs'
-import '@xterm/xterm/css/xterm.css'
-import { Terminal } from '@xterm/xterm'
-import { FitAddon } from '@xterm/addon-fit'
 import { AttachAddon } from '@xterm/addon-attach'
+import { FitAddon } from '@xterm/addon-fit'
+import { Terminal } from '@xterm/xterm'
+import qs from 'qs'
 import { LOGIN_PORT_KEY, LOGIN_USER_KEY, opensFullScreen, parseLogin } from './terminalLogin'
+import '@xterm/xterm/css/xterm.css'
 
 const fitAddon = new FitAddon()
 // the name the login prompt gives the machine, as a console's

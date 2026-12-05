@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ImageUpload from './ImageUpload.vue'
-import vmApi from './api'
-import { UPLOAD_ERRORS, UPLOAD_RESERVE_BYTES, uploadErrorCode, uploadProgress, uploadRefusal } from './vms'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
 import i18n from '@/plugins/i18n'
+import vmApi from './api'
+import ImageUpload from './ImageUpload.vue'
+import { UPLOAD_ERRORS, UPLOAD_RESERVE_BYTES, uploadErrorCode, uploadProgress, uploadRefusal } from './vms'
 
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
 vi.mock('./api', () => ({ default: { images: vi.fn(), host: vi.fn(), probeUpload: vi.fn(), uploadImage: vi.fn() } }))

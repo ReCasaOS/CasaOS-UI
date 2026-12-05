@@ -69,8 +69,8 @@
 
 <script>
 import escape from 'lodash/escape'
-import smoothReflow from '@/mixins/smoothReflow'
 import events from '@/events/events'
+import smoothReflow from '@/mixins/smoothReflow'
 
 export default {
 	mixins: [smoothReflow],

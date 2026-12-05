@@ -99,8 +99,8 @@
 </template>
 
 <script>
-import { ice_i18n } from '@/mixins/base/common-i18n'
 import defaultIcon from '@/assets/img/app/default.svg'
+import { ice_i18n } from '@/mixins/base/common-i18n'
 
 // what became of an app, in the words of the "Update every app" window
 const STATES = {

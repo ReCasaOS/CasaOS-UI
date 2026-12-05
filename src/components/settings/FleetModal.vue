@@ -89,7 +89,7 @@
 import escape from 'lodash/escape'
 import { forgetFleet, openFleet } from '@/components/Fleet/entry'
 import events from '@/events/events'
-import { OFFICIAL_RELAY, fleetApi } from '@/service/fleet'
+import { fleetApi, OFFICIAL_RELAY } from '@/service/fleet'
 import { readLeaveWarning } from '@/service/publicShare'
 
 const HTTPS = /^https:\/\/.+/i

@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import { h } from 'vue'
+
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import NvidiaToolkitModal from './NvidiaToolkitModal.vue'
+import { h } from 'vue'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import NvidiaToolkitModal from './NvidiaToolkitModal.vue'
 
 const withSlot = {
 	render() {

@@ -8,11 +8,11 @@
  */
 
 import { createRouter, createWebHashHistory } from 'vue-router'
-import route from './route.js'
+import { LOGIN_PORT_KEY, LOGIN_USER_KEY } from '@/components/logsAndTerminal/terminalLogin'
 import api from '@/service/api'
 import store from '@/store'
-import { LOGIN_PORT_KEY, LOGIN_USER_KEY } from '@/components/logsAndTerminal/terminalLogin'
 import { loginStyleOf } from '@/views/loginStyle'
+import route from './route.js'
 
 const routes = route
 

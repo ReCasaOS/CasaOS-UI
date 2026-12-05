@@ -1,50 +1,50 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import en from '@/assets/lang/en_US.json'
+import fr from '@/assets/lang/fr_FR.json'
+import real from './__fixtures__/os-plan-d11-12.json'
+import { sayEnglish } from './osPlan'
+import { READINESS_CHECKS } from './osReadiness'
 import {
 	ACK_TEXTS,
+	announcement,
 	BARRIER_CHECKS,
 	BLOCK_NUMBERS,
 	BLOCK_TITLES,
+	buttonBody,
 	BUTTONS,
 	CALL_ERRORS,
-	CLASS_TABLE,
-	FINDINGS,
-	NOT_JUDGED,
-	PAUSE_GAP_MS,
-	POLL_MS,
-	PREREBOOT_WORDS,
-	REFRESH_NETWORK_NOTE,
-	REFUSALS,
-	REFUSAL_UNKNOWN,
-	RESTART_LOOK_AFTER_MS,
-	ROUTES,
-	SAFETY_NETS,
-	SAFETY_NET_TEXTS,
-	START_ACKS,
-	STATE_TABLE,
-	STATE_VARIANTS,
-	TEXT,
-	UPGRADE_KEYS,
-	announcement,
-	buttonBody,
 	changeKey,
+	CLASS_TABLE,
 	failureOf,
+	FINDINGS,
 	formatElapsed,
 	hostnameOk,
 	nextPoll,
+	NOT_JUDGED,
 	outageStart,
 	outageView,
+	PAUSE_GAP_MS,
+	POLL_MS,
 	powerRefusal,
+	PREREBOOT_WORDS,
+	REFRESH_NETWORK_NOTE,
+	REFUSAL_UNKNOWN,
+	REFUSALS,
+	RESTART_LOOK_AFTER_MS,
+	ROUTES,
+	SAFETY_NET_TEXTS,
+	SAFETY_NETS,
+	START_ACKS,
 	startBody,
 	startNeeds,
+	STATE_TABLE,
+	STATE_VARIANTS,
 	statusFailure,
 	statusView,
+	TEXT,
+	UPGRADE_KEYS,
 	wordOk,
 } from './osUpgrade'
-import { READINESS_CHECKS } from './osReadiness'
-import { sayEnglish } from './osPlan'
-import real from './__fixtures__/os-plan-d11-12.json'
-import en from '@/assets/lang/en_US.json'
-import fr from '@/assets/lang/fr_FR.json'
 
 // ---- the core's words, pinned here ------------------------------------------------------------------------------------
 // These lists MIRROR the core (the engine of v0.4.74): a code added to the core without a sentence in osUpgrade.js, or dropped from it, is noticed.
@@ -1201,7 +1201,7 @@ describe('what the core sends is text', () => {
 			expect(commandsOf(['ls', 'pwd', 'ls', '  pwd ', 'ls -la'])).toEqual(['ls', 'pwd', 'ls -la'])
 			// twelve different ones, and not twelve of one
 			expect(commandsOf(Array.from({ length: 30 }, (_, i) => `echo ${i % 14}`))).toHaveLength(12)
-			expect(commandsOf(Array.from({ length: 30 }, () => 'echo 1'))).toEqual(['echo 1'])
+			expect(commandsOf(Array.from({ length: 30 }).fill('echo 1'))).toEqual(['echo 1'])
 		})
 
 		it('drops a command that holds a mark that shows nothing or turns the text round, at the edge of each range', () => {

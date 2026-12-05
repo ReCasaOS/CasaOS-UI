@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import ContainersTab from './ContainersTab.vue'
 import i18n from '@/plugins/i18n'
+import ContainersTab from './ContainersTab.vue'
 
 // importing the real client pulls the router
 const statsApi = vi.hoisted(() => ({ list: vi.fn(), series: vi.fn() }))

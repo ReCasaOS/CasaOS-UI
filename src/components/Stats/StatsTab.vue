@@ -6,8 +6,8 @@
 </template>
 
 <script>
-import StatsPage from './StatsPage.vue'
 import { accessOf, confirmRole } from '@/store/confirmRole'
+import StatsPage from './StatsPage.vue'
 
 export default {
 	name: 'StatsTab',

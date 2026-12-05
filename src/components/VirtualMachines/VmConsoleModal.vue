@@ -62,11 +62,11 @@
 </template>
 
 <script>
+import RFB from '@novnc/novnc'
 import escape from 'lodash/escape'
 import { markRaw } from 'vue'
-import RFB from '@novnc/novnc'
 import vmApi from './api'
-import { KEYSYM as KEY, allowedActions, isState, keysForText, stateDot, stateLabel } from './vms'
+import { allowedActions, isState, KEYSYM as KEY, keysForText, stateDot, stateLabel } from './vms'
 
 // between two typed keys; 4 KB of text takes about a minute
 const TYPE_DELAY_MS = 15

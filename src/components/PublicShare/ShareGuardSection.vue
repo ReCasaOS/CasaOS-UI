@@ -60,14 +60,14 @@
 
 <script>
 import copy from 'clipboard-copy'
-import GuardJournal from './GuardJournal.vue'
-import GuardPolicyForm from './GuardPolicyForm.vue'
-import RelayJoin from './RelayJoin.vue'
-import SharePeople from './SharePeople.vue'
-import { guardErrorText } from './guardWords'
-import { sharedApps } from './shareWords'
 import { publicShare } from '@/service/publicShare'
 import { applyGuard, refreshGuard, shareGuard, shareGuardApi } from '@/service/shareGuard'
+import GuardJournal from './GuardJournal.vue'
+import GuardPolicyForm from './GuardPolicyForm.vue'
+import { guardErrorText } from './guardWords'
+import RelayJoin from './RelayJoin.vue'
+import SharePeople from './SharePeople.vue'
+import { sharedApps } from './shareWords'
 
 const SEEN = 'share-guard-ddos-seen'
 

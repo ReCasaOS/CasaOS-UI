@@ -1,18 +1,18 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
-import Buefy from 'buefy'
 import { mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import OsSupportModal from './OsSupportModal.vue'
-import OsUpgradeWizard from './OsUpgradeWizard.vue'
-import { POLL_MS } from './osUpgrade'
-import { NEXT, TEXT } from './osWizard'
-import real from './__fixtures__/os-plan-d11-12.json'
-import { CASES, raw } from './__fixtures__/os-run-states'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
 import i18n from '@/plugins/i18n'
+import real from './__fixtures__/os-plan-d11-12.json'
+import { CASES, raw } from './__fixtures__/os-run-states'
+import OsSupportModal from './OsSupportModal.vue'
+import { POLL_MS } from './osUpgrade'
+import OsUpgradeWizard from './OsUpgradeWizard.vue'
+import { NEXT, TEXT } from './osWizard'
 
 // require.context has no Vite equivalent: the real English and French tables, in the plugin's own setup.
 vi.mock('@/assets/lang', async () => ({
@@ -264,7 +264,7 @@ describe('the journey from a clean Debian 11 to the verdict', () => {
 		await press()
 		expect(core.run).toBeNull()
 		await tick(POLL_MS.open)
-		expect(stepStates()).toEqual(Array(6).fill('Done'))
+		expect(stepStates()).toEqual(Array.from({ length: 6 }).fill('Done'))
 		expect(text('.os-wizard-next')).toBe(TEXT.finished)
 
 		expect(order).toEqual(['readiness', 'beta', 'refresh', 'ack', 'plan', 'start', 'ack', 'ack', 'start', 'reboot', 'ack'])

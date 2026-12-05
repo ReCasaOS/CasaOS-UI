@@ -68,8 +68,8 @@
 
 <script>
 import escape from 'lodash/escape'
-import { BTRFS_MIRROR, RAID_LEVELS, raidEstimate, raidLevel } from './raid'
 import { renderSize } from '@/mixins/file_utils'
+import { BTRFS_MIRROR, RAID_LEVELS, raidEstimate, raidLevel } from './raid'
 
 export default {
 	name: 'raid-create',

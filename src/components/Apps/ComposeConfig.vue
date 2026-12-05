@@ -241,31 +241,31 @@
 </template>
 
 <script>
-import debounce from 'lodash/debounce'
 import axios from 'axios'
-import { Field as VeeField, Form as VeeForm } from 'vee-validate'
-import YAML from 'yaml'
-import lowerFirst from 'lodash/lowerFirst'
-import isNil from 'lodash/isNil'
-import { isNumber, isString } from 'lodash/lang'
 import cloneDeep from 'lodash/cloneDeep'
-import merge from 'lodash/merge'
-import { nanoid } from 'nanoid'
+import debounce from 'lodash/debounce'
 import find from 'lodash/find'
 import isArray from 'lodash/isArray'
+import isNil from 'lodash/isNil'
 import isObject from 'lodash/isObject'
 import isPlainObject from 'lodash/isPlainObject'
-import InputGroup from '../forms/InputGroup.vue'
-import EnvInputGroup from '../forms/EnvInputGroup.vue'
+import { isNumber, isString } from 'lodash/lang'
+import lowerFirst from 'lodash/lowerFirst'
+import merge from 'lodash/merge'
+import { nanoid } from 'nanoid'
+import { Field as VeeField, Form as VeeForm } from 'vee-validate'
+import YAML from 'yaml'
+import VolumesInputGroup from '@/components/forms/VolumesInputGroup.vue'
+import { ice_i18n } from '@/mixins/base/common-i18n'
+import appInfo from '@/service/appInfo'
 import CommandsInput from '../forms/CommandsInput.vue'
+import EnvInputGroup from '../forms/EnvInputGroup.vue'
+import InputGroup from '../forms/InputGroup.vue'
 import Ports from '../forms/Ports.vue'
-import FoldCard from './FoldCard.vue'
-import { newerVersionsOf, repoOf } from './newerTags'
 import { joinLabels, labelProblems, splitLabels } from './composeLabels'
 import { normalizeVolume, resolveAppID } from './composeVolumes'
-import appInfo from '@/service/appInfo'
-import { ice_i18n } from '@/mixins/base/common-i18n'
-import VolumesInputGroup from '@/components/forms/VolumesInputGroup.vue'
+import FoldCard from './FoldCard.vue'
+import { newerVersionsOf, repoOf } from './newerTags'
 
 // Compose lets an environment entry be 'KEY=value', a bare 'KEY', a number, or a [key, value]
 // pair out of the map form whose value may be a number, boolean, null or object. The form
@@ -945,8 +945,8 @@ export default {
 			composeServicesItem.ports = this.makeArray(composeServicesItemInput.ports).map((item) => {
 				if (isString(item)) {
 					const regex
-            // eslint-disable-next-line regexp/no-misleading-capturing-group
-            = /(^(?<host>(\d{1,3}\.){1,3}\d{1,3}):?)?(?<published>(\d{1,5})(-(\d{1,5}))?)(:(?<target>(\d{1,5})(-(\d{1,5}))?))?(\/(?<protocol>.*)$)?/
+					// eslint-disable-next-line regexp/no-misleading-capturing-group
+						= /(^(?<host>(\d{1,3}\.){1,3}\d{1,3}):?)?(?<published>(\d{1,5})(-(\d{1,5}))?)(:(?<target>(\d{1,5})(-(\d{1,5}))?))?(\/(?<protocol>.*)$)?/
 					const match = item.match(regex).groups
 					const host_ip = match.host
 					const target = Number(match.target?.split('-')?.[0])

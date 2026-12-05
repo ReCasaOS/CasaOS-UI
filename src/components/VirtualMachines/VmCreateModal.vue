@@ -86,13 +86,13 @@
 </template>
 
 <script>
+import vmApi from './api'
 import DownloadModal from './DownloadModal.vue'
 import ImageUpload from './ImageUpload.vue'
 import NetworkField from './NetworkField.vue'
 import OsField from './OsField.vue'
 import PathPicker from './PathPicker.vue'
 import ResourcesFields from './ResourcesFields.vue'
-import vmApi from './api'
 import { createDefaults, createRequest, formatBytes, guessOS, imageKind, isUnderData, validateCreate } from './vms'
 
 export default {

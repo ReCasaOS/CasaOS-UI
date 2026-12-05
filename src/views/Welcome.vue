@@ -87,10 +87,10 @@
 </template>
 
 <script>
-import { markRaw } from 'vue'
-import { Field as VeeField, Form as VeeForm } from 'vee-validate'
-import LottieAnimation from 'lottie-web-vue'
 import escape from 'lodash/escape'
+import LottieAnimation from 'lottie-web-vue'
+import { Field as VeeField, Form as VeeForm } from 'vee-validate'
+import { markRaw } from 'vue'
 import doneAnimation from '@/assets/ani/done.json'
 import smoothReflow from '@/mixins/smoothReflow'
 

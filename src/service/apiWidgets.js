@@ -1,5 +1,5 @@
-import { api } from './service.js'
 import { isWidgetId } from '@/components/apiWidgets/ids'
+import { api } from './service.js'
 
 // The dashboard's API widgets (core, /v1/sys/widgets), owner only. A change is { base, insecure_tls, recipe, secrets }; no secret ever
 // comes back, only whether each input is filled. Every call answers the `data` of the core's answer, and a refusal is an Error with the

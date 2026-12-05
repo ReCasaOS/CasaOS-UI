@@ -63,11 +63,11 @@
 </template>
 
 <script>
+import ListViewMixin from '@/mixins/ListViewMixin'
+import { mixin } from '@/mixins/mixin'
 import ActionButton from './ActionButton.vue'
 import ContextMenu from './ContextMenu.vue'
 import IconContainer from './IconContainer.vue'
-import ListViewMixin from '@/mixins/ListViewMixin'
-import { mixin } from '@/mixins/mixin'
 
 export default {
 	name: 'gird-view',

@@ -13,13 +13,13 @@
 </template>
 
 <script>
-import Uploader from 'simple-uploader.js'
 import escape from 'lodash/escape'
+import Uploader from 'simple-uploader.js'
 import { kebabCase } from '../common/utils'
 import UploaderBtn from './btn.vue'
 import UploaderDrop from './drop.vue'
-import UploaderUnsupport from './unsupport.vue'
 import UploaderList from './list.vue'
+import UploaderUnsupport from './unsupport.vue'
 // import UploaderFiles from './files.vue'
 // import UploaderFile from './file.vue'
 

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { FLEET_APP_NAME, fleetApplication, forgetFleet, hasFleet, openFleet } from './entry'
 import { fleetApi } from '@/service/fleet'
+import { FLEET_APP_NAME, fleetApplication, forgetFleet, hasFleet, openFleet } from './entry'
 
 vi.mock('@/service/fleet', () => ({ fleetApi: { status: vi.fn() } }))
 vi.mock('./FleetPage.vue', () => ({ default: { name: 'FleetPage', render: () => null } }))

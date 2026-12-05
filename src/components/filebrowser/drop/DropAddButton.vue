@@ -104,7 +104,7 @@ export default {
 						? 30 * (this.showIndex + 1)
 						: 45 * (this.showIndex % 5)
 				const realRadius
-          = this.showIndex < 5 ? this.radius : this.radius / ratio
+					= this.showIndex < 5 ? this.radius : this.radius / ratio
 				return {
 					left:
             `${this.center.x

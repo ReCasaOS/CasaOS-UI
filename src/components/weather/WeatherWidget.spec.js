@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
-import Buefy from 'buefy'
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import WeatherWidget, { RELOAD_MS } from './WeatherWidget.vue'
 

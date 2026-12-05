@@ -172,14 +172,14 @@
 
 <script>
 import escape from 'lodash/escape'
-import tabMixin from './tabMixin'
+import { cpuFrequency } from '@/components/dashboard/healthTiles'
+import { renderSize } from '@/mixins/file_utils'
+import { fleetApi } from '@/service/fleet'
 import AddBoxDialog from './AddBoxDialog.vue'
 import { actions } from './bulk'
 import { BOX_FILTERS, filterBoxes, fleetSummary, overviewRow, sortBoxes } from './fleetData'
 import { SUPPORT_WORDS } from './fleetWords'
-import { fleetApi } from '@/service/fleet'
-import { cpuFrequency } from '@/components/dashboard/healthTiles'
-import { renderSize } from '@/mixins/file_utils'
+import tabMixin from './tabMixin'
 
 export default {
 	name: 'OverviewTab',

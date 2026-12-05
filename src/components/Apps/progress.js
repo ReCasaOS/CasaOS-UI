@@ -39,9 +39,7 @@ class ProgressTracker {
 	}
 
 	patchProgressEvent(progress) {
-		if (progress.total == null) {
-			progress.total = progress.current
-		}
+		progress.total ??= progress.current
 		progress.current = Math.min(progress.current, progress.total)
 	}
 }
@@ -60,12 +58,8 @@ class DockerProgress {
 			let downloadedPercentage
 			let extractedPercentage;
 			({ id, status } = evt)
-			if (id == null) {
-				id = ''
-			}
-			if (status == null) {
-				status = ''
-			}
+			id ??= ''
+			status ??= ''
 			switch (status) {
 				case 'Pulling fs layer':
 					this.downloadProgressTracker.addLayer(id)

@@ -150,7 +150,8 @@ export function monitorReading(monitor, t, now = Date.now()) {
 
 // The card of the watched addresses: null when none is watched.
 export function monitorsPanel(list, t, now = Date.now()) {
-	const rows = (Array.isArray(list) ? list : []).filter(monitor => monitor && typeof monitor.id === 'string')
+	const rows = (Array.isArray(list) ? list : [])
+		.filter(monitor => monitor && typeof monitor.id === 'string')
 		.map(monitor => ({ key: monitor.id, name: monitor.name, ...monitorReading(monitor, t, now) }))
 	return rows.length ? { total: rows.length, up: rows.filter(row => row.level === 'ok').length, rows } : null
 }

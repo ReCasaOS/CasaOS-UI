@@ -1,9 +1,9 @@
 import { defineAsyncComponent } from 'vue'
-import { assetUrl } from '@/plugins/assetUrl'
 // What the rest of the dashboard knows about the AI access (the optional MCP module): whether the
 // module is there, its card in the app grid, and how to open its window. The window itself is
 // loaded on demand.
 import { openWithEscape } from '@/components/VirtualMachines/modalStack'
+import { assetUrl } from '@/plugins/assetUrl'
 
 const AIAccessOverview = defineAsyncComponent(() => import('./AIAccessOverview.vue'))
 

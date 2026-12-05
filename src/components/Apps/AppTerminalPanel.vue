@@ -53,11 +53,11 @@
 </template>
 
 <script>
-import { defineAsyncComponent } from 'vue'
 import FileSaver from 'file-saver'
-import TerminalCard from '@/components/logsAndTerminal/TerminalCard.vue'
-import LogsCard from '@/components/logsAndTerminal/LogsCard.vue'
+import { defineAsyncComponent } from 'vue'
 import { hasLogs } from '@/components/Logs/entry'
+import LogsCard from '@/components/logsAndTerminal/LogsCard.vue'
+import TerminalCard from '@/components/logsAndTerminal/TerminalCard.vue'
 
 // The backend reads -1 as "every line there is".
 const WHOLE_LOG = -1

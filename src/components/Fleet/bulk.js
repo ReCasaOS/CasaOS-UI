@@ -1,7 +1,7 @@
+import { fleetApi } from '@/service/fleet'
 // Grouped actions: one relay call per row, all at once, one result per row. Nothing here is a single
 // message for everyone; a row whose box refuses, is offline or fails says so on its own line.
 import { failureCode } from './fleetData'
-import { fleetApi } from '@/service/fleet'
 
 const enc = id => encodeURIComponent(id)
 const relay = (...args) => fleetApi.relay(...args)

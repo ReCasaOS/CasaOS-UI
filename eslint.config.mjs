@@ -43,6 +43,10 @@ export default antfu(
 			// things that KeepAlive and recursive components key on.
 			'vue/component-name-in-template-casing': 'off',
 			'vue/component-definition-name-casing': 'off',
+			// New in @antfu/eslint-config 10: it splits every complex ternary, array and
+			// object literal across lines (15 853 hits in 581 files, none behavioural).
+			// Taking it is a whole-tree restyle, which this config exists to avoid.
+			'antfu/reasonable-newline': 'off',
 			// Their autofix wraps the content in newlines, which Vue's whitespace
 			// condensing keeps as a leading/trailing space in the rendered text.
 			'vue/singleline-html-element-content-newline': 'off',
@@ -62,6 +66,9 @@ export default antfu(
 			// resolves `path` to its polyfill, so the Node-centric rules do not apply.
 			'node/prefer-global/process': 'off',
 			'unicorn/prefer-node-protocol': 'off',
+			// Object.hasOwn is an API the build does not polyfill in the modern bundle,
+			// which still loads in browsers that lack it (Safari before 15.4, Chrome before 93).
+			'e18e/prefer-object-has-own': 'off',
 		},
 	},
 	{
@@ -79,10 +86,13 @@ export default antfu(
 	},
 	{
 		name: 'casaos/root-scripts',
-		files: ['message_bus.build.js', 'mock/**'],
+		files: ['message_bus.build.js', 'mock/**', 'dev/**'],
 		rules: {
-			// Build and mock-server scripts talk through the console by design.
+			// Build, mock-server and dev-stack scripts talk through the console by design.
 			'no-console': 'off',
+			// dev/stack.mjs and mock/dev.mjs are top-level ESM entry points: awaiting at
+			// module scope is how they sequence startup, and nothing bundled imports them.
+			'antfu/no-top-level-await': 'off',
 		},
 	},
 )

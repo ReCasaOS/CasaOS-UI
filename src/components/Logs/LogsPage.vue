@@ -197,13 +197,13 @@
 
 <script>
 import escape from 'lodash/escape'
-import LogStream from './LogStream.vue'
-import { rangeBounds } from './logsModel'
-import { assetUrl } from '@/plugins/assetUrl'
+import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
 import { listBoxes } from '@/components/Fleet/fleetLoader'
+import { assetUrl } from '@/plugins/assetUrl'
 import { fleetApi } from '@/service/fleet'
 import { logsApi } from '@/service/logs'
-import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
+import { rangeBounds } from './logsModel'
+import LogStream from './LogStream.vue'
 
 const RANGES = [
 	{ id: 'live', label: 'Live' },

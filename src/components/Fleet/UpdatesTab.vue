@@ -69,12 +69,12 @@
 
 <script>
 import escape from 'lodash/escape'
-import tabMixin from './tabMixin'
-import ResultCell from './ResultCell.vue'
 import { actions, followAppUpdates, followPackages } from './bulk'
 import { packagesView, updatesRow } from './fleetData'
 import { ask } from './fleetLoader'
 import { AUTO_WORDS } from './fleetWords'
+import ResultCell from './ResultCell.vue'
+import tabMixin from './tabMixin'
 
 export default {
 	name: 'UpdatesTab',

@@ -65,12 +65,12 @@
 </template>
 
 <script>
-import slice from 'lodash/slice'
-import map from 'lodash/map'
-import sum from 'lodash/sum'
-import remove from 'lodash/remove'
-import findLast from 'lodash/findLast'
 import copy from 'clipboard-copy'
+import findLast from 'lodash/findLast'
+import map from 'lodash/map'
+import remove from 'lodash/remove'
+import slice from 'lodash/slice'
+import sum from 'lodash/sum'
 import { typedPath } from '../filesLot'
 
 export default {

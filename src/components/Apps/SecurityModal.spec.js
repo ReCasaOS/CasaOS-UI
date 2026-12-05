@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import i18n from '@/plugins/i18n'
-import SecurityModal from '@/components/Apps/SecurityModal.vue'
 import { offerUpdate } from '@/components/Apps/appUpdaters'
+import SecurityModal from '@/components/Apps/SecurityModal.vue'
+import i18n from '@/plugins/i18n'
 import { refresh, vulnScan, vulnScanApi } from '@/service/vulnScan'
 
 vi.mock('@/service/vulnScan', async () => {

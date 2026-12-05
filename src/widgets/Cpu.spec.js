@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 import i18n from '@/plugins/i18n'

@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fakeSocket } from './__fixtures__/page'
-import { aVm } from './__fixtures__/vm'
-import VmConsoleModal from './VmConsoleModal.vue'
-import vmApi from './api'
 import i18n from '@/plugins/i18n'
 import socketPlugin from '@/plugins/socket'
+import { fakeSocket } from './__fixtures__/page'
+import { aVm } from './__fixtures__/vm'
+import vmApi from './api'
+import VmConsoleModal from './VmConsoleModal.vue'
 
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
 vi.mock('./api', () => ({ default: { action: vi.fn(), consoleURL: vi.fn(() => 'ws://box/console') } }))

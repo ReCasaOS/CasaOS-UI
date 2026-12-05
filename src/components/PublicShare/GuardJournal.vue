@@ -101,9 +101,9 @@
 </template>
 
 <script>
+import { applyGuard, refreshGuard, shareGuard, shareGuardApi, touchGuard } from '@/service/shareGuard'
 import CountryFlag from './CountryFlag.vue'
 import { actionText, countryName, guardErrorText, reasonText, relayReasonText } from './guardWords'
-import { applyGuard, refreshGuard, shareGuard, shareGuardApi, touchGuard } from '@/service/shareGuard'
 
 const PER = 25
 const NO_OVERRIDE = { waf: null, rules_off: null, allow: null, block: null, countries: null, rate_per_min: null, ban: null }

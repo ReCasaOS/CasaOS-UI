@@ -144,15 +144,15 @@
 </template>
 
 <script>
-import { createPoller } from './poller'
-import AlertSettingsDialog from './AlertSettingsDialog.vue'
-import StatsChart from './StatsChart.vue'
-import { buildCharts, figures, groupItems, listNotes, normalizeItems, noteText } from './statsData'
-import { formatDateTime, formatValue, localeTag } from './statsFormat'
+import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
 import { clean } from '@/components/settings/osPlan'
 import { hasVirtualMachines } from '@/components/VirtualMachines/entry'
 import { STATS_SOURCES, statsApi } from '@/service/stats'
-import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
+import AlertSettingsDialog from './AlertSettingsDialog.vue'
+import { createPoller } from './poller'
+import StatsChart from './StatsChart.vue'
+import { buildCharts, figures, groupItems, listNotes, normalizeItems, noteText } from './statsData'
+import { formatDateTime, formatValue, localeTag } from './statsFormat'
 
 const REFRESH_MS = 5000
 

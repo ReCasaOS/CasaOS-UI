@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { SOURCES, ask, loadRows } from './fleetLoader'
 import { fleetApi } from '@/service/fleet'
+import { ask, loadRows, SOURCES } from './fleetLoader'
 
 vi.mock('@/service/fleet', () => ({ fleetApi: { status: vi.fn(), relay: vi.fn() } }))
 

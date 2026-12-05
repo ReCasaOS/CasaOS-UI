@@ -89,11 +89,11 @@
 </template>
 
 <script>
+import ListViewMixin from '@/mixins/ListViewMixin'
+import { mixin } from '@/mixins/mixin'
 import ActionButton from './ActionButton.vue'
 import ContextMenu from './ContextMenu.vue'
 import ListIconContainer from './ListIconContainer.vue'
-import ListViewMixin from '@/mixins/ListViewMixin'
-import { mixin } from '@/mixins/mixin'
 
 export default {
 	name: 'list-view',

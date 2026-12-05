@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
-import { h } from 'vue'
+
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import SystemPackageUpdateModal from './SystemPackageUpdateModal.vue'
-import source from './SystemPackageUpdateModal.vue?raw'
+import { h } from 'vue'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import SystemPackageUpdateModal from './SystemPackageUpdateModal.vue'
+import source from './SystemPackageUpdateModal.vue?raw'
 
 const answer = data => () => Promise.resolve({ data: { success: 200, data } })
 const pending = () => new Promise(() => {})

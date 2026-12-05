@@ -1,3 +1,4 @@
+import { createPoller } from '@/components/Stats/poller'
 // What every tab of the Fleet page does: read the boxes through loadRows, row by row, again every `intervalMs`
 // while the tab is shown; keep the selection by key across reads; run a grouped action on the rows as they are
 // when the button is clicked, and keep its results, by row key, until the next action.
@@ -5,7 +6,6 @@
 // shows while its answers are out, so that one slow box holds up neither the table nor its own line.
 import { runBulk } from './bulk'
 import { loadRows } from './fleetLoader'
-import { createPoller } from '@/components/Stats/poller'
 
 export default {
 	data() {

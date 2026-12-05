@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { babelParse, parse } from '@vue/compiler-sfc'
 import { describe, expect, it } from 'vitest'

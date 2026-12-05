@@ -1,10 +1,10 @@
 import process from 'node:process'
-import { URL, fileURLToPath } from 'node:url'
-import vue from '@vitejs/plugin-vue'
+import { fileURLToPath, URL } from 'node:url'
 import legacy from '@vitejs/plugin-legacy'
+import vue from '@vitejs/plugin-vue'
+import autoprefixer from 'autoprefixer'
 import { defineConfig, loadEnv } from 'vite'
 import { nodePolyfills } from 'vite-plugin-node-polyfills'
-import autoprefixer from 'autoprefixer'
 
 export default defineConfig(({ mode }) => {
 	const env = loadEnv(mode, process.cwd(), '')

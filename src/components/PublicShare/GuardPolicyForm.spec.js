@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import GuardPolicyForm from './GuardPolicyForm.vue'
 import i18n from '@/plugins/i18n'
+import GuardPolicyForm from './GuardPolicyForm.vue'
 
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
 

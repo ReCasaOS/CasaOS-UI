@@ -1,7 +1,7 @@
+import { api } from '@/service/service.js'
 // The virtual machine API (CasaOS-VirtManagement). Hand-written: a dozen routes
 // do not need a generated client.
 import { isDots } from './vms'
-import { api } from '@/service/service.js'
 
 const PREFIX = '/v2/virt_management'
 

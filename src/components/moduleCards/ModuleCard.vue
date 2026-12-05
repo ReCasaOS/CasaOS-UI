@@ -54,8 +54,8 @@
 
 <script>
 import escape from 'lodash/escape'
-import { CARD_ICON_FALLBACK, CARD_TEXT, actionNote, cardView } from './moduleCards'
-import { GONE, actUrl, getCard } from '@/service/moduleCards'
+import { actUrl, getCard, GONE } from '@/service/moduleCards'
+import { actionNote, CARD_ICON_FALLBACK, CARD_TEXT, cardView } from './moduleCards'
 
 const UNAVAILABLE_REFRESH = 60
 // the figures of an API widget: no more than this are drawn

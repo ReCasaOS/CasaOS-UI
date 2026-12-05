@@ -95,8 +95,8 @@
 </template>
 
 <script>
-import { parse, stringify } from 'yaml'
 import composerize from 'composerize'
+import { parse, stringify } from 'yaml'
 import { APP_NAME, asWritten, composeInfo, withInstallEnv } from './installEnv'
 
 export default {

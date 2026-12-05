@@ -36,14 +36,14 @@
 </template>
 
 <script>
+import events from '@/events/events'
+import AppIframe from './components/Apps/AppIframe.vue'
 import BrandBar from './components/BrandBar.vue'
 import ContactBar from './components/ContactBar.vue'
 import FeedTicker from './components/FeedTicker.vue'
 import CasaWallpaper from './components/wallpaper/CasaWallpaper.vue'
-import AppIframe from './components/Apps/AppIframe.vue'
-import AppLauncherCheck from './views/AppLauncherCheck.vue'
 import { mixin } from './mixins/mixin'
-import events from '@/events/events'
+import AppLauncherCheck from './views/AppLauncherCheck.vue'
 
 const customIconConfig = {
 	customIconPacks: {

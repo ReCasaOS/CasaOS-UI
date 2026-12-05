@@ -20,8 +20,8 @@
 </template>
 
 <script>
-import { mixin } from '@/mixins/mixin'
 import events from '@/events/events'
+import { mixin } from '@/mixins/mixin'
 
 export default {
 	name: 'drop-context-menu',

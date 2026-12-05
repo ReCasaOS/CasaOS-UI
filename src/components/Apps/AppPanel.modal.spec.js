@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
-import { h } from 'vue'
+import Buefy from 'buefy'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { h } from 'vue'
 import AppPanel from './AppPanel.vue'
 import '@/plugins/vee-validate'
 

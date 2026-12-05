@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HOST, aVm } from './__fixtures__/vm'
 import { isOpen, mountPage } from './__fixtures__/page'
+import { aVm, HOST } from './__fixtures__/vm'
 import vmApi from './api'
 
 // The English strings, so that what a spec reads is what a person reads.

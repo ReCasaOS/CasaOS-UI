@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import FileBreadcrumb from './components/FileBreadcrumb.vue'
-import TrashEntryButton from './trash/TrashEntryButton.vue'
-import FilePanel from './FilePanel.vue'
 import IconContainerMixin from '@/mixins/IconContainerMixin'
+import FileBreadcrumb from './components/FileBreadcrumb.vue'
+import FilePanel from './FilePanel.vue'
+import TrashEntryButton from './trash/TrashEntryButton.vue'
 
 vi.mock('clipboard-copy', () => ({ default: vi.fn() }))
 // FilePanel brings the dashboard's animations along; only its methods are read here

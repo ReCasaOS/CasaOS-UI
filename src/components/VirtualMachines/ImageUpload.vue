@@ -46,7 +46,7 @@
 
 <script>
 import vmApi from './api'
-import { UPLOAD_ERRORS, formatBytes, uploadErrorCode, uploadProgress, uploadRefusal } from './vms'
+import { formatBytes, UPLOAD_ERRORS, uploadErrorCode, uploadProgress, uploadRefusal } from './vms'
 
 const ACCEPT = '.iso,.qcow2,.img,.raw,.vmdk,.vdi,.xz,.gz,.zip'
 // how often the bar and its line are drawn, at most

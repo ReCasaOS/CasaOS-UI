@@ -10,8 +10,8 @@
 </template>
 
 <script>
-import { EditorView, lineNumbers } from '@codemirror/view'
 import { Compartment, EditorState } from '@codemirror/state'
+import { EditorView, lineNumbers } from '@codemirror/view'
 import { basicSetup } from 'codemirror'
 import { languageExtension, linterExtension, monokaiTheme } from '@/components/basicComponents/codemirrorSetup'
 

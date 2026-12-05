@@ -110,11 +110,11 @@
 </template>
 
 <script>
-import filter from 'lodash/filter'
 import escape from 'lodash/escape'
-import { mixin } from '@/mixins/mixin'
+import filter from 'lodash/filter'
 import events from '@/events/events'
 import { ice_i18n } from '@/mixins/base/common-i18n'
+import { mixin } from '@/mixins/mixin'
 
 // What the box says is used. Size minus free counts the space ext4 keeps for root as used:
 // 13.68 GB shown for 1.83 GB on a 234 GB system drive (ReCasaOS/CasaOS#155).
@@ -526,8 +526,7 @@ export default {
 			})
 		},
 
-	}
-	,
+	},
 }
 </script>
 

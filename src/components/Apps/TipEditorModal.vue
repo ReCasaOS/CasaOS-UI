@@ -32,10 +32,10 @@
 </template>
 
 <script>
-import YAML from 'yaml'
+import escape from 'lodash/escape'
 import merge from 'lodash/merge'
 import { marked } from 'marked'
-import escape from 'lodash/escape'
+import YAML from 'yaml'
 import { ice_i18n } from '@/mixins/base/common-i18n'
 
 export default {

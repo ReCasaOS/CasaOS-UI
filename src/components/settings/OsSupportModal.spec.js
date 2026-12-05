@@ -1,17 +1,17 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
-import Buefy from 'buefy'
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import en from '@/assets/lang/en_US.json'
+import fr from '@/assets/lang/fr_FR.json'
+import i18n from '@/plugins/i18n'
+import real from './__fixtures__/os-plan-d11-12.json'
+import { BADGE_LABELS, EXTENDED_SENTENCES, SUPPORT_SENTENCES } from './osSupport'
 import OsSupportModal from './OsSupportModal.vue'
 import OsUpgradePlan from './OsUpgradePlan.vue'
 import OsUpgradeReadiness from './OsUpgradeReadiness.vue'
 import OsUpgradeRun from './OsUpgradeRun.vue'
-import { BADGE_LABELS, EXTENDED_SENTENCES, SUPPORT_SENTENCES } from './osSupport'
-import real from './__fixtures__/os-plan-d11-12.json'
-import en from '@/assets/lang/en_US.json'
-import fr from '@/assets/lang/fr_FR.json'
-import i18n from '@/plugins/i18n'
 
 // require.context has no Vite equivalent: the real English and French tables, so
 // that what is read below is the sentence the reader gets, in the plugin's own setup

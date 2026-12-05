@@ -1,9 +1,9 @@
 // @vitest-environment node
-import { readFileSync, readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
 import { parse } from '@vue/compiler-sfc'
+import { describe, expect, it } from 'vitest'
 
 /**
  * Buefy 3.1.0 declares `emits` on every component and renamed every model prop

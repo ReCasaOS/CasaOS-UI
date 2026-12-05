@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ModuleCard from './ModuleCard.vue'
-import { actUrl as act, getCard } from '@/service/moduleCards'
 import fr from '@/assets/lang/fr_FR.json'
+import { actUrl as act, getCard } from '@/service/moduleCards'
+import ModuleCard from './ModuleCard.vue'
 
 vi.mock('@/service/moduleCards', async importOriginal => ({ ...(await importOriginal()), getCard: vi.fn(), actUrl: vi.fn() }))
 

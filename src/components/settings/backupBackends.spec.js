@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { BACKUP_BACKENDS, backendHelp, canSignIn, parametersFrom, rootField, suggestedFields } from './backupBackends'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
 import pt from '@/assets/lang/pt_BR.json'
+import { backendHelp, BACKUP_BACKENDS, canSignIn, parametersFrom, rootField, suggestedFields } from './backupBackends'
 
 describe('suggested fields', () => {
 	it('names rclone\'s own options, which is the point of showing them', () => {

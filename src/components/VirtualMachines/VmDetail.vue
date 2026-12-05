@@ -378,13 +378,13 @@
 </template>
 
 <script>
+import vmApi from './api'
 import DownloadModal from './DownloadModal.vue'
 import NetworkField from './NetworkField.vue'
 import OsField from './OsField.vue'
 import OsIcon from './OsIcon.vue'
 import PathPicker from './PathPicker.vue'
 import ResourcesFields from './ResourcesFields.vue'
-import vmApi from './api'
 import {
 	addressForm,
 	addressRequest,
@@ -408,8 +408,8 @@ import {
 	portLabel,
 	samePorts,
 	shareProblem,
-	shareTagFor,
 	sharesRequest,
+	shareTagFor,
 	stateDot,
 	stateLabel,
 	updateRequest,

@@ -112,8 +112,8 @@
 </template>
 
 <script>
-import BackupDestinations from './BackupDestinations.vue'
 import FilePanel from '@/components/fileList/FilePanel.vue'
+import BackupDestinations from './BackupDestinations.vue'
 
 // the only fields the box takes from the UI; it restores its own last_* ones
 const FIELDS = ['name', 'destination', 'remote_path', 'local_path', 'direction', 'mirror', 'archive', 'archive_days', 'every', 'at', 'weekday', 'enabled']

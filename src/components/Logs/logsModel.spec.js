@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { MAX_LINES, colorOf, cursorAt, insertRows, levelOf, parseQuery, rangeBounds, skippedMarker, toRow } from './logsModel'
+import { colorOf, cursorAt, insertRows, levelOf, MAX_LINES, parseQuery, rangeBounds, skippedMarker, toRow } from './logsModel'
 
 const line = (at, text = 'hi', extra = {}) => ({ at, app: 'jf', service: 'web', container: 'jf-web', stream: 'o', text, ...extra })
 const row = (at, text) => toRow(line(`2026-11-05T${at}:00Z`, text))

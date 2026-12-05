@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ShareGuardSection from './ShareGuardSection.vue'
 import i18n from '@/plugins/i18n'
 import { publicShare } from '@/service/publicShare'
 import { resetShareGuard, shareGuard, shareGuardApi } from '@/service/shareGuard'
+import ShareGuardSection from './ShareGuardSection.vue'
 
 vi.mock('clipboard-copy', () => ({ default: vi.fn(() => Promise.resolve()) }))
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))

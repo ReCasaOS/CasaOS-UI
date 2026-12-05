@@ -1,5 +1,5 @@
-import pull from 'lodash/pull'
 import Hitbox from 'hitbox-js'
+import pull from 'lodash/pull'
 import events from '@/events/events'
 import VueBreakpointMixin from '@/mixins/breakpoint'
 

@@ -119,8 +119,8 @@ describe('alertBadge.refreshSoon', () => {
 		const { badge, list } = make()
 		list.mockImplementation(source => source === 'core'
 			? new Promise((resolve) => {
-				gate.release = () => resolve(items(0))
-			})
+					gate.release = () => resolve(items(0))
+				})
 			: Promise.resolve(items(1)))
 		const first = badge.load()
 		await vi.advanceTimersByTimeAsync(0)

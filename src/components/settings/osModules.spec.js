@@ -1,42 +1,42 @@
 import { describe, expect, it } from 'vitest'
+import en from '@/assets/lang/en_US.json'
+import fr from '@/assets/lang/fr_FR.json'
+import pt from '@/assets/lang/pt_BR.json'
 import {
 	AUTO_UPDATE_REASONS,
-	CHECKS,
 	CHECK_UNKNOWN,
+	CHECKS,
+	formatBytes,
+	installBody,
 	JOB_LIVE,
 	JOB_NEXT,
 	JOB_STATES,
 	JOB_TITLES,
-	MODULE_KEYS,
-	MODULE_NAME,
-	MODULE_POLL_MS,
-	PLAN_ID,
-	REASONS,
-	REASON_UNKNOWN,
-	REASON_WITHDRAWN_BARE,
-	ROLLBACK,
-	STEPS,
-	STEP_MARKS,
-	STEP_TEXTS,
-	TEXT,
-	TIERS,
-	formatBytes,
-	installBody,
 	jobAnnouncement,
 	jobView,
 	listView,
+	MODULE_KEYS,
+	MODULE_NAME,
+	MODULE_POLL_MS,
 	moduleFailure,
 	moduleOutage,
 	modulePlanView,
 	moduleStatusFailure,
 	nextJobPoll,
 	onlineNote,
+	PLAN_ID,
+	REASON_UNKNOWN,
+	REASON_WITHDRAWN_BARE,
 	reasonMessage,
+	REASONS,
+	ROLLBACK,
+	STEP_MARKS,
+	STEP_TEXTS,
+	STEPS,
+	TEXT,
+	TIERS,
 } from './osModules'
 import { POLL_MS, RESTART_LOOK_AFTER_MS } from './osUpgrade'
-import en from '@/assets/lang/en_US.json'
-import fr from '@/assets/lang/fr_FR.json'
-import pt from '@/assets/lang/pt_BR.json'
 
 // ---- the core's words, pinned here ----------------------------------------------------------------------------------------
 // These lists MIRROR the core (CasaOS pkg/modulecmd, pkg/osmodule, service/system_module.go): a code added to the core without a sentence in
@@ -265,7 +265,7 @@ describe('the view of the list', () => {
 	})
 
 	it('keeps at most 8 reasons, and only the ones that are text', () => {
-		const reasons = [...Array.from({ length: 30 }, () => 'os'), 5]
+		const reasons = [...Array.from({ length: 30 }).fill('os'), 5]
 		expect(listView(listRaw([moduleRaw({ system: { supported: false, reasons } })])).modules[0].reasons).toHaveLength(8)
 		expect(listView(listRaw([moduleRaw({ system: { supported: false, reasons: [5, null, {}, 'os'] } })])).modules[0].reasons.map(reason => reason.code)).toEqual(['os'])
 	})
@@ -800,21 +800,21 @@ describe('the view of the job', () => {
 
 		it('a job that runs: done before, now at the step, not yet after', () => {
 			expect(marks({ state: 'running', step: 'unpack' })).toEqual(['done', 'done', 'done', 'current', 'pending', 'pending', 'pending', 'pending'])
-			expect(marks({ state: 'running', step: 'packages' })).toEqual(['current', ...Array.from({ length: 7 }, () => 'pending')])
-			expect(marks({ state: 'running', step: 'route' })).toEqual([...Array.from({ length: 7 }, () => 'done'), 'current'])
+			expect(marks({ state: 'running', step: 'packages' })).toEqual(['current', ...Array.from({ length: 7 }).fill('pending')])
+			expect(marks({ state: 'running', step: 'route' })).toEqual([...Array.from({ length: 7 }).fill('done'), 'current'])
 		})
 
 		it('a job that has not begun: nothing yet', () => {
-			expect(marks({ state: 'running', step: '' })).toEqual(Array.from({ length: 8 }, () => 'pending'))
+			expect(marks({ state: 'running', step: '' })).toEqual(Array.from({ length: 8 }).fill('pending'))
 		})
 
 		it('a job that succeeded: all done', () => {
-			expect(marks({ state: 'succeeded', step: 'done' })).toEqual(Array.from({ length: 8 }, () => 'done'))
+			expect(marks({ state: 'succeeded', step: 'done' })).toEqual(Array.from({ length: 8 }).fill('done'))
 		})
 
 		it('a job that failed: the step that failed, and the ones it did not reach', () => {
 			expect(marks({ state: 'failed', step: 'verify', code: 'checksum_mismatch', undo: 'rolled_back' })).toEqual(['done', 'done', 'failed', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped'])
-			expect(marks({ state: 'failed', step: '', code: 'start_failed' })).toEqual(Array.from({ length: 8 }, () => 'skipped'))
+			expect(marks({ state: 'failed', step: '', code: 'start_failed' })).toEqual(Array.from({ length: 8 }).fill('skipped'))
 		})
 
 		it('a job that was cut short: the step that it was in', () => {
@@ -822,11 +822,11 @@ describe('the view of the job', () => {
 		})
 
 		it('a job that was refused: nothing was reached', () => {
-			expect(marks({ state: 'refused', step: '', code: 'busy' })).toEqual(Array.from({ length: 8 }, () => 'skipped'))
+			expect(marks({ state: 'refused', step: '', code: 'busy' })).toEqual(Array.from({ length: 8 }).fill('skipped'))
 		})
 
 		it('a step this page does not know marks none of them as the one it is in', () => {
-			expect(marks({ state: 'running', step: 'brand_new' })).toEqual(Array.from({ length: 8 }, () => 'pending'))
+			expect(marks({ state: 'running', step: 'brand_new' })).toEqual(Array.from({ length: 8 }).fill('pending'))
 		})
 
 		it('the steps of a remove, for a remove', () => {

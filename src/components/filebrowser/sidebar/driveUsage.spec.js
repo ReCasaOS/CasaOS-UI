@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { describe, expect, it } from 'vitest'
-import TreeListItem from './TreeListItem.vue'
 import { usageOf } from './MountList.vue'
+import TreeListItem from './TreeListItem.vue'
 
 const t = (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, k) => params[k]) : key)
 

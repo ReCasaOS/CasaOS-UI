@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { aVm } from './__fixtures__/vm'
 import { isOpen, openPage, pressEscape } from './__fixtures__/page'
+import { aVm } from './__fixtures__/vm'
 import vmApi from './api'
 import { openWithEscape } from './modalStack'
 

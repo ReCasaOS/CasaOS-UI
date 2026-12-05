@@ -59,10 +59,10 @@
 </template>
 
 <script>
-import trimStart from 'lodash/trimStart'
 import dropRight from 'lodash/dropRight'
-import ListItem from './ListItem.vue'
+import trimStart from 'lodash/trimStart'
 import CreatePanel from './CreatePanel.vue'
+import ListItem from './ListItem.vue'
 
 export default {
 	name: 'file-panel',

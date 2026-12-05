@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
-import Buefy from 'buefy'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import AppVisibility from './AppVisibility.vue'
-import getters from '@/store/getters'
-import i18n from '@/plugins/i18n'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import i18n from '@/plugins/i18n'
+import getters from '@/store/getters'
+import AppVisibility from './AppVisibility.vue'
 
 const api = vi.hoisted(() => ({ listAccounts: vi.fn(), getVisibility: vi.fn(), setVisibility: vi.fn(), getDashboardHidden: vi.fn(), setDashboardHidden: vi.fn() }))
 const bus = { $emit: vi.fn() }

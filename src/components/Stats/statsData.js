@@ -6,8 +6,8 @@
  * apexcharts builds its tooltip as HTML, so the series NAME it receives is escaped first (`name`); `label` is for Vue text.
  */
 import escape from 'lodash/escape'
-import { FORMAT_KEYS, formatNumber, formatTime, formatValue } from './statsFormat'
 import { clean } from '@/components/settings/osPlan'
+import { FORMAT_KEYS, formatNumber, formatTime, formatValue } from './statsFormat'
 
 const MAX_ITEMS = 500
 const MAX_SERIES = 500

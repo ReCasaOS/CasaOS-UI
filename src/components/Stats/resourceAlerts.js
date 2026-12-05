@@ -1,7 +1,7 @@
+import { clean } from '@/components/settings/osPlan'
 // What a bus event `resource:alert-firing` / `resource:alert-resolved` becomes on the dashboard: a bounded, deduplicated,
 // text-only notification. Pure: the caller draws it. Bus properties are strings, and every one of them is untrusted.
 import { formatDateTime } from './statsFormat'
-import { clean } from '@/components/settings/osPlan'
 
 const KINDS = ['app-container', 'container', 'vm', 'host']
 const MAX_VALUE = 10000

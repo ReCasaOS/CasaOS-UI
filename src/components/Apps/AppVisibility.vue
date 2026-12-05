@@ -58,9 +58,9 @@
 </template>
 
 <script>
+import events from '@/events/events'
 import { listAccounts } from '@/service/accounts'
 import { getDashboardHidden, getVisibility, setDashboardHidden, setVisibility } from '@/service/visibility'
-import events from '@/events/events'
 
 const sameIds = (a, b) => a.length === b.length && a.every(id => b.includes(id))
 

@@ -76,7 +76,7 @@
 <script>
 import escape from 'lodash/escape'
 import Uploader from 'simple-uploader.js'
-import { LOGIN_WALLPAPER_KEY, LOGIN_WALLPAPER_NAME, LOGIN_WALLPAPER_USER, findLoginWallpaper, loginWallpaperPath, toJPEG } from './loginWallpaper'
+import { findLoginWallpaper, LOGIN_WALLPAPER_KEY, LOGIN_WALLPAPER_NAME, LOGIN_WALLPAPER_USER, loginWallpaperPath, toJPEG } from './loginWallpaper'
 import { getBuiltinWallpapers, getDefaultWallpaperPath, normalizeWallpaperPath } from './wallpaperUtils'
 
 const wallpaperConfig = 'wallpaper'

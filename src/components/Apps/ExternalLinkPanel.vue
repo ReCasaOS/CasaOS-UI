@@ -70,12 +70,12 @@
 </template>
 
 <script>
-import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import escape from 'lodash/escape'
-import { assetUrl } from '@/plugins/assetUrl'
-import smoothReflow from '@/mixins/smoothReflow'
-import Business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
+import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import Business_LinkApp from '@/mixins/app/Business_LinkApp'
+import Business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
+import smoothReflow from '@/mixins/smoothReflow'
+import { assetUrl } from '@/plugins/assetUrl'
 
 export default {
 	components: { VeeField, VeeForm },
@@ -153,7 +153,7 @@ export default {
 			this.checkStep(this.$refs.ob1).then(async (valid) => {
 				if (valid) {
 					let listLinkApp = await this.getLinkAppList()
-					if (!listLinkApp.find((item) => {
+					if (!listLinkApp.some((item) => {
 						if (item.name === this.name) {
 							item.hostname = this.hostname
 							item.icon = this.icon

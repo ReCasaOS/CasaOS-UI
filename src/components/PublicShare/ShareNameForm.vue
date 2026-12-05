@@ -16,8 +16,8 @@
 </template>
 
 <script>
-import { BOX_NAME, shareErrorText } from './shareWords'
 import { apply, publicShare, publicShareApi } from '@/service/publicShare'
+import { BOX_NAME, shareErrorText } from './shareWords'
 
 export default {
 	name: 'ShareNameForm',

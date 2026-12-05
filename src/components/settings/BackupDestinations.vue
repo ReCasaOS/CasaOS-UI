@@ -262,13 +262,13 @@
 
 <script>
 import escape from 'lodash/escape'
+import { renderSize } from '@/mixins/file_utils'
+import { backendHelp, BACKUP_BACKENDS, canSignIn, parametersFrom, rootField, suggestedFields } from './backupBackends'
 import BackupExclusions from './BackupExclusions.vue'
 import BackupHistory from './BackupHistory.vue'
 import BackupRunning from './BackupRunning.vue'
-import RestoreFromDestinationModal from './RestoreFromDestinationModal.vue'
 import BackupSchedules from './BackupSchedules.vue'
-import { BACKUP_BACKENDS, backendHelp, canSignIn, parametersFrom, rootField, suggestedFields } from './backupBackends'
-import { renderSize } from '@/mixins/file_utils'
+import RestoreFromDestinationModal from './RestoreFromDestinationModal.vue'
 
 const CHECK_POLL_MS = 3000
 const CHECK_WAIT_MS = 120000

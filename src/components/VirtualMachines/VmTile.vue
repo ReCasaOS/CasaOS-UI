@@ -32,8 +32,8 @@
 </template>
 
 <script>
-import { allowedActions, osInfo, stateLabel } from './vms'
 import { getVirtualMachine, openVirtualMachines, openVmConsole } from './entry'
+import { allowedActions, osInfo, stateLabel } from './vms'
 
 // what a name may take of the card and of what is read out
 const NAME_MAX = 64

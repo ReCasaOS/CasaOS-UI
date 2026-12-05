@@ -269,49 +269,49 @@
 </template>
 
 <script>
-import { defineAsyncComponent } from 'vue'
 import dropRight from 'lodash/dropRight'
 import escape from 'lodash/escape'
+import { defineAsyncComponent } from 'vue'
 
-import TreeList from './sidebar/TreeList.vue'
-import MountList from './sidebar/MountList.vue'
-import ShareEntryButton from './shared/ShareEntryButton.vue'
-import ShareListPage from './shared/ShareListPage.vue'
-import TrashEntryButton from './trash/TrashEntryButton.vue'
-
-import SelectShareModal from './shared/SelectShareModal.vue'
-import ShareDetial from './shared/ShareDetial.vue'
-
-import GirdView from './components/GirdView.vue'
-import ListView from './components/ListView.vue'
-import FileBreadcrumb from './components/FileBreadcrumb.vue'
-import EmptyHolder from './components/EmptyHolder.vue'
-import ErrorHolder from './components/ErrorHolder.vue'
-import SidebarMenuButton from './components/SidebarMenuButton.vue'
-
-import DetailModal from './modals/DetailModal.vue'
-import NewFolderModal from './modals/NewFolderModal.vue'
-import NewFileModal from './modals/NewFileModal.vue'
-import RenameModal from './modals/RenameModal.vue'
-
-import Uploader from './uploader/components/uploader.vue'
-import UploaderUnsupport from './uploader/components/unsupport.vue'
-import UploaderList from './uploader/components/list.vue'
-import OperationToolbar from './components/OperationToolbar.vue'
-import OperationStatusBar from './components/OperationStatusBar.vue'
-import GlobalActionButton from './components/GlobalActionButton.vue'
-import MountActionButton from './components/MountActionButton.vue'
-// storage settings requirement document
-import DropEntryButton from './drop/DropEntryButton.vue'
-import { FILE_ROOTS_TIMEOUT_MS, accountFoldersFrom, canChangeIn, fileRootFrom, withTimeout } from './fileRoot.js'
+import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
 import MergeStorages from '@/components/Storage/MergeStorages.vue'
-
 // Drop
 import events from '@/events/events'
 import VueBreakpointMixin from '@/mixins/breakpoint'
 import { filterHiddenFiles, sortFiles } from '@/mixins/file_utils'
+
 import { mixin } from '@/mixins/mixin'
-import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
+import EmptyHolder from './components/EmptyHolder.vue'
+
+import ErrorHolder from './components/ErrorHolder.vue'
+import FileBreadcrumb from './components/FileBreadcrumb.vue'
+import GirdView from './components/GirdView.vue'
+import GlobalActionButton from './components/GlobalActionButton.vue'
+import ListView from './components/ListView.vue'
+import MountActionButton from './components/MountActionButton.vue'
+
+import OperationStatusBar from './components/OperationStatusBar.vue'
+import OperationToolbar from './components/OperationToolbar.vue'
+import SidebarMenuButton from './components/SidebarMenuButton.vue'
+// storage settings requirement document
+import DropEntryButton from './drop/DropEntryButton.vue'
+
+import { accountFoldersFrom, canChangeIn, FILE_ROOTS_TIMEOUT_MS, fileRootFrom, withTimeout } from './fileRoot.js'
+import DetailModal from './modals/DetailModal.vue'
+import NewFileModal from './modals/NewFileModal.vue'
+import NewFolderModal from './modals/NewFolderModal.vue'
+import RenameModal from './modals/RenameModal.vue'
+import SelectShareModal from './shared/SelectShareModal.vue'
+import ShareDetial from './shared/ShareDetial.vue'
+import ShareEntryButton from './shared/ShareEntryButton.vue'
+import ShareListPage from './shared/ShareListPage.vue'
+import MountList from './sidebar/MountList.vue'
+
+import TreeList from './sidebar/TreeList.vue'
+import TrashEntryButton from './trash/TrashEntryButton.vue'
+import UploaderList from './uploader/components/list.vue'
+import UploaderUnsupport from './uploader/components/unsupport.vue'
+import Uploader from './uploader/components/uploader.vue'
 
 const SHOW_HIDDEN_FILES_STORAGE_KEY = 'casaos-filebrowser-show-hidden-files'
 

@@ -69,8 +69,8 @@
 
 <script>
 import path from 'path'
-import { mixin } from '@/mixins/mixin'
 import SambaUsersModal from '@/components/filebrowser/shared/SambaUsersModal.vue'
+import { mixin } from '@/mixins/mixin'
 
 export default {
 	mixins: [mixin],

@@ -74,8 +74,8 @@
 </template>
 
 <script>
-import ResultCell from './ResultCell.vue'
 import { actions, runBulk } from './bulk'
+import ResultCell from './ResultCell.vue'
 
 export default {
 	name: 'VerificationScheduleModal',

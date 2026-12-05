@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { flushPromises, shallowMount } from '@vue/test-utils'
-import { createStore } from 'vuex'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import mutations from '@/store/mutations'
-import getters from '@/store/getters'
-import StatsTab from '@/components/Stats/StatsTab.vue'
+import { createStore } from 'vuex'
 import LogsTab from '@/components/Logs/LogsTab.vue'
+import StatsTab from '@/components/Stats/StatsTab.vue'
+import getters from '@/store/getters'
+import mutations from '@/store/mutations'
 
 vi.mock('@/components/Stats/StatsPage.vue', () => ({ default: { name: 'StatsPage', render: () => null } }))
 vi.mock('@/components/Logs/LogsPage.vue', () => ({ default: { name: 'LogsPage', render: () => null } }))
