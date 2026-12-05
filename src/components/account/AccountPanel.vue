@@ -11,7 +11,7 @@
 					</div>
 					<b-image :src="avatarUrl" :src-fallback="$asset('/img/account/default-avatar.svg')" class="is-64x64" rounded />
 				</div>
-				<span v-else class="_tile is-plain" aria-hidden="true"><b-icon :icon="state === 5 ? 'shield-check-outline' : state === 4 ? 'image-outline' : state === 2 ? 'account-outline' : 'lock-outline'" /></span>
+				<span v-else class="_tile is-plain" aria-hidden="true"><b-icon :icon="state === 7 ? 'key-outline' : state === 5 ? 'shield-check-outline' : state === 4 ? 'image-outline' : state === 2 ? 'account-outline' : 'lock-outline'" /></span>
 				<div class="_text">
 					<h3 class="title is-header">
 						{{ title }}
@@ -53,6 +53,14 @@
 										<p><span :class="{ 'is-ok': userInfo.totp_enabled }" class="_chip">{{ userInfo.totp_enabled ? $t('On') : $t('Off') }}</span></p>
 									</div>
 									<b-button :label="$t('Edit')" class="edit-button" rounded size="is-small" @click.stop="goto(5);" />
+								</div>
+								<div class="_row account-item">
+									<span :class="userInfo.passkey_count ? 'is-ok' : 'is-plain'" class="_tile _small" aria-hidden="true"><b-icon icon="key-outline" size="is-small" /></span>
+									<div class="_grow">
+										<p class="_hint">{{ $t('Passkeys') }}</p>
+										<p><span :class="{ 'is-ok': userInfo.passkey_count }" class="_chip">{{ userInfo.passkey_count || $t('No passkeys') }}</span></p>
+									</div>
+									<b-button :label="$t('Edit')" class="edit-button" rounded size="is-small" @click.stop="goto(7);" />
 								</div>
 							</div>
 						</div>
@@ -111,6 +119,10 @@
 					<TwoFactorPanel @change="setTotp" @done="goto(1)" @token="keepSession" />
 				</template>
 
+				<template v-else-if="state === 7">
+					<PasskeyPanel @change="setPasskeyCount" @token="keepSession" />
+				</template>
+
 				<template v-else-if="state === 6">
 					<b-notification v-model="notificationShow" aria-close-label="Close notification" auto-close role="alert" type="is-danger">
 						{{ message }}
@@ -140,6 +152,7 @@
 <script>
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import { Cropper, Preview } from 'vue-advanced-cropper'
+import PasskeyPanel from './PasskeyPanel.vue'
 import TwoFactorPanel from './TwoFactorPanel.vue'
 import 'vue-advanced-cropper/dist/style.css'
 import 'vue-advanced-cropper/dist/theme.compact.css'
@@ -175,6 +188,7 @@ export default {
 		VeeForm,
 		Cropper,
 		Preview,
+		PasskeyPanel,
 		TwoFactorPanel,
 	},
 	data() {
@@ -230,6 +244,9 @@ export default {
 				case 6:
 					val = this.$t('Sign out everywhere else')
 					break
+				case 7:
+					val = this.$t('Passkeys')
+					break
 				default:
 					break
 			}
@@ -267,6 +284,10 @@ export default {
 		},
 		setTotp(on) {
 			this.$store.commit('SET_TOTP_ENABLED', on)
+			localStorage.setItem('user', JSON.stringify(this.$store.state.user))
+		},
+		setPasskeyCount(count) {
+			this.$store.commit('SET_PASSKEY_COUNT', count)
 			localStorage.setItem('user', JSON.stringify(this.$store.state.user))
 		},
 		onChange({ coordinates, image, canvas }) {
