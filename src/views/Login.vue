@@ -112,7 +112,7 @@
 <script>
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import { afterLogin } from '@/router/afterLogin'
-import { getPasskey, isCancel, passkeyUnavailable } from '@/service/passkey'
+import { getPasskey, isBrowserError, isCancel, passkeyUnavailable } from '@/service/passkey'
 
 // what the box says about an address it refuses (10018)
 const PASSKEY_REASONS = {
@@ -211,7 +211,12 @@ export default {
 					return
 				}
 				const body = err.response?.data
-				if (body?.success === 10019) {
+				if (isBrowserError(err)) {
+					// a refusal is most often the box's own self-signed certificate; never the browser's raw words
+					this.message = this.$t(err.refused
+						? 'Your browser refused passkeys on this page. If the address shows a certificate warning, open ReCasaOS at an address with a trusted certificate.'
+						: 'Your browser could not use a passkey. Try again, or sign in with your password.')
+				} else if (body?.success === 10019) {
 					this.message = this.$t('This passkey is not known here.')
 				} else if (body?.success === 10018) {
 					this.message = this.$t(PASSKEY_REASONS[body.data?.reason] || 'Passkeys cannot be used from this address.')

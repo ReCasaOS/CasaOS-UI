@@ -268,7 +268,7 @@ describe('the new login page', () => {
 })
 
 // The passkey button sits under the form and shares the busy state of the password sign-in.
-const passkeyMock = vi.hoisted(() => ({ passkeyUnavailable: vi.fn(() => null), getPasskey: vi.fn(), isCancel: vi.fn(e => e?.name === 'NotAllowedError') }))
+const passkeyMock = vi.hoisted(() => ({ passkeyUnavailable: vi.fn(() => null), getPasskey: vi.fn(), isCancel: vi.fn(e => e?.name === 'NotAllowedError'), isBrowserError: vi.fn(e => e?.name === 'PasskeyBrowserError') }))
 vi.mock('@/service/passkey', () => passkeyMock)
 
 describe('sign in with a passkey', () => {
@@ -318,6 +318,30 @@ describe('sign in with a passkey', () => {
 		expect(users.passkeyLoginFinish).not.toHaveBeenCalled()
 		expect(wrapper.vm.notificationShow).toBe(false)
 		expect($router.push).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
+
+	// getPasskey throws this for what the browser did other than a cancel (see passkey.spec.js)
+	const browserError = (refused, message) => Object.assign(new Error(message), { name: 'PasskeyBrowserError', refused })
+
+	it('tells a refusal by the browser, the self-signed certificate of the box', async () => {
+		passkeyMock.getPasskey.mockRejectedValue(browserError(true, 'WebAuthn is not supported on sites with TLS certificate errors.'))
+		const { wrapper, users } = mountPasskey()
+		await button(wrapper).trigger('click')
+		await flushPromises()
+		expect(users.passkeyLoginFinish).not.toHaveBeenCalled()
+		expect(wrapper.find('.notification').text()).toContain('Your browser refused passkeys on this page. If the address shows a certificate warning')
+		wrapper.unmount()
+	})
+
+	it('tells another failure of the browser in its own sentence, not in the words of the browser', async () => {
+		passkeyMock.getPasskey.mockRejectedValue(browserError(false, 'raw browser words'))
+		const { wrapper } = mountPasskey()
+		await button(wrapper).trigger('click')
+		await flushPromises()
+		const text = wrapper.find('.notification').text()
+		expect(text).toContain('Your browser could not use a passkey.')
+		expect(text).not.toContain('raw browser words')
 		wrapper.unmount()
 	})
 

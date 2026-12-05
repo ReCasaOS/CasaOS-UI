@@ -58,7 +58,7 @@
 									<span :class="userInfo.passkey_count ? 'is-ok' : 'is-plain'" class="_tile _small" aria-hidden="true"><b-icon icon="key-outline" size="is-small" /></span>
 									<div class="_grow">
 										<p class="_hint">{{ $t('Passkeys') }}</p>
-										<p><span :class="{ 'is-ok': userInfo.passkey_count }" class="_chip">{{ userInfo.passkey_count || $t('None') }}</span></p>
+										<p><span :class="{ 'is-ok': userInfo.passkey_count }" class="_chip">{{ userInfo.passkey_count || $t('No passkeys') }}</span></p>
 									</div>
 									<b-button :label="$t('Edit')" class="edit-button" rounded size="is-small" @click.stop="goto(7);" />
 								</div>

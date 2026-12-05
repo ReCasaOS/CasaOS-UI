@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createPasskey, fromBase64url, getPasskey, isCancel, passkeyUnavailable, toBase64url } from './passkey.js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPasskey, fromBase64url, getPasskey, isBrowserError, isCancel, passkeyUnavailable, toBase64url } from './passkey.js'
 
 const nav = { credentials: {} }
 const loc = href => new URL(href)
@@ -58,6 +58,21 @@ describe('createPasskey', () => {
 		expect(arg.excludeCredentials[0].id).toBeInstanceOf(ArrayBuffer)
 		expect(out.rawId).toBe('AQI')
 		expect(out.response.attestationObject).toBe('BA')
+		expect(out.response).not.toHaveProperty('transports')
+	})
+
+	it('sends the transports the browser reports, which go with the passkey', async () => {
+		const create = vi.fn().mockResolvedValue({
+			id: 'abc',
+			rawId: new Uint8Array([1]).buffer,
+			type: 'public-key',
+			response: { clientDataJSON: new Uint8Array([3]).buffer, attestationObject: new Uint8Array([4]).buffer, getTransports: () => ['internal', 'hybrid'] },
+			getClientExtensionResults: () => ({ credProps: { rk: true } }),
+		})
+		vi.stubGlobal('navigator', { credentials: { create } })
+		const out = await createPasskey({ challenge: 'AQID', user: { id: 'BAUG', name: 'a' } })
+		expect(out.response.transports).toEqual(['internal', 'hybrid'])
+		expect(out.clientExtensionResults).toEqual({ credProps: { rk: true } })
 	})
 })
 
@@ -89,5 +104,54 @@ describe('isCancel', () => {
 		expect(isCancel({ name: 'AbortError' })).toBe(true)
 		expect(isCancel({ name: 'InvalidStateError' })).toBe(false)
 		expect(isCancel(null)).toBe(false)
+	})
+})
+
+// Chrome and Edge refuse WebAuthn on a page with a certificate error with a NotAllowedError, the
+// name a closed prompt has. The clock is moved by the stubbed browser call: no real waiting.
+describe('what the browser prompt ended in', () => {
+	beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }))
+	afterEach(() => vi.useRealTimers())
+
+	// a browser call that fails with name and message after ms
+	const after = (ms, name, message) => vi.fn(async () => {
+		vi.setSystemTime(Date.now() + ms)
+		throw new DOMException(message, name)
+	})
+	const signIn = async (get) => {
+		vi.stubGlobal('navigator', { credentials: { get } })
+		return getPasskey({ challenge: 'AQID' }).catch(e => e)
+	}
+
+	it('is a refusal when the browser names the certificate, however long it took', async () => {
+		const err = await signIn(after(30000, 'NotAllowedError', 'WebAuthn is not supported on sites with TLS certificate errors.'))
+		expect(isBrowserError(err)).toBe(true)
+		expect(err.refused).toBe(true)
+		expect(isCancel(err)).toBe(false)
+	})
+
+	it('is a refusal when it comes back sooner than anyone could answer', async () => {
+		const err = await signIn(after(50, 'NotAllowedError', 'The operation either timed out or was not allowed.'))
+		expect(err.refused).toBe(true)
+		expect(isCancel(err)).toBe(false)
+	})
+
+	it('is a cancel, said nothing of, when it comes later', async () => {
+		const err = await signIn(after(4000, 'NotAllowedError', 'The operation either timed out or was not allowed.'))
+		expect(isCancel(err)).toBe(true)
+		expect(isBrowserError(err)).toBe(false)
+	})
+
+	it('is a browser error that is no refusal otherwise, keeping the words of the browser', async () => {
+		const err = await signIn(after(50, 'InvalidStateError', 'raw browser words'))
+		expect(isBrowserError(err)).toBe(true)
+		expect(err.refused).toBe(false)
+		expect(err.message).toBe('raw browser words')
+	})
+
+	it('classifies the registration prompt the same way', async () => {
+		vi.stubGlobal('navigator', { credentials: { create: after(50, 'NotAllowedError', 'x') } })
+		const err = await createPasskey({ challenge: 'AQID', user: { id: 'BAUG', name: 'a' } }).catch(e => e)
+		expect(err.refused).toBe(true)
 	})
 })

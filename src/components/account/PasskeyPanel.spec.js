@@ -13,6 +13,7 @@ vi.mock('@/service/passkey', () => ({
 	passkeyUnavailable: vi.fn(() => null),
 	createPasskey: vi.fn(() => Promise.resolve({ id: 'cred' })),
 	isCancel: e => e?.name === 'NotAllowedError',
+	isBrowserError: e => e?.name === 'PasskeyBrowserError',
 }))
 
 const here = window.location.hostname
@@ -113,6 +114,35 @@ describe('passkeyPanel', () => {
 		expect(wrapper.text()).not.toContain('NotAllowedError')
 	})
 
+	it('tells a refusal by the browser instead of going back quietly', async () => {
+		createPasskey.mockRejectedValueOnce(Object.assign(new Error('WebAuthn is not supported on sites with TLS certificate errors.'), { name: 'PasskeyBrowserError', refused: true }))
+		const passkeyRegisterBegin = () => Promise.resolve({ data: { data: { ceremony: 'cer', options: {} } } })
+		const wrapper = mountPanel({ passkeyRegisterBegin })
+		await flushPromises()
+		await click(wrapper, 'Add a passkey')
+		await wrapper.find('input').setValue('secret')
+		await click(wrapper, 'Continue')
+		expect(wrapper.text()).toContain('Add a passkey')
+		expect(wrapper.text()).toContain('Your browser refused passkeys on this page. If the address shows a certificate warning')
+	})
+
+	// :loading stops clicks only: a second Enter while the first runs must not send again
+	it.each([
+		['Add a passkey', 'passkeyRegisterBegin'],
+		['Delete', 'deletePasskey'],
+	])('sends once when Enter is pressed twice (%s)', async (label, call) => {
+		const pending = vi.fn(() => new Promise(() => {}))
+		const wrapper = mountPanel({ [call]: pending })
+		await flushPromises()
+		await click(wrapper, label)
+		const input = wrapper.find('input')
+		await input.setValue('secret')
+		await input.trigger('keyup', { key: 'Enter' })
+		await input.trigger('keyup', { key: 'Enter' })
+		await flushPromises()
+		expect(pending).toHaveBeenCalledTimes(1)
+	})
+
 	it('shows the server error of a wrong password and stays on the password step', async () => {
 		const wrapper = mountPanel({ passkeyRegisterBegin: reject(10003, 'wrong password') })
 		await flushPromises()
@@ -179,7 +209,7 @@ describe('inside the dropdown of the account panel', () => {
 describe('the passkeys line of the account panel', () => {
 	it('shows the count, or None, and opens the screen 7', () => {
 		const src = readFileSync('src/components/account/AccountPanel.vue', 'utf8')
-		expect(src).toMatch(/passkey_count \|\| \$t\('None'\)/)
+		expect(src).toMatch(/passkey_count \|\| \$t\('No passkeys'\)/)
 		expect(src).toMatch(/goto\(7\)/)
 		expect(AccountPanel.components.PasskeyPanel).toBeDefined()
 		const title = AccountPanel.computed.title.call({ state: 7, $t: s => s })
@@ -190,7 +220,21 @@ describe('the passkeys line of the account panel', () => {
 describe('the strings', () => {
 	it.each(['en_US', 'fr_FR', 'pt_BR'])('exist in %s', (lang) => {
 		const json = JSON.parse(readFileSync(`src/assets/lang/${lang}.json`, 'utf8'))
-		for (const key of ['Passkeys', 'Add a passkey', 'Passkey', 'A passkey signs in through {origin} only.', 'Passkeys need an https:// address with a domain name. Open ReCasaOS at that address to add one.', 'This browser cannot use passkeys. Open ReCasaOS in a recent browser to add one.', 'Created {date}', 'Works on {domain}'])
+		for (const key of ['Passkeys', 'Add a passkey', 'Passkey', 'A passkey signs in through {origin} only.', 'Passkeys need an https:// address with a domain name. Open ReCasaOS at that address to add one.', 'This browser cannot use passkeys. Open ReCasaOS in a recent browser to add one.', 'Created {date}', 'Works on {domain}', 'Passkey last used {date}', 'Passkey never used', 'No passkeys', 'Confirm your password to delete this passkey. This signs out your other sessions. One already open keeps working for up to 3 hours.', 'Your browser refused passkeys on this page. If the address shows a certificate warning, open ReCasaOS at an address with a trusted certificate.', 'Your browser could not use a passkey. Try again, or sign in with your password.'])
 			expect(json[key], key).toBeTruthy()
+	})
+})
+
+// A passkey is feminine in French and Portuguese; the shared None, Last used and Never used are not.
+describe('the passkey wording', () => {
+	it.each([
+		['fr_FR', 'Une passkey ne sert à se connecter que par {origin}.', 'Utilisée le {date}', 'Jamais utilisée', 'Aucune'],
+		['pt_BR', 'Uma passkey só serve para entrar por {origin}.', 'Usada pela última vez em {date}', 'Nunca usada', 'Nenhuma'],
+	])('agrees with a passkey in %s', (lang, scope, used, never, none) => {
+		const json = JSON.parse(readFileSync(`src/assets/lang/${lang}.json`, 'utf8'))
+		expect(json['A passkey signs in through {origin} only.']).toBe(scope)
+		expect(json['Passkey last used {date}']).toBe(used)
+		expect(json['Passkey never used']).toBe(never)
+		expect(json['No passkeys']).toBe(none)
 	})
 })

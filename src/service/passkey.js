@@ -42,6 +42,31 @@ function credentialJSON(cred, fields) {
 	}
 }
 
+// the person closed the prompt or it timed out: not an error to show
+export const isCancel = e => e?.name === 'NotAllowedError' || e?.name === 'AbortError'
+
+// a failure of the browser's prompt that is not a cancel; message keeps the browser's words
+export const isBrowserError = e => e?.name === 'PasskeyBrowserError'
+
+// Chrome and Edge refuse WebAuthn on a page with a certificate error (the box's own self-signed
+// https) with a NotAllowedError, the name a closed prompt has. One that names the certificate,
+// or that comes back sooner than a person could answer a prompt, is the browser refusing:
+// it is thrown as a browser error with refused set.
+const SOONER_THAN_A_PERSON = 1000
+
+async function ask(call) {
+	const started = Date.now()
+	try {
+		return await call()
+	} catch (err) {
+		const refused = err?.name === 'NotAllowedError'
+			&& (/certificate|tls/i.test(err.message) || Date.now() - started < SOONER_THAN_A_PERSON)
+		if (isCancel(err) && !refused)
+			throw err
+		throw Object.assign(new Error(err?.message, { cause: err }), { name: 'PasskeyBrowserError', refused })
+	}
+}
+
 export async function createPasskey(options) {
 	const publicKey = {
 		...options,
@@ -49,8 +74,13 @@ export async function createPasskey(options) {
 		user: { ...options.user, id: fromBase64url(options.user.id) },
 		excludeCredentials: withIds(options.excludeCredentials),
 	}
-	const cred = await navigator.credentials.create({ publicKey })
-	return credentialJSON(cred, ['clientDataJSON', 'attestationObject'])
+	const cred = await ask(() => navigator.credentials.create({ publicKey }))
+	const json = credentialJSON(cred, ['clientDataJSON', 'attestationObject'])
+	// how the authenticator is reached (internal, usb, hybrid...): the box keeps them with the passkey
+	const transports = cred.response.getTransports?.()
+	if (transports)
+		json.response.transports = transports
+	return json
 }
 
 export async function getPasskey(options) {
@@ -59,9 +89,6 @@ export async function getPasskey(options) {
 		challenge: fromBase64url(options.challenge),
 		allowCredentials: withIds(options.allowCredentials),
 	}
-	const cred = await navigator.credentials.get({ publicKey })
+	const cred = await ask(() => navigator.credentials.get({ publicKey }))
 	return credentialJSON(cred, ['clientDataJSON', 'authenticatorData', 'signature', 'userHandle'])
 }
-
-// the person closed the prompt or it timed out: not an error to show
-export const isCancel = e => e?.name === 'NotAllowedError' || e?.name === 'AbortError'

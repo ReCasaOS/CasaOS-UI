@@ -2,7 +2,7 @@
 	<div class="passkey-panel">
 		<template v-if="step === 'password'">
 			<p class="has-text-emphasis-04 has-text-gray-font mb-3">
-				{{ target ? $t('Confirm your password to delete this passkey. Your other sessions will be signed out.') : $t('Confirm your password to add a passkey.') }}
+				{{ target ? $t('Confirm your password to delete this passkey. This signs out your other sessions. One already open keeps working for up to 3 hours.') : $t('Confirm your password to add a passkey.') }}
 			</p>
 			<b-field :message="error" :type="{ 'is-danger': error }" class="mb-3 has-text-light">
 				<b-input v-model="password" :placeholder="$t('Password')" autocomplete="current-password" autofocus password-reveal type="password" @keyup.enter="confirm" />
@@ -37,7 +37,7 @@
 				{{ error }}
 			</p>
 			<p v-if="!passkeys.length" class="_has-text-gray mb-3">
-				{{ $t('None') }}
+				{{ $t('No passkeys') }}
 			</p>
 			<div v-for="p in passkeys" :key="p.id" class="_row account-item passkey-item mb-2">
 				<span class="_tile is-plain _small" aria-hidden="true"><b-icon icon="key-outline" size="is-small" /></span>
@@ -47,7 +47,7 @@
 					</template>
 					<template v-else>
 						<p class="has-text-weight-medium">{{ p.name }}</p>
-						<p class="is-size-7 _has-text-gray">{{ $t('Created {date}', { date: day(p.created_at) }) }} · {{ p.last_used_at ? $t('Last used {date}', { date: day(p.last_used_at) }) : $t('Never used') }}</p>
+						<p class="is-size-7 _has-text-gray">{{ $t('Created {date}', { date: day(p.created_at) }) }} · {{ p.last_used_at ? $t('Passkey last used {date}', { date: day(p.last_used_at) }) : $t('Passkey never used') }}</p>
 						<p v-if="p.rp_id !== domain" class="is-size-7 _has-text-gray">{{ $t('Works on {domain}', { domain: p.rp_id }) }}</p>
 					</template>
 				</div>
@@ -66,7 +66,7 @@
 </template>
 
 <script>
-import { createPasskey, isCancel, passkeyUnavailable } from '@/service/passkey'
+import { createPasskey, isBrowserError, isCancel, passkeyUnavailable } from '@/service/passkey'
 
 export default {
 	name: 'PasskeyPanel',
@@ -143,7 +143,8 @@ export default {
 		},
 		// password, then the browser's own prompt, then a name; the box hears of it at the end
 		async add() {
-			if (!this.password) {
+			// Enter is not stopped by :loading, only clicks are
+			if (this.busy || !this.password) {
 				return
 			}
 			this.busy = true
@@ -160,6 +161,10 @@ export default {
 				// the person closed the browser's prompt: back to the list, nothing to say
 				if (isCancel(err)) {
 					this.backToList()
+				} else if (isBrowserError(err) && err.refused) {
+					// the browser would not ask at all, most often over the box's self-signed certificate
+					this.backToList()
+					this.error = this.$t('Your browser refused passkeys on this page. If the address shows a certificate warning, open ReCasaOS at an address with a trusted certificate.')
 				} else {
 					this.fail(err)
 				}
@@ -167,7 +172,7 @@ export default {
 			this.busy = false
 		},
 		async finish() {
-			if (!this.name.trim()) {
+			if (this.busy || !this.name.trim()) {
 				return
 			}
 			this.busy = true
@@ -189,7 +194,7 @@ export default {
 			this.focusInput()
 		},
 		async rename(p) {
-			if (!this.newName.trim()) {
+			if (this.busy || !this.newName.trim()) {
 				return
 			}
 			this.busy = true
@@ -204,7 +209,7 @@ export default {
 			this.busy = false
 		},
 		async remove() {
-			if (!this.password) {
+			if (this.busy || !this.password) {
 				return
 			}
 			this.busy = true
