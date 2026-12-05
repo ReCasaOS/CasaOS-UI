@@ -1,5 +1,5 @@
 <template>
-	<div v-if="shown.length" :class="{ 'is-chosen': chosen }" class="metric-cards">
+	<div v-if="shown.length" :class="{ 'is-chosen': chosen, 'is-six': shown.length === 6 && !chosen }" class="metric-cards">
 		<!-- a div that acts as a button, as the compact tiles do -->
 		<div v-for="key in shown"
 			:key="key"
@@ -17,7 +17,7 @@
 				<div class="card-head">
 					<span class="card-tile"><b-icon :icon="ICONS[key]" size="is-small" /></span>
 					<span class="card-title">{{ titles[key] }}</span>
-					<span v-if="subs[key]" class="card-sub">{{ subs[key] }}</span>
+					<span v-if="subs[key]" :title="subs[key]" class="card-sub">{{ subs[key] }}</span>
 					<span v-if="chips[key]" :class="`is-${chips[key].level}`" class="card-chip">{{ chips[key].text }}</span>
 				</div>
 
@@ -410,8 +410,30 @@ $muted: rgba(249, 250, 251, 0.78);
 
 		.metric-card,
 		.metric-card.card-net,
-		.metric-card.card-backup {
+		.metric-card.card-backup,
+		.metric-card.card-gpu:last-child {
 			grid-column: auto;
+		}
+	}
+
+	// six cards (the graphics card with the five): two rows of three, below and above 1440 px
+	&.is-six {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+
+		.metric-card,
+		.metric-card.card-net,
+		.metric-card.card-backup {
+			grid-column: span 2;
+		}
+
+		@include mobile {
+			grid-template-columns: minmax(0, 1fr);
+
+			.metric-card,
+			.metric-card.card-net,
+			.metric-card.card-backup {
+				grid-column: auto;
+			}
 		}
 	}
 }
@@ -426,10 +448,16 @@ $muted: rgba(249, 250, 251, 0.78);
 		grid-column: span 3;
 	}
 
+	// five cards ending on the graphics card (no backup): net and gpu fill the last row of six columns
+	&.card-gpu:last-child {
+		grid-column: span 3;
+	}
+
 	@media (min-width: 1440px) {
 		&,
 		&.card-net,
-		&.card-backup {
+		&.card-backup,
+		&.card-gpu:last-child {
 			grid-column: auto;
 		}
 	}
@@ -437,7 +465,8 @@ $muted: rgba(249, 250, 251, 0.78);
 	@include mobile {
 		&,
 		&.card-net,
-		&.card-backup {
+		&.card-backup,
+		&.card-gpu:last-child {
 			grid-column: auto;
 		}
 	}
@@ -503,6 +532,11 @@ $muted: rgba(249, 250, 251, 0.78);
 	flex: 1;
 	min-width: 0;
 	font-weight: 600;
+}
+
+// the card name is the long one: it takes the ellipsis, the title stays whole
+.card-gpu .card-title {
+	flex: 1 0 auto;
 }
 
 .card-sub {

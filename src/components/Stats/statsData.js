@@ -358,7 +358,7 @@ function observedMax(chart) {
 
 export function scaleMax(chart, scale) {
 	const values = [observedMax(chart)]
-	if (chart.id === 'fs') {
+	if (chart.id === 'fs' || chart.id === 'gpu') {
 		return 100
 	}
 	if (chart.id === 'cpu' && isNumber(scale?.cpu_allocation) && !chart.noteCodes?.includes('no_cpu_limit')) {

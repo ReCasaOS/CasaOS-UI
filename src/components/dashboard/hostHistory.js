@@ -57,7 +57,7 @@ export function createHostHistory({ fetch = () => statsApi.series('core', 'host'
 				}
 			}
 			// a card with no curve in the history gets none made up from the samples
-			next.gpu = curves.gpu.map((curve, i) => (curve.length && Number.isFinite(gpu[i]) ? appendPoint(curve, t, gpu[i]) : curve))
+			next.gpu = curves.gpu.map((curve, i) => (curve.length ? appendPoint(curve, t, Number.isFinite(gpu[i]) ? gpu[i] : null) : curve))
 			curves = next
 			onChange()
 		},

@@ -257,6 +257,7 @@ describe('scaleMax', () => {
 		['cpu', [50], { cpu_allocation: Number.NaN }, 55],
 		['memory', [100], { memory_limit: 1000 }, 1100],
 		['memory', [2000], { memory_limit: null }, 2200],
+		['gpu', [30], {}, 100],
 		['cpu', [Number.NaN, null], {}, undefined],
 		['cpu', [], undefined, undefined],
 	])('%s %j with %j gives %j', (id, ys, scale, expected) => {

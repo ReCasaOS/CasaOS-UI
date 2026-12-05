@@ -834,7 +834,7 @@ export default {
 				},
 			]
 			// the cards say all but SnapRAID; the tiles are the measures of the top row, in the order of the layout
-			const tiles = this.compact ? this.topKeys.map(key => (key === 'backup' ? this.backupTileData() : system.find(tile => tile.key === key))) : []
+			const tiles = this.compact ? this.topKeys.map(key => (key === 'backup' ? this.backupTileData() : system.find(tile => tile.key === key))).filter(Boolean) : []
 			if (this.raid) {
 				tiles.push({
 					key: 'snapraid',

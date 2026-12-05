@@ -391,6 +391,15 @@ describe('graphics card', () => {
 		expect(gpuText(wrapper)).toContain('40.7 W · 31 °C')
 	})
 
+	it('marks the root is-six only for six cards in the default layout', () => {
+		expect(gpuCards([card]).find('.metric-cards').classes()).toContain('is-six')
+		expect(cards().find('.metric-cards').classes()).not.toContain('is-six')
+	})
+
+	it('puts the card name in a title, as it can be cut', () => {
+		expect(gpuCards([card]).find('[data-key="gpu"] .card-sub').attributes('title')).toBe('NVIDIA GeForce RTX 3080')
+	})
+
 	it('leaves out what is not measured, never showing it as 0', () => {
 		const bare = gpuCards([{ index: 0, address: 'a', vendor: 'amd', name: 'AMD Radeon', state: 'ok', load: 12 }])
 		expect(bare.findAll('[data-key="gpu"] .card-foot')).toHaveLength(0)

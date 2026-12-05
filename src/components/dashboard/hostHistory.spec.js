@@ -49,10 +49,11 @@ describe('createHostHistory', () => {
 		expect(h.curves().gpu[0].at(-1)).toEqual({ t: 1015, v: 55 })
 		expect(h.curves().gpu[0]).toHaveLength(4)
 		expect(h.curves().gpu[1]).toEqual([])
+		// a spell with no reading breaks the line with a null, it does not join across it
 		h.push({ t: 1020, gpu: [undefined, 10] })
-		expect(h.curves().gpu[0]).toHaveLength(4)
-		h.push({ t: 1025 })
-		expect(h.curves().gpu[0]).toHaveLength(4)
+		expect(h.curves().gpu[0]).toHaveLength(5)
+		expect(h.curves().gpu[0].at(-1)).toEqual({ t: 1020, v: null })
+		expect(h.curves().gpu[1]).toEqual([])
 		h.stop()
 	})
 

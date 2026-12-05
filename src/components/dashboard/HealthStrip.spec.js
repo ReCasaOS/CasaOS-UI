@@ -140,6 +140,13 @@ describe('health strip', () => {
 		expect(wrapper.text()).toContain(new Date('2026-01-02T03:00:00Z').toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))
 	})
 
+	it('keeps the compact tiles to the measures with a tile when the box has a graphics card', () => {
+		const gpuCard = { index: 0, address: '0000:08:00.0', vendor: 'nvidia', name: 'NVIDIA GeForce RTX 3080', state: 'ok', load: 29 }
+		const wrapper = strip({ store: { getters: owner, state: { hardwareInfo: { ...hardwareInfo, gpu: [gpuCard] } } } })
+		const keys = wrapper.vm.tiles.map(tile => tile.key)
+		expect(keys).toEqual(['cpu', 'mem', 'storage', 'net', 'backup'])
+	})
+
 	it('lists the system drive and the USB disks in the storage panel, and the apps go in the main column', () => {
 		const wrapper = mount(HealthStrip, {
 			// the left Storage and Backups sections are those of the compact tiles
@@ -2005,9 +2012,9 @@ describe('health strip, rich cards', () => {
 			expect(await labelsOf(wrapper)).toContain('home:gpu')
 			expect(wrapper.vm.layoutCards.find(item => item.name === 'home:gpu')).toMatchObject({ title: 'Graphics card', icon: 'expansion-card', zones: ['top', 'side', 'below'] })
 
-			// a card that is not ok pushes nothing, even with a load in the object
+			// a card that is not ok pushes no load, even with one in the object: a null breaks the line
 			handler.call(wrapper.vm, sample(1015, [{ ...card, state: 'reserved', load: 12 }]))
-			expect(wrapper.vm.curves.gpu[0].at(-1)).toEqual({ t: 1010, v: 29 })
+			expect(wrapper.vm.curves.gpu[0].at(-1)).toEqual({ t: 1015, v: null })
 			wrapper.unmount()
 		})
 
