@@ -20,7 +20,10 @@
 			<b-field :message="error" :type="{ 'is-danger': error }" class="mb-3 has-text-light">
 				<b-input v-model="name" :placeholder="$t('Name')" autofocus maxlength="64" @keyup.enter="finish" />
 			</b-field>
-			<b-button :label="$t('Save')" :loading="busy" expanded rounded type="is-dark" @click="finish" />
+			<div class="is-flex">
+				<b-button :label="$t('Cancel')" class="mr-2" rounded @click="backToList" />
+				<b-button :label="$t('Save')" :loading="busy" expanded rounded type="is-dark" @click="finish" />
+			</div>
 		</template>
 
 		<template v-else>
@@ -117,6 +120,8 @@ export default {
 			this.target = null
 			this.password = ''
 			this.error = ''
+			this.ceremony = ''
+			this.credential = null
 		},
 		startAdd() {
 			this.target = null

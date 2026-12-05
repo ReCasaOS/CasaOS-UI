@@ -83,6 +83,24 @@ describe('passkeyPanel', () => {
 		expect(wrapper.emitted('change').at(-1)).toEqual([3])
 	})
 
+	it('lets go of the name step with Cancel, and a new add starts from the password', async () => {
+		const passkeyRegisterBegin = vi.fn(() => Promise.resolve({ data: { data: { ceremony: 'cer', options: {} } } }))
+		const passkeyRegisterFinish = vi.fn()
+		const wrapper = mountPanel({ passkeyRegisterBegin, passkeyRegisterFinish })
+		await flushPromises()
+		await click(wrapper, 'Add a passkey')
+		await wrapper.find('input').setValue('secret')
+		await click(wrapper, 'Continue')
+		expect(wrapper.find('input').element.value).toMatch(/^Passkey /)
+
+		await click(wrapper, 'Cancel')
+		expect(passkeyRegisterFinish).not.toHaveBeenCalled()
+		expect(wrapper.findAll('.passkey-item')).toHaveLength(2)
+		await click(wrapper, 'Add a passkey')
+		expect(wrapper.find('input').attributes('type')).toBe('password')
+		expect(wrapper.find('input').element.value).toBe('')
+	})
+
 	it('goes back quietly when the browser prompt is closed', async () => {
 		createPasskey.mockRejectedValueOnce(Object.assign(new Error('x'), { name: 'NotAllowedError' }))
 		const passkeyRegisterBegin = () => Promise.resolve({ data: { data: { ceremony: 'cer', options: {} } } })
