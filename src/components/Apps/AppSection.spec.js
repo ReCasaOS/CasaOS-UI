@@ -212,20 +212,32 @@ describe('app section virtual machines card', () => {
 		expect(names(vm)).toEqual(['App Store', 'Files', 'Virtual Machines'])
 	})
 
-	it('drops the card from the saved order only once the probe says it is not there', async () => {
+	// the grid's read leaves the order unsaved while the saved order has the card and the probe has not answered
+	it('saves an order held for the probe only once the probe says the card is not there', async () => {
 		let answer
 		hasVirtualMachines.mockReturnValue(new Promise((resolve) => {
 			answer = resolve
 		}))
-		const vm = section(['App Store', 'Files'])
+		const vm = section(['App Store', 'Files', 'jellyfin'])
 
 		const added = AppSection.methods.addVmCardWhenThere.call(vm, ['App Store', 'Virtual Machines', 'Files'])
 		expect(vm.saveSortData).not.toHaveBeenCalled()
 		answer(false)
 		await added
 
-		expect(names(vm)).toEqual(['App Store', 'Files'])
+		expect(names(vm)).toEqual(['App Store', 'Files', 'jellyfin'])
 		expect(vm.saveSortData).toHaveBeenCalledTimes(1)
+	})
+
+	// a save keeps the card's saved place (saveSortData), so it would write the same order
+	it('saves nothing when the missing card is all that differs', async () => {
+		hasVirtualMachines.mockResolvedValue(false)
+		const vm = section(['App Store', 'Files'])
+
+		await AppSection.methods.addVmCardWhenThere.call(vm, ['App Store', 'Virtual Machines', 'Files'])
+
+		expect(names(vm)).toEqual(['App Store', 'Files'])
+		expect(vm.saveSortData).not.toHaveBeenCalled()
 	})
 })
 
@@ -487,6 +499,25 @@ describe('app section cards whose probes answer one after the other', () => {
 		expect(stored.order.indexOf('logs')).toBe(stored.order.indexOf('Statistics') + 1)
 		const names = vm.appList.map(app => app.name)
 		expect(names.indexOf('logs')).toBe(names.indexOf('Statistics') + 1)
+	})
+
+	// an uninstalled app keeps its place in the saved order (CasaOS#183), so the apps
+	// shown never are the whole saved order: every read of the grid, every 10 s, used
+	// to save the same order again
+	it('does not save the order again at each read when it keeps an uninstalled app', async () => {
+		hasVirtualMachines.mockResolvedValue(false)
+		const { vm, stored, setCustomStorage } = section(['App Store', 'Files', 'syncthing', 'Statistics', 'jellyfin'])
+
+		await vm.getList()
+		await vi.waitFor(() => expect(vm.cardsProbing).toEqual([]))
+		const saves = setCustomStorage.mock.calls.length
+		await vm.getList()
+		await vi.waitFor(() => expect(vm.cardsProbing).toEqual([]))
+		await vm.getList()
+		await vi.waitFor(() => expect(vm.cardsProbing).toEqual([]))
+
+		expect(setCustomStorage).toHaveBeenCalledTimes(saves)
+		expect(stored.order.indexOf('syncthing')).toBe(stored.order.indexOf('Files') + 1)
 	})
 })
 
