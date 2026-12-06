@@ -45,27 +45,33 @@ export const latest = curve => curve.at(-1)?.v ?? null
 
 const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-export function backupDays(runs, now = Date.now()) {
-	const valid = (Array.isArray(runs) ? runs : []).filter(r => r && Number.isFinite(Date.parse(r.started_at)))
-	// the oldest record of any kind: a restore proves the log reaches back that far
-	const oldest = Math.min(...valid.map(r => Date.parse(r.started_at)))
-	// a backup somebody stopped did not fail, as backupTile has it
-	const own = valid.filter(r => !r.restore && !wasStopped(r.error))
-	// per day: the last run of each app and destination decides for that pair
+const datedRuns = runs => (Array.isArray(runs) ? runs : []).filter(r => r && Number.isFinite(Date.parse(r.started_at)))
+
+// Per local day, the last run of each app and destination: the one that decides for that pair. Restores are
+// left out, and backups somebody stopped: they did not fail. The day row and the chip of the card both read this.
+export function lastRunsByDay(runs) {
+	const own = datedRuns(runs).filter(r => !r.restore && !wasStopped(r.error))
 	const byDay = new Map()
-	for (const r of [...own].sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at))) {
+	for (const r of own.sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at))) {
 		const day = dayKey(new Date(r.started_at))
 		if (!byDay.has(day)) {
 			byDay.set(day, new Map())
 		}
-		byDay.get(day).set(`${r.app}\n${r.destination}`, !r.error)
+		byDay.get(day).set(`${r.app}\n${r.destination}`, r)
 	}
+	return byDay
+}
+
+export function backupDays(runs, now = Date.now()) {
+	// the oldest record of any kind: a restore proves the log reaches back that far
+	const oldest = Math.min(...datedRuns(runs).map(r => Date.parse(r.started_at)))
+	const byDay = lastRunsByDay(runs)
 	const today = new Date(now)
 	return Array.from({ length: 7 }, (_, i) => {
 		const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (6 - i))
 		const date = dayKey(d)
 		const end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime()
-		const results = [...(byDay.get(date)?.values() ?? [])]
+		const results = [...(byDay.get(date)?.values() ?? [])].map(r => !r.error)
 		let state = 'none'
 		if (results.length > 0) {
 			state = results.every(Boolean) ? 'ok' : 'failed'

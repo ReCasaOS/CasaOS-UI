@@ -4,6 +4,7 @@
 // without a component.
 import { wasStopped } from '@/components/backup/liveBackup.js'
 import { snapraidTag, snapraidWhen } from '@/components/Storage/snapraid'
+import { lastRunsByDay } from './metricCards.js'
 
 export function percent(used, total) {
 	const u = Number(used)
@@ -61,17 +62,28 @@ export function backupTile(runs) {
 		return { status: 'none', at: '', destination: '', error: '' }
 	}
 	const lastOk = own.find(run => !run.error) || last
+	// the latest day decides, as its block of the 7-day row does: an app that failed among good ones fails the go,
+	// even when the app backed up last went well
+	// shortcut: a go that crosses midnight is judged by its runs after midnight only, as the row splits it; group runs by go if owners see it
+	const byDay = lastRunsByDay(own)
+	const decided = [...(byDay.get([...byDay.keys()].sort().at(-1))?.values() ?? [])]
+	const failed = decided.filter(run => run.error).sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))
+	// the run the chip speaks of: the latest that failed, else the last one
+	const said = failed[0] || last
 	// a backup somebody stopped did not fail: it wears neither the red chip nor the error
 	return {
-		status: last.error ? (wasStopped(last.error) ? 'stopped' : 'failed') : 'ok',
+		status: failed.length || (last.error && !wasStopped(last.error)) ? 'failed' : (last.error ? 'stopped' : 'ok'),
 		at: lastOk.started_at,
 		destination: lastOk.destination || '',
-		error: last.error || '',
+		error: said.error || '',
 		// the go of a good backup is told by its good runs: one that failed beside it is not in the figures of "Last:"
 		batch: runBatch(lastOk.error ? own : own.filter(run => !run.error), lastOk),
 		// when the last one erred: its own date, which `at` is not as soon as an older backup went well
-		tried: last.error ? last.started_at : '',
+		tried: said.error ? said.started_at : '',
 		good: !lastOk.error,
+		// the runs that failed that day, newest first; partial when others went well beside them
+		failed,
+		partial: failed.length > 0 && failed.length < decided.length,
 	}
 }
 
@@ -210,7 +222,8 @@ export function attentionItems({ health, snapraid, backup, fleet, mounts, guard,
 		items.push({ key: 'snapraid', level: parity.level, text: `SnapRAID: ${parity.text}` })
 	}
 	if (backup && backup.status === 'failed') {
-		items.push({ key: 'backup', level: 'danger', text: t('The last backup failed') })
+		// failedApps: the names HealthStrip gives the apps of backup.failed
+		items.push({ key: 'backup', level: 'danger', text: backup.partial ? t('Backup failed for {apps}', { apps: backup.failedApps }) : t('The last backup failed') })
 	}
 	// the scheduled tasks wait until its report is closed
 	if (rebuild) {
