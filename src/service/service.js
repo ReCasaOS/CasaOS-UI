@@ -128,11 +128,17 @@ instance.interceptors.response.use(
 			// Access Token was expired
 			if (!isRefreshing) {
 				isRefreshing = true
+				// A Logout and a new sign-in while the refresh is on its way: its answer belongs to the
+				// session it was asked for, and is not the new one's to end or to overwrite.
+				// shortcut: another writer of the tokens (another tab's refresh, a password change) also fails the waiting calls once instead of replaying them; replay them with the stored token if that is ever seen
+				const sessionGone = () => localStorage.getItem('refresh_token') !== refresh_token
 
 				instance.post('/v1/users/refresh', {
 					refresh_token,
 				}).then((tokenRes) => {
-					if (tokenRes.data.success == 200) {
+					if (sessionGone()) {
+						giveUp(false)
+					} else if (tokenRes.data.success == 200) {
 						localStorage.setItem('access_token', tokenRes.data.data.access_token)
 						localStorage.setItem('refresh_token', tokenRes.data.data.refresh_token)
 						localStorage.setItem('expires_at', tokenRes.data.data.expires_at)
@@ -151,7 +157,7 @@ instance.interceptors.response.use(
 					requests = []
 				}).catch((error) => {
 					// the box that cannot be reached right now is no reason to sign out: its 503 is told in a toast by the next call
-					giveUp(error?.response?.status !== 503)
+					giveUp(error?.response?.status !== 503 && !sessionGone())
 					console.log(error)
 				})
 			}
