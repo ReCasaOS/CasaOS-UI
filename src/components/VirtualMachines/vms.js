@@ -627,6 +627,75 @@ export function usbRequest(vm, row, on) {
 	return on ? [...others, { vendor: row.vendor, product: row.product }] : others
 }
 
+// The sentence of each reason the service gives for a card it cannot give (Blocker).
+const GPU_BLOCKERS = {
+	iommu_off: 'The box\'s IOMMU is off: turn on VT-d or AMD-Vi in the BIOS.',
+	group_shared: 'This card shares its IOMMU group with other devices of the box.',
+	only_card: 'It is the last graphics card the box keeps for itself.',
+}
+
+// The rows of the Graphics card tab: every card of the box, then the VM's own
+// that the box no longer has. attached: the VM has it. state: attachable (kept
+// for VMs, a switch), reservable (the box's own, a button), blocked (cannot be
+// kept: see blocked), pending (the service is working on it or could not finish),
+// absent (the VM has it, the box does not). blocked: the sentence that says why
+// there is no control, as an i18n key and its parameters, or null.
+export function gpuRows(host, vm) {
+	const mine = vm.gpus || []
+	const rows = (host?.cards || []).map((c) => {
+		const row = { key: c.address, address: c.address, name: c.name, attached: mine.some(m => m.address === c.address), reserved: !!c.reserved, present: true, state: 'reservable', blocked: null }
+		// a reservation whose card moved to another slot or is gone: the box lists it at its old address.
+		// Its only control is giving it back, which drops it.
+		if (c.reserved && (c.moved || (c.pending && !(c.functions || []).length))) {
+			const where = c.moved_to ? { params: { where: c.moved_to } } : {}
+			const key = c.moved ? (c.moved_to ? 'This card is now in another slot ({where}): give it back, then reserve it there.' : 'This card is now in another slot: give it back, then reserve it there.') : c.pending
+			Object.assign(row, { key: `${c.address}#reserved`, attached: false, present: false, state: 'pending', stale: true, blocked: { key, ...where } })
+		} else if (row.attached) {
+			row.state = 'attachable'
+		} else if (c.uncertain) {
+			Object.assign(row, { state: 'pending', uncertain: true, blocked: { key: 'The box is still letting go of this card.' } })
+		} else if (c.reserved && c.pending) {
+			Object.assign(row, { state: 'pending', blocked: { key: c.pending } })
+		} else if (c.reserved) {
+			row.state = 'attachable'
+			if (c.vm_id && c.vm_id !== vm.id) {
+				row.blocked = { key: 'Given to {vm}', params: { vm: c.vm_title || '' } }
+			}
+		} else if (c.blocker) {
+			Object.assign(row, { state: 'blocked', blocked: { key: GPU_BLOCKERS[c.blocker] || c.blocker } })
+		}
+		return row
+	})
+	for (const m of mine) {
+		if (!rows.some(r => !r.stale && r.address === m.address)) {
+			rows.push({ key: m.address, address: m.address, name: m.name || m.address, attached: true, reserved: !!m.reserved, present: false, state: 'absent', blocked: null })
+		}
+	}
+	return rows
+}
+
+// The list PUT /vms/{id}/gpus takes once a card is switched.
+export function gpuRequest(vm, row, on) {
+	const others = (vm.gpus || []).filter(m => m.address !== row.address).map(m => ({ address: m.address }))
+	return on ? [...others, { address: row.address }] : others
+}
+
+// The titles of the apps that hold the graphics card. Each app is { title, running, services }
+// with the services as GET /gpu?app= gives them. A service holds it when `uses_card` says so (a
+// running or paused container has a card, whatever asked for it); an older AppManagement has no
+// such field, and then a running app with the switch on (anything but "off") counts.
+export function appsUsingGPU(apps) {
+	return (apps || [])
+		.filter((a) => {
+			const services = Object.values(a.services || {}).filter(Boolean)
+			if (services.some(s => s.uses_card !== undefined)) {
+				return services.some(s => s.uses_card === true)
+			}
+			return a.running && services.some(s => s.state && s.state !== 'off')
+		})
+		.map(a => a.title)
+}
+
 // What virtio-fs takes as a tag, as the service checks it: 1-36 letters,
 // digits, '.', '_' or '-'.
 export const SHARE_TAG = /^[\w.-]{1,36}$/

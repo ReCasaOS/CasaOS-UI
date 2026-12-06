@@ -66,6 +66,92 @@ const VMS = [
 	aVm({ id: '33333333-cccc-4ccc-8ccc-333333333333', name: '9c0d1e2f', title: '<img src=x onerror=1>', state: 'paused', os: '', ip: '10.8.0.12' }),
 ]
 
+// The graphics cards of the box, one of every kind of row of a VM's Graphics card tab. The mix is on
+// purpose: a real box has one reason at a time. Which VM has a card comes from state.vmGpus.
+const WINDOWS_VM = VMS[1].id
+const GPU_CARDS = [
+	{ address: '0000:01:00.0', vendor: 'nvidia', name: 'NVIDIA GeForce RTX 4070', driver: 'nouveau', group: 14, boot_display: false, functions: ['0000:01:00.0', '0000:01:00.1'], strangers: [], reserved: false },
+	{ address: '0000:02:00.0', vendor: 'amd', name: 'AMD Radeon RX 6600', driver: 'vfio-pci', group: 15, boot_display: false, functions: ['0000:02:00.0', '0000:02:00.1'], strangers: [], reserved: true },
+	{ address: '0000:03:00.0', vendor: 'nvidia', name: 'NVIDIA GeForce GTX 1650', driver: 'vfio-pci', group: 16, boot_display: false, functions: ['0000:03:00.0'], strangers: [], reserved: true },
+	{ address: '0000:04:00.0', vendor: 'intel', name: 'Intel Arc A380', driver: 'i915', group: 17, boot_display: false, functions: ['0000:04:00.0'], strangers: ['0000:04:00.1'], blocker: 'group_shared', reserved: false },
+	{ address: '0000:00:02.0', vendor: 'intel', name: 'Intel UHD Graphics 770', driver: 'i915', group: 0, boot_display: true, functions: ['0000:00:02.0'], strangers: [], blocker: 'iommu_off', reserved: false },
+	{ address: '0000:05:00.0', vendor: 'amd', name: 'AMD Radeon RX 580', driver: 'amdgpu', group: 18, boot_display: false, functions: ['0000:05:00.0'], strangers: [], reserved: false },
+	{ address: '0000:06:00.0', vendor: 'nvidia', name: 'NVIDIA Quadro P400', driver: 'vfio-pci', group: 19, boot_display: false, functions: ['0000:06:00.0'], strangers: [], reserved: true, pending: 'detach failed: the card is busy' },
+	{ address: '0000:07:00.0', vendor: 'amd', name: 'AMD Radeon Pro WX 3200', driver: 'amdgpu', group: 20, boot_display: false, functions: ['0000:07:00.0'], strangers: [], reserved: true, uncertain: true },
+]
+// a reservation of a card that moved to another slot: the box lists it at its old address, with nothing else
+const STALE_GPU = { address: '0000:08:00.0', vendor: 'amd', name: 'AMD Radeon RX 570', reserved: true, moved: true, moved_to: '0000:05:00.0' }
+const GPU_ROUTE = /^\/v2\/virt_management\/host\/gpus\/([^/]+)$/
+const VM_GPUS_ROUTE = /^\/v2\/virt_management\/vms\/([^/]+)\/gpus$/
+
+// the cards as GET /host/gpus gives them, with the VM that has each
+function gpuHost(state) {
+	const cards = GPU_CARDS.map((card) => {
+		const base = { ...card, reserved: state.gpuReserved.has(card.address) }
+		const vm = VMS.find(candidate => (state.vmGpus[candidate.id] || []).includes(card.address))
+		return vm ? { ...base, vm_id: vm.id, vm_title: vm.title } : base
+	})
+	return { iommu: true, supported: true, cards: state.staleGpu ? [...cards, STALE_GPU] : cards }
+}
+
+// a VM with the cards it was given
+function withGpus(vm, state) {
+	const addresses = state.vmGpus[vm.id]
+	if (!addresses) {
+		return vm
+	}
+	const gpus = addresses.map((address) => {
+		const { name, vendor } = GPU_CARDS.find(card => card.address === address)
+		return { address, name, vendor, present: true, reserved: state.gpuReserved.has(address) }
+	})
+	return { ...vm, gpus }
+}
+
+// PUT /host/gpus/{address} and PUT /vms/{id}/gpus, refusals included; null for any other route
+function gpuWrite(path, body, state) {
+	const route = path.match(GPU_ROUTE)
+	if (route) {
+		// the service matches the raw segment against the address pattern: an encoded colon is refused
+		if (route[1].includes('%')) {
+			return { status: 400, body: { message: 'invalid PCI address' } }
+		}
+		// giving back the address of a stale reservation drops it
+		if (!body?.reserved && route[1] === STALE_GPU.address && state.staleGpu) {
+			state.staleGpu = false
+			return { status: 200, body: { data: gpuHost(state) } }
+		}
+		const card = GPU_CARDS.find(candidate => candidate.address === route[1])
+		if (!card) {
+			return { status: 404, body: { message: 'no such graphics card' } }
+		}
+		if (body?.reserved && card.blocker) {
+			return { status: 400, body: { message: 'This card cannot be kept for virtual machines.' } }
+		}
+		if (!body?.reserved && gpuHost(state).cards.find(candidate => candidate.address === card.address).vm_id) {
+			return { status: 409, body: { message: 'A virtual machine has this card: take it from there first.' } }
+		}
+		state.gpuReserved[body?.reserved ? 'add' : 'delete'](card.address)
+		return { status: 200, body: { data: gpuHost(state) } }
+	}
+	const forVm = path.match(VM_GPUS_ROUTE)
+	if (!forVm) {
+		return null
+	}
+	const vm = VMS.find(candidate => candidate.id === decodeURIComponent(forVm[1]))
+	if (!vm) {
+		return { status: 404, body: { message: 'vm not found' } }
+	}
+	if (vm.state !== 'shut-off') {
+		return { status: 409, body: { message: 'The VM is on: turn it off to change its graphics card.' } }
+	}
+	const wanted = (body?.devices || []).map(device => device.address)
+	if (wanted.some(address => !state.gpuReserved.has(address))) {
+		return { status: 409, body: { message: 'This card is not kept for virtual machines.' } }
+	}
+	state.vmGpus[vm.id] = wanted
+	return { status: 200, body: { data: withGpus(vm, state) } }
+}
+
 function anApp(name, title, port, image) {
 	return {
 		name,
@@ -255,6 +341,10 @@ export function newGridState(demo = false) {
 		cleanup: newCleanup(),
 		mcp: newMcp(),
 		widgets: newWidgets(),
+		// the cards kept for VMs, and the cards each VM has
+		gpuReserved: new Set(GPU_CARDS.filter(card => card.reserved).map(card => card.address)),
+		staleGpu: true,
+		vmGpus: { [WINDOWS_VM]: ['0000:03:00.0'] },
 	}
 }
 
@@ -940,6 +1030,12 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 		}
 		return null
 	}
+	if (verb === 'PUT') {
+		const written = gpuWrite(path, body, state)
+		if (written) {
+			return written
+		}
+	}
 	if (verb === 'POST' && path === '/v2/vuln_scan/scan') {
 		return { status: 202, body: { message: 'scan started' } }
 	}
@@ -963,8 +1059,10 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 	switch (path) {
 		case '/v2/virt_management/host':
 			return { status: 200, body: { data: HOST } }
+		case '/v2/virt_management/host/gpus':
+			return { status: 200, body: { data: gpuHost(state) } }
 		case '/v2/virt_management/vms':
-			return { status: 200, body: { data: VMS } }
+			return { status: 200, body: { data: VMS.map(vm => withGpus(vm, state)) } }
 		case '/v2/virt_management/images':
 			return { status: 200, body: { data: state.images } }
 		case '/v2/virt_management/images/downloads':
@@ -975,7 +1073,7 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 	const one = path.match(ONE_VM)
 	if (one) {
 		const vm = VMS.find(candidate => candidate.id === decodeURIComponent(one[1]))
-		return vm ? { status: 200, body: { data: vm } } : { status: 404, body: { message: 'vm not found' } }
+		return vm ? { status: 200, body: { data: withGpus(vm, state) } } : { status: 404, body: { message: 'vm not found' } }
 	}
 	return null
 }

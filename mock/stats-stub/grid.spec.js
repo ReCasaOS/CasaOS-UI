@@ -351,3 +351,42 @@ describe('the stub of the private registries', () => {
 		expect(servers()).toEqual(['https://index.docker.io/v1/ me'])
 	})
 })
+
+describe('the stub of the graphics cards', () => {
+	const GPUS = '/v2/virt_management/host/gpus'
+	const WIN = '22222222-bbbb-4bbb-8bbb-222222222222'
+
+	it('lists cards of every kind, with the VM that has one', () => {
+		const { cards, supported } = ask('GET', GPUS).body.data
+
+		expect(supported).toBe(true)
+		expect(cards.find(card => card.address === '0000:03:00.0')).toMatchObject({ reserved: true, vm_id: WIN, vm_title: 'Windows 11' })
+		expect(cards.map(card => card.blocker ?? card.pending ?? (card.moved && 'moved') ?? (card.uncertain && 'uncertain'))).toEqual(expect.arrayContaining(['group_shared', 'iommu_off']))
+		expect(ask('GET', `/v2/virt_management/vms/${WIN}`).body.data.gpus).toMatchObject([{ address: '0000:03:00.0', present: true, reserved: true }])
+	})
+
+	it('keeps a card for VMs, gives it to a VM that is off, and takes it back', () => {
+		const state = newGridState()
+		const card = '0000:01:00.0'
+
+		expect(ask('PUT', `${GPUS}/${card}`, { reserved: true }, state).body.data.cards[0].reserved).toBe(true)
+		expect(ask('PUT', `/v2/virt_management/vms/${WIN}/gpus`, { devices: [{ address: '0000:01:00.0' }] }, state).body.data.gpus.map(gpu => gpu.address)).toEqual(['0000:01:00.0'])
+		expect(ask('PUT', `${GPUS}/${card}`, { reserved: false }, state).status).toBe(409)
+	})
+
+	it('refuses with a sentence a card that cannot be kept, a VM that is on, and a card not kept', () => {
+		expect(ask('PUT', `${GPUS}/0000:04:00.0`, { reserved: true }).body.message).toMatch(/cannot be kept/)
+		expect(ask('PUT', `${GPUS}/0000%3A01%3A00.0`, { reserved: true }).status).toBe(400)
+		expect(ask('PUT', '/v2/virt_management/vms/11111111-aaaa-4aaa-8aaa-111111111111/gpus', { devices: [] }).status).toBe(409)
+		expect(ask('PUT', `/v2/virt_management/vms/${WIN}/gpus`, { devices: [{ address: '0000:01:00.0' }] }).body.message).toMatch(/not kept/)
+	})
+
+	it('lists a card that moved at its old address, and drops it when given back', () => {
+		const state = newGridState()
+		const stale = () => ask('GET', GPUS, null, state).body.data.cards.filter(card => card.moved)
+
+		expect(stale()).toEqual([{ address: '0000:08:00.0', vendor: 'amd', name: 'AMD Radeon RX 570', reserved: true, moved: true, moved_to: '0000:05:00.0' }])
+		expect(ask('PUT', `${GPUS}/0000:08:00.0`, { reserved: false }, state).status).toBe(200)
+		expect(stale()).toHaveLength(0)
+	})
+})
