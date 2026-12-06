@@ -66,6 +66,14 @@ describe('codeMirror wrapper', () => {
 		wrapper.unmount()
 		expect(wrapper.element.querySelector('.cm-editor')).toBeNull()
 	})
+
+	// CasaOS#256: an editor as tall as its text never scrolls inside the box its page gives it
+	// (Files' Code editor, the compose and .env editors), and the box hides what overflows.
+	it('fills the box it is given, so a long text scrolls inside the editor', () => {
+		const { wrapper } = editor('line\n'.repeat(300))
+		expect(getComputedStyle(wrapper.element.querySelector('.cm-editor')).height).toBe('100%')
+		wrapper.unmount()
+	})
 })
 
 // The editors listen with `@input="onInput"` and expect the text. Vue 3 also hands an `@input` the

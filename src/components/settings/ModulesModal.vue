@@ -153,7 +153,6 @@
 								<ul class="modules-reasons">
 									<li v-for="reason in card.module.reasons" :key="reason.code" class="modules-reason">
 										{{ say(reason.message) }}
-										<code class="is-size-7">{{ reason.code }}</code>
 									</li>
 								</ul>
 							</li>

@@ -46,7 +46,7 @@ export function createHostHistory({ fetch = () => statsApi.series('core', 'host'
 		curves: () => curves,
 		available: () => ok,
 		// t in Unix seconds like the series; values at the cards' scale
-		push({ t, cpu, mem, rx, tx }) {
+		push({ t, cpu, mem, rx, tx, gpu = [] }) {
 			if (!ok) {
 				return
 			}
@@ -56,6 +56,8 @@ export function createHostHistory({ fetch = () => statsApi.series('core', 'host'
 					next[key] = appendPoint(curves[key], t, v)
 				}
 			}
+			// a card with no curve in the history gets none made up from the samples
+			next.gpu = curves.gpu.map((curve, i) => (curve.length ? appendPoint(curve, t, Number.isFinite(gpu[i]) ? gpu[i] : null) : curve))
 			curves = next
 			onChange()
 		},

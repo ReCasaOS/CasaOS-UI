@@ -100,7 +100,7 @@ describe('the login name', () => {
 		})
 
 		expect(wrapper.text()).toContain('ann')
-		expect(wrapper.findAll('.edit-button').length).toBe(editable ? 3 : 2)
+		expect(wrapper.findAll('.edit-button').length).toBe(editable ? 4 : 3)
 		wrapper.unmount()
 	})
 })

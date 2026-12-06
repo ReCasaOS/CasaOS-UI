@@ -75,6 +75,13 @@ const backup = {
 		return api.put(`${PREFIX}/backup/schedules`, schedules, confirmShared ? { params: { confirm_shared: true } } : undefined)
 	},
 
+	// One scheduled backup now, with its own settings; last_run does not move. Both names are
+	// required: a body without them runs every enabled schedule. 202 once it started, 409 with
+	// the reason when it could not (it runs, or the app is busy), 404 when no schedule matches.
+	forceSchedule(app, destination) {
+		return api.post(`${PREFIX}/backup/schedules/run`, { app, destination })
+	},
+
 	// The folders no backup of an app copies, whichever app mounts them: one list for the box.
 	// The body and the answer are {paths}; an older box answers 404.
 	getExclusions() {

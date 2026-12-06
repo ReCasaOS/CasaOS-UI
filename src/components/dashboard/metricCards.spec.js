@@ -42,7 +42,16 @@ describe('hostCurves', () => {
 	})
 
 	it('gives empty curves without a response', () => {
-		expect(hostCurves(null)).toEqual({ cpu: [], mem: [], rx: [], tx: [], read: [], write: [] })
+		expect(hostCurves(null)).toEqual({ cpu: [], mem: [], rx: [], tx: [], read: [], write: [], gpu: [[], []] })
+	})
+
+	it('gives a curve per graphics card, empty for a card the history does not know', () => {
+		const withGpu = { ...response, series: [...response.series, serie('gpu/load:0', () => 29)] }
+		const c = hostCurves(withGpu)
+		expect(c.gpu).toHaveLength(2)
+		expect(c.gpu[0].map(p => p.v)).toEqual([29, 29, 29])
+		expect(c.gpu[1]).toEqual([])
+		expect(hostCurves(response).gpu).toEqual([[], []])
 	})
 })
 

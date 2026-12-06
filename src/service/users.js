@@ -140,6 +140,36 @@ const users = {
 		return api.post(`${PREFIX}/2fa/disable`, data)
 	},
 
+	// passkeys
+	passkeys() {
+		return api.get(`${PREFIX}/current/passkeys`)
+	},
+
+	passkeyRegisterBegin(data) {
+		return api.post(`${PREFIX}/current/passkeys/register/begin`, data)
+	},
+
+	passkeyRegisterFinish(data) {
+		return api.post(`${PREFIX}/current/passkeys/register/finish`, data)
+	},
+
+	renamePasskey(id, data) {
+		return api.put(`${PREFIX}/current/passkeys/${encodeURIComponent(id)}`, data)
+	},
+
+	// the password goes in the request body
+	deletePasskey(id, data) {
+		return api.delete(`${PREFIX}/current/passkeys/${encodeURIComponent(id)}`, data)
+	},
+
+	passkeyLoginBegin() {
+		return api.post(`${PREFIX}/passkeys/login/begin`, {})
+	},
+
+	passkeyLoginFinish(data) {
+		return api.post(`${PREFIX}/passkeys/login/finish`, data)
+	},
+
 	verify2FA(data) {
 		return api.post(`${PREFIX}/2fa/verify`, data)
 	},

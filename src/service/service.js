@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { ToastProgrammatic } from 'buefy'
 import i18n from '@/plugins/i18n'
+import { languageFromBrowser } from '@/plugins/language'
 import router from '@/router'
 import store from '@/store'
 
@@ -17,9 +18,7 @@ const instance = axios.create({
 })
 
 function getLangFromBrowser() {
-	let lang = navigator.language || navigator.userLanguage
-	lang = lang.toLowerCase().replace('-', '_')
-	return lang
+	return languageFromBrowser(navigator.language || navigator.userLanguage)
 }
 
 function getInitLang() {

@@ -100,6 +100,9 @@ export default {
 				extensions: [
 					basicSetup,
 					monokaiTheme,
+					// as tall as the box the page gives it, so a long text scrolls inside the editor
+					// (a box without a height still grows with the text)
+					EditorView.theme({ '&': { height: '100%' } }),
 					this.tabSizeCompartment.of(EditorState.tabSize.of(this.options?.tabSize ?? 4)),
 					this.languageCompartment.of([]),
 					...extensions,

@@ -31,6 +31,13 @@ describe('a grouped action', () => {
 		expect(results.get('r3')).toEqual({ state: 'failed', message: 'no such app' })
 	})
 
+	it('a 501 is a box that cannot do it, with its reason when it gave one, not a failure', async () => {
+		const calls = { r1: () => failure(501, { success: 501, message: 'Debian-family only.' }), r2: () => failure(501) }
+		const results = await runBulk(rows, row => calls[row.key]())
+		expect(results.get('r1')).toEqual({ state: 'unsupported', message: 'Debian-family only.' })
+		expect(results.get('r2')).toEqual({ state: 'unsupported', message: '' })
+	})
+
 	it('runs every row at once and survives a call that throws', async () => {
 		const seen = []
 		await runBulk(rows, (row) => {
