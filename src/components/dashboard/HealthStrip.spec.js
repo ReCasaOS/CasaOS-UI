@@ -2029,11 +2029,18 @@ describe('health strip, rich cards', () => {
 			expect(get).not.toHaveBeenCalled()
 			expect(wrapper.vm.metricProps.gpuApps).toBe(null)
 
-			// the card comes with the event: its apps are read at once, not a minute later
+			// the card is there: its apps are read with the slow refresh
 			wrapper.vm.$options.sockets['casaos:system:utilization'].call(wrapper.vm, sample(1010, [card]))
-			await settle()
+			await wrapper.vm.refreshSlow()
 			expect(get).toHaveBeenCalledTimes(1)
 			expect(wrapper.vm.metricProps.gpuApps).toEqual(list)
+
+			// a tab nobody looks at does not ask, and keeps what it has
+			const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+			await wrapper.vm.readGpuApps()
+			expect(get).toHaveBeenCalledTimes(1)
+			expect(wrapper.vm.gpuApps).toEqual(list)
+			hidden.mockRestore()
 
 			// an AM that predates the list, then one that refuses
 			get.mockResolvedValueOnce({ data: { data: { cards: [], usable: true } } })
@@ -2050,7 +2057,7 @@ describe('health strip, rich cards', () => {
 			await settle()
 			get.mockClear()
 			other.vm.$options.sockets['casaos:system:utilization'].call(other.vm, sample(1010, [card]))
-			await settle()
+			await other.vm.refreshSlow()
 			expect(get).not.toHaveBeenCalled()
 			expect(other.vm.metricProps.gpuApps).toBe(null)
 			other.unmount()

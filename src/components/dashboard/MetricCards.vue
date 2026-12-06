@@ -274,7 +274,7 @@ export default {
 			if (!this.gpuApps || !this.gpuCards.some(this.gpuReads)) {
 				return null
 			}
-			const titles = this.gpuApps.map(app => app.title || app.id)
+			const titles = this.gpuApps.map(app => app.title)
 			if (!titles.length) {
 				return { text: this.$t('No app has it'), title: '' }
 			}

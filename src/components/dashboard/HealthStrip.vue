@@ -867,12 +867,6 @@ export default {
 			this.gpu = gpuList(info.gpu)
 			this.follow(info.net || [])
 		},
-		// the card can come after the first slow refresh (the store, the event): its apps are not kept waiting a minute
-		'gpu.length': function (count, before) {
-			if (!before || !count) {
-				this.readGpuApps()
-			}
-		},
 		// the cards read the history, the compact tiles do not
 		cardsDrawn() {
 			this.followHistory()
@@ -1310,10 +1304,13 @@ export default {
 		},
 
 		// Which apps were given the graphics card: AppManagement's answer, the owner's alone. Read with the slow
-		// refresh, never with the 5 s figures: it asks Docker.
+		// refresh, never with the 5 s figures: it asks Docker. A tab nobody looks at keeps what it has.
 		async readGpuApps() {
 			if (!this.gpu.length || !this.canWrite) {
 				this.gpuApps = null
+				return
+			}
+			if (document.hidden) {
 				return
 			}
 			try {

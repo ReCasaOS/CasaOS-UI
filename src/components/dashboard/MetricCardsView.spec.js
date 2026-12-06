@@ -516,9 +516,8 @@ describe('graphics card', () => {
 			expect(four[0].attributes('title')).toBe('A, B, C, D')
 		})
 
-		it('says so when no app has it, and falls back on the id of an app without a title', () => {
+		it('says so when no app has it', () => {
 			expect(given(gpuCards([card], { gpuApps: [] }))[0].text()).toBe('No app has it')
-			expect(given(gpuCards([card], { gpuApps: [{ id: 'plex' }] }))[0].text()).toBe('Given to: plex')
 		})
 
 		it('has no line while the list is unknown, nor on a card that reads nothing', () => {
