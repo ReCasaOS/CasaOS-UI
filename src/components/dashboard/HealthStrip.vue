@@ -156,7 +156,8 @@
 									<!-- the attempt that failed or was stopped has its own date: the figures above are those of the last good copy -->
 									<li v-if="backup.tried" class="thread-node">
 										<span :class="backup.status === 'failed' ? 'is-danger' : 'is-none'" class="panel-dot"></span>
-										<div class="thread-text">{{ $t(backup.status === 'failed' ? 'Failed: {when}' : 'Stopped: {when}', { when: whenOf(new Date(backup.tried)) }) }}</div>
+										<div v-if="backup.partial" class="thread-text">{{ $t('Failed for {apps}: {when}', { apps: backup.failedApps, when: whenOf(new Date(backup.tried)) }) }}</div>
+										<div v-else class="thread-text">{{ $t(backup.status === 'failed' ? 'Failed: {when}' : 'Stopped: {when}', { when: whenOf(new Date(backup.tried)) }) }}</div>
 										<!-- with no good copy to tell, the figures are its own -->
 										<div v-if="!backup.good && lastBackupDetail" class="tile-detail">{{ lastBackupDetail }}</div>
 										<p v-if="backup.status === 'failed' && canWrite" class="panel-error" :title="backup.error">{{ backup.error }}</p>
@@ -574,7 +575,9 @@ export default {
 		},
 
 		backup() {
-			return backupTile(this.runs)
+			const tile = backupTile(this.runs)
+			// the apps that failed the go, by the names the thread gives them
+			return { ...tile, failedApps: [...new Set((tile.failed || []).map(run => backupSubject({ 'app:name': run.app }, this.translate)))].join(', ') }
 		},
 		backupDays() {
 			return backupDays(this.runs)
@@ -704,7 +707,12 @@ export default {
 				return { level: 'none', text: this.$t('Stopped from the interface') }
 			}
 
-			return this.backup.status === 'failed' ? { level: 'danger', text: this.$t('Failed') } : { level: 'ok', text: this.$t('Succeeded') }
+			if (this.backup.status === 'failed') {
+				// one app that failed among good ones: the chip counts them, as the red block of the day says it
+				return { level: 'danger', text: this.backup.partial ? this.$t('{n} failed', { n: this.backup.failed.length }) : this.$t('Failed') }
+			}
+
+			return { level: 'ok', text: this.$t('Succeeded') }
 		},
 		// how long the last go took, how much it read, where it went; a record too old for a figure says nothing of it
 		lastBackupDetail() {
@@ -1166,7 +1174,7 @@ export default {
 		},
 
 		backupTileData() {
-			const { status, at, error } = this.backup
+			const { status, at, error, partial, failedApps } = this.backup
 			// the strip is narrow: the day here, the full date and time in the Backups panel
 			const when = new Date(at)
 			return {
@@ -1176,7 +1184,7 @@ export default {
 				bar: null,
 				level: status === 'failed' ? 'danger' : 'ok',
 				detail: status === 'none' ? '' : when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }),
-				status: status === 'failed' ? this.$t('The last backup failed') : '',
+				status: status === 'failed' ? (partial ? this.$t('Backup failed for {apps}', { apps: failedApps }) : this.$t('The last backup failed')) : '',
 				title: error,
 				onClick: this.openBackups,
 			}

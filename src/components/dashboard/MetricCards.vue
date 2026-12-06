@@ -98,12 +98,13 @@
 					</template>
 					<div v-else-if="lastWhen" class="card-value">
 						<b class="card-when">{{ lastWhen }}</b>
-						<span class="card-word">{{ backup.status === 'failed' ? $t('failed (last backup)') : $t('the last one') }}</span>
+						<span class="card-word">{{ backup.status === 'failed' && !backup.partial ? $t('failed (last backup)') : $t('the last one') }}</span>
 					</div>
 					<div v-else class="card-value"><b class="card-when">{{ $t('No backup yet') }}</b></div>
 					<!-- the reason of a failure is the owner's, as the Backups panel had it -->
 					<div v-if="!running && backup.status === 'failed' && backup.error && canWrite" class="card-foot">
-						<span :title="backup.error" class="card-reason">{{ backup.error }}</span>
+						<!-- an app that failed among good ones is named: the date above is the last good copy's -->
+						<span :title="backup.error" class="card-reason">{{ backup.partial ? $t('{apps}: {reason}', { apps: backup.failedApps, reason: backup.error }) : backup.error }}</span>
 					</div>
 					<div class="day-row">
 						<span v-for="day in days" :key="day.date" :aria-label="dayLabel(day)" :class="`is-${day.state}`" :title="dayLabel(day)" class="day-block" role="img"></span>
@@ -330,7 +331,8 @@ export default {
 		// a failed last run is dated as the failure: the good date would read as a recent success
 		lastWhen() {
 			const b = this.backup || {}
-			const at = b.status === 'failed' ? (b.tried || b.at) : b.at
+			// an app that failed among good ones leaves the last good copy as the date: the foot names the failure
+			const at = b.status === 'failed' && !b.partial ? (b.tried || b.at) : b.at
 			// a stopped run with no good copy before it is no "last one": the chip says it was stopped
 			return b.status === 'none' || (b.status === 'stopped' && b.good === false) || !at ? '' : this.when(at)
 		},

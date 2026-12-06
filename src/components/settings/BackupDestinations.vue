@@ -5,6 +5,15 @@
 			<DocsButton class="ml-auto" page="backups/how-backups-work" />
 		</header>
 		<section class="modal-card-body">
+			<!-- what the last go left undone, above the tabs: the card of the dashboard opens this dialog on any of them -->
+			<b-message v-if="unfinished.length" class="mb-3" size="is-small" type="is-warning">
+				<div class="is-flex is-align-items-center is-flex-wrap-wrap is-gap-1">
+					<span class="is-flex-grow-1">{{ $t('The last backup did not reach the end for {apps}.', { apps: unfinishedApps }) }}</span>
+					<b-button :loading="busy === 'finish'" rounded size="is-small" type="is-primary" @click="finishBackup">
+						{{ $t('Finish the backup') }}
+					</b-button>
+				</div>
+			</b-message>
 			<b-tabs v-model="tab">
 				<b-tab-item v-if="showRunning" value="running">
 					<!-- how many run now, read on the tab without opening it -->
@@ -265,10 +274,12 @@
 import escape from 'lodash/escape'
 import DocsButton from '@/components/basicComponents/DocsButton.vue'
 import { renderSize } from '@/mixins/file_utils'
+import { backupStatus, refresh as refreshBackupStatus } from '@/service/backupStatus'
 import { backendHelp, BACKUP_BACKENDS, canSignIn, parametersFrom, rootField, suggestedFields } from './backupBackends'
 import BackupExclusions from './BackupExclusions.vue'
 import BackupHistory from './BackupHistory.vue'
 import BackupRunning from './BackupRunning.vue'
+import { backupSubject } from './backupScheduleGroups.js'
 import BackupSchedules from './BackupSchedules.vue'
 import RestoreFromDestinationModal from './RestoreFromDestinationModal.vue'
 
@@ -319,10 +330,29 @@ export default {
 			],
 			// the sign-in waiting: the provider's address, and what was pasted back
 			signIn: { url: '', redirected: '' },
+			// the couples Finish the backup started, each with the last run it had then: left out until a newer run shows
+			restarted: {},
 		}
+	},
+	computed: {
+		// The scheduled backups the last go left undone: their last run failed or was stopped by hand (both 'failed' in
+		// the apps' badges). A late one is left to the scheduler, which catches it up at its next tick. Nothing while a
+		// backup or a pass runs: a force would upload beside the night's copy.
+		unfinished() {
+			const busy = this.running.backups.length > 0 || this.running.passes.some(pass => !pass.finished_at)
+			if (!backupStatus.ok || !this.runningAnswered || busy) {
+				return []
+			}
+			return backupStatus.states.filter(c => c.state === 'failed' && !c.running && this.restarted[`${c.app}\n${c.destination}`] !== c.last_run_at)
+		},
+		unfinishedApps() {
+			const several = new Set(this.unfinished.map(c => c.destination)).size > 1
+			return this.unfinished.map(c => `${backupSubject({ 'app:name': c.app }, (...args) => this.$t(...args))}${several ? ` (${c.destination})` : ''}`).join(', ')
+		},
 	},
 	async mounted() {
 		this.load()
+		refreshBackupStatus()
 		await this.readRunning()
 		if (this.initialTab !== 'running' || this.showRunning) {
 			this.tab = this.initialTab
@@ -377,6 +407,44 @@ export default {
 					}
 				},
 			})
+		},
+
+		// One force per couple, with its schedule's settings: AM copies forced chains one after the other, so
+		// several to the same cloud drive do not upload side by side. A refusal says why (it runs, the app is busy).
+		// One couple per app per click: AM counts an app with a forced couple as busy, so a second of the same app
+		// would be refused; it shows again once the first has run.
+		async finishBackup() {
+			this.busy = 'finish'
+			const started = []
+			const refused = []
+			const apps = new Set()
+			for (const couple of this.unfinished) {
+				if (apps.has(couple.app)) {
+					continue
+				}
+				apps.add(couple.app)
+				try {
+					await this.$api.backup.forceSchedule(couple.app, couple.destination)
+					started.push(couple)
+				} catch (error) {
+					const data = error.response && error.response.data
+					refused.push((data && data.message) || error.message)
+				}
+			}
+			this.restarted = { ...this.restarted, ...Object.fromEntries(started.map(c => [`${c.app}\n${c.destination}`, c.last_run_at])) }
+			this.busy = ''
+			if (started.length) {
+				const names = started.map(c => backupSubject({ 'app:name': c.app }, (...args) => this.$t(...args))).join(', ')
+				this.$buefy.toast.open({ message: escape(this.$t('Started again: {apps}', { apps: names })), type: 'is-success', duration: 5000 })
+				// what runs now, in its tab
+				await this.readRunning()
+				if (this.showRunning) {
+					this.tab = 'running'
+				}
+			}
+			if (refused.length) {
+				this.$buefy.toast.open({ message: escape(refused.join('; ')), type: 'is-danger', duration: 8000 })
+			}
 		},
 
 		// For a box whose own run log is empty: what the destination holds, and a
