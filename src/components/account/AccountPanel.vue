@@ -55,14 +55,6 @@
 									</div>
 									<b-button v-if="hasPassword" :label="$t('Edit')" class="edit-button" rounded size="is-small" @click.stop="goto(5);" />
 								</div>
-								<div v-if="!hasPassword || userInfo.totp_enabled" class="_row account-item">
-									<span :class="codesLow ? 'is-bad' : 'is-ok'" class="_tile _small" aria-hidden="true"><b-icon icon="key-outline" size="is-small" /></span>
-									<div class="_grow">
-										<p class="_hint">{{ $t('Recovery codes') }}</p>
-										<p><span :class="codesLow ? 'is-bad' : 'is-ok'" class="_chip">{{ $t('{n} left', { n: codesLeft }) }}</span></p>
-									</div>
-									<b-button :label="$t('Regenerate')" class="edit-button" rounded size="is-small" @click.stop="goto(8);" />
-								</div>
 								<div class="_row account-item">
 									<span :class="userInfo.passkey_count ? 'is-ok' : 'is-plain'" class="_tile _small" aria-hidden="true"><b-icon icon="key-outline" size="is-small" /></span>
 									<div class="_grow">
@@ -70,6 +62,14 @@
 										<p><span :class="{ 'is-ok': userInfo.passkey_count }" class="_chip">{{ userInfo.passkey_count || $t('No passkeys') }}</span></p>
 									</div>
 									<b-button :label="$t('Edit')" class="edit-button" rounded size="is-small" @click.stop="goto(7);" />
+								</div>
+								<div v-if="showCodesRow" class="_row account-item">
+									<span :class="codesLow ? 'is-bad' : 'is-ok'" class="_tile _small" aria-hidden="true"><b-icon icon="key-outline" size="is-small" /></span>
+									<div class="_grow">
+										<p class="_hint">{{ $t('Recovery codes') }}</p>
+										<p><span :class="codesLow ? 'is-bad' : 'is-ok'" class="_chip">{{ $t('{n} left', { n: codesLeft }) }}</span></p>
+									</div>
+									<b-button :label="$t('Regenerate')" class="edit-button" rounded size="is-small" @click.stop="goto(8);" />
 								</div>
 							</div>
 						</div>
@@ -87,31 +87,29 @@
 					</VeeField>
 				</template>
 
-				<template v-else-if="state === 3 && !hasPassword">
-					<PasswordlessPanel @token="keepSession" @done="updateUserInfo()" />
-				</template>
-
 				<template v-else-if="state === 3">
-					<b-notification v-model="notificationShow" aria-close-label="Close notification" auto-close role="alert" type="is-danger">
+					<b-notification v-if="hasPassword" v-model="notificationShow" aria-close-label="Close notification" auto-close role="alert" type="is-danger">
 						{{ message }}
 					</b-notification>
-					<VeeField v-slot="{ errors, meta }" :model-value="oriPassword" name="oriPassword" rules="required|min:5">
-						<b-field :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }" class="mb-3 has-text-light">
-							<b-input v-model="oriPassword" :placeholder="$t('Original password')" password-reveal type="password" />
-						</b-field>
-					</VeeField>
-					<VeeField v-slot="{ errors, meta }" :model-value="password" name="password" rules="required|min:5">
-						<b-field :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }" class="mb-3 has-text-light">
-							<b-input v-model="password" :placeholder="$t('New password')" password-reveal type="password" />
-						</b-field>
-					</VeeField>
-					<VeeField v-slot="{ errors, meta }" :model-value="confirmation" name="Password Confirmation" rules="required|confirmed:@password">
-						<b-field :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }" class="mb-0">
-							<b-input v-model="confirmation" :placeholder="$t('Confirm the new password again')" password-reveal type="password" @keyup.enter="savePassword(savePassword)" />
-						</b-field>
-					</VeeField>
-					<hr>
-					<PasswordlessPanel @token="keepSession" @done="updateUserInfo()" />
+					<template v-if="hasPassword">
+						<VeeField v-slot="{ errors, meta }" :model-value="oriPassword" name="oriPassword" rules="required|min:5">
+							<b-field :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }" class="mb-3 has-text-light">
+								<b-input v-model="oriPassword" :placeholder="$t('Original password')" password-reveal type="password" />
+							</b-field>
+						</VeeField>
+						<VeeField v-slot="{ errors, meta }" :model-value="password" name="password" rules="required|min:5">
+							<b-field :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }" class="mb-3 has-text-light">
+								<b-input v-model="password" :placeholder="$t('New password')" password-reveal type="password" />
+							</b-field>
+						</VeeField>
+						<VeeField v-slot="{ errors, meta }" :model-value="confirmation" name="Password Confirmation" rules="required|confirmed:@password">
+							<b-field :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }" class="mb-0">
+								<b-input v-model="confirmation" :placeholder="$t('Confirm the new password again')" password-reveal type="password" @keyup.enter="savePassword(savePassword)" />
+							</b-field>
+						</VeeField>
+						<hr>
+					</template>
+					<PasswordlessPanel @busy="isLoading = $event" @token="onToken" @done="goto(1)" />
 				</template>
 
 				<template v-else-if="state === 4">
@@ -139,7 +137,7 @@
 				</template>
 
 				<template v-else-if="state === 8">
-					<RecoveryCodesPanel @done="updateUserInfo()" />
+					<RecoveryCodesPanel @busy="isLoading = $event" @done="updateUserInfo()" />
 				</template>
 
 				<template v-else-if="state === 6">
@@ -156,7 +154,7 @@
 			<!-- Modal-Card Footer Start -->
 
 			<footer v-if="state !== 1" class="modal-card-foot is-flex is-align-items-center" :class="buttonAlign">
-				<b-button :label="$t('Back')" rounded @click.stop="goto(1)" />
+				<b-button :disabled="isLoading" :label="$t('Back')" rounded @click.stop="goto(1)" />
 				<b-button v-if="state === 2" :label="$t('Submit')" expaned rounded type="is-dark" @click="handleSubmit(saveUser)" />
 				<b-button v-else-if="state === 3 && hasPassword" :label="$t('Submit')" expaned rounded type="is-dark" @click="handleSubmit(savePassword)" />
 				<b-button v-else-if="state === 4" :label="$t('Submit')" expaned rounded type="is-dark" @click="handleSubmit(saveAvatar)" />
@@ -258,7 +256,7 @@ export default {
 					break
 
 				case 3:
-					val = this.$t('Change Password')
+					val = this.hasPassword ? this.$t('Change Password') : this.$t('Set a password')
 					break
 				case 4:
 					val = this.$t('Change Avatar')
@@ -286,6 +284,10 @@ export default {
 		// an old saved user has no has_password: it has one
 		hasPassword() {
 			return this.userInfo.has_password !== false
+		},
+		// only once the server has said (an old saved user with two-factor on keeps today's panel)
+		showCodesRow() {
+			return this.userInfo.recovery_codes_left !== undefined && (!this.hasPassword || this.userInfo.totp_enabled)
 		},
 		codesLeft() {
 			return this.userInfo.recovery_codes_left ?? 0
@@ -360,14 +362,25 @@ export default {
 			}
 		},
 
-		async updateUserInfo() {
+		async refreshUser() {
 			try {
 				const userRes = await this.$api.users.getUserInfo()
 				this.$store.commit('SET_USER', userRes.data.data)
-				this.goto(1)
+				return true
 			} catch (error) {
-				console.error(error.response.message)
+				console.error(error.response?.message || error.message)
+				return false
 			}
+		},
+		async updateUserInfo() {
+			if (await this.refreshUser()) {
+				this.goto(1)
+			}
+		},
+		// the old pair is dead: the new one is kept first, then the account is read again (the screen stays: the codes may be on it)
+		onToken(token) {
+			this.keepSession(token)
+			return this.refreshUser()
 		},
 		async saveUser() {
 			this.isLoading = true

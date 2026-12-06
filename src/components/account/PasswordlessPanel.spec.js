@@ -74,6 +74,7 @@ describe('passwordlessPanel, an account with a password', () => {
 		await wrapper.find('.stub-confirm').trigger('click')
 		await flushPromises()
 		expect(goPasswordless).toHaveBeenCalledWith({ confirmation: 'tok' })
+		expect(wrapper.emitted('busy')).toEqual([[true], [false]])
 		expect(wrapper.emitted('token')).toEqual([[token]])
 		expect(wrapper.emitted('done')).toBeUndefined()
 		expect(wrapper.find('pre').text()).toBe(codes.join('\n'))

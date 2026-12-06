@@ -9,6 +9,7 @@ import i18n from '@/plugins/i18n'
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
 vi.mock('vue-advanced-cropper', () => ({ Cropper: { template: '<div/>' }, Preview: { template: '<div/>' } }))
 
+const mounts = { panel: 0 }
 const token = { access_token: 'a2', refresh_token: 'r2', expires_at: 2 }
 const stub = (name, template, extra = {}) => ({ name, template, ...extra })
 // the panel on its own: the pieces it holds are their own specs'
@@ -19,7 +20,12 @@ const stubs = {
 	PasskeyPanel: stub('PasskeyPanel', '<div class="passkey-panel" />'),
 	TwoFactorPanel: stub('TwoFactorPanel', '<div class="two-factor-panel" />'),
 	RecoveryCodesPanel: stub('RecoveryCodesPanel', '<div class="recovery-codes-panel" />'),
-	PasswordlessPanel: stub('PasswordlessPanel', '<button class="go" @click="$emit(\'token\', tok); $emit(\'done\')" />', { data: () => ({ tok: token }) }),
+	PasswordlessPanel: stub('PasswordlessPanel', `<div>
+		<button class="go" @click="$emit('token', tok); $emit('done')" />
+		<button class="only-token" @click="$emit('token', tok)" />
+		<button class="busy-on" @click="$emit('busy', true)" />
+		<button class="busy-off" @click="$emit('busy', false)" />
+	</div>`, { data: () => ({ tok: token }), created() { mounts.panel++ } }),
 }
 
 function mountPanel(user, { getUserInfo = () => Promise.resolve({ data: { data: user } }) } = {}) {
@@ -84,6 +90,12 @@ describe('accountPanel rows of an account with no password', () => {
 })
 
 describe('accountPanel rows of an account with a password', () => {
+	it('shows the recovery codes row after the Passkeys row', () => {
+		const { wrapper } = mountPanel(noPassword)
+		const hints = wrapper.findAll('.account-item ._hint').map(h => h.text())
+		expect(hints.indexOf('Recovery codes')).toBe(hints.indexOf('Passkeys') + 1)
+	})
+
 	it('shows no recovery codes row without two-factor', () => {
 		const { wrapper } = mountPanel({ ...noPassword, has_password: true })
 		expect(rowOf(wrapper, 'Recovery codes')).toBeUndefined()
@@ -96,8 +108,8 @@ describe('accountPanel rows of an account with a password', () => {
 	})
 
 	it('treats a saved user with no has_password as one with a password: today\'s panel', async () => {
-		const { has_password: _, ...old } = noPassword
-		const { wrapper } = mountPanel(old)
+		const { has_password: _, recovery_codes_left: __, ...old } = noPassword
+		const { wrapper } = mountPanel({ ...old, totp_enabled: true })
 		expect(rowOf(wrapper, 'Recovery codes')).toBeUndefined()
 		expect(rowOf(wrapper, 'Password').text()).toContain('••••••')
 		expect(edit(wrapper, 'Two-factor authentication').exists()).toBe(true)
@@ -137,6 +149,49 @@ describe('accountPanel keeps the new pair before it reads the account again', ()
 	})
 })
 
+describe('accountPanel while the passwordless panel works', () => {
+	beforeEach(() => {
+		localStorage.setItem('access_token', 'a1')
+		mounts.panel = 0
+	})
+
+	it('reads the account again on token, keeps the one panel (the codes stay), and drops the old form', async () => {
+		const seen = []
+		const getUserInfo = () => {
+			seen.push(localStorage.getItem('access_token'))
+			return Promise.resolve({ data: { data: { ...noPassword, has_password: false } } })
+		}
+		const { wrapper } = mountPanel({ ...noPassword, has_password: true }, { getUserInfo })
+		await edit(wrapper, 'Password').trigger('click')
+		expect(wrapper.find('.title').text()).toBe('Change password')
+		await wrapper.find('.only-token').trigger('click')
+		await flushPromises()
+		expect(seen).toEqual(['a2'])
+		expect(mounts.panel).toBe(1)
+		expect(wrapper.find('.only-token').exists()).toBe(true)
+		expect(wrapper.find('input[type=password]').exists()).toBe(false)
+		expect(wrapper.findAll('footer button').map(b => b.text())).not.toContain('Submit')
+		expect(wrapper.find('.title').text()).toBe('Set a password')
+	})
+
+	it('cannot be left by Back while a request runs', async () => {
+		const { wrapper } = mountPanel({ ...noPassword, has_password: true })
+		await edit(wrapper, 'Password').trigger('click')
+		const back = () => wrapper.findAll('footer button').find(b => b.text() === 'Back')
+		expect(back().attributes('disabled')).toBeUndefined()
+		await wrapper.find('.busy-on').trigger('click')
+		expect(back().attributes('disabled')).toBeDefined()
+		await wrapper.find('.busy-off').trigger('click')
+		expect(back().attributes('disabled')).toBeUndefined()
+	})
+
+	it('titles the screen of an account with no password "Set a password"', async () => {
+		const { wrapper } = mountPanel(noPassword)
+		await edit(wrapper, 'Password').trigger('click')
+		expect(wrapper.find('.title').text()).toBe('Set a password')
+	})
+})
+
 describe('accountPanel signing out elsewhere with no password', () => {
 	it('has no Submit and no password sentence; the confirmation stays', async () => {
 		const { wrapper } = mountPanel(noPassword)
@@ -173,6 +228,10 @@ describe('texts of the passwordless screens', () => {
 		'Set a password',
 		'Continue',
 	]
+
+	it('name the recovery codes the same in French everywhere', async () => {
+		expect((await import('@/assets/lang/fr_FR.json')).default['Recovery codes']).toBe('Codes de récupération')
+	})
 
 	it.each(['en_US', 'fr_FR', 'pt_BR'])('are all in %s', async (lang) => {
 		const texts = (await import(`@/assets/lang/${lang}.json`)).default

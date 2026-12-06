@@ -27,6 +27,7 @@ describe('recoveryCodesPanel', () => {
 		await wrapper.find('.stub-confirm').trigger('click')
 		await flushPromises()
 		expect(newRecoveryCodes).toHaveBeenCalledWith({ confirmation: 'tok' })
+		expect(wrapper.emitted('busy')).toEqual([[true], [false]])
 		expect(wrapper.find('pre').text()).toBe(codes.join('\n'))
 		await wrapper.findAll('button.button').find(b => b.text() === 'I have saved these codes').trigger('click')
 		expect(wrapper.emitted('done')).toHaveLength(1)

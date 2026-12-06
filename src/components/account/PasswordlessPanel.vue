@@ -72,7 +72,7 @@ export default {
 	name: 'PasswordlessPanel',
 	components: { VeeField, ConfirmIdentity, RecoveryCodesList },
 	// token: the pair this session goes on with (the old one is dead); done: the person is finished here
-	emits: ['token', 'done'],
+	emits: ['token', 'done', 'busy'],
 	data() {
 		return { step: 'intro', passkeys: [], password: '', again: '', codes: [], error: '', busy: false }
 	},
@@ -106,11 +106,16 @@ export default {
 		}
 	},
 	methods: {
+		// the account window covers its Back button while a request runs: the panel must outlive it
+		setBusy(on) {
+			this.busy = on
+			this.$emit('busy', on)
+		},
 		async goPasswordless(confirmation) {
 			if (this.busy) {
 				return
 			}
-			this.busy = true
+			this.setBusy(true)
 			this.error = ''
 			try {
 				const res = await this.$api.users.goPasswordless({ confirmation })
@@ -122,13 +127,13 @@ export default {
 				this.step = 'intro'
 				this.error = err.response?.data?.message || err.message
 			}
-			this.busy = false
+			this.setBusy(false)
 		},
 		async setPassword(confirmation) {
 			if (this.busy) {
 				return
 			}
-			this.busy = true
+			this.setBusy(true)
 			this.error = ''
 			try {
 				const res = await this.$api.users.changePassword({ confirmation, password: this.password })
@@ -137,7 +142,7 @@ export default {
 			} catch (err) {
 				this.error = err.response?.data?.message || err.message
 			}
-			this.busy = false
+			this.setBusy(false)
 		},
 	},
 }

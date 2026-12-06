@@ -18,7 +18,7 @@ import RecoveryCodesList from './RecoveryCodesList.vue'
 export default {
 	name: 'RecoveryCodesPanel',
 	components: { ConfirmIdentity, RecoveryCodesList },
-	emits: ['done'],
+	emits: ['done', 'busy'],
 	data() {
 		return { password: '', codes: null, error: '', busy: false }
 	},
@@ -29,12 +29,17 @@ export default {
 		},
 	},
 	methods: {
+		// the account window covers its Back button while a request runs: the panel must outlive it
+		setBusy(on) {
+			this.busy = on
+			this.$emit('busy', on)
+		},
 		async regenerate(proof) {
 			// Enter is not stopped by :loading, only clicks are
 			if (this.busy || !(proof.password || proof.confirmation)) {
 				return
 			}
-			this.busy = true
+			this.setBusy(true)
 			this.error = ''
 			try {
 				const res = await this.$api.users.newRecoveryCodes(proof)
@@ -43,7 +48,7 @@ export default {
 			} catch (err) {
 				this.error = err.response?.data?.message || err.message
 			}
-			this.busy = false
+			this.setBusy(false)
 		},
 	},
 }
