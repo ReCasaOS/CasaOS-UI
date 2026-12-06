@@ -529,6 +529,8 @@ describe('graphics card', () => {
 		const zero = gpuCards([{ ...card, load: 0, power: 0, temperature: 0 }])
 		expect(zero.find('[data-key="gpu"] .card-value').text()).toMatch(/^0 %/)
 		expect(gpuText(zero)).toContain('0 W')
+		const idleVideo = gpuCards([{ ...card, load: 0, load_3d: 0, load_video: 0 }])
+		expect(gpuText(idleVideo)).toContain('Video 0 %')
 		const absent = gpuCards([{ ...card, load: undefined, power: undefined, temperature: undefined }])
 		expect(gpuText(absent)).toContain('No measure available')
 		expect(gpuText(absent)).not.toMatch(/ W|°C|\b0 %/)
