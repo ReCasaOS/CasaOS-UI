@@ -1,0 +1,181 @@
+// @vitest-environment happy-dom
+import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { reactive } from 'vue'
+import AccountPanel from '@/components/account/AccountPanel.vue'
+import i18n from '@/plugins/i18n'
+
+vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
+vi.mock('vue-advanced-cropper', () => ({ Cropper: { template: '<div/>' }, Preview: { template: '<div/>' } }))
+
+const token = { access_token: 'a2', refresh_token: 'r2', expires_at: 2 }
+const stub = (name, template, extra = {}) => ({ name, template, ...extra })
+// the panel on its own: the pieces it holds are their own specs'
+const stubs = {
+	VeeForm: stub('VeeForm', '<span><slot :handle-submit="() => {}" /></span>'),
+	VeeField: stub('VeeField', '<span><slot :errors="[]" :meta="{}" /></span>', { props: ['modelValue', 'name', 'rules'] }),
+	ConfirmIdentity: stub('ConfirmIdentity', '<div class="confirm-identity" />'),
+	PasskeyPanel: stub('PasskeyPanel', '<div class="passkey-panel" />'),
+	TwoFactorPanel: stub('TwoFactorPanel', '<div class="two-factor-panel" />'),
+	RecoveryCodesPanel: stub('RecoveryCodesPanel', '<div class="recovery-codes-panel" />'),
+	PasswordlessPanel: stub('PasswordlessPanel', '<button class="go" @click="$emit(\'token\', tok); $emit(\'done\')" />', { data: () => ({ tok: token }) }),
+}
+
+function mountPanel(user, { getUserInfo = () => Promise.resolve({ data: { data: user } }) } = {}) {
+	const state = reactive({ user })
+	const commits = []
+	function commit(name, value) {
+		commits.push(name)
+		if (name === 'SET_USER') {
+			state.user = value
+		}
+	}
+	const wrapper = mount(AccountPanel, {
+		global: {
+			plugins: [Buefy, i18n],
+			stubs,
+			mocks: {
+				$store: { state, getters: { canWrite: true }, commit },
+				$api: { users: { getUserInfo } },
+				$asset: p => p,
+				$messageBus: vi.fn(),
+			},
+		},
+	})
+	return { wrapper, commits }
+}
+
+const noPassword = { id: 1, username: 'ann', role: 'admin', has_password: false, passkey_count: 2, totp_enabled: false, recovery_codes_left: 6 }
+const rowOf = (wrapper, hint) => wrapper.findAll('.account-item').find(r => r.find('._hint').text() === hint)
+const edit = (wrapper, hint) => rowOf(wrapper, hint).find('button')
+
+describe('accountPanel rows of an account with no password', () => {
+	it('says there is no password, that two-factor is not needed, and lists the recovery codes left', () => {
+		const { wrapper } = mountPanel(noPassword)
+		expect(rowOf(wrapper, 'Password').text()).toContain('None · signs in with a passkey')
+		expect(rowOf(wrapper, 'Password').text()).not.toContain('••••••')
+		expect(rowOf(wrapper, 'Two-factor authentication').text()).toContain('Not needed without a password')
+		expect(rowOf(wrapper, 'Two-factor authentication').find('button').exists()).toBe(false)
+		const codes = rowOf(wrapper, 'Recovery codes')
+		expect(codes.text()).toContain('6 left')
+		expect(codes.find('._chip').classes()).not.toContain('is-bad')
+		expect(codes.find('button').text()).toBe('Regenerate')
+	})
+
+	it('turns the count into an alert at 2 or less', () => {
+		const { wrapper } = mountPanel({ ...noPassword, recovery_codes_left: 2 })
+		expect(rowOf(wrapper, 'Recovery codes').find('._chip').classes()).toContain('is-bad')
+	})
+
+	it('opens the recovery codes screen from Regenerate', async () => {
+		const { wrapper } = mountPanel(noPassword)
+		await edit(wrapper, 'Recovery codes').trigger('click')
+		expect(wrapper.find('.recovery-codes-panel').exists()).toBe(true)
+		expect(wrapper.find('.title').text()).toBe('Recovery codes')
+	})
+
+	it('opens the password screen from the password row, on the set-a-password side', async () => {
+		const { wrapper } = mountPanel(noPassword)
+		await edit(wrapper, 'Password').trigger('click')
+		expect(wrapper.findComponent({ name: 'PasswordlessPanel' }).exists()).toBe(true)
+		expect(wrapper.find('input[type=password]').exists()).toBe(false)
+	})
+})
+
+describe('accountPanel rows of an account with a password', () => {
+	it('shows no recovery codes row without two-factor', () => {
+		const { wrapper } = mountPanel({ ...noPassword, has_password: true })
+		expect(rowOf(wrapper, 'Recovery codes')).toBeUndefined()
+		expect(rowOf(wrapper, 'Password').text()).toContain('••••••')
+	})
+
+	it('shows the row with two-factor on', () => {
+		const { wrapper } = mountPanel({ ...noPassword, has_password: true, totp_enabled: true, recovery_codes_left: 3 })
+		expect(rowOf(wrapper, 'Recovery codes').text()).toContain('3 left')
+	})
+
+	it('treats a saved user with no has_password as one with a password: today\'s panel', async () => {
+		const { has_password: _, ...old } = noPassword
+		const { wrapper } = mountPanel(old)
+		expect(rowOf(wrapper, 'Recovery codes')).toBeUndefined()
+		expect(rowOf(wrapper, 'Password').text()).toContain('••••••')
+		expect(edit(wrapper, 'Two-factor authentication').exists()).toBe(true)
+		await edit(wrapper, 'Password').trigger('click')
+		expect(wrapper.findAll('input[type=password]')).toHaveLength(3)
+		expect(wrapper.findComponent({ name: 'PasswordlessPanel' }).exists()).toBe(true)
+	})
+
+	it('puts the passwordless section under the password form', async () => {
+		const { wrapper } = mountPanel({ ...noPassword, has_password: true })
+		await edit(wrapper, 'Password').trigger('click')
+		expect(wrapper.findAll('input[type=password]')).toHaveLength(3)
+		expect(wrapper.findComponent({ name: 'PasswordlessPanel' }).exists()).toBe(true)
+		expect(wrapper.findAll('footer button').map(b => b.text())).toContain('Submit')
+	})
+})
+
+describe('accountPanel keeps the new pair before it reads the account again', () => {
+	beforeEach(() => {
+		localStorage.setItem('access_token', 'a1')
+		localStorage.setItem('refresh_token', 'r1')
+	})
+
+	it.each([['Password', { ...noPassword, has_password: true }], ['Password', noPassword]])('on the %s screen of %j', async (hint, user) => {
+		const seen = []
+		function getUserInfo() {
+			seen.push(localStorage.getItem('access_token'))
+			return Promise.resolve({ data: { data: { ...user, has_password: !user.has_password } } })
+		}
+		const { wrapper } = mountPanel(user, { getUserInfo })
+		await edit(wrapper, hint).trigger('click')
+		await wrapper.find('.go').trigger('click')
+		await flushPromises()
+		expect(seen).toEqual(['a2'])
+		expect(localStorage.getItem('refresh_token')).toBe('r2')
+		expect(wrapper.find('.title').text()).toBe('Account')
+	})
+})
+
+describe('accountPanel signing out elsewhere with no password', () => {
+	it('has no Submit and no password sentence; the confirmation stays', async () => {
+		const { wrapper } = mountPanel(noPassword)
+		wrapper.vm.goto(6)
+		await wrapper.vm.$nextTick()
+		expect(wrapper.text()).not.toContain('Enter your password')
+		expect(wrapper.findAll('footer button').map(b => b.text())).not.toContain('Submit')
+		expect(wrapper.find('.confirm-identity').exists()).toBe(true)
+	})
+
+	it('keeps both for an account with a password', async () => {
+		const { wrapper } = mountPanel({ ...noPassword, has_password: true })
+		wrapper.vm.goto(6)
+		await wrapper.vm.$nextTick()
+		expect(wrapper.text()).toContain('Enter your password')
+		expect(wrapper.findAll('footer button').map(b => b.text())).toContain('Submit')
+	})
+})
+
+describe('texts of the passwordless screens', () => {
+	const keys = [
+		'None · signs in with a passkey',
+		'Not needed without a password',
+		'{n} left',
+		'Regenerate',
+		'Recovery codes',
+		'Sign in without a password',
+		'Your password is erased and two-factor authentication is turned off. From an IP address such as http://192.168.x.x, passkeys cannot work and only a recovery code signs this account in.',
+		'Through remote access, the box opens by an IP address: only a recovery code signs this account in there. If you use it often, keep your password.',
+		'Your passkeys work at:',
+		'Keep at least two passkeys, on two devices.',
+		'Go passwordless',
+		'Add a passkey for this address first.',
+		'Set a password',
+		'Continue',
+	]
+
+	it.each(['en_US', 'fr_FR', 'pt_BR'])('are all in %s', async (lang) => {
+		const texts = (await import(`@/assets/lang/${lang}.json`)).default
+		expect(keys.filter(k => !(k in texts))).toEqual([])
+	})
+})

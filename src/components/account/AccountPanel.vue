@@ -11,7 +11,7 @@
 					</div>
 					<b-image :src="avatarUrl" :src-fallback="$asset('/img/account/default-avatar.svg')" class="is-64x64" rounded />
 				</div>
-				<span v-else class="_tile is-plain" aria-hidden="true"><b-icon :icon="state === 7 ? 'key-outline' : state === 5 ? 'shield-check-outline' : state === 4 ? 'image-outline' : state === 2 ? 'account-outline' : 'lock-outline'" /></span>
+				<span v-else class="_tile is-plain" aria-hidden="true"><b-icon :icon="state === 7 || state === 8 ? 'key-outline' : state === 5 ? 'shield-check-outline' : state === 4 ? 'image-outline' : state === 2 ? 'account-outline' : 'lock-outline'" /></span>
 				<div class="_text">
 					<h3 class="title is-header">
 						{{ title }}
@@ -42,17 +42,26 @@
 									<span class="_tile is-plain _small" aria-hidden="true"><b-icon icon="lock-outline" size="is-small" /></span>
 									<div class="_grow">
 										<p class="_hint">{{ $t('Password') }}</p>
-										<p class="_has-text-gray">••••••</p>
+										<p class="_has-text-gray">{{ hasPassword ? '••••••' : $t('None · signs in with a passkey') }}</p>
 									</div>
-									<b-button :label="$t('Edit')" class="edit-button" rounded size="is-small" @click.stop="goto(3);" />
+									<b-button :label="hasPassword ? $t('Edit') : $t('Set a password')" class="edit-button" rounded size="is-small" @click.stop="goto(3);" />
 								</div>
 								<div class="_row account-item">
 									<span :class="userInfo.totp_enabled ? 'is-ok' : 'is-plain'" class="_tile _small" aria-hidden="true"><b-icon icon="shield-check-outline" size="is-small" /></span>
 									<div class="_grow">
 										<p class="_hint">{{ $t('Two-factor authentication') }}</p>
-										<p><span :class="{ 'is-ok': userInfo.totp_enabled }" class="_chip">{{ userInfo.totp_enabled ? $t('On') : $t('Off') }}</span></p>
+										<p v-if="hasPassword"><span :class="{ 'is-ok': userInfo.totp_enabled }" class="_chip">{{ userInfo.totp_enabled ? $t('On') : $t('Off') }}</span></p>
+										<p v-else class="_has-text-gray">{{ $t('Not needed without a password') }}</p>
 									</div>
-									<b-button :label="$t('Edit')" class="edit-button" rounded size="is-small" @click.stop="goto(5);" />
+									<b-button v-if="hasPassword" :label="$t('Edit')" class="edit-button" rounded size="is-small" @click.stop="goto(5);" />
+								</div>
+								<div v-if="!hasPassword || userInfo.totp_enabled" class="_row account-item">
+									<span :class="codesLow ? 'is-bad' : 'is-ok'" class="_tile _small" aria-hidden="true"><b-icon icon="key-outline" size="is-small" /></span>
+									<div class="_grow">
+										<p class="_hint">{{ $t('Recovery codes') }}</p>
+										<p><span :class="codesLow ? 'is-bad' : 'is-ok'" class="_chip">{{ $t('{n} left', { n: codesLeft }) }}</span></p>
+									</div>
+									<b-button :label="$t('Regenerate')" class="edit-button" rounded size="is-small" @click.stop="goto(8);" />
 								</div>
 								<div class="_row account-item">
 									<span :class="userInfo.passkey_count ? 'is-ok' : 'is-plain'" class="_tile _small" aria-hidden="true"><b-icon icon="key-outline" size="is-small" /></span>
@@ -78,6 +87,10 @@
 					</VeeField>
 				</template>
 
+				<template v-else-if="state === 3 && !hasPassword">
+					<PasswordlessPanel @token="keepSession" @done="updateUserInfo()" />
+				</template>
+
 				<template v-else-if="state === 3">
 					<b-notification v-model="notificationShow" aria-close-label="Close notification" auto-close role="alert" type="is-danger">
 						{{ message }}
@@ -97,6 +110,8 @@
 							<b-input v-model="confirmation" :placeholder="$t('Confirm the new password again')" password-reveal type="password" @keyup.enter="savePassword(savePassword)" />
 						</b-field>
 					</VeeField>
+					<hr>
+					<PasswordlessPanel @token="keepSession" @done="updateUserInfo()" />
 				</template>
 
 				<template v-else-if="state === 4">
@@ -123,11 +138,15 @@
 					<PasskeyPanel @change="setPasskeyCount" @token="keepSession" />
 				</template>
 
+				<template v-else-if="state === 8">
+					<RecoveryCodesPanel @done="updateUserInfo()" />
+				</template>
+
 				<template v-else-if="state === 6">
 					<b-notification v-model="notificationShow" aria-close-label="Close notification" auto-close role="alert" type="is-danger">
 						{{ message }}
 					</b-notification>
-					<p class="mb-4">
+					<p v-if="hasPassword" class="mb-4">
 						{{ $t('Enter your password to sign out every other session. One already open keeps working for up to 3 hours.') }}
 					</p>
 					<ConfirmIdentity v-model="oriPassword" @confirmed="token => signOutElsewhere({ confirmation: token })" @submit="signOutElsewhere()" />
@@ -139,9 +158,9 @@
 			<footer v-if="state !== 1" class="modal-card-foot is-flex is-align-items-center" :class="buttonAlign">
 				<b-button :label="$t('Back')" rounded @click.stop="goto(1)" />
 				<b-button v-if="state === 2" :label="$t('Submit')" expaned rounded type="is-dark" @click="handleSubmit(saveUser)" />
-				<b-button v-else-if="state === 3" :label="$t('Submit')" expaned rounded type="is-dark" @click="handleSubmit(savePassword)" />
+				<b-button v-else-if="state === 3 && hasPassword" :label="$t('Submit')" expaned rounded type="is-dark" @click="handleSubmit(savePassword)" />
 				<b-button v-else-if="state === 4" :label="$t('Submit')" expaned rounded type="is-dark" @click="handleSubmit(saveAvatar)" />
-				<b-button v-else-if="state === 6" :disabled="!oriPassword" :label="$t('Submit')" expaned rounded type="is-dark" @click="signOutElsewhere()" />
+				<b-button v-else-if="state === 6 && hasPassword" :disabled="!oriPassword" :label="$t('Submit')" expaned rounded type="is-dark" @click="signOutElsewhere()" />
 			</footer>
 			<!-- Modal-Card Footer End -->
 		</VeeForm>
@@ -154,6 +173,8 @@ import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import { Cropper, Preview } from 'vue-advanced-cropper'
 import ConfirmIdentity from './ConfirmIdentity.vue'
 import PasskeyPanel from './PasskeyPanel.vue'
+import PasswordlessPanel from './PasswordlessPanel.vue'
+import RecoveryCodesPanel from './RecoveryCodesPanel.vue'
 import TwoFactorPanel from './TwoFactorPanel.vue'
 import 'vue-advanced-cropper/dist/style.css'
 import 'vue-advanced-cropper/dist/theme.compact.css'
@@ -191,6 +212,8 @@ export default {
 		Preview,
 		ConfirmIdentity,
 		PasskeyPanel,
+		PasswordlessPanel,
+		RecoveryCodesPanel,
 		TwoFactorPanel,
 	},
 	data() {
@@ -249,6 +272,9 @@ export default {
 				case 7:
 					val = this.$t('Passkeys')
 					break
+				case 8:
+					val = this.$t('Recovery codes')
+					break
 				default:
 					break
 			}
@@ -256,6 +282,16 @@ export default {
 		},
 		userInfo() {
 			return this.$store.state.user
+		},
+		// an old saved user has no has_password: it has one
+		hasPassword() {
+			return this.userInfo.has_password !== false
+		},
+		codesLeft() {
+			return this.userInfo.recovery_codes_left ?? 0
+		},
+		codesLow() {
+			return this.codesLeft <= 2
 		},
 		bodyPadding() {
 			// the account's own view is a card: it takes the window's usual padding
