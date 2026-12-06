@@ -140,6 +140,13 @@ export const CHARTS = [
 	{ id: 'fs', title: 'Free space', stacked: false, unit: 'percent', keys: [
 		{ key: 'fs/free_percent', label: 'Free', kind: 'line', color: PALETTE[0] },
 	] },
+	{ id: 'gpu', title: 'Graphics card', stacked: false, unit: 'percent', keys: [
+		{ key: 'gpu/load', label: 'Load', kind: 'line', color: PALETTE[0] },
+		{ key: 'gpu/memory', label: 'Graphics memory', kind: 'line', color: PALETTE[1] },
+	] },
+	{ id: 'gpu_temperature', title: 'Graphics card temperature', stacked: false, unit: 'celsius', keys: [
+		{ key: 'gpu/temperature', label: 'Temperature', kind: 'line', color: PALETTE[0] },
+	] },
 	{ id: 'pids', title: 'Processes', stacked: false, unit: 'count', keys: [
 		{ key: 'pids/count', label: 'Processes', kind: 'line', color: PALETTE[0] },
 		{ key: 'pids/fds', label: 'Open files', kind: 'line', color: PALETTE[1] },
@@ -351,7 +358,7 @@ function observedMax(chart) {
 
 export function scaleMax(chart, scale) {
 	const values = [observedMax(chart)]
-	if (chart.id === 'fs') {
+	if (chart.id === 'fs' || chart.id === 'gpu') {
 		return 100
 	}
 	if (chart.id === 'cpu' && isNumber(scale?.cpu_allocation) && !chart.noteCodes?.includes('no_cpu_limit')) {

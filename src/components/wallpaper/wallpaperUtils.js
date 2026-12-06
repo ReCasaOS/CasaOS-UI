@@ -43,3 +43,27 @@ export function isBuiltinWallpaper(path) {
 export function getDefaultWallpaperPath() {
 	return BUILTIN_WALLPAPERS[0].path
 }
+
+// A plain colour (CasaOS#258) is kept where a wallpaper's address goes, as an SVG of that colour in a
+// data address: every place that shows a wallpaper shows it as it shows an image. Escaped whole, so it
+// holds no quote or space for url() and no slash for a parseUrl that rewrites /ui and /user/.
+const SVG_DATA = 'data:image/svg+xml,'
+const HEX_COLOUR = /^#[0-9a-f]{6}$/i
+export const DEFAULT_PLAIN_COLOUR = '#000000'
+
+export function plainColourWallpaper(colour) {
+	const fill = HEX_COLOUR.test(colour) ? colour : DEFAULT_PLAIN_COLOUR
+	return SVG_DATA + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="${fill}"/></svg>`)
+}
+
+// The colour of a plain-colour wallpaper; '' for any other wallpaper.
+export function colourOf(path) {
+	if (typeof path !== 'string' || !path.startsWith(SVG_DATA))
+		return ''
+	try {
+		const fill = /fill="(#[0-9a-f]{6})"/i.exec(decodeURIComponent(path.slice(SVG_DATA.length)))
+		return fill ? fill[1].toLowerCase() : ''
+	} catch {
+		return ''
+	}
+}

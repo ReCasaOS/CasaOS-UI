@@ -17,13 +17,16 @@ function failure(e) {
 	}
 }
 
-// Runs `call` on every row and resolves to a Map key → { state: 'done'|'refused'|'offline'|'failed', message }.
+// A box that answers 501 has no such action on its system: that is not a failure of the action.
+const rowFailure = e => (e?.response?.status === 501 ? { state: 'unsupported', message: bodyMessage(e) } : failure(e))
+
+// Runs `call` on every row and resolves to a Map key → { state: 'done'|'refused'|'offline'|'unsupported'|'failed', message }.
 // A call that resolves to a string says it of a done row (what a 202 left out): that string is the message.
 export async function runBulk(rows, call) {
 	const results = new Map()
 	await Promise.allSettled(rows.map(row => Promise.resolve()
 		.then(() => call(row))
-		.then(res => results.set(row.key, { state: 'done', message: typeof res === 'string' ? res : '' }), e => results.set(row.key, failure(e)))))
+		.then(res => results.set(row.key, { state: 'done', message: typeof res === 'string' ? res : '' }), e => results.set(row.key, rowFailure(e)))))
 	return results
 }
 

@@ -905,7 +905,8 @@ export default {
 		},
 
 		saveSortIfChanged(savedOrder) {
-			if (!isEqual(savedOrder, this.appList.map(app => app.name))) {
+			// against what a save would write: it keeps the saved apps not shown, such as an uninstalled one
+			if (!isEqual(savedOrder, keepUnshown(this.appList.map(app => app.name), savedOrder))) {
 				this.saveSortData()
 			}
 		},

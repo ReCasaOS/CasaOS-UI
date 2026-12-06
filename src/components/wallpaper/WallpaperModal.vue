@@ -49,6 +49,18 @@
 							</div>
 
 						</div>
+
+						<!-- no picture, a plain colour (CasaOS#258): the browser's colour picker covers the tile -->
+						<div class="column is-relative is-one-quarter">
+							<div :class="{ active: checkActiveFrom('Colour') }" class="upload-button-container colour-button-container">
+								<div class="upload-button is-flex is-flex-direction-column is-align-items-center is-justify-content-center has-text-centered">
+									<span :style="{ backgroundColor: colour }" class="colour-swatch"></span>
+									<span class="is-size-7">{{ $t('Plain colour') }}</span>
+								</div>
+								<input :aria-label="$t('Plain colour')" :value="colour" class="colour-input is-clickable" type="color"
+									@input="pickColour($event.target.value)">
+							</div>
+						</div>
 					</div>
 				</div>
 				<div v-if="!canSetLogin || target === 'login'" class="_foot">
@@ -76,8 +88,8 @@
 <script>
 import escape from 'lodash/escape'
 import Uploader from 'simple-uploader.js'
-import { findLoginWallpaper, LOGIN_WALLPAPER_KEY, LOGIN_WALLPAPER_NAME, LOGIN_WALLPAPER_USER, loginWallpaperPath, toJPEG } from './loginWallpaper'
-import { getBuiltinWallpapers, getDefaultWallpaperPath, normalizeWallpaperPath } from './wallpaperUtils'
+import { findLoginWallpaper, LOGIN_WALLPAPER_KEY, LOGIN_WALLPAPER_NAME, LOGIN_WALLPAPER_USER, loginWallpaperPath, plainJPEG, toJPEG } from './loginWallpaper'
+import { colourOf, DEFAULT_PLAIN_COLOUR, getBuiltinWallpapers, getDefaultWallpaperPath, normalizeWallpaperPath, plainColourWallpaper } from './wallpaperUtils'
 
 const wallpaperConfig = 'wallpaper'
 // where an image uploaded for the login screen goes before it is converted:
@@ -105,6 +117,8 @@ export default {
 			},
 			path: normalizedPath,
 			from: this.$store.state.wallpaperObject.from,
+			// the colour picker's value: the saved plain colour, or black
+			colour: colourOf(normalizedPath) || DEFAULT_PLAIN_COLOUR,
 			target: 'desktop',
 			// whether the probe for the login screen's file has answered
 			loginProbed: false,
@@ -216,6 +230,7 @@ export default {
 			const { path, from } = this.choices[target]
 			this.path = path
 			this.from = from
+			this.colour = colourOf(path) || this.colour
 			this.backgroundStyleObj.backgroundImage = `url(${this.parseUrl(path)})`
 			this.uploader.opts.target = this.getTargetUrl(target === 'login' ? loginUploadKey : wallpaperConfig)
 		},
@@ -259,7 +274,7 @@ export default {
 				if (this.path === this.wallpaperItems[0].path) {
 					await this.removeImage(loginWallpaperPath(LOGIN_WALLPAPER_USER))
 				} else {
-					const blob = await toJPEG(this.parseUrl(this.path))
+					const blob = this.from === 'Colour' ? await plainJPEG(this.colour) : await toJPEG(this.parseUrl(this.path))
 					const res = await this.$api.users.uploadUserImage(LOGIN_WALLPAPER_KEY, blob, LOGIN_WALLPAPER_NAME)
 					if (res.data.success !== 200) {
 						throw new Error(res.data.message)
@@ -279,6 +294,12 @@ export default {
 			this.backgroundStyleObj.backgroundImage = `url(${this.parseUrl(path)})`
 			this.path = path
 			this.from = 'Built-in'
+		},
+		pickColour(colour) {
+			this.colour = colour
+			this.path = plainColourWallpaper(colour)
+			this.from = 'Colour'
+			this.backgroundStyleObj.backgroundImage = `url(${this.path})`
 		},
 
 		checkActive(path) {
@@ -378,6 +399,29 @@ export default {
 		border: var(--casa-surface) 1px solid;
 		overflow: hidden;
 		background-color: var(--casa-surface-tile);
+	}
+}
+
+// the plain colour's tile: a swatch over the upload tile's look, the picker invisible on top
+.colour-button-container {
+	position: relative;
+
+	.colour-swatch {
+		width: 2rem;
+		height: 2rem;
+		margin-bottom: 0.25rem;
+		border-radius: 50%;
+		border: 1px solid var(--casa-border-strong);
+	}
+
+	.colour-input {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		opacity: 0;
+		border: 0;
+		padding: 0;
 	}
 }
 

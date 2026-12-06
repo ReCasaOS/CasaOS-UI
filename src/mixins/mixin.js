@@ -4,6 +4,7 @@ import has from 'lodash/has'
 import union from 'lodash/union'
 import qs from 'qs'
 import { assetUrl } from '@/plugins/assetUrl'
+import { languageFromBrowser } from '@/plugins/language'
 import { renderSize } from './file_utils'
 
 // the core's answer when an item cannot go to the trash (common_err.TRASH_UNAVAILABLE)
@@ -64,9 +65,7 @@ export const mixin = {
 		 * @return {string} lang
 		 */
 		getLangFromBrowser() {
-			let lang = navigator.language || navigator.userLanguage
-			lang = lang.toLowerCase().replace('-', '_')
-			return lang
+			return languageFromBrowser(navigator.language || navigator.userLanguage)
 		},
 
 		/**

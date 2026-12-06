@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
+import { plainJPEG, toJPEG } from './loginWallpaper'
 import WallpaperModal from './WallpaperModal.vue'
+import { colourOf, plainColourWallpaper } from './wallpaperUtils'
 
 vi.mock('simple-uploader.js', () => ({ default: class {} }))
 vi.mock('./loginWallpaper', async (original) => {
 	const real = await original()
-	return { ...real, toJPEG: vi.fn(() => Promise.resolve(new Blob(['jpeg']))) }
+	return { ...real, toJPEG: vi.fn(() => Promise.resolve(new Blob(['jpeg']))), plainJPEG: vi.fn(() => Promise.resolve(new Blob(['plain']))) }
 })
 
 const BUILT_IN = '/built-in-1.jpg'
@@ -19,6 +21,7 @@ function dialog({ userId = 1, removeUserImage = vi.fn(() => Promise.resolve({ da
 		backgroundStyleObj: { backgroundImage: '' },
 		path: '/dashboard.jpg',
 		from: 'Built-in',
+		colour: '#000000',
 		target: 'desktop',
 		loginProbed: false,
 		loginUploadPath: '',
@@ -33,7 +36,7 @@ function dialog({ userId = 1, removeUserImage = vi.fn(() => Promise.resolve({ da
 		getTargetUrl: k => k,
 		parseUrl: u => u,
 	}
-	for (const name of ['onLoginProbed', 'removeImage', 'removeLoginUpload', 'switchTarget', 'saveLogin', 'changeWallpaper'])
+	for (const name of ['onLoginProbed', 'removeImage', 'removeLoginUpload', 'switchTarget', 'saveLogin', 'changeWallpaper', 'pickColour'])
 		vm[name] = WallpaperModal.methods[name].bind(vm)
 	vm.canSetLogin = WallpaperModal.computed.canSetLogin.call(vm)
 	return vm
@@ -114,5 +117,42 @@ describe('the login screen wallpaper in the dialog', () => {
 		WallpaperModal.beforeUnmount.call(vm)
 		await Promise.resolve()
 		expect(vm.$api.users.removeUserImage).toHaveBeenCalledWith('/var/lib/casaos/1/login-wallpaper-upload.png')
+	})
+})
+
+// CasaOS#258: no picture, a plain colour
+describe('a plain colour in the dialog', () => {
+	it('shows the colour picked in the preview and makes it the choice', () => {
+		const vm = dialog()
+		vm.pickColour('#1a2b3c')
+		expect(vm.from).toBe('Colour')
+		expect(vm.path).toBe(plainColourWallpaper('#1a2b3c'))
+		expect(vm.backgroundStyleObj.backgroundImage).toBe(`url(${vm.path})`)
+		expect(colourOf(vm.path)).toBe('#1a2b3c')
+	})
+
+	it('keeps the colour of each tab while the other one is shown', () => {
+		const vm = dialog()
+		vm.pickColour('#1a2b3c')
+		vm.switchTarget('login')
+		vm.pickColour('#ffffff')
+		vm.switchTarget('desktop')
+		expect(vm.colour).toBe('#1a2b3c')
+		expect(vm.from).toBe('Colour')
+		vm.switchTarget('login')
+		expect(vm.colour).toBe('#ffffff')
+	})
+
+	it('gives the login screen a JPEG of that colour', async () => {
+		toJPEG.mockClear()
+		const vm = dialog()
+		vm.switchTarget('login')
+		vm.onLoginProbed('')
+		vm.pickColour('#1a2b3c')
+		await vm.saveLogin()
+		expect(plainJPEG).toHaveBeenCalledWith('#1a2b3c')
+		expect(toJPEG).not.toHaveBeenCalled()
+		expect(vm.$api.users.uploadUserImage).toHaveBeenCalledWith('login-wallpaper', expect.any(Blob), 'login-wallpaper.jpg')
+		expect(vm.$emit).toHaveBeenCalledWith('close')
 	})
 })

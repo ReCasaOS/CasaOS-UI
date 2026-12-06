@@ -137,7 +137,7 @@ describe('the Updates tab', () => {
 	})
 
 	// recorded on AlmaLinux 9.9: GET /v1/sys/packages; the core answers the update itself with a 501 and its message (route/v1/system.go)
-	it('says an AlmaLinux box cannot check its packages, and shows its refusal on its own row if an update is sent to it', async () => {
+	it('says an AlmaLinux box cannot check its packages, and says so again, not as a failure, on its own row if an update is sent to it', async () => {
 		const reason = 'System package updates are supported on Debian-family Linux systems only.'
 		serve({ b: { '/v1/sys/packages': { supported: false, reason, updates: [], count: 0, reboot_required: false }, 'post /v1/sys/packages/update': failure(501, { success: 501, message: reason }) } })
 		await mountTab()
@@ -152,7 +152,8 @@ describe('the Updates tab', () => {
 		dialogButton('Update packages').click()
 		await flushPromises()
 
-		expect(rowOf('Shop').find('.fleet-result').text()).toContain(reason)
+		expect(rowOf('Shop').find('.fleet-result').text()).toBe(`Not supported: ${reason}`)
+		expect(rowOf('Shop').find('.fleet-result').classes()).toContain('is-unsupported')
 		expect(rowOf('Shop').text()).not.toContain('Updating…')
 		expect(relayCalls('b').some(c => c[2] === '/v1/sys/packages/update/status')).toBe(false)
 	})

@@ -20,6 +20,9 @@ describe('formatValue', () => {
 		[2.5, 'zzz', 'en', '2.5'],
 		[3, 'packets_per_second', 'en', '3 pkt/s'],
 		[3, 'ops_per_second', 'en', '3 ops/s'],
+		[54.4, 'celsius', 'en', '54 °C'],
+		[54.4, 'celsius', 'fr-FR', '54 °C'],
+		[0, 'celsius', 'pt-BR', '0 °C'],
 	])('formats %j as %s (%s)', (value, unit, locale, text) => {
 		expect(formatValue(value, unit, locale)).toBe(text)
 	})
