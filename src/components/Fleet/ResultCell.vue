@@ -22,6 +22,8 @@ export default {
 					return this.$t('Box offline')
 				case 'running':
 					return this.$t('In progress…')
+				case 'unsupported':
+					return message ? this.$t('Not supported: {reason}', { reason: message }) : this.$t('Not supported here')
 				default:
 					return this.$t('Failed: {error}', { error: message })
 			}
@@ -44,6 +46,7 @@ export default {
 	}
 
 	&.is-offline,
+	&.is-unsupported,
 	&.is-running {
 		opacity: 0.7;
 	}

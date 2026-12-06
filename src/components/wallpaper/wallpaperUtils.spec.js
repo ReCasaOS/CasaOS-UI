@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isBuiltinWallpaper, normalizeWallpaperPath } from './wallpaperUtils'
+import { colourOf, DEFAULT_PLAIN_COLOUR, isBuiltinWallpaper, normalizeWallpaperPath, plainColourWallpaper } from './wallpaperUtils'
 
 // A box keeps the path of the wallpaper its owner chose. The webpack builds wrote the
 // name with a hash of the content; these two are the ones every release up to the
@@ -33,5 +33,33 @@ describe('normalizeWallpaperPath', () => {
 	it('knows an old name as a built-in wallpaper', () => {
 		expect(isBuiltinWallpaper('/img/wallpaper01.6ea0f284.jpg')).toBe(true)
 		expect(isBuiltinWallpaper('/v3/file?path=/DATA/a.jpg')).toBe(false)
+	})
+})
+
+// CasaOS#258: no picture at all, a plain colour behind the dashboard
+describe('a plain-colour wallpaper', () => {
+	it('is an SVG of that colour, which normalizing leaves alone', () => {
+		const path = plainColourWallpaper('#1a2b3c')
+		expect(path.startsWith('data:image/svg+xml,')).toBe(true)
+		expect(decodeURIComponent(path)).toContain('fill="#1a2b3c"')
+		expect(normalizeWallpaperPath(path)).toBe(path)
+		expect(isBuiltinWallpaper(path)).toBe(false)
+	})
+
+	it('holds nothing that url() or the parseUrl of the dashboard would cut', () => {
+		const path = plainColourWallpaper('#ffffff')
+		expect(path).not.toMatch(/[\s'"()\\]/)
+		expect(path.slice('data:image/svg+xml,'.length)).not.toContain('/')
+	})
+
+	it('gives its colour back, and none for a picture', () => {
+		expect(colourOf(plainColourWallpaper('#1A2B3C'))).toBe('#1a2b3c')
+		expect(colourOf('/img/wallpaper/wallpaper01.jpg')).toBe('')
+		expect(colourOf(undefined)).toBe('')
+		expect(colourOf('data:image/svg+xml,%E0%A4%A')).toBe('')
+	})
+
+	it('falls back to black for anything that is not a colour', () => {
+		expect(colourOf(plainColourWallpaper('red; background:url(x)'))).toBe(DEFAULT_PLAIN_COLOUR)
 	})
 })

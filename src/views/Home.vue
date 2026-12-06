@@ -80,6 +80,7 @@ import TopBar from '@/components/TopBar.vue'
 import events from '@/events/events'
 import { builtinOpensInNewTab, FILES_LAUNCH_ID } from '@/mixins/app/appLaunchPreference'
 import { mixin } from '@/mixins/mixin'
+import { knownLanguage } from '@/plugins/language'
 import { openPage } from '@/router/pageTabs'
 import { accessOf, readsAModule } from '@/store/confirmRole'
 
@@ -211,7 +212,12 @@ export default {
 
 			this.$store.commit('SET_SEARCH_ENGINE_SWITCH', systemConfig.data.data.search_switch)
 			this.$store.commit('SET_RECOMMEND_SWITCH', systemConfig.data.data.recommend_switch)
-			this.barData = systemConfig.data.data
+			const config = systemConfig.data.data
+			// older builds saved the browser's 'fr' as is, which no option of the Language field matches
+			if (config.lang) {
+				config.lang = knownLanguage(config.lang)
+			}
+			this.barData = config
 			this.isLoading = false
 		},
 

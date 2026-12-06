@@ -141,6 +141,13 @@ describe('health strip', () => {
 		expect(wrapper.text()).toContain(new Date('2026-01-02T03:00:00Z').toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))
 	})
 
+	it('keeps the compact tiles to the measures with a tile when the box has a graphics card', () => {
+		const gpuCard = { index: 0, address: '0000:08:00.0', vendor: 'nvidia', name: 'NVIDIA GeForce RTX 3080', state: 'ok', load: 29 }
+		const wrapper = strip({ store: { getters: owner, state: { hardwareInfo: { ...hardwareInfo, gpu: [gpuCard] } } } })
+		const keys = wrapper.vm.tiles.map(tile => tile.key)
+		expect(keys).toEqual(['cpu', 'mem', 'storage', 'net', 'backup'])
+	})
+
 	it('lists the system drive and the USB disks in the storage panel, and the apps go in the main column', () => {
 		const wrapper = mount(HealthStrip, {
 			// the left Storage and Backups sections are those of the compact tiles
@@ -1970,6 +1977,122 @@ describe('health strip, rich cards', () => {
 		wrapper.unmount()
 		expect(removed).toHaveBeenCalledWith('visibilitychange', expect.any(Function))
 		removed.mockRestore()
+	})
+
+	describe('graphics cards', () => {
+		const card = { index: 0, address: '0000:08:00.0', vendor: 'nvidia', name: 'NVIDIA GeForce RTX 3080', state: 'ok', load: 29, memory_used: 2078277632, memory_total: 12884901888, temperature: 31.1, power: 40.7 }
+		const withGpu = { ...series, series: [...series.series, { chart: 'gpu', name: 'load:0', points: [[1000, 10, 10, 10], [1005, 20, 20, 20]] }] }
+		const sample = (time, gpu) => {
+			const payload = utilization(time, 70)
+			if (gpu !== undefined)
+				payload.Properties.sys_gpu = JSON.stringify(gpu)
+			return payload
+		}
+		const labelsOf = async (wrapper) => {
+			await wrapper.vm.openLayout()
+			return wrapper.vm.layoutCards.map(item => item.name)
+		}
+
+		it('keeps the cards of the event, adds home:gpu to the layout, and extends the history with the load of a card that reads', async () => {
+			statsApi.series.mockResolvedValueOnce(withGpu)
+			const wrapper = strip({ compactTiles: false, buefy: { modal: { open: vi.fn() } } })
+			await settle()
+			expect(wrapper.vm.gpu).toEqual([])
+			expect(wrapper.vm.available).not.toContain('home:gpu')
+			expect(wrapper.vm.metricProps.gpu).toBe(null)
+
+			const handler = wrapper.vm.$options.sockets['casaos:system:utilization']
+			handler.call(wrapper.vm, sample(1010, [card]))
+			await wrapper.vm.$nextTick()
+			expect(wrapper.vm.gpu).toEqual([card])
+			expect(wrapper.vm.metricProps.gpu).toEqual([card])
+			expect(wrapper.vm.available).toContain('home:gpu')
+			expect(wrapper.vm.available.indexOf('home:gpu')).toBe(wrapper.vm.available.indexOf('home:net') + 1)
+			expect(wrapper.vm.curves.gpu[0].at(-1)).toEqual({ t: 1010, v: 29 })
+			expect(wrapper.vm.curves.gpu[1]).toEqual([])
+			expect(await labelsOf(wrapper)).toContain('home:gpu')
+			expect(wrapper.vm.layoutCards.find(item => item.name === 'home:gpu')).toMatchObject({ title: 'Graphics card', icon: 'expansion-card', zones: ['top', 'side', 'below'] })
+
+			// a card that is not ok pushes no load, even with one in the object: a null breaks the line
+			handler.call(wrapper.vm, sample(1015, [{ ...card, state: 'reserved', load: 12 }]))
+			expect(wrapper.vm.curves.gpu[0].at(-1)).toEqual({ t: 1015, v: null })
+			wrapper.unmount()
+		})
+
+		it('reads the apps that were given the card for the owner only, and has none on a refusal', async () => {
+			const list = [{ id: 'jellyfin', title: 'Jellyfin' }]
+			const get = vi.fn(() => Promise.resolve({ data: { data: { cards: [], usable: true, apps: list } } }))
+			const wrapper = strip({ compactTiles: false, buefy: { modal: { open: vi.fn() } } })
+			wrapper.vm.$api.gpu = { get }
+			await settle()
+			// no card: AppManagement is not asked
+			await wrapper.vm.readGpuApps()
+			expect(get).not.toHaveBeenCalled()
+			expect(wrapper.vm.metricProps.gpuApps).toBe(null)
+
+			// the card is there: its apps are read with the slow refresh
+			wrapper.vm.$options.sockets['casaos:system:utilization'].call(wrapper.vm, sample(1010, [card]))
+			await wrapper.vm.refreshSlow()
+			expect(get).toHaveBeenCalledTimes(1)
+			expect(wrapper.vm.metricProps.gpuApps).toEqual(list)
+
+			// a tab nobody looks at does not ask, and keeps what it has
+			const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+			await wrapper.vm.readGpuApps()
+			expect(get).toHaveBeenCalledTimes(1)
+			expect(wrapper.vm.gpuApps).toEqual(list)
+			hidden.mockRestore()
+
+			// an AM that predates the list, then one that refuses
+			get.mockResolvedValueOnce({ data: { data: { cards: [], usable: true } } })
+			await wrapper.vm.readGpuApps()
+			expect(wrapper.vm.gpuApps).toBe(null)
+			get.mockRejectedValueOnce(Object.assign(new Error('403'), { response: { status: 403 } }))
+			await expect(wrapper.vm.readGpuApps()).resolves.toBeUndefined()
+			expect(wrapper.vm.gpuApps).toBe(null)
+			wrapper.unmount()
+
+			// another account: the route is the owner's, it is not even asked
+			const other = strip({ compactTiles: false, getters: { canWrite: false, canReadModule: () => true }, buefy: { modal: { open: vi.fn() } } })
+			other.vm.$api.gpu = { get }
+			await settle()
+			get.mockClear()
+			other.vm.$options.sockets['casaos:system:utilization'].call(other.vm, sample(1010, [card]))
+			await other.vm.refreshSlow()
+			expect(get).not.toHaveBeenCalled()
+			expect(other.vm.metricProps.gpuApps).toBe(null)
+			other.unmount()
+		})
+
+		it('survives an event without sys_gpu and one whose value is not an array', async () => {
+			const wrapper = strip({ compactTiles: false, buefy: { modal: { open: vi.fn() } } })
+			await settle()
+			const handler = wrapper.vm.$options.sockets['casaos:system:utilization']
+			handler.call(wrapper.vm, sample(1010, [card]))
+			expect(wrapper.vm.gpu).toEqual([card])
+			expect(() => handler.call(wrapper.vm, sample(1015))).not.toThrow()
+			expect(wrapper.vm.gpu).toEqual([])
+			expect(wrapper.vm.available).not.toContain('home:gpu')
+			expect(await labelsOf(wrapper)).not.toContain('home:gpu')
+			handler.call(wrapper.vm, sample(1020, { not: 'an array' }))
+			expect(wrapper.vm.gpu).toEqual([])
+			wrapper.unmount()
+		})
+
+		it('reads the cards of the poll too, and shows none to an account without the system right', async () => {
+			const polled = strip({ compactTiles: false, store: { getters: owner, state: { hardwareInfo: { ...hardwareInfo, gpu: [card] } } } })
+			expect(polled.vm.gpu).toEqual([card])
+			expect(polled.vm.available).toContain('home:gpu')
+			polled.vm.$store.state.hardwareInfo = { ...hardwareInfo }
+			await polled.vm.$options.watch['$store.state.hardwareInfo'].call(polled.vm, polled.vm.$store.state.hardwareInfo)
+			expect(polled.vm.gpu).toEqual([])
+			polled.unmount()
+
+			const user = strip({ compactTiles: false, store: { getters: { canWrite: false, canReadModule: name => name === 'backups' }, state: { hardwareInfo: { ...hardwareInfo, gpu: [card] } } } })
+			expect(user.vm.available).not.toContain('home:gpu')
+			expect(user.vm.metricProps.gpu).toBe(null)
+			user.unmount()
+		})
 	})
 
 	it('pushes no network point into a history that had no curve for the interface', async () => {

@@ -37,6 +37,7 @@
 
 <script>
 import events from '@/events/events'
+import { knownLanguage } from '@/plugins/language'
 import AppIframe from './components/Apps/AppIframe.vue'
 import BrandBar from './components/BrandBar.vue'
 import ContactBar from './components/ContactBar.vue'
@@ -166,9 +167,7 @@ _____             _____ _____
 		 * @return {*} void
 		 */
 		setInitLang() {
-			let lang = localStorage.getItem('lang') ? localStorage.getItem('lang') : this.getLangFromBrowser()
-			lang = lang.includes('_') ? lang : 'en_us'
-			this.setLang(lang)
+			this.setLang(knownLanguage(localStorage.getItem('lang') || this.getLangFromBrowser()))
 		},
 		/**
 		 * @description: Handle on Window reize

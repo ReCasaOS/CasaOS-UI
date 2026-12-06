@@ -466,9 +466,9 @@ describe('the list of modules', () => {
 
 		expect(text('.modules-unsupported')).toContain('This machine cannot have this module.')
 		expect(texts('.modules-reason')).toEqual([
-			'This operating system is not one that the module supports. os',
-			'This release of ReCasaOS is too old for the module. Update ReCasaOS first. recasaos',
-			'ReCasaOS gave a reason that this page does not know: brand_new. brand_new',
+			'This operating system is not one that the module supports.',
+			'This release of ReCasaOS is too old for the module. Update ReCasaOS first.',
+			'ReCasaOS gave a reason that this page does not know: brand_new.',
 		])
 		expect(wrapper.find('.modules-install').exists()).toBe(false)
 		expect(wrapper.find('.modules-remove').exists()).toBe(false)
@@ -1004,8 +1004,8 @@ describe('the install', () => {
 		for (const item of wrapper.findAll('.modules-unsupported'))
 			expect(item.text()).toContain('This machine cannot have this module.')
 		expect(texts('.modules-reason')).toEqual([
-			'This operating system is not one that the module supports. os',
-			'This operating system is not one that the module supports. os',
+			'This operating system is not one that the module supports.',
+			'This operating system is not one that the module supports.',
 		])
 		expect(wrapper.find('.modules-install').exists()).toBe(false)
 		expect(calls.planModule).not.toHaveBeenCalled()

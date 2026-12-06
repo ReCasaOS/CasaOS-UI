@@ -156,7 +156,8 @@
 									<!-- the attempt that failed or was stopped has its own date: the figures above are those of the last good copy -->
 									<li v-if="backup.tried" class="thread-node">
 										<span :class="backup.status === 'failed' ? 'is-danger' : 'is-none'" class="panel-dot"></span>
-										<div class="thread-text">{{ $t(backup.status === 'failed' ? 'Failed: {when}' : 'Stopped: {when}', { when: whenOf(new Date(backup.tried)) }) }}</div>
+										<div v-if="backup.partial" class="thread-text">{{ $t('Failed for {apps}: {when}', { apps: backup.failedApps, when: whenOf(new Date(backup.tried)) }) }}</div>
+										<div v-else class="thread-text">{{ $t(backup.status === 'failed' ? 'Failed: {when}' : 'Stopped: {when}', { when: whenOf(new Date(backup.tried)) }) }}</div>
 										<!-- with no good copy to tell, the figures are its own -->
 										<div v-if="!backup.good && lastBackupDetail" class="tile-detail">{{ lastBackupDetail }}</div>
 										<p v-if="backup.status === 'failed' && canWrite" class="panel-error" :title="backup.error">{{ backup.error }}</p>
@@ -340,6 +341,9 @@ const SLOW_REFRESH = 60 * 1000
 // how often a backup that runs is read again for its figures
 const LIVE_REFRESH = 5 * 1000
 
+// the graphics cards as the box sends them: absent on a box without one and on an older core
+const gpuList = value => (Array.isArray(value) ? value : [])
+
 export default {
 	name: 'HealthStrip',
 	components: { MetricCards, ModuleCard },
@@ -358,6 +362,9 @@ export default {
 			mem: info.mem || {},
 			disk: info.sys_disk || {},
 			net: info.net || [],
+			gpu: gpuList(info.gpu),
+			// the apps that were given the graphics card; null while unknown (not the owner, an older AM, no card)
+			gpuApps: null,
 			usb: info.sys_usb || [],
 			// the disks with their volumes (GET /v1/storage) and the drives (GET /v1/disks); empty on a box that does not answer
 			storageList: [],
@@ -451,6 +458,7 @@ export default {
 				// the top card is the box's reading, the panel of the drives is the storage's: either is enough to place it
 				...(system || this.mayRead('storage') ? ['home:storage'] : []),
 				...(system ? ['home:net'] : []),
+				...(system && this.gpu.length ? ['home:gpu'] : []),
 				...(this.mayRead('backups') ? ['home:backup'] : []),
 				'home:attention',
 				...(this.mayRead('fleet') && this.fleet?.total ? ['home:fleet'] : []),
@@ -515,6 +523,8 @@ export default {
 				days: this.backupDays,
 				disk: this.disk,
 				drives: this.drives,
+				gpu: this.mayRead('system') && this.gpu.length ? this.gpu : null,
+				gpuApps: this.gpuApps,
 				historyAvailable: this.historyAvailable,
 				iface: this.iface,
 				mem: this.mem,
@@ -533,6 +543,7 @@ export default {
 				'home:mem': { title: this.$t('Memory'), icon: 'expansion-card-variant' },
 				'home:storage': { title: this.$t('Storage'), icon: 'harddisk' },
 				'home:net': { title: this.$t('Network'), icon: 'swap-vertical' },
+				'home:gpu': { title: this.$t('Graphics card'), icon: 'expansion-card' },
 				'home:backup': { title: this.$t('Backups'), icon: 'backup-restore' },
 				'home:attention': { title: this.$t('Needs attention'), icon: 'bell-outline' },
 				'home:fleet': { title: this.$t('Fleet'), icon: 'server-network' },
@@ -567,7 +578,9 @@ export default {
 		},
 
 		backup() {
-			return backupTile(this.runs)
+			const tile = backupTile(this.runs)
+			// the apps that failed the go, by the names the thread gives them
+			return { ...tile, failedApps: [...new Set((tile.failed || []).map(run => backupSubject({ 'app:name': run.app }, this.translate)))].join(', ') }
 		},
 		backupDays() {
 			return backupDays(this.runs)
@@ -697,7 +710,12 @@ export default {
 				return { level: 'none', text: this.$t('Stopped from the interface') }
 			}
 
-			return this.backup.status === 'failed' ? { level: 'danger', text: this.$t('Failed') } : { level: 'ok', text: this.$t('Succeeded') }
+			if (this.backup.status === 'failed') {
+				// one app that failed among good ones: the chip counts them, as the red block of the day says it
+				return { level: 'danger', text: this.backup.partial ? this.$t('{n} failed', { n: this.backup.failed.length }) : this.$t('Failed') }
+			}
+
+			return { level: 'ok', text: this.$t('Succeeded') }
 		},
 		// how long the last go took, how much it read, where it went; a record too old for a figure says nothing of it
 		lastBackupDetail() {
@@ -830,7 +848,7 @@ export default {
 				},
 			]
 			// the cards say all but SnapRAID; the tiles are the measures of the top row, in the order of the layout
-			const tiles = this.compact ? this.topKeys.map(key => (key === 'backup' ? this.backupTileData() : system.find(tile => tile.key === key))) : []
+			const tiles = this.compact ? this.topKeys.map(key => (key === 'backup' ? this.backupTileData() : system.find(tile => tile.key === key))).filter(Boolean) : []
 			if (this.raid) {
 				tiles.push({
 					key: 'snapraid',
@@ -857,6 +875,7 @@ export default {
 			this.mem = info.mem || {}
 			this.disk = info.sys_disk || {}
 			this.usb = info.sys_usb || []
+			this.gpu = gpuList(info.gpu)
 			this.follow(info.net || [])
 		},
 		// the cards read the history, the compact tiles do not
@@ -1158,7 +1177,7 @@ export default {
 		},
 
 		backupTileData() {
-			const { status, at, error } = this.backup
+			const { status, at, error, partial, failedApps } = this.backup
 			// the strip is narrow: the day here, the full date and time in the Backups panel
 			const when = new Date(at)
 			return {
@@ -1168,7 +1187,7 @@ export default {
 				bar: null,
 				level: status === 'failed' ? 'danger' : 'ok',
 				detail: status === 'none' ? '' : when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }),
-				status: status === 'failed' ? this.$t('The last backup failed') : '',
+				status: status === 'failed' ? (partial ? this.$t('Backup failed for {apps}', { apps: failedApps }) : this.$t('The last backup failed')) : '',
 				title: error,
 				onClick: this.openBackups,
 			}
@@ -1190,7 +1209,7 @@ export default {
 			}
 			// the box's clock, in seconds like the series, not the browser's
 			// a read without a curve for the interface gets none made up from the samples
-			this.history?.push({ t: Number(sample[index]?.time) || Math.floor(Date.now() / 1000), cpu: Number(this.cpu.percent), mem: Number(this.mem.usedPercent), rx: this.curves.rx.length ? this.speed?.down : undefined, tx: this.curves.tx.length ? this.speed?.up : undefined })
+			this.history?.push({ t: Number(sample[index]?.time) || Math.floor(Date.now() / 1000), cpu: Number(this.cpu.percent), mem: Number(this.mem.usedPercent), rx: this.curves.rx.length ? this.speed?.down : undefined, tx: this.curves.tx.length ? this.speed?.up : undefined, gpu: [0, 1].map(i => this.gpu.find(card => card.index === i && card.state === 'ok')?.load) })
 		},
 
 		// The cards read the box's history while they are shown; the compact tiles need none.
@@ -1292,6 +1311,26 @@ export default {
 				await refreshGuard()
 			}
 			await this.readMonitors()
+			await this.readGpuApps()
+		},
+
+		// Which apps were given the graphics card: AppManagement's answer, the owner's alone. Read with the slow
+		// refresh, never with the 5 s figures: it asks Docker. A tab nobody looks at keeps what it has.
+		async readGpuApps() {
+			if (!this.gpu.length || !this.canWrite) {
+				this.gpuApps = null
+				return
+			}
+			if (document.hidden) {
+				return
+			}
+			try {
+				const apps = (await this.$api.gpu.get()).data.data.apps
+				this.gpuApps = Array.isArray(apps) ? apps : null
+			} catch {
+				// an AM that predates the list, or one that does not answer: no line
+				this.gpuApps = null
+			}
 		},
 
 		// The watched addresses are the owner's. A core without them answers 400, and a box that watches none an empty list: no card.
@@ -1394,6 +1433,8 @@ export default {
 			this.watts = cpuWatts(this.cpu.power, cpu.power)
 			this.cpu = cpu
 			this.mem = JSON.parse(data.sys_mem)
+			// before the disks: a box whose storage service is down still shows its card
+			this.gpu = gpuList(JSON.parse(data.sys_gpu || '[]'))
 			this.disk = JSON.parse(data.sys_disk)
 			this.usb = JSON.parse(data.sys_usb || '[]')
 			this.follow(JSON.parse(data.sys_net))

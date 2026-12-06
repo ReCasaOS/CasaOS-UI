@@ -83,6 +83,9 @@ export const HOST_SERIES = [
 	s('disk/write', 'bytes_per_second'),
 	s('fs/free_percent:/DATA', 'percent', () => 60),
 	s('fs/free_percent:/', 'percent', () => 35),
+	s('gpu/load:0', 'percent', () => 29),
+	s('gpu/memory:0', 'percent', () => 16),
+	s('gpu/temperature:0', 'celsius', () => 54),
 ]
 
 export function aSeries(over = {}) {

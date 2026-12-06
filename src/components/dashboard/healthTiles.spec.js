@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { attentionItems, backupTile, cpuFrequency, cpuWatts, diskRows, fleetPanel, monitorReading, monitorsPanel, netSpeed, percent, runBatch, snapraidTile, usbPercent } from './healthTiles'
+import { backupDays } from './metricCards'
 
 const t = key => key
 
@@ -46,7 +47,7 @@ describe('backupTile', () => {
 	it('is ok on a last backup that worked', () => {
 		const runs = [{ started_at: '2026-11-02T03:00:00Z', destination: 'nas' }, { started_at: '2026-11-01T03:00:00Z', error: 'x' }]
 
-		expect(backupTile(runs)).toEqual({ status: 'ok', at: '2026-11-02T03:00:00Z', destination: 'nas', error: '', batch: [runs[0]], tried: '', good: true })
+		expect(backupTile(runs)).toEqual({ status: 'ok', at: '2026-11-02T03:00:00Z', destination: 'nas', error: '', batch: [runs[0]], tried: '', good: true, failed: [], partial: false })
 	})
 
 	it('fails on a failed last backup and still dates the last good copy', () => {
@@ -55,7 +56,7 @@ describe('backupTile', () => {
 			{ started_at: '2026-11-02T03:00:00Z' },
 		]
 
-		expect(backupTile(runs)).toEqual({ status: 'failed', at: '2026-11-02T03:00:00Z', destination: '', error: 'no route to host', batch: [runs[1]], tried: '2026-11-03T03:00:00Z', good: true })
+		expect(backupTile(runs)).toEqual({ status: 'failed', at: '2026-11-02T03:00:00Z', destination: '', error: 'no route to host', batch: [runs[1]], tried: '2026-11-03T03:00:00Z', good: true, failed: [runs[0]], partial: false })
 	})
 
 	it('leaves the runs that failed out of the go of the last good backup', () => {
@@ -81,6 +82,48 @@ describe('backupTile', () => {
 
 	it('knows that no backup ever went well, and dates the one that failed', () => {
 		expect(backupTile([{ started_at: '2026-11-03T03:00:00Z', error: 'no route to host' }])).toMatchObject({ status: 'failed', at: '2026-11-03T03:00:00Z', tried: '2026-11-03T03:00:00Z', good: false })
+	})
+
+	// the owner's box on 2026-12-06: radarr failed in the middle of the night's go, the last app went well. The chip said
+	// "Succeeded" beside a red block for the day; the go failed for one app, and both say so now.
+	describe('one app failed among good ones', () => {
+		const run = (app, h, m, more = {}) => ({ app, destination: 'GDrive', scheduled: true, started_at: new Date(2026, 11, 6, h, m).toISOString(), ...more })
+		const radarr = run('linuxserver-radarr', 3, 49, { error: 'copying /DATA/AppData/radarr/config: restic exited with 1' })
+		const night = [
+			run('yourprojectname', 4, 28),
+			run('marvelous_chorok', 4, 25),
+			run('linuxserver-sonarr', 4, 18),
+			radarr,
+			run('linuxserver-prowlarr', 3, 45),
+			run('casaos-system', 3, 0),
+			// the night before, jellyfin failed: redone since, it is no failure of this go
+			run('linuxserver-jellyfin', 3, 34, { started_at: new Date(2026, 11, 5, 3, 32).toISOString(), error: 'rateLimitExceeded' }),
+		]
+		const now = new Date(2026, 11, 6, 14, 0).getTime()
+
+		it('fails the go, with the app that failed, and dates the last good copy', () => {
+			const tile = backupTile(night)
+
+			expect(tile).toMatchObject({ status: 'failed', partial: true, failed: [radarr], error: radarr.error, tried: radarr.started_at, at: night[0].started_at, good: true })
+			expect(backupDays(night, now).at(-1).state).toBe('failed')
+		})
+
+		it('is ok again, chip and day, once the app is backed up after it', () => {
+			const redone = [run('linuxserver-radarr', 14, 5), ...night]
+
+			expect(backupTile(redone)).toMatchObject({ status: 'ok', partial: false, failed: [], error: '', tried: '' })
+			expect(backupDays(redone, now).at(-1).state).toBe('ok')
+		})
+
+		it('a failure of the go outweighs a backup stopped after it', () => {
+			const stopped = run('yourprojectname', 13, 0, { error: 'stopped from the interface: context canceled' })
+
+			expect(backupTile([stopped, ...night])).toMatchObject({ status: 'failed', failed: [radarr], tried: radarr.started_at })
+		})
+
+		it('is no partial failure when every app of the go failed', () => {
+			expect(backupTile([radarr])).toMatchObject({ status: 'failed', partial: false, failed: [radarr] })
+		})
 	})
 
 	it('takes as one go the runs to one destination, set off the same way, within six hours before the last', () => {
