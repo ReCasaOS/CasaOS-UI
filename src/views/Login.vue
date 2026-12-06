@@ -59,7 +59,7 @@
 						class="login-go" icon-left="chevron-right" rounded @click="verify" />
 				</div>
 
-				<a class="is-size-7 login-link recovery-toggle" href="#" @click.prevent="toggleRecoveryLogin">{{ recoveryLogin ? $t('Use your password instead') : $t('Sign in with a recovery code') }}</a>
+				<a v-if="!preAuth" class="is-size-7 login-link recovery-toggle" href="#" @click.prevent="toggleRecoveryLogin">{{ recoveryLogin ? $t('Use your password instead') : $t('Sign in with a recovery code') }}</a>
 
 				<b-button v-if="!preAuth && passkeyOk" :disabled="signingIn" native-type="button" class="passkey-login mt-4" icon-left="key" size="is-small"
 					@click="passkeyLogin">{{ $t('Sign in with a passkey') }}</b-button>
