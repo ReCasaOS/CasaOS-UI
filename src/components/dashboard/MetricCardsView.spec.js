@@ -488,6 +488,43 @@ describe('graphics card', () => {
 		expect(spark(lone)).toBe(spark(one))
 	})
 
+	it('shows the video and 3D load of an Intel card, with nothing it does not measure', () => {
+		const intel = { index: 0, address: 'a', vendor: 'intel', name: 'Alder Lake-P Integrated Graphics Controller', state: 'ok', load: 62, load_3d: 4, load_video: 62 }
+		const wrapper = gpuCards([intel])
+		expect(wrapper.find('[data-key="gpu"] .card-value').text()).toMatch(/^62 %\s*load$/)
+		expect(gpuText(wrapper)).toContain('Video 62 % · 3D 4 %')
+		expect(gpuText(wrapper)).not.toMatch(/Memory| W|°C/)
+	})
+
+	it('puts the engines and the figures on one foot line', () => {
+		const wrapper = gpuCards([{ ...card, load_3d: 18, load_video: 29 }])
+		expect(gpuText(wrapper)).toContain('Memory 1.94 GB / 12 GB')
+		const foots = wrapper.findAll('[data-key="gpu"] .card-foot')
+		expect(foots).toHaveLength(2)
+		expect(foots[1].text()).toBe('Video 29 % · 3D 18 % · 40.7 W · 31 °C')
+		expect(foots[1].attributes('title')).toBe('Video 29 % · 3D 18 % · 40.7 W · 31 °C')
+	})
+
+	it('leaves out the engine it does not measure, with its word', () => {
+		const wrapper = gpuCards([{ ...card, load_3d: 18 }])
+		expect(gpuText(wrapper)).toContain('3D 18 % · 40.7 W')
+		expect(gpuText(wrapper)).not.toContain('Video')
+		const bare = gpuCards([{ index: 0, address: 'a', vendor: 'amd', name: 'AMD Radeon', state: 'ok', load: 12 }])
+		expect(gpuText(bare)).not.toMatch(/Video|3D/)
+	})
+
+	it('keeps the engines out of the rows of two cards', () => {
+		const wrapper = gpuCards([{ ...card, load_3d: 18, load_video: 29 }, { ...second, vendor: 'intel', load_3d: 5, load_video: 7 }])
+		expect(gpuText(wrapper)).not.toContain('Video')
+	})
+
+	it('shortens the name of an Intel card', () => {
+		const short = name => cards({ gpu: [card, { ...second, name }], curves: gcurves }).findAll('[data-key="gpu"] .gpu-name').map(n => n.text())[1]
+		expect(short('Intel(R) Arc A380')).toBe('● Arc A380')
+		expect(short('Intel Arc A380')).toBe('● Arc A380')
+		expect(short('AMD Radeon RX 6800')).toBe('● Radeon RX 6800')
+	})
+
 	it('tells a measured zero from an absent figure', () => {
 		const zero = gpuCards([{ ...card, load: 0, power: 0, temperature: 0 }])
 		expect(zero.find('[data-key="gpu"] .card-value').text()).toMatch(/^0 %/)

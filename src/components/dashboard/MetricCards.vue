@@ -84,7 +84,7 @@
 					</template>
 					<template v-if="gpuCards.length === 1 && gpuReads(gpuCards[0])">
 						<div v-if="gpuUsage(gpuCards[0])" class="card-foot">{{ $t('Memory {used} / {total}', { used: size(gpuCards[0].memory_used), total: size(gpuCards[0].memory_total) }) }}</div>
-						<div v-if="gpuFigures" class="card-foot">{{ gpuFigures }}</div>
+						<div v-if="gpuFoot" :title="gpuFoot" class="card-foot">{{ gpuFoot }}</div>
 					</template>
 					<div v-if="gpuGiven" :title="gpuGiven.title || null" class="card-foot gpu-given">{{ gpuGiven.text }}</div>
 				</template>
@@ -282,6 +282,10 @@ export default {
 			const more = titles.length > 2 ? ` +${titles.length - 2}` : ''
 			return { text: this.$t('Given to: {apps}', { apps: titles.slice(0, 2).join(', ') + more }), title: titles.join(', ') }
 		},
+		// the engines first, then what the card measures besides: one line
+		gpuFoot() {
+			return [this.gpuEngines(this.gpuCards[0] || {}), this.gpuFigures].filter(Boolean).join(' · ')
+		},
 		perCore() {
 			return Array.isArray(this.cpu?.per_core) ? this.cpu.per_core.filter(Number.isFinite) : []
 		},
@@ -363,7 +367,14 @@ export default {
 			return item.index === 1 ? 'secondary' : 'primary'
 		},
 		gpuShort(item) {
-			return (item.name || '').replace(/^(NVIDIA|AMD)\s+/i, '')
+			return (item.name || '').replace(/^(NVIDIA|AMD|Intel(\(R\))?)\s+/i, '')
+		},
+		// video first; an engine the box does not measure is left out with its word
+		gpuEngines(item) {
+			return [
+				Number.isFinite(item.load_video) ? this.$t('Video {value}', { value: `${Math.round(item.load_video)} %` }) : '',
+				Number.isFinite(item.load_3d) ? this.$t('3D {value}', { value: `${Math.round(item.load_3d)} %` }) : '',
+			].filter(Boolean).join(' · ')
 		},
 		clamp(v) {
 			return Math.min(100, Math.max(0, v))
