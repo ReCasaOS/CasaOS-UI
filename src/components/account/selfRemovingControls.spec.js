@@ -19,7 +19,8 @@ document.addEventListener('click', reached)
 afterEach(() => reached.mockClear())
 
 const codes = ['aaaaa-11111', 'bbbbb-22222']
-const mocks = (user = { id: 1, has_password: true }) => ({ $store: { state: { user } }, $api: { users: { passkeys: () => Promise.resolve({ data: { data: [{ id: 1, name: 'Laptop', rp_id: 'x' }] } }) } }, $buefy: { toast: { open: vi.fn() } } })
+// two passkeys: the only one of an account without a password offers no Delete
+const mocks = (user = { id: 1, has_password: true }) => ({ $store: { state: { user } }, $api: { users: { passkeys: () => Promise.resolve({ data: { data: [{ id: 1, name: 'Laptop', rp_id: 'x' }, { id: 2, name: 'Phone', rp_id: 'x' }] } }) } }, $buefy: { toast: { open: vi.fn() } } })
 const global = user => ({ plugins: [Buefy, i18n], mocks: mocks(user) })
 
 describe('controls that leave the page on their click do not let it reach the document', () => {

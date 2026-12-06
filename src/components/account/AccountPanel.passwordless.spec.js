@@ -19,11 +19,15 @@ const stubs = {
 	ConfirmIdentity: stub('ConfirmIdentity', '<div class="confirm-identity" />'),
 	PasskeyPanel: stub('PasskeyPanel', '<div class="passkey-panel" />'),
 	TwoFactorPanel: stub('TwoFactorPanel', '<div class="two-factor-panel" />'),
-	RecoveryCodesPanel: stub('RecoveryCodesPanel', '<div class="recovery-codes-panel" />'),
+	RecoveryCodesPanel: stub('RecoveryCodesPanel', `<div class="recovery-codes-panel">
+		<button class="codes-on" @click="$emit('codes', true)" />
+		<button class="saved" @click="$emit('done')" />
+	</div>`),
 	PasswordlessPanel: stub('PasswordlessPanel', `<div>
 		<button class="go" @click="$emit('token', tok); $emit('done')" />
 		<button class="only-token" @click="$emit('token', tok)" />
 		<button class="codes-on" @click="$emit('codes', true)" />
+		<button class="saved" @click="$emit('done')" />
 		<button class="busy-on" @click="$emit('busy', true)" />
 		<button class="busy-off" @click="$emit('busy', false)" />
 	</div>`, { data: () => ({ tok: token }), created() { mounts.panel++ } }),
@@ -182,9 +186,34 @@ describe('accountPanel while the passwordless panel works', () => {
 		await wrapper.find('.only-token').trigger('click')
 		await flushPromises()
 		expect(wrapper.find('.title').text()).toBe('Recovery codes')
-		await wrapper.findAll('footer button').find(b => b.text() === 'Back').trigger('click')
+		await wrapper.find('.saved').trigger('click')
 		await edit(wrapper, 'Password').trigger('click')
 		expect(wrapper.find('.title').text()).toBe('Set a password')
+	})
+
+	// the codes are shown once: Back would lose them without "I have saved these codes"
+	it('cannot be left by Back while the new codes are shown', async () => {
+		const { wrapper } = mountPanel({ ...noPassword, has_password: true })
+		await edit(wrapper, 'Password').trigger('click')
+		const back = () => wrapper.findAll('footer button').find(b => b.text() === 'Back')
+		await wrapper.find('.codes-on').trigger('click')
+		expect(back().attributes('disabled')).toBeDefined()
+		await wrapper.find('.saved').trigger('click')
+		expect(wrapper.find('.title').text()).toBe('Account')
+	})
+
+	it('cannot be left by Back while the regenerated codes are shown, and frees it on done even if the re-read fails', async () => {
+		const { wrapper } = mountPanel(noPassword, { getUserInfo: () => Promise.reject(new Error('offline')) })
+		await edit(wrapper, 'Recovery codes').trigger('click')
+		const back = () => wrapper.findAll('footer button').find(b => b.text() === 'Back')
+		expect(back().attributes('disabled')).toBeUndefined()
+		await wrapper.find('.codes-on').trigger('click')
+		expect(back().attributes('disabled')).toBeDefined()
+		const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+		await wrapper.find('.saved').trigger('click')
+		await flushPromises()
+		quiet.mockRestore()
+		expect(back().attributes('disabled')).toBeUndefined()
 	})
 
 	it('cannot be left by Back while a request runs', async () => {
@@ -240,6 +269,7 @@ describe('texts of the passwordless screens', () => {
 		'Add a passkey for this address first.',
 		'Set a password',
 		'Continue',
+		'8 new recovery codes replace the old ones, which stop working.',
 	]
 
 	it('name the recovery codes the same in French everywhere', async () => {

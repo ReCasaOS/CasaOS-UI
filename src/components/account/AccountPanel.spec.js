@@ -98,6 +98,36 @@ describe('signing out everywhere else', () => {
 	})
 })
 
+// The rename answers the bare row: has_password, passkey_count and recovery_codes_left come with /current only.
+describe('renaming the account', () => {
+	it('reads the account again instead of keeping the answer of the rename', async () => {
+		const full = { id: 1, username: 'bob', has_password: false, passkey_count: 2, recovery_codes_left: 6 }
+		const setUserInfo = vi.fn(() => Promise.resolve({ data: { success: 200, data: { id: 1, username: 'bob' } } }))
+		const getUserInfo = vi.fn(() => Promise.resolve({ data: { success: 200, data: full } }))
+		const commits = []
+		const ctx = {
+			$api: { users: { setUserInfo, getUserInfo } },
+			$store: { state: { user: { id: 1, username: 'bob' } }, commit(name, value) {
+				commits.push([name, value])
+				if (name === 'SET_USER')
+					ctx.$store.state.user = value
+			} },
+			user: { id: 1, username: 'bob' },
+			goto: vi.fn(),
+			isLoading: false,
+			refreshUser: AccountPanel.methods.refreshUser,
+		}
+
+		await AccountPanel.methods.saveUser.call(ctx)
+
+		expect(setUserInfo).toHaveBeenCalledWith({ id: 1, username: 'bob' })
+		expect(commits).toEqual([['SET_USER', full]])
+		expect(ctx.user).toBe(full) // the field edits the account as read
+		expect(ctx.goto).toHaveBeenCalledWith(1)
+		expect(ctx.isLoading).toBe(false)
+	})
+})
+
 // The login name of an account is the owner's to choose: the server refuses a user's change of it.
 describe('the login name', () => {
 	it.each([['admin', true], ['user', false]])('is editable by the %s: %s', async (role, editable) => {

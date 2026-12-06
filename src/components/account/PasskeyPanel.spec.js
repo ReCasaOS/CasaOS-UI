@@ -232,6 +232,25 @@ describe('confirming with a passkey or a recovery code', () => {
 		expect(wrapper.text()).toContain('Set a password first: this is the last passkey of an account without a password.')
 		expect(wrapper.findAll('.passkey-item')).toHaveLength(2)
 	})
+
+	// the server would refuse it (10024) after the confirmation is spent: on an IP page, a recovery code
+	it('offers no Delete for the only passkey of an account without a password, and says why', async () => {
+		const wrapper = mountPanel({ passkeys: () => Promise.resolve({ data: { data: [mine] } }) }, { id: 1, has_password: false })
+		await flushPromises()
+		const labels = wrapper.findAll('button.button').map(b => b.text())
+		expect(labels).not.toContain('Delete')
+		expect(labels).toContain('Rename')
+		expect(wrapper.text()).toContain('Set a password first: this is the last passkey of an account without a password.')
+	})
+
+	it('offers Delete for the only passkey of an account with a password, or of an old saved user', async () => {
+		for (const user of [{ id: 1, has_password: true }, { id: 1 }]) {
+			const wrapper = mountPanel({ passkeys: () => Promise.resolve({ data: { data: [mine] } }) }, user)
+			await flushPromises()
+			expect(wrapper.findAll('button.button').map(b => b.text())).toContain('Delete')
+			expect(wrapper.text()).not.toContain('Set a password first')
+		}
+	})
 })
 
 describe('inside the dropdown of the account panel', () => {

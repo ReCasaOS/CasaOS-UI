@@ -31,8 +31,11 @@ export default {
 			const a = document.createElement('a')
 			a.href = url
 			a.download = 'recovery-codes.txt'
+			// as FileSaver.js does: Safari and some Firefox drop a download whose anchor is not in the page, or whose file goes at once
+			document.body.appendChild(a)
 			a.click()
-			URL.revokeObjectURL(url)
+			a.remove()
+			setTimeout(() => URL.revokeObjectURL(url), 1000)
 		},
 	},
 }

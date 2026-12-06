@@ -21,6 +21,10 @@ function mountPanel(newRecoveryCodes, hasPassword = false) {
 }
 
 describe('recoveryCodesPanel', () => {
+	it('says first that new codes replace the old ones', () => {
+		expect(mountPanel(vi.fn()).text()).toContain('8 new recovery codes replace the old ones, which stop working.')
+	})
+
 	it('confirms, then shows the new codes once', async () => {
 		const newRecoveryCodes = vi.fn(() => Promise.resolve({ data: { data: { recovery_codes: codes } } }))
 		const wrapper = mountPanel(newRecoveryCodes)
@@ -28,7 +32,9 @@ describe('recoveryCodesPanel', () => {
 		await flushPromises()
 		expect(newRecoveryCodes).toHaveBeenCalledWith({ confirmation: 'tok' })
 		expect(wrapper.emitted('busy')).toEqual([[true], [false]])
+		expect(wrapper.emitted('codes')).toEqual([[true]])
 		expect(wrapper.find('pre').text()).toBe(codes.join('\n'))
+		expect(wrapper.text()).not.toContain('replace the old ones')
 		await wrapper.findAll('button.button').find(b => b.text() === 'I have saved these codes').trigger('click')
 		expect(wrapper.emitted('done')).toHaveLength(1)
 	})

@@ -4472,6 +4472,7 @@
   "Through remote access, the box opens by an IP address: only a recovery code signs this account in there. If you use it often, keep your password.": "Par l'accès à distance, la box s'ouvre par une adresse IP : seul un code de récupération y ouvre ce compte. Si vous l'utilisez souvent, gardez votre mot de passe.",
   "Your passkeys work at:": "Vos passkeys marchent sur :",
   "Keep at least two passkeys, on two devices.": "Gardez au moins deux passkeys, sur deux appareils.",
+  "8 new recovery codes replace the old ones, which stop working.": "8 nouveaux codes de récupération remplacent les anciens, qui cessent de fonctionner.",
   "Go passwordless": "Passer en sans mot de passe",
   "Add a passkey for this address first.": "Ajoutez d'abord une passkey pour cette adresse.",
   "Set a password": "Définir un mot de passe",

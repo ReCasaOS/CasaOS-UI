@@ -58,9 +58,12 @@
 				</template>
 				<template v-else>
 					<b-button :label="$t('Rename')" class="mr-1" rounded size="is-small" @click.stop="startRename(p)" />
-					<b-button :label="$t('Delete')" rounded size="is-small" type="is-danger is-light" @click.stop="askDelete(p)" />
+					<b-button v-if="!lastOfPasswordless" :label="$t('Delete')" rounded size="is-small" type="is-danger is-light" @click.stop="askDelete(p)" />
 				</template>
 			</div>
+			<p v-if="lastOfPasswordless" class="is-size-7 _has-text-gray mb-3 _last-passkey">
+				{{ $t('Set a password first: this is the last passkey of an account without a password.') }}
+			</p>
 			<b-button v-if="!unavailable" :label="$t('Add a passkey')" :loading="busy" expanded rounded type="is-dark" @click.stop="startAdd" />
 		</template>
 	</div>
@@ -94,6 +97,10 @@ export default {
 		// an old saved user has no has_password: it has one
 		hasPassword() {
 			return this.$store.state.user?.has_password !== false
+		},
+		// its delete is refused (10024) once the confirmation is spent: on an IP page, a recovery code
+		lastOfPasswordless() {
+			return !this.hasPassword && this.passkeys.length === 1
 		},
 		unavailable() {
 			return passkeyUnavailable()

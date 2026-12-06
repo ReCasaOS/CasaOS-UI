@@ -4420,6 +4420,7 @@
   "Through remote access, the box opens by an IP address: only a recovery code signs this account in there. If you use it often, keep your password.": "Pelo acesso remoto, o servidor abre por um endereço IP: somente um código de recuperação abre esta conta ali. Se você o usa com frequência, mantenha sua senha.",
   "Your passkeys work at:": "Suas passkeys funcionam em:",
   "Keep at least two passkeys, on two devices.": "Mantenha pelo menos duas passkeys, em dois dispositivos.",
+  "8 new recovery codes replace the old ones, which stop working.": "8 novos códigos de recuperação substituem os antigos, que deixam de funcionar.",
   "Go passwordless": "Passar a entrar sem senha",
   "Add a passkey for this address first.": "Adicione primeiro uma passkey para este endereço.",
   "Set a password": "Definir uma senha",

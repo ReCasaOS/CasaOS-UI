@@ -12,7 +12,10 @@ const mountIt = () => mount(RecoveryCodesList, { props: { codes }, global: { plu
 const button = (wrapper, label) => wrapper.findAll('button.button').find(b => b.text() === label)
 
 describe('recoveryCodesList', () => {
-	afterEach(() => vi.restoreAllMocks())
+	afterEach(() => {
+		vi.useRealTimers()
+		vi.restoreAllMocks()
+	})
 
 	it('shows the eight codes', () => {
 		const text = mountIt().find('pre').text()
@@ -21,17 +24,28 @@ describe('recoveryCodesList', () => {
 		}
 	})
 
-	it('downloads recovery-codes.txt with one code per line', async () => {
+	// as FileSaver.js does: Safari and some Firefox drop a download whose anchor is not in the page, or whose file goes at once
+	it('downloads recovery-codes.txt with one code per line, from an anchor in the page, and lets the file go a moment later', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout'] })
 		let blob
 		URL.createObjectURL = vi.fn((b) => {
 			blob = b
 			return 'blob:x'
 		})
 		URL.revokeObjectURL = vi.fn()
-		const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+		let inPage
+		const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
+			inPage = this.isConnected
+		})
 		await button(mountIt(), 'Download').trigger('click')
 		expect(click).toHaveBeenCalledTimes(1)
 		expect(click.mock.contexts[0].download).toBe('recovery-codes.txt')
+		expect(inPage).toBe(true)
+		expect(click.mock.contexts[0].isConnected).toBe(false)
+		expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+		vi.advanceTimersByTime(1000)
+		expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x')
+		vi.useRealTimers()
 		expect((await blob.text()).trim().split('\n')).toEqual(codes)
 	})
 

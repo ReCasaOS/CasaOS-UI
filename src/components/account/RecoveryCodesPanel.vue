@@ -2,6 +2,9 @@
 	<div class="recovery-codes-panel">
 		<RecoveryCodesList v-if="codes" :codes="codes" @done="$emit('done')" />
 		<template v-else>
+			<p class="has-text-emphasis-04 has-text-gray-font mb-3">
+				{{ $t('8 new recovery codes replace the old ones, which stop working.') }}
+			</p>
 			<ConfirmIdentity v-model="password" @confirmed="token => regenerate({ confirmation: token })" @submit="regenerate({ password })" />
 			<p v-if="error" class="has-text-danger is-size-7 mb-3">
 				{{ error }}
@@ -18,7 +21,8 @@ import RecoveryCodesList from './RecoveryCodesList.vue'
 export default {
 	name: 'RecoveryCodesPanel',
 	components: { ConfirmIdentity, RecoveryCodesList },
-	emits: ['done', 'busy'],
+	// codes: the new codes are on screen, and Back would lose them
+	emits: ['done', 'busy', 'codes'],
 	data() {
 		return { password: '', codes: null, error: '', busy: false }
 	},
@@ -44,6 +48,7 @@ export default {
 			try {
 				const res = await this.$api.users.newRecoveryCodes(proof)
 				this.codes = res.data.data.recovery_codes
+				this.$emit('codes', true)
 				this.password = ''
 			} catch (err) {
 				this.error = err.response?.data?.message || err.message

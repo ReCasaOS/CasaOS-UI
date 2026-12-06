@@ -4470,6 +4470,7 @@
   "Through remote access, the box opens by an IP address: only a recovery code signs this account in there. If you use it often, keep your password.": "Through remote access, the box opens by an IP address: only a recovery code signs this account in there. If you use it often, keep your password.",
   "Your passkeys work at:": "Your passkeys work at:",
   "Keep at least two passkeys, on two devices.": "Keep at least two passkeys, on two devices.",
+  "8 new recovery codes replace the old ones, which stop working.": "8 new recovery codes replace the old ones, which stop working.",
   "Go passwordless": "Go passwordless",
   "Add a passkey for this address first.": "Add a passkey for this address first.",
   "Set a password": "Set a password",

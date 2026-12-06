@@ -137,7 +137,7 @@
 				</template>
 
 				<template v-else-if="state === 8">
-					<RecoveryCodesPanel @busy="isLoading = $event" @done="updateUserInfo()" />
+					<RecoveryCodesPanel @busy="isLoading = $event" @codes="codesShown = $event" @done="codesShown = false; updateUserInfo()" />
 				</template>
 
 				<template v-else-if="state === 6">
@@ -154,7 +154,8 @@
 			<!-- Modal-Card Footer Start -->
 
 			<footer v-if="state !== 1" class="modal-card-foot is-flex is-align-items-center" :class="buttonAlign">
-				<b-button :disabled="isLoading" :label="$t('Back')" rounded @click.stop="goto(1)" />
+				<!-- the new codes are shown once: they are left by "I have saved these codes" only -->
+				<b-button :disabled="isLoading || codesShown" :label="$t('Back')" rounded @click.stop="goto(1)" />
 				<b-button v-if="state === 2" :label="$t('Submit')" expaned rounded type="is-dark" @click="handleSubmit(saveUser)" />
 				<b-button v-else-if="state === 3 && hasPassword" :label="$t('Submit')" expaned rounded type="is-dark" @click="handleSubmit(savePassword)" />
 				<b-button v-else-if="state === 4" :label="$t('Submit')" expaned rounded type="is-dark" @click="handleSubmit(saveAvatar)" />
@@ -388,9 +389,10 @@ export default {
 		async saveUser() {
 			this.isLoading = true
 			try {
-				const res = await this.$api.users.setUserInfo(this.user)
-				this.$store.commit('SET_USER', res.data.data)
-				this.user = res.data.data
+				await this.$api.users.setUserInfo(this.user)
+				// its answer is the bare row: has_password, passkey_count and recovery_codes_left come with /current
+				await this.refreshUser()
+				this.user = this.$store.state.user
 				this.goto(1)
 				this.isLoading = false
 			} catch (error) {
