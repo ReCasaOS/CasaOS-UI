@@ -4315,6 +4315,8 @@
   "Memory, last 15 minutes": "Memory, last 15 minutes",
   "Reserved for virtual machines": "Reserved for virtual machines",
   "No measure available": "No measure available",
+  "Given to: {apps}": "Given to: {apps}",
+  "No app has it": "No app has it",
   "Graphics card, last 15 minutes": "Graphics card, last 15 minutes",
   "Memory {used} / {total}": "Memory {used} / {total}",
   "Network, last 15 minutes": "Network, last 15 minutes",

@@ -86,6 +86,7 @@
 						<div v-if="gpuUsage(gpuCards[0])" class="card-foot">{{ $t('Memory {used} / {total}', { used: size(gpuCards[0].memory_used), total: size(gpuCards[0].memory_total) }) }}</div>
 						<div v-if="gpuFigures" class="card-foot">{{ gpuFigures }}</div>
 					</template>
+					<div v-if="gpuGiven" :title="gpuGiven.title || null" class="card-foot gpu-given">{{ gpuGiven.text }}</div>
 				</template>
 
 				<template v-else>
@@ -147,6 +148,8 @@ export default {
 		iface: { type: String, default: '' },
 		// the graphics cards as the core sends them (two at most); null or empty leaves the card out
 		gpu: { type: Array, default: null },
+		// the apps that were given the card, [{ id, title }]; null while unknown leaves the line out
+		gpuApps: { type: Array, default: null },
 		// backupTile(runs); null leaves the backup card out
 		backup: { type: Object, default: null },
 		backupChip: { type: Object, default: null },
@@ -265,6 +268,18 @@ export default {
 		gpuFigures() {
 			const item = this.gpuCards[0] || {}
 			return [Number.isFinite(item.power) ? `${this.number(item.power, 1)} W` : '', Number.isFinite(item.temperature) ? `${this.number(item.temperature, 0)}\u202F°C` : ''].filter(Boolean).join(' · ')
+		},
+		// "given to", not "used by": the app has the card, it may be idle. Two names, then a count; all of them in the title.
+		gpuGiven() {
+			if (!this.gpuApps || !this.gpuCards.some(this.gpuReads)) {
+				return null
+			}
+			const titles = this.gpuApps.map(app => app.title)
+			if (!titles.length) {
+				return { text: this.$t('No app has it'), title: '' }
+			}
+			const more = titles.length > 2 ? ` +${titles.length - 2}` : ''
+			return { text: this.$t('Given to: {apps}', { apps: titles.slice(0, 2).join(', ') + more }), title: titles.join(', ') }
 		},
 		perCore() {
 			return Array.isArray(this.cpu?.per_core) ? this.cpu.per_core.filter(Number.isFinite) : []
