@@ -4404,5 +4404,8 @@
 	"Load": "Carga",
 	"Graphics memory": "Memória gráfica",
 	"Graphics card temperature": "Temperatura da placa de vídeo",
-	"Temperature": "Temperatura"
+	"Temperature": "Temperatura",
+	"Confirm with a passkey": "Confirmar com uma passkey",
+	"Use a recovery code": "Usar um código de recuperação",
+	"The code is used up once confirmed.": "O código é consumido assim que a confirmação é feita."
 }

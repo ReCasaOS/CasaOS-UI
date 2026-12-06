@@ -4454,5 +4454,8 @@
 	"Load": "Load",
 	"Graphics memory": "Graphics memory",
 	"Graphics card temperature": "Graphics card temperature",
-	"Temperature": "Temperature"
+	"Temperature": "Temperature",
+	"Confirm with a passkey": "Confirm with a passkey",
+	"Use a recovery code": "Use a recovery code",
+	"The code is used up once confirmed.": "The code is used up once confirmed."
 }
