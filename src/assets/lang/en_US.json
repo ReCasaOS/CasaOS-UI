@@ -4326,6 +4326,8 @@
   "No app has it": "No app has it",
   "Graphics card, last 15 minutes": "Graphics card, last 15 minutes",
   "Memory {used} / {total}": "Memory {used} / {total}",
+  "Video {value}": "Video {value}",
+  "3D {value}": "3D {value}",
   "Network, last 15 minutes": "Network, last 15 minutes",
   "Backup failed": "Backup failed",
   "Not known": "Not known",

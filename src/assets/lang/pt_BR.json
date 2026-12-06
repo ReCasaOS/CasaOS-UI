@@ -4327,6 +4327,8 @@
   "No app has it": "Nenhum app a tem",
   "Graphics card, last 15 minutes": "Placa de vídeo, últimos 15 minutos",
   "Memory {used} / {total}": "Memória {used} / {total}",
+  "Video {value}": "Vídeo {value}",
+  "3D {value}": "3D {value}",
   "Network, last 15 minutes": "Rede, últimos 15 minutos",
   "Backup failed": "Backup falhou",
   "Not known": "Desconhecido",
