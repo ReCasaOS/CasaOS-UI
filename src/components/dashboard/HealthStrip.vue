@@ -362,6 +362,8 @@ export default {
 			disk: info.sys_disk || {},
 			net: info.net || [],
 			gpu: gpuList(info.gpu),
+			// the apps that were given the graphics card; null while unknown (not the owner, an older AM, no card)
+			gpuApps: null,
 			usb: info.sys_usb || [],
 			// the disks with their volumes (GET /v1/storage) and the drives (GET /v1/disks); empty on a box that does not answer
 			storageList: [],
@@ -519,6 +521,7 @@ export default {
 				disk: this.disk,
 				drives: this.drives,
 				gpu: this.mayRead('system') && this.gpu.length ? this.gpu : null,
+				gpuApps: this.gpuApps,
 				historyAvailable: this.historyAvailable,
 				iface: this.iface,
 				mem: this.mem,
@@ -863,6 +866,12 @@ export default {
 			this.usb = info.sys_usb || []
 			this.gpu = gpuList(info.gpu)
 			this.follow(info.net || [])
+		},
+		// the card can come after the first slow refresh (the store, the event): its apps are not kept waiting a minute
+		'gpu.length': function (count, before) {
+			if (!before || !count) {
+				this.readGpuApps()
+			}
 		},
 		// the cards read the history, the compact tiles do not
 		cardsDrawn() {
@@ -1297,6 +1306,23 @@ export default {
 				await refreshGuard()
 			}
 			await this.readMonitors()
+			await this.readGpuApps()
+		},
+
+		// Which apps were given the graphics card: AppManagement's answer, the owner's alone. Read with the slow
+		// refresh, never with the 5 s figures: it asks Docker.
+		async readGpuApps() {
+			if (!this.gpu.length || !this.canWrite) {
+				this.gpuApps = null
+				return
+			}
+			try {
+				const apps = (await this.$api.gpu.get()).data.data.apps
+				this.gpuApps = Array.isArray(apps) ? apps : null
+			} catch {
+				// an AM that predates the list, or one that does not answer: no line
+				this.gpuApps = null
+			}
 		},
 
 		// The watched addresses are the owner's. A core without them answers 400, and a box that watches none an empty list: no card.

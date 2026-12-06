@@ -504,9 +504,38 @@ describe('graphics card', () => {
 		expect(cards({ only: ['gpu'], gpu: [card], curves: gcurves }).findAll('.metric-card')).toHaveLength(1)
 	})
 
+	describe('the apps that were given the card', () => {
+		const apps = titles => titles.map(title => ({ id: title.toLowerCase(), title }))
+		const given = wrapper => wrapper.findAll('[data-key="gpu"] .gpu-given')
+
+		it('names two apps, then counts the others and keeps every name in the title', () => {
+			expect(gpuText(gpuCards([card], { gpuApps: apps(['Jellyfin', 'Immich']) }))).toContain('Given to: Jellyfin, Immich')
+			const four = given(gpuCards([card], { gpuApps: apps(['A', 'B', 'C', 'D']) }))
+			expect(four).toHaveLength(1)
+			expect(four[0].text()).toBe('Given to: A, B +2')
+			expect(four[0].attributes('title')).toBe('A, B, C, D')
+		})
+
+		it('says so when no app has it, and falls back on the id of an app without a title', () => {
+			expect(given(gpuCards([card], { gpuApps: [] }))[0].text()).toBe('No app has it')
+			expect(given(gpuCards([card], { gpuApps: [{ id: 'plex' }] }))[0].text()).toBe('Given to: plex')
+		})
+
+		it('has no line while the list is unknown, nor on a card that reads nothing', () => {
+			expect(given(gpuCards([card]))).toHaveLength(0)
+			expect(given(gpuCards([card], { gpuApps: null }))).toHaveLength(0)
+			expect(given(gpuCards([{ ...card, state: 'reserved' }], { gpuApps: apps(['Jellyfin']) }))).toHaveLength(0)
+		})
+
+		it('has one line for two cards', () => {
+			expect(given(gpuCards([card, second], { gpuApps: apps(['Jellyfin']) }))).toHaveLength(1)
+		})
+	})
+
 	it('has its words in the three languages', () => {
+		expect(fr['Given to: {apps}']).toBe('Donnée à : {apps}')
 		for (const lang of [en, fr, pt]) {
-			for (const key of ['Graphics card', 'Reserved for virtual machines', 'Asleep', 'No measure available', 'Graphics card, last 15 minutes', 'Memory {used} / {total}']) {
+			for (const key of ['Graphics card', 'Reserved for virtual machines', 'Asleep', 'No measure available', 'Graphics card, last 15 minutes', 'Memory {used} / {total}', 'Given to: {apps}', 'No app has it']) {
 				expect(lang[key], key).toBeTruthy()
 			}
 		}
