@@ -393,6 +393,12 @@ describe('the virtual machines of the old box', () => {
 		expect(quiet.text()).not.toContain('Virtual machines')
 	})
 
+	it('says nothing of machines before a clone: a clone brings none', async () => {
+		const withVMs = { ...check, vms: [{ title: 'Debian', disks_found: true }, { title: 'Windows 11', disks_found: false }] }
+		const wrapper = await open({ getRebuild: none, checkRebuild: answer(withVMs) }, undefined, { mode: 'clone' })
+		expect(wrapper.text()).not.toContain('Virtual machines')
+	})
+
 	it('shows the machines being put back once the apps and the modules are done', async () => {
 		const job = { phase: 'apps', destination: 'nas', apps: [{ name: 'wiki', state: 'done' }], modules: [{ name: 'virt', state: 'installed' }], vms: [{ name: 'aa11', title: 'Debian', state: 'todo' }] }
 		const wrapper = await open({ getRebuild: answer(job) })

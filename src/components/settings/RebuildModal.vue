@@ -58,8 +58,8 @@
 				</div>
 				<p v-if="modulesBack.length" class="is-size-7 mt-3">{{ $t('Modules installed again: {list}', { list: modulesBack.join(', ') }) }}</p>
 				<p v-if="modulesHere.length" class="is-size-7 _has-text-gray">{{ $t('Modules already installed: {list}', { list: modulesHere.join(', ') }) }}</p>
-				<p v-if="vmsBack.length" class="is-size-7 mt-3">{{ $t('Virtual machines put back: {list}', { list: vmsBack.join(', ') }) }}</p>
-				<p v-if="vmsWithoutDisk.length" class="is-size-7 has-text-warning">{{ $t('Virtual machines whose disk is not on this machine: {list}', { list: vmsWithoutDisk.join(', ') }) }}</p>
+				<p v-if="!clone && vmsBack.length" class="is-size-7 mt-3">{{ $t('Virtual machines put back: {list}', { list: vmsBack.join(', ') }) }}</p>
+				<p v-if="!clone && vmsWithoutDisk.length" class="is-size-7 has-text-warning">{{ $t('Virtual machines whose disk is not on this machine: {list}', { list: vmsWithoutDisk.join(', ') }) }}</p>
 				<p class="is-size-7 mt-3" :class="{ 'has-text-danger': tooBig }">
 					{{ $t('About {need} needed, {free} free.', { need: size(need), free: size(check.free_bytes) }) }}
 					<template v-if="check.unknown_sizes">{{ $t('Some backups do not say their size.') }}</template>
