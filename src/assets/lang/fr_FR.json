@@ -4462,5 +4462,6 @@
 	"The code is used up once confirmed.": "Le code est consommé une fois la confirmation faite.",
   "Sign in with a recovery code": "Se connecter avec un code de récupération",
   "This code is not valid for this account.": "Ce code n'est pas valable pour ce compte.",
-  "This account has no password: sign in with a passkey or a recovery code.": "Ce compte n'a pas de mot de passe : connectez-vous avec une passkey ou un code de récupération."
+  "This account has no password: sign in with a passkey or a recovery code.": "Ce compte n'a pas de mot de passe : connectez-vous avec une passkey ou un code de récupération.",
+  "Set a password first: this is the last passkey of an account without a password.": "Définissez d'abord un mot de passe : c'est la dernière passkey d'un compte sans mot de passe."
 }

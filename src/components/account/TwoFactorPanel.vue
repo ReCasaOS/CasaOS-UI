@@ -11,10 +11,11 @@
 			<p class="has-text-emphasis-04 has-text-gray-font mb-3">
 				{{ $t('Confirm your password to start setting up two-factor authentication.') }}
 			</p>
-			<b-field :message="error" :type="{ 'is-danger': error }" class="mb-3 has-text-light">
-				<b-input v-model="password" :placeholder="$t('Password')" autocomplete="current-password" autofocus password-reveal type="password" @keyup.enter="setup" />
-			</b-field>
-			<b-button :label="$t('Continue')" :loading="busy" expanded rounded type="is-dark" @click="setup" />
+			<ConfirmIdentity v-model="password" @confirmed="token => setup({ confirmation: token })" @submit="setup()" />
+			<p v-if="error" class="has-text-danger is-size-7 mb-3">
+				{{ error }}
+			</p>
+			<b-button :label="$t('Continue')" :loading="busy" expanded rounded type="is-dark" @click="setup()" />
 		</template>
 
 		<template v-else-if="step === 'qr'">
@@ -53,21 +54,28 @@
 			<p class="has-text-emphasis-04 has-text-gray-font mb-3">
 				{{ $t('Two-factor authentication is on. Confirm your password to turn it off; your recovery codes will stop working.') }}
 			</p>
-			<b-field :message="error" :type="{ 'is-danger': error }" class="mb-2 has-text-light">
-				<b-input v-if="useCode" v-model="code" :has-counter="false" :placeholder="$t('Authentication code')" autocomplete="one-time-code" autofocus inputmode="numeric" maxlength="6" @keyup.enter="disable" />
-				<b-input v-else v-model="password" :placeholder="$t('Password')" autocomplete="current-password" autofocus password-reveal type="password" @keyup.enter="disable" />
+			<b-field v-if="useCode" :message="error" :type="{ 'is-danger': error }" class="mb-2 has-text-light">
+				<b-input v-model="code" :has-counter="false" :placeholder="$t('Authentication code')" autocomplete="one-time-code" autofocus inputmode="numeric" maxlength="6" @keyup.enter="disable()" />
 			</b-field>
+			<template v-else>
+				<ConfirmIdentity v-model="password" @confirmed="token => disable({ confirmation: token })" @submit="disable()" />
+				<p v-if="error" class="has-text-danger is-size-7 mb-2">
+					{{ error }}
+				</p>
+			</template>
 			<a class="is-size-7" @click="toggleFactor">{{ useCode ? $t('Use your password instead') : $t('Use a code from your app instead') }}</a>
-			<b-button :label="$t('Disable')" :loading="busy" class="mt-3" expanded rounded type="is-danger" @click="disable" />
+			<b-button :label="$t('Disable')" :loading="busy" class="mt-3" expanded rounded type="is-danger" @click="disable()" />
 		</template>
 	</div>
 </template>
 
 <script>
 import copy from 'clipboard-copy'
+import ConfirmIdentity from './ConfirmIdentity.vue'
 
 export default {
 	name: 'TwoFactorPanel',
+	components: { ConfirmIdentity },
 	emits: ['change', 'done', 'token'],
 	data() {
 		return {
@@ -110,13 +118,13 @@ export default {
 			this.error = ''
 			this.focusInput()
 		},
-		async setup() {
-			if (!this.password) {
+		async setup(proof = { password: this.password }) {
+			if (!(proof.password || proof.confirmation)) {
 				return
 			}
 			this.busy = true
 			try {
-				const res = await this.$api.users.setup2FA({ password: this.password })
+				const res = await this.$api.users.setup2FA(proof)
 				// Lazy: the QR encoder is only needed on this screen.
 				const { toDataURL } = await import('qrcode')
 				this.qr = await toDataURL(res.data.data.otpauth_url, { margin: 4, width: 192 })
@@ -152,13 +160,13 @@ export default {
 			this.code = ''
 			this.busy = false
 		},
-		async disable() {
-			if (!(this.useCode ? this.code : this.password)) {
+		async disable(proof = this.useCode ? { code: this.code } : { password: this.password }) {
+			if (!(proof.code || proof.password || proof.confirmation)) {
 				return
 			}
 			this.busy = true
 			try {
-				const res = await this.$api.users.disable2FA(this.useCode ? { code: this.code } : { password: this.password })
+				const res = await this.$api.users.disable2FA(proof)
 				this.handOn(res)
 				this.$emit('change', false)
 				this.$emit('done')

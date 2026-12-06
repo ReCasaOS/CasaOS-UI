@@ -4,12 +4,13 @@
 			<p class="has-text-emphasis-04 has-text-gray-font mb-3">
 				{{ target ? $t('Confirm your password to delete this passkey. This signs out your other sessions. One already open keeps working for up to 3 hours.') : $t('Confirm your password to add a passkey.') }}
 			</p>
-			<b-field :message="error" :type="{ 'is-danger': error }" class="mb-3 has-text-light">
-				<b-input v-model="password" :placeholder="$t('Password')" autocomplete="current-password" autofocus password-reveal type="password" @keyup.enter="confirm" />
-			</b-field>
+			<ConfirmIdentity v-model="password" @confirmed="token => act({ confirmation: token })" @submit="confirm" />
+			<p v-if="error" class="has-text-danger is-size-7 mb-3">
+				{{ error }}
+			</p>
 			<div class="is-flex">
 				<b-button :label="$t('Cancel')" class="mr-2" rounded @click.stop="backToList" />
-				<b-button :label="target ? $t('Delete') : $t('Continue')" :loading="busy" :type="target ? 'is-danger' : 'is-dark'" expanded rounded @click.stop="confirm" />
+				<b-button v-if="hasPassword" :label="target ? $t('Delete') : $t('Continue')" :loading="busy" :type="target ? 'is-danger' : 'is-dark'" expanded rounded @click.stop="confirm" />
 			</div>
 		</template>
 
@@ -67,9 +68,11 @@
 
 <script>
 import { createPasskey, isBrowserError, isCancel, passkeyUnavailable } from '@/service/passkey'
+import ConfirmIdentity from './ConfirmIdentity.vue'
 
 export default {
 	name: 'PasskeyPanel',
+	components: { ConfirmIdentity },
 	emits: ['change', 'token'],
 	data() {
 		return {
@@ -88,6 +91,10 @@ export default {
 		}
 	},
 	computed: {
+		// an old saved user has no has_password: it has one
+		hasPassword() {
+			return this.$store.state.user?.has_password !== false
+		},
 		unavailable() {
 			return passkeyUnavailable()
 		},
@@ -139,17 +146,20 @@ export default {
 			this.focusInput()
 		},
 		confirm() {
-			return this.target ? this.remove() : this.add()
+			return this.act({ password: this.password })
+		},
+		act(proof) {
+			return this.target ? this.remove(proof) : this.add(proof)
 		},
 		// password, then the browser's own prompt, then a name; the box hears of it at the end
-		async add() {
+		async add(proof) {
 			// Enter is not stopped by :loading, only clicks are
-			if (this.busy || !this.password) {
+			if (this.busy || !(proof.password || proof.confirmation)) {
 				return
 			}
 			this.busy = true
 			try {
-				const begin = await this.$api.users.passkeyRegisterBegin({ password: this.password })
+				const begin = await this.$api.users.passkeyRegisterBegin(proof)
 				this.ceremony = begin.data.data.ceremony
 				this.credential = await createPasskey(begin.data.data.options)
 				this.name = `${this.$t('Passkey')} ${this.day(Date.now())}`
@@ -208,13 +218,13 @@ export default {
 			}
 			this.busy = false
 		},
-		async remove() {
-			if (this.busy || !this.password) {
+		async remove(proof) {
+			if (this.busy || !(proof.password || proof.confirmation)) {
 				return
 			}
 			this.busy = true
 			try {
-				const res = await this.$api.users.deletePasskey(this.target.id, { password: this.password })
+				const res = await this.$api.users.deletePasskey(this.target.id, proof)
 				this.passkeys = this.passkeys.filter(p => p.id !== this.target.id)
 				this.$emit('change', this.passkeys.length)
 				// deleting a way in ends the other sessions; this one goes on with the new pair
@@ -225,11 +235,15 @@ export default {
 				this.backToList()
 			} catch (err) {
 				// 10020: it was gone already
-				if (this.fail(err) === 10020) {
+				const code = this.fail(err)
+				if (code === 10020) {
 					this.passkeys = this.passkeys.filter(p => p.id !== this.target.id)
 					this.$emit('change', this.passkeys.length)
 					this.backToList()
 					this.error = ''
+				} else if (code === 10024) {
+					this.backToList()
+					this.error = this.$t('Set a password first: this is the last passkey of an account without a password.')
 				}
 			}
 			this.busy = false

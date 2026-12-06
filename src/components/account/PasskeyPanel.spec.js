@@ -22,11 +22,11 @@ const other = { id: 2, name: 'Phone', rp_id: 'box.example.org', created_at: '202
 
 const reject = (success, message) => () => Promise.reject(Object.assign(new Error(message), { response: { status: 400, data: { success, message } } }))
 
-function mountPanel(users) {
+function mountPanel(users, user = { id: 1 }) {
 	return mount(PasskeyPanel, {
 		global: {
 			plugins: [Buefy, i18n],
-			mocks: { $api: { users: { passkeys: () => Promise.resolve({ data: { data: [mine, other] } }), ...users } } },
+			mocks: { $store: { state: { user } }, $api: { users: { passkeys: () => Promise.resolve({ data: { data: [mine, other] } }), ...users } } },
 		},
 	})
 }
@@ -193,11 +193,52 @@ describe('passkeyPanel', () => {
 	})
 })
 
+describe('confirming with a passkey or a recovery code', () => {
+	const confirmWith = async (wrapper, label) => {
+		await click(wrapper, label)
+		wrapper.findComponent({ name: 'ConfirmIdentity' }).vm.$emit('confirmed', 'tok')
+		await flushPromises()
+	}
+
+	it('adds a passkey with a confirmation', async () => {
+		const passkeyRegisterBegin = vi.fn(() => Promise.resolve({ data: { data: { ceremony: 'cer', options: {} } } }))
+		const wrapper = mountPanel({ passkeyRegisterBegin })
+		await flushPromises()
+		await confirmWith(wrapper, 'Add a passkey')
+		expect(passkeyRegisterBegin).toHaveBeenCalledWith({ confirmation: 'tok' })
+	})
+
+	it('deletes with a confirmation', async () => {
+		const deletePasskey = vi.fn(() => Promise.resolve({ data: { data: {} } }))
+		const wrapper = mountPanel({ deletePasskey })
+		await flushPromises()
+		await confirmWith(wrapper, 'Delete')
+		expect(deletePasskey).toHaveBeenCalledWith(1, { confirmation: 'tok' })
+		expect(wrapper.findAll('.passkey-item')).toHaveLength(1)
+	})
+
+	it('asks no password of an account without one', async () => {
+		const wrapper = mountPanel({}, { id: 1, has_password: false })
+		await flushPromises()
+		await click(wrapper, 'Add a passkey')
+		expect(wrapper.find('input').exists()).toBe(false)
+		expect(wrapper.text()).not.toContain('Continue')
+	})
+
+	it('keeps the last passkey of an account without a password, and says why', async () => {
+		const wrapper = mountPanel({ deletePasskey: reject(10024, 'last') }, { id: 1, has_password: false })
+		await flushPromises()
+		await confirmWith(wrapper, 'Delete')
+		expect(wrapper.text()).toContain('Set a password first: this is the last passkey of an account without a password.')
+		expect(wrapper.findAll('.passkey-item')).toHaveLength(2)
+	})
+})
+
 describe('inside the dropdown of the account panel', () => {
 	it('never lets a click out of its buttons, or the dropdown takes it for an outside click', async () => {
 		const outside = vi.fn()
 		const wrapper = mount({ components: { PasskeyPanel }, template: '<div @click="outside"><PasskeyPanel /></div>', methods: { outside } }, {
-			global: { plugins: [Buefy, i18n], mocks: { $api: { users: { passkeys: () => Promise.resolve({ data: { data: [mine] } }), renamePasskey: () => Promise.resolve({ data: {} }) } } } },
+			global: { plugins: [Buefy, i18n], mocks: { $store: { state: { user: { id: 1 } } }, $api: { users: { passkeys: () => Promise.resolve({ data: { data: [mine] } }), renamePasskey: () => Promise.resolve({ data: {} }) } } } },
 		})
 		await flushPromises()
 		for (const label of ['Rename', 'Cancel', 'Delete', 'Cancel', 'Add a passkey', 'Cancel'])
@@ -220,7 +261,7 @@ describe('the passkeys line of the account panel', () => {
 describe('the strings', () => {
 	it.each(['en_US', 'fr_FR', 'pt_BR'])('exist in %s', (lang) => {
 		const json = JSON.parse(readFileSync(`src/assets/lang/${lang}.json`, 'utf8'))
-		for (const key of ['Passkeys', 'Add a passkey', 'Passkey', 'A passkey signs in through {origin} only.', 'Passkeys need an https:// address with a domain name. Open ReCasaOS at that address to add one.', 'This browser cannot use passkeys. Open ReCasaOS in a recent browser to add one.', 'Created {date}', 'Works on {domain}', 'Passkey last used {date}', 'Passkey never used', 'No passkeys', 'Confirm your password to delete this passkey. This signs out your other sessions. One already open keeps working for up to 3 hours.', 'Your browser refused passkeys on this page. If the address shows a certificate warning, open ReCasaOS at an address with a trusted certificate.', 'Your browser could not use a passkey. Try again, or sign in with your password.'])
+		for (const key of ['Passkeys', 'Add a passkey', 'Passkey', 'A passkey signs in through {origin} only.', 'Passkeys need an https:// address with a domain name. Open ReCasaOS at that address to add one.', 'This browser cannot use passkeys. Open ReCasaOS in a recent browser to add one.', 'Created {date}', 'Works on {domain}', 'Passkey last used {date}', 'Passkey never used', 'No passkeys', 'Confirm your password to delete this passkey. This signs out your other sessions. One already open keeps working for up to 3 hours.', 'Your browser refused passkeys on this page. If the address shows a certificate warning, open ReCasaOS at an address with a trusted certificate.', 'Your browser could not use a passkey. Try again, or sign in with your password.', 'Set a password first: this is the last passkey of an account without a password.'])
 			expect(json[key], key).toBeTruthy()
 	})
 })

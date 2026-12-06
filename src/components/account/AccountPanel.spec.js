@@ -74,6 +74,17 @@ describe('signing out everywhere else', () => {
 		expect(ctx.goto).toHaveBeenCalledWith(1)
 	})
 
+	it('sends a confirmation in place of the password', async () => {
+		const endSessions = vi.fn(() => Promise.resolve({ data: { success: 200 } }))
+		const { ctx } = panel()
+		Object.assign(ctx, { $api: { users: { endSessions } }, $t: key => key, $buefy: { toast: { open: vi.fn() } }, oriPassword: '' })
+
+		await AccountPanel.methods.signOutElsewhere.call(ctx, { confirmation: 'tok' })
+
+		expect(endSessions).toHaveBeenCalledWith({ confirmation: 'tok' })
+		expect(ctx.goto).toHaveBeenCalledWith(1)
+	})
+
 	it('says why when the password is refused, and stays', async () => {
 		const endSessions = vi.fn(() => Promise.reject(Object.assign(new Error('x'), { response: { data: { message: 'Invalid old password' } } })))
 		const { ctx } = panel()

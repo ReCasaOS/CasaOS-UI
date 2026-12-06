@@ -133,3 +133,26 @@ describe('twoFactorPanel', () => {
 		wrapper.unmount()
 	})
 })
+
+describe('confirming with a passkey', () => {
+	it('prepares the setup with a confirmation', async () => {
+		const setup2FA = vi.fn(() => Promise.resolve({ data: { success: 200, data: { secret: 'ABC', otpauth_url: 'otpauth://x' } } }))
+		const wrapper = mountPanel(false, { setup2FA })
+		wrapper.findComponent({ name: 'ConfirmIdentity' }).vm.$emit('confirmed', 'tok')
+		await flushPromises()
+		expect(setup2FA).toHaveBeenCalledWith({ confirmation: 'tok' })
+		expect(wrapper.find('pre').text()).toBe('ABC')
+		wrapper.unmount()
+	})
+
+	it('disables with a confirmation, and keeps the choice of the app code', async () => {
+		const disable2FA = vi.fn(() => Promise.resolve({ data: { success: 200 } }))
+		const wrapper = mountPanel(true, { disable2FA })
+		expect(wrapper.text()).toContain('Use a code from your app instead')
+		wrapper.findComponent({ name: 'ConfirmIdentity' }).vm.$emit('confirmed', 'tok')
+		await flushPromises()
+		expect(disable2FA).toHaveBeenCalledWith({ confirmation: 'tok' })
+		expect(wrapper.emitted('done')).toHaveLength(1)
+		wrapper.unmount()
+	})
+})

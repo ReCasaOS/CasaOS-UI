@@ -130,7 +130,7 @@
 					<p class="mb-4">
 						{{ $t('Enter your password to sign out every other session. One already open keeps working for up to 3 hours.') }}
 					</p>
-					<b-input v-model="oriPassword" :placeholder="$t('Password')" password-reveal type="password" @keyup.enter="signOutElsewhere" />
+					<ConfirmIdentity v-model="oriPassword" @confirmed="token => signOutElsewhere({ confirmation: token })" @submit="signOutElsewhere()" />
 				</template>
 			</section>
 			<!-- Modal-Card Body End -->
@@ -141,7 +141,7 @@
 				<b-button v-if="state === 2" :label="$t('Submit')" expaned rounded type="is-dark" @click="handleSubmit(saveUser)" />
 				<b-button v-else-if="state === 3" :label="$t('Submit')" expaned rounded type="is-dark" @click="handleSubmit(savePassword)" />
 				<b-button v-else-if="state === 4" :label="$t('Submit')" expaned rounded type="is-dark" @click="handleSubmit(saveAvatar)" />
-				<b-button v-else-if="state === 6" :disabled="!oriPassword" :label="$t('Submit')" expaned rounded type="is-dark" @click="signOutElsewhere" />
+				<b-button v-else-if="state === 6" :disabled="!oriPassword" :label="$t('Submit')" expaned rounded type="is-dark" @click="signOutElsewhere()" />
 			</footer>
 			<!-- Modal-Card Footer End -->
 		</VeeForm>
@@ -152,6 +152,7 @@
 <script>
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import { Cropper, Preview } from 'vue-advanced-cropper'
+import ConfirmIdentity from './ConfirmIdentity.vue'
 import PasskeyPanel from './PasskeyPanel.vue'
 import TwoFactorPanel from './TwoFactorPanel.vue'
 import 'vue-advanced-cropper/dist/style.css'
@@ -188,6 +189,7 @@ export default {
 		VeeForm,
 		Cropper,
 		Preview,
+		ConfirmIdentity,
 		PasskeyPanel,
 		TwoFactorPanel,
 	},
@@ -379,14 +381,14 @@ export default {
 			this.$store.commit('SET_REFRESH_TOKEN', token.refresh_token)
 		},
 
-		async signOutElsewhere() {
+		async signOutElsewhere(proof = { password: this.oriPassword }) {
 			// two requests answered out of order would leave an ended pair in the browser
-			if (this.isLoading || !this.oriPassword) {
+			if (this.isLoading || !(proof.password || proof.confirmation)) {
 				return
 			}
 			this.isLoading = true
 			try {
-				const res = await this.$api.users.endSessions({ password: this.oriPassword })
+				const res = await this.$api.users.endSessions(proof)
 				this.keepSession(res?.data?.data?.token)
 				this.oriPassword = ''
 				this.isLoading = false
