@@ -43,6 +43,25 @@ describe('controls that leave the page on their click do not let it reach the do
 		wrapper.unmount()
 	})
 
+	it('the anchor that Download clicks and removes', async () => {
+		URL.createObjectURL = vi.fn(() => 'blob:x')
+		URL.revokeObjectURL = vi.fn()
+		const anchors = []
+		const seen = (e) => {
+			if (e.target.tagName === 'A') {
+				anchors.push(e.target)
+				e.preventDefault()
+			}
+		}
+		document.addEventListener('click', seen, true)
+		const wrapper = mount(RecoveryCodesList, { props: { codes }, attachTo: document.body, global: global() })
+		await wrapper.findAll('button.button').find(b => b.text() === 'Download').trigger('click')
+		document.removeEventListener('click', seen, true)
+		expect(anchors).toHaveLength(1)
+		expect(reached.mock.calls.map(([e]) => e.target.tagName)).not.toContain('A')
+		wrapper.unmount()
+	})
+
 	it('"Use a recovery code" of the confirmation', async () => {
 		const wrapper = mount(ConfirmIdentity, { props: { modelValue: '' }, attachTo: document.body, global: global({ id: 1, has_password: false }) })
 		await wrapper.find('a._use-code').trigger('click')

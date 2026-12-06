@@ -32,6 +32,8 @@ export default {
 			a.href = url
 			a.download = 'recovery-codes.txt'
 			// as FileSaver.js does: Safari and some Firefox drop a download whose anchor is not in the page, or whose file goes at once
+			// the click stops here: from the body it would be a click outside the Account dropdown, which closes it
+			a.addEventListener('click', e => e.stopPropagation())
 			document.body.appendChild(a)
 			a.click()
 			a.remove()
