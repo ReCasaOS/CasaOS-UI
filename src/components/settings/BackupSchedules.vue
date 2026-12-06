@@ -111,7 +111,7 @@
 			<p class="_has-text-gray is-size-7 is-flex-grow-1">
 				{{ $t('Nothing here deletes a backup unless a number says to.') }}
 			</p>
-			<b-button :loading="busy" rounded size="is-small" type="is-primary" @click="save">
+			<b-button :loading="busy" rounded size="is-small" type="is-primary" @click="save()">
 				{{ $t('Save') }}
 			</b-button>
 		</div>
@@ -119,6 +119,7 @@
 </template>
 
 <script>
+import escape from 'lodash/escape'
 import { ice_i18n } from '@/mixins/base/common-i18n'
 import { renderSize } from '@/mixins/file_utils'
 import { backupRunning, DUE_GRACE, durationText, groupSchedules, longestRun, nextRun, spreadGroups, SYSTEM_APP, whenOf } from './backupScheduleGroups.js'
@@ -332,7 +333,7 @@ export default {
 			})
 		},
 
-		async save() {
+		async save(confirmShared = false) {
 			if (this.schedules.some(schedule => !schedule.apps.length)) {
 				this.error = this.$t('Each schedule needs at least one app, or this box.')
 				return
@@ -341,16 +342,31 @@ export default {
 			this.busy = true
 			this.error = ''
 			try {
-				await this.$api.backup.saveSchedules(spreadGroups(this.schedules))
+				await this.$api.backup.saveSchedules(spreadGroups(this.schedules), confirmShared)
 				this.$buefy.toast.open({ message: this.$t('Saved'), type: 'is-success' })
 				await this.load()
 			} catch (error) {
+				if (error.response && error.response.status === 409) {
+					this.confirmShared()
+					return
+				}
 				// The server checks every schedule before saving any: a list saved
 				// half-valid is a box where some backups silently never run.
 				this.error = this.messageOf(error)
 			} finally {
 				this.busy = false
 			}
+		},
+
+		confirmShared() {
+			this.$buefy.dialog.confirm({
+				message: escape(this.$t('The box this one was cloned from uses this destination. Two boxes writing there mix their backups, and one\'s retention deletes the other\'s. Add a destination in another folder, or go on.')),
+				confirmText: this.$t('Continue'),
+				cancelText: this.$t('Cancel'),
+				type: 'is-warning',
+				hasIcon: true,
+				onConfirm: () => this.save(true),
+			})
 		},
 
 		messageOf(error) {

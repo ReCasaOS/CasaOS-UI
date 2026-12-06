@@ -59,8 +59,12 @@
 
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
 			<!-- a fresh install after a dead box: the settings, then every app -->
-			<b-button v-if="held.some(entry => entry.app === 'casaos-system')" class="mr-auto" rounded type="is-primary" @click="rebuild">
+			<b-button v-if="held.some(entry => entry.app === 'casaos-system')" class="mr-auto" rounded type="is-primary" @click="rebuild()">
 				{{ $t('Rebuild this box') }}
+			</b-button>
+			<!-- the same backup taken by a box that stays itself, beside the one it came from -->
+			<b-button v-if="held.some(entry => entry.app === 'casaos-system')" rounded @click="rebuild('clone')">
+				{{ $t('Clone to this box') }}
 			</b-button>
 			<b-button rounded @click="$emit('close')">{{ $t('Close') }}</b-button>
 		</footer>
@@ -129,7 +133,7 @@ export default {
 			})
 		},
 
-		rebuild() {
+		rebuild(mode) {
 			this.$buefy.modal.open({
 				component: RebuildModal,
 				hasModalCard: true,
@@ -138,7 +142,7 @@ export default {
 				scroll: 'keep',
 				animation: 'zoom-in',
 				customClass: 'backup-modal',
-				props: { destination: this.destination },
+				props: mode ? { destination: this.destination, mode } : { destination: this.destination },
 			})
 		},
 

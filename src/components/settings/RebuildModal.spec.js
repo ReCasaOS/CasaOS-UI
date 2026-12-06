@@ -28,9 +28,9 @@ const check = {
 }
 
 let wrappers = []
-async function open(backup, confirm = vi.fn()) {
+async function open(backup, confirm = vi.fn(), props = {}) {
 	const wrapper = mount(RebuildModal, {
-		props: { destination: 'nas' },
+		props: { destination: 'nas', ...props },
 		attachTo: document.body,
 		global: {
 			plugins: [Buefy],
@@ -114,6 +114,74 @@ describe('the check before a rebuild', () => {
 	it('says a repository needs its password', async () => {
 		const wrapper = await open({ getRebuild: none, checkRebuild: answer({ ...check, needs_password: true }) })
 		expect(wrapper.text()).toContain('enter its password')
+	})
+})
+
+describe('the check before a clone', () => {
+	const clone = (backup, confirm) => open(backup, confirm, { mode: 'clone' })
+	const radio = (wrapper, app) => wrapper.findAll(`input[name="clone-${app}"]`).map(input => input.element.checked)
+
+	it('defaults every app to "without data" in clone mode', async () => {
+		const wrapper = await clone({ getRebuild: none, checkRebuild: answer(check) })
+		expect(wrapper.text()).toContain('Clone to this box')
+		expect(button(wrapper, 'Clone to this box')).toBeTruthy()
+		expect(wrapper.find('[role="radiogroup"]').attributes('aria-label')).toBe('wiki')
+		expect(wrapper.text()).toContain('This box keeps its identity')
+		expect(radio(wrapper, 'wiki')).toEqual([false, true, false])
+		// an app with a missing disk starts on No, as it starts unticked in a rebuild
+		expect(radio(wrapper, 'film')).toEqual([true, false, false])
+	})
+
+	it('counts only the apps taken with data in the room needed', async () => {
+		const wrapper = await clone({ getRebuild: none, checkRebuild: answer({ ...check, free_bytes: 50 }) })
+		expect(button(wrapper, 'Clone').attributes('disabled')).toBeUndefined()
+		wrapper.vm.choose(check.apps[0], 'with')
+		await flushPromises()
+		expect(wrapper.vm.need).toBe(100)
+		expect(button(wrapper, 'Clone').attributes('disabled')).toBeDefined()
+		wrapper.vm.choose(check.apps[0], 'without')
+		await flushPromises()
+		expect(wrapper.vm.need).toBe(0)
+	})
+
+	it('sends mode clone and data per app, and leaves out the apps on No', async () => {
+		const startRebuild = vi.fn(answer(null))
+		const confirm = vi.fn()
+		const wrapper = await clone({ getRebuild: none, checkRebuild: answer(check), startRebuild }, confirm)
+		wrapper.vm.choose(check.apps[0], 'with')
+		// an app with a missing disk asks first, as in a rebuild
+		wrapper.vm.choose(check.apps[1], 'without')
+		expect(confirm).toHaveBeenCalledTimes(1)
+		expect(wrapper.vm.picked).toEqual(['wiki'])
+		confirm.mock.calls[0][0].onConfirm()
+		wrapper.vm.choose(check.apps[1], 'no')
+		await wrapper.vm.start()
+		expect(startRebuild).toHaveBeenCalledWith({
+			destination: 'nas',
+			box_stamp: '2026-11-28T02-00-00Z',
+			apps: [{ name: 'wiki', stamp: '2026-11-10T02-00-00Z', data: true }],
+			allow_missing: [],
+			mode: 'clone',
+		})
+	})
+
+	it('still sends no mode from the rebuild button', async () => {
+		const startRebuild = vi.fn(answer(null))
+		const wrapper = await open({ getRebuild: none, checkRebuild: answer(check), startRebuild }, options => options.onConfirm())
+		await button(wrapper, 'Rebuild').trigger('click')
+		await flushPromises()
+		expect(startRebuild.mock.calls[0][0]).not.toHaveProperty('mode')
+		expect(startRebuild.mock.calls[0][0].apps[0]).not.toHaveProperty('data')
+		expect(wrapper.find('input[type="radio"]').exists()).toBe(false)
+	})
+
+	it('shows the sign-in line in a clone report', async () => {
+		const report = { phase: 'report', mode: 'clone', destination: 'nas', apps: [{ name: 'wiki', state: 'done', data: false }], planned_pauses: [{ kind: 'verification', name: 'verification', reason: 'to look at' }] }
+		const wrapper = await open({ getRebuild: answer(report) })
+		expect(wrapper.text()).toContain('Sign in again with the account of the other box.')
+		expect(wrapper.text()).toContain('Cloud connections are shared with the other box')
+		expect(wrapper.text()).toContain('Backup verifications')
+		expect(wrapper.text()).toContain('Clone to this box')
 	})
 })
 
