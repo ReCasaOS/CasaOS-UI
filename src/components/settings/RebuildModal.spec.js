@@ -111,6 +111,11 @@ describe('the check before a rebuild', () => {
 		expect(startRebuild).toHaveBeenCalledTimes(1)
 	})
 
+	it('says why the old box must stay off', async () => {
+		const wrapper = await open({ getRebuild: none, checkRebuild: answer(check) })
+		expect(wrapper.text()).toContain('The old box must stay off: on the private network it would pass for this one.')
+	})
+
 	it('says a repository needs its password', async () => {
 		const wrapper = await open({ getRebuild: none, checkRebuild: answer({ ...check, needs_password: true }) })
 		expect(wrapper.text()).toContain('enter its password')
@@ -244,6 +249,13 @@ describe('the report of a rebuild', () => {
 			expect(text).toContain(part)
 		await button(wrapper, 'Try the missing ones again').trigger('click')
 		expect(resumeRebuild).toHaveBeenCalled()
+	})
+
+	it('shows the notes of the box in the report', async () => {
+		const wrapper = await open({ getRebuild: answer({ ...report, box_notes: ['first note', 'second note'] }) })
+		expect(wrapper.findAll('p').filter(p => p.text().startsWith('first note') || p.text().startsWith('second note'))).toHaveLength(2)
+		const quiet = await open({ getRebuild: answer(report) })
+		expect(quiet.text()).not.toContain('note')
 	})
 
 	it('closes only once confirmed', async () => {

@@ -152,42 +152,42 @@ describe('the Fleet settings', () => {
 
 	it('warns before leaving the fleet when apps are shared', async () => {
 		fleetApi.status.mockReturnValue(answer(member()))
-		readLeaveWarning.mockResolvedValue('The public addresses of your shared apps stop answering, and the name mybox is released.')
+		readLeaveWarning.mockResolvedValue('The public addresses of your shared apps stop answering, and the name mybox is given back: nobody, this box included, can take it again for about four months.')
 		await open()
 		await button('Leave the fleet').trigger('click')
 		await flushPromises()
-		expect(document.querySelector('.dialog').textContent).toContain('The public addresses of your shared apps stop answering, and the name mybox is released.')
+		expect(document.querySelector('.dialog').textContent).toContain('The public addresses of your shared apps stop answering, and the name mybox is given back: nobody, this box included, can take it again for about four months.')
 	})
 
 	it('warns before disabling the master', async () => {
 		fleetApi.status.mockReturnValue(answer(MASTER))
-		readLeaveWarning.mockResolvedValue('The public name mybox is released.')
+		readLeaveWarning.mockResolvedValue('The public name mybox is given back: nobody, this box included, can take it again for about four months.')
 		await open()
 		await button('Disable the master role').trigger('click')
 		await flushPromises()
-		expect(document.querySelector('.dialog').textContent).toContain('The public name mybox is released.')
+		expect(document.querySelector('.dialog').textContent).toContain('The public name mybox is given back: nobody, this box included, can take it again for about four months.')
 	})
 
 	it('warns before changing the relay', async () => {
 		fleetApi.status.mockReturnValue(answer(RELAY_MASTER))
-		readLeaveWarning.mockResolvedValue('The public addresses of your shared apps stop answering, and the name mybox is released.')
+		readLeaveWarning.mockResolvedValue('The public addresses of your shared apps stop answering, and the name mybox is given back: nobody, this box included, can take it again for about four months.')
 		await open()
 		await button('Change the relay').trigger('click')
 		await flushPromises()
-		expect(document.querySelector('.dialog').textContent).toContain('the name mybox is released.')
+		expect(document.querySelector('.dialog').textContent).toContain('the name mybox is given back')
 	})
 
 	it('warns before joining a fleet and turning remote access off', async () => {
 		fleetApi.status.mockReturnValue(answer(NONE))
 		fleetApi.join.mockImplementation(() => refusal(409, 'this box has remote access: turn it off first'))
-		readLeaveWarning.mockResolvedValue('The public addresses of your shared apps stop answering, and the name mybox is released.')
+		readLeaveWarning.mockResolvedValue('The public addresses of your shared apps stop answering, and the name mybox is given back: nobody, this box included, can take it again for about four months.')
 		await open()
 		await pick('member')
 		await wrapper.find('textarea').setValue('ENROL-abc')
 		await button('Join').trigger('click')
 		await flushPromises()
 		await flushPromises()
-		expect(document.querySelector('.dialog').textContent).toContain('the name mybox is released.')
+		expect(document.querySelector('.dialog').textContent).toContain('the name mybox is given back')
 	})
 
 	it('opens one dialog when Leave is clicked twice while the warning is read', async () => {
@@ -223,7 +223,7 @@ describe('the Fleet settings', () => {
 
 	it('shows the public name as text, never as HTML, when leaving', async () => {
 		fleetApi.status.mockReturnValue(answer(member()))
-		readLeaveWarning.mockResolvedValue('The public name <b id="x">m</b> is released.')
+		readLeaveWarning.mockResolvedValue('The public name <b id="x">m</b> is given back: nobody, this box included, can take it again for about four months.')
 		await open()
 		await button('Leave the fleet').trigger('click')
 		await flushPromises()

@@ -70,11 +70,11 @@ describe('the Remote access window', () => {
 
 	it('warns that the public name goes when turning off', async () => {
 		fleetApi.status.mockReturnValue(answer(ON))
-		readLeaveWarning.mockResolvedValue('The public addresses of your shared apps stop answering, and the name mybox is released.')
+		readLeaveWarning.mockResolvedValue('The public addresses of your shared apps stop answering, and the name mybox is given back: nobody, this box included, can take it again for about four months.')
 		await open()
 		await button('Turn remote access off').trigger('click')
 		await flushPromises()
-		expect(document.querySelector('.dialog').textContent).toContain('The public addresses of your shared apps stop answering, and the name mybox is released.')
+		expect(document.querySelector('.dialog').textContent).toContain('The public addresses of your shared apps stop answering, and the name mybox is given back: nobody, this box included, can take it again for about four months.')
 	})
 
 	it('opens a single dialog on a double click while the warning is read', async () => {
@@ -98,7 +98,7 @@ describe('the Remote access window', () => {
 
 	it('shows the public name as text, never as HTML', async () => {
 		fleetApi.status.mockReturnValue(answer(ON))
-		readLeaveWarning.mockResolvedValue('The public name <b id="x">m</b> is released.')
+		readLeaveWarning.mockResolvedValue('The public name <b id="x">m</b> is given back: nobody, this box included, can take it again for about four months.')
 		await open()
 		await button('Turn remote access off').trigger('click')
 		await flushPromises()
