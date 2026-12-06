@@ -4380,5 +4380,17 @@
   "Backup verifications": "Verificações de backup",
   "A clone of a box is open.": "Há uma clonagem de máquina em aberto.",
   "The box this one was cloned from uses this destination. Two boxes writing there mix their backups, and one's retention deletes the other's. Add a destination in another folder, or go on.": "A máquina da qual esta foi clonada usa este destino. Duas máquinas gravando ali misturam seus backups, e a retenção de uma apaga os da outra. Adicione um destino em outra pasta, ou continue.",
-  "Show the lines": "Ver as linhas"
+  "Show the lines": "Ver as linhas",
+	"Modules installed again: {list}": "Módulos instalados novamente: {list}",
+	"Modules already installed: {list}": "Módulos já instalados: {list}",
+	"Installing the modules again…": "Reinstalando os módulos…",
+	"installed again": "instalado novamente",
+	"already installed": "já instalado",
+	"installing…": "instalando…",
+	"not installed: refused ({code})": "não instalado: recusado ({code})",
+	"not installed: failed at {step} ({code})": "não instalado: falha na etapa {step} ({code})",
+	"not installed: failed ({code})": "não instalado: falha ({code})",
+	"not installed: the install was cut short": "não instalado: a instalação foi interrompida",
+	"not installed: the rebuild was stopped": "não instalado: a reconstrução foi parada",
+	"Install it from the Modules window.": "Instale-o pela janela Módulos."
 }
