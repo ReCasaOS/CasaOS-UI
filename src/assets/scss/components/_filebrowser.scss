@@ -305,8 +305,8 @@
                     width: 100%;
                     height: 100%;
 
-                    .CodeMirror {
-                        height: 100%;
+                    // CodeMirror 6 sets its font on the scroller
+                    .cm-scroller {
                         font-family: Consolas, "Courier New", monospace !important;
                         font-size: 14px;
                     }

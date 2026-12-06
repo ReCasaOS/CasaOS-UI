@@ -56,6 +56,8 @@ export function formatValue(value, unit, locale) {
 			return `${scaled(value, locale)}/s`
 		case 'percent':
 			return `${plain(value, locale)}${isFrench(locale) ? NNBSP : ''}%`
+		case 'celsius': // the same in every locale
+			return `${Math.round(value)}${NNBSP}°C`
 		case 'packets_per_second':
 			return `${plain(value, locale)} pkt/s`
 		case 'ops_per_second':

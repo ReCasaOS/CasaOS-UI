@@ -14,6 +14,7 @@ export const HOME_CARDS = [
 	{ name: 'home:mem', zone: 'top', zones: ZONES },
 	{ name: 'home:storage', zone: 'top', zones: ZONES },
 	{ name: 'home:net', zone: 'top', zones: ZONES },
+	{ name: 'home:gpu', zone: 'top', zones: ZONES },
 	{ name: 'home:backup', zone: 'top', zones: ZONES },
 	// what needs a person can be moved, never hidden
 	{ name: 'home:attention', zone: 'side', zones: PANEL_ZONES, pinned: true },

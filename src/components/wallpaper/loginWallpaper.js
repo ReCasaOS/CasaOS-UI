@@ -49,6 +49,22 @@ export async function toJPEG(src, maxSide = 2560, quality = 0.85) {
 	canvas.width = width
 	canvas.height = height
 	canvas.getContext('2d').drawImage(img, 0, 0, width, height)
+	return canvasJPEG(canvas, quality)
+}
+
+// A plain colour as a small JPEG for the login page, which stretches it over the screen.
+// Drawn rather than loaded from its SVG: some browsers will not export a canvas an SVG was drawn on.
+export function plainJPEG(colour, quality = 0.92, doc = document) {
+	const canvas = doc.createElement('canvas')
+	canvas.width = 16
+	canvas.height = 16
+	const context = canvas.getContext('2d')
+	context.fillStyle = colour
+	context.fillRect(0, 0, 16, 16)
+	return canvasJPEG(canvas, quality)
+}
+
+function canvasJPEG(canvas, quality) {
 	return new Promise((resolve, reject) => {
 		canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('the image could not be converted'))), 'image/jpeg', quality)
 	})

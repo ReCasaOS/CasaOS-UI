@@ -69,6 +69,7 @@
 									<div v-if="!item.is_dir" class="one-line is-size-7">
 										{{ renderSize(item.size) }}
 									</div>
+									<folder-size v-else :path="item.path" />
 								</div>
 							</div>
 						</div>
@@ -93,6 +94,7 @@ import ListViewMixin from '@/mixins/ListViewMixin'
 import { mixin } from '@/mixins/mixin'
 import ActionButton from './ActionButton.vue'
 import ContextMenu from './ContextMenu.vue'
+import FolderSize from './FolderSize.vue'
 import ListIconContainer from './ListIconContainer.vue'
 
 export default {
@@ -100,6 +102,7 @@ export default {
 	components: {
 		ActionButton,
 		ContextMenu,
+		FolderSize,
 		ListIconContainer,
 	},
 	mixins: [mixin, ListViewMixin],

@@ -920,6 +920,7 @@ import messages from '@/assets/lang'
 import events from '@/events/events'
 import { readThemePreference, setThemePreference } from '@/mixins/app/themePreference'
 import { mixin } from '@/mixins/mixin'
+import { knownLanguage } from '@/plugins/language'
 import { listMonitors } from '@/service/monitors'
 import { listRegistries } from '@/service/registries'
 import { readsAModule } from '@/store/confirmRole'
@@ -1123,7 +1124,7 @@ export default {
 				if (val === oldValue) {
 					return
 				}
-				const lang = val.includes('_') ? val : 'en_us'
+				const lang = knownLanguage(val)
 				this.$messageBus('dashboardsetting_language', lang)
 				this.setLang(lang)
 			},
@@ -1283,9 +1284,7 @@ export default {
 		 * @return {string} lang
 		 */
 		getInitLang() {
-			let lang = localStorage.getItem('lang') ? localStorage.getItem('lang') : this.getLangFromBrowser()
-			lang = lang.includes('_') ? lang : 'en_us'
-			return lang
+			return knownLanguage(localStorage.getItem('lang') || this.getLangFromBrowser())
 		},
 
 		/*************************************************
