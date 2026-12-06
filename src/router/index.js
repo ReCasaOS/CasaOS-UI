@@ -75,6 +75,19 @@ function pageOpen(to) {
 }
 
 router.beforeEach(async (to, from, next) => {
+	// Before any await: a refused refresh sends the signed-out login page here (logout() in service.js),
+	// and forgetting the tokens after needInit() forgot a sign-in that landed while it was on its way.
+	if (to.path === '/logout') {
+		forgetTokens()
+		store.commit('CLEAR_USER')
+		localStorage.removeItem('wallpaper')
+		localStorage.removeItem('user')
+		// the Terminal's last login is the signed-in person's, not the next one's
+		localStorage.removeItem(LOGIN_USER_KEY)
+		localStorage.removeItem(LOGIN_PORT_KEY)
+		return next('/login')
+	}
+
 	const accessToken = localStorage.getItem('access_token')
 	const requireAuth = to.matched.some(record => record.meta.requireAuth)
 
@@ -102,16 +115,6 @@ router.beforeEach(async (to, from, next) => {
 							return next('/')
 						}
 						break
-
-					case '/logout':
-						forgetTokens()
-						store.commit('CLEAR_USER')
-						localStorage.removeItem('wallpaper')
-						localStorage.removeItem('user')
-						// the Terminal's last login is the signed-in person's, not the next one's
-						localStorage.removeItem(LOGIN_USER_KEY)
-						localStorage.removeItem(LOGIN_PORT_KEY)
-						return next('/login')
 
 					// No `default` that throws the session away when `version` is not in
 					// localStorage. Which CasaOS version this is says nothing about

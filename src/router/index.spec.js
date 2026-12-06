@@ -61,6 +61,30 @@ describe('forgetting the session', () => {
 	})
 })
 
+// A refused refresh sends the signed-out login page to /logout (logout() in
+// service.js). The guard used to wait for needInit() before forgetting the
+// tokens, and a sign-in that landed in that time was forgotten with them.
+describe('a logout begun on the signed-out login page', () => {
+	it('keeps the session signed in while the guard waited', async () => {
+		store.commit('SET_NEED_INITIALIZATION', false)
+		localStorage.removeItem('access_token')
+		localStorage.removeItem('refresh_token')
+		let answer
+		api.users.getUserStatus.mockClear()
+			.mockResolvedValue({ data: { success: 200, data: { initialized: true } } })
+			.mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+
+		const leaving = router.replace('/logout')
+		await vi.waitFor(() => expect(api.users.getUserStatus).toHaveBeenCalled())
+		signedIn()
+		answer({ data: { success: 200, data: { initialized: true } } })
+		await leaving
+
+		expect(localStorage.getItem('access_token')).toBe('jwt')
+		expect(store.state.access_token).toBe('jwt')
+	})
+})
+
 describe('the pages of the owner', () => {
 	beforeEach(() => {
 		store.commit('SET_NEED_INITIALIZATION', false)
