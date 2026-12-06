@@ -170,6 +170,31 @@ const users = {
 		return api.post(`${PREFIX}/passkeys/login/finish`, data)
 	},
 
+	// passwordless accounts and confirming an identity
+	recoveryLogin(data) {
+		return api.post(`${PREFIX}/recovery/login`, data)
+	},
+
+	confirmPasskeyBegin() {
+		return api.post(`${PREFIX}/current/passkeys/confirm/begin`, {})
+	},
+
+	confirmPasskeyFinish(data) {
+		return api.post(`${PREFIX}/current/passkeys/confirm/finish`, data)
+	},
+
+	confirmRecoveryCode(data) {
+		return api.post(`${PREFIX}/current/recovery-codes/confirm`, data)
+	},
+
+	goPasswordless(data) {
+		return api.post(`${PREFIX}/current/passwordless`, data)
+	},
+
+	newRecoveryCodes(data) {
+		return api.post(`${PREFIX}/current/recovery-codes`, data)
+	},
+
 	verify2FA(data) {
 		return api.post(`${PREFIX}/2fa/verify`, data)
 	},
