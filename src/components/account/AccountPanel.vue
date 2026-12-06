@@ -109,7 +109,7 @@
 						</VeeField>
 						<hr>
 					</template>
-					<PasswordlessPanel @busy="isLoading = $event" @token="onToken" @done="goto(1)" />
+					<PasswordlessPanel @busy="isLoading = $event" @codes="codesShown = $event" @token="onToken" @done="goto(1)" />
 				</template>
 
 				<template v-else-if="state === 4">
@@ -217,6 +217,8 @@ export default {
 	data() {
 		return {
 			isLoading: false,
+			// the new recovery codes are on screen (the title says so, whatever the account has now)
+			codesShown: false,
 			state: 1,
 			user: this.$store.state.user,
 			username: this.$store.state.user.username,
@@ -256,7 +258,7 @@ export default {
 					break
 
 				case 3:
-					val = this.hasPassword ? this.$t('Change Password') : this.$t('Set a password')
+					val = this.codesShown ? this.$t('Recovery codes') : this.hasPassword ? this.$t('Change Password') : this.$t('Set a password')
 					break
 				case 4:
 					val = this.$t('Change Avatar')
@@ -312,6 +314,7 @@ export default {
 	methods: {
 		goto(val) {
 			this.state = val
+			this.codesShown = false
 			if (val === 1) {
 				if (this.image.src) {
 					URL.revokeObjectURL(this.image.src)

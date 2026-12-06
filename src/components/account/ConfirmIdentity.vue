@@ -5,7 +5,7 @@
 				<b-input :model-value="modelValue" :placeholder="$t('Password')" autocomplete="current-password" password-reveal type="password" @keyup.enter="$emit('submit')" @update:model-value="$emit('update:modelValue', $event)" />
 			</b-field>
 			<b-button v-if="canPasskey" :label="$t('Confirm with a passkey')" :loading="busy" class="mb-2" expanded rounded @click.stop="withPasskey" />
-			<a v-if="!hasPassword && !passkeyOnly" class="is-size-7 _use-code" href="#" @click.prevent="useCode = true">{{ $t('Use a recovery code') }}</a>
+			<a v-if="!hasPassword && !passkeyOnly" class="is-size-7 _use-code" href="#" @click.prevent.stop="useCode = true">{{ $t('Use a recovery code') }}</a>
 		</template>
 		<template v-else>
 			<b-field :message="error" :type="{ 'is-danger': error }" class="mb-2 has-text-light">

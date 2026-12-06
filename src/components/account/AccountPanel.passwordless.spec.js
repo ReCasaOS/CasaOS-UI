@@ -23,6 +23,7 @@ const stubs = {
 	PasswordlessPanel: stub('PasswordlessPanel', `<div>
 		<button class="go" @click="$emit('token', tok); $emit('done')" />
 		<button class="only-token" @click="$emit('token', tok)" />
+		<button class="codes-on" @click="$emit('codes', true)" />
 		<button class="busy-on" @click="$emit('busy', true)" />
 		<button class="busy-off" @click="$emit('busy', false)" />
 	</div>`, { data: () => ({ tok: token }), created() { mounts.panel++ } }),
@@ -171,6 +172,18 @@ describe('accountPanel while the passwordless panel works', () => {
 		expect(wrapper.find('.only-token').exists()).toBe(true)
 		expect(wrapper.find('input[type=password]').exists()).toBe(false)
 		expect(wrapper.findAll('footer button').map(b => b.text())).not.toContain('Submit')
+		expect(wrapper.find('.title').text()).toBe('Set a password')
+	})
+
+	it('titles the screen "Recovery codes" while the new codes are shown, even once the account has no password', async () => {
+		const { wrapper } = mountPanel({ ...noPassword, has_password: true }, { getUserInfo: () => Promise.resolve({ data: { data: noPassword } }) })
+		await edit(wrapper, 'Password').trigger('click')
+		await wrapper.find('.codes-on').trigger('click')
+		await wrapper.find('.only-token').trigger('click')
+		await flushPromises()
+		expect(wrapper.find('.title').text()).toBe('Recovery codes')
+		await wrapper.findAll('footer button').find(b => b.text() === 'Back').trigger('click')
+		await edit(wrapper, 'Password').trigger('click')
 		expect(wrapper.find('.title').text()).toBe('Set a password')
 	})
 

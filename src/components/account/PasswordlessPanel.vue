@@ -72,7 +72,7 @@ export default {
 	name: 'PasswordlessPanel',
 	components: { VeeField, ConfirmIdentity, RecoveryCodesList },
 	// token: the pair this session goes on with (the old one is dead); done: the person is finished here
-	emits: ['token', 'done', 'busy'],
+	emits: ['token', 'done', 'busy', 'codes'],
 	data() {
 		return { step: 'intro', passkeys: [], password: '', again: '', codes: [], error: '', busy: false }
 	},
@@ -121,6 +121,7 @@ export default {
 				const res = await this.$api.users.goPasswordless({ confirmation })
 				this.codes = res.data.data.recovery_codes
 				this.step = 'codes'
+				this.$emit('codes', true)
 				// the old pair is dead: it goes up before anything else is asked of the box
 				this.$emit('token', res.data.data.token)
 			} catch (err) {

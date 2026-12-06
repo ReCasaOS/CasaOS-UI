@@ -15,7 +15,7 @@
 			<p v-if="error" class="has-text-danger is-size-7 mb-3">
 				{{ error }}
 			</p>
-			<b-button :label="$t('Continue')" :loading="busy" expanded rounded type="is-dark" @click="setup()" />
+			<b-button :label="$t('Continue')" :loading="busy" expanded rounded type="is-dark" @click.stop="setup()" />
 		</template>
 
 		<template v-else-if="step === 'qr'">
@@ -36,7 +36,7 @@
 			<b-field :message="error" :type="{ 'is-danger': error }" class="mb-3 has-text-light">
 				<b-input v-model="code" :has-counter="false" :placeholder="$t('Authentication code')" autocomplete="one-time-code" autofocus inputmode="numeric" maxlength="6" @keyup.enter="enable" />
 			</b-field>
-			<b-button :label="$t('Enable')" :loading="busy" expanded rounded type="is-dark" @click="enable" />
+			<b-button :label="$t('Enable')" :loading="busy" expanded rounded type="is-dark" @click.stop="enable" />
 		</template>
 
 		<template v-else-if="step === 'codes'">
@@ -46,7 +46,7 @@
 			<pre class="secret mb-3">{{ recoveryCodes.join('\n') }}</pre>
 			<div class="is-flex">
 				<b-button :label="$t('Copy')" class="mr-2" rounded @click="copyText(recoveryCodes.join('\n'))" />
-				<b-button :label="$t('I have saved these codes')" expanded rounded type="is-dark" @click="$emit('done')" />
+				<b-button :label="$t('I have saved these codes')" expanded rounded type="is-dark" @click.stop="$emit('done')" />
 			</div>
 		</template>
 
@@ -64,7 +64,7 @@
 				</p>
 			</template>
 			<a class="is-size-7" @click="toggleFactor">{{ useCode ? $t('Use your password instead') : $t('Use a code from your app instead') }}</a>
-			<b-button :label="$t('Disable')" :loading="busy" class="mt-3" expanded rounded type="is-danger" @click="disable()" />
+			<b-button :label="$t('Disable')" :loading="busy" class="mt-3" expanded rounded type="is-danger" @click.stop="disable()" />
 		</template>
 	</div>
 </template>

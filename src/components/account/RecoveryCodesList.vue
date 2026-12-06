@@ -4,7 +4,7 @@
 		<div class="is-flex">
 			<b-button :label="$t('Copy')" class="mr-2" rounded @click="copyText" />
 			<b-button :label="$t('Download')" class="mr-2" rounded @click="download" />
-			<b-button :label="$t('I have saved these codes')" expanded rounded type="is-dark" @click="$emit('done')" />
+			<b-button :label="$t('I have saved these codes')" expanded rounded type="is-dark" @click.stop="$emit('done')" />
 		</div>
 	</div>
 </template>

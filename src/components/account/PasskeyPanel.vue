@@ -2,7 +2,7 @@
 	<div class="passkey-panel">
 		<template v-if="step === 'password'">
 			<p class="has-text-emphasis-04 has-text-gray-font mb-3">
-				{{ target ? $t('Confirm your password to delete this passkey. This signs out your other sessions. One already open keeps working for up to 3 hours.') : $t('Confirm your password to add a passkey.') }}
+				{{ target ? (hasPassword ? $t('Confirm your password to delete this passkey. This signs out your other sessions. One already open keeps working for up to 3 hours.') : $t('Confirm to delete this passkey. This signs out your other sessions. One already open keeps working for up to 3 hours.')) : (hasPassword ? $t('Confirm your password to add a passkey.') : $t('Confirm to add a passkey.')) }}
 			</p>
 			<ConfirmIdentity v-model="password" @confirmed="token => act({ confirmation: token })" @submit="confirm" />
 			<p v-if="error" class="has-text-danger is-size-7 mb-3">
