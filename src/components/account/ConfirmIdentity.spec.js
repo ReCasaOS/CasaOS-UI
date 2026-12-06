@@ -58,6 +58,8 @@ describe('confirmIdentity', () => {
 		await flushPromises()
 		expect(wrapper.find('input').exists()).toBe(false)
 		expect(wrapper.text()).toContain('Use a recovery code')
+		// reachable by keyboard: an anchor needs an href to be focusable
+		expect(wrapper.find('a').attributes('href')).toBe('#')
 	})
 
 	it('passes the typed password up and submits on Enter', async () => {

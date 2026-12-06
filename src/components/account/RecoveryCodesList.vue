@@ -42,4 +42,10 @@ export default {
 .recovery-codes-list {
 	white-space: normal;
 }
+
+.secret {
+	user-select: all;
+	white-space: pre-wrap;
+	word-break: break-all;
+}
 </style>
