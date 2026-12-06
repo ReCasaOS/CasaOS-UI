@@ -4459,5 +4459,8 @@
 	"Temperature": "Température",
 	"Confirm with a passkey": "Confirmer avec une passkey",
 	"Use a recovery code": "Utiliser un code de récupération",
-	"The code is used up once confirmed.": "Le code est consommé une fois la confirmation faite."
+	"The code is used up once confirmed.": "Le code est consommé une fois la confirmation faite.",
+  "Sign in with a recovery code": "Se connecter avec un code de récupération",
+  "This code is not valid for this account.": "Ce code n'est pas valable pour ce compte.",
+  "This account has no password: sign in with a passkey or a recovery code.": "Ce compte n'a pas de mot de passe : connectez-vous avec une passkey ou un code de récupération."
 }

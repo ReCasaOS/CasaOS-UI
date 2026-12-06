@@ -369,3 +369,99 @@ describe('sign in with a passkey', () => {
 		wrapper.unmount()
 	})
 })
+
+// An account with no password signs in with a recovery code: the password field
+// leaves, a code field takes its place, the name stays.
+describe.each(['beta', 'classic'])('sign in with a recovery code on the %s page', (style) => {
+	beforeEach(() => {
+		localStorage.clear()
+		passkeyMock.passkeyUnavailable.mockReturnValue('not_https')
+	})
+
+	function mountRecovery(users = {}) {
+		const all = { login: vi.fn(), recoveryLogin: vi.fn(() => Promise.resolve({ data: { success: 200, data: session } })), ...users }
+		const $router = { push: vi.fn() }
+		const $store = { state: { loginStyle: style }, commit: vi.fn() }
+		const wrapper = mount(Login, { global: { plugins: [Buefy, i18n], mocks: { $api: { users: all }, $router, $store, $route: { query: {} } } } })
+		return { wrapper, $router, users: all }
+	}
+	const toggle = wrapper => wrapper.find('a[href="#"]')
+	const go = wrapper => wrapper.find(style === 'beta' ? 'button.login-go' : 'button.is-primary')
+	async function openCodeMode(wrapper) {
+		await toggle(wrapper).trigger('click')
+		await flushPromises()
+	}
+
+	it('offers the link even where there is no passkey button', () => {
+		const { wrapper } = mountRecovery()
+		expect(wrapper.find('button.passkey-login').exists()).toBe(false)
+		expect(toggle(wrapper).text()).toBe('Sign in with a recovery code')
+		wrapper.unmount()
+	})
+
+	it('swaps the password field for a code field and keeps the name', async () => {
+		const { wrapper } = mountRecovery()
+		await wrapper.findAll('input')[0].setValue('root')
+		await openCodeMode(wrapper)
+		const inputs = wrapper.findAll('input')
+		expect(inputs).toHaveLength(2)
+		expect(inputs[0].element.value).toBe('root')
+		expect(inputs[1].attributes('type')).toBe('text')
+		expect(inputs[1].attributes('placeholder') || wrapper.text()).toContain('Recovery code')
+		expect(toggle(wrapper).text()).toBe('Use your password instead')
+		wrapper.unmount()
+	})
+
+	it('sends the name and the code, then finishes the login', async () => {
+		const { wrapper, $router, users } = mountRecovery()
+		await wrapper.findAll('input')[0].setValue('root')
+		await openCodeMode(wrapper)
+		await wrapper.findAll('input')[1].setValue('abcde-fghij')
+		expect(go(wrapper).attributes('disabled')).toBeUndefined()
+		await go(wrapper).trigger('click')
+		await flushPromises()
+		expect(users.recoveryLogin).toHaveBeenCalledWith({ username: 'root', recovery_code: 'abcde-fghij' })
+		expect(users.login).not.toHaveBeenCalled()
+		expect(localStorage.getItem('access_token')).toBe('a')
+		expect($router.push).toHaveBeenCalledWith('/')
+		wrapper.unmount()
+	})
+
+	it('says a refused code is not valid for this account', async () => {
+		const recoveryLogin = () => Promise.reject(Object.assign(new Error('x'), { response: { status: 400, data: { success: 10015, message: 'wrong code' } } }))
+		const { wrapper, $router } = mountRecovery({ recoveryLogin })
+		await wrapper.findAll('input')[0].setValue('root')
+		await openCodeMode(wrapper)
+		await wrapper.findAll('input')[1].setValue('abcde-fghij')
+		await go(wrapper).trigger('click')
+		await flushPromises()
+		expect(wrapper.find('.notification').text()).toContain('This code is not valid for this account.')
+		expect($router.push).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
+
+	it('goes back to the password', async () => {
+		const { wrapper } = mountRecovery()
+		await openCodeMode(wrapper)
+		await toggle(wrapper).trigger('click')
+		const inputs = wrapper.findAll('input')
+		expect(inputs).toHaveLength(2)
+		expect(inputs[1].attributes('type')).toBe('password')
+		expect(toggle(wrapper).text()).toBe('Sign in with a recovery code')
+		wrapper.unmount()
+	})
+
+	it('opens the code mode when the box says the account has no password', async () => {
+		const login = () => Promise.reject(Object.assign(new Error('x'), { response: { status: 400, data: { success: 10021, message: 'no password' } } }))
+		const { wrapper } = mountRecovery({ login })
+		const [username, password] = wrapper.findAll('input')
+		await username.setValue('root')
+		await password.setValue('secret')
+		await go(wrapper).trigger('click')
+		await flushPromises()
+		expect(wrapper.find('.notification').text()).toContain('This account has no password: sign in with a passkey or a recovery code.')
+		expect(toggle(wrapper).text()).toBe('Use your password instead')
+		expect(wrapper.findAll('input')[1].attributes('type')).toBe('text')
+		wrapper.unmount()
+	})
+})

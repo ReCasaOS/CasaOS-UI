@@ -4457,5 +4457,8 @@
 	"Temperature": "Temperature",
 	"Confirm with a passkey": "Confirm with a passkey",
 	"Use a recovery code": "Use a recovery code",
-	"The code is used up once confirmed.": "The code is used up once confirmed."
+	"The code is used up once confirmed.": "The code is used up once confirmed.",
+  "Sign in with a recovery code": "Sign in with a recovery code",
+  "This code is not valid for this account.": "This code is not valid for this account.",
+  "This account has no password: sign in with a passkey or a recovery code.": "This account has no password: sign in with a passkey or a recovery code."
 }
