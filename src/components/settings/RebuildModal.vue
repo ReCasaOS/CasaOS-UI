@@ -58,6 +58,8 @@
 				</div>
 				<p v-if="modulesBack.length" class="is-size-7 mt-3">{{ $t('Modules installed again: {list}', { list: modulesBack.join(', ') }) }}</p>
 				<p v-if="modulesHere.length" class="is-size-7 _has-text-gray">{{ $t('Modules already installed: {list}', { list: modulesHere.join(', ') }) }}</p>
+				<p v-if="vmsBack.length" class="is-size-7 mt-3">{{ $t('Virtual machines put back: {list}', { list: vmsBack.join(', ') }) }}</p>
+				<p v-if="vmsWithoutDisk.length" class="is-size-7 has-text-warning">{{ $t('Virtual machines whose disk is not on this machine: {list}', { list: vmsWithoutDisk.join(', ') }) }}</p>
 				<p class="is-size-7 mt-3" :class="{ 'has-text-danger': tooBig }">
 					{{ $t('About {need} needed, {free} free.', { need: size(need), free: size(check.free_bytes) }) }}
 					<template v-if="check.unknown_sizes">{{ $t('Some backups do not say their size.') }}</template>
@@ -83,6 +85,14 @@
 						<span class="has-text-weight-medium">{{ module.name }}</span>
 						<span class="is-size-7"> · {{ moduleText(module) }}</span>
 						<p v-if="moduleMissing(module)" class="is-size-7 _has-text-gray">{{ $t('Install it from the Modules window.') }}</p>
+					</div>
+				</template>
+				<template v-if="job.vms && job.vms.length">
+					<p class="is-size-7 mt-3">{{ $t('Virtual machines') }}</p>
+					<div v-for="vm in job.vms" :key="`vm-${vm.name}`" class="mb-2">
+						<span class="has-text-weight-medium">{{ vm.title }}</span>
+						<span class="is-size-7"> · {{ vmText(vm) }}</span>
+						<p v-for="(note, i) in vm.notes || []" :key="i" class="is-size-7 _has-text-gray">{{ note }}</p>
 					</div>
 				</template>
 				<template v-if="job.shared && job.shared.length">
@@ -150,7 +160,7 @@ export default {
 			return !!this.job && (this.job.phase === 'box' || this.job.phase === 'apps')
 		},
 		canResume() {
-			return this.job.phase !== 'report' || this.job.apps.some(app => app.state === 'failed' || app.state === 'partial') || (this.job.modules || []).some(this.moduleMissing)
+			return this.job.phase !== 'report' || this.job.apps.some(app => app.state === 'failed' || app.state === 'partial') || (this.job.modules || []).some(this.moduleMissing) || (this.job.vms || []).some(this.vmMissing)
 		},
 		// in the check: the modules a rebuild installs again, and those this machine has
 		modulesBack() {
@@ -162,6 +172,19 @@ export default {
 		// the modules come after the apps, while the phase is still the apps'
 		installingModules() {
 			return this.job.phase === 'apps' && (this.job.modules || []).some(module => module.state === 'running' || module.state === 'todo') && !this.job.apps.some(app => app.state === 'running' || app.state === 'todo')
+		},
+		// in the check: the VMs a rebuild puts back, and those it cannot
+		vmsBack() {
+			return ((this.check && this.check.vms) || []).filter(vm => vm.disks_found).map(vm => vm.title)
+		},
+		vmsWithoutDisk() {
+			return ((this.check && this.check.vms) || []).filter(vm => !vm.disks_found).map(vm => vm.title)
+		},
+		// the VMs come last, while the phase is still the apps'
+		puttingVMsBack() {
+			const busy = item => item.state === 'running' || item.state === 'todo'
+
+			return this.job.phase === 'apps' && (this.job.vms || []).some(vm => vm.state === 'todo') && !this.job.apps.some(busy) && !(this.job.modules || []).some(busy)
 		},
 		need() {
 			return this.check.apps.filter(app => this.picked.includes(app.name) && (!this.clone || this.withData.includes(app.name))).reduce((sum, app) => sum + (app.bytes || 0), 0)
@@ -180,6 +203,8 @@ export default {
 
 			if (this.installingModules)
 				return this.$t('Installing the modules again…')
+			if (this.puttingVMsBack)
+				return this.$t('Putting the virtual machines back…')
 
 			return texts[this.job.phase] || this.job.phase
 		},
@@ -218,6 +243,23 @@ export default {
 		},
 		moduleMissing(module) {
 			return ['refused', 'failed', 'cut', 'skipped'].includes(module.state)
+		},
+		vmMissing(vm) {
+			return ['missing_disk', 'refused', 'not_restored', 'skipped'].includes(vm.state)
+		},
+		// detail comes from the VM module, in English
+		vmText(vm) {
+			const texts = {
+				todo: this.$t('waiting'),
+				restored: this.$t('put back'),
+				present: this.$t('already here'),
+				missing_disk: this.$t('not put back: disk not found ({detail})', { detail: vm.detail }),
+				refused: this.$t('not put back: refused ({detail})', { detail: vm.detail }),
+				not_restored: this.$t('not put back: {detail}', { detail: vm.detail }),
+				skipped: this.$t('not put back: the rebuild was stopped'),
+			}
+
+			return texts[vm.state] || vm.state
 		},
 		moduleText(module) {
 			const texts = {

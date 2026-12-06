@@ -4444,5 +4444,15 @@
 	"not installed: failed ({code})": "non installé : échec ({code})",
 	"not installed: the install was cut short": "non installé : l'installation a été coupée",
 	"not installed: the rebuild was stopped": "non installé : la reconstruction a été arrêtée",
-	"Install it from the Modules window.": "À installer depuis la fenêtre Modules."
+	"Install it from the Modules window.": "À installer depuis la fenêtre Modules.",
+	"Virtual machines put back: {list}": "Machines virtuelles remises : {list}",
+	"Virtual machines whose disk is not on this machine: {list}": "Machines virtuelles dont le disque n'est pas sur cette machine : {list}",
+	"Virtual machines": "Machines virtuelles",
+	"Putting the virtual machines back…": "Remise des machines virtuelles…",
+	"put back": "remise",
+	"already here": "déjà là",
+	"not put back: disk not found ({detail})": "non remise : disque introuvable ({detail})",
+	"not put back: refused ({detail})": "non remise : refusée ({detail})",
+	"not put back: {detail}": "non remise : {detail}",
+	"not put back: the rebuild was stopped": "non remise : la reconstruction a été arrêtée"
 }
