@@ -115,6 +115,14 @@
 						}}
 					</b-button>
 
+					<!-- no registry holds an image built on the box: this is that app's update -->
+					<b-button v-if="canWrite && isV2App && item.built && !item.git" :loading="isRebuildingImages" expanded
+						type="is-text" @click="rebuildImages">
+						{{
+							$t('Rebuild images')
+						}}
+					</b-button>
+
 					<b-button v-if="canWrite && isV2App" expanded type="is-text" @click="backupApp()">
 						{{
 							$t('Back up')
@@ -391,6 +399,7 @@ export default {
 			isStarting: false,
 			isRebuilding: false,
 			isRecreating: false,
+			isRebuildingImages: false,
 			// isStoping: false,
 			// Public. Only changes the state of the card, not the state of the button.
 			isSaving: false,
@@ -503,7 +512,7 @@ export default {
 			// }
 		},
 		isLoading() {
-			const active = this.isUninstalling || this.isUpdating || this.isRestarting || this.isStarting || this.isSaving || this.isRebuilding || this.isRecreating // || this.isStoping || this.isSaving
+			const active = this.isUninstalling || this.isUpdating || this.isRestarting || this.isStarting || this.isSaving || this.isRebuilding || this.isRecreating || this.isRebuildingImages // || this.isStoping || this.isSaving
 			return active
 		},
 		isV1App() {
@@ -1002,6 +1011,20 @@ export default {
 					this.recreateContainer()
 				},
 			})
+		},
+
+		// The box answers as the build starts. What follows comes over the socket, under the
+		// app's name: update-error with the end of the build log, update-end either way.
+		rebuildImages() {
+			this.isRebuildingImages = true
+			return updates.rebuild(this.item.name).catch((err) => {
+				this.isRebuildingImages = false
+				this.$buefy.toast.open({
+					message: escape(err.response?.data?.message || this.$t('Unable to update at the moment!')),
+					type: 'is-danger',
+					duration: 5000,
+				})
+			}).finally(() => this.closeMenu())
 		},
 
 		recreateContainer() {
@@ -1574,6 +1597,7 @@ export default {
 			}
 			if (data.Properties['app:name'] !== this.item.name)
 				return
+			this.isRebuildingImages = false
 			if (data.Properties['app:updated'] === 'true') {
 				this.forgetAsk()
 				// the section reloads the grid on this one, and this card with it
@@ -1625,6 +1649,7 @@ export default {
 				return
 			this.isRecreating = false
 			this.isUpdating = false
+			this.isRebuildingImages = false
 			this.forgetAsk()
 			this.$buefy.toast.open({
 				message: escape(this.$t('Updating {name} failed: {reason}', {
