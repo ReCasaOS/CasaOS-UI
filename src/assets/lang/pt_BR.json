@@ -4472,5 +4472,6 @@
   "Add a passkey for this address first.": "Adicione primeiro uma passkey para este endereço.",
   "Set a password": "Definir uma senha",
   "Confirm to delete this passkey. This signs out your other sessions. One already open keeps working for up to 3 hours.": "Confirme para excluir esta passkey. Suas outras sessões serão encerradas. Uma sessão já aberta continua funcionando por até 3 horas.",
-  "Confirm to add a passkey.": "Confirme para adicionar uma passkey."
+  "Confirm to add a passkey.": "Confirme para adicionar uma passkey.",
+  "{n} earlier lines: download the log to read them": "{n} linhas anteriores: baixe o log para lê-las"
 }
