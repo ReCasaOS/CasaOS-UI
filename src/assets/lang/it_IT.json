@@ -1180,6 +1180,8 @@
   "The first account is created on the device running ReCasaOS. Once it exists, reload this page to sign in.": "Il primo account si crea sul dispositivo su cui gira ReCasaOS. Una volta creato, ricarica questa pagina per accedere.",
   "Open the Terminal full screen": "Apri il terminale a tutto schermo",
   "Login incorrect": "Accesso non riuscito",
+  "Password or private key": "Password o chiave privata",
+  "Passphrase": "Passphrase",
   "1 folder": "1 cartella",
   "{count} folders": "{count} cartelle",
   "Add folder": "Aggiungi cartella",

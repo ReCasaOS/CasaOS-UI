@@ -3305,6 +3305,8 @@
   "All": "All",
   "Open the Terminal full screen": "Open the Terminal full screen",
   "Login incorrect": "Login incorrect",
+  "Password or private key": "Password or private key",
+  "Passphrase": "Passphrase",
   "1 folder": "1 folder",
   "{count} folders": "{count} folders",
   "Add folder": "Add folder",
