@@ -52,11 +52,22 @@ describe('the "Use the GPU" switch of a service', () => {
 		expect(status().exists()).toBe(false)
 	})
 
-	it('says there is no GPU, and still lets the switch be used', async () => {
+	it('shows no switch on a box without a GPU', async () => {
 		await open({ cards: [], usable: false, reason: 'no_card' })
-		expect(toggle().exists()).toBe(true)
+		expect(toggle().exists()).toBe(false)
+		expect(status().exists()).toBe(false)
+	})
+
+	it('keeps the switch on a box without a GPU when the service has it on, so it can be turned off', async () => {
+		await open({ cards: [], usable: false, reason: 'no_card' }, compose.replace('    image:', '    x-casaos:\n      gpu: true\n    image:'))
+		expect(toggle().element.checked).toBe(true)
 		expect(toggle().element.disabled).toBe(false)
 		expect(status().text()).toBe('No GPU on this box')
+	})
+
+	it('puts the name of Privileged inside its switch, on one line', async () => {
+		await open(null)
+		expect(wrapper.find('[data-privileged-switch]').text()).toBe('Privileged')
 	})
 
 	it('names the card, and what the service does with it', async () => {
@@ -103,7 +114,7 @@ describe('the "Use the GPU" switch of a service', () => {
 	})
 
 	it('writes the intent when the switch is turned on, and puts GPU on the folded card', async () => {
-		await open({ cards: [], usable: false, reason: 'no_card' })
+		await open({ cards: [card], usable: true })
 		await toggle().setValue(true)
 		await flushPromises()
 		const emitted = wrapper.emitted('updateDockerComposeCommands')

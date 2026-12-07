@@ -84,8 +84,9 @@
 					</template>
 					<template v-if="gpuCards.length === 1 && gpuReads(gpuCards[0])">
 						<div v-if="gpuUsage(gpuCards[0])" class="card-foot">{{ $t('Memory {used} / {total}', { used: size(gpuCards[0].memory_used), total: size(gpuCards[0].memory_total) }) }}</div>
-						<div v-if="gpuFigures" class="card-foot">{{ gpuFigures }}</div>
+						<div v-if="gpuFoot" :title="gpuFoot" class="card-foot">{{ gpuFoot }}</div>
 					</template>
+					<div v-if="gpuGiven" :title="gpuGiven.title || null" class="card-foot gpu-given">{{ gpuGiven.text }}</div>
 				</template>
 
 				<template v-else>
@@ -97,12 +98,13 @@
 					</template>
 					<div v-else-if="lastWhen" class="card-value">
 						<b class="card-when">{{ lastWhen }}</b>
-						<span class="card-word">{{ backup.status === 'failed' ? $t('failed (last backup)') : $t('the last one') }}</span>
+						<span class="card-word">{{ backup.status === 'failed' && !backup.partial ? $t('failed (last backup)') : $t('the last one') }}</span>
 					</div>
 					<div v-else class="card-value"><b class="card-when">{{ $t('No backup yet') }}</b></div>
 					<!-- the reason of a failure is the owner's, as the Backups panel had it -->
 					<div v-if="!running && backup.status === 'failed' && backup.error && canWrite" class="card-foot">
-						<span :title="backup.error" class="card-reason">{{ backup.error }}</span>
+						<!-- an app that failed among good ones is named: the date above is the last good copy's -->
+						<span :title="backup.error" class="card-reason">{{ backup.partial ? $t('{apps}: {reason}', { apps: backup.failedApps, reason: backup.error }) : backup.error }}</span>
 					</div>
 					<div class="day-row">
 						<span v-for="day in days" :key="day.date" :aria-label="dayLabel(day)" :class="`is-${day.state}`" :title="dayLabel(day)" class="day-block" role="img"></span>
@@ -113,7 +115,7 @@
 					<div v-if="running && backup.good !== false && backup.at" class="card-foot">{{ $t('Last: {when}', { when: when(backup.at) }) }}</div>
 					<div v-else-if="!running && nextBackup" class="card-foot">{{ $t('Next: {when}', { when: nextBackup }) }}</div>
 					<!-- scheduled tasks wait until its report is closed: said here in words, opened from the attention list (no control inside a card that is one) -->
-					<div v-if="rebuildOpen" class="card-foot">{{ $t('A rebuild of this box is open.') }}</div>
+					<div v-if="rebuildOpen" class="card-foot">{{ cloneOpen ? $t('A clone of a box is open.') : $t('A rebuild of this box is open.') }}</div>
 				</template>
 			</div>
 		</div>
@@ -147,12 +149,15 @@ export default {
 		iface: { type: String, default: '' },
 		// the graphics cards as the core sends them (two at most); null or empty leaves the card out
 		gpu: { type: Array, default: null },
+		// the apps that were given the card, [{ id, title }]; null while unknown leaves the line out
+		gpuApps: { type: Array, default: null },
 		// backupTile(runs); null leaves the backup card out
 		backup: { type: Object, default: null },
 		backupChip: { type: Object, default: null },
 		// what runs now: { title, detail, percent }, percent null before the figures
 		running: { type: Object, default: null },
 		rebuildOpen: { type: Boolean, default: false },
+		cloneOpen: { type: Boolean, default: false },
 		// backupDays(runs)
 		days: { type: Array, default: () => [] },
 		nextBackup: { type: String, default: '' },
@@ -266,6 +271,22 @@ export default {
 			const item = this.gpuCards[0] || {}
 			return [Number.isFinite(item.power) ? `${this.number(item.power, 1)} W` : '', Number.isFinite(item.temperature) ? `${this.number(item.temperature, 0)}\u202F°C` : ''].filter(Boolean).join(' · ')
 		},
+		// "given to", not "used by": the app has the card, it may be idle. Two names, then a count; all of them in the title.
+		gpuGiven() {
+			if (!this.gpuApps || !this.gpuCards.some(this.gpuReads)) {
+				return null
+			}
+			const titles = this.gpuApps.map(app => app.title)
+			if (!titles.length) {
+				return { text: this.$t('No app has it'), title: '' }
+			}
+			const more = titles.length > 2 ? ` +${titles.length - 2}` : ''
+			return { text: this.$t('Given to: {apps}', { apps: titles.slice(0, 2).join(', ') + more }), title: titles.join(', ') }
+		},
+		// the engines first, then what the card measures besides: one line
+		gpuFoot() {
+			return [this.gpuEngines(this.gpuCards[0] || {}), this.gpuFigures].filter(Boolean).join(' · ')
+		},
 		perCore() {
 			return Array.isArray(this.cpu?.per_core) ? this.cpu.per_core.filter(Number.isFinite) : []
 		},
@@ -315,7 +336,8 @@ export default {
 		// a failed last run is dated as the failure: the good date would read as a recent success
 		lastWhen() {
 			const b = this.backup || {}
-			const at = b.status === 'failed' ? (b.tried || b.at) : b.at
+			// an app that failed among good ones leaves the last good copy as the date: the foot names the failure
+			const at = b.status === 'failed' && !b.partial ? (b.tried || b.at) : b.at
 			// a stopped run with no good copy before it is no "last one": the chip says it was stopped
 			return b.status === 'none' || (b.status === 'stopped' && b.good === false) || !at ? '' : this.when(at)
 		},
@@ -346,7 +368,14 @@ export default {
 			return item.index === 1 ? 'secondary' : 'primary'
 		},
 		gpuShort(item) {
-			return (item.name || '').replace(/^(NVIDIA|AMD)\s+/i, '')
+			return (item.name || '').replace(/^(NVIDIA|AMD|Intel(\(R\))?)\s+/i, '')
+		},
+		// video first; an engine the box does not measure is left out with its word
+		gpuEngines(item) {
+			return [
+				Number.isFinite(item.load_video) ? this.$t('Video {value}', { value: `${Math.round(item.load_video)} %` }) : '',
+				Number.isFinite(item.load_3d) ? this.$t('3D {value}', { value: `${Math.round(item.load_3d)} %` }) : '',
+			].filter(Boolean).join(' · ')
 		},
 		clamp(v) {
 			return Math.min(100, Math.max(0, v))

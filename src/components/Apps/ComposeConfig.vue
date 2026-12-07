@@ -144,12 +144,16 @@
 
 						</fold-card>
 						<fold-card v-bind="card(key, 'resources', service, refused)" @update:open="setOpen(key, 'resources', $event)">
-							<b-field :label="$t('Privileged')">
-								<b-switch v-model="service.privileged" />
-							</b-field>
+							<!-- the name inside the switch, as for the GPU: one line, and a click on the word toggles it -->
+							<div class="mb-4">
+								<b-switch v-model="service.privileged" data-privileged-switch>
+									<span class="has-text-weight-semibold">{{ $t('Privileged') }}</span>
+								</b-switch>
+							</div>
 
-							<!-- gpuInfo is null when the box cannot say (older box, not the owner): then no switch -->
-							<div v-if="gpuInfo" class="mb-4">
+							<!-- gpuInfo is null when the box cannot say (older box, not the owner): then no switch.
+								No card on the box: no switch either, unless this service has it on, so it can be turned off -->
+							<div v-if="gpuInfo && (gpuInfo.reason !== 'no_card' || service.gpu)" class="mb-4">
 								<!-- the name and the status are the label's own text: the input is named by the first and described by the second, one pair per service -->
 								<b-switch v-model="service.gpu" data-gpu-switch>
 									<span class="has-text-weight-semibold">{{ $t('Use the GPU') }}</span>

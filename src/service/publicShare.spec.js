@@ -122,7 +122,7 @@ describe('the public sharing of this box', () => {
 
 		it('is the sentence when an app is shared, read with a short timeout', async () => {
 			instance.get.mockImplementation(() => body({ name: 'mybox', apps: [{ name: 'cloud', shared: true }] }))
-			expect(await readLeaveWarning(t)).toBe('The public addresses of your shared apps stop answering, and the name mybox is released.')
+			expect(await readLeaveWarning(t)).toBe('The public addresses of your shared apps stop answering, and the name mybox is given back: nobody, this box included, can take it again for about four months.')
 			expect(instance.get).toHaveBeenCalledWith('/v1/share', { timeout: 5000 })
 		})
 

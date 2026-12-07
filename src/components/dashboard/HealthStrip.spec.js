@@ -37,7 +37,7 @@ const hardwareInfo = {
 }
 
 // the tests of the tiles mount the compact option; the rich cards have their own
-function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users, compactTiles = true } = {}) {
+function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, rebuildJob, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users, compactTiles = true } = {}) {
 	return mount(HealthStrip, {
 		props: { compactTiles },
 		global: {
@@ -54,6 +54,7 @@ function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRu
 						// absent on an AM that predates it: the card is then as it was
 						...(getRunning ? { getRunning } : {}),
 						// /operations has no envelope
+						...(rebuildJob ? { getRebuild: () => Promise.resolve({ data: { data: rebuildJob } }) } : {}),
 						...(operations ? { getOperations: () => Promise.resolve({ data: { operations, os_upgrade_open: false } }) } : {}),
 						// absent on a core that predates the call: the button is then left out
 						...(destinations ? { getDestinations: () => Promise.resolve({ data: { data: destinations } }) } : {}),
@@ -2018,6 +2019,51 @@ describe('health strip, rich cards', () => {
 			wrapper.unmount()
 		})
 
+		it('reads the apps that were given the card for the owner only, and has none on a refusal', async () => {
+			const list = [{ id: 'jellyfin', title: 'Jellyfin' }]
+			const get = vi.fn(() => Promise.resolve({ data: { data: { cards: [], usable: true, apps: list } } }))
+			const wrapper = strip({ compactTiles: false, buefy: { modal: { open: vi.fn() } } })
+			wrapper.vm.$api.gpu = { get }
+			await settle()
+			// no card: AppManagement is not asked
+			await wrapper.vm.readGpuApps()
+			expect(get).not.toHaveBeenCalled()
+			expect(wrapper.vm.metricProps.gpuApps).toBe(null)
+
+			// the card is there: its apps are read with the slow refresh
+			wrapper.vm.$options.sockets['casaos:system:utilization'].call(wrapper.vm, sample(1010, [card]))
+			await wrapper.vm.refreshSlow()
+			expect(get).toHaveBeenCalledTimes(1)
+			expect(wrapper.vm.metricProps.gpuApps).toEqual(list)
+
+			// a tab nobody looks at does not ask, and keeps what it has
+			const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+			await wrapper.vm.readGpuApps()
+			expect(get).toHaveBeenCalledTimes(1)
+			expect(wrapper.vm.gpuApps).toEqual(list)
+			hidden.mockRestore()
+
+			// an AM that predates the list, then one that refuses
+			get.mockResolvedValueOnce({ data: { data: { cards: [], usable: true } } })
+			await wrapper.vm.readGpuApps()
+			expect(wrapper.vm.gpuApps).toBe(null)
+			get.mockRejectedValueOnce(Object.assign(new Error('403'), { response: { status: 403 } }))
+			await expect(wrapper.vm.readGpuApps()).resolves.toBeUndefined()
+			expect(wrapper.vm.gpuApps).toBe(null)
+			wrapper.unmount()
+
+			// another account: the route is the owner's, it is not even asked
+			const other = strip({ compactTiles: false, getters: { canWrite: false, canReadModule: () => true }, buefy: { modal: { open: vi.fn() } } })
+			other.vm.$api.gpu = { get }
+			await settle()
+			get.mockClear()
+			other.vm.$options.sockets['casaos:system:utilization'].call(other.vm, sample(1010, [card]))
+			await other.vm.refreshSlow()
+			expect(get).not.toHaveBeenCalled()
+			expect(other.vm.metricProps.gpuApps).toBe(null)
+			other.unmount()
+		})
+
 		it('survives an event without sys_gpu and one whose value is not an array', async () => {
 			const wrapper = strip({ compactTiles: false, buefy: { modal: { open: vi.fn() } } })
 			await settle()
@@ -2243,6 +2289,13 @@ describe('health strip, rich cards', () => {
 		expect(open).toHaveBeenCalledTimes(1)
 		expect(open.mock.calls[0][0].props).toBeUndefined()
 		wrapper.unmount()
+
+		// the same line, said for a clone
+		const cloning = strip({ compactTiles: false, operations: [{ kind: 'rebuild' }], rebuildJob: { phase: 'apps', mode: 'clone' } })
+		await settle()
+		expect(cloning.find('.attention-item').text()).toContain('A clone of a box is open.')
+		expect(cloning.find('[data-key="backup"]').text()).toContain('A clone of a box is open.')
+		cloning.unmount()
 
 		// a reader cannot open it: no line of attention
 		const reader = strip({ compactTiles: false, operations: [{ kind: 'rebuild' }], getters: { canWrite: false, canReadModule: () => true } })

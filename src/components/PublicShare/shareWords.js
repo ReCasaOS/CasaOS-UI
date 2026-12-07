@@ -103,7 +103,7 @@ export function shareErrorText(e, t) {
 
 export function leaveWarning(status, t) {
 	if (sharedApps(status).length) {
-		return t('The public addresses of your shared apps stop answering, and the name {name} is released.', { name: status.name })
+		return t('The public addresses of your shared apps stop answering, and the name {name} is given back: nobody, this box included, can take it again for about four months.', { name: status.name })
 	}
-	return status?.name ? t('The public name {name} is released.', { name: status.name }) : ''
+	return status?.name ? t('The public name {name} is given back: nobody, this box included, can take it again for about four months.', { name: status.name }) : ''
 }
