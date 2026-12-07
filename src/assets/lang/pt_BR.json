@@ -3305,6 +3305,8 @@
   "All": "Todos",
   "Open the Terminal full screen": "Abrir o Terminal em tela cheia",
   "Login incorrect": "Login incorreto",
+  "Password or private key": "Senha ou chave privada",
+  "Passphrase": "Frase secreta",
   "1 folder": "1 pasta",
   "{count} folders": "{count} pastas",
   "Add folder": "Adicionar pasta",

@@ -16,6 +16,10 @@ function fakeTerminal() {
 		written: '',
 		write: vi.fn((s) => { term.written += s }),
 		reset: vi.fn(),
+		loadAddon: vi.fn(),
+		focus: vi.fn(),
+		cols: 100,
+		rows: 30,
 		onData: vi.fn((fn) => {
 			listeners.add(fn)
 			return { dispose: () => listeners.delete(fn) }
@@ -41,7 +45,7 @@ function card({ checkSshLogin = vi.fn(() => Promise.resolve({ data: { success: 2
 		$baseURL: 'box',
 		initSocket: vi.fn(),
 	}
-	for (const name of ['promptLogin', 'onLoginInput', 'submitLine', 'checkLogin', 'endSession'])
+	for (const name of ['promptLogin', 'onLoginInput', 'submitLine', 'checkLogin', 'endSession', 'initTerm'])
 		vm[name] = TerminalCard.methods[name].bind(vm)
 	return vm
 }
@@ -61,7 +65,7 @@ describe('the Terminal\'s console login', () => {
 		vm.promptLogin()
 		vm.term.type('root\r')
 		expect(vm.term.written).toContain('root')
-		expect(vm.term.written).toContain('Password: ')
+		expect(vm.term.written).toContain('Password or private key: ')
 
 		vm.term.type('s3cret-Pass\r')
 		await flush()
@@ -101,7 +105,7 @@ describe('the Terminal\'s console login', () => {
 		vm.term.type('pas\u007Fss\r')
 		await flush()
 		expect(vm.$api.sys.checkSshLogin).toHaveBeenCalledWith(expect.objectContaining({ username: 'root', password: 'pass' }))
-		expect(vm.term.written.match(/\b \b/g)).toHaveLength(1)
+		expect(vm.term.written.split('\b \b')).toHaveLength(2)
 	})
 
 	it('starts over on Ctrl+C', () => {
@@ -193,5 +197,104 @@ describe('the Terminal opening full screen', () => {
 		expect(vm.fullscreen).toBe(true)
 		vi.useRealTimers()
 		localStorage.clear()
+	})
+})
+
+// #262: a key-only box (a cloud VM whose user has no password) logs in with a private key
+// pasted at the password prompt; the key is kept for this connection only
+const KEY = '-----BEGIN OPENSSH PRIVATE KEY-----\rb3BlbnNzaC1rZXktdjEAAAAA\rQUFBQUFB\r-----END OPENSSH PRIVATE KEY-----\r'
+
+describe('the Terminal\'s login with a private key', () => {
+	beforeEach(() => localStorage.clear())
+
+	it('takes a key pasted at the password prompt, and shows none of it', async () => {
+		const vm = card()
+		vm.promptLogin()
+		vm.term.type('ubuntu\r')
+		vm.term.type(KEY)
+		await flush()
+		const sent = vm.$api.sys.checkSshLogin.mock.calls[0][0]
+		expect(sent).toEqual({ username: 'ubuntu', port: '22', private_key: '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\nQUFBQUFB\n-----END OPENSSH PRIVATE KEY-----\n', passphrase: '' })
+		expect(vm.term.written).not.toContain('b3Blbn')
+		expect(vm.term.written).not.toContain('BEGIN')
+		// one line end for the whole key, not a blank line per line of it
+		expect(vm.term.written.endsWith('Password or private key: \r\n')).toBe(true)
+		expect(vm.initSocket).toHaveBeenCalled()
+	})
+
+	it('puts no secret in the socket address, and sends it first on the socket', async () => {
+		const vm = card()
+		vm.promptLogin()
+		vm.term.type('ubuntu:2222\r')
+		vm.term.type(KEY)
+		await flush()
+		expect(vm.wsUrl).toBe('ws://box/v1/sys/wsssh?username=ubuntu&port=2222&token=jwt')
+		const socket = { send: vi.fn() }
+		vm.socket = socket
+		vm.initTerm()
+		expect(JSON.parse(socket.send.mock.calls[0][0])).toEqual({ type: 'login', private_key: expect.stringContaining('b3Blbn'), passphrase: '' })
+		expect(JSON.parse(socket.send.mock.calls[1][0]).type).toBe('resize')
+		expect(vm.pendingLogin).toBeNull()
+	})
+
+	it('sends a password on the socket too, never in the address', async () => {
+		const vm = card()
+		vm.promptLogin()
+		vm.term.type('root\rs3cret\r')
+		await flush()
+		expect(vm.wsUrl).not.toContain('s3cret')
+		expect(vm.wsUrl).not.toContain('password')
+		const socket = { send: vi.fn() }
+		vm.socket = socket
+		vm.initTerm()
+		expect(JSON.parse(socket.send.mock.calls[0][0])).toEqual({ type: 'login', password: 's3cret' })
+	})
+
+	it('asks for the passphrase when the key needs one, then logs in with both', async () => {
+		const checkSshLogin = vi.fn()
+			.mockRejectedValueOnce(Object.assign(new Error('x'), { response: { data: { data: { reason: 'passphrase_needed', message: 'This key is protected by a passphrase.' } } } }))
+			.mockResolvedValueOnce({ data: { success: 200 } })
+		const vm = card({ checkSshLogin })
+		vm.promptLogin()
+		vm.term.type('ubuntu\r')
+		vm.term.type(KEY)
+		await flush()
+		expect(vm.term.written.endsWith('Passphrase: ')).toBe(true)
+		vm.term.type('my pass\r')
+		await flush()
+		expect(checkSshLogin.mock.calls[1][0]).toEqual(expect.objectContaining({ private_key: expect.stringContaining('b3Blbn'), passphrase: 'my pass' }))
+		expect(vm.term.written).not.toContain('my pass')
+		expect(vm.initSocket).toHaveBeenCalled()
+	})
+
+	it('says why a key is refused, and forgets the key', async () => {
+		const vm = card({ checkSshLogin: vi.fn(() => Promise.reject(Object.assign(new Error('x'), { response: { data: { data: { reason: 'refused', message: 'The box refused this user with this key.' } } } }))) })
+		vm.promptLogin()
+		vm.term.type('ubuntu\r')
+		vm.term.type(KEY)
+		await flush()
+		expect(vm.term.written).toContain('Login incorrect (The box refused this user with this key.)')
+		expect(vm.term.written.endsWith('recasaos login: ')).toBe(true)
+		expect(vm.sshKey).toBe('')
+		expect(vm.pendingLogin).toBeNull()
+	})
+
+	it('forgets a half-pasted key on Ctrl+C', () => {
+		const vm = card()
+		vm.promptLogin()
+		vm.term.type('ubuntu\r-----BEGIN OPENSSH PRIVATE KEY-----\rb3Bl')
+		vm.term.type('\u0003')
+		expect(vm.sshKey).toBe('')
+		expect(vm.line).toBe('')
+		expect(vm.step).toBe('user')
+	})
+
+	it('keeps no secret in the browser\'s storage', async () => {
+		const vm = card()
+		vm.promptLogin()
+		vm.term.type('ubuntu\r')
+		vm.term.type(KEY)
+		await flush()
+		expect(JSON.stringify({ ...localStorage })).not.toContain('b3Blbn')
 	})
 })

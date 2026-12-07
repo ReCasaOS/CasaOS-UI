@@ -40,11 +40,16 @@ export default {
 			state: true,
 			isVaild: false,
 			wsUrl: '',
-			// the login typed at the prompt: step user, then password
+			// the login typed at the prompt: step user, then password, or a
+			// private key pasted there (step key), then its passphrase if it has one
 			step: 'user',
 			line: '',
 			sshUser: '',
 			sshPassword: '',
+			sshKey: '',
+			sshPassphrase: '',
+			// the secret the socket sends first, never in its address
+			pendingLogin: null,
 			sshPort: 22,
 			inputHandler: null,
 		}
@@ -81,6 +86,7 @@ export default {
 		clearTimeout(this.startTimer)
 		// the close that follows must not bring the login back on a terminal that is gone
 		this.isVaild = false
+		this.pendingLogin = null
 		this.inputHandler?.dispose()
 		this.inputHandler = null
 		if (this.socket) {
@@ -98,6 +104,9 @@ export default {
 			const last = localStorage.getItem(LOGIN_USER_KEY) || ''
 			this.step = 'user'
 			this.line = ''
+			this.sshKey = ''
+			this.sshPassphrase = ''
+			this.pendingLogin = null
 			// a console's prompt is not translated
 			this.term.write(`\r\n${CONSOLE_NAME} login${last ? ` (${last})` : ''}: `)
 			this.inputHandler?.dispose()
@@ -115,8 +124,15 @@ export default {
 				}
 				previous = ch
 				if (ch === '\r' || lf) {
-					this.term.write('\r\n')
+					// a pasted key's lines end on the prompt's own line, not one blank line each
+					const inKey = this.step === 'key' || (this.step === 'password' && this.line.startsWith('-----BEGIN'))
+					if (!inKey) {
+						this.term.write('\r\n')
+					}
 					this.submitLine(last)
+					if (inKey && !this.inputHandler) { // the END line: the key is sent
+						this.term.write('\r\n')
+					}
 					// the password was sent: what follows is not the login's
 					if (!this.inputHandler) {
 						return
@@ -156,10 +172,25 @@ export default {
 				this.sshPort = port
 				this.step = 'password'
 				this.line = ''
-				this.term.write(`${this.$t('Password')}: `)
+				this.term.write(`${this.$t('Password or private key')}: `)
 				return
 			}
-			this.sshPassword = this.line
+			if (this.step === 'password' && this.line.startsWith('-----BEGIN')) {
+				this.step = 'key'
+			}
+			if (this.step === 'key') {
+				// a pasted key comes line by line, up to its END line
+				this.sshKey += `${this.line}\n`
+				const ended = /^-----END .*-----$/.test(this.line.trim())
+				this.line = ''
+				if (!ended) {
+					return
+				}
+			} else if (this.step === 'passphrase') {
+				this.sshPassphrase = this.line
+			} else {
+				this.sshPassword = this.line
+			}
 			this.line = ''
 			this.inputHandler?.dispose()
 			this.inputHandler = null
@@ -167,25 +198,37 @@ export default {
 		},
 		async checkLogin() {
 			this.$messageBus('terminallogs_connect')
-			const postData = {
-				username: String(this.sshUser),
-				password: String(this.sshPassword),
-				port: String(this.sshPort),
-			}
+			const where = { username: String(this.sshUser), port: String(this.sshPort) }
+			const secret = this.sshKey
+				? { private_key: this.sshKey, passphrase: this.sshPassphrase }
+				: { password: String(this.sshPassword) }
 			try {
-				await this.$api.sys.checkSshLogin(postData)
+				await this.$api.sys.checkSshLogin({ ...where, ...secret })
 				localStorage.setItem(LOGIN_USER_KEY, this.sshUser)
 				localStorage.setItem(LOGIN_PORT_KEY, String(this.sshPort))
 				this.isVaild = true
-				postData.token = this.$store.state.access_token
-				this.wsUrl = `${this.$wsProtocol}//${this.$baseURL}/v1/sys/wsssh?${qs.stringify(postData)}`
+				this.pendingLogin = { type: 'login', ...secret }
+				this.wsUrl = `${this.$wsProtocol}//${this.$baseURL}/v1/sys/wsssh?${qs.stringify({ ...where, token: this.$store.state.access_token })}`
 				this.initSocket()
 			} catch (error) {
-				const why = error.response?.data?.data || error.message
+				const data = error.response?.data?.data
+				if (data?.reason === 'passphrase_needed' && this.sshKey) {
+					this.step = 'passphrase'
+					this.line = ''
+					this.term.write(`${this.$t('Passphrase')}: `)
+					this.inputHandler = this.term.onData(input => this.onLoginInput(input, ''))
+					return
+				}
+				// a core of before #262 answers a sentence, not a reason and a message
+				const why = data?.message || data || error.message
 				this.term.write(`\r\n${this.$t('Login incorrect')}${why ? ` (${why})` : ''}\r\n`)
 				this.promptLogin()
 			} finally {
 				this.sshPassword = ''
+				if (this.step !== 'passphrase') {
+					this.sshKey = ''
+					this.sshPassphrase = ''
+				}
 			}
 		},
 		toggleFullScreen() {
@@ -210,6 +253,10 @@ export default {
 		},
 		// the session: the terminal talks to the socket from now on
 		initTerm() {
+			if (this.pendingLogin) {
+				this.socket.send(JSON.stringify(this.pendingLogin))
+				this.pendingLogin = null
+			}
 			this.attach = new AttachAddon(this.socket)
 			this.term.loadAddon(this.attach)
 			this.term.focus()
@@ -250,6 +297,7 @@ export default {
 			this.socket?.close()
 			this.socket = null
 			this.isVaild = false
+			this.pendingLogin = null
 			if (!this.initWsUrl) {
 				// whatever the session left on (bracketed paste, the alternate screen of
 				// vim) would garble the prompt or a pasted password
