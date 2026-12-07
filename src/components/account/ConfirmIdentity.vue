@@ -97,9 +97,3 @@ export default {
 	},
 }
 </script>
-
-<style lang="scss" scoped>
-.confirm-identity {
-	white-space: normal;
-}
-</style>

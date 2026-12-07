@@ -203,7 +203,6 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-// The account panel sits in the top bar's dropdown, whose items are nowrap.
 ._steps {
 	display: flex;
 	flex-wrap: wrap;
@@ -256,10 +255,6 @@ export default {
 ._key {
 	flex: 1 1 8rem;
 	min-width: 0;
-}
-
-.two-factor {
-	white-space: normal;
 }
 
 // Bulma caps any image inside a .navbar-item at 1.75rem, and the account panel
