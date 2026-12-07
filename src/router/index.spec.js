@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { keepKey, keptKey } from '@/components/logsAndTerminal/terminalLogin'
 import router from '@/router'
 import api from '@/service/api'
 import store from '@/store'
@@ -47,6 +48,15 @@ describe('forgetting the session', () => {
 		expect(localStorage.getItem('access_token')).toBeNull()
 		expect(store.state.access_token).toBe('')
 		expect(store.state.refresh_token).toBe('')
+	})
+
+	it('forgets the key the Terminal kept for this tab', async () => {
+		signedIn()
+		keepKey({ user: 'ubuntu', port: 22, privateKey: 'k', passphrase: 'p', name: 'id.ppk' })
+
+		await router.push('/logout')
+
+		expect(keptKey()).toBeNull()
 	})
 
 	it('clears the store too when the system asks to be set up again', async () => {

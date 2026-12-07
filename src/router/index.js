@@ -8,7 +8,7 @@
  */
 
 import { createRouter, createWebHashHistory } from 'vue-router'
-import { LOGIN_PORT_KEY, LOGIN_USER_KEY } from '@/components/logsAndTerminal/terminalLogin'
+import { forgetKey, LOGIN_PORT_KEY, LOGIN_USER_KEY } from '@/components/logsAndTerminal/terminalLogin'
 import api from '@/service/api'
 import store from '@/store'
 import { loginStyleOf } from '@/views/loginStyle'
@@ -85,6 +85,8 @@ router.beforeEach(async (to, from, next) => {
 		// the Terminal's last login is the signed-in person's, not the next one's
 		localStorage.removeItem(LOGIN_USER_KEY)
 		localStorage.removeItem(LOGIN_PORT_KEY)
+		// and the key the Terminal kept for this tab
+		forgetKey()
 		return next('/login')
 	}
 

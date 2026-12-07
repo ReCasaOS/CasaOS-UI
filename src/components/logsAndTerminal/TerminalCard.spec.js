@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import TerminalCard from './TerminalCard.vue'
-import { FULLSCREEN_KEY, LOGIN_PORT_KEY, LOGIN_USER_KEY } from './terminalLogin'
+import { forgetKey, FULLSCREEN_KEY, keepKey, keptKey, LOGIN_PORT_KEY, LOGIN_USER_KEY } from './terminalLogin'
 
 vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
 vi.mock('@xterm/xterm', () => ({ Terminal: class {} }))
@@ -45,7 +45,7 @@ function card({ checkSshLogin = vi.fn(() => Promise.resolve({ data: { success: 2
 		$baseURL: 'box',
 		initSocket: vi.fn(),
 	}
-	for (const name of ['promptLogin', 'onLoginInput', 'submitLine', 'checkLogin', 'endSession', 'initTerm'])
+	for (const name of ['promptLogin', 'onLoginInput', 'submitLine', 'checkLogin', 'endSession', 'initTerm', 'onKeyFile', 'forgetKeptKey'])
 		vm[name] = TerminalCard.methods[name].bind(vm)
 	return vm
 }
@@ -300,5 +300,202 @@ describe('the Terminal\'s login with a private key', () => {
 		vm.term.type(KEY)
 		await flush()
 		expect(JSON.stringify({ ...localStorage })).not.toContain('b3Blbn')
+	})
+})
+
+// #262 lot 2: a key chosen from a file, PuTTY's .ppk files, and the key kept while the dashboard tab is open
+const PPK = 'PuTTY-User-Key-File-3: ssh-ed25519\nEncryption: none\nComment: test\nPublic-Lines: 1\nAAAAC3NzaC1lZDI1NTE5\nPrivate-Lines: 1\nAAAAIQCs0ZXN0\nPrivate-MAC: 0123abcd\n'
+const refused = (reason, message) => Promise.reject(Object.assign(new Error('x'), { response: { data: { data: { reason, message } } } }))
+const chosen = (text, name = 'id.ppk') => ({ target: { files: [new File([text], name)], value: 'C:\\fakepath\\id.ppk' } })
+
+describe('the Terminal\'s key file, and the key kept for the tab', () => {
+	beforeEach(() => {
+		localStorage.clear()
+		forgetKey()
+	})
+
+	it('logs in with a chosen key file, as the user the prompt offers', async () => {
+		localStorage.setItem(LOGIN_USER_KEY, 'ubuntu')
+		const vm = card()
+		vm.promptLogin()
+		const event = chosen(PPK)
+		await vm.onKeyFile(event)
+		await flush()
+		expect(vm.$api.sys.checkSshLogin).toHaveBeenCalledWith({ username: 'ubuntu', port: '22', private_key: PPK, passphrase: '' })
+		expect(event.target.value).toBe('')
+		expect(vm.term.written).not.toContain('PuTTY')
+		expect(vm.initSocket).toHaveBeenCalled()
+	})
+
+	it('keeps a chosen key until the user name is typed', async () => {
+		const vm = card()
+		vm.promptLogin()
+		await vm.onKeyFile(chosen(PPK))
+		await flush()
+		expect(vm.$api.sys.checkSshLogin).not.toHaveBeenCalled()
+		vm.term.type('ubuntu:2222\r')
+		await flush()
+		expect(vm.$api.sys.checkSshLogin).toHaveBeenCalledWith(expect.objectContaining({ username: 'ubuntu', port: '2222', private_key: PPK }))
+		expect(vm.term.written).not.toContain('Password or private key')
+	})
+
+	it('takes a chosen file at the password prompt too', async () => {
+		const vm = card()
+		vm.promptLogin()
+		vm.term.type('ubuntu\rhalf typ')
+		await vm.onKeyFile(chosen(PPK))
+		await flush()
+		expect(vm.$api.sys.checkSshLogin).toHaveBeenCalledWith({ username: 'ubuntu', port: '22', private_key: PPK, passphrase: '' })
+	})
+
+	it('takes a pasted .ppk, up to its Private-MAC line, and shows none of it', async () => {
+		const vm = card()
+		vm.promptLogin()
+		vm.term.type('ubuntu\r')
+		vm.term.type(PPK.replaceAll('\n', '\r'))
+		await flush()
+		expect(vm.$api.sys.checkSshLogin.mock.calls[0][0].private_key).toBe(PPK)
+		expect(vm.term.written).not.toContain('PuTTY')
+		expect(vm.term.written.endsWith('Password or private key: \r\n')).toBe(true)
+	})
+
+	it('asks for the passphrase of an encrypted key file', async () => {
+		const checkSshLogin = vi.fn()
+			.mockImplementationOnce(() => refused('passphrase_needed', 'This key is protected by a passphrase.'))
+			.mockResolvedValueOnce({ data: { success: 200 } })
+		localStorage.setItem(LOGIN_USER_KEY, 'ubuntu')
+		const vm = card({ checkSshLogin })
+		vm.promptLogin()
+		await vm.onKeyFile(chosen(PPK))
+		await flush()
+		expect(vm.term.written.endsWith('Passphrase: ')).toBe(true)
+		vm.term.type('correct horse\r')
+		await flush()
+		expect(checkSshLogin.mock.calls[1][0]).toEqual({ username: 'ubuntu', port: '22', private_key: PPK, passphrase: 'correct horse' })
+		expect(vm.term.written).not.toContain('correct horse')
+	})
+
+	it('keeps the key for the tab: the terminal opened again logs in with Enter, asking nothing', async () => {
+		localStorage.setItem(LOGIN_USER_KEY, 'ubuntu')
+		const checkSshLogin = vi.fn()
+			.mockImplementationOnce(() => refused('passphrase_needed', ''))
+			.mockResolvedValue({ data: { success: 200 } })
+		const first = card({ checkSshLogin })
+		first.promptLogin()
+		await first.onKeyFile(chosen(PPK))
+		await flush()
+		first.term.type('correct horse\r')
+		await flush()
+		expect(keptKey()).toEqual({ user: 'ubuntu', port: 22, privateKey: PPK, passphrase: 'correct horse', name: 'id.ppk' })
+		expect(first.kept.name).toBe('id.ppk')
+
+		const again = card({ checkSshLogin })
+		again.promptLogin()
+		expect(again.kept.name).toBe('id.ppk')
+		again.term.type('\r')
+		await flush()
+		expect(checkSshLogin).toHaveBeenLastCalledWith({ username: 'ubuntu', port: '22', private_key: PPK, passphrase: 'correct horse' })
+		expect(again.term.written).not.toContain('Password or private key')
+		expect(again.term.written).not.toContain('Passphrase')
+		expect(again.initSocket).toHaveBeenCalled()
+	})
+
+	it('keeps a pasted key too', async () => {
+		const vm = card()
+		vm.promptLogin()
+		vm.term.type('ubuntu\r')
+		vm.term.type(KEY)
+		await flush()
+		expect(keptKey()).toEqual(expect.objectContaining({ user: 'ubuntu', port: 22, privateKey: expect.stringContaining('b3Blbn'), name: '' }))
+	})
+
+	it('uses the kept key only for its user and port', async () => {
+		keepKey({ user: 'ubuntu', port: 22, privateKey: PPK, passphrase: '', name: 'id.ppk' })
+		const vm = card()
+		vm.promptLogin()
+		vm.term.type('root\r')
+		expect(vm.term.written.endsWith('Password or private key: ')).toBe(true)
+		vm.term.type('\u0003')
+		vm.term.type('ubuntu:2222\r')
+		expect(vm.term.written.endsWith('Password or private key: ')).toBe(true)
+		expect(vm.$api.sys.checkSshLogin).not.toHaveBeenCalled()
+	})
+
+	it('forgets the kept key on "Use another key"', () => {
+		keepKey({ user: 'ubuntu', port: 22, privateKey: PPK, passphrase: '', name: 'id.ppk' })
+		const vm = card()
+		vm.promptLogin()
+		vm.forgetKeptKey()
+		expect(keptKey()).toBeNull()
+		expect(vm.kept).toBeNull()
+		vm.term.type('ubuntu\r')
+		expect(vm.term.written.endsWith('Password or private key: ')).toBe(true)
+	})
+
+	it('forgets the kept key when a login with it is refused', async () => {
+		keepKey({ user: 'ubuntu', port: 22, privateKey: PPK, passphrase: '', name: 'id.ppk' })
+		const vm = card({ checkSshLogin: vi.fn(() => refused('refused', 'The box refused this user with this key.')) })
+		vm.promptLogin()
+		vm.term.type('ubuntu\r')
+		await flush()
+		expect(vm.term.written).toContain('Login incorrect (The box refused this user with this key.)')
+		expect(keptKey()).toBeNull()
+		expect(vm.kept).toBeNull()
+	})
+
+	it('keeps the kept key when another key is refused', async () => {
+		keepKey({ user: 'ubuntu', port: 22, privateKey: PPK, passphrase: '', name: 'id.ppk' })
+		const vm = card({ checkSshLogin: vi.fn(() => refused('refused', 'no')) })
+		vm.promptLogin()
+		vm.term.type('root\r')
+		vm.term.type(KEY)
+		await flush()
+		expect(keptKey().name).toBe('id.ppk')
+	})
+
+	it('sends a file that is not a key to the box, which says so; nothing is kept', async () => {
+		localStorage.setItem(LOGIN_USER_KEY, 'ubuntu')
+		const vm = card({ checkSshLogin: vi.fn(() => refused('key_unreadable', 'This is not a private key in OpenSSH, PEM or PuTTY (.ppk) format, or its type is not supported.')) })
+		vm.promptLogin()
+		await vm.onKeyFile(chosen('hello', 'notes.txt'))
+		await flush()
+		expect(vm.term.written).toContain('Login incorrect (This is not a private key in OpenSSH, PEM or PuTTY (.ppk) format')
+		expect(keptKey()).toBeNull()
+		expect(vm.term.written.endsWith('recasaos login (ubuntu): ')).toBe(true)
+	})
+
+	it('reads no more of a big file than the box takes', async () => {
+		localStorage.setItem(LOGIN_USER_KEY, 'ubuntu')
+		const vm = card()
+		vm.promptLogin()
+		await vm.onKeyFile(chosen('x'.repeat(200_000), 'big.iso'))
+		await flush()
+		expect(vm.$api.sys.checkSshLogin.mock.calls[0][0].private_key).toHaveLength(64 << 10)
+	})
+
+	it('keeps the key nowhere in the browser: storage, cookies, IndexedDB, the socket address', async () => {
+		const setItem = vi.spyOn(Storage.prototype, 'setItem')
+		const idb = globalThis.indexedDB
+		globalThis.indexedDB = { open: vi.fn() }
+		try {
+			localStorage.setItem(LOGIN_USER_KEY, 'ubuntu')
+			const vm = card()
+			vm.promptLogin()
+			await vm.onKeyFile(chosen(PPK))
+			await flush()
+			const again = card()
+			again.promptLogin()
+			again.term.type('\r')
+			await flush()
+			for (const call of setItem.mock.calls)
+				expect(call.join(' ')).not.toContain('AAAAIQ')
+			expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain('AAAAIQ')
+			expect(document.cookie).not.toContain('AAAAIQ')
+			expect(globalThis.indexedDB.open).not.toHaveBeenCalled()
+			expect(again.wsUrl).toBe('ws://box/v1/sys/wsssh?username=ubuntu&port=22&token=jwt')
+		} finally {
+			globalThis.indexedDB = idb
+			setItem.mockRestore()
+		}
 	})
 })

@@ -8,6 +8,22 @@
 		<div id="terminal">
 			<div id="xterm" :class="[fullscreen ? 'fullheight' : 'sheight']" class="xterm"></div>
 		</div>
+		<!-- #262: a key file instead of a pasted key; the key of the last login, kept for this tab -->
+		<div v-if="!initWsUrl && (kept || !isVaild)" class="key-bar is-flex is-align-items-center mt-2 pr-2">
+			<template v-if="kept">
+				<b-icon class="mr-1" icon="key-outline" size="is-small"></b-icon>
+				<span class="key-bar-text">{{ $t('Key kept until this tab is closed') }}{{ kept.name ? `: ${kept.name}` : '' }}</span>
+				<button class="button is-small is-dark ml-2" type="button" @click="forgetKeptKey">{{ $t('Use another key') }}</button>
+			</template>
+			<template v-else>
+				<button class="button is-small is-dark" type="button" @click="$refs.keyFile.click()">
+					<b-icon icon="key-outline" size="is-small"></b-icon>
+					<span>{{ $t('Choose a key file') }}</span>
+				</button>
+				<span v-if="keyName" class="key-bar-text ml-2">{{ keyName }}</span>
+			</template>
+			<input ref="keyFile" class="is-hidden" type="file" @change="onKeyFile">
+		</div>
 	</fullscreen>
 </template>
 
@@ -16,7 +32,7 @@ import { AttachAddon } from '@xterm/addon-attach'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import qs from 'qs'
-import { LOGIN_PORT_KEY, LOGIN_USER_KEY, opensFullScreen, parseLogin } from './terminalLogin'
+import { endsKey, forgetKey, keepKey, keptKey, KEY_FILE_MAX_BYTES, LOGIN_PORT_KEY, LOGIN_USER_KEY, opensFullScreen, parseLogin, startsKey } from './terminalLogin'
 import '@xterm/xterm/css/xterm.css'
 
 const fitAddon = new FitAddon()
@@ -48,6 +64,12 @@ export default {
 			sshPassword: '',
 			sshKey: '',
 			sshPassphrase: '',
+			// the name of a chosen key file, shown until the login
+			keyName: '',
+			// the user the prompt offers
+			lastUser: '',
+			// the key kept for this tab (terminalLogin.js), as the bar shows it
+			kept: keptKey(),
 			// the secret the socket sends first, never in its address
 			pendingLogin: null,
 			sshPort: 22,
@@ -104,8 +126,11 @@ export default {
 			const last = localStorage.getItem(LOGIN_USER_KEY) || ''
 			this.step = 'user'
 			this.line = ''
+			this.lastUser = last
 			this.sshKey = ''
 			this.sshPassphrase = ''
+			this.keyName = ''
+			this.kept = keptKey()
 			this.pendingLogin = null
 			// a console's prompt is not translated
 			this.term.write(`\r\n${CONSOLE_NAME} login${last ? ` (${last})` : ''}: `)
@@ -125,7 +150,7 @@ export default {
 				previous = ch
 				if (ch === '\r' || lf) {
 					// a pasted key's lines end on the prompt's own line, not one blank line each
-					const inKey = this.step === 'key' || (this.step === 'password' && this.line.startsWith('-----BEGIN'))
+					const inKey = this.step === 'key' || (this.step === 'password' && startsKey(this.line))
 					if (!inKey) {
 						this.term.write('\r\n')
 					}
@@ -170,18 +195,31 @@ export default {
 				}
 				this.sshUser = user
 				this.sshPort = port
-				this.step = 'password'
 				this.line = ''
+				// a key file chosen at this prompt, or the key kept for this user and port: no more questions
+				const kept = keptKey()
+				if (!this.sshKey && kept?.user === user && kept.port === port) {
+					this.sshKey = kept.privateKey
+					this.sshPassphrase = kept.passphrase
+					this.keyName = kept.name
+				}
+				if (this.sshKey) {
+					this.inputHandler?.dispose()
+					this.inputHandler = null
+					this.checkLogin()
+					return
+				}
+				this.step = 'password'
 				this.term.write(`${this.$t('Password or private key')}: `)
 				return
 			}
-			if (this.step === 'password' && this.line.startsWith('-----BEGIN')) {
+			if (this.step === 'password' && startsKey(this.line)) {
 				this.step = 'key'
 			}
 			if (this.step === 'key') {
 				// a pasted key comes line by line, up to its END line
 				this.sshKey += `${this.line}\n`
-				const ended = /^-----END .*-----$/.test(this.line.trim())
+				const ended = endsKey(this.line)
 				this.line = ''
 				if (!ended) {
 					return
@@ -204,6 +242,10 @@ export default {
 				: { password: String(this.sshPassword) }
 			try {
 				await this.$api.sys.checkSshLogin({ ...where, ...secret })
+				if (this.sshKey) {
+					keepKey({ user: this.sshUser, port: this.sshPort, privateKey: this.sshKey, passphrase: this.sshPassphrase, name: this.keyName })
+					this.kept = keptKey()
+				}
 				localStorage.setItem(LOGIN_USER_KEY, this.sshUser)
 				localStorage.setItem(LOGIN_PORT_KEY, String(this.sshPort))
 				this.isVaild = true
@@ -221,6 +263,10 @@ export default {
 					this.inputHandler = this.term.onData(input => this.onLoginInput(input, ''))
 					return
 				}
+				// a refused login with the kept key: it is forgotten
+				if (this.sshKey && keptKey()?.privateKey === this.sshKey) {
+					forgetKey()
+				}
 				this.sshKey = ''
 				this.sshPassphrase = ''
 				// a core of before #262 answers a sentence, not a reason and a message
@@ -230,6 +276,41 @@ export default {
 			} finally {
 				this.sshPassword = ''
 			}
+		},
+		// A key file chosen with the bar's button: read here, as text, and sent as a pasted key is.
+		async onKeyFile(event) {
+			const file = event.target.files?.[0]
+			// choosing the same file again is a change too
+			event.target.value = ''
+			// none while a login is on its way or a session is open
+			if (!file || this.isVaild || !this.inputHandler) {
+				return
+			}
+			// a file that is no key is sent all the same: the box says what it is not
+			this.sshKey = await file.slice(0, KEY_FILE_MAX_BYTES).text()
+			this.sshPassphrase = ''
+			this.keyName = file.name
+			this.term.focus()
+			if (this.step === 'user') {
+				// the user the prompt offers, or the one typed; otherwise the key waits for it
+				if (this.line || this.lastUser) {
+					this.term.write('\r\n')
+					this.submitLine(this.lastUser)
+				}
+				return
+			}
+			this.step = 'password'
+			this.line = ''
+			this.inputHandler?.dispose()
+			this.inputHandler = null
+			this.term.write('\r\n')
+			this.checkLogin()
+		},
+		// "Use another key": the next login asks for the key again
+		forgetKeptKey() {
+			forgetKey()
+			this.kept = null
+			this.term.focus()
 		},
 		toggleFullScreen() {
 			this.fullscreen = !this.fullscreen
@@ -353,6 +434,18 @@ export default {
 	height: 100%;
 	min-height: 35rem;
 	font-size: 0.75rem;
+}
+
+.key-bar {
+	min-height: 1.75rem;
+	color: #c8c8c8;
+	font-size: 0.8125rem;
+	flex-wrap: wrap;
+	gap: 0.25rem 0;
+}
+
+.key-bar-text {
+	overflow-wrap: anywhere;
 }
 
 .xterm {
