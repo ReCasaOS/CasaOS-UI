@@ -4,25 +4,24 @@
 		<a class="fullscreen-button" @click="toggleFullScreen">
 			<b-icon :icon="buttonIcon"></b-icon>
 		</a>
-		<!-- As a console, and as ZimaOS: the terminal at once, its login inside -->
-		<div id="terminal">
-			<div id="xterm" :class="[fullscreen ? 'fullheight' : 'sheight']" class="xterm"></div>
-		</div>
 		<!-- #262: a key file instead of a pasted key; the key of the last login, kept for this tab -->
-		<div v-if="!initWsUrl && (kept || !isVaild)" class="key-bar is-flex is-align-items-center mt-2 pr-2">
+		<div v-if="showKeyBar" class="key-bar is-flex is-align-items-center mb-2">
 			<template v-if="kept">
-				<b-icon class="mr-1" icon="key-outline" size="is-small"></b-icon>
-				<span class="key-bar-text">{{ $t('Key kept until this tab is closed') }}{{ kept.name ? `: ${kept.name}` : '' }}</span>
-				<button class="button is-small is-dark ml-2" type="button" @click="forgetKeptKey">{{ $t('Use another key') }}</button>
+				<span class="key-bar-text"><b-icon class="mr-1" icon="key-outline" size="is-small"></b-icon>{{ $t('Key kept until this tab is closed') }}<template v-if="kept.name"> · {{ kept.name }}</template></span>
+				<button class="button is-small is-dark" type="button" @click="forgetKeptKey">{{ $t('Use another key') }}</button>
 			</template>
 			<template v-else>
 				<button class="button is-small is-dark" type="button" @click="$refs.keyFile.click()">
 					<b-icon icon="key-outline" size="is-small"></b-icon>
 					<span>{{ $t('Choose a key file') }}</span>
 				</button>
-				<span v-if="keyName" class="key-bar-text ml-2">{{ keyName }}</span>
+				<span v-if="keyName" class="key-bar-text">{{ keyName }}</span>
 			</template>
 			<input ref="keyFile" class="is-hidden" type="file" @change="onKeyFile">
+		</div>
+		<!-- As a console, and as ZimaOS: the terminal at once, its login inside -->
+		<div id="terminal" :class="{ 'with-bar': showKeyBar }">
+			<div id="xterm" :class="[fullscreen ? 'fullheight' : 'sheight']" class="xterm"></div>
 		</div>
 	</fullscreen>
 </template>
@@ -80,8 +79,18 @@ export default {
 		buttonSzie() {
 			return this.$store.state.device == 'mobile' ? 'is-small' : ''
 		},
+		// the key bar: on the system terminal, at the login or while a key is kept
+		showKeyBar() {
+			return !this.initWsUrl && (Boolean(this.kept) || !this.isVaild)
+		},
 		buttonIcon() {
 			return this.fullscreen ? 'fullscreen-exit' : 'fullscreen'
+		},
+	},
+	// the bar comes and goes: full screen, the terminal fits what is left
+	watch: {
+		showKeyBar() {
+			this.onWindowResize()
 		},
 	},
 	mounted() {
@@ -434,18 +443,29 @@ export default {
 	height: 100%;
 	min-height: 35rem;
 	font-size: 0.75rem;
+
+	// full screen: the bar above takes its share of the height
+	&.with-bar {
+		height: calc(100% - 2.25rem);
+	}
 }
 
 .key-bar {
 	min-height: 1.75rem;
+	// clear of the full screen button, at the top right
+	padding-right: 2.5rem;
 	color: #c8c8c8;
 	font-size: 0.8125rem;
 	flex-wrap: wrap;
-	gap: 0.25rem 0;
+	gap: 0.375rem 0.75rem;
 }
 
 .key-bar-text {
 	overflow-wrap: anywhere;
+
+	.icon {
+		vertical-align: middle;
+	}
 }
 
 .xterm {
