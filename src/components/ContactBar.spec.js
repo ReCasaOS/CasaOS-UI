@@ -10,13 +10,14 @@ import i18n from '@/plugins/i18n'
 vi.mock('@/assets/lang', () => ({ default: { en_us: {} } }))
 
 describe('contact bar', () => {
-	it('links to the documentation, the issues, the repository and the Ko-fi page of the distribution, nothing else', () => {
+	it('links to the documentation, the issues, the repository, the Discord server and the Ko-fi page of the distribution, nothing else', () => {
 		const wrapper = mount(ContactBar, { global: { plugins: [Buefy, i18n] } })
 		const links = wrapper.findAll('a')
 		expect(links.map(a => a.attributes('href'))).toEqual([
 			'https://docs.recasaos.org',
 			'https://github.com/ReCasaOS/CasaOS/issues',
 			'https://github.com/ReCasaOS/CasaOS',
+			'https://discord.gg/DfPBChsQJs',
 			'https://ko-fi.com/recasaos',
 		])
 		for (const a of links) {

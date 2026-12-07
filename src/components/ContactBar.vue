@@ -19,6 +19,12 @@
 			</a>
 		</b-tooltip>
 
+		<b-tooltip :label="$t('Come say hi on Discord')" content-class="contact-tip" position="is-top" type="is-primary">
+			<a :aria-label="$t('Come say hi on Discord')" rel="noopener noreferrer" href="https://discord.gg/DfPBChsQJs" target="_blank">
+				<b-icon icon="forum"></b-icon>
+			</a>
+		</b-tooltip>
+
 		<!-- not in the icon font: a cup (the Material Design "coffee" glyph), coloured like the others -->
 		<b-tooltip :label="$t('Support ReCasaOS on Ko-fi')" content-class="contact-tip" position="is-top" type="is-primary">
 			<a :aria-label="$t('Support ReCasaOS on Ko-fi')" rel="noopener noreferrer" href="https://ko-fi.com/recasaos" target="_blank">
