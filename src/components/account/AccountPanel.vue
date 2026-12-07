@@ -137,7 +137,7 @@
 				</template>
 
 				<template v-else-if="state === 8">
-					<RecoveryCodesPanel @busy="isLoading = $event" @codes="codesShown = $event" @done="codesShown = false; updateUserInfo()" />
+					<RecoveryCodesPanel @busy="isLoading = $event" @codes="codesShown = $event" @token="onToken" @done="codesShown = false; updateUserInfo()" />
 				</template>
 
 				<template v-else-if="state === 6">
