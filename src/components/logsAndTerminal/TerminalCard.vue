@@ -208,6 +208,8 @@ export default {
 				localStorage.setItem(LOGIN_PORT_KEY, String(this.sshPort))
 				this.isVaild = true
 				this.pendingLogin = { type: 'login', ...secret }
+				this.sshKey = ''
+				this.sshPassphrase = ''
 				this.wsUrl = `${this.$wsProtocol}//${this.$baseURL}/v1/sys/wsssh?${qs.stringify({ ...where, token: this.$store.state.access_token })}`
 				this.initSocket()
 			} catch (error) {
@@ -219,16 +221,14 @@ export default {
 					this.inputHandler = this.term.onData(input => this.onLoginInput(input, ''))
 					return
 				}
+				this.sshKey = ''
+				this.sshPassphrase = ''
 				// a core of before #262 answers a sentence, not a reason and a message
 				const why = data?.message || data || error.message
 				this.term.write(`\r\n${this.$t('Login incorrect')}${why ? ` (${why})` : ''}\r\n`)
 				this.promptLogin()
 			} finally {
 				this.sshPassword = ''
-				if (this.step !== 'passphrase') {
-					this.sshKey = ''
-					this.sshPassphrase = ''
-				}
 			}
 		},
 		toggleFullScreen() {

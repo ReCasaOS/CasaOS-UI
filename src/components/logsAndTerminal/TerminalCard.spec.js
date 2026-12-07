@@ -265,6 +265,10 @@ describe('the Terminal\'s login with a private key', () => {
 		expect(checkSshLogin.mock.calls[1][0]).toEqual(expect.objectContaining({ private_key: expect.stringContaining('b3Blbn'), passphrase: 'my pass' }))
 		expect(vm.term.written).not.toContain('my pass')
 		expect(vm.initSocket).toHaveBeenCalled()
+		// sent with the socket's first message, kept nowhere else
+		expect(vm.sshKey).toBe('')
+		expect(vm.sshPassphrase).toBe('')
+		expect(vm.pendingLogin.passphrase).toBe('my pass')
 	})
 
 	it('says why a key is refused, and forgets the key', async () => {
