@@ -7,6 +7,7 @@
 		<!-- Content Start -->
 		<div class="contents  pt-55 contextmenu-canvas" @contextmenu.prevent="openHomeContaxtMenu">
 			<div class="container">
+				<DiscordInvite v-if="!barData.discord_invite_closed" @close="closeDiscordInvite" />
 				<!-- the beta dashboard is opt-in (Settings); the classic one stays the default -->
 				<!-- keyed by the rights: what a part decided at its creation (its widgets, cards, timers) is decided again when they change -->
 				<DashboardBeta v-if="barData.dashboard_beta && readsAModule && !hardwareInfoLoading" :key="access" :compact-tiles="Boolean(barData.dashboard_compact_tiles)" @leave="setDashboardBeta(false)" @searchBarChange="handleSearchBarChange" />
@@ -71,6 +72,7 @@ import { defineAsyncComponent } from 'vue'
 import AppSection from '@/components/Apps/AppSection.vue'
 import CoreService from '@/components/CoreService.vue'
 import DashboardBeta from '@/components/DashboardBeta.vue'
+import DiscordInvite from '@/components/DiscordInvite.vue'
 import FilePanel from '@/components/filebrowser/FilePanel.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import UpdateCompleteModal from '@/components/settings/UpdateCompleteModal.vue'
@@ -96,6 +98,7 @@ export default {
 		SearchBar,
 		AppSection,
 		DashboardBeta,
+		DiscordInvite,
 		TopBar,
 		CoreService,
 		FilePanel,
@@ -243,6 +246,15 @@ export default {
 				search_switch: searchSwitch,
 			}
 
+			const saveRes = await this.$api.users.setCustomStorage('system', this.barData)
+			if (saveRes.data.success === 200) {
+				this.barData = saveRes.data.data
+			}
+		},
+
+		// closed once, the invitation stays closed for this account: kept with its other system settings, a call every role may make
+		async closeDiscordInvite() {
+			this.barData = { ...this.barData, discord_invite_closed: true }
 			const saveRes = await this.$api.users.setCustomStorage('system', this.barData)
 			if (saveRes.data.success === 200) {
 				this.barData = saveRes.data.data
