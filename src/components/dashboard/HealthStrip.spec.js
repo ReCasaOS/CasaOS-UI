@@ -262,6 +262,9 @@ describe('health strip', () => {
 	})
 
 	it('says how long the longest run of the last go took, how much it read and where it went, and when the next one comes', async () => {
+		// hours past the daily 03:00 slot: on the real clock, a run just after 03:00 read 'within a minute'
+		vi.useFakeTimers({ toFake: ['Date'] })
+		vi.setSystemTime(new Date('2026-11-07T05:00:00Z'))
 		const wrapper = mount(HealthStrip, {
 			// the left Storage and Backups sections are those of the compact tiles
 			props: { compactTiles: true },
