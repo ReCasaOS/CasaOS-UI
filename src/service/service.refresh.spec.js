@@ -74,6 +74,46 @@ describe('a call the server refuses again with the new token', () => {
 	})
 })
 
+// Logout leaves the dashboard up for a moment with no token: a call it makes then
+// is refused, and the refresh that follows is answered after the person has
+// signed in again on the login page. That answer is the old session's, not the
+// new one's.
+describe('a refresh answered after the next sign-in', () => {
+	let held
+
+	beforeEach(() => {
+		held = []
+		localStorage.removeItem('access_token')
+		localStorage.removeItem('refresh_token')
+	})
+
+	async function signInWhileTheRefreshIsOnItsWay(answerOfTheRefresh) {
+		adapter.mockImplementation(config => config.url === '/v1/users/refresh'
+			? new Promise((resolve, reject) => held.push(() => answerOfTheRefresh(config).then(resolve, reject)))
+			: refused(config))
+
+		const stale = outcome(instance.get('/v1/sys/utilization'))
+		await vi.waitFor(() => expect(held).toHaveLength(1))
+		localStorage.setItem('access_token', 'a2')
+		localStorage.setItem('refresh_token', 'r2')
+		held[0]()
+		return stale
+	}
+
+	it('does not sign the new session out when it is refused', async () => {
+		expect(await signInWhileTheRefreshIsOnItsWay(refused)).toBe('failed')
+		expect(replace).not.toHaveBeenCalled()
+		expect(localStorage.getItem('access_token')).toBe('a2')
+	})
+
+	it('does not write the old session\'s tokens over the new ones when it is granted', async () => {
+		expect(await signInWhileTheRefreshIsOnItsWay(newToken)).toBe('failed')
+		expect(localStorage.getItem('access_token')).toBe('a2')
+		expect(localStorage.getItem('refresh_token')).toBe('r2')
+		expect(urls().filter(url => url === '/v1/sys/utilization')).toHaveLength(1)
+	})
+})
+
 // The refresh that fails turns away every call that waited for it, not only the first.
 describe('several calls waiting for a refresh that is refused', () => {
 	it('fails each of them', async () => {
