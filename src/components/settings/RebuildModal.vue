@@ -56,6 +56,8 @@
 						{{ $t('Not mounted: {paths}', { paths: app.missing.join(', ') }) }}
 					</p>
 				</div>
+				<p v-if="modulesBack.length" class="is-size-7 mt-3">{{ $t('Modules installed again: {list}', { list: modulesBack.join(', ') }) }}</p>
+				<p v-if="modulesHere.length" class="is-size-7 _has-text-gray">{{ $t('Modules already installed: {list}', { list: modulesHere.join(', ') }) }}</p>
 				<p class="is-size-7 mt-3" :class="{ 'has-text-danger': tooBig }">
 					{{ $t('About {need} needed, {free} free.', { need: size(need), free: size(check.free_bytes) }) }}
 					<template v-if="check.unknown_sizes">{{ $t('Some backups do not say their size.') }}</template>
@@ -75,6 +77,14 @@
 						{{ $t('Missing: {what}', { what: item.volume || item.source || item.destination }) }}
 					</p>
 				</div>
+				<template v-if="job.modules && job.modules.length">
+					<p class="is-size-7 mt-3">{{ $t('Modules') }}</p>
+					<div v-for="module in job.modules" :key="`module-${module.name}`" class="mb-2">
+						<span class="has-text-weight-medium">{{ module.name }}</span>
+						<span class="is-size-7"> · {{ moduleText(module) }}</span>
+						<p v-if="moduleMissing(module)" class="is-size-7 _has-text-gray">{{ $t('Install it from the Modules window.') }}</p>
+					</div>
+				</template>
 				<template v-if="job.shared && job.shared.length">
 					<p class="is-size-7 mt-3">{{ $t('Folders two apps share, left as the newer backup has them:') }}</p>
 					<p v-for="folder in job.shared" :key="folder" class="is-size-7 _has-text-gray">{{ folder }}</p>
@@ -140,7 +150,18 @@ export default {
 			return !!this.job && (this.job.phase === 'box' || this.job.phase === 'apps')
 		},
 		canResume() {
-			return this.job.phase !== 'report' || this.job.apps.some(app => app.state === 'failed' || app.state === 'partial')
+			return this.job.phase !== 'report' || this.job.apps.some(app => app.state === 'failed' || app.state === 'partial') || (this.job.modules || []).some(this.moduleMissing)
+		},
+		// in the check: the modules a rebuild installs again, and those this machine has
+		modulesBack() {
+			return ((this.check && this.check.modules) || []).filter(module => !module.installed).map(module => module.name)
+		},
+		modulesHere() {
+			return ((this.check && this.check.modules) || []).filter(module => module.installed).map(module => module.name)
+		},
+		// the modules come after the apps, while the phase is still the apps'
+		installingModules() {
+			return this.job.phase === 'apps' && (this.job.modules || []).some(module => module.state === 'running' || module.state === 'todo') && !this.job.apps.some(app => app.state === 'running' || app.state === 'todo')
 		},
 		need() {
 			return this.check.apps.filter(app => this.picked.includes(app.name) && (!this.clone || this.withData.includes(app.name))).reduce((sum, app) => sum + (app.bytes || 0), 0)
@@ -156,6 +177,9 @@ export default {
 				failed: this.$t('The rebuild stopped.'),
 				report: this.$t('The rebuild is over. Scheduled tasks wait until you close this report.'),
 			}
+
+			if (this.installingModules)
+				return this.$t('Installing the modules again…')
 
 			return texts[this.job.phase] || this.job.phase
 		},
@@ -191,6 +215,23 @@ export default {
 			}
 
 			return texts[state] || state
+		},
+		moduleMissing(module) {
+			return ['refused', 'failed', 'cut', 'skipped'].includes(module.state)
+		},
+		moduleText(module) {
+			const texts = {
+				todo: this.$t('waiting'),
+				running: this.$t('installing…'),
+				installed: this.$t('installed again'),
+				present: this.$t('already installed'),
+				refused: this.$t('not installed: refused ({code})', { code: module.code }),
+				failed: module.step ? this.$t('not installed: failed at {step} ({code})', { step: module.step, code: module.code }) : this.$t('not installed: failed ({code})', { code: module.code }),
+				cut: this.$t('not installed: the install was cut short'),
+				skipped: this.$t('not installed: the rebuild was stopped'),
+			}
+
+			return texts[module.state] || module.state
 		},
 		async load() {
 			this.isLoading = true

@@ -281,3 +281,90 @@ describe('the rebuild texts', () => {
 		expect(keys.filter(key => !(key in en) || !(key in fr))).toEqual([])
 	})
 })
+
+describe('the modules of the old box', () => {
+	const moduleKeys = [
+		'Modules installed again: {list}',
+		'Modules already installed: {list}',
+		'Installing the modules again…',
+		'installed again',
+		'already installed',
+		'installing…',
+		'not installed: refused ({code})',
+		'not installed: failed at {step} ({code})',
+		'not installed: failed ({code})',
+		'not installed: the install was cut short',
+		'not installed: the rebuild was stopped',
+		'Install it from the Modules window.',
+	]
+
+	it('names in the check the modules that come back', async () => {
+		const withModules = { ...check, modules: [{ name: 'virt', installed: false }, { name: 'vuln-scan', installed: false }, { name: 'mcp', installed: true }] }
+		const wrapper = await open({ getRebuild: none, checkRebuild: answer(withModules) })
+		expect(wrapper.text()).toContain('Modules installed again: virt, vuln-scan')
+		expect(wrapper.text()).toContain('Modules already installed: mcp')
+
+		const quiet = await open({ getRebuild: none, checkRebuild: answer(check) })
+		expect(quiet.text()).not.toContain('Modules')
+		const allHere = await open({ getRebuild: none, checkRebuild: answer({ ...check, modules: [{ name: 'mcp', installed: true }] }) })
+		expect(allHere.text()).not.toContain('Modules installed again')
+	})
+
+	it('shows the modules being installed once the apps are back', async () => {
+		const job = { phase: 'apps', destination: 'nas', apps: [{ name: 'wiki', state: 'done' }], modules: [{ name: 'mcp', state: 'running' }, { name: 'virt', state: 'todo' }] }
+		const wrapper = await open({ getRebuild: answer(job) })
+		expect(wrapper.text()).toContain('Installing the modules again…')
+		expect(wrapper.text()).toContain('mcp · installing…')
+		expect(wrapper.text()).toContain('virt · waiting')
+
+		const apps = await open({ getRebuild: answer({ ...job, apps: [{ name: 'wiki', state: 'running' }] }) })
+		expect(apps.text()).toContain('Restoring the apps, one after the other…')
+	})
+
+	it('says in the report what came of each module', async () => {
+		const resumeRebuild = vi.fn(answer(null))
+		const job = {
+			phase: 'report',
+			destination: 'nas',
+			apps: [{ name: 'wiki', state: 'done' }],
+			modules: [
+				{ name: 'a', state: 'installed' },
+				{ name: 'b', state: 'present' },
+				{ name: 'c', state: 'refused', code: 'catalogue' },
+				{ name: 'd', state: 'failed', step: 'packages', code: 'packages_failed' },
+				{ name: 'e', state: 'failed', code: 'timeout' },
+				{ name: 'f', state: 'cut' },
+				{ name: 'g', state: 'skipped' },
+			],
+		}
+		const wrapper = await open({ getRebuild: answer(job), resumeRebuild })
+		const text = wrapper.text()
+		for (const part of [
+			'a · installed again',
+			'b · already installed',
+			'c · not installed: refused (catalogue)',
+			'd · not installed: failed at packages (packages_failed)',
+			'e · not installed: failed (timeout)',
+			'f · not installed: the install was cut short',
+			'g · not installed: the rebuild was stopped',
+		])
+			expect(text).toContain(part)
+		expect(text.split('Install it from the Modules window.')).toHaveLength(6)
+		// a module that did not come back can be tried again, like an app
+		await button(wrapper, 'Try the missing ones again').trigger('click')
+		expect(resumeRebuild).toHaveBeenCalled()
+
+		const fine = await open({ getRebuild: answer({ ...job, modules: [{ name: 'a', state: 'installed' }] }) })
+		expect(button(fine, 'Try the missing ones again')).toBeUndefined()
+	})
+
+	it('has its sentences in English and in French', () => {
+		const pt = JSON.parse(readFileSync(resolve(__dirname, '../../assets/lang/pt_BR.json'), 'utf8'))
+		for (const key of moduleKeys) {
+			expect(en[key], key).toBe(key)
+			expect(fr[key], key).toBeTruthy()
+			expect(fr[key], key).not.toBe(key)
+			expect(pt[key], key).toBeTruthy()
+		}
+	})
+})
