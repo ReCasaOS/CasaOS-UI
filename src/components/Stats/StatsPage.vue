@@ -685,9 +685,11 @@ export default {
 			const ticket = this.seriesTicket
 			const key = this.selectedKey
 			try {
-				// an app: the sum of its containers; one that does not answer (gone, down) is left out of the sum
+				// an app: the sum of its containers; a container gone (404) is left out, any other failure fails the app,
+				// so that a container that did not answer never shows as a smaller sum
+				const gone = e => (e?.response?.status === 404 ? null : Promise.reject(e))
 				const raw = item.kind === 'app'
-					? sumSeries(await Promise.all(item.children.map(c => statsApi.series(c.source, c.id, this.range).catch(() => null))))
+					? sumSeries(await Promise.all(item.children.map(c => statsApi.series(c.source, c.id, this.range).catch(gone))))
 					: await statsApi.series(item.source, item.id, this.range)
 				if (!raw || !Array.isArray(raw.series)) {
 					throw Object.assign(new Error('not a series'), { response: {} })

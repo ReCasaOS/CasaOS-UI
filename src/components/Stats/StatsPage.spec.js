@@ -1142,6 +1142,17 @@ describe('an app of several containers', () => {
 		expect(settingsButton()).toBeDefined()
 	})
 
+	it('leaves out a container that is gone, but says the measurements failed when one does not answer', async () => {
+		statsApi.series.mockImplementation((source, id) => id === redis.id ? Promise.reject(failure(404)) : Promise.resolve(seriesWith({ 'cpu/total': 30 })))
+		await mountPage({ initialItem: IMMICH })
+		expect(document.querySelector('.stats-figures dd').textContent).toBe('30%')
+		wrapper.unmount()
+		statsApi.series.mockImplementation((source, id) => id === redis.id ? Promise.reject(failure(503)) : Promise.resolve(seriesWith({ 'cpu/total': 30 })))
+		await mountPage({ initialItem: IMMICH })
+		expect(document.querySelector('.stats-figures')).toBeNull()
+		expect(document.querySelector('.stats-series-error').textContent).toContain('The measurements could not be read.')
+	})
+
 	it('opens the app of a container a notification asks for', async () => {
 		await mountPage()
 		window.dispatchEvent(new CustomEvent('stats-open-item', { detail: redis.id }))
