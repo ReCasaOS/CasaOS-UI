@@ -368,3 +368,93 @@ describe('the modules of the old box', () => {
 		}
 	})
 })
+
+describe('the virtual machines of the old box', () => {
+	const vmKeys = [
+		'Virtual machines put back: {list}',
+		'Virtual machines whose disk is not on this machine: {list}',
+		'Virtual machines',
+		'Putting the virtual machines back…',
+		'put back',
+		'already here',
+		'not put back: disk not found ({detail})',
+		'not put back: refused ({detail})',
+		'not put back: {detail}',
+		'not put back: the rebuild was stopped',
+	]
+
+	it('names in the check the machines that come back and those whose disk is missing', async () => {
+		const withVMs = { ...check, vms: [{ title: 'Debian', disks_found: true }, { title: 'Home', disks_found: true }, { title: 'Windows 11', disks_found: false }] }
+		const wrapper = await open({ getRebuild: none, checkRebuild: answer(withVMs) })
+		expect(wrapper.text()).toContain('Virtual machines put back: Debian, Home')
+		expect(wrapper.text()).toContain('Virtual machines whose disk is not on this machine: Windows 11')
+
+		const quiet = await open({ getRebuild: none, checkRebuild: answer(check) })
+		expect(quiet.text()).not.toContain('Virtual machines')
+	})
+
+	it('says nothing of machines before a clone: a clone brings none', async () => {
+		const withVMs = { ...check, vms: [{ title: 'Debian', disks_found: true }, { title: 'Windows 11', disks_found: false }] }
+		const wrapper = await open({ getRebuild: none, checkRebuild: answer(withVMs) }, undefined, { mode: 'clone' })
+		expect(wrapper.text()).not.toContain('Virtual machines')
+	})
+
+	it('shows the machines being put back once the apps and the modules are done', async () => {
+		const job = { phase: 'apps', destination: 'nas', apps: [{ name: 'wiki', state: 'done' }], modules: [{ name: 'virt', state: 'installed' }], vms: [{ name: 'aa11', title: 'Debian', state: 'todo' }] }
+		const wrapper = await open({ getRebuild: answer(job) })
+		expect(wrapper.text()).toContain('Putting the virtual machines back…')
+		expect(wrapper.text()).toContain('Debian · waiting')
+
+		const modules = await open({ getRebuild: answer({ ...job, modules: [{ name: 'virt', state: 'running' }] }) })
+		expect(modules.text()).toContain('Installing the modules again…')
+	})
+
+	it('says in the report what came of each machine', async () => {
+		const resumeRebuild = vi.fn(answer(null))
+		const job = {
+			phase: 'report',
+			destination: 'nas',
+			apps: [{ name: 'wiki', state: 'done' }],
+			vms: [
+				{ name: 'a', title: 'Debian', state: 'restored', notes: ['the shared folder /DATA/Media is not on this machine', 'its USB device was left out'] },
+				{ name: 'b', title: 'Old', state: 'present' },
+				{ name: 'c', title: 'Windows 11', state: 'missing_disk', detail: '/DATA/VM/c.qcow2' },
+				{ name: 'd', title: 'Odd', state: 'refused', detail: 'unsupported machine type' },
+				{ name: 'e', title: 'Lost', state: 'not_restored', detail: 'the VM module is not installed' },
+				{ name: 'f', title: 'Late', state: 'skipped' },
+			],
+		}
+		const wrapper = await open({ getRebuild: answer(job), resumeRebuild })
+		const text = wrapper.text()
+		for (const part of [
+			'Debian · put back',
+			'the shared folder /DATA/Media is not on this machine',
+			'its USB device was left out',
+			'Old · already here',
+			'Windows 11 · not put back: disk not found (/DATA/VM/c.qcow2)',
+			'Odd · not put back: refused (unsupported machine type)',
+			'Lost · not put back: the VM module is not installed',
+			'Late · not put back: the rebuild was stopped',
+		])
+			expect(text).toContain(part)
+		// a machine that did not come back can be tried again: its disk may be plugged in now
+		await button(wrapper, 'Try the missing ones again').trigger('click')
+		expect(resumeRebuild).toHaveBeenCalled()
+
+		const fine = await open({ getRebuild: answer({ ...job, vms: [{ name: 'a', title: 'Debian', state: 'restored' }] }) })
+		expect(button(fine, 'Try the missing ones again')).toBeUndefined()
+		expect(fine.text()).toContain('Virtual machines')
+		const bare = await open({ getRebuild: answer({ ...job, vms: undefined }) })
+		expect(bare.text()).not.toContain('Virtual machines')
+	})
+
+	it('has its sentences in English, French and Portuguese', () => {
+		const pt = JSON.parse(readFileSync(resolve(__dirname, '../../assets/lang/pt_BR.json'), 'utf8'))
+		for (const key of vmKeys) {
+			expect(en[key], key).toBe(key)
+			expect(fr[key], key).toBeTruthy()
+			expect(fr[key], key).not.toBe(key)
+			expect(pt[key], key).toBeTruthy()
+		}
+	})
+})
