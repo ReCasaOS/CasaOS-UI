@@ -23,7 +23,7 @@
 						<terminal-card ref="terminal" :init-ws-url="wsUrl"></terminal-card>
 					</b-tab-item>
 					<b-tab-item :label="$t('Logs')" value="logs">
-						<logs-card ref="logs" :data="logData"></logs-card>
+						<logs-card ref="logs" :data="logData" format="zap"></logs-card>
 					</b-tab-item>
 				</b-tabs>
 
@@ -70,9 +70,7 @@ export default {
 	methods: {
 		getLogs() {
 			this.$api.sys.getLogs().then((res) => {
-				const data = res.data.data
-				const replaceData = data.replace(/\n(.{8})/gu, '\n')
-				this.logData = replaceData.substring(8, replaceData.length - 1)
+				this.logData = res.data.data
 			})
 		},
 		onInput(e) {

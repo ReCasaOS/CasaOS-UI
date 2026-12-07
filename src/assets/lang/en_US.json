@@ -4522,5 +4522,6 @@
   "Add a passkey for this address first.": "Add a passkey for this address first.",
   "Set a password": "Set a password",
   "Confirm to delete this passkey. This signs out your other sessions. One already open keeps working for up to 3 hours.": "Confirm to delete this passkey. This signs out your other sessions. One already open keeps working for up to 3 hours.",
-  "Confirm to add a passkey.": "Confirm to add a passkey."
+  "Confirm to add a passkey.": "Confirm to add a passkey.",
+  "{n} earlier lines: download the log to read them": "{n} earlier lines: download the log to read them"
 }

@@ -4524,5 +4524,6 @@
   "Add a passkey for this address first.": "Ajoutez d'abord une passkey pour cette adresse.",
   "Set a password": "Définir un mot de passe",
   "Confirm to delete this passkey. This signs out your other sessions. One already open keeps working for up to 3 hours.": "Confirmez pour supprimer cette passkey. Vos autres sessions seront fermées. Une session déjà ouverte reste active jusqu'à 3 heures.",
-  "Confirm to add a passkey.": "Confirmez pour ajouter une passkey."
+  "Confirm to add a passkey.": "Confirmez pour ajouter une passkey.",
+  "{n} earlier lines: download the log to read them": "{n} lignes plus anciennes : téléchargez le journal pour les lire"
 }
