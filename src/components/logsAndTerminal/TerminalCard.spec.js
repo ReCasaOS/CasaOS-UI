@@ -464,6 +464,32 @@ describe('the Terminal\'s key file, and the key kept for the tab', () => {
 		expect(vm.term.written.endsWith('recasaos login (ubuntu): ')).toBe(true)
 	})
 
+	it('sends an empty key file as a key, never as a password', async () => {
+		localStorage.setItem(LOGIN_USER_KEY, 'ubuntu')
+		const vm = card({ checkSshLogin: vi.fn(() => refused('key_unreadable', 'This is not a private key')) })
+		vm.promptLogin()
+		await vm.onKeyFile(chosen('', 'empty.ppk'))
+		await flush()
+		const sent = vm.$api.sys.checkSshLogin.mock.calls[0][0]
+		expect(sent.private_key).toBeTruthy()
+		expect(sent).not.toHaveProperty('password')
+	})
+
+	it('does not keep the key again when it was forgotten while the box answered', async () => {
+		let answer
+		const checkSshLogin = vi.fn(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		localStorage.setItem(LOGIN_USER_KEY, 'ubuntu')
+		const vm = card({ checkSshLogin })
+		vm.promptLogin()
+		await vm.onKeyFile(chosen(PPK))
+		forgetKey() // Logout or "Use another key", the login still on its way
+		answer({ data: { success: 200 } })
+		await flush()
+		expect(keptKey()).toBeNull()
+	})
+
 	it('reads no more of a big file than the box takes', async () => {
 		localStorage.setItem(LOGIN_USER_KEY, 'ubuntu')
 		const vm = card()

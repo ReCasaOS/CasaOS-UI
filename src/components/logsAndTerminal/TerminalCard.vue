@@ -31,7 +31,7 @@ import { AttachAddon } from '@xterm/addon-attach'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import qs from 'qs'
-import { endsKey, forgetKey, keepKey, keptKey, KEY_FILE_MAX_BYTES, LOGIN_PORT_KEY, LOGIN_USER_KEY, opensFullScreen, parseLogin, startsKey } from './terminalLogin'
+import { endsKey, forgetKey, keepKey, keptKey, KEY_FILE_MAX_BYTES, keyForgettings, LOGIN_PORT_KEY, LOGIN_USER_KEY, opensFullScreen, parseLogin, startsKey } from './terminalLogin'
 import '@xterm/xterm/css/xterm.css'
 
 const fitAddon = new FitAddon()
@@ -249,9 +249,11 @@ export default {
 			const secret = this.sshKey
 				? { private_key: this.sshKey, passphrase: this.sshPassphrase }
 				: { password: String(this.sshPassword) }
+			// a Logout or "Use another key" while the box answers: the key is not kept again
+			const forgettings = keyForgettings()
 			try {
 				await this.$api.sys.checkSshLogin({ ...where, ...secret })
-				if (this.sshKey) {
+				if (this.sshKey && keyForgettings() === forgettings) {
 					keepKey({ user: this.sshUser, port: this.sshPort, privateKey: this.sshKey, passphrase: this.sshPassphrase, name: this.keyName })
 					this.kept = keptKey()
 				}
@@ -296,7 +298,8 @@ export default {
 				return
 			}
 			// a file that is no key is sent all the same: the box says what it is not
-			this.sshKey = await file.slice(0, KEY_FILE_MAX_BYTES).text()
+			// an empty file is still a key chosen: the box refuses it, never a password login
+			this.sshKey = (await file.slice(0, KEY_FILE_MAX_BYTES).text()) || '\n'
 			this.sshPassphrase = ''
 			this.keyName = file.name
 			this.term.focus()

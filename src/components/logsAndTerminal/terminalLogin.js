@@ -33,6 +33,8 @@ export function parseLogin(text, savedPort) {
 // this dashboard tab only. A module variable: gone when the tab is reloaded or closed, forgotten
 // on Logout; never in the store or the browser's storage.
 let kept = null
+// counts the forgettings: a login answered after one must not keep its key again
+let forgotten = 0
 
 export function keptKey() {
 	return kept
@@ -44,6 +46,11 @@ export function keepKey(key) {
 
 export function forgetKey() {
 	kept = null
+	forgotten++
+}
+
+export function keyForgettings() {
+	return forgotten
 }
 
 // the most of a key file the terminal reads: the core's socket takes a 64 KiB login,
