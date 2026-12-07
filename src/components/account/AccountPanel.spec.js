@@ -74,6 +74,17 @@ describe('signing out everywhere else', () => {
 		expect(ctx.goto).toHaveBeenCalledWith(1)
 	})
 
+	it('sends a confirmation in place of the password', async () => {
+		const endSessions = vi.fn(() => Promise.resolve({ data: { success: 200 } }))
+		const { ctx } = panel()
+		Object.assign(ctx, { $api: { users: { endSessions } }, $t: key => key, $buefy: { toast: { open: vi.fn() } }, oriPassword: '' })
+
+		await AccountPanel.methods.signOutElsewhere.call(ctx, { confirmation: 'tok' })
+
+		expect(endSessions).toHaveBeenCalledWith({ confirmation: 'tok' })
+		expect(ctx.goto).toHaveBeenCalledWith(1)
+	})
+
 	it('says why when the password is refused, and stays', async () => {
 		const endSessions = vi.fn(() => Promise.reject(Object.assign(new Error('x'), { response: { data: { message: 'Invalid old password' } } })))
 		const { ctx } = panel()
@@ -84,6 +95,36 @@ describe('signing out everywhere else', () => {
 		expect(ctx.message).toBe('Invalid old password')
 		expect(ctx.notificationShow).toBe(true)
 		expect(ctx.goto).not.toHaveBeenCalled()
+	})
+})
+
+// The rename answers the bare row: has_password, passkey_count and recovery_codes_left come with /current only.
+describe('renaming the account', () => {
+	it('reads the account again instead of keeping the answer of the rename', async () => {
+		const full = { id: 1, username: 'bob', has_password: false, passkey_count: 2, recovery_codes_left: 6 }
+		const setUserInfo = vi.fn(() => Promise.resolve({ data: { success: 200, data: { id: 1, username: 'bob' } } }))
+		const getUserInfo = vi.fn(() => Promise.resolve({ data: { success: 200, data: full } }))
+		const commits = []
+		const ctx = {
+			$api: { users: { setUserInfo, getUserInfo } },
+			$store: { state: { user: { id: 1, username: 'bob' } }, commit(name, value) {
+				commits.push([name, value])
+				if (name === 'SET_USER')
+					ctx.$store.state.user = value
+			} },
+			user: { id: 1, username: 'bob' },
+			goto: vi.fn(),
+			isLoading: false,
+			refreshUser: AccountPanel.methods.refreshUser,
+		}
+
+		await AccountPanel.methods.saveUser.call(ctx)
+
+		expect(setUserInfo).toHaveBeenCalledWith({ id: 1, username: 'bob' })
+		expect(commits).toEqual([['SET_USER', full]])
+		expect(ctx.user).toBe(full) // the field edits the account as read
+		expect(ctx.goto).toHaveBeenCalledWith(1)
+		expect(ctx.isLoading).toBe(false)
 	})
 })
 
