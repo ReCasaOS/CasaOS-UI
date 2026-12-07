@@ -427,6 +427,27 @@ describe.each(['beta', 'classic'])('sign in with a recovery code on the %s page'
 		wrapper.unmount()
 	})
 
+	it('shows the 8 new codes the last one leaves, keeps the session, and goes in once they are saved', async () => {
+		const fresh = Array.from({ length: 8 }, (_, i) => `newc${i}-odes${i}`)
+		const recoveryLogin = vi.fn(() => Promise.resolve({ data: { success: 200, data: { ...session, recovery_codes: fresh } } }))
+		const { wrapper, $router } = mountRecovery({ recoveryLogin })
+		await wrapper.findAll('input')[0].setValue('root')
+		await openCodeMode(wrapper)
+		await wrapper.findAll('input')[1].setValue('abcde-fghij')
+		await go(wrapper).trigger('click')
+		await flushPromises()
+		expect($router.push).not.toHaveBeenCalled()
+		expect(localStorage.getItem('access_token')).toBe('a')
+		expect(localStorage.getItem('user')).not.toContain('newc0')
+		expect(wrapper.text()).toContain('That was your last recovery code: here are 8 new ones.')
+		expect(wrapper.find('pre').text()).toBe(fresh.join('\n'))
+		expect(wrapper.findAll('input')).toHaveLength(0)
+		expect(toggle(wrapper).exists()).toBe(false)
+		await wrapper.findAll('button.button').find(b => b.text() === 'I have saved these codes').trigger('click')
+		expect($router.push).toHaveBeenCalledWith('/')
+		wrapper.unmount()
+	})
+
 	it('says a refused code is not valid for this account', async () => {
 		const recoveryLogin = () => Promise.reject(Object.assign(new Error('x'), { response: { status: 400, data: { success: 10015, message: 'wrong code' } } }))
 		const { wrapper, $router } = mountRecovery({ recoveryLogin })

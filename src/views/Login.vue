@@ -19,7 +19,12 @@
 					{{ message }}
 				</b-notification>
 
-				<VeeForm v-if="!preAuth" v-slot="{ handleSubmit }" as="div" class="login-row">
+				<div v-if="newCodes" class="login-new-codes">
+					<p class="login-hint mb-3">{{ $t('That was your last recovery code: here are 8 new ones. They are shown once: save them before you go on.') }}</p>
+					<RecoveryCodesList :codes="newCodes" @done="enter" />
+				</div>
+
+				<VeeForm v-else-if="!preAuth" v-slot="{ handleSubmit }" as="div" class="login-row">
 					<div class="login-fields login-credentials">
 						<VeeField v-slot="{ errors }" :model-value="username" name="User" rules="required">
 							<b-field :message="fieldMessage('username', errors)" :type="{ 'is-danger': fieldMessage('username', errors) }">
@@ -59,9 +64,9 @@
 						class="login-go" icon-left="chevron-right" rounded @click="verify" />
 				</div>
 
-				<a v-if="!preAuth" class="is-size-7 login-link recovery-toggle" href="#" @click.prevent="toggleRecoveryLogin">{{ recoveryLogin ? $t('Use your password instead') : $t('Sign in with a recovery code') }}</a>
+				<a v-if="!preAuth && !newCodes" class="is-size-7 login-link recovery-toggle" href="#" @click.prevent="toggleRecoveryLogin">{{ recoveryLogin ? $t('Use your password instead') : $t('Sign in with a recovery code') }}</a>
 
-				<b-button v-if="!preAuth && passkeyOk" :disabled="signingIn" native-type="button" class="passkey-login mt-4" icon-left="key" size="is-small"
+				<b-button v-if="!preAuth && !newCodes && passkeyOk" :disabled="signingIn" native-type="button" class="passkey-login mt-4" icon-left="key" size="is-small"
 					@click="passkeyLogin">{{ $t('Sign in with a passkey') }}</b-button>
 			</div>
 		</div>
@@ -79,7 +84,11 @@
 				type="is-danger">
 				{{ message }}
 			</b-notification>
-			<VeeForm v-if="!preAuth" v-slot="{ handleSubmit }" as="span">
+			<div v-if="newCodes" class="login-new-codes mt-3">
+				<p class="mb-3">{{ $t('That was your last recovery code: here are 8 new ones. They are shown once: save them before you go on.') }}</p>
+				<RecoveryCodesList :codes="newCodes" @done="enter" />
+			</div>
+			<VeeForm v-else-if="!preAuth" v-slot="{ handleSubmit }" as="span">
 				<VeeField v-slot="{ errors, meta }" :model-value="username" name="User" rules="required">
 					<b-field :label="$t('Username')" :message="errors"
 						:type="{ 'is-danger': errors[0], 'is-success': meta.valid }"
@@ -123,6 +132,7 @@
 
 <script>
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
+import RecoveryCodesList from '@/components/account/RecoveryCodesList.vue'
 import { afterLogin } from '@/router/afterLogin'
 import { getPasskey, isBrowserError, isCancel, passkeyUnavailable } from '@/service/passkey'
 
@@ -137,6 +147,7 @@ export default {
 
 	name: 'login-page',
 	components: {
+		RecoveryCodesList,
 		VeeField,
 		VeeForm,
 	},
@@ -147,6 +158,8 @@ export default {
 			// an account with no password: a recovery code takes the place of the password
 			recoveryLogin: false,
 			recoveryCode: '',
+			// the last recovery code signed in: the 8 the box made in its place, shown once, before going in
+			newCodes: null,
 			isLoading: false,
 			message: '',
 			notificationShow: false,
@@ -204,7 +217,14 @@ export default {
 			this.signingIn = true
 			try {
 				const res = await this.$api.users.recoveryLogin({ username: this.username, recovery_code: this.recoveryCode })
-				await this.finishLogin(res.data.data)
+				const data = res.data.data
+				if (data.recovery_codes) {
+					// the session is kept first: a tab closed over the codes loses no sign-in
+					this.keepSignIn(data)
+					this.newCodes = data.recovery_codes
+					return
+				}
+				await this.finishLogin(data)
 			} catch (err) {
 				if (err.response?.data?.success === 10015) {
 					this.message = this.$t('This code is not valid for this account.')
@@ -323,6 +343,10 @@ export default {
 			})
 		},
 		async finishLogin(data) {
+			this.keepSignIn(data)
+			this.enter()
+		},
+		keepSignIn(data) {
 			localStorage.setItem('access_token', data.token.access_token)
 			localStorage.setItem('refresh_token', data.token.refresh_token)
 			localStorage.setItem('expires_at', data.token.expires_at)
@@ -331,7 +355,8 @@ export default {
 			this.$store.commit('SET_USER', data.user)
 			this.$store.commit('SET_ACCESS_TOKEN', data.token.access_token)
 			this.$store.commit('SET_REFRESH_TOKEN', data.token.refresh_token)
-
+		},
+		enter() {
 			// Straight to the dashboard. This used to await the system version first
 			// and store it for the router guard: the session was already written, so
 			// a version call that failed threw out of here BEFORE the navigation and

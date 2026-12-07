@@ -4519,6 +4519,7 @@
   "Keep at least two passkeys, on two devices.": "Gardez au moins deux passkeys, sur deux appareils.",
   "8 new recovery codes replace the old ones, which stop working.": "8 nouveaux codes de récupération remplacent les anciens, qui cessent de fonctionner.",
   "8 new recovery codes replace the old ones, which stop working. This signs out your other sessions. One already open keeps working for up to 3 hours.": "8 nouveaux codes de récupération remplacent les anciens, qui cessent de fonctionner. Vos autres sessions seront fermées. Une session déjà ouverte reste active jusqu'à 3 heures.",
+  "That was your last recovery code: here are 8 new ones. They are shown once: save them before you go on.": "C'était votre dernier code de récupération : en voici 8 nouveaux. Ils ne sont affichés qu'une fois : enregistrez-les avant de continuer.",
   "Go passwordless": "Passer en sans mot de passe",
   "Add a passkey for this address first.": "Ajoutez d'abord une passkey pour cette adresse.",
   "Set a password": "Définir un mot de passe",
