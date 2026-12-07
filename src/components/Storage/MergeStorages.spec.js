@@ -70,6 +70,44 @@ describe('the merged storage outside /DATA', () => {
 	})
 })
 
+describe('removing the merged storage of /DATA', () => {
+	async function remove(getFolderSize) {
+		const made = dialog({ mergeStorageList: ['u-movies'] })
+		made.$api.folder.getFolderSize = getFolderSize
+		await flushPromises()
+		made.wrapper.vm.removeMergedStorage()
+		await flushPromises()
+		return made
+	}
+
+	it('asks to retype when /DATA holds files, and removes nothing before', async () => {
+		const { wrapper, $api, $openAPI } = await remove(vi.fn(async () => ({ data: { data: 4096 } })))
+		expect(wrapper.vm.currentStep).toBe(1)
+		expect(wrapper.text()).toContain('The merged view will be removed.')
+		wrapper.vm.currentStep = 2
+		await flushPromises()
+		wrapper.vm.verifyOperate('i am sure')
+		await flushPromises()
+		expect($api.local_storage.updateMergerfsInfo).not.toHaveBeenCalled()
+		expect($openAPI.appCompose.setComposeAppStatus).not.toHaveBeenCalled()
+		wrapper.vm.verifyOperate('I AM SURE')
+		await flushPromises()
+		expect($api.local_storage.updateMergerfsInfo).toHaveBeenCalledWith(expect.objectContaining({ mount_point: '/DATA', source_volume_uuids: [] }))
+	})
+
+	it('asks too when the size of /DATA cannot be read', async () => {
+		const { wrapper, $api } = await remove(vi.fn().mockRejectedValue(new Error('502')))
+		expect(wrapper.vm.currentStep).toBe(1)
+		expect($api.local_storage.updateMergerfsInfo).not.toHaveBeenCalled()
+	})
+
+	it('does not ask when /DATA is empty', async () => {
+		const { wrapper } = await remove(vi.fn(async () => ({ data: { data: 0 } })))
+		// straight to the apps to restart: plex runs
+		expect(wrapper.vm.currentStep).toBe(4)
+	})
+})
+
 describe('the used space of a storage in the merge window', () => {
 	it('is what the box reports, not size minus free: ext4 keeps space for root', () => {
 		expect(usedOf({ size: '233800000000', avail: '220120000000', used: '1830000000' })).toBe(1830000000)

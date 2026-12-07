@@ -423,8 +423,10 @@ export default {
 					duration: 5000,
 				})
 				console.error(e)
-				return false
-			}).then(() => {
+				// the size could not be read: ask, as for a folder that holds files
+				return true
+			}).finally(() => {
+				// finally, not then: a then here answered undefined, and the question below was never asked
 				this.isConnecting = false
 			})
 			// business :: If storage is empty, no reminder
