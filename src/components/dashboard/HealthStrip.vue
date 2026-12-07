@@ -1459,6 +1459,13 @@ export default {
 	.widget {
 		margin-bottom: 0;
 	}
+
+	// a phone's two columns: an odd last tile (the network one) takes the row, so its rate stays on one line
+	@include mobile {
+		.tile:last-child:nth-child(odd) {
+			grid-column: 1 / -1;
+		}
+	}
 }
 
 .tile {
