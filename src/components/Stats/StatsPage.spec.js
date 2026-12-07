@@ -20,6 +20,8 @@ vi.mock('@/service/stats', () => ({
 	STATS_SOURCES: ['app_management', 'virt_management', 'core'],
 	statsApi: { list: vi.fn(), series: vi.fn(), alerts: vi.fn(), setAlerts: vi.fn() },
 }))
+// the titles and icons of the apps, as the Logs page lists them
+vi.mock('@/service/logs', () => ({ logsApi: { apps: vi.fn(() => Promise.resolve({ ok: true, status: 200, data: [{ app: 'immich', title: { en_us: 'Immich' }, icon: null, services: [] }] })) } }))
 vi.mock('@/components/VirtualMachines/entry', () => ({ hasVirtualMachines: vi.fn() }))
 vi.mock('vue3-apexcharts', () => ({ __esModule: true, default: { name: 'ApexStub', props: ['options', 'series', 'type', 'height'], render: () => null } }))
 
@@ -169,16 +171,18 @@ describe('the list of the Statistics page', () => {
 	it('renders names as text', async () => {
 		serve({ ...defaults(), app_management: body([anItem({ name: HOSTILE })]) })
 		await mountPage()
-		expect(document.querySelector('.stats-list img')).toBeNull()
+		// the one picture of the line is the app's icon
+		expect(document.querySelector('.stats-list img:not(.app-tree-icon)')).toBeNull()
 		expect(document.querySelector('.stats-select img')).toBeNull()
 		expect(document.querySelector('.stats-list .stats-item-name').textContent).toBe(HOSTILE)
 	})
 
-	it('shows an application container as "application / service"', async () => {
+	it('shows an app of one container under the name of the app, with nothing to open', async () => {
 		serve({ ...defaults(), app_management: body([anItem({ id: 'app:dozzle:app:1', name: 'app', app: 'dozzle' })]) })
 		await mountPage()
-		expect(document.querySelector('.stats-list .stats-item-name').textContent).toBe('dozzle / app')
-		expect(document.querySelector('.stats-name').textContent).toBe('dozzle / app')
+		expect(document.querySelector('.stats-list .stats-item-name').textContent).toBe('dozzle')
+		expect(document.querySelector('.stats-name').textContent).toBe('dozzle')
+		expect(document.querySelector('.stats-list .app-tree-expand')).toBeNull()
 	})
 
 	it('selects the initial item, else the first one', async () => {
@@ -1082,5 +1086,67 @@ describe('the word for a crashed item', () => {
 		await mountPage()
 		const words = [...document.querySelectorAll('.stats-list .is-sr-only')].map(el => el.textContent)
 		expect(words).toEqual(['Exited with an error', 'Crashed'])
+	})
+})
+
+describe('an app of several containers', () => {
+	const server = anItem({ id: 'app:immich:server:1', name: 'server', app: 'immich', cpu_percent: 30, alerts: 1 })
+	const redis = anItem({ id: 'app:immich:redis:1', name: 'redis', app: 'immich', cpu_percent: 5 })
+	const IMMICH = 'app_management|app:immich'
+	const seriesCalls = () => statsApi.series.mock.calls.map(c => c[1]).sort()
+	const fold = () => document.querySelector('.stats-list .app-tree-expand')
+	const settingsButton = () => [...document.querySelectorAll('.stats-head button')].find(b => b.textContent.trim() === 'Alert settings')
+
+	beforeEach(() => {
+		document.body.innerHTML = ''
+		vi.clearAllMocks()
+		hasVirtualMachines.mockResolvedValue(true)
+		statsApi.series.mockImplementation((source, id) => Promise.resolve(seriesWith({ 'cpu/total': id === server.id ? 30 : 5 })))
+		statsApi.alerts.mockResolvedValue(anAlerts())
+		serve({ ...defaults(), app_management: body([jelly, server, redis]) })
+	})
+	afterEach(() => {
+		wrapper?.unmount()
+		wrapper = null
+	})
+
+	it('is one line under its title, folded over its containers, and adds their processor and alerts', async () => {
+		await mountPage({ initialItem: IMMICH })
+		expect(names()).toEqual(['Immich', 'Jellyfin', 'Debian', 'This machine'])
+		const row = [...document.querySelectorAll('.stats-list .stats-item')].find(b => b.textContent.includes('Immich'))
+		expect(row.textContent).toContain('35%')
+		expect(row.textContent).toContain('1 alert')
+		expect(fold().getAttribute('aria-expanded')).toBe('false')
+		expect(document.querySelectorAll('.stats-list .app-tree-expand')).toHaveLength(1)
+	})
+
+	it('shows the whole app: the sum of its containers, without alert settings', async () => {
+		await mountPage({ initialItem: IMMICH })
+		expect(pressed()).toEqual(['Immich'])
+		expect(seriesCalls()).toEqual([redis.id, server.id])
+		expect(document.querySelector('.stats-figures dd').textContent).toBe('35%')
+		expect(settingsButton()).toBeUndefined()
+	})
+
+	it('shows one container once the app is opened on it', async () => {
+		await mountPage({ initialItem: IMMICH })
+		fold().click()
+		await flushPromises()
+		expect(names()).toEqual(['Immich', 'redis', 'server', 'Jellyfin', 'Debian', 'This machine'])
+		statsApi.series.mockClear()
+		;[...document.querySelectorAll('.stats-list .stats-item')].find(b => b.textContent.includes('server')).click()
+		await flushPromises()
+		expect(pressed()).toEqual(['server'])
+		expect(seriesCalls()).toEqual([server.id])
+		expect(document.querySelector('.stats-figures dd').textContent).toBe('30%')
+		expect(settingsButton()).toBeDefined()
+	})
+
+	it('opens the app of a container a notification asks for', async () => {
+		await mountPage()
+		window.dispatchEvent(new CustomEvent('stats-open-item', { detail: redis.id }))
+		await flushPromises()
+		expect(fold().getAttribute('aria-expanded')).toBe('true')
+		expect(pressed()).toEqual(['redis'])
 	})
 })

@@ -470,3 +470,61 @@ export function tableRows(chart, locale) {
 		}
 	})
 }
+
+// ---------------------------------------------------------------- an app: the sum of its containers
+
+// How each series of the app is made from its containers': a sum, except a share of time (the largest) and a flag (all must hold).
+const COMBINE = { 'cpu/throttled': Math.max, 'health/ok': Math.min }
+const hasNote = (r, code) => Array.isArray(r?.notes) && r.notes.includes(code)
+
+// The containers' answers share one grid (the services floor every point to the step): a time missing or null in one
+// container counts as 0 when another has a value there (a stopped container uses nothing), and stays a gap when none has.
+export function sumSeries(responses) {
+	const list = responses.filter(r => isPlain(r) && Array.isArray(r.series))
+	if (list.length === 0) {
+		return null
+	}
+	const byKey = new Map()
+	for (const r of list) {
+		for (const s of r.series) {
+			if (!isPlain(s) || typeof s.chart !== 'string' || typeof s.name !== 'string') {
+				continue
+			}
+			const key = `${s.chart}/${s.name}`
+			const entry = byKey.get(key) ?? { chart: s.chart, name: s.name, unit: s.unit, at: new Map() }
+			for (const p of Array.isArray(s.points) ? s.points : []) {
+				if (!Array.isArray(p) || !isNumber(p[0])) {
+					continue
+				}
+				const v = [1, 2, 3].map(i => saneValue(p[i]))
+				const was = entry.at.get(p[0])
+				const join = own(COMBINE, key) ?? ((a, b) => a + b)
+				entry.at.set(p[0], was ? v.map((x, i) => x === null ? was[i] : (was[i] === null ? x : join(was[i], x))) : v)
+			}
+			byKey.set(key, entry)
+		}
+	}
+	// a limit of the app exists only when every container has one
+	const limited = key => list.every(r => r.series.some(s => isPlain(s) && `${s.chart}/${s.name}` === key))
+	const series = []
+	for (const [key, e] of byKey) {
+		if (key === 'memory/limit' && !limited(key)) {
+			continue
+		}
+		series.push({ chart: e.chart, name: e.name, unit: e.unit, points: [...e.at.entries()].sort((a, b) => a[0] - b[0]).map(([t, v]) => [t, ...v]) })
+	}
+	const every = pick => list.every(r => isNumber(pick(r)) && pick(r) > 0)
+	const total = pick => list.reduce((a, r) => a + pick(r), 0)
+	const noCpu = list.some(r => hasNote(r, 'no_cpu_limit')) || !every(r => r.scale?.cpu_allocation)
+	const noMem = list.some(r => hasNote(r, 'no_memory_limit')) || !every(r => r.scale?.memory_limit)
+	const first = list[0]
+	return {
+		range: first.range,
+		step_seconds: first.step_seconds,
+		from: Math.min(...list.map(r => r.from)),
+		to: Math.max(...list.map(r => r.to)),
+		scale: { cpu: first.scale?.cpu, cpu_allocation: noCpu ? null : total(r => r.scale.cpu_allocation), memory_limit: noMem ? null : total(r => r.scale.memory_limit) },
+		series,
+		notes: [...(noCpu ? ['no_cpu_limit'] : []), ...(noMem ? ['no_memory_limit'] : [])],
+	}
+}

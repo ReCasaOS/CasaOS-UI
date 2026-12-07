@@ -3286,6 +3286,8 @@
   "Warnings and errors": "Warnings and errors",
   "Errors only": "Errors only",
   "Show the apps": "Show the apps",
+  "{app} · whole app": "{app} · whole app",
+  "Application · {n} containers": "Application · {n} containers",
   "Show the services": "Show the services",
   "Range start": "Range start",
   "Range end": "Range end",
