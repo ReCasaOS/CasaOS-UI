@@ -3,7 +3,7 @@ import unescape from 'lodash/unescape'
 import { describe, expect, it } from 'vitest'
 import { clean } from '@/components/settings/osPlan'
 import { anItem, aSeries, CONTAINER_SERIES, HOST_SERIES, HOSTILE, VM_SERIES } from './__fixtures__/contract'
-import { buildCharts, chartCaption, chartOptions, cleanSeries, figures, groupItems, GROUPS, listNotes, normalizeItems, noteText, scaleMax, STATS_KEYS, tableRows } from './statsData'
+import { buildCharts, chartCaption, chartOptions, cleanSeries, figures, groupItems, GROUPS, listNotes, normalizeItems, noteText, scaleMax, STATS_KEYS, sumSeries, tableRows } from './statsData'
 
 const t = (key, p = {}) => key.replaceAll(/\{(\w+)\}/g, (_, k) => p[k])
 // a Series response with the given lines: [chart, name, unit, points]
@@ -388,5 +388,61 @@ describe('the fixes of the final review', () => {
 
 	it('puts the time on local ticks', () => {
 		expect(chartOptions({ id: 'cpu', unit: 'percent', stacked: false, series: [] }, {}).xaxis.labels.datetimeUTC).toBe(false)
+	})
+})
+
+describe('sumSeries', () => {
+	const at = (r, key) => r.series.find(x => `${x.chart}/${x.name}` === key)?.points.map(p => p[1])
+
+	it('adds the containers of an app point by point', () => {
+		const sum = sumSeries([
+			resp([['cpu', 'user', 'percent', pts([10, 20])], ['memory', 'rss', 'bytes', pts([100, 100])]]),
+			resp([['cpu', 'user', 'percent', pts([5, 5])], ['memory', 'rss', 'bytes', pts([50, 70])]]),
+		])
+		expect(at(sum, 'cpu/user')).toEqual([15, 25])
+		expect(at(sum, 'memory/rss')).toEqual([150, 170])
+	})
+
+	it('gives back one container as it is', () => {
+		const one = resp([['cpu', 'user', 'percent', pts([10, null, 30])], ['memory', 'limit', 'bytes', pts([8, 8, 8])]])
+		const sum = sumSeries([one])
+		expect(at(sum, 'cpu/user')).toEqual([10, null, 30])
+		expect(at(sum, 'memory/limit')).toEqual([8, 8, 8])
+		expect(sum.scale.cpu_allocation).toBe(one.scale.cpu_allocation)
+	})
+
+	it('counts a container that stopped as nothing, and leaves a gap only where none answered', () => {
+		const sum = sumSeries([
+			resp([['cpu', 'user', 'percent', pts([10, 10, null])]]),
+			resp([['cpu', 'user', 'percent', pts([4, null, null])]]),
+		])
+		expect(at(sum, 'cpu/user')).toEqual([14, 10, null])
+	})
+
+	it('adds what the containers that have a figure give, and keeps a limit only when every container has one', () => {
+		const sum = sumSeries([
+			resp([['pids', 'count', 'count', pts([3, 3])], ['memory', 'limit', 'bytes', pts([8, 8])]], { scale: { cpu_allocation: 2, memory_limit: 8 } }),
+			resp([['disk', 'read', 'bytes_per_second', pts([1, 2])]], { scale: { cpu_allocation: null, memory_limit: null } }),
+		])
+		expect(at(sum, 'pids/count')).toEqual([3, 3])
+		expect(at(sum, 'disk/read')).toEqual([1, 2])
+		expect(at(sum, 'memory/limit')).toBeUndefined()
+		expect(sum.scale).toMatchObject({ cpu_allocation: null, memory_limit: null })
+		expect(sum.notes).toEqual(['no_cpu_limit', 'no_memory_limit'])
+	})
+
+	it('takes the most throttled container and calls the app healthy only when all are', () => {
+		const sum = sumSeries([
+			resp([['cpu', 'throttled', 'percent', pts([10, 50])], ['health', 'ok', 'flag', pts([1, 1])]]),
+			resp([['cpu', 'throttled', 'percent', pts([30, 20])], ['health', 'ok', 'flag', pts([1, 0])]]),
+		])
+		expect(at(sum, 'cpu/throttled')).toEqual([30, 50])
+		expect(at(sum, 'health/ok')).toEqual([1, 0])
+	})
+
+	it('adds the limits of the containers, and has nothing to show when no container answered', () => {
+		const sum = sumSeries([resp([], { scale: { cpu_allocation: 2, memory_limit: 4 } }), resp([], { scale: { cpu_allocation: 1, memory_limit: 2 } })])
+		expect(sum.scale).toMatchObject({ cpu_allocation: 3, memory_limit: 6 })
+		expect(sumSeries([null, undefined])).toBe(null)
 	})
 })

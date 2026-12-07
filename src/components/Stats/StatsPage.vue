@@ -20,7 +20,40 @@
 					<nav :aria-label="$t('Statistics items')" class="stats-list">
 						<div v-for="group in groups" :key="group.id" class="stats-group">
 							<h3 class="stats-group-title">{{ $t(group.label) }}</h3>
-							<ul>
+							<app-tree v-if="group.id === 'containers'" v-model:open="openApps" :apps="apps">
+								<template #app="{ app }">
+									<button :aria-pressed="String(keyOf(app) === selectedKey)"
+										:class="{ 'is-selected': keyOf(app) === selectedKey, 'is-stale': columns.app_management.state === 'error' }"
+										class="stats-item"
+										type="button"
+										@click="select(keyOf(app))">
+										<span class="app-tree-label">
+											<img :src="app.icon || defaultIcon" alt="" class="app-tree-icon" @error="$event.target.src = defaultIcon">
+											<span :class="`state-${app.state}`" aria-hidden="true" class="stats-dot"></span>
+										</span>
+										<span class="is-sr-only">{{ stateWord(app.state, app.kind) }}</span>
+										<span v-if="columns.app_management.state === 'error'" class="is-sr-only">{{ $t('Out of date') }}</span>
+										<span class="stats-item-name">{{ app.name }}</span>
+										<span class="stats-item-cpu">{{ cpuText(app) }}</span>
+										<span v-if="app.alerts > 0" class="stats-item-alerts">{{ alertCount(app.alerts) }}</span>
+									</button>
+								</template>
+								<template #child="{ child }">
+									<button :aria-pressed="String(keyOf(child) === selectedKey)"
+										:class="{ 'is-selected': keyOf(child) === selectedKey, 'is-stale': columns.app_management.state === 'error' }"
+										class="stats-item"
+										type="button"
+										@click="select(keyOf(child))">
+										<span :class="`state-${child.state}`" aria-hidden="true" class="stats-dot"></span>
+										<span class="is-sr-only">{{ stateWord(child.state, child.kind) }}</span>
+										<span v-if="columns.app_management.state === 'error'" class="is-sr-only">{{ $t('Out of date') }}</span>
+										<span class="stats-item-name">{{ child.service }}</span>
+										<span class="stats-item-cpu">{{ cpuText(child) }}</span>
+										<span v-if="child.alerts > 0" class="stats-item-alerts">{{ alertCount(child.alerts) }}</span>
+									</button>
+								</template>
+							</app-tree>
+							<ul v-else>
 								<li v-for="item in group.items" :key="keyOf(item)">
 									<button :aria-pressed="String(keyOf(item) === selectedKey)"
 										:class="{ 'is-selected': keyOf(item) === selectedKey, 'is-stale': columns[item.source].state === 'error' }"
@@ -32,7 +65,7 @@
 										<span v-if="columns[item.source].state === 'error'" class="is-sr-only">{{ $t('Out of date') }}</span>
 										<span class="stats-item-name">{{ item.name }}</span>
 										<span class="stats-item-cpu">{{ cpuText(item) }}</span>
-										<span v-if="item.alerts > 0" class="stats-item-alerts">{{ item.alerts === 1 ? $t('{n} alert', { n: 1 }) : $t('{n} alerts', { n: item.alerts }) }}</span>
+										<span v-if="item.alerts > 0" class="stats-item-alerts">{{ alertCount(item.alerts) }}</span>
 									</button>
 								</li>
 							</ul>
@@ -42,7 +75,15 @@
 					<!-- narrow windows: the same items in a native select -->
 					<select :aria-label="$t('Statistics items')" :value="selectedKey" class="stats-select" @change="select($event.target.value)">
 						<optgroup v-for="group in groups" :key="group.id" :label="$t(group.label)">
-							<option v-for="item in group.items" :key="keyOf(item)" :value="keyOf(item)">{{ item.name }}</option>
+							<template v-if="group.id === 'containers'">
+								<template v-for="app in apps" :key="keyOf(app)">
+									<option :value="keyOf(app)">{{ app.children.length ? $t('{app} · whole app', { app: app.name }) : app.name }}</option>
+									<option v-for="child in app.children" :key="keyOf(child)" :value="keyOf(child)">{{ `\u2003${child.service}` }}</option>
+								</template>
+							</template>
+							<template v-else>
+								<option v-for="item in group.items" :key="keyOf(item)" :value="keyOf(item)">{{ item.name }}</option>
+							</template>
 						</optgroup>
 					</select>
 
@@ -61,10 +102,11 @@
 						<div class="stats-head">
 							<div class="stats-title">
 								<h4 class="stats-name">{{ selected.name }}</h4>
-								<span class="stats-kind">{{ kindWord(selected.kind) }}</span>
+								<span class="stats-kind">{{ selected.kind === 'app' ? $t('Application · {n} containers', { n: selected.children.length }) : kindWord(selected.kind) }}</span>
+								<span v-if="selected.appName" class="stats-kind">{{ selected.appName }}</span>
 								<span :class="`state-${selected.state}`" class="stats-state"><span :class="`state-${selected.state}`" aria-hidden="true" class="stats-dot"></span>{{ stateWord(selected.state, selected.kind) }}</span>
 								<span v-if="sinceText" class="stats-since">{{ sinceText }}</span>
-								<button v-if="canWrite" class="button is-small is-rounded ml-auto" type="button" @click="openAlerts">{{ $t('Alert settings') }}</button>
+								<button v-if="canWrite && selected.kind !== 'app'" class="button is-small is-rounded ml-auto" type="button" @click="openAlerts">{{ $t('Alert settings') }}</button>
 							</div>
 							<p v-if="detailText" :title="detailText" class="stats-detail">{{ detailText }}</p>
 						</div>
@@ -144,14 +186,17 @@
 </template>
 
 <script>
+import AppTree from '@/components/basicComponents/AppTree.vue'
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
 import { clean } from '@/components/settings/osPlan'
 import { hasVirtualMachines } from '@/components/VirtualMachines/entry'
+import { assetUrl } from '@/plugins/assetUrl'
+import { logsApi } from '@/service/logs'
 import { STATS_SOURCES, statsApi } from '@/service/stats'
 import AlertSettingsDialog from './AlertSettingsDialog.vue'
 import { createPoller } from './poller'
 import StatsChart from './StatsChart.vue'
-import { buildCharts, figures, groupItems, listNotes, normalizeItems, noteText } from './statsData'
+import { buildCharts, figures, groupItems, listNotes, normalizeItems, noteText, sumSeries } from './statsData'
 import { formatDateTime, formatValue, localeTag } from './statsFormat'
 
 const REFRESH_MS = 5000
@@ -198,7 +243,7 @@ function failureCode(e) {
 
 export default {
 	name: 'StatsPage',
-	components: { NewTabButton, AlertSettingsDialog, StatsChart },
+	components: { AppTree, NewTabButton, AlertSettingsDialog, StatsChart },
 	props: {
 		initialItem: { type: String, default: '' },
 	},
@@ -228,6 +273,11 @@ export default {
 			alertTicket: 0,
 			// the item the open dialog is for, as it was when it opened: {key, id, source, name}
 			alertDialog: null,
+			// the apps' titles and icons, from the list of the Logs page; an app it does not name keeps its id
+			appInfo: {},
+			// the apps opened over their containers, by app
+			openApps: {},
+			defaultIcon: assetUrl('/img/app/default.svg'),
 		}
 	},
 	computed: {
@@ -247,8 +297,44 @@ export default {
 		groups() {
 			return groupItems(this.allItems.filter(item => !item.removed || this.showRemoved || this.keyOf(item) === this.selectedKey))
 		},
+		// The containers of the apps, one line per app: the app is the sum of its containers, and opens over them.
+		// An app of one container is that container under the app's name, with nothing to open.
+		apps() {
+			const byApp = new Map()
+			for (const item of this.groups.find(g => g.id === 'containers')?.items ?? []) {
+				const app = item.app ?? item.id
+				byApp.set(app, [...(byApp.get(app) ?? []), item])
+			}
+			return [...byApp.entries()].map(([app, items]) => {
+				const info = this.appInfo[app]
+				const name = items[0].app ? (info?.title?.[this.$i18n.locale] || info?.title?.en_us || app) : items[0].name
+				if (items.length === 1) {
+					return { ...items[0], key: app, name, icon: info?.icon, children: [] }
+				}
+				// app:<project>:<service>:<n>
+				const children = items.map(item => ({ ...item, key: item.id, service: item.id.split(':')[2] || item.name, appName: name }))
+				const cpus = items.map(item => item.cpu_percent).filter(v => v !== null)
+				return {
+					key: app,
+					id: `app:${app}`,
+					source: 'app_management',
+					kind: 'app',
+					name,
+					icon: info?.icon,
+					children,
+					state: ['running', 'paused', 'crashed'].find(state => items.some(item => item.state === state)) ?? 'stopped',
+					cpu_percent: cpus.length > 0 ? cpus.reduce((a, b) => a + b, 0) : null,
+					alerts: items.reduce((a, item) => a + item.alerts, 0),
+					started_at: null,
+					detail: null,
+				}
+			}).sort((a, b) => a.name.localeCompare(b.name))
+		},
 		flat() {
-			return this.groups.flatMap(group => group.items)
+			return [
+				...this.apps.flatMap(app => [app, ...app.children]),
+				...this.groups.filter(group => group.id !== 'containers').flatMap(group => group.items),
+			]
 		},
 		selected() {
 			return this.flat.find(item => this.keyOf(item) === this.selectedKey) || null
@@ -308,7 +394,12 @@ export default {
 		},
 	},
 	watch: {
-		selectedKey() {
+		selectedKey(key) {
+			// a container asked for (a notification, an address) shows inside its app, opened
+			const app = this.apps.find(a => a.children.some(child => this.keyOf(child) === key))
+			if (app && !this.openApps[app.key]) {
+				this.openApps = { ...this.openApps, [app.key]: true }
+			}
 			this.restartSeries()
 		},
 		alertSignature() {
@@ -325,6 +416,9 @@ export default {
 		window.addEventListener('stats-open-item', this.onOpenItem)
 		this.$refs.title.focus()
 		this.listPoller.start()
+		logsApi.apps(null).then((res) => {
+			this.appInfo = res?.ok ? Object.fromEntries((res.data ?? []).map(a => [a.app, a])) : {}
+		})
 	},
 	beforeUnmount() {
 		document.removeEventListener('visibilitychange', this.onVisibility)
@@ -359,6 +453,9 @@ export default {
 				return this.$t('Exited with an error')
 			}
 			return this.$t(STATE_WORDS[state] || 'Unknown')
+		},
+		alertCount(n) {
+			return n === 1 ? this.$t('{n} alert', { n: 1 }) : this.$t('{n} alerts', { n })
 		},
 		cpuText(item) {
 			return formatValue(item.cpu_percent, 'percent', this.locale)
@@ -466,6 +563,9 @@ export default {
 			}
 		},
 		alertText(alert) {
+			return alert.who ? `${alert.who} · ${this.alertLine(alert)}` : this.alertLine(alert)
+		},
+		alertLine(alert) {
 			const since = formatDateTime(alert.since, this.locale)
 			const value = Number.isFinite(alert.value) ? formatValue(alert.value, 'count', this.locale) : null
 			const named = { cpu_high: ['Processor at {value} % since {since}', 'Processor high since {since}'], mem_high: ['Memory at {value} % since {since}', 'Memory high since {since}'] }[alert.key]
@@ -488,7 +588,10 @@ export default {
 				this.alertsActive = []
 			}
 			try {
-				const raw = await statsApi.alerts(item.source, item.id)
+				// an app's alerts are its containers', each said with the container it is about
+				const raw = item.kind === 'app'
+					? { active: (await Promise.all(item.children.map(c => statsApi.alerts(c.source, c.id).then(r => (Array.isArray(r?.active) ? r.active : []).map(a => ({ ...a, who: c.service })))))).flat() }
+					: await statsApi.alerts(item.source, item.id)
 				if (!raw || !Array.isArray(raw.active)) {
 					throw new Error('not alerts')
 				}
@@ -505,6 +608,7 @@ export default {
 		setActive(list, key) {
 			this.alertsKey = key
 			this.alertsActive = list.slice(0, 20).filter(a => a && typeof a === 'object' && typeof a.key === 'string').map(a => ({
+				who: typeof a.who === 'string' ? clean(a.who, 60) : '',
 				key: clean(a.key, 60),
 				since: a.since,
 				value: typeof a.value === 'number' || (typeof a.value === 'string' && a.value.trim() !== '') ? Number(a.value) : Number.NaN,
@@ -581,7 +685,12 @@ export default {
 			const ticket = this.seriesTicket
 			const key = this.selectedKey
 			try {
-				const raw = await statsApi.series(item.source, item.id, this.range)
+				// an app: the sum of its containers; a container gone (404) is left out, any other failure fails the app,
+				// so that a container that did not answer never shows as a smaller sum
+				const gone = e => (e?.response?.status === 404 ? null : Promise.reject(e))
+				const raw = item.kind === 'app'
+					? sumSeries(await Promise.all(item.children.map(c => statsApi.series(c.source, c.id, this.range).catch(gone))))
+					: await statsApi.series(item.source, item.id, this.range)
 				if (!raw || !Array.isArray(raw.series)) {
 					throw Object.assign(new Error('not a series'), { response: {} })
 				}
@@ -743,6 +852,12 @@ $stats-narrow: 44rem;
 			border-color: var(--stats-accent);
 			background: var(--casa-hover-tile);
 		}
+	}
+
+	// on a line of the app tree, the button takes the room the fold button leaves
+	.app-tree .stats-item {
+		flex-grow: 1;
+		min-width: 0;
 	}
 
 	.stats-item.is-stale {

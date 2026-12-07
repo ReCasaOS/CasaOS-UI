@@ -76,7 +76,7 @@ afterEach(() => {
 describe('the page against the stub of the contract', () => {
 	it('lists the containers, the virtual machines and the machine, in the real envelopes', async () => {
 		await mountPage()
-		expect(names().sort()).toEqual(['Debian', 'Immich / server', 'Jellyfin / web', 'Plex / web', 'Windows', 'postgres', 'stagevet-box'])
+		expect(names().sort()).toEqual(['Debian', 'Immich', 'Jellyfin', 'Plex', 'Windows', 'postgres', 'stagevet-box'])
 		expect([...document.querySelectorAll('.stats-group-title')].map(el => el.textContent)).toEqual(['Containers', 'Other containers', 'Virtual Machines', 'Machine'])
 		expect(document.querySelector('.stats-column-error')).toBeNull()
 	})
@@ -86,7 +86,7 @@ describe('the page against the stub of the contract', () => {
 		await mountPage()
 		expect(document.querySelector('.stats-column-error').textContent).toContain('Machine could not be read.')
 		expect(button('.stats-column-error button', 'Retry')).toBeDefined()
-		expect(names()).toContain('Jellyfin / web')
+		expect(names()).toContain('Jellyfin')
 		expect(names()).toContain('Debian')
 		expect(names()).not.toContain('stagevet-box')
 	})
@@ -95,7 +95,7 @@ describe('the page against the stub of the contract', () => {
 		stub.down = ['virt_management']
 		await mountPage()
 		expect(document.querySelector('.stats-column-error').textContent).toContain('Virtual Machines did not answer.')
-		expect(names()).toContain('Jellyfin / web')
+		expect(names()).toContain('Jellyfin')
 		expect(names()).toContain('stagevet-box')
 		expect(names()).not.toContain('Debian')
 
@@ -161,11 +161,11 @@ describe('the charts against the stub', () => {
 	it('after twenty quick changes of item, shows one set of curves, those of the last item', async () => {
 		await mountPage()
 		for (let i = 0; i < 20; i++) {
-			choose(i % 2 === 0 ? 'Plex / web' : 'Jellyfin / web')
+			choose(i % 2 === 0 ? 'Plex' : 'Jellyfin')
 		}
 		await flushPromises()
 		await flushPromises()
-		expect(document.querySelector('.stats-name').textContent).toBe('Jellyfin / web')
+		expect(document.querySelector('.stats-name').textContent).toBe('Jellyfin')
 
 		const expected = handle({ method: 'GET', path: '/v2/app_management/stats/app%3Ajellyfin%3Aweb%3A1', query: { range: 'live' } }, stub).body
 		const user = expected.series.find(s => s.chart === 'cpu' && s.name === 'user').points.map(p => p[1])
@@ -220,7 +220,7 @@ describe('the alert settings against the stub', () => {
 		await flushPromises()
 		await flushPromises()
 		expect(document.querySelector('.stats-dialog')).toBeNull()
-		// the first item of the list is Immich / server
+		// the first item of the list is Immich, an app of one container
 		expect(stub.rules.get('app:immich:server:1')[0]).toMatchObject({ key: 'cpu_high', threshold: 75 })
 	})
 })

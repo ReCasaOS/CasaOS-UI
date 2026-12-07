@@ -139,16 +139,16 @@ describe('the Logs page', () => {
 		fleetApi.status.mockRejectedValue(new Error('down'))
 		logsApi.apps.mockResolvedValue({ ok: true, status: 200, data: [...APPS, { app: 'old', title: { en_us: 'Old' }, icon: null, uninstalled: true, services: [] }] })
 		await mountPage()
-		expect(wrapper.findAll('.logs-apps > li')).toHaveLength(1)
+		expect(wrapper.findAll('.app-tree > li')).toHaveLength(1)
 		await wrapper.find('.logs-uninstalled input').setValue(true)
-		expect(wrapper.findAll('.logs-apps > li')).toHaveLength(2)
+		expect(wrapper.findAll('.app-tree > li')).toHaveLength(2)
 	})
 
 	it('keeps an uninstalled app listed when it was opened on it', async () => {
 		fleetApi.status.mockRejectedValue(new Error('down'))
 		logsApi.apps.mockResolvedValue({ ok: true, status: 200, data: [...APPS, { app: 'old', title: { en_us: 'Old' }, icon: null, uninstalled: true, services: [] }] })
 		await mountPage({ initialApp: 'old' })
-		expect(wrapper.findAll('.logs-apps > li')).toHaveLength(2)
+		expect(wrapper.findAll('.app-tree > li')).toHaveLength(2)
 	})
 
 	describe('on a phone', () => {

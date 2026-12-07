@@ -19,35 +19,23 @@
 				<aside class="logs-side">
 					<p v-if="appsState === 'outdated'" class="logs-note" role="status">{{ $t('Update this box to read its logs') }}</p>
 					<b-checkbox v-if="hasUninstalled" v-model="showUninstalled" class="logs-uninstalled" size="is-small">{{ $t('Show uninstalled apps') }}</b-checkbox>
-					<ul class="logs-apps">
-						<li v-for="app in visibleApps" :key="app.app">
-							<div class="logs-app">
-								<b-checkbox :model-value="selectedApps.includes(app.app)" size="is-small" @update:model-value="toggleApp(app.app, $event)">
-									<span class="logs-app-label">
-										<img :src="app.icon || defaultIcon" alt="" class="logs-app-icon" @error="$event.target.src = defaultIcon">
-										<span :class="{ 'is-running': isRunning(app) }" class="logs-dot" aria-hidden="true"></span>
-										<span class="logs-app-name">{{ titleOf(app) }}</span>
-									</span>
-								</b-checkbox>
-								<b-tag v-if="app.uninstalled" size="is-small">{{ $t('Uninstalled') }}</b-tag>
-								<button v-if="app.services?.length"
-									:aria-expanded="String(!!open[app.app])"
-									:aria-label="$t('Show the services')"
-									class="logs-expand"
-									type="button"
-									@click="open = { ...open, [app.app]: !open[app.app] }">
-									<b-icon :icon="open[app.app] ? 'chevron-up' : 'chevron-down'" size="is-small" />
-								</button>
-							</div>
-							<ul v-if="open[app.app]" class="logs-services">
-								<li v-for="s in app.services" :key="s.container">
-									<b-checkbox :model-value="selectedServices.includes(`${app.app}/${s.service}`)" size="is-small" @update:model-value="toggleService(app.app, s.service, $event)">
-										{{ s.service }}
-									</b-checkbox>
-								</li>
-							</ul>
-						</li>
-					</ul>
+					<app-tree v-model:open="open" :apps="tree">
+						<template #app="{ app }">
+							<b-checkbox :model-value="selectedApps.includes(app.app)" size="is-small" @update:model-value="toggleApp(app.app, $event)">
+								<span class="app-tree-label">
+									<img :src="app.icon || defaultIcon" alt="" class="app-tree-icon" @error="$event.target.src = defaultIcon">
+									<span :class="{ 'is-running': isRunning(app) }" class="logs-dot" aria-hidden="true"></span>
+									<span class="app-tree-name">{{ titleOf(app) }}</span>
+								</span>
+							</b-checkbox>
+							<b-tag v-if="app.uninstalled" size="is-small">{{ $t('Uninstalled') }}</b-tag>
+						</template>
+						<template #child="{ app, child }">
+							<b-checkbox :model-value="selectedServices.includes(`${app.app}/${child.service}`)" size="is-small" @update:model-value="toggleService(app.app, child.service, $event)">
+								{{ child.service }}
+							</b-checkbox>
+						</template>
+					</app-tree>
 				</aside>
 
 				<div class="logs-main">
@@ -197,6 +185,7 @@
 
 <script>
 import escape from 'lodash/escape'
+import AppTree from '@/components/basicComponents/AppTree.vue'
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
 import { listBoxes } from '@/components/Fleet/fleetLoader'
 import { assetUrl } from '@/plugins/assetUrl'
@@ -237,7 +226,7 @@ const narrow = () => !!window.matchMedia?.('(max-width: 768px)').matches
 
 export default {
 	name: 'LogsPage',
-	components: { NewTabButton, LogStream },
+	components: { AppTree, NewTabButton, LogStream },
 	props: {
 		initialApp: { type: String, default: '' },
 		initialAt: { type: String, default: '' },
@@ -287,6 +276,10 @@ export default {
 		// an uninstalled app stays listed when it is selected, or when asked to be shown
 		visibleApps() {
 			return this.showUninstalled ? this.apps : this.apps.filter(a => !a.uninstalled || this.selectedApps.includes(a.app))
+		},
+		// the list's apps, each over its services
+		tree() {
+			return this.visibleApps.map(app => ({ ...app, key: app.app, children: (app.services ?? []).map(s => ({ ...s, key: s.container })) }))
 		},
 		filter() {
 			return { stream: this.stream, level: this.level, q: this.q, regex: this.regex }
@@ -569,19 +562,7 @@ export default {
 	}
 }
 
-.logs-apps,
-.logs-services {
-	list-style: none;
-	margin: 0;
-}
-
-.logs-services {
-	padding: 0 0 0.5rem 1.75rem;
-}
-
-// one line per app, a rule between two apps; the checkbox above the list is a line of its own
-.logs-apps > li + li,
-.logs-uninstalled + .logs-apps {
+.logs-uninstalled + .app-tree {
 	border-top: 1px solid var(--casa-divider-soft);
 }
 
@@ -590,34 +571,8 @@ export default {
 	min-height: 2.5rem;
 }
 
-.logs-app {
-	display: flex;
-	align-items: center;
-	gap: 0.25rem;
-	min-height: 2.5rem;
-	padding: 0.25rem 0;
-}
-
-.logs-app-label {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.375rem;
-	min-width: 0;
-}
-
-.logs-app-icon {
-	width: 1.25rem;
-	height: 1.25rem;
-	border-radius: 0.25rem;
-}
-
-.logs-app-name {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.logs-dot {
+// inside the checkbox of a line of the app tree
+.logs-side :deep(.logs-dot) {
 	flex-shrink: 0;
 	width: 0.5rem;
 	height: 0.5rem;
@@ -627,15 +582,6 @@ export default {
 	&.is-running {
 		background: #3dd26b;
 	}
-}
-
-.logs-expand {
-	margin-left: auto;
-	padding: 0;
-	border: 0;
-	color: inherit;
-	background: transparent;
-	cursor: pointer;
 }
 
 .logs-main {
