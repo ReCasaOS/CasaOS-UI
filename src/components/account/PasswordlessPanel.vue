@@ -148,9 +148,3 @@ export default {
 	},
 }
 </script>
-
-<style lang="scss" scoped>
-.passwordless-panel {
-	white-space: normal;
-}
-</style>

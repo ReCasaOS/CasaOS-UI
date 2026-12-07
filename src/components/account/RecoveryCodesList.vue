@@ -44,10 +44,6 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.recovery-codes-list {
-	white-space: normal;
-}
-
 .secret {
 	user-select: all;
 	white-space: pre-wrap;

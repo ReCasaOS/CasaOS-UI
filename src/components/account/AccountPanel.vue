@@ -483,7 +483,10 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+// the top bar's dropdown items are nowrap: this panel and every panel inside it wrap
 .modal-card {
+  white-space: normal;
+
   @include mobile {
     margin: 0 !important;
 
@@ -502,7 +505,6 @@ export default {
 
 // a long title (two-factor authentication, in French) wraps beside the Logout button instead of running under it
 .modal-card-head .title {
-  white-space: normal;
   overflow-wrap: anywhere;
 }
 

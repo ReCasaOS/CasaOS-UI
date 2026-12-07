@@ -580,6 +580,12 @@ export default {
 		color: var(--casa-text-muted);
 	}
 
+	// a line of its own: inline, the passkey button under it sat at the end of its line, touching it
+	.login-form > .recovery-toggle {
+		display: block;
+		width: fit-content;
+	}
+
 	.login-error {
 		margin-bottom: 1rem;
 		// the text never runs under the close button
