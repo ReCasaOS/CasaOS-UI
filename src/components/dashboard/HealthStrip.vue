@@ -846,7 +846,8 @@ export default {
 					level: 'ok',
 					detail: this.speed ? `↑ ${this.renderSize(this.speed.up)}/s` : '',
 				},
-			]
+				this.gpuTileData(),
+			].filter(Boolean)
 			// the cards say all but SnapRAID; the tiles are the measures of the top row, in the order of the layout
 			const tiles = this.compact ? this.topKeys.map(key => (key === 'backup' ? this.backupTileData() : system.find(tile => tile.key === key))).filter(Boolean) : []
 			if (this.raid) {
@@ -1174,6 +1175,27 @@ export default {
 				return this.$t('Healthy')
 			}
 			return health === 'failed' ? this.$t('Damage') : this.$t('No SMART data')
+		},
+
+		// the graphics card as a tile (phones, compact tiles): the first card, as the big card leads with it
+		gpuTileData() {
+			const card = this.gpu[0]
+			if (!card)
+				return null
+			const reads = card.state === 'ok' && Number.isFinite(card.load)
+			const load = reads ? Math.round(card.load) : null
+			const memory = reads && Number.isFinite(card.memory_used) && Number.isFinite(card.memory_total)
+				? `${this.renderSize(card.memory_used)} / ${this.renderSize(card.memory_total)}`
+				: ''
+			const name = (card.name || '').replace(/^(NVIDIA|AMD|Intel(\(R\))?)\s+/i, '')
+			return {
+				key: 'gpu',
+				label: this.$t('Graphics card'),
+				value: reads ? `${load} %` : ({ reserved: this.$t('Reserved for virtual machines'), asleep: this.$t('Asleep') }[card.state] || this.$t('No measure available')),
+				bar: load,
+				level: reads ? this.barLevel(load) : 'ok',
+				detail: [name, memory].filter(Boolean).join(' · '),
+			}
 		},
 
 		backupTileData() {
