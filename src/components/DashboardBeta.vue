@@ -16,8 +16,8 @@
 			<button :aria-label="$t('Customize the dashboard')" :title="$t('Customize the dashboard')" class="beta-bell" data-customize type="button" @click="$refs.strip.openLayout()">
 				<b-icon icon="tune-variant" size="is-20" />
 			</button>
-			<b-button class="beta-leave" rounded size="is-small" type="is-dark" @click="$emit('leave')">
-				{{ $t('Back to the classic dashboard') }}
+			<b-button :title="$t('Back to the classic dashboard')" class="beta-leave" icon-left="arrow-u-left-top" rounded size="is-small" type="is-dark" @click="$emit('leave')">
+				<span class="beta-leave-text">{{ $t('Back to the classic dashboard') }}</span>
 			</b-button>
 		</div>
 
@@ -103,6 +103,35 @@ export default {
 
 .beta-leave {
 	flex-shrink: 0;
+}
+
+// a phone: the bar on one line. The "Beta" tag says which dashboard it is, the button keeps its icon;
+// both texts stay for screen readers
+@include mobile {
+	.beta-title {
+		flex-basis: 0;
+		font-size: 0;
+	}
+
+	// the icon alone, centred: Buefy's gap after an icon is for a text that is no longer seen
+	.beta-leave {
+		width: 2.25rem;
+		height: 2.25rem;
+		padding: 0;
+
+		:deep(.icon) {
+			margin: 0 !important;
+		}
+	}
+
+	.beta-leave-text {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
 }
 
 .beta-chips-place {
