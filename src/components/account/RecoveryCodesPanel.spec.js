@@ -1,0 +1,60 @@
+// @vitest-environment happy-dom
+import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
+import { describe, expect, it, vi } from 'vitest'
+import RecoveryCodesPanel from '@/components/account/RecoveryCodesPanel.vue'
+import i18n from '@/plugins/i18n'
+
+vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
+
+const codes = Array.from({ length: 8 }, (_, i) => `abcd${i}-efgh${i}`)
+const ConfirmIdentity = { props: ['modelValue'], emits: ['confirmed', 'update:modelValue', 'submit'], template: '<div><input class="pw" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)"><button class="stub-confirm" @click="$emit(\'confirmed\', \'tok\')">confirm</button></div>' }
+
+function mountPanel(newRecoveryCodes, hasPassword = false) {
+	return mount(RecoveryCodesPanel, {
+		global: {
+			plugins: [Buefy, i18n],
+			stubs: { ConfirmIdentity },
+			mocks: { $store: { state: { user: { id: 1, has_password: hasPassword } } }, $api: { users: { newRecoveryCodes } } },
+		},
+	})
+}
+
+describe('recoveryCodesPanel', () => {
+	it('says first that new codes replace the old ones', () => {
+		expect(mountPanel(vi.fn()).text()).toContain('8 new recovery codes replace the old ones, which stop working.')
+	})
+
+	it('confirms, then shows the new codes once', async () => {
+		const newRecoveryCodes = vi.fn(() => Promise.resolve({ data: { data: { recovery_codes: codes } } }))
+		const wrapper = mountPanel(newRecoveryCodes)
+		await wrapper.find('.stub-confirm').trigger('click')
+		await flushPromises()
+		expect(newRecoveryCodes).toHaveBeenCalledWith({ confirmation: 'tok' })
+		expect(wrapper.emitted('busy')).toEqual([[true], [false]])
+		expect(wrapper.emitted('codes')).toEqual([[true]])
+		expect(wrapper.find('pre').text()).toBe(codes.join('\n'))
+		expect(wrapper.text()).not.toContain('replace the old ones')
+		await wrapper.findAll('button.button').find(b => b.text() === 'I have saved these codes').trigger('click')
+		expect(wrapper.emitted('done')).toHaveLength(1)
+	})
+
+	it('takes the typed password too', async () => {
+		const newRecoveryCodes = vi.fn(() => Promise.resolve({ data: { data: { recovery_codes: codes } } }))
+		const wrapper = mountPanel(newRecoveryCodes, true)
+		await wrapper.find('.pw').setValue('secret1')
+		await wrapper.findAll('button.button').find(b => b.text() === 'Continue').trigger('click')
+		await flushPromises()
+		expect(newRecoveryCodes).toHaveBeenCalledWith({ password: 'secret1' })
+		expect(wrapper.find('pre').exists()).toBe(true)
+	})
+
+	it('says why when it is refused, and shows no codes', async () => {
+		const newRecoveryCodes = vi.fn(() => Promise.reject(Object.assign(new Error('x'), { response: { data: { message: 'Invalid password' } } })))
+		const wrapper = mountPanel(newRecoveryCodes)
+		await wrapper.find('.stub-confirm').trigger('click')
+		await flushPromises()
+		expect(wrapper.text()).toContain('Invalid password')
+		expect(wrapper.find('pre').exists()).toBe(false)
+	})
+})

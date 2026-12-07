@@ -24,19 +24,23 @@
 						<VeeField v-slot="{ errors }" :model-value="username" name="User" rules="required">
 							<b-field :message="fieldMessage('username', errors)" :type="{ 'is-danger': fieldMessage('username', errors) }">
 								<b-input v-model="username" :autofocus="!username" :placeholder="$t('Username')" autocomplete="username"
-									autocapitalize="none" type="text" @blur="touched.username = true" @keyup.enter="handleSubmit(login)"></b-input>
+									autocapitalize="none" type="text" @blur="touched.username = true" @keyup.enter="handleSubmit(submit)"></b-input>
 							</b-field>
 						</VeeField>
-						<VeeField v-slot="{ errors }" :model-value="password" name="Password" rules="required|min:5">
+						<b-field v-if="recoveryLogin" class="recovery-field">
+							<b-input v-model="recoveryCode" :placeholder="$t('Recovery code')" autocapitalize="none" autocomplete="off"
+								type="text" @keyup.enter="handleSubmit(submit)"></b-input>
+						</b-field>
+						<VeeField v-else v-slot="{ errors }" :model-value="password" name="Password" rules="required|min:5">
 							<b-field :message="fieldMessage('password', errors)" :type="{ 'is-danger': fieldMessage('password', errors) }">
 								<b-input v-model="password" :autofocus="!!username" :placeholder="$t('Password')"
 									autocomplete="current-password" password-reveal type="password" @blur="touched.password = true"
-									@keyup.enter="handleSubmit(login)"></b-input>
+									@keyup.enter="handleSubmit(submit)"></b-input>
 							</b-field>
 						</VeeField>
 					</div>
-					<b-button :aria-label="$t('Login')" :disabled="!username || !password" :loading="signingIn" :title="$t('Login')"
-						class="login-go" icon-left="chevron-right" rounded @click="handleSubmit(login)" />
+					<b-button :aria-label="$t('Login')" :disabled="!username || !(recoveryLogin ? recoveryCode : password)" :loading="signingIn" :title="$t('Login')"
+						class="login-go" icon-left="chevron-right" rounded @click="handleSubmit(submit)" />
 				</VeeForm>
 
 				<div v-else class="login-row">
@@ -54,6 +58,8 @@
 					<b-button :aria-label="$t('Verify')" :disabled="!code" :loading="signingIn" :title="$t('Verify')"
 						class="login-go" icon-left="chevron-right" rounded @click="verify" />
 				</div>
+
+				<a v-if="!preAuth" class="is-size-7 login-link recovery-toggle" href="#" @click.prevent="toggleRecoveryLogin">{{ recoveryLogin ? $t('Use your password instead') : $t('Sign in with a recovery code') }}</a>
 
 				<b-button v-if="!preAuth && passkeyOk" :disabled="signingIn" native-type="button" class="passkey-login mt-4" icon-left="key" size="is-small"
 					@click="passkeyLogin">{{ $t('Sign in with a passkey') }}</b-button>
@@ -78,20 +84,26 @@
 					<b-field :label="$t('Username')" :message="errors"
 						:type="{ 'is-danger': errors[0], 'is-success': meta.valid }"
 						class="mt-3">
-						<b-input v-model="username" :autofocus="!username" type="text" @keyup.enter="handleSubmit(login)"></b-input>
+						<b-input v-model="username" :autofocus="!username" type="text" @keyup.enter="handleSubmit(submit)"></b-input>
 					</b-field>
 				</VeeField>
-				<VeeField v-slot="{ errors, meta }" :model-value="password" name="Password" rules="required|min:5">
+				<b-field v-if="recoveryLogin" :label="$t('Recovery code')" class="mt-2 recovery-field">
+					<b-input v-model="recoveryCode" autocapitalize="none" autocomplete="off" type="text" @keyup.enter="handleSubmit(submit)"></b-input>
+				</b-field>
+				<VeeField v-else v-slot="{ errors, meta }" :model-value="password" name="Password" rules="required|min:5">
 					<b-field :label="$t('Password')" :message="errors"
 						:type="{ 'is-danger': errors[0], 'is-success': meta.valid }" class="mt-2">
 						<b-input v-model="password" :autofocus="username" password-reveal
-							type="password" @keyup.enter="handleSubmit(login)"></b-input>
+							type="password" @keyup.enter="handleSubmit(submit)"></b-input>
 					</b-field>
 				</VeeField>
-				<b-button class="mt-5" expanded rounded type="is-primary" @click="handleSubmit(login)">{{ $t('Login') }}
+				<b-button class="mt-5" expanded rounded type="is-primary" @click="handleSubmit(submit)">{{ $t('Login') }}
 				</b-button>
 				<b-button v-if="passkeyOk" :disabled="signingIn" native-type="button" class="passkey-login mt-3" expanded icon-left="key" rounded
 					@click="passkeyLogin">{{ $t('Sign in with a passkey') }}</b-button>
+				<div class="has-text-centered mt-3">
+					<a class="is-size-7 recovery-toggle" href="#" @click.prevent="toggleRecoveryLogin">{{ recoveryLogin ? $t('Use your password instead') : $t('Sign in with a recovery code') }}</a>
+				</div>
 			</VeeForm>
 			<template v-else>
 				<b-field :label="useRecovery ? $t('Recovery code') : $t('Authentication code')" class="mt-3">
@@ -132,6 +144,9 @@ export default {
 		return {
 			username: '',
 			password: '',
+			// an account with no password: a recovery code takes the place of the password
+			recoveryLogin: false,
+			recoveryCode: '',
 			isLoading: false,
 			message: '',
 			notificationShow: false,
@@ -177,6 +192,30 @@ export default {
 			return errors && errors[0] ? errors[0] : ''
 		},
 
+		submit() {
+			return this.recoveryLogin ? this.signInWithRecoveryCode() : this.login()
+		},
+		toggleRecoveryLogin() {
+			this.recoveryLogin = !this.recoveryLogin
+			this.recoveryCode = ''
+			this.focusInput(this.recoveryLogin ? '.recovery-field input' : 'input[type="password"]')
+		},
+		async signInWithRecoveryCode() {
+			this.signingIn = true
+			try {
+				const res = await this.$api.users.recoveryLogin({ username: this.username, recovery_code: this.recoveryCode })
+				await this.finishLogin(res.data.data)
+			} catch (err) {
+				if (err.response?.data?.success === 10015) {
+					this.message = this.$t('This code is not valid for this account.')
+					this.notificationShow = true
+				} else {
+					this.showError(err)
+				}
+			} finally {
+				this.signingIn = false
+			}
+		},
 		async login() {
 			this.signingIn = true
 			try {
@@ -190,7 +229,14 @@ export default {
 				}
 				await this.finishLogin(userRes.data.data)
 			} catch (err) {
-				this.showError(err)
+				if (err.response?.data?.success === 10021) {
+					this.message = this.$t('This account has no password: sign in with a passkey or a recovery code.')
+					this.notificationShow = true
+					this.recoveryLogin = true
+					this.recoveryCode = ''
+				} else {
+					this.showError(err)
+				}
 			} finally {
 				this.signingIn = false
 			}
