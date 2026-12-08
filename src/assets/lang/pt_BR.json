@@ -1136,6 +1136,7 @@
   "This is an older version than the one deployed; automatic rebuild is paused until you turn it on again or deploy by hand.": "Esta é uma versão mais antiga que a implantada; a reconstrução automática fica pausada até você reativá-la ou implantar manualmente.",
   "Or, on a computer that has a browser, add a OneDrive remote with rclone config, then run rclone config show with its name and copy its token, drive_id and drive_type here.": "Ou, em um computador com navegador, adicione um remoto do OneDrive com rclone config, depois execute rclone config show com o nome dele e copie aqui o token, o drive_id e o drive_type.",
   "Or, on a computer that has a browser, run rclone authorize \"drive\", sign in, and paste the token it prints.": "Ou, em um computador com navegador, execute rclone authorize \"drive\", faça login e cole o token exibido.",
+  "Set hard_delete to true: otherwise the space old backups free stays in MEGA's rubbish bin and counts against your storage. An account with two-factor sign-in cannot be used.": "Defina hard_delete como true: senão o espaço liberado pelos backups antigos fica na lixeira do MEGA e conta no seu armazenamento. Uma conta com login em duas etapas não pode ser usada.",
   "Or, on a computer that has a browser, run rclone authorize \"dropbox\", sign in, and paste the token it prints.": "Ou, em um computador com navegador, execute rclone authorize \"dropbox\", faça login e cole o token exibido.",
   "Sign in with {provider}": "Entrar com {provider}",
   "Change…": "Alterar…",
