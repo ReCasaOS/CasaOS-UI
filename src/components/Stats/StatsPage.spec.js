@@ -54,9 +54,12 @@ function serve(answers) {
 }
 const defaults = () => ({ app_management: body([jelly, plex]), virt_management: body([vm]), core: body([host]) })
 
+// the account's own settings: the processor's unit is kept there
+const users = { getCustomStorage: vi.fn(() => Promise.resolve({ data: { data: {} } })), setCustomStorage: vi.fn(() => Promise.resolve({})) }
+
 let wrapper
 async function mountPage(props = {}) {
-	wrapper = mount(StatsPage, { props, attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER } } })
+	wrapper = mount(StatsPage, { props, attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER, $api: { users } } } })
 	await flushPromises()
 	return wrapper
 }
@@ -354,7 +357,7 @@ describe('the refresh of the list', () => {
 	it('goes every 5 s, once at a time, and pauses while hidden', async () => {
 		const slow = deferred()
 		serve({ ...defaults(), core: slow.promise })
-		wrapper = mount(StatsPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER } } })
+		wrapper = mount(StatsPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER, $api: { users } } } })
 		await tick(0)
 		expect(statsApi.list).toHaveBeenCalledTimes(3)
 		await tick(60000)
@@ -376,7 +379,7 @@ describe('the refresh of the list', () => {
 	})
 
 	it('clears its timer on unmount', async () => {
-		wrapper = mount(StatsPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER } } })
+		wrapper = mount(StatsPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER, $api: { users } } } })
 		await tick(0)
 		expect(vi.getTimerCount()).toBeGreaterThan(0)
 		wrapper.unmount()
@@ -417,7 +420,7 @@ describe('the header, the periods and the figures', () => {
 
 	const tick = ms => vi.advanceTimersByTimeAsync(ms)
 	async function open(props = {}) {
-		wrapper = mount(StatsPage, { props, attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER } } })
+		wrapper = mount(StatsPage, { props, attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER, $api: { users } } } })
 		await tick(0)
 		return wrapper
 	}
@@ -738,7 +741,7 @@ describe('the alerts of the page', () => {
 
 	const tick = ms => vi.advanceTimersByTimeAsync(ms)
 	async function open(props = {}) {
-		wrapper = mount(StatsPage, { props, attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER } } })
+		wrapper = mount(StatsPage, { props, attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER, $api: { users } } } })
 		await tick(0)
 		return wrapper
 	}
@@ -884,7 +887,7 @@ describe('the alerts of the page', () => {
 
 		it('closes the dialog at the first Escape and the page at the second', async () => {
 			vi.useRealTimers()
-			host = mount({ render: () => null }, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER } } })
+			host = mount({ render: () => null }, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER, $api: { users } } } })
 			openStatistics(host.vm.$buefy, { appLaunchInIframe: true, appLaunchExceptions: [] })
 			await vi.waitFor(() => expect(isShown('.stats-page')).toBe(true))
 			await flushPromises()
@@ -1023,7 +1026,7 @@ describe('the charts across a poll of the list', () => {
 	})
 
 	it('are not built again when the list answers with new objects', async () => {
-		wrapper = mount(StatsPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER } } })
+		wrapper = mount(StatsPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER, $api: { users } } } })
 		await vi.advanceTimersByTimeAsync(0)
 		const before = wrapper.vm.charts
 		expect(before.length).toBeGreaterThan(0)
@@ -1159,5 +1162,63 @@ describe('an app of several containers', () => {
 		await flushPromises()
 		expect(fold().getAttribute('aria-expanded')).toBe('true')
 		expect(pressed()).toEqual(['redis'])
+	})
+})
+
+describe('the processor as a share of the machine', () => {
+	const busy = anItem({ id: 'app:plex:web:1', name: 'Plex', cpu_percent: 300 })
+	const plexCpu = () => [...document.querySelectorAll('.stats-list .stats-item')].find(b => b.textContent.includes('Plex')).querySelector('.stats-item-cpu').textContent
+	const modeButton = label => [...document.querySelectorAll('.stats-cpu-mode button')].find(b => b.textContent.trim() === label)
+	const hostScale = (scale) => {
+		statsApi.series.mockImplementation((source, id) => source === 'core' && id === 'host' && scale !== undefined
+			? (scale instanceof Error ? Promise.reject(scale) : Promise.resolve(aSeries({ id: 'host', scale })))
+			: new Promise(() => {}))
+	}
+
+	beforeEach(() => {
+		document.body.innerHTML = ''
+		vi.clearAllMocks()
+		hasVirtualMachines.mockResolvedValue(true)
+		serve({ ...defaults(), app_management: body([jelly, busy]) })
+		users.getCustomStorage.mockResolvedValue({ data: { data: {} } })
+		hostScale({ cpu: 'percent_of_one_core', cpu_allocation: 4 })
+	})
+	afterEach(() => {
+		wrapper?.unmount()
+		wrapper = null
+	})
+
+	it('shows the percent of one core by default, without reading the cores of the machine', async () => {
+		await mountPage()
+		expect(plexCpu()).toBe('300%')
+		expect(modeButton('% of one core').getAttribute('aria-pressed')).toBe('true')
+		expect(statsApi.series.mock.calls.some(c => c[0] === 'core')).toBe(false)
+	})
+
+	it('divides by the cores of the machine once asked, and keeps the choice for the account', async () => {
+		await mountPage()
+		modeButton('% of the machine').click()
+		await flushPromises()
+		expect(plexCpu()).toBe('75%')
+		expect(statsApi.series).toHaveBeenCalledWith('core', 'host', '15m')
+		expect(users.setCustomStorage).toHaveBeenCalledWith('stats_view', { cpu: 'machine' })
+	})
+
+	it('opens on the choice the account kept', async () => {
+		users.getCustomStorage.mockResolvedValue({ data: { data: { cpu: 'machine' } } })
+		hostScale({ cpu: 'percent_of_one_core', cpu_allocation: 16 })
+		await mountPage()
+		expect(users.getCustomStorage).toHaveBeenCalledWith('stats_view')
+		expect(plexCpu()).toBe('19%')
+		expect(modeButton('% of the machine').getAttribute('aria-pressed')).toBe('true')
+	})
+
+	it('stays per core when the cores of the machine cannot be read', async () => {
+		hostScale(failure(502))
+		await mountPage()
+		modeButton('% of the machine').click()
+		await flushPromises()
+		expect(plexCpu()).toBe('300%')
+		expect(wrapper.vm.cores).toBe(0)
 	})
 })

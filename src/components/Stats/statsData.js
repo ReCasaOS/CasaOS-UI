@@ -7,7 +7,7 @@
  */
 import escape from 'lodash/escape'
 import { clean } from '@/components/settings/osPlan'
-import { FORMAT_KEYS, formatNumber, formatTime, formatValue } from './statsFormat'
+import { cpuShare, FORMAT_KEYS, formatNumber, formatTime, formatValue } from './statsFormat'
 
 const MAX_ITEMS = 500
 const MAX_SERIES = 500
@@ -181,6 +181,10 @@ export const STATS_KEYS = [...new Set([
 	'Note from the service: {code}',
 	'{label} (max)',
 	'% of one core',
+	'% of the machine ({n} cores)',
+	'% of one core: the cores of the machine are not known',
+	'% of the machine',
+	'Processor shown as',
 	'{n} cores allocated',
 	'no limit set',
 	'on {size} allowed',
@@ -228,7 +232,7 @@ export function cleanSeries(raw, { stepSeconds } = {}) {
 
 const matches = (base, key) => key === base || key.startsWith(`${base}:`)
 
-function buildOne(def, byKey, { range, hidden, kind, t, locale }, response) {
+function buildOne(def, byKey, { range, hidden, kind, t, locale, cores }, response) {
 	// the series of this chart, in the order of the definition
 	const found = []
 	// each instance (an interface, a disk) has its own hue; the second line of the chart (sent, write) is the lighter one
@@ -286,6 +290,15 @@ function buildOne(def, byKey, { range, hidden, kind, t, locale }, response) {
 			list.push({ def: { key: 'cpu/allocation', label: 'Processor limit', kind: 'ref' }, key: 'cpu/allocation', instance: '', color: REF_COLOR, points: base.points.map(p => ({ t: p.t, avg: alloc * 100, min: alloc * 100, max: alloc * 100 })) })
 		}
 	}
+	if (def.id === 'cpu') {
+		// the one place a chart's processor percent becomes a share of the machine; throttled is a share of time
+		const share = v => v === null ? null : cpuShare(v, cores)
+		list.forEach((f, i) => {
+			if (f.key !== 'cpu/throttled') {
+				list[i] = { ...f, points: f.points.map(p => ({ t: p.t, avg: share(p.avg), min: share(p.min), max: share(p.max) })) }
+			}
+		})
+	}
 	const empty = !list.some(f => f.def.kind !== 'ref' && f.points.some(p => p.avg !== null))
 	const series = []
 	// every line the person can toggle, hidden or not (the legend)
@@ -312,12 +325,13 @@ function buildOne(def, byKey, { range, hidden, kind, t, locale }, response) {
 		empty,
 		series,
 		legend,
-		caption: chartCaption(def, response.scale, notes, t, locale),
+		cores: def.id === 'cpu' ? cores : null,
+		caption: chartCaption(def, response.scale, notes, t, locale, cores),
 		noteCodes: notes.filter(n => own(NOTE_CHART, n) === def.id).map(n => clean(n, 60)),
 	}
 }
 
-export function buildCharts(response, { range = 'live', hidden = new Set(), kind = '', t = k => k, locale = 'en' } = {}) {
+export function buildCharts(response, { range = 'live', hidden = new Set(), kind = '', t = k => k, locale = 'en', cores = null } = {}) {
 	if (!isPlain(response) || !Array.isArray(response.series)) {
 		return []
 	}
@@ -327,7 +341,7 @@ export function buildCharts(response, { range = 'live', hidden = new Set(), kind
 			byKey.set(`${s.chart}/${s.name}`, cleanSeries(s.points, { stepSeconds: response.step_seconds }))
 		}
 	}
-	return CHARTS.map(def => buildOne(def, byKey, { range, hidden, kind, t, locale }, response)).filter(Boolean)
+	return CHARTS.map(def => buildOne(def, byKey, { range, hidden, kind, t, locale, cores }, response)).filter(Boolean)
 }
 
 // ---------------------------------------------------------------- scale, options, captions
@@ -356,13 +370,13 @@ function observedMax(chart) {
 	return max
 }
 
-export function scaleMax(chart, scale) {
+export function scaleMax(chart, scale, cores = null) {
 	const values = [observedMax(chart)]
 	if (chart.id === 'fs' || chart.id === 'gpu') {
 		return 100
 	}
 	if (chart.id === 'cpu' && isNumber(scale?.cpu_allocation) && !chart.noteCodes?.includes('no_cpu_limit')) {
-		values.push(scale.cpu_allocation * 100)
+		values.push(cpuShare(scale.cpu_allocation * 100, cores))
 	}
 	if (chart.id === 'memory' && isNumber(scale?.memory_limit)) {
 		values.push(scale.memory_limit)
@@ -371,11 +385,16 @@ export function scaleMax(chart, scale) {
 	return Number.isFinite(max) && max > 0 ? max * 1.1 : undefined
 }
 
-export function chartCaption(chart, scale, notes, t, locale = 'en') {
+export function chartCaption(chart, scale, notes, t, locale = 'en', cores = null) {
 	const list = Array.isArray(notes) ? notes : []
 	const parts = []
 	if (chart.id === 'cpu') {
-		parts.push(t('% of one core'))
+		// cores: null = per core as asked; 0 = a share of the machine was asked, but its cores are not known
+		if (cores > 0) {
+			parts.push(t('% of the machine ({n} cores)', { n: formatNumber(cores, locale) }))
+		} else {
+			parts.push(t(cores === 0 ? '% of one core: the cores of the machine are not known' : '% of one core'))
+		}
 		if (list.includes('no_cpu_limit')) {
 			parts.push(t('no limit set'))
 		} else if (isNumber(scale?.cpu_allocation) && scale.cpu_allocation > 0) {
@@ -408,7 +427,7 @@ export function chartOptions(chart, { zoom, height, locale = 'en', range = 'live
 		dataLabels: { enabled: false },
 		// 12px is the smallest text the app shows; ApexCharts' own default is 11px
 		xaxis: { type: 'datetime', min: zoom ? zoom.min : null, max: zoom ? zoom.max : null, labels: { formatter: time, datetimeUTC: false, style: { fontSize: '12px' } } },
-		yaxis: { min: 0, max: scaleMax(chart, scale), labels: { formatter: y, style: { fontSize: '12px' } } },
+		yaxis: { min: 0, max: scaleMax(chart, scale, chart.cores), labels: { formatter: y, style: { fontSize: '12px' } } },
 		tooltip: { shared: true, x: { formatter: time }, y: { formatter: y } },
 		annotations: {},
 	}
@@ -430,7 +449,7 @@ function lastFresh(series, response) {
 	return p.t < to - (3 * step) ? null : p.avg
 }
 
-export function figures(response, item, locale, t) {
+export function figures(response, item, locale, t, cores = null) {
 	const list = isPlain(response) && Array.isArray(response.series) ? response.series.filter(isPlain) : []
 	const vals = base => list.filter(s => matches(base, `${s.chart}/${s.name}`)).map(s => lastFresh(s, response)).filter(v => v !== null)
 	const sum = (bases) => {
@@ -439,7 +458,7 @@ export function figures(response, item, locale, t) {
 	}
 	const vm = item?.kind === 'vm'
 	const memory = vm ? (sum(['memory/used']) ?? sum(['memory/assigned'])) : sum(['memory/rss'])
-	const cpu = sum(['cpu/total']) ?? sum(['cpu/user', 'cpu/system', 'cpu/iowait'])
+	const cpu = cpuShare(sum(['cpu/total']) ?? sum(['cpu/user', 'cpu/system', 'cpu/iowait']), cores)
 	const last = vm ? { id: 'vcpus', label: t('Virtual CPUs'), value: sum(['cpu/vcpus']), unit: 'count' } : { id: 'processes', label: t('Processes'), value: sum(['pids/count']), unit: 'count' }
 	return [
 		{ id: 'cpu', label: t('Processor'), value: cpu, unit: 'percent' },

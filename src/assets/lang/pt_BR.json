@@ -4481,5 +4481,12 @@
   "Set a password": "Definir uma senha",
   "Confirm to delete this passkey. This signs out your other sessions. One already open keeps working for up to 3 hours.": "Confirme para excluir esta passkey. Suas outras sessões serão encerradas. Uma sessão já aberta continua funcionando por até 3 horas.",
   "Confirm to add a passkey.": "Confirme para adicionar uma passkey.",
-  "{n} earlier lines: download the log to read them": "{n} linhas anteriores: baixe o log para lê-las"
+  "{n} earlier lines: download the log to read them": "{n} linhas anteriores: baixe o log para lê-las",
+  "% of the machine": "% da máquina",
+  "% of the machine ({n} cores)": "% da máquina ({n} núcleos)",
+  "Processor shown as": "Processador mostrado em",
+  "Percent of its virtual processors.": "Porcentagem dos seus processadores virtuais.",
+  "Percent of the whole machine.": "Porcentagem da máquina inteira.",
+  "Percent of its processor limit, or of the whole machine when it has none.": "Porcentagem do seu limite de processador, ou da máquina inteira se não tiver.",
+  "% of one core: the cores of the machine are not known": "% de um núcleo: os núcleos da máquina não são conhecidos"
 }

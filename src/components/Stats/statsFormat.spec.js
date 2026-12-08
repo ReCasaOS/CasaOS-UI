@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { formatDateTime, formatDuration, formatNumber, formatTime, formatValue, localeTag } from './statsFormat'
+import { cpuShare, formatDateTime, formatDuration, formatNumber, formatTime, formatValue, localeTag } from './statsFormat'
 
 const NNBSP = ' '
 
@@ -106,5 +106,24 @@ describe('the number formats', () => {
 	it('writes a number with the locale', () => {
 		expect(formatNumber(0.5, 'fr')).toBe('0,5')
 		expect(formatNumber(0.5, 'en')).toBe('0.5')
+	})
+})
+
+describe('cpuShare', () => {
+	it.each([
+		[300, 1, 300],
+		[300, 4, 75],
+		[400, 16, 25],
+	])('gives %j %% of one core as a share of a machine of %j cores: %j', (value, cores, share) => {
+		expect(cpuShare(value, cores)).toBe(share)
+	})
+
+	it.each([null, undefined, 0, -2, Number.NaN])('keeps the percent of one core when the cores are %j', (cores) => {
+		expect(cpuShare(300, cores)).toBe(300)
+	})
+
+	it('leaves a value it cannot show as it is', () => {
+		expect(cpuShare(null, 4)).toBeNull()
+		expect(cpuShare(Number.NaN, 4)).toBeNaN()
 	})
 })
