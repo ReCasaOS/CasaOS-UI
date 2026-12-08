@@ -141,11 +141,19 @@ describe('health strip', () => {
 		expect(wrapper.text()).toContain(new Date('2026-01-02T03:00:00Z').toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))
 	})
 
-	it('keeps the compact tiles to the measures with a tile when the box has a graphics card', () => {
-		const gpuCard = { index: 0, address: '0000:08:00.0', vendor: 'nvidia', name: 'NVIDIA GeForce RTX 3080', state: 'ok', load: 29 }
+	it('gives the graphics card a compact tile, as a phone shows no rich card', () => {
+		const gpuCard = { index: 0, address: '0000:08:00.0', vendor: 'nvidia', name: 'NVIDIA GeForce RTX 3080', state: 'ok', load: 29, memory_used: 1024 ** 3, memory_total: 10 * 1024 ** 3 }
 		const wrapper = strip({ store: { getters: owner, state: { hardwareInfo: { ...hardwareInfo, gpu: [gpuCard] } } } })
-		const keys = wrapper.vm.tiles.map(tile => tile.key)
-		expect(keys).toEqual(['cpu', 'mem', 'storage', 'net', 'backup'])
+		expect(wrapper.vm.tiles.map(tile => tile.key)).toContain('gpu')
+		const tile = wrapper.vm.tiles.find(t => t.key === 'gpu')
+		expect(tile).toMatchObject({ value: '29 %', bar: 29 })
+		expect(tile.detail).toMatch(/^GeForce RTX 3080 · .+ \/ .+$/)
+	})
+
+	it('says the state of a graphics card with no reading on its tile', () => {
+		const gpuCard = { index: 0, name: 'NVIDIA GeForce RTX 3080', state: 'reserved' }
+		const wrapper = strip({ store: { getters: owner, state: { hardwareInfo: { ...hardwareInfo, gpu: [gpuCard] } } } })
+		expect(wrapper.vm.tiles.find(t => t.key === 'gpu')).toMatchObject({ value: 'Reserved for virtual machines', bar: null, detail: 'GeForce RTX 3080' })
 	})
 
 	it('lists the system drive and the USB disks in the storage panel, and the apps go in the main column', () => {

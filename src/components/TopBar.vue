@@ -2443,6 +2443,24 @@ export default {
 		flex-shrink: 0;
 		color: var(--os-badge-signal);
 	}
+
+	// a phone, support far off: the icon alone, the words for screen readers and in the dialog it opens.
+	// An end that is near (warning, danger) keeps its words
+	&.is-neutral {
+		@include mobile {
+			flex-shrink: 0;
+			padding: 0.375rem;
+
+			> span:not(.icon) {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				overflow: hidden;
+				clip: rect(0 0 0 0);
+				white-space: nowrap;
+			}
+		}
+	}
 }
 
 // the "check for updates" icon next to the version: a bare button, as quiet as the text around it

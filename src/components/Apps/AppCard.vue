@@ -2051,6 +2051,20 @@ export default {
     opacity: 0.85;
   }
 
+  // a phone: one more app on the screen; the version is in the app's settings
+  @include mobile {
+    min-height: 3.5rem;
+
+    .img-c {
+      padding-top: 0.5rem !important;
+      padding-bottom: 0.5rem !important;
+    }
+
+    .app-version {
+      display: none;
+    }
+  }
+
   .app-version {
     font-size: 0.6875rem;
     line-height: 1rem;

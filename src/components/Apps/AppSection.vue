@@ -54,10 +54,11 @@
 		</template>
 
 		<!-- Title Bar Start -->
-		<div class="is-flex is-align-items-center mb-4">
+		<div class="apps-title-bar is-flex is-align-items-center mb-4">
+			<!-- a phone does not drag (draggable is off there): no tip asking to -->
 			<app-section-title-tip id="appTitle1"
 				class="is-flex-grow-1 has-text-sub-04"
-				label="Drag icons to sort."
+				:label="draggable ? 'Drag icons to sort.' : ''"
 				title="Apps">
 			</app-section-title-tip>
 
@@ -1513,6 +1514,20 @@ export default {
 	gap: 0.375rem;
 }
 
+// a phone: the filters get their own row under the title instead of being squeezed into a column of circles
+.apps-title-bar {
+	@include mobile {
+		flex-wrap: wrap;
+		row-gap: 0.5rem;
+
+		.filters {
+			order: 1;
+			width: 100%;
+			margin-right: 0 !important;
+		}
+	}
+}
+
 .filter-chip {
 	border: 1px solid rgba(255, 255, 255, 0.25);
 	border-radius: 999px;
@@ -1523,6 +1538,7 @@ export default {
 	font-size: 0.75rem;
 	line-height: 1.25rem;
 	padding: 0.125rem 0.625rem;
+	white-space: nowrap;
 
 	&.is-active {
 		background: rgba(255, 255, 255, 0.9);
