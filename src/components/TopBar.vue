@@ -2575,6 +2575,23 @@ export default {
 	margin: 0.75rem 1.25rem 0.5rem auto;
 }
 
+// On a phone or a touch screen .touch-targets grows the field to 44 px; the small icon and text grow
+// with it, or the magnifier sits tiny in a corner (CasaOS#269). 16 px text also keeps iOS from zooming in.
+@media (max-width: 768px), (pointer: coarse) {
+	._settings-search {
+		&.control.has-icons-left .input {
+			padding-left: 2.75rem;
+			font-size: 1rem;
+		}
+
+		&.control.has-icons-left .input ~ .icon.is-left {
+			width: 2.75rem;
+			height: 2.75rem;
+			font-size: 1.25rem;
+		}
+	}
+}
+
 // The search: every category with a row holding the words, under its title; a row, a card or a
 // category with none is out. A row hidden by its own condition is not in the page, so :has() skips it.
 ._settings-panel.is-searching {
