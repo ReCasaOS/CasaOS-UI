@@ -15,6 +15,7 @@ import { listRegistries } from '@/service/registries'
 import ApiWidgetEditor from './apiWidgets/ApiWidgetEditor.vue'
 import AlertsModal from './settings/AlertsModal.vue'
 import ApiWidgetsModal from './settings/ApiWidgetsModal.vue'
+import { SETTINGS_CATEGORIES, SETTINGS_CATEGORY_KEY } from './settings/categories'
 import FleetModal from './settings/FleetModal.vue'
 import LogsSettingsModal from './settings/LogsSettingsModal.vue'
 import ModulesModal from './settings/ModulesModal.vue'
@@ -1428,5 +1429,81 @@ describe('the private registries row', () => {
 		listRegistries.mockReset()
 		bar(false).getRegistries()
 		expect(listRegistries).not.toHaveBeenCalled()
+	})
+})
+
+// CasaOS#269: the rows of the menu are put in categories. Only Display is an account's; every other
+// category is the owner's, and so is the box-wide card of Display.
+describe('the settings categories', () => {
+	const panel = source.slice(source.indexOf('class="_settings-panel"'), source.indexOf('<!-- Restart or Shutdown Start -->'))
+	const sections = [...panel.matchAll(/<section ([^>]*)data-settings-category="([a-z]+)"/g)].map(m => ({ attrs: m[1], id: m[2] }))
+	const sectionText = id => panel.slice(panel.indexOf(`data-settings-category="${id}"`), panel.indexOf('</section>', panel.indexOf(`data-settings-category="${id}"`)))
+
+	it('has one section per category, in the order of the list', () => {
+		expect(sections.map(s => s.id)).toEqual(SETTINGS_CATEGORIES.map(c => c.id))
+	})
+
+	it('guards every category of the owner as a whole, and shows Display to any account', () => {
+		for (const { attrs, id } of sections) {
+			const owner = SETTINGS_CATEGORIES.find(c => c.id === id).owner === true
+			expect(attrs.startsWith('v-if="$store.getters.canWrite" '), id).toBe(owner)
+		}
+	})
+
+	it('keeps all 39 rows, each in one category', () => {
+		const rows = panel.match(/class="[^"]*\b_row\b[^"]*"/g)
+		expect(rows).toHaveLength(39)
+		const perCategory = Object.fromEntries(sections.map(({ id }) => [id, (sectionText(id).match(/class="[^"]*\b_row\b[^"]*"/g) ?? []).length]))
+		expect(perCategory).toEqual({ display: 14, system: 5, storage: 2, docker: 6, accounts: 4, monitoring: 3, updates: 5 })
+	})
+
+	it('shows an account only its own rows of Display', () => {
+		const display = sectionText('display')
+		// the box-wide card is the owner's
+		expect(display).toMatch(/<div v-if="\$store\.getters\.canWrite" class="_settings-card">\s*<p class="_settings-group">\s*\{\{ \$t\("For the whole box"\) \}\}[\s\S]*?Footer news[\s\S]*?API widgets[\s\S]*?Weather/)
+		// and the full-screen Terminal keeps its own guard
+		expect(display).toMatch(/<div v-if="\$store\.getters\.canWrite"\s+class="is-flex is-align-items-center _row _box">[\s\S]{0,300}Open the Terminal full screen/)
+	})
+
+	it('marks the Updates category when the system or a module has an update', () => {
+		expect(panel).toMatch(/'update-icon-dot': category\.id === 'updates' && \(updateInfo\.need_update \|\| moduleUpdates > 0\)/)
+	})
+
+	it('remembers the category opened, and a phone opens on the list', () => {
+		localStorage.clear()
+		const vm = { settingsIn: false }
+		TopBar.methods.openSettingsCategory.call(vm, 'docker')
+		expect(vm.settingsCategory).toBe('docker')
+		expect(vm.settingsIn).toBe(true)
+		expect(localStorage.getItem(SETTINGS_CATEGORY_KEY)).toBe('docker')
+		expect(source).toMatch(/onOpen\(isOpen\) \{\s*if \(isOpen\) \{\s*\/\/ a phone opens on the list of categories\s*this\.settingsIn = false/)
+	})
+
+	it('moves between categories with the arrows, Home and End, round the list', async () => {
+		const vm = {
+			settingsCategories: SETTINGS_CATEGORIES,
+			openSettingsCategory: vi.fn(),
+			$nextTick: fn => fn(),
+			$el: { querySelector: vi.fn(() => ({ focus: vi.fn() })) },
+		}
+		const key = (k, index) => {
+			const event = { key: k, preventDefault: vi.fn() }
+			TopBar.methods.onSettingsTabKey.call(vm, event, index)
+			return event
+		}
+		key('ArrowDown', 0)
+		expect(vm.openSettingsCategory).toHaveBeenLastCalledWith('system')
+		key('ArrowUp', 0)
+		expect(vm.openSettingsCategory).toHaveBeenLastCalledWith('updates')
+		key('ArrowDown', 6)
+		expect(vm.openSettingsCategory).toHaveBeenLastCalledWith('display')
+		key('End', 2)
+		expect(vm.openSettingsCategory).toHaveBeenLastCalledWith('updates')
+		key('Home', 4)
+		expect(vm.openSettingsCategory).toHaveBeenLastCalledWith('display')
+		expect(vm.$el.querySelector).toHaveBeenLastCalledWith('[data-settings-tab="display"]')
+		vm.openSettingsCategory.mockClear()
+		expect(key('Tab', 1).preventDefault).not.toHaveBeenCalled()
+		expect(vm.openSettingsCategory).not.toHaveBeenCalled()
 	})
 })
