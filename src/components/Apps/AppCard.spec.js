@@ -1833,3 +1833,72 @@ describe('the way to the containers of an app, from its card', () => {
 		wrapper.unmount()
 	})
 })
+
+describe('an app whose images are built on the box', () => {
+	// no registry holds them, so `Check then update` never finds anything: its update is a rebuild
+	function offersRebuild() {
+		return [...document.body.querySelectorAll('button')]
+			.find(b => b.textContent.includes('Rebuild images'))
+	}
+
+	it('is offered the rebuild', async () => {
+		const wrapper = await card({ built: true })
+		expect(offersRebuild()).toBeTruthy()
+		wrapper.unmount()
+	})
+
+	it('is the only kind of app offered it', async () => {
+		const pulled = await card({})
+		expect(offersRebuild()).toBeFalsy()
+		pulled.unmount()
+
+		// a git app is deployed from its Repository tab
+		const git = await card({ built: true, git: { state: 'deployed', new_commits: false, deployed: true } })
+		expect(offersRebuild()).toBeFalsy()
+		git.unmount()
+
+		const reader = await card({ built: true }, { $store: { getters: { canWrite: false, canReadModule: () => true } } })
+		expect(offersRebuild()).toBeFalsy()
+		reader.unmount()
+	})
+
+	it('asks the box for it and waits', async () => {
+		const rebuild = vi.spyOn(updates, 'rebuild').mockResolvedValue({})
+		const wrapper = await card({ built: true })
+
+		offersRebuild().click()
+		await flushPromises()
+
+		expect(rebuild).toHaveBeenCalledWith('syncthing')
+		expect(wrapper.vm.isRebuildingImages).toBe(true)
+		expect(wrapper.vm.isLoading).toBe(true)
+		rebuild.mockRestore()
+		wrapper.unmount()
+	})
+
+	it('shows why the box refused, and stops waiting', async () => {
+		const rebuild = vi.spyOn(updates, 'rebuild').mockRejectedValue({ response: { data: { message: 'the sources of service `hermes` are not on this box' } } })
+		const open = vi.fn()
+		const wrapper = await card({ built: true }, { $buefy: { toast: { open } } })
+
+		await wrapper.vm.rebuildImages()
+
+		expect(wrapper.vm.isRebuildingImages).toBe(false)
+		expect(open.mock.calls[0][0].type).toBe('is-danger')
+		expect(open.mock.calls[0][0].message).toContain('are not on this box')
+		rebuild.mockRestore()
+		wrapper.unmount()
+	})
+
+	it.each(['app:update-end', 'app:update-error'])('stops waiting on %s', async (event) => {
+		const wrapper = await card({ built: true }, { $buefy: { toast: { open: vi.fn() } } })
+		wrapper.vm.isRebuildingImages = true
+
+		wrapper.vm.$options.sockets[event].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin' } })
+		expect(wrapper.vm.isRebuildingImages).toBe(true)
+
+		wrapper.vm.$options.sockets[event].call(wrapper.vm, { Properties: { 'app:name': 'syncthing', 'message': 'the Dockerfile does not build' } })
+		expect(wrapper.vm.isRebuildingImages).toBe(false)
+		wrapper.unmount()
+	})
+})

@@ -23,6 +23,12 @@ const updates = {
 		return api.get(`${PREFIX}/compose/updates/run`)
 	},
 
+	// The update of an app whose images are built on the box (AppManagement's rebuildComposeApp):
+	// answered as the build starts, the app:update-* events say the rest.
+	rebuild(app) {
+		return api.post(`${PREFIX}/compose/${encodeURIComponent(app)}/rebuild`)
+	},
+
 	// The apps that update by themselves at night, and the last nights.
 	autoUpdate() {
 		return api.get(`${PREFIX}/auto-update`)
