@@ -1,4 +1,8 @@
 {
+  "Clean up…": "Limpar…",
+  "Global variables": "Variáveis globais",
+  "Private registries": "Registros privados",
+  "Address monitoring": "Monitoramento de endereços",
   "Search settings": "Pesquisar configurações",
   "No setting matches “{query}”.": "Nenhuma configuração corresponde a “{query}”.",
   "Storage and backups": "Armazenamento e backup",
