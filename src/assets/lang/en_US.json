@@ -1,4 +1,6 @@
 {
+  "Search settings": "Search settings",
+  "No setting matches “{query}”.": "No setting matches “{query}”.",
   "Storage and backups": "Storage and backups",
   "Docker and apps": "Docker and apps",
   "Accounts and access": "Accounts and access",
