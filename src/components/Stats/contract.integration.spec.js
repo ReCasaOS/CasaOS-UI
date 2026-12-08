@@ -43,7 +43,7 @@ function adapter(config) {
 
 let wrapper
 async function mountPage() {
-	wrapper = mount(StatsPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER } } })
+	wrapper = mount(StatsPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER, $api: { users: { getCustomStorage: () => Promise.resolve({ data: { data: {} } }), setCustomStorage: () => Promise.resolve({}) } } } } })
 	await flushPromises()
 	await flushPromises()
 	return wrapper

@@ -29,6 +29,11 @@ export function formatNumber(value, locale) {
 	return numberFormat(locale, { maximumFractionDigits: 2 }).format(value)
 }
 
+// Docker's percent of one core as a percent of the whole machine; without a core count it stays per core.
+export function cpuShare(value, cores) {
+	return isShowable(value) && Number.isFinite(cores) && cores > 0 ? value / cores : value
+}
+
 // One decimal below 10, none above.
 function plain(value, locale) {
 	return numberFormat(locale, { maximumFractionDigits: value < 9.95 ? 1 : 0 }).format(value)

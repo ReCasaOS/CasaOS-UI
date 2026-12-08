@@ -133,6 +133,16 @@
 									{{ $t(r.label) }}
 								</button>
 							</div>
+							<div :aria-label="$t('Processor shown as')" class="stats-ranges stats-cpu-mode" role="group">
+								<button v-for="m in cpuModes"
+									:key="m.id"
+									:aria-pressed="String(m.id === cpuMode)"
+									:class="{ 'is-active': m.id === cpuMode }"
+									type="button"
+									@click="setCpuMode(m.id)">
+									{{ $t(m.label) }}
+								</button>
+							</div>
 							<button v-if="range !== 'live'" class="button is-small is-rounded" type="button" @click="restartSeries">{{ $t('Refresh') }}</button>
 							<button v-if="hasData" class="button is-small is-rounded" type="button" @click="zoomIn">{{ $t('Zoom in') }}</button>
 							<button v-if="zoom" class="button is-small is-rounded" type="button" @click="zoom = null">{{ $t('Reset zoom') }}</button>
@@ -178,6 +188,7 @@
 		<alert-settings-dialog v-if="alertDialog"
 			:item-gone="!flat.some(item => keyOf(item) === alertDialog.key)"
 			:item-id="alertDialog.id"
+			:item-kind="alertDialog.kind"
 			:item-name="alertDialog.name"
 			:source="alertDialog.source"
 			@close="closeAlerts"
@@ -197,7 +208,7 @@ import AlertSettingsDialog from './AlertSettingsDialog.vue'
 import { createPoller } from './poller'
 import StatsChart from './StatsChart.vue'
 import { buildCharts, figures, groupItems, listNotes, normalizeItems, noteText, sumSeries } from './statsData'
-import { formatDateTime, formatValue, localeTag } from './statsFormat'
+import { cpuShare, formatDateTime, formatValue, localeTag } from './statsFormat'
 
 const REFRESH_MS = 5000
 
@@ -215,6 +226,13 @@ const RANGES = [
 	{ id: '24h', label: '24 h' },
 	{ id: '7d', label: '7 days' },
 ]
+
+// Docker's percent of one core, or that divided by the machine's cores; remembered per account
+const CPU_MODES = [
+	{ id: 'core', label: '% of one core' },
+	{ id: 'machine', label: '% of the machine' },
+]
+const VIEW_KEY = 'stats_view'
 
 const DETAIL_MAX = 200
 
@@ -278,6 +296,10 @@ export default {
 			// the apps opened over their containers, by app
 			openApps: {},
 			defaultIcon: assetUrl('/img/app/default.svg'),
+			cpuModes: CPU_MODES,
+			cpuMode: 'core',
+			// the logical cores of the box the page reads, or null while unknown
+			hostCores: null,
 		}
 	},
 	computed: {
@@ -355,15 +377,19 @@ export default {
 		nothingToShow() {
 			return this.settled && this.flat.length === 0 && this.failures.length === 0
 		},
+		// the divisor of every processor percent the page shows: null = per core, 0 = asked but the cores are not known
+		cores() {
+			return this.cpuMode === 'machine' ? (this.hostCores ?? 0) : null
+		},
 		figureList() {
-			return figures(this.seriesData, this.selected, this.locale, this.$t)
+			return figures(this.seriesData, this.selected, this.locale, this.$t, this.cores)
 		},
 		// a string, so that a new object for the same item (every poll of the list) does not build the charts again
 		selectedKind() {
 			return this.selected?.kind || ''
 		},
 		charts() {
-			return buildCharts(this.seriesData, { range: this.range, hidden: new Set(this.hiddenKeys), kind: this.selectedKind, locale: this.locale, t: (key, params) => this.$t(key, params) })
+			return buildCharts(this.seriesData, { range: this.range, hidden: new Set(this.hiddenKeys), kind: this.selectedKind, locale: this.locale, t: (key, params) => this.$t(key, params), cores: this.cores })
 		},
 		hasData() {
 			return this.charts.some(chart => !chart.empty)
@@ -416,6 +442,13 @@ export default {
 		window.addEventListener('stats-open-item', this.onOpenItem)
 		this.$refs.title.focus()
 		this.listPoller.start()
+		this.$api.users.getCustomStorage(VIEW_KEY).then((res) => {
+			const saved = res?.data?.data?.cpu
+			if (CPU_MODES.some(m => m.id === saved)) {
+				this.cpuMode = saved
+				this.loadCores()
+			}
+		}).catch(() => {})
 		logsApi.apps(null).then((res) => {
 			this.appInfo = res?.ok ? Object.fromEntries((res.data ?? []).map(a => [a.app, a])) : {}
 		})
@@ -458,7 +491,7 @@ export default {
 			return n === 1 ? this.$t('{n} alert', { n: 1 }) : this.$t('{n} alerts', { n })
 		},
 		cpuText(item) {
-			return formatValue(item.cpu_percent, 'percent', this.locale)
+			return formatValue(cpuShare(item.cpu_percent, this.cores), 'percent', this.locale)
 		},
 		failureText(source, code) {
 			const name = this.$t(COLUMN_NAMES[source])
@@ -556,6 +589,24 @@ export default {
 			this.selectedKey = key
 		},
 
+		setCpuMode(id) {
+			this.cpuMode = id
+			this.loadCores()
+			this.$api.users.setCustomStorage(VIEW_KEY, { cpu: id }).catch(() => {})
+		},
+		// The machine's logical cores, the scale of the core's own series: read once, when a share of the machine is asked.
+		loadCores() {
+			if (this.cpuMode !== 'machine' || this.hostCores !== null || this.coresAsked) {
+				return
+			}
+			this.coresAsked = true
+			statsApi.series('core', 'host', '15m').then((res) => {
+				const n = res?.scale?.cpu_allocation
+				this.hostCores = Number.isFinite(n) && n > 0 ? n : null
+			}).catch(() => {}).finally(() => {
+				this.coresAsked = false
+			})
+		},
 		setRange(id) {
 			if (id !== this.range) {
 				this.range = id
@@ -619,9 +670,9 @@ export default {
 			if (!this.selected) {
 				return
 			}
-			const { id, source, name } = this.selected
+			const { id, source, name, kind } = this.selected
 			this.alertOpener = event.currentTarget
-			this.alertDialog = { key: this.selectedKey, id, source, name }
+			this.alertDialog = { key: this.selectedKey, id, source, name, kind }
 		},
 		// The focus goes back to the button that opened the dialog, or to the heading when that button is gone.
 		closeAlerts() {

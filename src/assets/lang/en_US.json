@@ -4533,5 +4533,12 @@
   "Set a password": "Set a password",
   "Confirm to delete this passkey. This signs out your other sessions. One already open keeps working for up to 3 hours.": "Confirm to delete this passkey. This signs out your other sessions. One already open keeps working for up to 3 hours.",
   "Confirm to add a passkey.": "Confirm to add a passkey.",
-  "{n} earlier lines: download the log to read them": "{n} earlier lines: download the log to read them"
+  "{n} earlier lines: download the log to read them": "{n} earlier lines: download the log to read them",
+  "% of the machine": "% of the machine",
+  "% of the machine ({n} cores)": "% of the machine ({n} cores)",
+  "Processor shown as": "Processor shown as",
+  "Percent of its virtual processors.": "Percent of its virtual processors.",
+  "Percent of the whole machine.": "Percent of the whole machine.",
+  "Percent of its processor limit, or of the whole machine when it has none.": "Percent of its processor limit, or of the whole machine when it has none.",
+  "% of one core: the cores of the machine are not known": "% of one core: the cores of the machine are not known"
 }

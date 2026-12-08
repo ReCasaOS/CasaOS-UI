@@ -278,3 +278,34 @@ describe('the alert settings dialog', () => {
 		})
 	})
 })
+
+describe('the unit of a processor threshold', () => {
+	beforeEach(() => {
+		document.body.innerHTML = ''
+		vi.clearAllMocks()
+		statsApi.alerts.mockResolvedValue(anAlerts())
+		statsApi.setAlerts.mockResolvedValue(anAlerts())
+	})
+	afterEach(() => {
+		wrapper?.unmount()
+		wrapper = null
+	})
+
+	it.each([
+		['app-container', 'Percent of its processor limit, or of the whole machine when it has none.'],
+		['vm', 'Percent of its virtual processors.'],
+		['host', 'Percent of the whole machine.'],
+	])('says what a %s compares its threshold with, under the processor rule only', async (itemKind, text) => {
+		await open({ itemKind })
+		expect(rows()[0].querySelector('.stats-rule-unit').textContent).toBe(text)
+		expect(rows()[1].querySelector('.stats-rule-unit')).toBeNull()
+	})
+
+	it('sends a saved rule back with its stored value', async () => {
+		await open({ itemKind: 'app-container' })
+		expect(field(0, 'threshold').value).toBe('90')
+		save().click()
+		await flushPromises()
+		expect(statsApi.setAlerts.mock.calls[0][2][0]).toMatchObject({ key: 'cpu_high', threshold: 90, minutes: 10 })
+	})
+})

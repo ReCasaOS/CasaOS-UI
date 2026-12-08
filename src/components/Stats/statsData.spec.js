@@ -446,3 +446,51 @@ describe('sumSeries', () => {
 		expect(sumSeries([null, undefined])).toBe(null)
 	})
 })
+
+describe('the processor as a share of the machine', () => {
+	const user = ['cpu', 'user', 'percent', pts([200, 300])]
+	const throttled = ['cpu', 'throttled', 'percent', pts([40, 40])]
+	const limited = resp([user, throttled], { scale: { cpu_allocation: 3.5, memory_limit: null }, notes: [] })
+	const cpuOf = (response, opts) => find(buildCharts(response, { t, kind: 'app-container', ...opts }), 'cpu')
+	const ys = (chart, key) => chart.series.find(s => s.key === key).points.map(p => p.y)
+
+	it.each([[1, [200, 300], [350, 350]], [4, [50, 75], [87.5, 87.5]], [16, [12.5, 18.75], [21.875, 21.875]]])('divides the lines and the limit by %j cores', (cores, line, limit) => {
+		const chart = cpuOf(limited, { cores })
+		expect(ys(chart, 'cpu/user')).toEqual(line)
+		expect(ys(chart, 'cpu/allocation')).toEqual(limit)
+	})
+
+	it('keeps throttled, a share of time, as it is', () => {
+		expect(ys(cpuOf(limited, { cores: 4 }), 'cpu/throttled')).toEqual([40, 40])
+	})
+
+	it('divides the (max) lines, the table and the scale', () => {
+		const chart = cpuOf(limited, { cores: 4, range: '24h' })
+		expect(ys(chart, 'cpu/user#max')).toEqual([50, 75])
+		expect(tableRows(chart, 'en')[0]).toMatchObject({ last: '75%', max: '75%' })
+		expect(scaleMax(chart, limited.scale, chart.cores)).toBeCloseTo(87.5 * 1.1)
+	})
+
+	it('divides the reference line of a virtual machine and of the machine itself', () => {
+		const vm = cpuOf(resp([['cpu', 'total', 'percent', pts([100])], ['cpu', 'vcpus', 'count', pts([2])]]), { kind: 'vm', cores: 4 })
+		expect(ys(vm, 'cpu/total')).toEqual([25])
+		expect(ys(vm, 'cpu/vcpus')).toEqual([50])
+	})
+
+	it('says which percent it is', () => {
+		expect(cpuOf(limited, { cores: 4 }).caption).toBe('% of the machine (4 cores) · 3.5 cores allocated')
+		expect(cpuOf(limited, {}).caption).toBe('% of one core · 3.5 cores allocated')
+		// asked for, but the machine's cores are not known: per core, and said so
+		const unknown = cpuOf(limited, { cores: 0 })
+		expect(ys(unknown, 'cpu/user')).toEqual([200, 300])
+		expect(unknown.caption).toBe('% of one core: the cores of the machine are not known · 3.5 cores allocated')
+	})
+
+	it('divides the figure, and an app summed from its containers', () => {
+		const one = resp([['cpu', 'user', 'percent', pts([200])], ['cpu', 'system', 'percent', pts([100])]], { to: 1000, step_seconds: 5 })
+		const app = sumSeries([one, one])
+		expect(figures(app, { kind: 'app' }, 'en', t, 4)[0].text).toBe('150%')
+		expect(figures(app, { kind: 'app' }, 'en', t)[0].text).toBe('600%')
+		expect(ys(cpuOf(app, { cores: 4 }), 'cpu/user')).toEqual([100])
+	})
+})
