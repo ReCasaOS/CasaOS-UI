@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// The menu entry of an app built on the box: a file that lacks it would show the bare English key.
-const KEYS = ['Rebuild images']
+// The menu entry of an app built on the box and the line of its progress card: a file that lacks one would show the bare English key.
+const KEYS = ['Rebuild images', 'Building the images']
 const folder = join(import.meta.dirname, '../../assets/lang')
 const files = readdirSync(folder).filter(f => f.endsWith('.json'))
 const read = f => JSON.parse(readFileSync(join(folder, f), 'utf8'))

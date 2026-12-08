@@ -677,3 +677,33 @@ describe('the alert feed', () => {
 		expect(typeof vm.alertFeed.accept).toBe('function')
 	})
 })
+
+describe('rebuilding the images of an app built on the box', () => {
+	// the card stayed on "Starting update" for as long as the build ran
+	it('says which build step it is on', () => {
+		const { vm, fire } = service()
+
+		fire('app:update-begin', sonarr)
+		fire('app:install-progress', { ...sonarr, 'app:progress': '75', 'app:install:step': 'build', 'docker:image:name': 'hermes 2/3 · RUN uv pip install honcho-ai' })
+
+		expect(vm.noticesData.sonarr.content).toEqual({
+			text: 'Building the images',
+			value: 75,
+			step: 'build',
+			detail: 'hermes 2/3 · RUN uv pip install honcho-ai',
+		})
+	})
+
+	it('moves on to the start, and drops the build step with it', () => {
+		const { vm, fire } = service()
+
+		fire('app:update-begin', sonarr)
+		fire('app:install-progress', { ...sonarr, 'app:progress': '100', 'app:install:step': 'build', 'docker:image:name': 'hermes 3/3 · COPY . .' })
+		fire('app:install-progress', { ...sonarr, 'app:progress': '100', 'app:install:step': 'start' })
+		// published without waiting for one another: a build step may land after the start
+		fire('app:install-progress', { ...sonarr, 'app:progress': '100', 'app:install:step': 'build', 'docker:image:name': 'hermes 3/3 · COPY . .' })
+
+		expect(vm.noticesData.sonarr.content.text).toBe('Starting, waiting for the app to answer')
+		expect(vm.noticesData.sonarr.content.detail).toBe('')
+	})
+})
