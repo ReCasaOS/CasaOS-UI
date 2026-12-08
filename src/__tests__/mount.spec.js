@@ -163,7 +163,9 @@ async function mountOk(load, { mocks: extra = {}, stubs = {}, provide = {}, ...r
 	}
 }
 
-describe('component smoke tests', () => {
+// Each test imports its component cold, so it pays for transforming the whole
+// import graph: TopBar's ~30 settings modals take 4-5 s alone, against the 5 s default.
+describe('component smoke tests', { timeout: 30_000 }, () => {
 	it('mounts App', () => mountOk(App))
 	it('mounts TopBar', () => mountOk(TopBar, {
 		propsData: { initBarData: { lang: 'en_us', search_engine: 'https://duckduckgo.com/?q=', search_switch: true, recommend_switch: true, existing_apps_switch: true } },
