@@ -1543,7 +1543,7 @@ describe('the settings categories', () => {
 		const vm = { settingsQuery: 'docker' }
 		TopBar.methods.openSettingsCategory.call(vm, 'system')
 		expect(vm.settingsQuery).toBe('')
-		expect(source).toMatch(/this\.settingsIn = Boolean\(back\?\.inside\)\s*this\.settingsQuery = back\?\.query \?\? ''\s*\/\/ the focus back on the control that opened the window, once the menu is drawn\s*if \(back\)\s*setTimeout\(focusSettingsReturn, 200, back\)\s*document\.addEventListener\('keydown', this\.onSettingsSlash\)/)
+		expect(source).toMatch(/this\.settingsIn = Boolean\(back\?\.inside\)\s*this\.settingsQuery = back\?\.query \?\? ''\s*\/\/ the focus back on the control that opened the window, once the menu is drawn\s*if \(back\)\s*setTimeout\(focusSettingsReturn, 200, back, this\.\$refs\.settingsDrop\)\s*document\.addEventListener\('keydown', this\.onSettingsSlash\)/)
 		const focus = vi.fn()
 		const event = { key: '/', target: { tagName: 'BODY' }, preventDefault: vi.fn() }
 		TopBar.methods.onSettingsSlash.call({ $refs: { settingsSearch: { focus } } }, event)

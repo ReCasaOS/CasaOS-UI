@@ -1154,7 +1154,7 @@ import OsSupportModal from './settings/OsSupportModal.vue'
 import { powerRefusal } from './settings/osUpgrade'
 import PortPanel from './settings/PortPanel.vue'
 import RegistriesModal from './settings/RegistriesModal.vue'
-import { focusSettingsReturn, openFromSettings } from './settings/reopen'
+import { focusSettingsReturn, leaveSettings, openFromSettings } from './settings/reopen'
 import { opensSettingsSearch, settingsRowsMatching } from './settings/search'
 import SystemPackageUpdateModal from './settings/SystemPackageUpdateModal.vue'
 import TelemetryPreviewModal from './settings/TelemetryPreviewModal.vue'
@@ -1523,7 +1523,7 @@ export default {
 				this.settingsQuery = back?.query ?? ''
 				// the focus back on the control that opened the window, once the menu is drawn
 				if (back)
-					setTimeout(focusSettingsReturn, 200, back)
+					setTimeout(focusSettingsReturn, 200, back, this.$refs.settingsDrop)
 				document.addEventListener('keydown', this.onSettingsSlash)
 				this.$store.commit('SET_SIDEBAR_CLOSE')
 				if (this.canWrite) {
@@ -1828,6 +1828,8 @@ export default {
 		},
 
 		showPowerTuning() {
+			// shut the menu at the click, not once the window has loaded
+			const left = leaveSettings(this)
 			return import('./settings/PowerTuningModal.vue').then(({ default: PowerTuningModal }) => {
 				openFromSettings(this, {
 					component: PowerTuningModal,
@@ -1836,11 +1838,13 @@ export default {
 					canCancel: ['escape'],
 					scroll: 'keep',
 					animation: 'zoom-in',
-				})
+				}, { left })
 			})
 		},
 
 		showLogsSettings() {
+			// shut the menu at the click, not once the window has loaded
+			const left = leaveSettings(this)
 			return import('./settings/LogsSettingsModal.vue').then(({ default: LogsSettingsModal }) => {
 				openFromSettings(this, {
 					component: LogsSettingsModal,
@@ -1849,7 +1853,7 @@ export default {
 					canCancel: ['escape'],
 					scroll: 'keep',
 					animation: 'zoom-in',
-				})
+				}, { left })
 			})
 		},
 
@@ -1862,6 +1866,8 @@ export default {
 		},
 
 		showAccounts() {
+			// shut the menu at the click, not once the window has loaded
+			const left = leaveSettings(this)
 			return import('./settings/AccountsModal.vue').then(({ default: AccountsModal }) => {
 				openFromSettings(this, {
 					component: AccountsModal,
@@ -1870,12 +1876,14 @@ export default {
 					canCancel: ['escape'],
 					scroll: 'keep',
 					animation: 'zoom-in',
-				})
+				}, { left })
 			})
 		},
 
 		// The dialog is loaded when opened, for the same reason.
 		showFleet() {
+			// shut the menu at the click, not once the window has loaded
+			const left = leaveSettings(this)
 			return import('./settings/FleetModal.vue').then(({ default: FleetModal }) => {
 				openFromSettings(this, {
 					component: FleetModal,
@@ -1884,11 +1892,13 @@ export default {
 					canCancel: ['escape'],
 					scroll: 'keep',
 					animation: 'zoom-in',
-				})
+				}, { left })
 			})
 		},
 
 		showRemoteAccess() {
+			// shut the menu at the click, not once the window has loaded
+			const left = leaveSettings(this)
 			return import('./settings/RemoteAccessModal.vue').then(({ default: RemoteAccessModal }) => {
 				openFromSettings(this, {
 					component: RemoteAccessModal,
@@ -1897,7 +1907,7 @@ export default {
 					canCancel: ['escape'],
 					scroll: 'keep',
 					animation: 'zoom-in',
-				})
+				}, { left })
 			})
 		},
 
@@ -1981,7 +1991,7 @@ export default {
 				props: {
 					initPort: this.port,
 				},
-			}, { reopen: false })
+			})
 		},
 		showChangeWallpaperModal() {
 			this.$EventBus.$emit(events.SHOW_CHANGE_WALLPAPER_MODAL)
@@ -2141,7 +2151,7 @@ export default {
 					currentVersion: String(this.updateInfo.current_version || ''),
 					newVersion: String(this.updateInfo.version.version || ''),
 				},
-			}, { reopen: false })
+			})
 		},
 
 		/*************************************************
@@ -2218,7 +2228,7 @@ export default {
 				props: {
 					logOnly: true,
 				},
-			}, { reopen: false })
+			})
 		},
 
 		/**

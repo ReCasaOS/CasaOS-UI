@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { focusSettingsReturn, openFromSettings } from './reopen'
+import { focusSettingsReturn, leaveSettings, openFromSettings } from './reopen'
 
 // A fake TopBar: the menu (a dropdown open or shut), where it stood, and the windows it opened.
 function bar({ open = true, inside = true, query = '', route = '/' } = {}) {
@@ -92,17 +92,6 @@ describe('a window opened from the Settings menu (CasaOS#269)', () => {
 		expect(vm.$refs.settingsDrop.toggle).not.toHaveBeenCalled()
 	})
 
-	it('does not come back after a window that reloads the page or leaves it (reopen: false)', () => {
-		const vm = bar()
-		const params = openFromSettings(vm, {}, { reopen: false })
-
-		expect(vm.$refs.settingsDrop.isActive).toBe(false)
-		params.onClose()
-		vi.runAllTimers()
-
-		expect(vm.$refs.settingsDrop.isActive).toBe(false)
-	})
-
 	it('gives the focus back to the control that opened the window, if it is still shown', () => {
 		document.body.innerHTML = '<button id="row">Configure</button>'
 		const control = document.getElementById('row')
@@ -114,11 +103,46 @@ describe('a window opened from the Settings menu (CasaOS#269)', () => {
 		params.onClose()
 		vi.runAllTimers()
 		expect(vm.settingsReturn.focus).toBe(control)
-		focusSettingsReturn(vm.settingsReturn)
+		focusSettingsReturn(vm.settingsReturn, vm.$refs.settingsDrop)
 
 		expect(document.activeElement).toBe(control)
 		control.remove()
-		expect(() => focusSettingsReturn(vm.settingsReturn)).not.toThrow()
+		expect(() => focusSettingsReturn(vm.settingsReturn, vm.$refs.settingsDrop)).not.toThrow()
+	})
+
+	it('leaves the focus alone when the menu was shut again before the timer', () => {
+		document.body.innerHTML = '<button id="row">Configure</button>'
+		const control = document.getElementById('row')
+
+		focusSettingsReturn({ focus: control }, { isActive: false })
+
+		expect(document.activeElement).not.toBe(control)
+	})
+
+	it('comes back once when the window says close twice in the same tick', () => {
+		const vm = bar()
+		const params = openFromSettings(vm, {})
+
+		params.onClose()
+		params.onClose()
+		vi.runAllTimers()
+
+		expect(vm.$refs.settingsDrop.toggle).toHaveBeenCalledTimes(2)
+		expect(vm.$refs.settingsDrop.isActive).toBe(true)
+	})
+
+	it('shuts the menu at the click and notes where it was, for a window that loads after', () => {
+		const vm = bar({ inside: true, query: 'fleet' })
+
+		const left = leaveSettings(vm)
+		expect(vm.$refs.settingsDrop.isActive).toBe(false)
+		const params = openFromSettings(vm, {}, { left })
+		expect(vm.$refs.settingsDrop.toggle).toHaveBeenCalledTimes(1)
+
+		params.onClose()
+		vi.runAllTimers()
+		expect(vm.$refs.settingsDrop.isActive).toBe(true)
+		expect(vm.settingsReturn).toMatchObject({ inside: true, query: 'fleet' })
 	})
 
 	it('keeps an onClose of its own', () => {
@@ -166,13 +190,14 @@ describe('the windows of the Settings menu', () => {
 		expect(opener(name)).not.toContain('$buefy.modal.open')
 	})
 
-	// after these the page reloads (an update) or goes to the new address (the port): the menu would only flash
-	it.each(['showUpdateModal', 'showUpgradeLog', 'showPortPanel'])('%s does not bring the menu back', (name) => {
-		expect(opener(name)).toMatch(/\}, \{ reopen: false \}\)/)
+	// The page reloads (an update) or moves (the port) without closing the window: no window is told not to come back
+	it('lets every window bring the menu back', () => {
+		expect(source).not.toMatch(/reopen: false/)
 	})
 
-	it('reopens nowhere else: the other windows are not told reopen: false', () => {
-		expect(source.match(/reopen: false/g)).toHaveLength(3)
+	it.each(['showPowerTuning', 'showLogsSettings', 'showAccounts', 'showFleet', 'showRemoteAccess'])('%s shuts the menu before its window loads', (name) => {
+		expect(opener(name)).toMatch(/const left = leaveSettings\(this\)\s*return import\(/)
+		expect(opener(name)).toMatch(/\}, \{ left \}\)/)
 	})
 
 	it('opens on the category, the search and the phone screen it left', () => {
