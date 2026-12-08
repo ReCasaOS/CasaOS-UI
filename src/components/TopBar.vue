@@ -1154,13 +1154,12 @@ import OsSupportModal from './settings/OsSupportModal.vue'
 import { powerRefusal } from './settings/osUpgrade'
 import PortPanel from './settings/PortPanel.vue'
 import RegistriesModal from './settings/RegistriesModal.vue'
+import { openFromSettings } from './settings/reopen'
 import { opensSettingsSearch, settingsRowsMatching } from './settings/search'
 import SystemPackageUpdateModal from './settings/SystemPackageUpdateModal.vue'
 import TelemetryPreviewModal from './settings/TelemetryPreviewModal.vue'
 import UpdateModal from './settings/UpdateModal.vue'
 import WeatherModal from './settings/WeatherModal.vue'
-
-import { openWithEscape } from './VirtualMachines/modalStack'
 
 const systemConfigName = 'system'
 
@@ -1280,6 +1279,8 @@ export default {
 			showPowerMessage: '',
 			// the category last opened, kept for the next time the menu opens (CasaOS#269)
 			settingsCategory: localStorage.getItem(SETTINGS_CATEGORY_KEY),
+			// where a window of the menu left it, to open it there again when the window closes (settings/reopen.js)
+			settingsReturn: null,
 			// on a phone, a category is open over the list of categories
 			settingsIn: false,
 			// the search of the menu, and the last query no row shown holds
@@ -1515,9 +1516,11 @@ export default {
 
 		onOpen(isOpen) {
 			if (isOpen) {
-				// a phone opens on the list of categories
-				this.settingsIn = false
-				this.settingsQuery = ''
+				// a phone opens on the list of categories, unless a window of the menu just closed: then where it was
+				const back = this.settingsReturn
+				this.settingsReturn = null
+				this.settingsIn = Boolean(back?.inside)
+				this.settingsQuery = back?.query ?? ''
 				document.addEventListener('keydown', this.onSettingsSlash)
 				this.$store.commit('SET_SIDEBAR_CLOSE')
 				if (this.canWrite) {
@@ -1587,8 +1590,7 @@ export default {
 
 		// The apps that update by themselves at night.
 		showAppAutoUpdate() {
-			this.$refs.settingsDrop.toggle()
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: defineAsyncComponent(() => import('./settings/AppAutoUpdateModal.vue')),
 				hasModalCard: true,
 				trapFocus: true,
@@ -1600,8 +1602,7 @@ export default {
 
 		// What apps left behind on the disk, and deleting it.
 		showDockerCleanup() {
-			this.$refs.settingsDrop.toggle()
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: defineAsyncComponent(() => import('./settings/DockerCleanupModal.vue')),
 				hasModalCard: true,
 				trapFocus: true,
@@ -1613,8 +1614,7 @@ export default {
 
 		// Where Docker keeps images, containers and volumes, and moving them.
 		showDockerLocation() {
-			this.$refs.settingsDrop.toggle()
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				// loaded when first opened: it brings the folder picker along
 				component: defineAsyncComponent(() => import('./settings/DockerLocationModal.vue')),
 				hasModalCard: true,
@@ -1628,8 +1628,7 @@ export default {
 
 		// The accounts network shares open with, and the folders each opens.
 		showShareAccounts() {
-			this.$refs.settingsDrop.toggle()
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: defineAsyncComponent(() => import('./filebrowser/shared/SambaUsersModal.vue')),
 				hasModalCard: true,
 				trapFocus: true,
@@ -1640,8 +1639,7 @@ export default {
 		},
 
 		showBackupDestinations() {
-			this.$refs.settingsDrop.toggle()
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: BackupDestinations,
 				hasModalCard: true,
 				customClass: 'backup-modal',
@@ -1653,8 +1651,7 @@ export default {
 		},
 
 		showCloudSync() {
-			this.$refs.settingsDrop.toggle()
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: CloudSync,
 				hasModalCard: true,
 				customClass: 'backup-modal',
@@ -1696,8 +1693,7 @@ export default {
 		},
 
 		showWeather() {
-			this.$refs.settingsDrop.toggle()
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: WeatherModal,
 				hasModalCard: true,
 				trapFocus: true,
@@ -1710,8 +1706,7 @@ export default {
 		},
 
 		showFeeds() {
-			this.$refs.settingsDrop.toggle()
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: FeedsModal,
 				hasModalCard: true,
 				trapFocus: true,
@@ -1733,8 +1728,7 @@ export default {
 		},
 
 		showMonitors() {
-			this.$refs.settingsDrop.toggle()
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: MonitorsModal,
 				hasModalCard: true,
 				trapFocus: true,
@@ -1754,8 +1748,7 @@ export default {
 		},
 
 		showRegistries() {
-			this.$refs.settingsDrop.toggle()
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: RegistriesModal,
 				hasModalCard: true,
 				trapFocus: true,
@@ -1766,8 +1759,7 @@ export default {
 		},
 
 		showGlobalVariables() {
-			this.$refs.settingsDrop.toggle()
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: GlobalVariablesModal,
 				hasModalCard: true,
 				trapFocus: true,
@@ -1780,8 +1772,7 @@ export default {
 		// The window says itself, on the bus, when a widget changes: nothing to do at its close. It opens the editor over itself: Escape
 		// closes it only while it is the one on top.
 		showApiWidgets() {
-			this.$refs.settingsDrop.toggle()
-			openWithEscape(this.$buefy, {
+			openFromSettings(this, {
 				component: ApiWidgetsModal,
 				hasModalCard: true,
 				trapFocus: true,
@@ -1797,7 +1788,7 @@ export default {
 					},
 					export: widget => exportWidget(this, widget),
 				},
-			})
+			}, { escape: true })
 		},
 
 		// The editor opens over the window of the widgets, and says itself on the bus what it saved. Escape does not close it: what was
@@ -1815,8 +1806,7 @@ export default {
 		},
 
 		showAlerts() {
-			this.$refs.settingsDrop.toggle()
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: AlertsModal,
 				hasModalCard: true,
 				trapFocus: true,
@@ -1835,9 +1825,8 @@ export default {
 		},
 
 		showPowerTuning() {
-			this.$refs.settingsDrop.toggle()
 			return import('./settings/PowerTuningModal.vue').then(({ default: PowerTuningModal }) => {
-				this.$buefy.modal.open({
+				openFromSettings(this, {
 					component: PowerTuningModal,
 					hasModalCard: true,
 					trapFocus: true,
@@ -1849,9 +1838,8 @@ export default {
 		},
 
 		showLogsSettings() {
-			this.$refs.settingsDrop.toggle()
 			return import('./settings/LogsSettingsModal.vue').then(({ default: LogsSettingsModal }) => {
-				this.$buefy.modal.open({
+				openFromSettings(this, {
 					component: LogsSettingsModal,
 					hasModalCard: true,
 					trapFocus: true,
@@ -1871,9 +1859,8 @@ export default {
 		},
 
 		showAccounts() {
-			this.$refs.settingsDrop.toggle()
 			return import('./settings/AccountsModal.vue').then(({ default: AccountsModal }) => {
-				this.$buefy.modal.open({
+				openFromSettings(this, {
 					component: AccountsModal,
 					hasModalCard: true,
 					trapFocus: true,
@@ -1886,9 +1873,8 @@ export default {
 
 		// The dialog is loaded when opened, for the same reason.
 		showFleet() {
-			this.$refs.settingsDrop.toggle()
 			return import('./settings/FleetModal.vue').then(({ default: FleetModal }) => {
-				this.$buefy.modal.open({
+				openFromSettings(this, {
 					component: FleetModal,
 					hasModalCard: true,
 					trapFocus: true,
@@ -1900,9 +1886,8 @@ export default {
 		},
 
 		showRemoteAccess() {
-			this.$refs.settingsDrop.toggle()
 			return import('./settings/RemoteAccessModal.vue').then(({ default: RemoteAccessModal }) => {
-				this.$buefy.modal.open({
+				openFromSettings(this, {
 					component: RemoteAccessModal,
 					hasModalCard: true,
 					trapFocus: true,
@@ -1928,8 +1913,7 @@ export default {
 		// Buefy's own autoFocus is off: it would move the focus to the window's frame,
 		// and the window puts it on its heading.
 		showModules() {
-			this.$refs.settingsDrop.toggle()
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: ModulesModal,
 				hasModalCard: true,
 				trapFocus: true,
@@ -1984,8 +1968,7 @@ export default {
 		 * @return {*}
 		 */
 		showPortPanel() {
-			this.$refs.settingsDrop.toggle()
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: PortPanel,
 				hasModalCard: true,
 				trapFocus: true,
@@ -2079,8 +2062,7 @@ export default {
 		},
 
 		showTelemetryPreview() {
-			this.$refs.settingsDrop.toggle()
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: TelemetryPreviewModal,
 				hasModalCard: true,
 				trapFocus: true,
@@ -2144,7 +2126,7 @@ export default {
 		 */
 		showUpdateModal() {
 			this.$messageBus('dashboardsetting_versionupdate', true.toString())
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: UpdateModal,
 				hasModalCard: true,
 				trapFocus: true,
@@ -2223,8 +2205,7 @@ export default {
 
 		// The upgrade log the night's attempts wrote, in the update dialog's own view.
 		showUpgradeLog() {
-			this.$refs.settingsDrop.toggle()
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: UpdateModal,
 				hasModalCard: true,
 				trapFocus: true,
@@ -2243,7 +2224,7 @@ export default {
 		 */
 		showSystemPackageUpdateModal() {
 			this.$messageBus('dashboardsetting_systempackages')
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: SystemPackageUpdateModal,
 				hasModalCard: true,
 				customClass: 'network-storage-modal',
@@ -2259,7 +2240,7 @@ export default {
 		 * @return {*} void
 		 */
 		showAppLaunchModal() {
-			this.$buefy.modal.open({
+			openFromSettings(this, {
 				component: AppLaunchModal,
 				hasModalCard: true,
 				customClass: 'network-storage-modal',

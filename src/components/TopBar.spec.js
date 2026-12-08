@@ -1272,7 +1272,7 @@ describe('the API widgets row of the settings', () => {
 		expect(toggle).toHaveBeenCalledTimes(1)
 		expect(open).toHaveBeenCalledTimes(1)
 		// Escape is not Buefy's: it would close this window under the editor it opens (modalStack.js)
-		expect(open.mock.calls[0][0]).toMatchObject({ component: ApiWidgetsModal, hasModalCard: true, trapFocus: true, canCancel: [], customClass: expect.stringMatching(/^vm-escape-\d+$/) })
+		expect(open.mock.calls[0][0]).toMatchObject({ component: ApiWidgetsModal, hasModalCard: true, trapFocus: true, canCancel: [], customClass: expect.stringMatching(/^settings-window-\d+ vm-escape-\d+$/) })
 	})
 
 	// what the window asks for: the editor of a widget or of a new one, an import, an export
@@ -1477,7 +1477,7 @@ describe('the settings categories', () => {
 		expect(vm.settingsCategory).toBe('docker')
 		expect(vm.settingsIn).toBe(true)
 		expect(localStorage.getItem(SETTINGS_CATEGORY_KEY)).toBe('docker')
-		expect(source).toMatch(/onOpen\(isOpen\) \{\s*if \(isOpen\) \{\s*\/\/ a phone opens on the list of categories\s*this\.settingsIn = false/)
+		expect(source).toMatch(/onOpen\(isOpen\) \{\s*if \(isOpen\) \{\s*\/\/ a phone opens on the list of categories, unless a window of the menu just closed: then where it was\s*const back = this\.settingsReturn\s*this\.settingsReturn = null\s*this\.settingsIn = Boolean\(back\?\.inside\)/)
 	})
 
 	it('moves between categories with the arrows, Home and End, round the list', async () => {
@@ -1543,7 +1543,7 @@ describe('the settings categories', () => {
 		const vm = { settingsQuery: 'docker' }
 		TopBar.methods.openSettingsCategory.call(vm, 'system')
 		expect(vm.settingsQuery).toBe('')
-		expect(source).toMatch(/this\.settingsIn = false\s*this\.settingsQuery = ''\s*document\.addEventListener\('keydown', this\.onSettingsSlash\)/)
+		expect(source).toMatch(/this\.settingsIn = Boolean\(back\?\.inside\)\s*this\.settingsQuery = back\?\.query \?\? ''\s*document\.addEventListener\('keydown', this\.onSettingsSlash\)/)
 		const focus = vi.fn()
 		const event = { key: '/', target: { tagName: 'BODY' }, preventDefault: vi.fn() }
 		TopBar.methods.onSettingsSlash.call({ $refs: { settingsSearch: { focus } } }, event)
