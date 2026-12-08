@@ -1359,10 +1359,11 @@
             height: 100%;
         }
 
+        // the whole screen: 100% would follow the panel's root, as tall as a short page such as the trash (CasaOS#268)
         .modal-card {
             margin: 0;
             width: 100%;
-            height: 100%;
+            height: calc(var(--vh, 1vh) * 100);
             max-height: calc(var(--vh, 1vh) * 100);
             border-radius: 0;
         }
