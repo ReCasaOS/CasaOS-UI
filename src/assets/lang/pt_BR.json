@@ -1,4 +1,6 @@
 {
+  "Search settings": "Pesquisar configurações",
+  "No setting matches “{query}”.": "Nenhuma configuração corresponde a “{query}”.",
   "Storage and backups": "Armazenamento e backup",
   "Docker and apps": "Docker e apps",
   "Accounts and access": "Contas e acesso",

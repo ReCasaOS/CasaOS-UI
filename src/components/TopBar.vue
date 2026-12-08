@@ -61,21 +61,32 @@
 				</template>
 
 				<b-dropdown-item :focusable="false" aria-role="menu-item" class="p-0 touch-targets" custom>
-					<h2 class="_title mb-2 has-text-weight-bold">
-						{{ $t("Settings") }}
-					</h2>
+					<div class="_settings-head">
+						<h2 class="_title mb-2 has-text-weight-bold">
+							{{ $t("Settings") }}
+						</h2>
+						<!-- the search (CasaOS#269): the rows of every category whose label holds the words; "/" opens it -->
+						<b-input v-if="settingsCategories.length > 1" ref="settingsSearch" v-model="settingsQuery"
+							:aria-label="$t('Search settings')"
+							:placeholder="$t('Search settings')"
+							class="_settings-search"
+							icon="magnify"
+							rounded
+							size="is-small"
+							type="search" />
+					</div>
 
 					<!-- Rows: one line (_box) or a title line with lines under it. The
 					icon, the label, then the value and the control on the right; the
 					lines under the title start where the label does (pl-55 ml-1). -->
-					<div :class="{ 'is-in': settingsIn, 'has-nav': settingsCategories.length > 1 }" class="_settings-panel">
+					<div :class="{ 'is-in': settingsIn, 'is-searching': settingsSearching, 'has-nav': settingsCategories.length > 1 }" class="_settings-panel">
 						<!-- The categories (CasaOS#269): a list on the left on a PC; on a phone the list comes first and a
 						category opens over it (settingsIn), with a way back. An account that may not write has one category: no list. -->
 						<nav v-if="settingsCategories.length > 1" :aria-label="$t('Settings')" aria-orientation="vertical" class="_settings-nav" role="tablist">
 							<button v-for="(category, index) in settingsCategories" :id="`settings-tab-${category.id}`" :key="category.id"
 								:aria-controls="`settings-${category.id}`"
-								:aria-selected="category.id === currentSettingsCategory"
-								:class="{ 'is-active': category.id === currentSettingsCategory }"
+								:aria-selected="!settingsSearching && category.id === currentSettingsCategory"
+								:class="{ 'is-active': !settingsSearching && category.id === currentSettingsCategory }"
 								:data-settings-tab="category.id"
 								:tabindex="category.id === currentSettingsCategory ? 0 : -1"
 								class="_settings-tab"
@@ -95,7 +106,8 @@
 							</button>
 						</nav>
 						<div class="_settings-content">
-							<section v-show="currentSettingsCategory === 'display'" id="settings-display"
+							<p aria-live="polite" class="_settings-empty" role="status">{{ settingsSearching && settingsEmptyFor === settingsQuery ? $t('No setting matches “{query}”.', { query: settingsQuery.trim() }) : '' }}</p>
+							<section v-show="settingsSearching || currentSettingsCategory === 'display'" id="settings-display"
 								aria-labelledby="settings-tab-display" class="_settings-category" data-settings-category="display" role="tabpanel">
 								<button v-if="settingsCategories.length > 1" class="_settings-back" type="button" @click="settingsIn = false">
 									<b-icon custom-size="mdi-18px" icon="chevron-left" />
@@ -115,7 +127,7 @@
 										<div class="_settings-section">
 											<!-- Language Start -->
 											<div
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('language') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" icon="language-outline" pack="casa" size="is-20" />
 													{{ $t("Language") }}
@@ -134,7 +146,7 @@
 
 											<!-- Appearance Start -->
 											<div
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('appearance') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="theme-light-dark" size="is-20" />
 													{{ $t("Appearance") }}
@@ -153,7 +165,7 @@
 
 											<!-- Background Start -->
 											<div
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('wallpaper') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" icon="wallpaper-outline" pack="casa" size="is-20" />
 													{{ $t("Wallpaper") }}
@@ -174,7 +186,7 @@
 										<div class="_settings-section">
 											<!-- Search Engine Switch Start  -->
 											<div
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('searchBar') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" icon="show-search-outline" pack="casa" size="is-20" />
 													{{ $t("Show Search Bar") }}
@@ -192,7 +204,7 @@
 
 											<!-- Search Engine Start -->
 											<div v-if="barData.search_switch"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('searchEngine') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" icon="search-outline" pack="casa" size="is-20" />
 													{{ $t("Search Engine") }}
@@ -214,7 +226,7 @@
 
 											<!--  Recommended modules Switch Start  -->
 											<div
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('recommended') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2"
 														icon="display-applications-outline"
@@ -235,7 +247,7 @@
 
 											<!--  Show other Docker container app(s) Switch Start  -->
 											<div v-if="$store.state.notImportList.length > 0"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('otherDocker') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" icon="docker-outline" pack="casa" size="is-20" />
 													{{ $t("Show other Docker container app(s)") }}
@@ -253,7 +265,7 @@
 
 											<!-- Beta dashboard Switch Start: the dashboard shows the modules, which an account without a right does not read -->
 											<div v-if="readsAModule"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('betaDashboard') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="flask-outline" size="is-20" />
 													{{ $t("New dashboard (beta)") }}
@@ -271,7 +283,7 @@
 
 											<!-- the compact tiles of before rather than the cards, on the beta dashboard -->
 											<div v-if="readsAModule && barData.dashboard_beta"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('compactTiles') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="view-dashboard-variant-outline" size="is-20" />
 													{{ $t("Compact tiles") }}
@@ -293,7 +305,7 @@
 										</p>
 										<div class="_settings-section">
 											<!-- App Launching Start -->
-											<div class="_row">
+											<div class="_row" :class="{ 'is-out': settingsRowOut('appLaunch') }">
 												<div class="is-flex is-align-items-center">
 													<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 														<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="open-in-app" size="is-20" />
@@ -313,7 +325,7 @@
 
 											<!-- Terminal full screen Switch Start -->
 											<div v-if="$store.getters.canWrite"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('terminal') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" icon="terminal-outline" pack="casa" size="is-20" />
 													{{ $t("Open the Terminal full screen") }}
@@ -337,7 +349,7 @@
 										<div class="_settings-section">
 											<!-- Footer news Start -->
 											<div v-if="feedsAvailable"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('footerNews') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="rss" size="is-20" />
 													{{ $t("Footer news") }}
@@ -352,7 +364,7 @@
 
 											<!-- API widgets Start -->
 											<div v-if="$store.getters.isAdmin"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('apiWidgets') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="api" size="is-20" />
 													{{ $t("API widgets") }}
@@ -367,7 +379,7 @@
 
 											<!-- Weather Start -->
 											<div v-if="weatherAvailable"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('weather') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="weather-partly-cloudy" size="is-20" />
 													{{ $t("Weather") }}
@@ -383,7 +395,7 @@
 									</div>
 								</div>
 							</section>
-							<section v-if="$store.getters.canWrite" v-show="currentSettingsCategory === 'system'" id="settings-system"
+							<section v-if="$store.getters.canWrite" v-show="settingsSearching || currentSettingsCategory === 'system'" id="settings-system"
 								aria-labelledby="settings-tab-system" class="_settings-category" data-settings-category="system" role="tabpanel">
 								<button v-if="settingsCategories.length > 1" class="_settings-back" type="button" @click="settingsIn = false">
 									<b-icon custom-size="mdi-18px" icon="chevron-left" />
@@ -403,7 +415,7 @@
 										<div class="_settings-section">
 											<!-- WebUI Port Start -->
 											<div
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('port') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" icon="port-outline" pack="casa" size="is-20" />
 													{{ $t("WebUI Port") }}
@@ -421,7 +433,7 @@
 
 											<!-- Beta login page Switch Start: for the whole box, not this user -->
 											<div v-if="$store.getters.canWrite"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('loginBeta') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="login-variant" size="is-20" />
 													{{ $t("New login page (beta)") }}
@@ -446,7 +458,7 @@
 										<div class="_settings-section">
 											<!-- Power saving Start: the owner's, as the box refuses it to the others -->
 											<div v-if="$store.getters.canWrite"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('power') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="leaf" size="is-20" />
 													{{ $t("Power saving") }}
@@ -461,7 +473,7 @@
 
 											<!-- Automount USB Drive Start  -->
 											<div
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('usb') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" icon="usb-outline" pack="casa" size="is-20" />
 													{{ $t("Automount USB Drive") }}
@@ -494,7 +506,7 @@
 										</p>
 										<div class="_settings-section">
 											<!-- Anonymous statistics Start -->
-											<div v-if="telemetryEnabled !== null" class="_row">
+											<div v-if="telemetryEnabled !== null" class="_row" :class="{ 'is-out': settingsRowOut('telemetry') }">
 												<div class="is-flex is-align-items-center">
 													<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 														<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="chart-box-outline" size="is-20" />
@@ -519,7 +531,7 @@
 									</div>
 								</div>
 							</section>
-							<section v-if="$store.getters.canWrite" v-show="currentSettingsCategory === 'storage'" id="settings-storage"
+							<section v-if="$store.getters.canWrite" v-show="settingsSearching || currentSettingsCategory === 'storage'" id="settings-storage"
 								aria-labelledby="settings-tab-storage" class="_settings-category" data-settings-category="storage" role="tabpanel">
 								<button v-if="settingsCategories.length > 1" class="_settings-back" type="button" @click="settingsIn = false">
 									<b-icon custom-size="mdi-18px" icon="chevron-left" />
@@ -536,7 +548,7 @@
 										<div class="_settings-section">
 											<!-- Backup destinations Start -->
 											<div
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('backupDestinations') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" icon="cloud-outline" pack="casa" size="is-20" />
 													{{ $t("Backup destinations") }}
@@ -551,7 +563,7 @@
 
 											<!-- Folder sync Start -->
 											<div v-if="showFolderSync"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('folderSync') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="autorenew" size="is-20" />
 													{{ $t("Folder sync") }}
@@ -567,7 +579,7 @@
 									</div>
 								</div>
 							</section>
-							<section v-if="$store.getters.canWrite" v-show="currentSettingsCategory === 'docker'" id="settings-docker"
+							<section v-if="$store.getters.canWrite" v-show="settingsSearching || currentSettingsCategory === 'docker'" id="settings-docker"
 								aria-labelledby="settings-tab-docker" class="_settings-category" data-settings-category="docker" role="tabpanel">
 								<button v-if="settingsCategories.length > 1" class="_settings-back" type="button" @click="settingsIn = false">
 									<b-icon custom-size="mdi-18px" icon="chevron-left" />
@@ -587,7 +599,7 @@
 										<div class="_settings-section">
 											<!-- Docker data Start -->
 											<div
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('dockerData') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="database-outline" size="is-20" />
 													{{ $t("Docker data") }}
@@ -602,7 +614,7 @@
 
 											<!-- Docker cleanup Start: it deletes, so it is the owner's -->
 											<div v-if="$store.getters.isAdmin"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('dockerCleanup') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="broom" size="is-20" />
 													{{ $t("Docker cleanup") }}
@@ -617,7 +629,7 @@
 
 											<!-- Private registries Start -->
 											<div v-if="$store.getters.isAdmin && registriesAvailable"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('registries') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="docker" size="is-20" />
 													{{ $t("Private registries") }}
@@ -632,7 +644,7 @@
 
 											<!-- Global variables Start -->
 											<div v-if="$store.getters.isAdmin"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('globalVariables') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="variable" size="is-20" />
 													{{ $t("Global variables") }}
@@ -653,7 +665,7 @@
 										<div class="_settings-section">
 											<!-- Automatic app updates Start: it changes apps by itself, so it is the owner's -->
 											<div v-if="$store.getters.isAdmin"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('appAutoUpdate') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="update" size="is-20" />
 													{{ $t("Automatic app updates") }}
@@ -668,7 +680,7 @@
 
 											<!-- Restart an unhealthy app Start: it restarts apps by itself, so it is the owner's -->
 											<div v-if="$store.getters.isAdmin && autoHeal !== null"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('autoHeal') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" icon="restart-alert" size="is-20" />
 													{{ $t("Restart an unhealthy app automatically") }}
@@ -693,7 +705,7 @@
 									</div>
 								</div>
 							</section>
-							<section v-if="$store.getters.canWrite" v-show="currentSettingsCategory === 'accounts'" id="settings-accounts"
+							<section v-if="$store.getters.canWrite" v-show="settingsSearching || currentSettingsCategory === 'accounts'" id="settings-accounts"
 								aria-labelledby="settings-tab-accounts" class="_settings-category" data-settings-category="accounts" role="tabpanel">
 								<button v-if="settingsCategories.length > 1" class="_settings-back" type="button" @click="settingsIn = false">
 									<b-icon custom-size="mdi-18px" icon="chevron-left" />
@@ -713,7 +725,7 @@
 										<div class="_settings-section">
 											<!-- Accounts Start -->
 											<div v-if="$store.getters.isAdmin"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('accounts') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="account-multiple-outline" size="is-20" />
 													{{ $t("Accounts") }}
@@ -728,7 +740,7 @@
 
 											<!-- Share accounts Start -->
 											<div
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('shareAccounts') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="account-multiple-outline" size="is-20" />
 													{{ $t("Share accounts") }}
@@ -749,7 +761,7 @@
 										<div class="_settings-section">
 											<!-- Fleet Start -->
 											<div v-if="fleetAvailable"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('fleet') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="server-network" size="is-20" />
 													{{ $t("Fleet") }}
@@ -764,7 +776,7 @@
 
 											<!-- Remote access Start -->
 											<div v-if="fleetAvailable"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('remote') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="cellphone-link" size="is-20" />
 													{{ $t("Remote access") }}
@@ -780,7 +792,7 @@
 									</div>
 								</div>
 							</section>
-							<section v-if="$store.getters.canWrite" v-show="currentSettingsCategory === 'monitoring'" id="settings-monitoring"
+							<section v-if="$store.getters.canWrite" v-show="settingsSearching || currentSettingsCategory === 'monitoring'" id="settings-monitoring"
 								aria-labelledby="settings-tab-monitoring" class="_settings-category" data-settings-category="monitoring" role="tabpanel">
 								<button v-if="settingsCategories.length > 1" class="_settings-back" type="button" @click="settingsIn = false">
 									<b-icon custom-size="mdi-18px" icon="chevron-left" />
@@ -797,7 +809,7 @@
 										<div class="_settings-section">
 											<!-- Alerts Start -->
 											<div v-if="alertsAvailable"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('alerts') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="bell-outline" size="is-20" />
 													{{ $t("Alerts") }}
@@ -812,7 +824,7 @@
 
 											<!-- Logs Start -->
 											<div v-if="logsAvailable"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('logs') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="text-box-outline" size="is-20" />
 													{{ $t("Logs") }}
@@ -827,7 +839,7 @@
 
 											<!-- Address monitoring Start -->
 											<div v-if="$store.getters.isAdmin && monitorsAvailable"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('monitors') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="web-check" size="is-20" />
 													{{ $t("Address monitoring") }}
@@ -843,7 +855,7 @@
 									</div>
 								</div>
 							</section>
-							<section v-if="$store.getters.canWrite" v-show="currentSettingsCategory === 'updates'" id="settings-updates"
+							<section v-if="$store.getters.canWrite" v-show="settingsSearching || currentSettingsCategory === 'updates'" id="settings-updates"
 								aria-labelledby="settings-tab-updates" class="_settings-category" data-settings-category="updates" role="tabpanel">
 								<button v-if="settingsCategories.length > 1" class="_settings-back" type="button" @click="settingsIn = false">
 									<b-icon custom-size="mdi-18px" icon="chevron-left" />
@@ -862,7 +874,7 @@
 										</p>
 										<div class="_settings-section">
 											<!-- Update Start -->
-											<div class="_row">
+											<div class="_row" :class="{ 'is-out': settingsRowOut('version') }">
 												<div class="is-flex is-align-items-center">
 													<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 														<b-icon class="mr-1 ml-2" icon="update-outline" pack="casa" size="is-20" />
@@ -904,7 +916,7 @@
 											<!-- Update End -->
 
 											<!-- Update channel Start: what the Update button offers; the night's automatic update installs releases only -->
-											<div v-if="!updateInfo.image_managed && updateInfo.channel" class="_row" data-update-channel>
+											<div v-if="!updateInfo.image_managed && updateInfo.channel" class="_row" data-update-channel :class="{ 'is-out': settingsRowOut('channel') }">
 												<div class="is-flex is-align-items-center">
 													<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 														<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="source-branch" size="is-20" />
@@ -923,7 +935,7 @@
 											<!-- Update channel End -->
 
 											<!-- Automatic update Start -->
-											<div v-if="autoUpdate" class="_row">
+											<div v-if="autoUpdate" class="_row" :class="{ 'is-out': settingsRowOut('autoUpdate') }">
 												<div class="is-flex is-align-items-center">
 													<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 														<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="autorenew" size="is-20" />
@@ -991,7 +1003,7 @@
 										<div class="_settings-section">
 											<!-- System Package Update Start -->
 											<div v-if="!updateInfo.image_managed"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('packages') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="package-variant-closed" size="is-20" />
 													{{ $t("System packages") }}
@@ -1006,7 +1018,7 @@
 
 											<!-- Modules Start: only against a core that has the feature -->
 											<div v-if="modulesAvailable"
-												class="is-flex is-align-items-center _row _box">
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('modules') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="puzzle-outline" size="is-20" />
 													<div :class="{ 'update-text-dot': moduleUpdates > 0 }">
@@ -1142,6 +1154,7 @@ import OsSupportModal from './settings/OsSupportModal.vue'
 import { powerRefusal } from './settings/osUpgrade'
 import PortPanel from './settings/PortPanel.vue'
 import RegistriesModal from './settings/RegistriesModal.vue'
+import { opensSettingsSearch, settingsRowsMatching } from './settings/search'
 import SystemPackageUpdateModal from './settings/SystemPackageUpdateModal.vue'
 import TelemetryPreviewModal from './settings/TelemetryPreviewModal.vue'
 import UpdateModal from './settings/UpdateModal.vue'
@@ -1269,6 +1282,9 @@ export default {
 			settingsCategory: localStorage.getItem(SETTINGS_CATEGORY_KEY),
 			// on a phone, a category is open over the list of categories
 			settingsIn: false,
+			// the search of the menu, and the last query no row shown holds
+			settingsQuery: '',
+			settingsEmptyFor: null,
 		}
 	},
 	computed: {
@@ -1277,6 +1293,12 @@ export default {
 		},
 		currentSettingsCategory() {
 			return pickSettingsCategory(this.settingsCategories, this.settingsCategory)
+		},
+		settingsSearching() {
+			return this.settingsQuery.trim() !== ''
+		},
+		settingsMatches() {
+			return settingsRowsMatching(this.settingsQuery, key => this.$t(key))
 		},
 		canWrite() {
 			return this.$store.getters.canWrite
@@ -1320,6 +1342,12 @@ export default {
 		},
 	},
 	watch: {
+		// rows hidden by their own condition (a feature the box lacks) are not in the page: count those shown
+		settingsQuery(query) {
+			this.$nextTick(() => {
+				this.settingsEmptyFor = this.$el.querySelector('._settings-section > :not(.is-out)') ? null : query
+			})
+		},
 		// the role confirmed after the first render (nothing stored): the box's state is asked then
 		canWrite(can) {
 			if (can) {
@@ -1387,6 +1415,7 @@ export default {
 	beforeUnmount() {
 		this.$EventBus.$off(events.TELEMETRY_CHANGED, this.onTelemetryChanged)
 		this.$EventBus.$off('casaUI:openSettings', this.toggleSettings)
+		document.removeEventListener('keydown', this.onSettingsSlash)
 	},
 
 	methods: {
@@ -1454,7 +1483,19 @@ export default {
 			setOpensFullScreen(on)
 		},
 
+		settingsRowOut(id) {
+			return this.settingsSearching && !this.settingsMatches.has(id)
+		},
+
+		onSettingsSlash(event) {
+			if (!this.$refs.settingsSearch || !opensSettingsSearch(event))
+				return
+			event.preventDefault()
+			this.$refs.settingsSearch.focus()
+		},
+
 		openSettingsCategory(id) {
+			this.settingsQuery = ''
 			this.settingsCategory = id
 			this.settingsIn = true
 			localStorage.setItem(SETTINGS_CATEGORY_KEY, id)
@@ -1476,6 +1517,8 @@ export default {
 			if (isOpen) {
 				// a phone opens on the list of categories
 				this.settingsIn = false
+				this.settingsQuery = ''
+				document.addEventListener('keydown', this.onSettingsSlash)
 				this.$store.commit('SET_SIDEBAR_CLOSE')
 				if (this.canWrite) {
 					this.checkVersion()
@@ -1485,6 +1528,7 @@ export default {
 						this.getAutoHeal()
 				}
 			} else {
+				document.removeEventListener('keydown', this.onSettingsSlash)
 				// Reset the text when the Settings layer closes
 				// this.resetPower(true)
 				this.restart = 'Restart'
@@ -2513,6 +2557,51 @@ export default {
 	min-height: 2.5rem;
 }
 
+// the title and the search on one line, under one rule
+._settings-head {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	border-bottom: 1px solid var(--casa-divider);
+
+	._title {
+		flex: 0 0 auto;
+		border-bottom: 0;
+	}
+}
+
+._settings-search {
+	flex: 0 1 22rem;
+	margin: 0.75rem 1.25rem 0.5rem auto;
+}
+
+// The search: every category with a row holding the words, under its title; a row, a card or a
+// category with none is out. A row hidden by its own condition is not in the page, so :has() skips it.
+._settings-panel.is-searching {
+	.is-out,
+	._settings-back,
+	._settings-category-desc {
+		display: none !important;
+	}
+
+	// apart, so a browser without :has() still hides the rows, only not their empty cards
+	._settings-card:not(:has(> ._settings-section > :not(.is-out))),
+	._settings-category:not(:has(._settings-section > :not(.is-out))) {
+		display: none !important;
+	}
+}
+
+._settings-empty {
+	margin: 1.5rem 0.5rem;
+	color: var(--casa-text-secondary);
+	font-size: 0.875rem;
+	white-space: normal;
+
+	&:empty {
+		display: none;
+	}
+}
+
 @media screen and (min-width: 1024px) {
 	// one height for every category, so the panel does not jump from one to another
 	._settings-panel.has-nav {
@@ -2536,13 +2625,24 @@ export default {
 }
 
 @media screen and (max-width: 1023px) {
-	._settings-panel.has-nav:not(.is-in) ._settings-content,
-	._settings-panel.is-in ._settings-nav {
+	// a search shows its results in place of the list, and the list again once it is cleared
+	._settings-panel.has-nav:not(.is-in):not(.is-searching) ._settings-content,
+	._settings-panel.is-in ._settings-nav,
+	._settings-panel.is-searching ._settings-nav {
 		display: none;
 	}
 
 	._settings-tab-chip {
 		display: none;
+	}
+
+	._settings-head {
+		flex-wrap: wrap;
+	}
+
+	._settings-search {
+		flex: 1 1 100%;
+		margin: 0 1rem 0.75rem;
 	}
 
 	._settings-tab-chevron {

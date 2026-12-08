@@ -23,6 +23,7 @@ import MonitorsModal from './settings/MonitorsModal.vue'
 import OsSupportModal from './settings/OsSupportModal.vue'
 import RegistriesModal from './settings/RegistriesModal.vue'
 import RemoteAccessModal from './settings/RemoteAccessModal.vue'
+import { SETTINGS_ROWS } from './settings/search'
 import TelemetryPreviewModal from './settings/TelemetryPreviewModal.vue'
 import UpdateModal from './settings/UpdateModal.vue'
 import TopBar from './TopBar.vue'
@@ -1462,7 +1463,7 @@ describe('the settings categories', () => {
 		// the box-wide card is the owner's
 		expect(display).toMatch(/<div v-if="\$store\.getters\.canWrite" class="_settings-card">\s*<p class="_settings-group">\s*\{\{ \$t\("For the whole box"\) \}\}[\s\S]*?Footer news[\s\S]*?API widgets[\s\S]*?Weather/)
 		// and the full-screen Terminal keeps its own guard
-		expect(display).toMatch(/<div v-if="\$store\.getters\.canWrite"\s+class="is-flex is-align-items-center _row _box">[\s\S]{0,300}Open the Terminal full screen/)
+		expect(display).toMatch(/<div v-if="\$store\.getters\.canWrite"\s+class="is-flex is-align-items-center _row _box"[^>]*>[\s\S]{0,300}Open the Terminal full screen/)
 	})
 
 	it('marks the Updates category when the system or a module has an update', () => {
@@ -1505,5 +1506,45 @@ describe('the settings categories', () => {
 		vm.openSettingsCategory.mockClear()
 		expect(key('Tab', 1).preventDefault).not.toHaveBeenCalled()
 		expect(vm.openSettingsCategory).not.toHaveBeenCalled()
+	})
+
+	it('ties each row of the search to one row of its category', () => {
+		for (const { id, category } of SETTINGS_ROWS) {
+			const binding = `settingsRowOut('${id}')`
+			expect(panel.split(binding), id).toHaveLength(2)
+			expect(sectionText(category), id).toContain(binding)
+		}
+		// and no row of the panel is left out of the search
+		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(39)
+	})
+
+	it('shows every category while searching, and no tab as the open one', () => {
+		for (const { attrs, id } of sections)
+			expect(attrs, id).toContain(`v-show="settingsSearching || currentSettingsCategory === '${id}'"`)
+		expect(panel).toContain(':aria-selected="!settingsSearching && category.id === currentSettingsCategory"')
+	})
+
+	it('hides only the rows without the words while searching', () => {
+		const vm = { settingsSearching: false, settingsMatches: new Set(['language']) }
+		expect(TopBar.methods.settingsRowOut.call(vm, 'port')).toBe(false)
+		vm.settingsSearching = true
+		expect(TopBar.methods.settingsRowOut.call(vm, 'port')).toBe(true)
+		expect(TopBar.methods.settingsRowOut.call(vm, 'language')).toBe(false)
+	})
+
+	it('empties the search when the menu opens or a category is picked, and "/" focuses it', () => {
+		const vm = { settingsQuery: 'docker' }
+		TopBar.methods.openSettingsCategory.call(vm, 'system')
+		expect(vm.settingsQuery).toBe('')
+		expect(source).toMatch(/this\.settingsIn = false\s*this\.settingsQuery = ''\s*document\.addEventListener\('keydown', this\.onSettingsSlash\)/)
+		const focus = vi.fn()
+		const event = { key: '/', target: { tagName: 'BODY' }, preventDefault: vi.fn() }
+		TopBar.methods.onSettingsSlash.call({ $refs: { settingsSearch: { focus } } }, event)
+		expect(focus).toHaveBeenCalled()
+		expect(event.preventDefault).toHaveBeenCalled()
+		// an account with one category has no search: the key is left alone
+		const alone = { ...event, preventDefault: vi.fn() }
+		TopBar.methods.onSettingsSlash.call({ $refs: {} }, alone)
+		expect(alone.preventDefault).not.toHaveBeenCalled()
 	})
 })
