@@ -1508,6 +1508,22 @@ describe('the settings categories', () => {
 		expect(vm.openSettingsCategory).not.toHaveBeenCalled()
 	})
 
+	it('has every word of the panel in English, French and Brazilian Portuguese', () => {
+		const keys = new Set([...panel.matchAll(/\$t\("([^"]+)"\)|\$t\('([^']+)'/g)].map(m => m[1] ?? m[2]))
+		expect(keys.size).toBeGreaterThan(80)
+		for (const key of keys) {
+			for (const [name, lang] of [['en', en], ['fr', fr], ['pt', pt]])
+				expect(lang[key], `${name}: ${key}`).toBeTruthy()
+		}
+	})
+
+	it('names a button by what it does: Configure opens a window of settings', () => {
+		const button = handler => panel.match(new RegExp(String.raw`@click="${handler}">\s*\{\{ \$t\("([^"]+)"\)`))[1]
+		for (const handler of ['showChangeWallpaperModal', 'showPortPanel', 'showDockerLocation', 'showAppAutoUpdate'])
+			expect(button(handler), handler).toBe('Configure')
+		expect(button('showDockerCleanup')).toBe('Clean up…')
+	})
+
 	it('ties each row of the search to one row of its category', () => {
 		for (const { id, category } of SETTINGS_ROWS) {
 			const binding = `settingsRowOut('${id}')`

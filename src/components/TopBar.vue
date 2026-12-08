@@ -172,7 +172,7 @@
 												</div>
 												<div class="ml-2">
 													<b-button rounded size="is-small" type="is-dark" @click="showChangeWallpaperModal">
-														{{ $t("Change") }}
+														{{ $t("Configure") }}
 													</b-button>
 												</div>
 											</div>
@@ -425,7 +425,7 @@
 												</div>
 												<div class="ml-2">
 													<b-button rounded size="is-small" type="is-dark" @click="showPortPanel">
-														{{ $t("Change") }}
+														{{ $t("Configure") }}
 													</b-button>
 												</div>
 											</div>
@@ -606,7 +606,7 @@
 												</div>
 												<div class="ml-2">
 													<b-button rounded size="is-small" type="is-dark" @click="showDockerLocation">
-														{{ $t("Change") }}
+														{{ $t("Configure") }}
 													</b-button>
 												</div>
 											</div>
@@ -621,7 +621,7 @@
 												</div>
 												<div class="ml-2">
 													<b-button rounded size="is-small" type="is-dark" @click="showDockerCleanup">
-														{{ $t("Open") }}
+														{{ $t("Clean up…") }}
 													</b-button>
 												</div>
 											</div>
@@ -672,7 +672,7 @@
 												</div>
 												<div class="ml-2">
 													<b-button rounded size="is-small" type="is-dark" @click="showAppAutoUpdate">
-														{{ $t("Open") }}
+														{{ $t("Configure") }}
 													</b-button>
 												</div>
 											</div>
