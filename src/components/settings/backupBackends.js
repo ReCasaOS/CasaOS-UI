@@ -52,6 +52,13 @@ export const BACKUP_BACKENDS = [
 			required: true,
 		},
 	},
+	{
+		id: 'mega',
+		label: 'MEGA',
+		// 2fa left out: rclone takes MEGA's one-time code as an option, and it expires before the next login
+		fields: ['user', 'pass', 'hard_delete'],
+		help: 'Set hard_delete to true: otherwise the space old backups free stays in MEGA\'s rubbish bin and counts against your storage. An account with two-factor sign-in cannot be used.',
+	},
 	// Signing in to these three takes a browser, which a box does not have: the box
 	// runs rclone authorize and the person pastes back the page it redirects to.
 	// `help` is the way without it, rclone on a computer, and is a language-file key.
