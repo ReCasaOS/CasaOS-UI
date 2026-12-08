@@ -643,6 +643,9 @@ export default {
 						// last: it is what a narrow card can lose
 						...several,
 					].join(' · ')
+				// an app built on the box (Rebuild images): the step itself is the detail line
+				case 'build':
+					return this.$t('Building the images')
 				case 'extract':
 					return [this.$t('Unpacking the image'), ...several].join(' · ')
 				case 'check':
