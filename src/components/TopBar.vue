@@ -1154,7 +1154,7 @@ import OsSupportModal from './settings/OsSupportModal.vue'
 import { powerRefusal } from './settings/osUpgrade'
 import PortPanel from './settings/PortPanel.vue'
 import RegistriesModal from './settings/RegistriesModal.vue'
-import { openFromSettings } from './settings/reopen'
+import { focusSettingsReturn, openFromSettings } from './settings/reopen'
 import { opensSettingsSearch, settingsRowsMatching } from './settings/search'
 import SystemPackageUpdateModal from './settings/SystemPackageUpdateModal.vue'
 import TelemetryPreviewModal from './settings/TelemetryPreviewModal.vue'
@@ -1521,6 +1521,9 @@ export default {
 				this.settingsReturn = null
 				this.settingsIn = Boolean(back?.inside)
 				this.settingsQuery = back?.query ?? ''
+				// the focus back on the control that opened the window, once the menu is drawn
+				if (back)
+					setTimeout(focusSettingsReturn, 200, back)
 				document.addEventListener('keydown', this.onSettingsSlash)
 				this.$store.commit('SET_SIDEBAR_CLOSE')
 				if (this.canWrite) {
@@ -1978,7 +1981,7 @@ export default {
 				props: {
 					initPort: this.port,
 				},
-			})
+			}, { reopen: false })
 		},
 		showChangeWallpaperModal() {
 			this.$EventBus.$emit(events.SHOW_CHANGE_WALLPAPER_MODAL)
@@ -2138,7 +2141,7 @@ export default {
 					currentVersion: String(this.updateInfo.current_version || ''),
 					newVersion: String(this.updateInfo.version.version || ''),
 				},
-			})
+			}, { reopen: false })
 		},
 
 		/*************************************************
@@ -2215,7 +2218,7 @@ export default {
 				props: {
 					logOnly: true,
 				},
-			})
+			}, { reopen: false })
 		},
 
 		/**
