@@ -68,769 +68,965 @@
 					<!-- Rows: one line (_box) or a title line with lines under it. The
 					icon, the label, then the value and the control on the right; the
 					lines under the title start where the label does (pl-55 ml-1). -->
-					<div class="_settings-columns">
-						<div class="_settings-column">
-							<p class="_settings-group">
-								{{ $t("Display") }}
-							</p>
-							<div class="_settings-section">
+					<div :class="{ 'is-in': settingsIn, 'has-nav': settingsCategories.length > 1 }" class="_settings-panel">
+						<!-- The categories (CasaOS#269): a list on the left on a PC; on a phone the list comes first and a
+						category opens over it (settingsIn), with a way back. An account that may not write has one category: no list. -->
+						<nav v-if="settingsCategories.length > 1" :aria-label="$t('Settings')" aria-orientation="vertical" class="_settings-nav" role="tablist">
+							<button v-for="(category, index) in settingsCategories" :id="`settings-tab-${category.id}`" :key="category.id"
+								:aria-controls="`settings-${category.id}`"
+								:aria-selected="category.id === currentSettingsCategory"
+								:class="{ 'is-active': category.id === currentSettingsCategory }"
+								:data-settings-tab="category.id"
+								:tabindex="category.id === currentSettingsCategory ? 0 : -1"
+								class="_settings-tab"
+								role="tab"
+								type="button"
+								@click="openSettingsCategory(category.id)"
+								@keydown="onSettingsTabKey($event, index)">
+								<span :class="{ 'update-icon-dot': category.id === 'updates' && (updateInfo.need_update || moduleUpdates > 0) }" class="_settings-tab-tile">
+									<b-icon :icon="category.icon" custom-size="is-size-5" size="is-20" />
+								</span>
+								<span class="_settings-tab-text">
+									<span class="_settings-tab-name">{{ $t(category.name) }}</span>
+									<span class="_settings-tab-hint">{{ $t(category.hint) }}</span>
+								</span>
+								<span v-if="category.id === 'updates' && updateInfo.current_version" class="_settings-tab-chip">v{{ updateInfo.current_version }}</span>
+								<b-icon class="_settings-tab-chevron" custom-size="mdi-18px" icon="chevron-right" />
+							</button>
+						</nav>
+						<div class="_settings-content">
+							<section v-show="currentSettingsCategory === 'display'" id="settings-display"
+								aria-labelledby="settings-tab-display" class="_settings-category" data-settings-category="display" role="tabpanel">
+								<button v-if="settingsCategories.length > 1" class="_settings-back" type="button" @click="settingsIn = false">
+									<b-icon custom-size="mdi-18px" icon="chevron-left" />
+									{{ $t("Settings") }}
+								</button>
+								<h3 class="_settings-category-title">
+									{{ $t("Display") }}
+								</h3>
+								<p class="_settings-category-desc">
+									{{ $t("Language, theme and what your dashboard shows.") }}
+								</p>
+								<div class="_settings-cards">
+									<div class="_settings-card">
+										<p class="_settings-group">
+											{{ $t("Language and theme") }}
+										</p>
+										<div class="_settings-section">
+											<!-- Language Start -->
+											<div
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" icon="language-outline" pack="casa" size="is-20" />
+													{{ $t("Language") }}
+												</div>
+												<div>
+													<b-field>
+														<b-select v-model="barData.lang" class="set-select" size="is-small" @update:model-value="saveData">
+															<option v-for="lang in languages" :key="lang.lang" :value="lang.lang">
+																{{ lang.name }}
+															</option>
+														</b-select>
+													</b-field>
+												</div>
+											</div>
+											<!-- Language End -->
 
-								<!-- Search Engine Switch Start  -->
-								<div
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" icon="show-search-outline" pack="casa" size="is-20" />
-										{{ $t("Show Search Bar") }}
-									</div>
-									<div>
-										<b-field>
-											<b-switch v-model="barData.search_switch"
-												class="is-flex-direction-row-reverse mr-0 _small"
-												type="is-dark"
-												@update:model-value="saveData" />
-										</b-field>
-									</div>
-								</div>
-								<!-- Search Engine Switch End  -->
+											<!-- Appearance Start -->
+											<div
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="theme-light-dark" size="is-20" />
+													{{ $t("Appearance") }}
+												</div>
+												<div>
+													<b-field>
+														<b-select v-model="theme" class="set-select" size="is-small" @update:model-value="setThemePreference">
+															<option v-for="item in themes" :key="item.value" :value="item.value">
+																{{ $t(item.label) }}
+															</option>
+														</b-select>
+													</b-field>
+												</div>
+											</div>
+											<!-- Appearance End -->
 
-								<!-- Search Engine Start -->
-								<div v-if="barData.search_switch"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" icon="search-outline" pack="casa" size="is-20" />
-										{{ $t("Search Engine") }}
-									</div>
-									<div>
-										<b-field>
-											<b-select v-model="barData.search_engine"
-												class="set-select"
-												size="is-small"
-												@update:model-value="saveData">
-												<option v-for="item in searchEngines" :key="item.name" :value="item.url">
-													{{ item.name }}
-												</option>
-											</b-select>
-										</b-field>
-									</div>
-								</div>
-								<!-- Search Engine End -->
-
-								<!-- Language Start -->
-								<div
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" icon="language-outline" pack="casa" size="is-20" />
-										{{ $t("Language") }}
-									</div>
-									<div>
-										<b-field>
-											<b-select v-model="barData.lang" class="set-select" size="is-small" @update:model-value="saveData">
-												<option v-for="lang in languages" :key="lang.lang" :value="lang.lang">
-													{{ lang.name }}
-												</option>
-											</b-select>
-										</b-field>
-									</div>
-								</div>
-								<!-- Language End -->
-
-								<!-- Appearance Start -->
-								<div
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="theme-light-dark" size="is-20" />
-										{{ $t("Appearance") }}
-									</div>
-									<div>
-										<b-field>
-											<b-select v-model="theme" class="set-select" size="is-small" @update:model-value="setThemePreference">
-												<option v-for="item in themes" :key="item.value" :value="item.value">
-													{{ $t(item.label) }}
-												</option>
-											</b-select>
-										</b-field>
-									</div>
-								</div>
-								<!-- Appearance End -->
-
-								<!-- Background Start -->
-								<div
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" icon="wallpaper-outline" pack="casa" size="is-20" />
-										{{ $t("Wallpaper") }}
-									</div>
-									<div class="ml-2">
-										<b-button rounded size="is-small" type="is-dark" @click="showChangeWallpaperModal">
-											{{ $t("Change") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Background End -->
-
-								<!--  Show other Docker container app(s) Switch Start  -->
-								<div v-if="$store.state.notImportList.length > 0"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" icon="docker-outline" pack="casa" size="is-20" />
-										{{ $t("Show other Docker container app(s)") }}
-									</div>
-									<div>
-										<b-field>
-											<b-switch v-model="barData.existing_apps_switch"
-												class="is-flex-direction-row-reverse mr-0 _small"
-												type="is-dark"
-												@update:model-value="saveData" />
-										</b-field>
-									</div>
-								</div>
-								<!--  Show other Docker container app(s) Switch End  -->
-
-								<!--  Recommended modules Switch Start  -->
-								<div
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2"
-											icon="display-applications-outline"
-											pack="casa"
-											size="is-20" />
-										{{ $t("Show Recommended Apps") }}
-									</div>
-									<div>
-										<b-field>
-											<b-switch v-model="barData.recommend_switch"
-												class="is-flex-direction-row-reverse mr-0 _small"
-												type="is-dark"
-												@update:model-value="saveData" />
-										</b-field>
-									</div>
-								</div>
-								<!-- Recommended modules Switch End  -->
-
-								<!-- Beta dashboard Switch Start: the dashboard shows the modules, which an account without a right does not read -->
-								<div v-if="readsAModule"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="flask-outline" size="is-20" />
-										{{ $t("New dashboard (beta)") }}
-									</div>
-									<div>
-										<b-field>
-											<b-switch v-model="barData.dashboard_beta"
-												class="is-flex-direction-row-reverse mr-0 _small"
-												type="is-dark"
-												@update:model-value="saveData" />
-										</b-field>
-									</div>
-								</div>
-								<!-- Beta dashboard Switch End -->
-
-								<!-- the compact tiles of before rather than the cards, on the beta dashboard -->
-								<div v-if="readsAModule && barData.dashboard_beta"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="view-dashboard-variant-outline" size="is-20" />
-										{{ $t("Compact tiles") }}
-									</div>
-									<div>
-										<b-field>
-											<b-switch v-model="barData.dashboard_compact_tiles"
-												class="is-flex-direction-row-reverse mr-0 _small"
-												type="is-dark"
-												@update:model-value="saveData" />
-										</b-field>
-									</div>
-								</div>
-
-								<!-- Beta login page Switch Start: for the whole box, not this user -->
-								<div v-if="$store.getters.canWrite"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="login-variant" size="is-20" />
-										{{ $t("New login page (beta)") }}
-									</div>
-									<div>
-										<b-field>
-											<b-switch v-model="loginBeta"
-												:disabled="loginBetaSaving"
-												class="is-flex-direction-row-reverse mr-0 _small"
-												type="is-dark"
-												@update:model-value="setLoginBeta" />
-										</b-field>
-									</div>
-								</div>
-								<!-- Beta login page Switch End -->
-
-								<!-- Terminal full screen Switch Start -->
-								<div v-if="$store.getters.canWrite"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" icon="terminal-outline" pack="casa" size="is-20" />
-										{{ $t("Open the Terminal full screen") }}
-									</div>
-									<div>
-										<b-field>
-											<b-switch v-model="terminalFullScreen"
-												class="is-flex-direction-row-reverse mr-0 _small"
-												type="is-dark"
-												@update:model-value="setTerminalFullScreen" />
-										</b-field>
-									</div>
-								</div>
-								<!-- Terminal full screen Switch End -->
-
-								<!-- App Launching Start -->
-								<div class="_row">
-									<div class="is-flex is-align-items-center">
-										<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-											<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="open-in-app" size="is-20" />
-											{{ $t("App launching") }}
-										</div>
-										<div class="ml-2">
-											<b-button rounded size="is-small" type="is-dark" @click.stop="showAppLaunchModal">
-												{{ $t("Configure") }}
-											</b-button>
+											<!-- Background Start -->
+											<div
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" icon="wallpaper-outline" pack="casa" size="is-20" />
+													{{ $t("Wallpaper") }}
+												</div>
+												<div class="ml-2">
+													<b-button rounded size="is-small" type="is-dark" @click="showChangeWallpaperModal">
+														{{ $t("Change") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Background End -->
 										</div>
 									</div>
-									<div class="pl-55 ml-1 mt-1 is-size-7 _has-text-gray _is-wrap">
-										{{ $t($store.state.appLaunchInIframe ? "Apps open inside CasaOS" : "Apps open in a new tab") }}
-									</div>
-								</div>
-								<!-- App Launching End -->
-							</div>
-						</div>
+									<div class="_settings-card">
+										<p class="_settings-group">
+											{{ $t("Dashboard") }}
+										</p>
+										<div class="_settings-section">
+											<!-- Search Engine Switch Start  -->
+											<div
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" icon="show-search-outline" pack="casa" size="is-20" />
+													{{ $t("Show Search Bar") }}
+												</div>
+												<div>
+													<b-field>
+														<b-switch v-model="barData.search_switch"
+															class="is-flex-direction-row-reverse mr-0 _small"
+															type="is-dark"
+															@update:model-value="saveData" />
+													</b-field>
+												</div>
+											</div>
+											<!-- Search Engine Switch End  -->
 
-						<div v-if="$store.getters.canWrite" class="_settings-column">
-							<p class="_settings-group">
-								{{ $t("System") }}
-							</p>
-							<div class="_settings-section">
+											<!-- Search Engine Start -->
+											<div v-if="barData.search_switch"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" icon="search-outline" pack="casa" size="is-20" />
+													{{ $t("Search Engine") }}
+												</div>
+												<div>
+													<b-field>
+														<b-select v-model="barData.search_engine"
+															class="set-select"
+															size="is-small"
+															@update:model-value="saveData">
+															<option v-for="item in searchEngines" :key="item.name" :value="item.url">
+																{{ item.name }}
+															</option>
+														</b-select>
+													</b-field>
+												</div>
+											</div>
+											<!-- Search Engine End -->
 
-								<!-- WebUI Port Start -->
-								<div
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" icon="port-outline" pack="casa" size="is-20" />
-										{{ $t("WebUI Port") }}
-									</div>
-									<div class="_has-text-gray">
-										{{ port }}
-									</div>
-									<div class="ml-2">
-										<b-button rounded size="is-small" type="is-dark" @click="showPortPanel">
-											{{ $t("Change") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- WebUI Port End -->
+											<!--  Recommended modules Switch Start  -->
+											<div
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2"
+														icon="display-applications-outline"
+														pack="casa"
+														size="is-20" />
+													{{ $t("Show Recommended Apps") }}
+												</div>
+												<div>
+													<b-field>
+														<b-switch v-model="barData.recommend_switch"
+															class="is-flex-direction-row-reverse mr-0 _small"
+															type="is-dark"
+															@update:model-value="saveData" />
+													</b-field>
+												</div>
+											</div>
+											<!-- Recommended modules Switch End  -->
 
-								<!-- Backup destinations Start -->
-								<div
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" icon="cloud-outline" pack="casa" size="is-20" />
-										{{ $t("Backup destinations") }}
-									</div>
-									<div class="ml-2">
-										<b-button rounded size="is-small" type="is-dark" @click="showBackupDestinations">
-											{{ $t("Configure") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Backup destinations End -->
+											<!--  Show other Docker container app(s) Switch Start  -->
+											<div v-if="$store.state.notImportList.length > 0"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" icon="docker-outline" pack="casa" size="is-20" />
+													{{ $t("Show other Docker container app(s)") }}
+												</div>
+												<div>
+													<b-field>
+														<b-switch v-model="barData.existing_apps_switch"
+															class="is-flex-direction-row-reverse mr-0 _small"
+															type="is-dark"
+															@update:model-value="saveData" />
+													</b-field>
+												</div>
+											</div>
+											<!--  Show other Docker container app(s) Switch End  -->
 
-								<!-- Folder sync Start -->
-								<div v-if="showFolderSync"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="autorenew" size="is-20" />
-										{{ $t("Folder sync") }}
-									</div>
-									<div class="ml-2">
-										<b-button rounded size="is-small" type="is-dark" @click="showCloudSync">
-											{{ $t("Configure") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Folder sync End -->
+											<!-- Beta dashboard Switch Start: the dashboard shows the modules, which an account without a right does not read -->
+											<div v-if="readsAModule"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="flask-outline" size="is-20" />
+													{{ $t("New dashboard (beta)") }}
+												</div>
+												<div>
+													<b-field>
+														<b-switch v-model="barData.dashboard_beta"
+															class="is-flex-direction-row-reverse mr-0 _small"
+															type="is-dark"
+															@update:model-value="saveData" />
+													</b-field>
+												</div>
+											</div>
+											<!-- Beta dashboard Switch End -->
 
-								<!-- Docker data Start -->
-								<div
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="database-outline" size="is-20" />
-										{{ $t("Docker data") }}
-									</div>
-									<div class="ml-2">
-										<b-button rounded size="is-small" type="is-dark" @click="showDockerLocation">
-											{{ $t("Change") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Docker data End -->
-								<!-- Docker cleanup Start: it deletes, so it is the owner's -->
-								<div v-if="$store.getters.isAdmin"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="broom" size="is-20" />
-										{{ $t("Docker cleanup") }}
-									</div>
-									<div class="ml-2">
-										<b-button rounded size="is-small" type="is-dark" @click="showDockerCleanup">
-											{{ $t("Open") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Docker cleanup End -->
-								<!-- Automatic app updates Start: it changes apps by itself, so it is the owner's -->
-								<div v-if="$store.getters.isAdmin"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="update" size="is-20" />
-										{{ $t("Automatic app updates") }}
-									</div>
-									<div class="ml-2">
-										<b-button rounded size="is-small" type="is-dark" @click="showAppAutoUpdate">
-											{{ $t("Open") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Automatic app updates End -->
-								<!-- Share accounts Start -->
-								<div
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="account-multiple-outline" size="is-20" />
-										{{ $t("Share accounts") }}
-									</div>
-									<div class="ml-2">
-										<b-button rounded size="is-small" type="is-dark" @click="showShareAccounts">
-											{{ $t("Configure") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Share accounts End -->
-
-								<!-- Alerts Start -->
-								<div v-if="alertsAvailable"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="bell-outline" size="is-20" />
-										{{ $t("Alerts") }}
-									</div>
-									<div class="ml-2">
-										<b-button rounded size="is-small" type="is-dark" @click="showAlerts">
-											{{ $t("Configure") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Alerts End -->
-
-								<!-- Logs Start -->
-								<div v-if="logsAvailable"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="text-box-outline" size="is-20" />
-										{{ $t("Logs") }}
-									</div>
-									<div class="ml-2">
-										<b-button rounded size="is-small" type="is-dark" @click="showLogsSettings">
-											{{ $t("Configure") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Logs End -->
-
-								<!-- Power saving Start: the owner's, as the box refuses it to the others -->
-								<div v-if="$store.getters.canWrite"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="leaf" size="is-20" />
-										{{ $t("Power saving") }}
-									</div>
-									<div class="ml-2">
-										<b-button rounded size="is-small" type="is-dark" @click="showPowerTuning">
-											{{ $t("Configure") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Power saving End -->
-
-								<!-- Footer news Start -->
-								<div v-if="feedsAvailable"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="rss" size="is-20" />
-										{{ $t("Footer news") }}
-									</div>
-									<div class="ml-2">
-										<b-button data-feeds-configure rounded size="is-small" type="is-dark" @click="showFeeds">
-											{{ $t("Configure") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Footer news End -->
-
-								<!-- API widgets Start -->
-								<div v-if="$store.getters.isAdmin"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="api" size="is-20" />
-										{{ $t("API widgets") }}
-									</div>
-									<div class="ml-2">
-										<b-button data-api-widgets-configure rounded size="is-small" type="is-dark" @click="showApiWidgets">
-											{{ $t("Configure") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- API widgets End -->
-
-								<!-- Global variables Start -->
-								<div v-if="$store.getters.isAdmin"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="variable" size="is-20" />
-										{{ $t("Global variables") }}
-									</div>
-									<div class="ml-2">
-										<b-button data-global-variables-configure rounded size="is-small" type="is-dark" @click="showGlobalVariables">
-											{{ $t("Configure") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Global variables End -->
-
-								<!-- Private registries Start -->
-								<div v-if="$store.getters.isAdmin && registriesAvailable"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="docker" size="is-20" />
-										{{ $t("Private registries") }}
-									</div>
-									<div class="ml-2">
-										<b-button data-registries-configure rounded size="is-small" type="is-dark" @click="showRegistries">
-											{{ $t("Configure") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Private registries End -->
-
-								<!-- Address monitoring Start -->
-								<div v-if="$store.getters.isAdmin && monitorsAvailable"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="web-check" size="is-20" />
-										{{ $t("Address monitoring") }}
-									</div>
-									<div class="ml-2">
-										<b-button data-monitors-configure rounded size="is-small" type="is-dark" @click="showMonitors">
-											{{ $t("Configure") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Address monitoring End -->
-
-								<!-- Weather Start -->
-								<div v-if="weatherAvailable"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="weather-partly-cloudy" size="is-20" />
-										{{ $t("Weather") }}
-									</div>
-									<div class="ml-2">
-										<b-button data-weather-configure rounded size="is-small" type="is-dark" @click="showWeather">
-											{{ $t("Configure") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Weather End -->
-
-								<!-- Accounts Start -->
-								<div v-if="$store.getters.isAdmin"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="account-multiple-outline" size="is-20" />
-										{{ $t("Accounts") }}
-									</div>
-									<div class="ml-2">
-										<b-button rounded size="is-small" type="is-dark" @click="showAccounts">
-											{{ $t("Configure") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Accounts End -->
-
-								<!-- Fleet Start -->
-								<div v-if="fleetAvailable"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="server-network" size="is-20" />
-										{{ $t("Fleet") }}
-									</div>
-									<div class="ml-2">
-										<b-button rounded size="is-small" type="is-dark" @click="showFleet">
-											{{ $t("Configure") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Fleet End -->
-
-								<!-- Remote access Start -->
-								<div v-if="fleetAvailable"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="cellphone-link" size="is-20" />
-										{{ $t("Remote access") }}
-									</div>
-									<div class="ml-2">
-										<b-button rounded size="is-small" type="is-dark" @click="showRemoteAccess">
-											{{ $t("Configure") }}
-										</b-button>
-									</div>
-								</div>
-								<!-- Remote access End -->
-
-								<!-- Automount USB Drive Start  -->
-								<div
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" icon="usb-outline" pack="casa" size="is-20" />
-										{{ $t("Automount USB Drive") }}
-										<b-tooltip v-if="isRaspberryPi"
-											:label="
-												$t(
-													'Enabling this function may cause boot failures when the Raspberry Pi device is booted from USB',
-												)
-											"
-											multilined
-											type="is-dark">
-											<b-icon class="ml-1" icon="question-outline" pack="casa" size="is-small" />
-										</b-tooltip>
-									</div>
-									<div>
-										<b-field>
-											<b-switch v-model="autoUsbMount"
-												class="is-flex-direction-row-reverse mr-0 _small"
-												type="is-dark"
-												@update:model-value="usbAutoMount" />
-										</b-field>
-									</div>
-								</div>
-								<!-- Automount USB Drive End  -->
-
-								<!-- Restart an unhealthy app Start: it restarts apps by itself, so it is the owner's -->
-								<div v-if="$store.getters.isAdmin && autoHeal !== null"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" icon="restart-alert" size="is-20" />
-										{{ $t("Restart an unhealthy app automatically") }}
-										<b-tooltip :label="$t('An app whose health check fails for 5 minutes is restarted, 3 times at most in 6 hours. You get an alert each time.')"
-											multilined
-											type="is-dark">
-											<b-icon class="ml-1" icon="question-outline" pack="casa" size="is-small" />
-										</b-tooltip>
-									</div>
-									<div>
-										<b-field>
-											<b-switch :model-value="autoHeal"
-												:disabled="autoHealSaving"
-												class="is-flex-direction-row-reverse mr-0 _small"
-												type="is-dark"
-												@update:model-value="setAutoHeal" />
-										</b-field>
-									</div>
-								</div>
-								<!-- Restart an unhealthy app End -->
-
-								<!-- Anonymous statistics Start -->
-								<div v-if="telemetryEnabled !== null" class="_row">
-									<div class="is-flex is-align-items-center">
-										<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-											<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="chart-box-outline" size="is-20" />
-											{{ $t("Anonymous usage statistics") }}
-										</div>
-										<div>
-											<b-field>
-												<b-switch :model-value="telemetryEnabled"
-													:disabled="telemetrySaving"
-													class="is-flex-direction-row-reverse mr-0 _small"
-													type="is-dark"
-													@update:model-value="setTelemetry" />
-											</b-field>
-										</div>
-									</div>
-									<div class="pl-55 ml-1 mt-1 is-size-7">
-										<a href="#" @click.prevent="showTelemetryPreview">{{ $t("See what is sent") }}</a>
-									</div>
-								</div>
-								<!-- Anonymous statistics End -->
-							</div>
-						</div>
-
-						<div v-if="$store.getters.canWrite" class="_settings-column">
-							<p class="_settings-group">
-								{{ $t("Updates") }}
-							</p>
-							<div class="_settings-section">
-
-								<!-- Update Start -->
-								<div class="_row">
-									<div class="is-flex is-align-items-center">
-										<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-											<b-icon class="mr-1 ml-2" icon="update-outline" pack="casa" size="is-20" />
-											<div :class="{ 'update-text-dot': updateInfo.need_update }">
-												{{ $t("Current version") }}
+											<!-- the compact tiles of before rather than the cards, on the beta dashboard -->
+											<div v-if="readsAModule && barData.dashboard_beta"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="view-dashboard-variant-outline" size="is-20" />
+													{{ $t("Compact tiles") }}
+												</div>
+												<div>
+													<b-field>
+														<b-switch v-model="barData.dashboard_compact_tiles"
+															class="is-flex-direction-row-reverse mr-0 _small"
+															type="is-dark"
+															@update:model-value="saveData" />
+													</b-field>
+												</div>
 											</div>
 										</div>
-										<div class="_has-text-gray">
-											v{{ updateInfo.current_version }}
-										</div>
-										<!-- the box keeps its last look for 20 minutes: this asks again now -->
-										<b-tooltip v-if="!updateInfo.image_managed" :label="$t('Check for updates')" position="is-left" type="is-dark">
-											<button :aria-label="$t('Check for updates')" :disabled="checkingVersion" class="_check-updates ml-1" type="button" @click="checkVersion(true)">
-												<b-icon :custom-class="checkingVersion ? 'mdi-spin' : ''" custom-size="mdi-18px" icon="refresh" />
-											</button>
-										</b-tooltip>
-										<div v-if="updateInfo.need_update" class="ml-2">
-											<b-button rounded size="is-small" type="is-dark" @click="showUpdateModal">
-												{{ $t("Update") }}
-											</b-button>
-										</div>
 									</div>
+									<div class="_settings-card">
+										<p class="_settings-group">
+											{{ $t("Behavior") }}
+										</p>
+										<div class="_settings-section">
+											<!-- App Launching Start -->
+											<div class="_row">
+												<div class="is-flex is-align-items-center">
+													<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+														<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="open-in-app" size="is-20" />
+														{{ $t("App launching") }}
+													</div>
+													<div class="ml-2">
+														<b-button rounded size="is-small" type="is-dark" @click.stop="showAppLaunchModal">
+															{{ $t("Configure") }}
+														</b-button>
+													</div>
+												</div>
+												<div class="pl-55 ml-1 mt-1 is-size-7 _has-text-gray _is-wrap">
+													{{ $t($store.state.appLaunchInIframe ? "Apps open inside CasaOS" : "Apps open in a new tab") }}
+												</div>
+											</div>
+											<!-- App Launching End -->
 
-									<div v-if="updateInfo.image_managed" class="is-flex is-align-items-center pl-55 ml-1 mt-1 is-size-7 _has-text-gray">
-										{{ $t("Updated with the system") }}
+											<!-- Terminal full screen Switch Start -->
+											<div v-if="$store.getters.canWrite"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" icon="terminal-outline" pack="casa" size="is-20" />
+													{{ $t("Open the Terminal full screen") }}
+												</div>
+												<div>
+													<b-field>
+														<b-switch v-model="terminalFullScreen"
+															class="is-flex-direction-row-reverse mr-0 _small"
+															type="is-dark"
+															@update:model-value="setTerminalFullScreen" />
+													</b-field>
+												</div>
+											</div>
+											<!-- Terminal full screen Switch End -->
+										</div>
 									</div>
-									<div v-else-if="!updateInfo.need_update" class="is-flex is-align-items-center pl-55 ml-1 mt-1 is-size-7 _has-text-gray">
-										{{ $t(latestText) }}
-										<b-icon class="ml-1" custom-size="mdi-18px" icon="check" type="is-success" />
-									</div>
-									<div v-else class="pl-55 ml-1 mt-1 is-size-7 _has-text-gray _is-wrap">
-										{{ $t(updateText) }}
-										<!-- offered on the pre-release channel: proven by the release checks, not yet a release -->
-										<span v-if="updateInfo.version && updateInfo.version.prerelease" class="tag is-warning is-light ml-1" data-update-prerelease>
-											{{ $t('Pre-release') }} {{ updateInfo.version.version }}
-										</span>
+									<div v-if="$store.getters.canWrite" class="_settings-card">
+										<p class="_settings-group">
+											{{ $t("For the whole box") }}
+										</p>
+										<div class="_settings-section">
+											<!-- Footer news Start -->
+											<div v-if="feedsAvailable"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="rss" size="is-20" />
+													{{ $t("Footer news") }}
+												</div>
+												<div class="ml-2">
+													<b-button data-feeds-configure rounded size="is-small" type="is-dark" @click="showFeeds">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Footer news End -->
+
+											<!-- API widgets Start -->
+											<div v-if="$store.getters.isAdmin"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="api" size="is-20" />
+													{{ $t("API widgets") }}
+												</div>
+												<div class="ml-2">
+													<b-button data-api-widgets-configure rounded size="is-small" type="is-dark" @click="showApiWidgets">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- API widgets End -->
+
+											<!-- Weather Start -->
+											<div v-if="weatherAvailable"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="weather-partly-cloudy" size="is-20" />
+													{{ $t("Weather") }}
+												</div>
+												<div class="ml-2">
+													<b-button data-weather-configure rounded size="is-small" type="is-dark" @click="showWeather">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Weather End -->
+										</div>
 									</div>
 								</div>
-								<!-- Update End -->
+							</section>
+							<section v-if="$store.getters.canWrite" v-show="currentSettingsCategory === 'system'" id="settings-system"
+								aria-labelledby="settings-tab-system" class="_settings-category" data-settings-category="system" role="tabpanel">
+								<button v-if="settingsCategories.length > 1" class="_settings-back" type="button" @click="settingsIn = false">
+									<b-icon custom-size="mdi-18px" icon="chevron-left" />
+									{{ $t("Settings") }}
+								</button>
+								<h3 class="_settings-category-title">
+									{{ $t("System") }}
+								</h3>
+								<p class="_settings-category-desc">
+									{{ $t("How the box is reached, its hardware, and what it sends.") }}
+								</p>
+								<div class="_settings-cards">
+									<div class="_settings-card">
+										<p class="_settings-group">
+											{{ $t("Access") }}
+										</p>
+										<div class="_settings-section">
+											<!-- WebUI Port Start -->
+											<div
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" icon="port-outline" pack="casa" size="is-20" />
+													{{ $t("WebUI Port") }}
+												</div>
+												<div class="_has-text-gray">
+													{{ port }}
+												</div>
+												<div class="ml-2">
+													<b-button rounded size="is-small" type="is-dark" @click="showPortPanel">
+														{{ $t("Change") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- WebUI Port End -->
 
-								<!-- Update channel Start: what the Update button offers; the night's automatic update installs releases only -->
-								<div v-if="!updateInfo.image_managed && updateInfo.channel" class="_row" data-update-channel>
-									<div class="is-flex is-align-items-center">
-										<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-											<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="source-branch" size="is-20" />
-											{{ $t("Update channel") }}
+											<!-- Beta login page Switch Start: for the whole box, not this user -->
+											<div v-if="$store.getters.canWrite"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="login-variant" size="is-20" />
+													{{ $t("New login page (beta)") }}
+												</div>
+												<div>
+													<b-field>
+														<b-switch v-model="loginBeta"
+															:disabled="loginBetaSaving"
+															class="is-flex-direction-row-reverse mr-0 _small"
+															type="is-dark"
+															@update:model-value="setLoginBeta" />
+													</b-field>
+												</div>
+											</div>
+											<!-- Beta login page Switch End -->
 										</div>
-										<b-select :model-value="updateInfo.channel" :disabled="channelSaving" size="is-small" data-update-channel-select
-											@update:model-value="setUpdateChannel">
-											<option value="release">{{ $t("Releases") }}</option>
-											<option value="prerelease">{{ $t("Pre-releases too") }}</option>
-										</b-select>
 									</div>
-									<div v-if="updateInfo.channel === 'prerelease'" class="pl-55 ml-1 mt-1 is-size-7 _has-text-gray _is-wrap">
-										{{ $t("The Update button also offers a pre-release newer than the last release. The night's automatic update still installs releases only.") }}
+									<div class="_settings-card">
+										<p class="_settings-group">
+											{{ $t("Hardware") }}
+										</p>
+										<div class="_settings-section">
+											<!-- Power saving Start: the owner's, as the box refuses it to the others -->
+											<div v-if="$store.getters.canWrite"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="leaf" size="is-20" />
+													{{ $t("Power saving") }}
+												</div>
+												<div class="ml-2">
+													<b-button rounded size="is-small" type="is-dark" @click="showPowerTuning">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Power saving End -->
+
+											<!-- Automount USB Drive Start  -->
+											<div
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" icon="usb-outline" pack="casa" size="is-20" />
+													{{ $t("Automount USB Drive") }}
+													<b-tooltip v-if="isRaspberryPi"
+														:label="
+															$t(
+																'Enabling this function may cause boot failures when the Raspberry Pi device is booted from USB',
+															)
+														"
+														multilined
+														type="is-dark">
+														<b-icon class="ml-1" icon="question-outline" pack="casa" size="is-small" />
+													</b-tooltip>
+												</div>
+												<div>
+													<b-field>
+														<b-switch v-model="autoUsbMount"
+															class="is-flex-direction-row-reverse mr-0 _small"
+															type="is-dark"
+															@update:model-value="usbAutoMount" />
+													</b-field>
+												</div>
+											</div>
+											<!-- Automount USB Drive End  -->
+										</div>
+									</div>
+									<div class="_settings-card">
+										<p class="_settings-group">
+											{{ $t("Privacy") }}
+										</p>
+										<div class="_settings-section">
+											<!-- Anonymous statistics Start -->
+											<div v-if="telemetryEnabled !== null" class="_row">
+												<div class="is-flex is-align-items-center">
+													<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+														<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="chart-box-outline" size="is-20" />
+														{{ $t("Anonymous usage statistics") }}
+													</div>
+													<div>
+														<b-field>
+															<b-switch :model-value="telemetryEnabled"
+																:disabled="telemetrySaving"
+																class="is-flex-direction-row-reverse mr-0 _small"
+																type="is-dark"
+																@update:model-value="setTelemetry" />
+														</b-field>
+													</div>
+												</div>
+												<div class="pl-55 ml-1 mt-1 is-size-7">
+													<a href="#" @click.prevent="showTelemetryPreview">{{ $t("See what is sent") }}</a>
+												</div>
+											</div>
+											<!-- Anonymous statistics End -->
+										</div>
 									</div>
 								</div>
-								<!-- Update channel End -->
+							</section>
+							<section v-if="$store.getters.canWrite" v-show="currentSettingsCategory === 'storage'" id="settings-storage"
+								aria-labelledby="settings-tab-storage" class="_settings-category" data-settings-category="storage" role="tabpanel">
+								<button v-if="settingsCategories.length > 1" class="_settings-back" type="button" @click="settingsIn = false">
+									<b-icon custom-size="mdi-18px" icon="chevron-left" />
+									{{ $t("Settings") }}
+								</button>
+								<h3 class="_settings-category-title">
+									{{ $t("Storage and backups") }}
+								</h3>
+								<p class="_settings-category-desc">
+									{{ $t("Where backups go and which folders stay in sync.") }}
+								</p>
+								<div class="_settings-cards">
+									<div class="_settings-card">
+										<div class="_settings-section">
+											<!-- Backup destinations Start -->
+											<div
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" icon="cloud-outline" pack="casa" size="is-20" />
+													{{ $t("Backup destinations") }}
+												</div>
+												<div class="ml-2">
+													<b-button rounded size="is-small" type="is-dark" @click="showBackupDestinations">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Backup destinations End -->
 
-								<!-- Automatic update Start -->
-								<div v-if="autoUpdate" class="_row">
-									<div class="is-flex is-align-items-center">
-										<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-											<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="autorenew" size="is-20" />
-											{{ $t("Update automatically") }}
+											<!-- Folder sync Start -->
+											<div v-if="showFolderSync"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="autorenew" size="is-20" />
+													{{ $t("Folder sync") }}
+												</div>
+												<div class="ml-2">
+													<b-button rounded size="is-small" type="is-dark" @click="showCloudSync">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Folder sync End -->
 										</div>
-										<div>
-											<b-field>
-												<b-switch :model-value="autoUpdate.enabled"
-													:disabled="autoUpdateSaving"
-													class="is-flex-direction-row-reverse mr-0 _small"
-													type="is-dark"
-													@update:model-value="setAutoUpdate({ enabled: $event })" />
-											</b-field>
-										</div>
-									</div>
-									<template v-if="autoUpdate.enabled">
-										<div class="is-flex is-align-items-center pl-55 ml-1 mt-1 is-size-7">
-											{{ $t("Between") }}
-											<b-select :model-value="autoUpdate.window.start"
-												:disabled="autoUpdateSaving"
-												class="set-select mx-1"
-												size="is-small"
-												@update:model-value="setAutoUpdate({ window_start: $event })">
-												<option v-for="hour in hours" :key="hour" :disabled="hour === autoUpdate.window.end" :value="hour">
-													{{ hour }}
-												</option>
-											</b-select>
-											{{ $t("and") }}
-											<b-select :model-value="autoUpdate.window.end"
-												:disabled="autoUpdateSaving"
-												class="set-select mx-1"
-												size="is-small"
-												@update:model-value="setAutoUpdate({ window_end: $event })">
-												<option v-for="hour in hours" :key="hour" :disabled="hour === autoUpdate.window.start" :value="hour">
-													{{ hour }}
-												</option>
-											</b-select>
-										</div>
-										<div class="pl-55 ml-1 mt-1 is-size-7 _has-text-gray _is-wrap">
-											{{ $t("New releases install at night, one day after they come out, never during a backup or an app operation.") }}
-										</div>
-										<div :class="{ '_has-text-gray': autoUpdate.state !== 'paused' }" class="pl-55 ml-1 mt-1 is-size-7 _is-wrap">
-											{{ autoUpdateStateText }}
-										</div>
-										<div v-if="autoUpdate.state === 'paused'" class="is-flex is-align-items-center pl-55 ml-1 mt-1 is-size-7">
-											<a href="#" @click.prevent="showUpgradeLog">{{ $t("See the log") }}</a>
-											<b-button :disabled="autoUpdateSaving"
-												class="ml-2"
-												rounded
-												size="is-small"
-												type="is-dark"
-												@click="setAutoUpdate({ resume: true })">
-												{{ $t("Try again") }}
-											</b-button>
-										</div>
-									</template>
-								</div>
-								<!-- Automatic update End -->
-
-								<!-- System Package Update Start -->
-								<div v-if="!updateInfo.image_managed"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="package-variant-closed" size="is-20" />
-										{{ $t("System packages") }}
-									</div>
-									<div class="ml-2">
-										<b-button rounded size="is-small" type="is-dark" @click.stop="showSystemPackageUpdateModal">
-											{{ $t("Check") }}
-										</b-button>
 									</div>
 								</div>
-								<!-- System Package Update End -->
+							</section>
+							<section v-if="$store.getters.canWrite" v-show="currentSettingsCategory === 'docker'" id="settings-docker"
+								aria-labelledby="settings-tab-docker" class="_settings-category" data-settings-category="docker" role="tabpanel">
+								<button v-if="settingsCategories.length > 1" class="_settings-back" type="button" @click="settingsIn = false">
+									<b-icon custom-size="mdi-18px" icon="chevron-left" />
+									{{ $t("Settings") }}
+								</button>
+								<h3 class="_settings-category-title">
+									{{ $t("Docker and apps") }}
+								</h3>
+								<p class="_settings-category-desc">
+									{{ $t("Where Docker keeps its data, and how apps update and restart.") }}
+								</p>
+								<div class="_settings-cards">
+									<div class="_settings-card">
+										<p class="_settings-group">
+											{{ $t("Docker") }}
+										</p>
+										<div class="_settings-section">
+											<!-- Docker data Start -->
+											<div
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="database-outline" size="is-20" />
+													{{ $t("Docker data") }}
+												</div>
+												<div class="ml-2">
+													<b-button rounded size="is-small" type="is-dark" @click="showDockerLocation">
+														{{ $t("Change") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Docker data End -->
 
-								<!-- Modules Start: only against a core that has the feature -->
-								<div v-if="modulesAvailable"
-									class="is-flex is-align-items-center _row _box">
-									<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-										<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="puzzle-outline" size="is-20" />
-										<div :class="{ 'update-text-dot': moduleUpdates > 0 }">
-											{{ $t("Modules") }}
+											<!-- Docker cleanup Start: it deletes, so it is the owner's -->
+											<div v-if="$store.getters.isAdmin"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="broom" size="is-20" />
+													{{ $t("Docker cleanup") }}
+												</div>
+												<div class="ml-2">
+													<b-button rounded size="is-small" type="is-dark" @click="showDockerCleanup">
+														{{ $t("Open") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Docker cleanup End -->
+
+											<!-- Private registries Start -->
+											<div v-if="$store.getters.isAdmin && registriesAvailable"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="docker" size="is-20" />
+													{{ $t("Private registries") }}
+												</div>
+												<div class="ml-2">
+													<b-button data-registries-configure rounded size="is-small" type="is-dark" @click="showRegistries">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Private registries End -->
+
+											<!-- Global variables Start -->
+											<div v-if="$store.getters.isAdmin"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="variable" size="is-20" />
+													{{ $t("Global variables") }}
+												</div>
+												<div class="ml-2">
+													<b-button data-global-variables-configure rounded size="is-small" type="is-dark" @click="showGlobalVariables">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Global variables End -->
 										</div>
 									</div>
-									<div v-if="moduleUpdates > 0" class="_has-text-gray _modules-updates">
-										{{ moduleUpdates === 1 ? $t("1 update") : $t("{n} updates", { n: moduleUpdates }) }}
-									</div>
-									<div class="ml-2">
-										<b-button rounded size="is-small" type="is-dark" @click="showModules">
-											{{ $t("Manage") }}
-										</b-button>
+									<div class="_settings-card">
+										<p class="_settings-group">
+											{{ $t("App updates and health") }}
+										</p>
+										<div class="_settings-section">
+											<!-- Automatic app updates Start: it changes apps by itself, so it is the owner's -->
+											<div v-if="$store.getters.isAdmin"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="update" size="is-20" />
+													{{ $t("Automatic app updates") }}
+												</div>
+												<div class="ml-2">
+													<b-button rounded size="is-small" type="is-dark" @click="showAppAutoUpdate">
+														{{ $t("Open") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Automatic app updates End -->
+
+											<!-- Restart an unhealthy app Start: it restarts apps by itself, so it is the owner's -->
+											<div v-if="$store.getters.isAdmin && autoHeal !== null"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" icon="restart-alert" size="is-20" />
+													{{ $t("Restart an unhealthy app automatically") }}
+													<b-tooltip :label="$t('An app whose health check fails for 5 minutes is restarted, 3 times at most in 6 hours. You get an alert each time.')"
+														multilined
+														type="is-dark">
+														<b-icon class="ml-1" icon="question-outline" pack="casa" size="is-small" />
+													</b-tooltip>
+												</div>
+												<div>
+													<b-field>
+														<b-switch :model-value="autoHeal"
+															:disabled="autoHealSaving"
+															class="is-flex-direction-row-reverse mr-0 _small"
+															type="is-dark"
+															@update:model-value="setAutoHeal" />
+													</b-field>
+												</div>
+											</div>
+											<!-- Restart an unhealthy app End -->
+										</div>
 									</div>
 								</div>
-								<!-- Modules End -->
-							</div>
+							</section>
+							<section v-if="$store.getters.canWrite" v-show="currentSettingsCategory === 'accounts'" id="settings-accounts"
+								aria-labelledby="settings-tab-accounts" class="_settings-category" data-settings-category="accounts" role="tabpanel">
+								<button v-if="settingsCategories.length > 1" class="_settings-back" type="button" @click="settingsIn = false">
+									<b-icon custom-size="mdi-18px" icon="chevron-left" />
+									{{ $t("Settings") }}
+								</button>
+								<h3 class="_settings-category-title">
+									{{ $t("Accounts and access") }}
+								</h3>
+								<p class="_settings-category-desc">
+									{{ $t("Who signs in to the box, and from where.") }}
+								</p>
+								<div class="_settings-cards">
+									<div class="_settings-card">
+										<p class="_settings-group">
+											{{ $t("Accounts") }}
+										</p>
+										<div class="_settings-section">
+											<!-- Accounts Start -->
+											<div v-if="$store.getters.isAdmin"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="account-multiple-outline" size="is-20" />
+													{{ $t("Accounts") }}
+												</div>
+												<div class="ml-2">
+													<b-button rounded size="is-small" type="is-dark" @click="showAccounts">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Accounts End -->
+
+											<!-- Share accounts Start -->
+											<div
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="account-multiple-outline" size="is-20" />
+													{{ $t("Share accounts") }}
+												</div>
+												<div class="ml-2">
+													<b-button rounded size="is-small" type="is-dark" @click="showShareAccounts">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Share accounts End -->
+										</div>
+									</div>
+									<div class="_settings-card">
+										<p class="_settings-group">
+											{{ $t("Fleet and remote access") }}
+										</p>
+										<div class="_settings-section">
+											<!-- Fleet Start -->
+											<div v-if="fleetAvailable"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="server-network" size="is-20" />
+													{{ $t("Fleet") }}
+												</div>
+												<div class="ml-2">
+													<b-button rounded size="is-small" type="is-dark" @click="showFleet">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Fleet End -->
+
+											<!-- Remote access Start -->
+											<div v-if="fleetAvailable"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="cellphone-link" size="is-20" />
+													{{ $t("Remote access") }}
+												</div>
+												<div class="ml-2">
+													<b-button rounded size="is-small" type="is-dark" @click="showRemoteAccess">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Remote access End -->
+										</div>
+									</div>
+								</div>
+							</section>
+							<section v-if="$store.getters.canWrite" v-show="currentSettingsCategory === 'monitoring'" id="settings-monitoring"
+								aria-labelledby="settings-tab-monitoring" class="_settings-category" data-settings-category="monitoring" role="tabpanel">
+								<button v-if="settingsCategories.length > 1" class="_settings-back" type="button" @click="settingsIn = false">
+									<b-icon custom-size="mdi-18px" icon="chevron-left" />
+									{{ $t("Settings") }}
+								</button>
+								<h3 class="_settings-category-title">
+									{{ $t("Monitoring") }}
+								</h3>
+								<p class="_settings-category-desc">
+									{{ $t("What the box watches and how it tells you.") }}
+								</p>
+								<div class="_settings-cards">
+									<div class="_settings-card">
+										<div class="_settings-section">
+											<!-- Alerts Start -->
+											<div v-if="alertsAvailable"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="bell-outline" size="is-20" />
+													{{ $t("Alerts") }}
+												</div>
+												<div class="ml-2">
+													<b-button rounded size="is-small" type="is-dark" @click="showAlerts">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Alerts End -->
+
+											<!-- Logs Start -->
+											<div v-if="logsAvailable"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="text-box-outline" size="is-20" />
+													{{ $t("Logs") }}
+												</div>
+												<div class="ml-2">
+													<b-button rounded size="is-small" type="is-dark" @click="showLogsSettings">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Logs End -->
+
+											<!-- Address monitoring Start -->
+											<div v-if="$store.getters.isAdmin && monitorsAvailable"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="web-check" size="is-20" />
+													{{ $t("Address monitoring") }}
+												</div>
+												<div class="ml-2">
+													<b-button data-monitors-configure rounded size="is-small" type="is-dark" @click="showMonitors">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Address monitoring End -->
+										</div>
+									</div>
+								</div>
+							</section>
+							<section v-if="$store.getters.canWrite" v-show="currentSettingsCategory === 'updates'" id="settings-updates"
+								aria-labelledby="settings-tab-updates" class="_settings-category" data-settings-category="updates" role="tabpanel">
+								<button v-if="settingsCategories.length > 1" class="_settings-back" type="button" @click="settingsIn = false">
+									<b-icon custom-size="mdi-18px" icon="chevron-left" />
+									{{ $t("Settings") }}
+								</button>
+								<h3 class="_settings-category-title">
+									{{ $t("Updates") }}
+								</h3>
+								<p class="_settings-category-desc">
+									{{ $t("The version of the system, when it updates, and its modules.") }}
+								</p>
+								<div class="_settings-cards">
+									<div class="_settings-card">
+										<p class="_settings-group">
+											{{ $t("Version") }}
+										</p>
+										<div class="_settings-section">
+											<!-- Update Start -->
+											<div class="_row">
+												<div class="is-flex is-align-items-center">
+													<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+														<b-icon class="mr-1 ml-2" icon="update-outline" pack="casa" size="is-20" />
+														<div :class="{ 'update-text-dot': updateInfo.need_update }">
+															{{ $t("Current version") }}
+														</div>
+													</div>
+													<div class="_has-text-gray">
+														v{{ updateInfo.current_version }}
+													</div>
+													<!-- the box keeps its last look for 20 minutes: this asks again now -->
+													<b-tooltip v-if="!updateInfo.image_managed" :label="$t('Check for updates')" position="is-left" type="is-dark">
+														<button :aria-label="$t('Check for updates')" :disabled="checkingVersion" class="_check-updates ml-1" type="button" @click="checkVersion(true)">
+															<b-icon :custom-class="checkingVersion ? 'mdi-spin' : ''" custom-size="mdi-18px" icon="refresh" />
+														</button>
+													</b-tooltip>
+													<div v-if="updateInfo.need_update" class="ml-2">
+														<b-button rounded size="is-small" type="is-dark" @click="showUpdateModal">
+															{{ $t("Update") }}
+														</b-button>
+													</div>
+												</div>
+
+												<div v-if="updateInfo.image_managed" class="is-flex is-align-items-center pl-55 ml-1 mt-1 is-size-7 _has-text-gray">
+													{{ $t("Updated with the system") }}
+												</div>
+												<div v-else-if="!updateInfo.need_update" class="is-flex is-align-items-center pl-55 ml-1 mt-1 is-size-7 _has-text-gray">
+													{{ $t(latestText) }}
+													<b-icon class="ml-1" custom-size="mdi-18px" icon="check" type="is-success" />
+												</div>
+												<div v-else class="pl-55 ml-1 mt-1 is-size-7 _has-text-gray _is-wrap">
+													{{ $t(updateText) }}
+													<!-- offered on the pre-release channel: proven by the release checks, not yet a release -->
+													<span v-if="updateInfo.version && updateInfo.version.prerelease" class="tag is-warning is-light ml-1" data-update-prerelease>
+														{{ $t('Pre-release') }} {{ updateInfo.version.version }}
+													</span>
+												</div>
+											</div>
+											<!-- Update End -->
+
+											<!-- Update channel Start: what the Update button offers; the night's automatic update installs releases only -->
+											<div v-if="!updateInfo.image_managed && updateInfo.channel" class="_row" data-update-channel>
+												<div class="is-flex is-align-items-center">
+													<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+														<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="source-branch" size="is-20" />
+														{{ $t("Update channel") }}
+													</div>
+													<b-select :model-value="updateInfo.channel" :disabled="channelSaving" size="is-small" data-update-channel-select
+														@update:model-value="setUpdateChannel">
+														<option value="release">{{ $t("Releases") }}</option>
+														<option value="prerelease">{{ $t("Pre-releases too") }}</option>
+													</b-select>
+												</div>
+												<div v-if="updateInfo.channel === 'prerelease'" class="pl-55 ml-1 mt-1 is-size-7 _has-text-gray _is-wrap">
+													{{ $t("The Update button also offers a pre-release newer than the last release. The night's automatic update still installs releases only.") }}
+												</div>
+											</div>
+											<!-- Update channel End -->
+
+											<!-- Automatic update Start -->
+											<div v-if="autoUpdate" class="_row">
+												<div class="is-flex is-align-items-center">
+													<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+														<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="autorenew" size="is-20" />
+														{{ $t("Update automatically") }}
+													</div>
+													<div>
+														<b-field>
+															<b-switch :model-value="autoUpdate.enabled"
+																:disabled="autoUpdateSaving"
+																class="is-flex-direction-row-reverse mr-0 _small"
+																type="is-dark"
+																@update:model-value="setAutoUpdate({ enabled: $event })" />
+														</b-field>
+													</div>
+												</div>
+												<template v-if="autoUpdate.enabled">
+													<div class="is-flex is-align-items-center pl-55 ml-1 mt-1 is-size-7">
+														{{ $t("Between") }}
+														<b-select :model-value="autoUpdate.window.start"
+															:disabled="autoUpdateSaving"
+															class="set-select mx-1"
+															size="is-small"
+															@update:model-value="setAutoUpdate({ window_start: $event })">
+															<option v-for="hour in hours" :key="hour" :disabled="hour === autoUpdate.window.end" :value="hour">
+																{{ hour }}
+															</option>
+														</b-select>
+														{{ $t("and") }}
+														<b-select :model-value="autoUpdate.window.end"
+															:disabled="autoUpdateSaving"
+															class="set-select mx-1"
+															size="is-small"
+															@update:model-value="setAutoUpdate({ window_end: $event })">
+															<option v-for="hour in hours" :key="hour" :disabled="hour === autoUpdate.window.start" :value="hour">
+																{{ hour }}
+															</option>
+														</b-select>
+													</div>
+													<div class="pl-55 ml-1 mt-1 is-size-7 _has-text-gray _is-wrap">
+														{{ $t("New releases install at night, one day after they come out, never during a backup or an app operation.") }}
+													</div>
+													<div :class="{ '_has-text-gray': autoUpdate.state !== 'paused' }" class="pl-55 ml-1 mt-1 is-size-7 _is-wrap">
+														{{ autoUpdateStateText }}
+													</div>
+													<div v-if="autoUpdate.state === 'paused'" class="is-flex is-align-items-center pl-55 ml-1 mt-1 is-size-7">
+														<a href="#" @click.prevent="showUpgradeLog">{{ $t("See the log") }}</a>
+														<b-button :disabled="autoUpdateSaving"
+															class="ml-2"
+															rounded
+															size="is-small"
+															type="is-dark"
+															@click="setAutoUpdate({ resume: true })">
+															{{ $t("Try again") }}
+														</b-button>
+													</div>
+												</template>
+											</div>
+											<!-- Automatic update End -->
+										</div>
+									</div>
+									<div class="_settings-card">
+										<p class="_settings-group">
+											{{ $t("Packages and modules") }}
+										</p>
+										<div class="_settings-section">
+											<!-- System Package Update Start -->
+											<div v-if="!updateInfo.image_managed"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="package-variant-closed" size="is-20" />
+													{{ $t("System packages") }}
+												</div>
+												<div class="ml-2">
+													<b-button rounded size="is-small" type="is-dark" @click.stop="showSystemPackageUpdateModal">
+														{{ $t("Check") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- System Package Update End -->
+
+											<!-- Modules Start: only against a core that has the feature -->
+											<div v-if="modulesAvailable"
+												class="is-flex is-align-items-center _row _box">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="puzzle-outline" size="is-20" />
+													<div :class="{ 'update-text-dot': moduleUpdates > 0 }">
+														{{ $t("Modules") }}
+													</div>
+												</div>
+												<div v-if="moduleUpdates > 0" class="_has-text-gray _modules-updates">
+													{{ moduleUpdates === 1 ? $t("1 update") : $t("{n} updates", { n: moduleUpdates }) }}
+												</div>
+												<div class="ml-2">
+													<b-button rounded size="is-small" type="is-dark" @click="showModules">
+														{{ $t("Manage") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Modules End -->
+										</div>
+									</div>
+								</div>
+							</section>
 						</div>
 					</div>
 
@@ -933,6 +1129,7 @@ import AlertsModal from './settings/AlertsModal.vue'
 import ApiWidgetsModal from './settings/ApiWidgetsModal.vue'
 import AppLaunchModal from './settings/AppLaunchModal.vue'
 import BackupDestinations from './settings/BackupDestinations.vue'
+import { pickSettingsCategory, SETTINGS_CATEGORY_KEY, settingsCategoriesFor } from './settings/categories'
 import CloudSync from './settings/CloudSync.vue'
 import { syncAvailable } from './settings/cloudSyncText.js'
 import FeedsModal from './settings/FeedsModal.vue'
@@ -1068,9 +1265,19 @@ export default {
 			showPower: false,
 			showPowerTitle: '',
 			showPowerMessage: '',
+			// the category last opened, kept for the next time the menu opens (CasaOS#269)
+			settingsCategory: localStorage.getItem(SETTINGS_CATEGORY_KEY),
+			// on a phone, a category is open over the list of categories
+			settingsIn: false,
 		}
 	},
 	computed: {
+		settingsCategories() {
+			return settingsCategoriesFor(this.$store.getters.canWrite)
+		},
+		currentSettingsCategory() {
+			return pickSettingsCategory(this.settingsCategories, this.settingsCategory)
+		},
 		canWrite() {
 			return this.$store.getters.canWrite
 		},
@@ -1247,8 +1454,28 @@ export default {
 			setOpensFullScreen(on)
 		},
 
+		openSettingsCategory(id) {
+			this.settingsCategory = id
+			this.settingsIn = true
+			localStorage.setItem(SETTINGS_CATEGORY_KEY, id)
+		},
+
+		// the categories as a vertical tab list: the arrows, Home and End move to another one and open it
+		onSettingsTabKey(event, index) {
+			const last = this.settingsCategories.length - 1
+			const to = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: last }[event.key]
+			if (to === undefined)
+				return
+			event.preventDefault()
+			const id = this.settingsCategories[(to + last + 1) % (last + 1)].id
+			this.openSettingsCategory(id)
+			this.$nextTick(() => this.$el.querySelector(`[data-settings-tab="${id}"]`)?.focus())
+		},
+
 		onOpen(isOpen) {
 			if (isOpen) {
+				// a phone opens on the list of categories
+				this.settingsIn = false
 				this.$store.commit('SET_SIDEBAR_CLOSE')
 				if (this.canWrite) {
 					this.checkVersion()
@@ -2111,9 +2338,8 @@ export default {
 
 <style lang="scss">
 // A group of settings on one raised card, its rows parted by hairlines: the
-// panel reads as three blocks rather than a column of thirty lines.
+// panel reads as a few blocks rather than a column of thirty lines.
 ._settings-section {
-	margin: 0 1rem;
 	background: var(--casa-surface-card);
 	border: 1px solid var(--casa-divider-soft);
 	border-radius: 12px;
@@ -2150,24 +2376,177 @@ export default {
 	height: 2.5rem;
 }
 
-// On a PC the three groups sit side by side: the panel is wide and short instead
-// of a column that scrolls. Below 1024px Buefy shows the menu as a modal, stacked.
+// The panel (CasaOS#269): the categories on the left, the open one on the right, its groups of rows
+// as cards side by side. Below 1024px Buefy shows the menu as a modal: the list of categories comes
+// first and a category opens over it, with a way back.
+._settings-panel {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+._settings-nav {
+	padding: 0.5rem;
+}
+
+._settings-tab {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+	width: 100%;
+	margin-bottom: 2px;
+	padding: 0.5rem 0.625rem;
+	border: 0;
+	border-radius: 8px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+
+	&:hover {
+		background: var(--casa-hover-tint);
+	}
+
+	&.is-active {
+		background: var(--casa-selected);
+
+		._settings-tab-name {
+			font-weight: 600;
+		}
+	}
+
+	&:focus-visible {
+		outline: 2px solid $primary;
+		outline-offset: -2px;
+	}
+}
+
+._settings-tab-tile {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 1.75rem;
+	height: 1.75rem;
+	border-radius: 8px;
+	background: var(--casa-hover-tint);
+}
+
+._settings-tab-text {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+._settings-tab-name {
+	font-size: 0.875rem;
+	line-height: 1.25rem;
+}
+
+._settings-tab-hint {
+	overflow: hidden;
+	color: var(--casa-text-muted);
+	font-size: 0.75rem;
+	line-height: 1rem;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+._settings-tab-chip {
+	flex-shrink: 0;
+	padding: 0 0.5rem;
+	border-radius: 0.625rem;
+	background: var(--casa-hover-tint);
+	font-size: 0.6875rem;
+	font-weight: 600;
+	line-height: 1.25rem;
+}
+
+._settings-content {
+	padding: 0.25rem 1rem 0.5rem;
+}
+
+._settings-category-title {
+	margin: 0.5rem 0.5rem 0;
+	color: var(--casa-text-strong);
+	font-size: 1.0625rem;
+	font-weight: 600;
+}
+
+._settings-category-desc {
+	margin: 0.125rem 0.5rem 0;
+	color: var(--casa-text-secondary);
+	font-size: 0.8125rem;
+	white-space: normal;
+}
+
+._settings-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+	gap: 0 1rem;
+	align-items: start;
+}
+
+._settings-back {
+	display: flex;
+	align-items: center;
+	gap: 0.125rem;
+	margin: 0.25rem 0 0.25rem 0.25rem;
+	padding: 0.25rem;
+	border: 0;
+	background: none;
+	color: $primary;
+	font: inherit;
+	font-size: 0.875rem;
+	cursor: pointer;
+}
+
+// a label wraps in its card rather than widening the panel
+._settings-card ._is-normal.is-flex-grow-1 {
+	min-width: 0;
+	white-space: normal;
+}
+
+._settings-card ._box {
+	height: auto;
+	min-height: 2.5rem;
+}
+
 @media screen and (min-width: 1024px) {
-	._settings-columns {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		align-items: start;
+	// one height for every category, so the panel does not jump from one to another
+	._settings-panel.has-nav {
+		grid-template-columns: 15rem minmax(0, 1fr);
+		height: min(36rem, calc(100vh - 13rem));
+
+		._settings-nav {
+			overflow-y: auto;
+			border-right: 1px solid var(--casa-divider);
+		}
+
+		._settings-content {
+			overflow-y: auto;
+		}
 	}
 
-	// a label wraps in its column rather than widening the panel
-	._settings-column ._is-normal.is-flex-grow-1 {
-		min-width: 0;
-		white-space: normal;
+	._settings-back,
+	._settings-tab-chevron {
+		display: none !important;
+	}
+}
+
+@media screen and (max-width: 1023px) {
+	._settings-panel.has-nav:not(.is-in) ._settings-content,
+	._settings-panel.is-in ._settings-nav {
+		display: none;
 	}
 
-	._settings-column ._box {
-		height: auto;
-		min-height: 2.5rem;
+	._settings-tab-chip {
+		display: none;
+	}
+
+	._settings-tab-chevron {
+		color: var(--casa-text-muted);
 	}
 }
 
@@ -2209,7 +2588,7 @@ export default {
 
 // the heading of a group of rows, in line with the rows' icons
 ._settings-group {
-	margin: 1rem 1.5rem 0.375rem;
+	margin: 1rem 0.5rem 0.375rem;
 	font-size: 0.75rem;
 	font-weight: 600;
 	line-height: 1rem;
