@@ -2,7 +2,8 @@
 	<div class="navbar top-bar is-flex is-align-items-center _fixed-height">
 		<div class="navbar-brand ml-4 _fixed-height">
 			<!-- SideBar Button Start -->
-			<div id="sidebar-btn" class="is-flex is-align-items-center navbar-item">
+			<!-- the beta dashboard has no sidebar to open (CasaOS#277): the button goes with it, on Home's condition -->
+			<div v-if="hasSidebar" id="sidebar-btn" class="is-flex is-align-items-center navbar-item">
 				<b-tooltip :active="!$store.state.isMobile"
 					:label="sidebarIconLabel"
 					position="is-right"
@@ -1304,6 +1305,10 @@ export default {
 		canWrite() {
 			return this.$store.getters.canWrite
 		},
+		// the classic dashboard's sidebar exists; the beta one has none (CasaOS#277)
+		hasSidebar() {
+			return !(this.readsAModule && this.barData.dashboard_beta)
+		},
 		readsAModule() {
 			return readsAModule(this.$store.getters)
 		},
@@ -1343,6 +1348,12 @@ export default {
 		},
 	},
 	watch: {
+		// an open sidebar the button can no longer close would keep the classic content hidden (.main-content.open)
+		hasSidebar(val) {
+			if (!val && this.$store.state.sidebarOpen) {
+				this.$store.commit('SET_SIDEBAR_CLOSE')
+			}
+		},
 		// rows hidden by their own condition (a feature the box lacks) are not in the page: count those shown
 		settingsQuery(query) {
 			this.$nextTick(() => {
