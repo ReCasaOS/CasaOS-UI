@@ -106,7 +106,7 @@
 								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.general) }}</p>
 								<VeeField v-slot="{ errors, meta }" :model-value="ice_i18n(configData['x-casaos'].title)" name="composeAppName" rules="required">
 									<b-field :label="`${$t('App Name')} *`" :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }">
-										<b-input :placeholder="$t('e.g.,Your App Name')" :model-value="ice_i18n(configData['x-casaos'].title)" @blur="(E) => (configData['x-casaos'].title.custom = E.target.value)" />
+										<b-input :placeholder="$t('e.g.,Your App Name')" :model-value="ice_i18n(configData['x-casaos'].title)" @blur="(E) => setTitle(E.target.value)" />
 									</b-field>
 								</VeeField>
 
@@ -650,6 +650,9 @@ export default {
 		'errInfo.ports_in_use': {
 			handler(val) {
 				this.ports_in_use = val
+				// the box refused ports: show the Network section, where they are, on every service
+				if (val?.tcp?.length || val?.udp?.length)
+					this.sections = Object.fromEntries(Object.keys(this.configData.services || {}).map(key => [key, 'network']))
 			},
 			immediate: true,
 		},
@@ -693,6 +696,11 @@ export default {
 				chip,
 			}
 		},
+		// the name as typed; a blur that changed nothing leaves the file as it is (a store app names itself in en_us only)
+		setTitle(value) {
+			if (value !== ice_i18n(this.configData['x-casaos'].title))
+				this.configData['x-casaos'].title.custom = value
+		},
 		sectionIn(key) {
 			return this.sections[key] || SECTION_IDS[0]
 		},
@@ -722,8 +730,12 @@ export default {
 		discard() {
 			if (this.dockerComposeCommands == null)
 				return
+			const service = this.current_service
 			this.configData = this.$options.data.call(this).configData
 			this.parseComposeYaml(this.dockerComposeCommands)
+			// reading the file picks its first service: stay on the one the person was on
+			if (Object.hasOwn(this.configData.services, service))
+				this.current_service = service
 		},
 		cardName(id) {
 			switch (id) {

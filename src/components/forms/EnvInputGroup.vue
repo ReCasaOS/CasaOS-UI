@@ -13,8 +13,9 @@
 			</span>
 
 		</div>
-		<p v-if="filterable && filter && !items.some(shows)" class="is-size-7 mb-3 info">{{ $t('No variable matches “{query}”.', { query: filter.trim() }) }}</p>
-		<!-- a row is hidden, never taken out: its index stays the one remove and the save use -->
+		<p v-if="matched && matched.length === 0" class="is-size-7 mb-3 info">{{ $t('No variable matches “{query}”.', { query: filter.trim() }) }}</p>
+		<!-- a row is hidden, never taken out: its index stays the one remove and the save use. The rows shown are the
+			ones that matched when the filter was typed: a row being edited stays in view, whatever it now holds -->
 		<div v-for="(item, index) in items" v-show="shows(item)" :key="`port${index}`" class="port-item  mr-4">
 			<button :aria-label="$t('Remove')" class="env-remove" type="button" @click="removeItem(index)">
 				<b-icon icon="close-outline" pack="casa" size="is-small" />
@@ -70,6 +71,8 @@ export default {
 		return {
 			isLoading: false,
 			filter: '',
+			// the rows that matched the filter when it was typed, null with no filter
+			matched: null,
 			min: 0,
 		}
 	},
@@ -83,12 +86,23 @@ export default {
 			},
 		},
 	},
+	watch: {
+		filter() {
+			this.match()
+		},
+		// another list (the form read its file again): the rows of the old one are gone
+		modelValue() {
+			this.match()
+		},
+	},
 	methods: {
-		// whether a row matches the filter, on its name or its value, case aside
-		shows(item) {
+		// the rows whose name or value holds the filter, case aside
+		match() {
 			const words = this.filter.trim().toLowerCase()
-			return !words || `${item.container}
-${item.host}`.toLowerCase().includes(words)
+			this.matched = words ? (this.items || []).filter(item => `${item.container}=${item.host}`.toLowerCase().includes(words)) : null
+		},
+		shows(item) {
+			return !this.matched || this.matched.includes(item)
 		},
 		addItem() {
 			// the new row is empty: a filter would hide it

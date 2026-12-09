@@ -149,6 +149,15 @@ describe('the sections of the settings form', () => {
 })
 
 describe('the save bar of the settings form', () => {
+	it('leaves the name of a store app as it is when its field is only gone through', () => {
+		const { setTitle } = ComposeConfig.methods
+		const context = { configData: { 'x-casaos': { title: { en_us: 'Demo' } } } }
+		setTitle.call(context, 'Demo')
+		expect(context.configData['x-casaos'].title).toEqual({ en_us: 'Demo' })
+		setTitle.call(context, 'My demo')
+		expect(context.configData['x-casaos'].title).toEqual({ en_us: 'Demo', custom: 'My demo' })
+	})
+
 	const file = 'services:\n  web:\n    image: nginx:1.27\n'
 	// the form writes its file, as the deep watcher does after each change
 	const writer = () => {
@@ -179,6 +188,19 @@ describe('the save bar of the settings form', () => {
 		}
 		discard.call(context)
 		expect(parseComposeYaml).toHaveBeenCalledWith(file)
+		// the person stays on the tab of the service they were on
+		const second = {
+			dockerComposeCommands: file,
+			current_service: 'db',
+			configData: {},
+			$options: ComposeConfig,
+			parseComposeYaml() {
+				this.configData.services = { web: {}, db: {} }
+				this.current_service = 'web'
+			},
+		}
+		discard.call(second)
+		expect(second.current_service).toBe('db')
 		// what the person typed in a field the file does not have is gone too
 		expect(context.configData['x-casaos'].hostname).toBe('')
 		// an app being installed has no file to go back to
