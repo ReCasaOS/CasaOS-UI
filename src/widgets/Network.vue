@@ -177,19 +177,24 @@ export default {
 		},
 		buildDatas(data) {
 			if (data.length == 0) {
+				// no interface listed: the next sample picks the busiest again, as the health strip does
+				this.followed = ''
 				return
 			}
 			data.forEach((el, index) => {
-				if (this.networks[index] === undefined) {
+				// a slot is one interface's: another one at this index starts a fresh curve, never from its counters
+				if (this.networks[index] === undefined || this.networks[index][0].iface !== el.name) {
 					this.networks[index] = [
 						{
 							name: 'Up',
+							iface: el.name,
 							data: ['0'],
 							cacheData: 0,
 							cacheTime: 0,
 						},
 						{
 							name: 'Down',
+							iface: el.name,
 							data: ['0'],
 							cacheData: 0,
 							cacheTime: 0,

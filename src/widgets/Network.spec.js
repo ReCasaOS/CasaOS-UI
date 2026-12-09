@@ -113,3 +113,28 @@ it('follows the busiest interface of the first sample when it started with none'
 	await wrapper.vm.$nextTick()
 	expect(wrapper.vm.networkId).toBe(1)
 })
+
+it('forgets the interface it followed when a sample lists none, then follows the busiest', () => {
+	localStorage.removeItem('networkId')
+	const wrapper = shallowMount(Network, { global: { mocks: { $t: key => key, $store: { state: { hardwareInfo: { net: [{ name: 'A', bytesSent: 1, bytesRecv: 1, time: 1 }] } } } } } })
+	wrapper.vm.buildDatas([])
+	wrapper.vm.buildDatas([{ name: 'A', bytesSent: 1, bytesRecv: 1, time: 2 }, { name: 'B', bytesSent: 9e6, bytesRecv: 9e6, time: 2 }])
+	expect(wrapper.vm.networkId).toBe(1)
+	// an interface still listed is kept: B stays when A takes the lead
+	wrapper.vm.buildDatas([{ name: 'A', bytesSent: 9e9, bytesRecv: 1, time: 3 }, { name: 'B', bytesSent: 9e6, bytesRecv: 9e6, time: 3 }])
+	expect(wrapper.vm.networkId).toBe(1)
+})
+
+it('starts a fresh curve when another interface takes a slot, never mixing two interfaces\' counters', () => {
+	localStorage.removeItem('networkId')
+	const wrapper = shallowMount(Network, { global: { mocks: { $t: key => key, $store: { state: { hardwareInfo: { net: [] } } } } } })
+	wrapper.vm.buildDatas([{ name: 'A', bytesSent: 0, bytesRecv: 0, time: 1 }, { name: 'C', bytesSent: 1e9, bytesRecv: 1e9, time: 1 }])
+	wrapper.vm.buildDatas([])
+	wrapper.vm.buildDatas([{ name: 'A', bytesSent: 0, bytesRecv: 0, time: 3 }, { name: 'B', bytesSent: 2048, bytesRecv: 4096, time: 3 }])
+	expect(wrapper.vm.networkId).toBe(1)
+	// B's first sample: no rate yet, and none of C's points
+	expect(wrapper.vm.networks[1].map(s => s.data)).toEqual([['0'], ['0']])
+	wrapper.vm.buildDatas([{ name: 'A', bytesSent: 0, bytesRecv: 0, time: 5 }, { name: 'B', bytesSent: 2048 + 4096, bytesRecv: 4096 + 8192, time: 5 }])
+	expect(wrapper.vm.currentUpSpeed).toBe('2')
+	expect(wrapper.vm.currentDownSpeed).toBe('4')
+})
