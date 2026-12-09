@@ -2,7 +2,8 @@
 	<div class="navbar top-bar is-flex is-align-items-center _fixed-height">
 		<div class="navbar-brand ml-4 _fixed-height">
 			<!-- SideBar Button Start -->
-			<div id="sidebar-btn" class="is-flex is-align-items-center navbar-item">
+			<!-- the beta dashboard has no sidebar to open (CasaOS#277): the button goes with it, on Home's condition -->
+			<div v-if="!(readsAModule && barData.dashboard_beta)" id="sidebar-btn" class="is-flex is-align-items-center navbar-item">
 				<b-tooltip :active="!$store.state.isMobile"
 					:label="sidebarIconLabel"
 					position="is-right"
