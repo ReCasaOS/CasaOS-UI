@@ -3,9 +3,11 @@ import {
 	builtinOpensInNewTab,
 	DEFAULT_APP_LAUNCH_EXCEPTIONS,
 	FILES_LAUNCH_ID,
+	fromServerPreference,
 	readAppLaunchPreference,
 	shouldOpenInNewWindow,
 	STATS_LAUNCH_ID,
+	toServerPreference,
 } from './appLaunchPreference'
 
 const qbittorrent = { id: 'org.icewhale.qbittorrent', name: 'qbittorrent' }
@@ -109,5 +111,45 @@ describe('builtinOpensInNewTab for Statistics', () => {
 	it('opens it in a new tab when excepted, not otherwise', () => {
 		expect(builtinOpensInNewTab(STATS_LAUNCH_ID, { appLaunchInIframe: true, appLaunchExceptions: [STATS_LAUNCH_ID] })).toBe(true)
 		expect(builtinOpensInNewTab(STATS_LAUNCH_ID, { appLaunchInIframe: true, appLaunchExceptions: [] })).toBe(false)
+	})
+})
+
+// CasaOS#276: every installed app in a tab, the dashboard's own apps inside
+describe('installed apps in a new tab', () => {
+	const installed = { inIframe: true, exceptions: [], installedInNewTab: true }
+
+	it('sends every installed app to a tab', () => {
+		expect(shouldOpenInNewWindow(jellyfin, installed)).toBe(true)
+		expect(shouldOpenInNewWindow({ name: 'my-stack' }, installed)).toBe(true)
+	})
+
+	it('keeps the built-in apps inside unless one is ticked', () => {
+		expect(builtinOpensInNewTab(FILES_LAUNCH_ID, { appLaunchInIframe: true, appLaunchExceptions: [], appLaunchInstalledNewTab: true })).toBe(false)
+		expect(builtinOpensInNewTab(STATS_LAUNCH_ID, { appLaunchInIframe: true, appLaunchExceptions: [STATS_LAUNCH_ID], appLaunchInstalledNewTab: true })).toBe(true)
+	})
+
+	it('is off unless stored as true', () => {
+		expect(readAppLaunchPreference(fakeStorage({})).installedInNewTab).toBe(false)
+		expect(readAppLaunchPreference(fakeStorage({ appLaunchInstalledNewTab: 'true' })).installedInNewTab).toBe(true)
+		expect(shouldOpenInNewWindow(jellyfin, { inIframe: true, exceptions: [] })).toBe(false)
+	})
+})
+
+describe('the account copy on the box', () => {
+	it('goes there and back unchanged', () => {
+		const preference = { inIframe: true, exceptions: ['qbittorrent', FILES_LAUNCH_ID], installedInNewTab: true }
+		expect(toServerPreference(preference)).toEqual({ in_iframe: true, exceptions: ['qbittorrent', FILES_LAUNCH_ID], installed_new_tab: true })
+		expect(fromServerPreference(toServerPreference(preference))).toEqual(preference)
+	})
+
+	it('is nothing when the key was never saved or holds something else, so the browser copy stays', () => {
+		expect(fromServerPreference('')).toBeNull()
+		expect(fromServerPreference(null)).toBeNull()
+		expect(fromServerPreference({ in_iframe: 'yes', exceptions: [] })).toBeNull()
+		expect(fromServerPreference({ in_iframe: true })).toBeNull()
+	})
+
+	it('drops what is not a name from the list, and reads a missing switch as off', () => {
+		expect(fromServerPreference({ in_iframe: false, exceptions: ['a', 3, null] })).toEqual({ inIframe: false, exceptions: ['a'], installedInNewTab: false })
 	})
 })

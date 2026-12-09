@@ -318,7 +318,7 @@
 													</div>
 												</div>
 												<div class="pl-55 ml-1 mt-1 is-size-7 _has-text-gray _is-wrap">
-													{{ $t($store.state.appLaunchInIframe ? "Apps open inside CasaOS" : "Apps open in a new tab") }}
+													{{ $t(!$store.state.appLaunchInIframe ? "Apps open in a new tab" : $store.state.appLaunchInstalledNewTab ? "Installed apps open in a new tab" : "Apps open inside CasaOS") }}
 												</div>
 											</div>
 											<!-- App Launching End -->

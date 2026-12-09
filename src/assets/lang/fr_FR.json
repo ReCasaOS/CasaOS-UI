@@ -4589,5 +4589,9 @@
   "No variable matches “{query}”.": "Aucune variable ne correspond à « {query} ».",
   "No changes": "Aucune modification",
   "Unsaved changes. Saving pulls the image and recreates the containers that changed.": "Modifications non enregistrées. L’enregistrement télécharge l’image et recrée les conteneurs modifiés.",
-  "Save and apply": "Enregistrer et appliquer"
+  "Save and apply": "Enregistrer et appliquer",
+  "Open installed apps in a new tab": "Ouvrir les applications installées dans un nouvel onglet",
+  "Built-in apps such as Files and the App Store still open inside CasaOS.": "Les applications intégrées, comme Fichiers et la Boutique d'applications, s'ouvrent toujours dans CasaOS.",
+  "Installed apps open in a new tab": "Les applications installées s'ouvrent dans un nouvel onglet",
+  "Saved on this browser only: the box could not keep it for your account.": "Enregistré dans ce navigateur seulement : la box n'a pas pu le garder pour votre compte."
 }

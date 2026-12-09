@@ -61,6 +61,8 @@ const state = {
 	// reload.
 	appLaunchInIframe: appLaunch.inIframe,
 	appLaunchExceptions: appLaunch.exceptions,
+	// installed apps all in a tab, the dashboard's own apps inside (CasaOS#276)
+	appLaunchInstalledNewTab: appLaunch.installedInNewTab,
 
 	searchEngine: '',
 	searchEngineSwitch: true,
