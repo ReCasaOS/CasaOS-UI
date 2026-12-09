@@ -549,5 +549,7 @@
   "Back up": "Sichern",
   "Share on the Internet": "Im Internet teilen",
   "Running": "Läuft",
-  "Stopped": "Gestoppt"
+  "Stopped": "Gestoppt",
+  "Unhealthy": "Fehlerhaft",
+  "Starting up": "Startet"
 }

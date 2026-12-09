@@ -549,5 +549,7 @@
   "Back up": "Back-up maken",
   "Share on the Internet": "Delen op internet",
   "Running": "Actief",
-  "Stopped": "Gestopt"
+  "Stopped": "Gestopt",
+  "Unhealthy": "Niet gezond",
+  "Starting up": "Wordt gestart"
 }

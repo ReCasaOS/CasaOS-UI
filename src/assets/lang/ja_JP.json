@@ -548,5 +548,7 @@
   "Back up": "バックアップ",
   "Share on the Internet": "インターネットで共有",
   "Running": "実行中",
-  "Stopped": "停止中"
+  "Stopped": "停止中",
+  "Unhealthy": "異常",
+  "Starting up": "起動中"
 }

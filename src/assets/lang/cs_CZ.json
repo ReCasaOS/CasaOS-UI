@@ -548,5 +548,7 @@
   "Back up": "Zálohovat",
   "Share on the Internet": "Sdílet na internetu",
   "Running": "Spuštěno",
-  "Stopped": "Zastaveno"
+  "Stopped": "Zastaveno",
+  "Unhealthy": "Nefunkční",
+  "Starting up": "Spouští se"
 }

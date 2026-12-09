@@ -548,5 +548,7 @@
   "Back up": "Fes una còpia de seguretat",
   "Share on the Internet": "Comparteix a Internet",
   "Running": "En execució",
-  "Stopped": "Aturada"
+  "Stopped": "Aturada",
+  "Unhealthy": "Amb errors",
+  "Starting up": "Iniciant-se"
 }

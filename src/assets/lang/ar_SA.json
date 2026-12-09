@@ -548,5 +548,7 @@
   "Back up": "نسخ احتياطي",
   "Share on the Internet": "المشاركة على الإنترنت",
   "Running": "قيد التشغيل",
-  "Stopped": "متوقف"
+  "Stopped": "متوقف",
+  "Unhealthy": "غير سليم",
+  "Starting up": "قيد البدء"
 }

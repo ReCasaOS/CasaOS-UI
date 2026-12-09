@@ -548,5 +548,7 @@
   "Back up": "Mentés",
   "Share on the Internet": "Megosztás az interneten",
   "Running": "Fut",
-  "Stopped": "Leállítva"
+  "Stopped": "Leállítva",
+  "Unhealthy": "Hibás",
+  "Starting up": "Indul"
 }

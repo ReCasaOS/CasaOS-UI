@@ -548,5 +548,7 @@
   "Back up": "Säkerhetskopiera",
   "Share on the Internet": "Dela på internet",
   "Running": "Körs",
-  "Stopped": "Stoppad"
+  "Stopped": "Stoppad",
+  "Unhealthy": "Felaktig",
+  "Starting up": "Startar"
 }

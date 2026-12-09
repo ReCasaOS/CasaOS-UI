@@ -548,5 +548,7 @@
   "Back up": "Yedekle",
   "Share on the Internet": "İnternette paylaş",
   "Running": "Çalışıyor",
-  "Stopped": "Durduruldu"
+  "Stopped": "Durduruldu",
+  "Unhealthy": "Sağlıksız",
+  "Starting up": "Başlatılıyor"
 }

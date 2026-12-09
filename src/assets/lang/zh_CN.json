@@ -548,5 +548,7 @@
   "Back up": "备份",
   "Share on the Internet": "在互联网上共享",
   "Running": "运行中",
-  "Stopped": "已停止"
+  "Stopped": "已停止",
+  "Unhealthy": "不健康",
+  "Starting up": "正在启动"
 }

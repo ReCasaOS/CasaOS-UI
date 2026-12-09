@@ -548,5 +548,7 @@
   "Back up": "Sigurnosna kopija",
   "Share on the Internet": "Dijeli na internetu",
   "Running": "Pokrenuto",
-  "Stopped": "Zaustavljeno"
+  "Stopped": "Zaustavljeno",
+  "Unhealthy": "Neispravno",
+  "Starting up": "Pokreće se"
 }

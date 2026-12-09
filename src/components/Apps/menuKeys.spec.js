@@ -7,9 +7,11 @@ const source = readFileSync(join(import.meta.dirname, 'AppCard.vue'), 'utf8')
 const menu = source.slice(source.indexOf('<!-- Action Button Start -->'), source.indexOf('<!-- Action Button End -->'))
 const KEYS = [...new Set([
 	...[...menu.matchAll(/\$t\('([^']+)'/g)].map(m => m[1]),
-	// the state in the head, from stateWord
+	// the state in the head, from stateWord and appHealthWarning
 	'Running',
 	'Stopped',
+	'Unhealthy',
+	'Starting up',
 ])]
 const folder = join(import.meta.dirname, '../../assets/lang')
 const files = readdirSync(folder).filter(f => f.endsWith('.json'))

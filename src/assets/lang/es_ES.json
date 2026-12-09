@@ -548,5 +548,7 @@
   "Back up": "Copia de seguridad",
   "Share on the Internet": "Compartir en Internet",
   "Running": "En ejecución",
-  "Stopped": "Detenida"
+  "Stopped": "Detenida",
+  "Unhealthy": "Con errores",
+  "Starting up": "Iniciándose"
 }

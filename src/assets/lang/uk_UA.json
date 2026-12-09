@@ -548,5 +548,7 @@
   "Back up": "Резервна копія",
   "Share on the Internet": "Надати доступ з інтернету",
   "Running": "Працює",
-  "Stopped": "Зупинено"
+  "Stopped": "Зупинено",
+  "Unhealthy": "Несправно",
+  "Starting up": "Запускається"
 }

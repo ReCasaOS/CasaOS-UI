@@ -548,5 +548,7 @@
   "Back up": "備份",
   "Share on the Internet": "在網際網路上分享",
   "Running": "執行中",
-  "Stopped": "已停止"
+  "Stopped": "已停止",
+  "Unhealthy": "不健康",
+  "Starting up": "正在啟動"
 }

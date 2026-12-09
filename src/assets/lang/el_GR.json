@@ -548,5 +548,7 @@
   "Back up": "Δημιουργία αντιγράφου ασφαλείας",
   "Share on the Internet": "Κοινή χρήση στο Internet",
   "Running": "Εκτελείται",
-  "Stopped": "Σταματημένη"
+  "Stopped": "Σταματημένη",
+  "Unhealthy": "Μη υγιές",
+  "Starting up": "Εκκινείται"
 }

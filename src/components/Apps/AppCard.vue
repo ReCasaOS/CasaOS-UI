@@ -1886,8 +1886,7 @@ export default {
     min-width: 0;
   }
 
-  .app-menu-name,
-  .app-menu-facts {
+  .app-menu-name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -2013,12 +2012,17 @@ export default {
     padding-left: 2.25rem;
   }
 
+  // a long word in another language goes to a second line rather than being cut
   .button.is-text {
     justify-content: flex-start;
     gap: 0.5rem;
     width: 100%;
-    height: 2.5rem;
-    padding: 0 0.625rem;
+    height: auto;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.625rem;
+    white-space: normal;
+    text-align: left;
+    line-height: 1.25rem;
     border: none;
     border-radius: 0;
     color: var(--casa-text);
@@ -2062,6 +2066,8 @@ export default {
   }
 
   .app-menu-badge {
+    flex: none;
+    white-space: nowrap;
     padding: 0 0.5rem;
     border-radius: 999px;
     background: #1f6fe5;
@@ -2136,9 +2142,11 @@ export default {
   }
 }
 
-// The compact card takes the focus: its menu button shows with it, as it does on hover
-// and while its menu is open: the focus is then in the menu, on the body, and Escape gives it back to the button
-.app-card:focus-within .action-btn,
+// The compact card takes the focus: its menu button shows with it, as it does on hover,
+// and while its menu is open: the focus is then in the menu, on the body, and Escape gives it back to the button.
+// The keyboard's focus only: a click focuses the card too, and the button would stay once the mouse has left.
+.app-card:focus-visible .action-btn,
+.app-card:has(:focus-visible) .action-btn,
 .app-card .action-btn.is-open {
   visibility: visible;
   opacity: 1;
@@ -2191,7 +2199,7 @@ export default {
     }
 
     .button.is-text {
-      height: 3rem;
+      min-height: 3rem;
       font-size: 0.9375rem;
     }
 

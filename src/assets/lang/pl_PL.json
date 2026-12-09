@@ -548,5 +548,7 @@
   "Back up": "Utwórz kopię zapasową",
   "Share on the Internet": "Udostępnij w Internecie",
   "Running": "Działa",
-  "Stopped": "Zatrzymana"
+  "Stopped": "Zatrzymana",
+  "Unhealthy": "Niesprawna",
+  "Starting up": "Uruchamianie"
 }
