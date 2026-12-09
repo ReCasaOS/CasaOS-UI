@@ -1,6 +1,7 @@
 <template>
 	<section class="compose-config">
-		<b-tabs class="has-text-full-03" style="height: 100%" :model-value="tabInView" @update:model-value="shown = $event">
+		<!-- one service: its tab would only repeat the app's name, so the row is hidden (CasaOS#275) -->
+		<b-tabs :class="{ 'is-single': Object.keys(configData.services || {}).length < 2 }" class="has-text-full-03" style="height: 100%" :model-value="tabInView" @update:model-value="shown = $event">
 			<b-tab-item v-for="(service, key) in configData.services" :key="key" :label="key" :value="key" @click="current_service = key">
 				<VeeForm :ref="`${key}valida`" v-slot="{ errors: refused }" as="span">
 					<!-- the sections in a list on the left, one shown at a time (CasaOS#275); the others stay in the page
@@ -1476,6 +1477,16 @@ export default {
     }
   }
 
+  &.is-single {
+    ::v-deep .tabs {
+      display: none;
+    }
+
+    ::v-deep .tab-content {
+      height: 100%;
+    }
+  }
+
   /* 设置滚动条样式 */
   ::v-deep .tab-content {
     padding-right: 1.5rem;
@@ -1596,6 +1607,9 @@ export default {
 
 .cc-content {
   min-width: 0;
+  // the line between the list of sections and the section, as in the Settings menu
+  padding-left: 1rem;
+  border-left: 1px solid var(--casa-border-faint);
 }
 
 .cc-title {
@@ -1619,6 +1633,11 @@ export default {
 @media (max-width: 768px) {
   .b-tabs ._form {
     display: block;
+  }
+
+  .cc-content {
+    padding-left: 0;
+    border-left: 0;
   }
 
   .cc-nav {

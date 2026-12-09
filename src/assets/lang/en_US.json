@@ -4571,6 +4571,8 @@
   "Percent of the whole machine.": "Percent of the whole machine.",
   "Percent of its processor limit, or of the whole machine when it has none.": "Percent of its processor limit, or of the whole machine when it has none.",
   "% of one core: the cores of the machine are not known": "% of one core: the cores of the machine are not known",
+  "App menu": "App menu",
+  "Data and access": "Data and access",
   "Sections": "Sections",
   "Docker image and tag used to create the container.": "Docker image and tag used to create the container.",
   "Name, icon and address shown on the dashboard.": "Name, icon and address shown on the dashboard.",
@@ -4591,5 +4593,16 @@
   "Open installed apps in a new tab": "Open installed apps in a new tab",
   "Built-in apps such as Files and the App Store still open inside CasaOS.": "Built-in apps such as Files and the App Store still open inside CasaOS.",
   "Installed apps open in a new tab": "Installed apps open in a new tab",
-  "Saved on this browser only: the box could not keep it for your account.": "Saved on this browser only: the box could not keep it for your account."
+  "Saved on this browser only: the box could not keep it for your account.": "Saved on this browser only: the box could not keep it for your account.",
+  "Environment (.env)": "Environment (.env)",
+  "Validate": "Validate",
+  "The Compose file is valid.": "The Compose file is valid.",
+  "Show values": "Show values",
+  "Hide values": "Hide values",
+  "Values hidden": "Values hidden",
+  "Import .env file": "Import .env file",
+  "This file is too large to be a .env file.": "This file is too large to be a .env file.",
+  "Line {line}, column {column}: {reason}": "Line {line}, column {column}: {reason}",
+  "Go to line {line}": "Go to line {line}",
+  "YAML counts spaces: indent with spaces, never tabs, and start the items of one list at the same column.": "YAML counts spaces: indent with spaces, never tabs, and start the items of one list at the same column."
 }

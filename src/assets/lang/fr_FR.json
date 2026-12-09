@@ -4573,6 +4573,8 @@
   "Percent of the whole machine.": "Pourcentage de toute la machine.",
   "Percent of its processor limit, or of the whole machine when it has none.": "Pourcentage de sa limite de processeur, ou de toute la machine s'il n'en a pas.",
   "% of one core: the cores of the machine are not known": "% d'un cœur : les cœurs de la machine ne sont pas connus",
+  "App menu": "Menu de l'app",
+  "Data and access": "Données et accès",
   "Sections": "Sections",
   "Docker image and tag used to create the container.": "Image Docker et tag utilisés pour créer le conteneur.",
   "Name, icon and address shown on the dashboard.": "Nom, icône et adresse affichés sur le tableau de bord.",
@@ -4593,5 +4595,16 @@
   "Open installed apps in a new tab": "Ouvrir les applications installées dans un nouvel onglet",
   "Built-in apps such as Files and the App Store still open inside CasaOS.": "Les applications intégrées, comme Fichiers et la Boutique d'applications, s'ouvrent toujours dans CasaOS.",
   "Installed apps open in a new tab": "Les applications installées s'ouvrent dans un nouvel onglet",
-  "Saved on this browser only: the box could not keep it for your account.": "Enregistré dans ce navigateur seulement : la box n'a pas pu le garder pour votre compte."
+  "Saved on this browser only: the box could not keep it for your account.": "Enregistré dans ce navigateur seulement : la box n'a pas pu le garder pour votre compte.",
+  "Environment (.env)": "Environnement (.env)",
+  "Validate": "Valider",
+  "The Compose file is valid.": "Le fichier Compose est valide.",
+  "Show values": "Afficher les valeurs",
+  "Hide values": "Masquer les valeurs",
+  "Values hidden": "Valeurs masquées",
+  "Import .env file": "Importer un fichier .env",
+  "This file is too large to be a .env file.": "Ce fichier est trop gros pour être un fichier .env.",
+  "Line {line}, column {column}: {reason}": "Ligne {line}, colonne {column} : {reason}",
+  "Go to line {line}": "Aller à la ligne {line}",
+  "YAML counts spaces: indent with spaces, never tabs, and start the items of one list at the same column.": "En YAML les espaces comptent : indentez avec des espaces, jamais des tabulations, et commencez les éléments d’une même liste à la même colonne."
 }

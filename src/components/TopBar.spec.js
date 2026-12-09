@@ -1353,6 +1353,45 @@ describe('the dashboard settings saved from the bar', () => {
 		expect(fr['Compact tiles']).toBe('Tuiles compactes')
 		expect(pt['Compact tiles']).toBeTruthy()
 	})
+
+	// CasaOS#277: the beta dashboard has no sidebar, so a phone's three-lines button there toggled nothing
+	it('shows the sidebar button with the classic dashboard only', async () => {
+		const commit = vi.fn()
+		const mountWith = (dashboard_beta, sidebarOpen = false) => shallowMount(TopBar, {
+			props: { initBarData: { lang: 'en_us', search_engine: 'https://duckduckgo.com/?q=', search_switch: true, recommend_switch: true, existing_apps_switch: true, dashboard_beta } },
+			global: {
+				plugins: [Buefy],
+				mocks: {
+					$t: key => key,
+					$te: () => true,
+					$i18n: { locale: 'en_us' },
+					$api: new Proxy({}, { get: () => waiting }),
+					$EventBus: createEventBus(),
+					$messageBus: () => {},
+					$buefy: { modal: { open: vi.fn() }, toast: { open: vi.fn() } },
+					$store: {
+						state: { isMobile: true, sidebarOpen, notImportList: [], appLaunchInIframe: false, user: { username: 'tester' } },
+						commit,
+						getters: { isAdmin: true, canWrite: true, canReadModule: () => true },
+					},
+				},
+			},
+		})
+
+		expect(mountWith(false).find('#sidebar-btn').exists()).toBe(true)
+		const beta = mountWith(true)
+		expect(beta.find('#sidebar-btn').exists()).toBe(false)
+		// leaving the beta dashboard brings the button back
+		beta.vm.barData.dashboard_beta = false
+		await beta.vm.$nextTick()
+		expect(beta.find('#sidebar-btn').exists()).toBe(true)
+
+		// a sidebar left open when the button goes is closed, or the classic content would stay hidden
+		const open = mountWith(false, true)
+		open.vm.barData.dashboard_beta = true
+		await open.vm.$nextTick()
+		expect(commit).toHaveBeenCalledWith('SET_SIDEBAR_CLOSE')
+	})
 })
 
 // The Address monitoring row: the owner's, and only against a core that has the route (an older one answers 400).

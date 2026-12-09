@@ -44,3 +44,22 @@ export function validateComposeYAML(text, installedName) {
 
 	return { ok: true, doc }
 }
+
+/**
+ * Where a YAML syntax error is, for a person to fix it. `yaml` (the parser above) names the start of the block
+ * at fault; js-yaml, already loaded on demand by the editor's linter, names the offending line itself and quotes it.
+ *
+ * @param {string} text raw YAML
+ * @returns {Promise<{ line: number, column: number, reason: string, snippet: string } | null>} 1-based position, the
+ * parser's reason (English) and the quoted lines; null when js-yaml reads the text
+ */
+export async function locateYAMLError(text) {
+	const jsyaml = await import('js-yaml')
+	try {
+		jsyaml.loadAll(text)
+		return null
+	} catch (error) {
+		const mark = error.mark || {}
+		return { line: (mark.line ?? 0) + 1, column: (mark.column ?? 0) + 1, reason: error.reason || error.message, snippet: mark.snippet || '' }
+	}
+}

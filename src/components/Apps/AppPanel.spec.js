@@ -125,7 +125,7 @@ describe('appPanel of a git app', () => {
 		expect(wrapper.find('.git-notice').exists()).toBe(false)
 		expect(wrapper.findComponent(ComposeConfig).exists()).toBe(false)
 		expect(wrapper.findComponent(GitRepoTab).exists()).toBe(true)
-		expect(wrapper.vm.panelTitle).toBe('jarvis Setting')
+		expect(wrapper.vm.panelTitle).toBe('jarvis')
 		expect(wrapper.vm.showExportButton).toBe(false)
 		wrapper.unmount()
 	})
@@ -224,7 +224,7 @@ describe('appPanel opened on a tab', () => {
 		expect(wrapper.vm.editorTab).toBe('containers')
 		expect(wrapper.vm.currentInstallId).toBe('jarvis')
 		expect(wrapper.vm.dockerComposeServiceName).toBe('web')
-		expect(wrapper.vm.panelTitle).toBe('jarvis Setting')
+		expect(wrapper.vm.panelTitle).toBe('jarvis')
 		// the form itself is gone with its tab
 		expect(wrapper.find('[data-form]').exists()).toBe(false)
 		wrapper.unmount()

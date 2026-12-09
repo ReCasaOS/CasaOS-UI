@@ -84,9 +84,11 @@ export default {
 		value(next) {
 			if (this.view && next !== this.view.state.doc.toString()) {
 				const selection = this.view.state.selection.main
+				// a shorter text (an import, Discard) would leave the cursor past its end: CodeMirror throws a RangeError
+				const fit = position => Math.min(position, next.length)
 				this.view.dispatch({
 					changes: { from: 0, to: this.view.state.doc.length, insert: next },
-					selection: { anchor: selection.anchor, head: selection.head },
+					selection: { anchor: fit(selection.anchor), head: fit(selection.head) },
 				})
 			}
 		},
