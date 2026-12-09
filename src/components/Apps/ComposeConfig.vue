@@ -651,7 +651,7 @@ export default {
 			handler(val) {
 				this.ports_in_use = val
 				// the box refused ports: show the Network section, where they are, on every service
-				if (val?.tcp?.length || val?.udp?.length)
+				if (['tcp', 'udp', 'TCP', 'UDP'].some(protocol => val?.[protocol]?.length))
 					this.sections = Object.fromEntries(Object.keys(this.configData.services || {}).map(key => [key, 'network']))
 			},
 			immediate: true,
@@ -702,7 +702,8 @@ export default {
 				this.configData['x-casaos'].title.custom = value
 		},
 		sectionIn(key) {
-			return this.sections[key] || SECTION_IDS[0]
+			// own keys only: a service named "constructor" would read the object's own function
+			return Object.hasOwn(this.sections, key) ? this.sections[key] : SECTION_IDS[0]
 		},
 		pick(key, id) {
 			this.sections = { ...this.sections, [key]: id }
@@ -1578,7 +1579,7 @@ export default {
 
 .cc-tab-hint {
   overflow: hidden;
-  color: var(--casa-text-muted);
+  color: var(--casa-text-secondary);
   font-size: 0.75rem;
   line-height: 1rem;
   white-space: nowrap;

@@ -41,6 +41,8 @@ describe('the sections of the settings form', () => {
 		expect(sectionIn.call(context, 'web')).toBe('resources')
 		// each service has its own
 		expect(sectionIn.call(context, 'db')).toBe('image')
+		// a service may be named as a key every object has
+		expect(sectionIn.call(context, 'constructor')).toBe('image')
 	})
 
 	it('moves between the sections with the arrows, both ways round the list, Home and End', () => {
@@ -144,6 +146,10 @@ describe('the sections of the settings form', () => {
 		expect(context.sections).toEqual({ web: 'resources' })
 		handler.call(context, { tcp: ['8080'], udp: [] })
 		expect(context.sections).toEqual({ web: 'network', db: 'network' })
+		// the shape the API declares
+		const upper = { sections: {}, configData: { services: { web: {} } } }
+		handler.call(upper, { TCP: [], UDP: ['53'] })
+		expect(upper.sections).toEqual({ web: 'network' })
 	})
 
 	it('reads the memory limit out, empty for the whole memory of the box', () => {
