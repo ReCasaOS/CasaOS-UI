@@ -28,13 +28,23 @@
 			</span>
 		</div>
 
-		<Codemirror :options="cmOptions"
+		<Codemirror ref="editor"
+			:options="cmOptions"
 			:value="draft"
 			class="compose-editor__area"
 			@input="onInput" />
 
-		<b-message v-if="localError" class="mt-3 mb-0" size="is-small" type="is-danger">
+		<b-message v-if="localError" class="mt-3 mb-0" data-compose-error size="is-small" type="is-danger">
 			{{ localError }}
+			<!-- a syntax error: the line at fault, quoted, and a way to reach it -->
+			<template v-if="syntaxAt">
+				<span class="is-block mt-1">
+					{{ $t('Line {line}, column {column}: {reason}', syntaxAt) }}
+					<a class="ml-1" data-compose-goto href="#" @click.prevent="goToLine(syntaxAt.line)">{{ $t('Go to line {line}', syntaxAt) }}</a>
+				</span>
+				<pre v-if="syntaxAt.snippet" class="compose-editor__snippet mt-2">{{ syntaxAt.snippet }}</pre>
+				<span class="is-block mt-2">{{ $t('YAML counts spaces: indent with spaces, never tabs, and start the items of one list at the same column.') }}</span>
+			</template>
 		</b-message>
 
 		<b-message v-else-if="serverError" class="mt-3 mb-0" size="is-small" type="is-danger">
@@ -50,9 +60,10 @@
 
 <script>
 import copy from 'clipboard-copy'
+import { toRaw } from 'vue'
 import Codemirror from '@/components/basicComponents/CodeMirror.vue'
 import { codeParts } from './codeWords'
-import { validateComposeYAML } from './composeValidation'
+import { locateYAMLError, validateComposeYAML } from './composeValidation'
 
 // Validation codes from composeValidation.js mapped to translatable messages.
 const MESSAGES = {
@@ -79,12 +90,16 @@ export default {
 			// the draft passed Validate, local checks and the server's dry run, and was not edited since
 			checked: false,
 			serverError: '',
+			// where the syntax error of the draft is, when it has one (js-yaml, loaded on demand)
+			syntaxAt: null,
 			cmOptions: {
 				mode: 'text/x-yaml',
 				theme: 'monokai',
 				lineNumbers: true,
 				lineWrapping: true,
 				styleActiveLine: true,
+				// the editor marks the line at fault as you type
+				lint: true,
 				tabSize: 2,
 				indentUnit: 2,
 				indentWithTabs: false,
@@ -106,7 +121,8 @@ export default {
 				return ''
 
 			const message = this.$t(MESSAGES[this.validation.code] || MESSAGES.syntax, { name: this.appId })
-			return this.validation.detail ? `${message} ${this.validation.detail}` : message
+			// the located error below says it better than the parser's own detail
+			return this.validation.detail && !this.syntaxAt ? `${message} ${this.validation.detail}` : message
 		},
 
 		isDirty() {
@@ -125,6 +141,7 @@ export default {
 			this.serverError = ''
 			this.checked = false
 		},
+		draft: { handler: 'locateSyntaxError', immediate: true },
 		canApply: 'emitState',
 		isApplying: 'emitState',
 		isDirty: 'emitState',
@@ -134,6 +151,28 @@ export default {
 	},
 	methods: {
 		codeParts,
+
+		async locateSyntaxError() {
+			if (this.validation.code !== 'syntax') {
+				this.syntaxAt = null
+				return
+			}
+			const draft = this.draft
+			const found = await locateYAMLError(draft)
+			// a later keystroke asked again
+			if (draft === this.draft)
+				this.syntaxAt = found
+		},
+
+		goToLine(line) {
+			// the view itself, not Vue's proxy of it: CodeMirror's private fields refuse a proxy
+			const view = this.$refs.editor && toRaw(this.$refs.editor.view)
+			if (!view)
+				return
+			const target = view.state.doc.line(Math.min(line, view.state.doc.lines))
+			view.dispatch({ selection: { anchor: target.from }, scrollIntoView: true })
+			view.focus()
+		},
 
 		emitState() {
 			this.$emit('state', {
@@ -264,12 +303,33 @@ export default {
     font-size: 0.75rem;
   }
 
+  &__snippet {
+    margin: 0;
+    background: rgba(0, 0, 0, 0.2);
+    color: inherit;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.375rem;
+    font-size: 0.75rem;
+    line-height: 1.35;
+    white-space: pre;
+    overflow-x: auto;
+  }
+
+  // the editor takes the height the window leaves, the messages around it stay in view
+  display: flex;
+  flex-direction: column;
+
+  > * {
+    flex-shrink: 0;
+  }
+
+  // the class lands on the editor's own root (CodeMirror 6 wrapper): a descendant rule never matched
   &__area {
-    ::v-deep .CodeMirror {
-      height: 26rem;
-      border-radius: 0.5rem;
-      font-size: 0.8125rem;
-    }
+    flex: 1 1 0;
+    min-height: 12rem;
+    overflow: hidden;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
   }
 }
 </style>

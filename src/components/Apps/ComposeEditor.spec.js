@@ -74,6 +74,23 @@ describe('composeEditor', () => {
 		wrapper.unmount()
 	})
 
+	it('points at the line of a syntax error and takes the cursor there', async () => {
+		const { wrapper, type } = setup()
+		type('name: jellyfin\nservices:\n  web:\n    image: nginx\n   ports:\n      - 80\n')
+		await vi.waitFor(() => expect(wrapper.vm.syntaxAt).toMatchObject({ line: 5 }))
+		await wrapper.vm.$nextTick()
+		expect(wrapper.find('[data-compose-error] pre').text()).toContain('   ports:')
+
+		await wrapper.find('[data-compose-goto]').trigger('click')
+		const view = wrapper.findComponent({ name: 'CodeMirrorEditor' }).vm.view
+		expect(view.state.doc.lineAt(view.state.selection.main.head).number).toBe(5)
+
+		type(YAML)
+		await vi.waitFor(() => expect(wrapper.vm.syntaxAt).toBeNull())
+		expect(wrapper.find('[data-compose-error]').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
 	it('copies the draft', async () => {
 		const copy = (await import('clipboard-copy')).default
 		const { wrapper } = setup()

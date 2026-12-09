@@ -1,5 +1,5 @@
 <template>
-	<div :class="{ 'narrow': currentSlide > 0, 'card-width': isFirstInstall, '_stepStoreList': currentSlide === 0 }"
+	<div :class="{ 'narrow': currentSlide > 0, 'card-width': isFirstInstall, '_stepStoreList': currentSlide === 0, '_full-height': currentSlide == 1 && state == 'update' }"
 		class="modal-card">
 		<!--    first setting！！ apps installation location -->
 		<template v-if="isFirstInstall">
@@ -2443,6 +2443,17 @@ export default {
 </style>
 
 <style lang="scss" scoped>
+// an installed app's window keeps one height from tab to tab: a short tab (an empty .env, Visibility) no longer
+// shrinks it to a strip; capped by the modal's own max-height, and each tab's body fills the rest
+.modal-card._full-height {
+	height: 100vh;
+
+	// the Settings form keeps its own height: the save bar stays at the bottom all the same
+	.modal-card-foot {
+		margin-top: auto;
+	}
+}
+
 // an installed app's head stays one line on a phone too: the name gives way, the buttons stay at the right
 .modal-card-head.has-tile._one-line {
 	flex-wrap: nowrap;

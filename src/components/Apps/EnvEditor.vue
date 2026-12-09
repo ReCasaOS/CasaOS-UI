@@ -241,7 +241,8 @@ export default {
   }
 
   &__masked {
-    height: 22rem;
+    flex: 1 1 0;
+    min-height: 12rem;
     margin: 0;
     padding: 0.5rem 0.75rem;
     overflow: auto;
@@ -251,12 +252,21 @@ export default {
     overflow-wrap: anywhere;
   }
 
+  // the editor takes the height the window leaves, the messages around it stay in view
+  display: flex;
+  flex-direction: column;
+
+  > * {
+    flex-shrink: 0;
+  }
+
+  // the class lands on the editor's own root (CodeMirror 6 wrapper): a descendant rule never matched
   &__area {
-    ::v-deep .CodeMirror {
-      height: 22rem;
-      border-radius: 0.5rem;
-      font-size: 0.8125rem;
-    }
+    flex: 1 1 0;
+    min-height: 12rem;
+    overflow: hidden;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
   }
 }
 </style>
