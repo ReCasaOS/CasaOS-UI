@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import YAML from 'yaml'
 import ComposeConfig from './ComposeConfig.vue'
 
@@ -490,5 +490,37 @@ describe('gpu intent', () => {
 		const out = YAML.parse(emitted).services.jellyfin
 		expect(out['x-casaos']).toEqual({ gpu: true })
 		expect(out).not.toHaveProperty('gpu')
+	})
+})
+
+describe('the icon guessed from the image', () => {
+	it('falls back on icon.casaos.io, unless the icon changed while the guess was being checked', async () => {
+		const loaded = []
+		vi.stubGlobal('Image', class {
+			get src() {
+				return this.url
+			}
+
+			set src(url) {
+				this.url = url
+				loaded.push(() => this.onerror())
+			}
+		})
+		const vm = { configData: { 'x-casaos': { icon: '' } } }
+		const settle = async () => {
+			loaded.splice(0).forEach(fail => fail())
+			await new Promise(resolve => setTimeout(resolve))
+		}
+
+		ComposeConfig.methods.changeIcon.call(vm, 'pihole/pihole:latest')
+		expect(vm.configData['x-casaos'].icon).toBe('https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/pihole.png')
+		await settle()
+		expect(vm.configData['x-casaos'].icon).toBe('https://icon.casaos.io/main/all/pihole.png')
+
+		ComposeConfig.methods.changeIcon.call(vm, 'adguard/adguardhome')
+		vm.configData['x-casaos'].icon = 'https://example.com/mine.png' // the person's own URL, typed meanwhile
+		await settle()
+		expect(vm.configData['x-casaos'].icon).toBe('https://example.com/mine.png')
+		vi.unstubAllGlobals()
 	})
 })
