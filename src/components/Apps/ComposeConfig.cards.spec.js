@@ -137,6 +137,15 @@ describe('the sections of the settings form', () => {
 		expect(made.summary).toContain('Privileged')
 	})
 
+	it('shows the Network section of every service when the box refuses a port', () => {
+		const handler = ComposeConfig.watch['errInfo.ports_in_use'].handler
+		const context = { sections: { web: 'resources' }, configData: { services: { web: {}, db: {} } } }
+		handler.call(context, { tcp: [], udp: [] })
+		expect(context.sections).toEqual({ web: 'resources' })
+		handler.call(context, { tcp: ['8080'], udp: [] })
+		expect(context.sections).toEqual({ web: 'network', db: 'network' })
+	})
+
 	it('reads the memory limit out, empty for the whole memory of the box', () => {
 		const context = form()
 		const read = memory => memoryText.call(context, service({ deploy: { resources: { limits: { memory } } } }))
