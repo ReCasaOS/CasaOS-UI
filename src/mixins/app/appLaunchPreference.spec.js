@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
 	builtinOpensInNewTab,
 	DEFAULT_APP_LAUNCH_EXCEPTIONS,
 	FILES_LAUNCH_ID,
 	fromServerPreference,
+	loadAccountAppLaunch,
 	readAppLaunchPreference,
 	shouldOpenInNewWindow,
 	STATS_LAUNCH_ID,
@@ -151,5 +152,41 @@ describe('the account copy on the box', () => {
 
 	it('drops what is not a name from the list, and reads a missing switch as off', () => {
 		expect(fromServerPreference({ in_iframe: false, exceptions: ['a', 3, null] })).toEqual({ inIframe: false, exceptions: ['a'], installedInNewTab: false })
+	})
+})
+
+describe('loading the account copy when the home opens', () => {
+	function setup(answer) {
+		const commits = []
+		const store = { state: { appLaunchInIframe: true, appLaunchExceptions: [], appLaunchInstalledNewTab: false }, commit: (name, val) => commits.push([name, val]) }
+		const api = { users: { getCustomStorage: vi.fn(() => answer) } }
+		return { store, commits, load: () => loadAccountAppLaunch(api, store) }
+	}
+
+	it('applies a saved choice', async () => {
+		const { commits, load } = setup(Promise.resolve({ data: { success: 200, data: { in_iframe: true, exceptions: ['a'], installed_new_tab: true } } }))
+		await load()
+		expect(commits).toEqual([['SET_APP_LAUNCH_IN_IFRAME', true], ['SET_APP_LAUNCH_EXCEPTIONS', ['a']], ['SET_APP_LAUNCH_INSTALLED_NEW_TAB', true]])
+	})
+
+	it('keeps the browser copy when the account has none, or the box fails', async () => {
+		let s = setup(Promise.resolve({ data: { success: 200, data: '' } }))
+		await s.load()
+		expect(s.commits).toEqual([])
+		s = setup(Promise.reject(new Error('offline')))
+		await s.load()
+		expect(s.commits).toEqual([])
+	})
+
+	it('does not undo a Save made while the answer was on its way', async () => {
+		let reply
+		const { store, commits, load } = setup(new Promise((resolve) => {
+			reply = resolve
+		}))
+		const loading = load()
+		store.state.appLaunchInstalledNewTab = true
+		reply({ data: { success: 200, data: { in_iframe: true, exceptions: [], installed_new_tab: false } } })
+		await loading
+		expect(commits).toEqual([])
 	})
 })

@@ -80,7 +80,7 @@ import SideBar from '@/components/SideBar.vue'
 import { createPoller } from '@/components/Stats/poller'
 import TopBar from '@/components/TopBar.vue'
 import events from '@/events/events'
-import { APP_LAUNCH_SERVER_KEY, builtinOpensInNewTab, FILES_LAUNCH_ID, fromServerPreference } from '@/mixins/app/appLaunchPreference'
+import { builtinOpensInNewTab, FILES_LAUNCH_ID, loadAccountAppLaunch } from '@/mixins/app/appLaunchPreference'
 import { mixin } from '@/mixins/mixin'
 import { knownLanguage } from '@/plugins/language'
 import { openPage } from '@/router/pageTabs'
@@ -226,19 +226,8 @@ export default {
 		},
 
 		// The account's App launching choice, kept on the box (CasaOS#276). Not awaited: the home does not wait for it.
-		// An account that never saved it keeps this browser's copy; its first Save makes that the account's.
-		async loadAppLaunch() {
-			try {
-				const res = await this.$api.users.getCustomStorage(APP_LAUNCH_SERVER_KEY)
-				const preference = res && res.data && res.data.success === 200 ? fromServerPreference(res.data.data) : null
-				if (preference) {
-					this.$store.commit('SET_APP_LAUNCH_IN_IFRAME', preference.inIframe)
-					this.$store.commit('SET_APP_LAUNCH_EXCEPTIONS', preference.exceptions)
-					this.$store.commit('SET_APP_LAUNCH_INSTALLED_NEW_TAB', preference.installedInNewTab)
-				}
-			} catch {
-				// the browser's copy stays
-			}
+		loadAppLaunch() {
+			return loadAccountAppLaunch(this.$api, this.$store)
 		},
 
 		/**

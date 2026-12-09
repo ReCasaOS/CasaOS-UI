@@ -142,3 +142,28 @@ export function fromServerPreference(data) {
 		installedInNewTab: data.installed_new_tab === true,
 	}
 }
+
+/**
+ * Apply the account's copy from the box to the store. An account that never saved it keeps this browser's copy (its
+ * first Save makes that the account's), and so does a box that does not answer. A Save made while the answer was on
+ * its way is newer than the answer, which is then dropped.
+ *
+ * @param {object} api the app's $api
+ * @param {object} store the Vuex store
+ * @returns {Promise<void>}
+ */
+export async function loadAccountAppLaunch(api, store) {
+	const current = () => JSON.stringify([store.state.appLaunchInIframe, store.state.appLaunchExceptions, store.state.appLaunchInstalledNewTab])
+	const before = current()
+	try {
+		const res = await api.users.getCustomStorage(APP_LAUNCH_SERVER_KEY)
+		const preference = res && res.data && res.data.success === 200 ? fromServerPreference(res.data.data) : null
+		if (preference && current() === before) {
+			store.commit('SET_APP_LAUNCH_IN_IFRAME', preference.inIframe)
+			store.commit('SET_APP_LAUNCH_EXCEPTIONS', preference.exceptions)
+			store.commit('SET_APP_LAUNCH_INSTALLED_NEW_TAB', preference.installedInNewTab)
+		}
+	} catch {
+		// the browser's copy stays
+	}
+}
