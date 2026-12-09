@@ -4523,5 +4523,22 @@
   "Percent of its processor limit, or of the whole machine when it has none.": "Porcentagem do seu limite de processador, ou da máquina inteira se não tiver.",
   "% of one core: the cores of the machine are not known": "% de um núcleo: os núcleos da máquina não são conhecidos",
   "App menu": "Menu do app",
-  "Data and access": "Dados e acesso"
+  "Data and access": "Dados e acesso",
+  "Sections": "Seções",
+  "Docker image and tag used to create the container.": "Imagem Docker e tag usadas para criar o contêiner.",
+  "Name, icon and address shown on the dashboard.": "Nome, ícone e endereço de acesso exibidos no painel.",
+  "Docker network and the ports published on the box.": "Rede do Docker e portas publicadas no servidor.",
+  "Folders of the box mounted inside the container.": "Pastas do servidor montadas dentro do contêiner.",
+  "Variables and labels passed to the container when it starts.": "Variáveis e rótulos passados ao contêiner quando ele inicia.",
+  "Devices given to the container, and the command it starts with.": "Dispositivos expostos ao contêiner e comando de inicialização.",
+  "Special permissions, GPU, and memory and CPU limits.": "Permissões especiais, GPU e limites de memória e CPU.",
+  "Restart policy, capabilities and name.": "Política de reinício, capacidades e nome.",
+  "Full access to the host. Use with care.": "Acesso total ao host. Use com cuidado.",
+  "Exposes the GPU to the container.": "Expõe a GPU ao contêiner.",
+  "Filter": "Filtrar",
+  "Filter variables": "Filtrar variáveis",
+  "No variable matches “{query}”.": "Nenhuma variável corresponde a “{query}”.",
+  "No changes": "Sem alterações",
+  "Unsaved changes. Saving pulls the image and recreates the containers that changed.": "Alterações não salvas. Salvar baixa a imagem e recria os contêineres alterados.",
+  "Save and apply": "Salvar e aplicar"
 }
