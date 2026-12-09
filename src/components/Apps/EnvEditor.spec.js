@@ -104,6 +104,9 @@ describe('envEditor', () => {
 		await wrapper.find('[data-env-mask]').trigger('click')
 		expect(wrapper.findComponent({ name: 'CodeMirrorEditor' }).exists()).toBe(false)
 		expect(wrapper.find('[data-env-masked]').text()).toBe('# A=keep\nTOKEN=••••••\nexport B:••••••\nBARE')
+		// a CRLF line and the rest of a quoted value over two lines are hidden too
+		await wrapper.setProps({ value: 'K=secret\r\nM="one\ntwo"\n' })
+		expect(wrapper.find('[data-env-masked]').text()).toBe('K=••••••\nM=••••••\n••••••')
 		await wrapper.find('[data-env-mask]').trigger('click')
 		expect(wrapper.find('[data-env-masked]').exists()).toBe(false)
 		expect(wrapper.findComponent({ name: 'CodeMirrorEditor' }).exists()).toBe(true)
@@ -119,8 +122,13 @@ describe('envEditor', () => {
 			await new Promise(resolve => setTimeout(resolve))
 		}
 
-		await pick(new File(['B=2\n'], '.env'))
+		// the editor's cursor past the end of the shorter file must not throw
+		const cm = wrapper.findComponent({ name: 'CodeMirrorEditor' }).vm
+		cm.codemirror.setValue('A=1\nLONGER_KEY=with a longer value\n')
+		cm.view.dispatch({ selection: { anchor: 30 } })
+		await pick(new File(['B=2\r\n'], '.env'))
 		expect(wrapper.vm.draft).toBe('B=2\n')
+		expect(cm.view.state.doc.toString()).toBe('B=2\n')
 		expect(lastState().isDirty).toBe(true)
 		expect(applyComposeEnv).not.toHaveBeenCalled()
 

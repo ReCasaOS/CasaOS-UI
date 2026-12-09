@@ -179,8 +179,12 @@ export default {
 			const draft = this.draft
 			const ok = await this.dryRun()
 			this.isChecking = false
-			// an edit made while the server answered is not what was checked
-			this.checked = ok && draft === this.draft
+			// an edit made while the server answered is not what was checked: its answer, good or bad, is dropped
+			if (draft !== this.draft) {
+				this.serverError = ''
+				return
+			}
+			this.checked = ok
 		},
 
 		/**

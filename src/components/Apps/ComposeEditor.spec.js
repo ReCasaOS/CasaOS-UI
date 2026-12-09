@@ -59,6 +59,21 @@ describe('composeEditor', () => {
 		wrapper.unmount()
 	})
 
+	it('drops the answer of a check when the draft changed meanwhile', async () => {
+		let refuse
+		const { wrapper, type } = setup(vi.fn(() => new Promise((_, reject) => {
+			refuse = reject
+		})))
+		const checking = wrapper.vm.check()
+		type(`${YAML}#\n`)
+		refuse({ response: { data: { message: 'port 80 in use' } } })
+		await checking
+		await wrapper.vm.$nextTick()
+		expect(wrapper.text()).not.toContain('port 80 in use')
+		expect(wrapper.find('[data-compose-valid]').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
 	it('copies the draft', async () => {
 		const copy = (await import('clipboard-copy')).default
 		const { wrapper } = setup()

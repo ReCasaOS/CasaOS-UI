@@ -61,8 +61,8 @@
 						{{ panelTitle }}
 					</h3>
 					<!-- how the app was when its settings were opened: a dot, its name for a screen reader and on hover -->
-					<b-tooltip v-if="stateChip" :label="$t(stateChip.label)" class="ml-2 is-flex" position="is-bottom" type="is-dark">
-						<span :aria-label="$t(stateChip.label)" :class="stateChip.tone" class="_dot" data-state-dot role="img"></span>
+					<b-tooltip v-if="stateChip" :label="$t(stateChip.label)" :triggers="['hover', 'focus']" class="ml-2 is-flex" position="is-bottom" type="is-dark">
+						<span :aria-label="$t(stateChip.label)" :class="stateChip.tone" class="_dot" data-state-dot role="img" tabindex="0"></span>
 					</b-tooltip>
 				</div>
 				<div class="is-flex is-align-items-center">

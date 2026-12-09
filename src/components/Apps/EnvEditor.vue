@@ -27,7 +27,7 @@
 				{{ masked ? $t('Show values') : $t('Hide values') }}
 			</b-button>
 			<template v-if="!readonly">
-				<b-button data-env-import icon-left="file-upload-outline" rounded size="is-small" @click="$refs.file.click()">
+				<b-button :disabled="isApplying" data-env-import icon-left="file-upload-outline" rounded size="is-small" @click="$refs.file.click()">
 					{{ $t('Import .env file') }}
 				</b-button>
 				<input ref="file" accept=".env,text/plain" class="is-hidden" tabindex="-1" type="file" @change="importFile">
@@ -68,6 +68,8 @@ import { codeParts } from './codeWords'
 const ASSIGNMENT = /^(?:export\s+)?[\w.[\]-]+\s*(?:[=:]|$)/
 // the key part of an assignment line, kept when its value is hidden
 const KEY_PART = /^(\s*(?:export\s+)?[\w.[\]-]+\s*[=:])(.+)$/
+// a bare KEY inherits its value: nothing to hide
+const BARE_KEY = /^\s*(?:export\s+)?[\w.[\]-]+\s*$/
 // a .env is a few lines: a bigger file is not one, and would only freeze the editor
 const MAX_IMPORT_BYTES = 256 * 1024
 
@@ -109,7 +111,12 @@ export default {
 		},
 
 		maskedDraft() {
-			return this.draft.split('\n').map(line => line.trim().startsWith('#') ? line : line.replace(KEY_PART, '$1••••••')).join('\n')
+			// any other line (the rest of a quoted value over several lines) is hidden whole
+			return this.draft.split(/\r?\n/).map((line) => {
+				if (!line.trim() || line.trim().startsWith('#') || BARE_KEY.test(line))
+					return line
+				return KEY_PART.test(line) ? line.replace(KEY_PART, '$1••••••') : '••••••'
+			}).join('\n')
 		},
 
 		// 1-based number of the first line that is neither blank, a comment nor an
@@ -161,7 +168,7 @@ export default {
 				return
 			}
 			// replaces the draft: nothing is applied, and Discard brings the file on the box back
-			this.draft = await file.text()
+			this.draft = (await file.text()).replace(/\r\n?/g, '\n')
 			this.serverError = ''
 		},
 
