@@ -2190,6 +2190,21 @@ describe('health strip, rich cards', () => {
 		wrapper.unmount()
 	})
 
+	it('forgets the interface it followed when a sample lists none, as the Network widget does', () => {
+		localStorage.removeItem('networkId')
+		const wrapper = strip({ store: { getters: owner, state: { hardwareInfo: { ...hardwareInfo, net: [{ name: 'A', bytesSent: 1, bytesRecv: 1, time: 1000 }] } } } })
+		const onUtilization = wrapper.vm.$options.sockets['casaos:system:utilization']
+		const sample = (time, net) => {
+			const payload = utilization(time, 70)
+			payload.Properties.sys_net = JSON.stringify(net)
+			return payload
+		}
+		onUtilization.call(wrapper.vm, sample(1005, []))
+		onUtilization.call(wrapper.vm, sample(1010, [{ name: 'A', bytesSent: 1, bytesRecv: 1, time: 1010 }, { name: 'B', bytesSent: 9e6, bytesRecv: 9e6, time: 1010 }]))
+		expect(wrapper.vm.iface).toBe('B')
+		wrapper.unmount()
+	})
+
 	it('shows the cards without curves when the history cannot be read', async () => {
 		const wrapper = strip({ compactTiles: false })
 		await settle()

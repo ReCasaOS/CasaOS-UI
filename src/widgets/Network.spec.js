@@ -113,3 +113,14 @@ it('follows the busiest interface of the first sample when it started with none'
 	await wrapper.vm.$nextTick()
 	expect(wrapper.vm.networkId).toBe(1)
 })
+
+it('forgets the interface it followed when a sample lists none, then follows the busiest', () => {
+	localStorage.removeItem('networkId')
+	const wrapper = shallowMount(Network, { global: { mocks: { $t: key => key, $store: { state: { hardwareInfo: { net: [{ name: 'A', bytesSent: 1, bytesRecv: 1, time: 1 }] } } } } } })
+	wrapper.vm.buildDatas([])
+	wrapper.vm.buildDatas([{ name: 'A', bytesSent: 1, bytesRecv: 1, time: 2 }, { name: 'B', bytesSent: 9e6, bytesRecv: 9e6, time: 2 }])
+	expect(wrapper.vm.networkId).toBe(1)
+	// an interface still listed is kept: B stays when A takes the lead
+	wrapper.vm.buildDatas([{ name: 'A', bytesSent: 9e9, bytesRecv: 1, time: 3 }, { name: 'B', bytesSent: 9e6, bytesRecv: 9e6, time: 3 }])
+	expect(wrapper.vm.networkId).toBe(1)
+})

@@ -177,6 +177,8 @@ export default {
 		},
 		buildDatas(data) {
 			if (data.length == 0) {
+				// no interface listed: the next sample picks the busiest again, as the health strip does
+				this.followed = ''
 				return
 			}
 			data.forEach((el, index) => {
