@@ -4540,5 +4540,16 @@
   "No variable matches “{query}”.": "Nenhuma variável corresponde a “{query}”.",
   "No changes": "Sem alterações",
   "Unsaved changes. Saving pulls the image and recreates the containers that changed.": "Alterações não salvas. Salvar baixa a imagem e recria os contêineres alterados.",
-  "Save and apply": "Salvar e aplicar"
+  "Save and apply": "Salvar e aplicar",
+  "Environment (.env)": "Ambiente (.env)",
+  "Validate": "Validar",
+  "The Compose file is valid.": "O arquivo Compose é válido.",
+  "Show values": "Mostrar valores",
+  "Hide values": "Ocultar valores",
+  "Values hidden": "Valores ocultos",
+  "Import .env file": "Importar arquivo .env",
+  "This file is too large to be a .env file.": "Este arquivo é grande demais para ser um arquivo .env.",
+  "Line {line}, column {column}: {reason}": "Linha {line}, coluna {column}: {reason}",
+  "Go to line {line}": "Ir para a linha {line}",
+  "YAML counts spaces: indent with spaces, never tabs, and start the items of one list at the same column.": "No YAML os espaços contam: indente com espaços, nunca com tabulações, e comece os itens de uma mesma lista na mesma coluna."
 }
