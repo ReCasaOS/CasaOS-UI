@@ -348,6 +348,16 @@ describe('the menu from the keyboard', () => {
 		wrapper.unmount()
 	})
 
+	it('closes before it opens the Logs window', async () => {
+		const wrapper = await card({}, WRITER)
+		wrapper.vm.$refs.dro.isActive = true
+		await flushPromises()
+		;[...document.querySelectorAll('.app-menu .button')].find(b => b.textContent.trim() === 'Logs').click()
+		await flushPromises()
+		expect(wrapper.vm.$refs.dro.isActive).toBe(false)
+		wrapper.unmount()
+	})
+
 	it('closes on Escape and gives the focus back to its button', async () => {
 		const wrapper = await card({}, WRITER)
 		wrapper.vm.$refs.dro.isActive = true

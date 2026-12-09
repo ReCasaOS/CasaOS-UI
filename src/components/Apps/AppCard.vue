@@ -835,6 +835,8 @@ export default {
 		},
 
 		async showLogs() {
+			// on a phone the sheet sits above every window: closed first, as the other windows do
+			this.closeMenu()
 			let app = this.item.name
 			if (this.isV1App) {
 				try {

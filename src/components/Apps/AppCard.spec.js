@@ -1046,7 +1046,7 @@ describe('logs', () => {
 	})
 
 	it('opens a compose app on its project, and a v1 app on the name of its container', async () => {
-		const vm = { $buefy: {}, $store: { state }, item: { name: 'immich' }, isV1App: false }
+		const vm = { $buefy: {}, $store: { state }, item: { name: 'immich' }, isV1App: false, closeMenu: () => {} }
 		await AppCard.methods.showLogs.call(vm)
 		expect(openLogs).toHaveBeenLastCalledWith(vm.$buefy, state, { app: 'immich' })
 
