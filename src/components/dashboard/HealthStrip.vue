@@ -315,7 +315,7 @@ import escape from 'lodash/escape'
 import { defineAsyncComponent } from 'vue'
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
-import { attentionItems, backupTile, cpuFrequency, cpuWatts, diskRows, fleetPanel, monitorsPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
+import { attentionItems, backupTile, cpuFrequency, cpuWatts, diskRows, fleetPanel, followedInterface, monitorsPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
 import { cardRules, homeLayout, savedLayout } from '@/components/dashboard/homeLayout'
 import { createHostHistory } from '@/components/dashboard/hostHistory'
 import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
@@ -1217,8 +1217,7 @@ export default {
 
 		// the interface is the one the Network widget shows
 		netIndex(list = this.net) {
-			const wanted = Number(localStorage.getItem('networkId')) || 0
-			return wanted < list.length ? wanted : 0
+			return followedInterface(list, localStorage.getItem('networkId'))
 		},
 
 		follow(sample) {

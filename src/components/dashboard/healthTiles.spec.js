@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attentionItems, backupTile, cpuFrequency, cpuWatts, diskRows, fleetPanel, monitorReading, monitorsPanel, netSpeed, percent, runBatch, snapraidTile, usbPercent } from './healthTiles'
+import { attentionItems, backupTile, cpuFrequency, cpuWatts, diskRows, fleetPanel, followedInterface, monitorReading, monitorsPanel, netSpeed, percent, runBatch, snapraidTile, usbPercent } from './healthTiles'
 import { backupDays } from './metricCards'
 
 const t = key => key
@@ -11,6 +11,24 @@ describe('percent', () => {
 		expect(percent(500, 100)).toBe(100)
 		expect(percent(5, 0)).toBe(0)
 		expect(percent(undefined, undefined)).toBe(0)
+	})
+})
+
+describe('followedInterface', () => {
+	const net = [{ name: 'eno1', bytesSent: 10, bytesRecv: 20 }, { name: 'enp2s0', bytesSent: 5e6, bytesRecv: 9e6 }, { name: 'wlan0', bytesSent: 0, bytesRecv: 0 }]
+	it('follows the interface picked in this browser', () => {
+		expect(followedInterface(net, '0')).toBe(0)
+		expect(followedInterface(net, '2')).toBe(2)
+	})
+	it('follows the busiest interface when none is picked, or the pick is gone (#270)', () => {
+		expect(followedInterface(net, null)).toBe(1)
+		expect(followedInterface(net, '')).toBe(1)
+		expect(followedInterface(net, '7')).toBe(1)
+		expect(followedInterface(net, 'x')).toBe(1)
+	})
+	it('reads 0 on an empty list', () => {
+		expect(followedInterface([], null)).toBe(0)
+		expect(followedInterface(undefined, '3')).toBe(0)
 	})
 })
 
