@@ -55,5 +55,8 @@ describe('the filter of the environment variables', () => {
 		context.match()
 		removeItem.call(context, 2)
 		expect(context.items.map(row => row.container)).toEqual(['TMDB_API', 'TZ'])
+		// the only match is gone: no row shows, so the empty line says so
+		expect(context.matched).not.toBeNull()
+		expect(context.items.some(context.shows)).toBe(false)
 	})
 })

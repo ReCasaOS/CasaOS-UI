@@ -668,8 +668,9 @@ export default {
 		appInfo.supports('labels').then((supported) => {
 			if (supported && !this.labelsSupported) {
 				this.labelsSupported = true
-				if (this.dockerComposeCommands != null)
-					this.parseComposeYaml(this.dockerComposeCommands)
+				// from the form's defaults, as Discard: read onto the form, an edit made meanwhile would become the
+				// file "as read", and the save bar would call it no change
+				this.discard()
 			}
 		})
 	},
