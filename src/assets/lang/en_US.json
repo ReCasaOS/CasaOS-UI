@@ -4571,6 +4571,8 @@
   "Percent of the whole machine.": "Percent of the whole machine.",
   "Percent of its processor limit, or of the whole machine when it has none.": "Percent of its processor limit, or of the whole machine when it has none.",
   "% of one core: the cores of the machine are not known": "% of one core: the cores of the machine are not known",
+  "App menu": "App menu",
+  "Data and access": "Data and access",
   "Sections": "Sections",
   "Docker image and tag used to create the container.": "Docker image and tag used to create the container.",
   "Name, icon and address shown on the dashboard.": "Name, icon and address shown on the dashboard.",
