@@ -6,17 +6,38 @@
 				{{ $t('Edit the .env file of this app. Applying an empty file deletes it.') }}
 			</p>
 
-			<b-message class="mb-3" size="is-small" type="is-info">
+			<b-message class="mb-3 code-words" size="is-small" type="is-info">
 				<ul>
-					<li>{{ $t('One KEY=VALUE per line; a line starting with # is a comment.') }}</li>
-					<li>{{ $t('Quote values as in a Docker Compose .env file.') }}</li>
-					<li>{{ $t('Reference a key from the Compose file as {ref}.', { ref: '${KEY}' }) }}</li>
-					<li>{{ $t('Keys set by CasaOS (TZ, PUID, PGID) cannot be overridden here.') }}</li>
+					<li v-for="hint in hints" :key="hint">
+						<template v-for="(part, i) in codeParts(hint)" :key="i">
+							<code v-if="i % 2">{{ part }}</code><template v-else>{{ part }}</template>
+						</template>
+					</li>
 				</ul>
 			</b-message>
 		</template>
 
-		<Codemirror :options="cmOptions"
+		<div class="is-flex is-align-items-center is-justify-content-flex-end is-flex-wrap-wrap is-gap-1 mb-2">
+			<b-button :aria-pressed="String(!masked)"
+				:icon-left="masked ? 'eye-outline' : 'eye-off-outline'"
+				data-env-mask
+				rounded
+				size="is-small"
+				@click="masked = !masked">
+				{{ masked ? $t('Show values') : $t('Hide values') }}
+			</b-button>
+			<template v-if="!readonly">
+				<b-button data-env-import icon-left="file-upload-outline" rounded size="is-small" @click="$refs.file.click()">
+					{{ $t('Import .env file') }}
+				</b-button>
+				<input ref="file" accept=".env,text/plain" class="is-hidden" tabindex="-1" type="file" @change="importFile">
+			</template>
+		</div>
+
+		<!-- hidden values: a read-only copy where every value is dots; the editor comes back with "Show values" -->
+		<pre v-if="masked" :aria-label="$t('Values hidden')" class="env-editor__masked" data-env-masked>{{ maskedDraft }}</pre>
+		<Codemirror v-else
+			:options="cmOptions"
 			:value="draft"
 			class="env-editor__area"
 			@input="onInput" />
@@ -38,12 +59,17 @@
 
 <script>
 import Codemirror from '@/components/basicComponents/CodeMirror.vue'
+import { codeParts } from './codeWords'
 
 // What a line must start with to be worth sending: the server's dotenv parser
 // is authoritative for everything after the `=`.
 // What compose-go's dotenv parser takes as a key line: `KEY=`, `KEY:`, or a
 // bare `KEY` inheriting the environment; names may carry `.`, `-`, `[`, `]`.
 const ASSIGNMENT = /^(?:export\s+)?[\w.[\]-]+\s*(?:[=:]|$)/
+// the key part of an assignment line, kept when its value is hidden
+const KEY_PART = /^(\s*(?:export\s+)?[\w.[\]-]+\s*[=:])(.+)$/
+// a .env is a few lines: a bigger file is not one, and would only freeze the editor
+const MAX_IMPORT_BYTES = 256 * 1024
 
 export default {
 	name: 'EnvEditor',
@@ -59,6 +85,7 @@ export default {
 		return {
 			draft: this.value,
 			isApplying: false,
+			masked: false,
 			serverError: '',
 			cmOptions: {
 				mode: 'text/x-sh',
@@ -71,6 +98,20 @@ export default {
 		}
 	},
 	computed: {
+		hints() {
+			return [
+				this.$t('One KEY=VALUE per line; a line starting with # is a comment.'),
+				this.$t('Quote values as in a Docker Compose .env file.'),
+				// eslint-disable-next-line no-template-curly-in-string -- the literal text the hint shows
+				this.$t('Reference a key from the Compose file as {ref}.', { ref: '${KEY}' }),
+				this.$t('Keys set by CasaOS (TZ, PUID, PGID) cannot be overridden here.'),
+			]
+		},
+
+		maskedDraft() {
+			return this.draft.split('\n').map(line => line.trim().startsWith('#') ? line : line.replace(KEY_PART, '$1••••••')).join('\n')
+		},
+
 		// 1-based number of the first line that is neither blank, a comment nor an
 		// assignment; 0 when there is none. An empty draft is valid: it deletes the file.
 		badLine() {
@@ -107,6 +148,23 @@ export default {
 		this.emitState()
 	},
 	methods: {
+		codeParts,
+
+		async importFile(event) {
+			const file = event.target.files[0]
+			event.target.value = ''
+			if (!file)
+				return
+
+			if (file.size > MAX_IMPORT_BYTES) {
+				this.$buefy.toast.open({ message: this.$t('This file is too large to be a .env file.'), type: 'is-danger' })
+				return
+			}
+			// replaces the draft: nothing is applied, and Discard brings the file on the box back
+			this.draft = await file.text()
+			this.serverError = ''
+		},
+
 		emitState() {
 			this.$emit('state', {
 				canApply: this.canApply,
@@ -167,6 +225,25 @@ export default {
 
 <style lang="scss" scoped>
 .env-editor {
+  .code-words code {
+    padding: 0 0.25rem;
+    border-radius: 0.25rem;
+    background: var(--casa-hover-tint);
+    color: inherit;
+    font-size: 0.75rem;
+  }
+
+  &__masked {
+    height: 22rem;
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    overflow: auto;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
   &__area {
     ::v-deep .CodeMirror {
       height: 22rem;

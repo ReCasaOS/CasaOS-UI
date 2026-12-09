@@ -98,4 +98,42 @@ describe('envEditor', () => {
 		expect(applyComposeEnv).toHaveBeenNthCalledWith(2, 'jellyfin', '', false)
 		wrapper.unmount()
 	})
+
+	it('hides the values behind dots and brings the editor back', async () => {
+		const { wrapper } = setup('# A=keep\nTOKEN=abc=def\nexport B: "x y"\nBARE\n')
+		await wrapper.find('[data-env-mask]').trigger('click')
+		expect(wrapper.findComponent({ name: 'CodeMirrorEditor' }).exists()).toBe(false)
+		expect(wrapper.find('[data-env-masked]').text()).toBe('# A=keep\nTOKEN=••••••\nexport B:••••••\nBARE')
+		await wrapper.find('[data-env-mask]').trigger('click')
+		expect(wrapper.find('[data-env-masked]').exists()).toBe(false)
+		expect(wrapper.findComponent({ name: 'CodeMirrorEditor' }).exists()).toBe(true)
+		wrapper.unmount()
+	})
+
+	it('imports a .env file into the draft without applying it, and refuses a big one', async () => {
+		const { wrapper, applyComposeEnv, lastState } = setup('A=1\n')
+		const pick = async (file) => {
+			const input = wrapper.find('input[type=file]')
+			Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+			await input.trigger('change')
+			await new Promise(resolve => setTimeout(resolve))
+		}
+
+		await pick(new File(['B=2\n'], '.env'))
+		expect(wrapper.vm.draft).toBe('B=2\n')
+		expect(lastState().isDirty).toBe(true)
+		expect(applyComposeEnv).not.toHaveBeenCalled()
+
+		await pick(new File(['x'.repeat(300 * 1024)], 'big.env'))
+		expect(wrapper.vm.draft).toBe('B=2\n')
+		expect(wrapper.vm.$buefy.toast.open).toHaveBeenCalled()
+		wrapper.unmount()
+	})
+
+	it('offers no import on a read-only file', () => {
+		const { wrapper } = setup('A=1\n', { readonly: true })
+		expect(wrapper.find('[data-env-import]').exists()).toBe(false)
+		expect(wrapper.find('[data-env-mask]').exists()).toBe(true)
+		wrapper.unmount()
+	})
 })

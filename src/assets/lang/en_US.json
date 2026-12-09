@@ -4587,5 +4587,13 @@
   "No variable matches “{query}”.": "No variable matches “{query}”.",
   "No changes": "No changes",
   "Unsaved changes. Saving pulls the image and recreates the containers that changed.": "Unsaved changes. Saving pulls the image and recreates the containers that changed.",
-  "Save and apply": "Save and apply"
+  "Save and apply": "Save and apply",
+  "Environment (.env)": "Environment (.env)",
+  "Validate": "Validate",
+  "The Compose file is valid.": "The Compose file is valid.",
+  "Show values": "Show values",
+  "Hide values": "Hide values",
+  "Values hidden": "Values hidden",
+  "Import .env file": "Import .env file",
+  "This file is too large to be a .env file.": "This file is too large to be a .env file."
 }

@@ -51,18 +51,20 @@
 			<!-- Sidebar End -->
 
 			<!-- Modal-Card Header Start -->
-			<header :class="{ 'setting-compose-panel': currentSlide == 1 && isCasa }" class="modal-card-head _b-line has-tile">
+			<header :class="{ 'setting-compose-panel': currentSlide == 1 && isCasa, '_one-line': currentSlide == 1 && state == 'update' }" class="modal-card-head _b-line has-tile">
 				<span :class="{ 'is-plain': currentSlide > 0 }" class="_tile" aria-hidden="true">
 					<img v-if="headImage && failedHeadImage !== headImage" :src="headImage" alt="" class="_app-icon" @error="failedHeadImage = headImage">
 					<b-icon v-else :icon="headIcon" />
 				</span>
-				<div class="is-flex-grow-1 _text">
+				<div class="is-flex-grow-1 is-flex is-align-items-center _text">
 					<h3 class="setting_title is-5">
 						{{ panelTitle }}
 					</h3>
+					<!-- how the app was when its settings were opened: a dot, its name for a screen reader and on hover -->
+					<b-tooltip v-if="stateChip" :label="$t(stateChip.label)" class="ml-2 is-flex" position="is-bottom" type="is-dark">
+						<span :aria-label="$t(stateChip.label)" :class="stateChip.tone" class="_dot" data-state-dot role="img"></span>
+					</b-tooltip>
 				</div>
-				<!-- how the app was when its settings were opened -->
-				<span v-if="stateChip" :class="stateChip.tone" class="_chip"><span :class="stateChip.tone" class="_dot"></span>{{ $t(stateChip.label) }}</span>
 				<div class="is-flex is-align-items-center">
 					<b-button v-if="currentSlide == 0 && canWrite"
 						:label="$t('Custom Install')"
@@ -422,7 +424,7 @@
 			<!-- App Install Form Start -->
 			<template v-if="currentSlide == 1">
 				<!-- Settings / raw Compose switch, on installed CasaOS apps only -->
-				<div v-if="isCasa && state == 'update' && !repositoryOnly" class="is-flex is-flex-wrap-wrap is-gap-1 px-4 pt-3 compose-mode-switch">
+				<div v-if="isCasa && state == 'update' && !repositoryOnly" class="is-flex is-gap-1 px-4 pt-3 compose-mode-switch">
 					<b-button :type="editorTab === 'settings' ? 'is-primary' : 'is-text'"
 						rounded
 						size="is-small"
@@ -439,7 +441,7 @@
 						rounded
 						size="is-small"
 						@click="setEditorTab('env')">
-						{{ $t('Environment') }}
+						{{ $t('Environment (.env)') }}
 					</b-button>
 					<b-button v-if="isAdmin"
 						:type="editorTab === 'visibility' ? 'is-primary' : 'is-text'"
@@ -1018,6 +1020,9 @@ export default {
 				if (!this.isCasa) {
 					return `${this.$t('Import')} ${this.currentInstallId}`
 				} else {
+					// an installed app's window says its name alone, the tabs below say the rest (CasaOS#275)
+					if (this.state === 'update')
+						return this.currentInstallId || this.id
 					return this.settingData != undefined || this.settingComposeData != undefined
 						? `${this.currentInstallId} ${this.$t('Setting')}`
 						: this.$t('Install a new App manually')
@@ -2438,6 +2443,39 @@ export default {
 </style>
 
 <style lang="scss" scoped>
+// an installed app's head stays one line on a phone too: the name gives way, the buttons stay at the right
+.modal-card-head.has-tile._one-line {
+	flex-wrap: nowrap;
+
+	._text {
+		flex: 1 1 auto;
+	}
+
+	// inside the tooltip's trigger the dot is no flex item: without a box it has no size
+	._dot {
+		display: block;
+	}
+
+	.setting_title {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+}
+
+// the tabs of an installed app on one line; on a narrow screen the line scrolls
+.compose-mode-switch {
+	flex-wrap: nowrap;
+	padding-bottom: 0.75rem;
+	border-bottom: 1px solid var(--casa-border-faint);
+	overflow-x: auto;
+	scrollbar-width: none;
+
+	> .button {
+		flex: none;
+	}
+}
+
 // the status of the save bar: quiet, and it gives way to the buttons on a phone
 .save-bar-status {
 	min-width: 0;
