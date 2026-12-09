@@ -1224,7 +1224,8 @@ export default {
 
 		follow(sample) {
 			const index = this.netIndex(sample)
-			this.speed = netSpeed(this.net[index], sample[index])
+			// the previous sample of the same interface, by name: another one may have taken its place
+			this.speed = netSpeed(this.net.find(item => item?.name === sample[index]?.name), sample[index])
 			this.net = sample
 			this.followed = sample[index]?.name || ''
 			// an interface named only now, or another one chosen in the Network widget: its curve is another series of the same read
