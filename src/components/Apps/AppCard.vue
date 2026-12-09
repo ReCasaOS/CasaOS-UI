@@ -6,7 +6,7 @@
 		<span v-if="compact && vulnActionable && !repoBadge" class="update-chip is-critical">{{ vuln.exploited > 0 ? $t('{count} exploited · update', { count: vuln.exploited }) : $t('{count} critical · update', { count: vuln.critical }) }}</span>
 		<span v-else-if="compact && item.update_available && !repoBadge" class="update-chip">{{ $t('Available update') }}</span>
 		<!-- Action Button Start -->
-		<div v-if="item.app_type !== 'system' && !isUninstalling && hasActions" class="action-btn">
+		<div v-if="item.app_type !== 'system' && !isUninstalling && hasActions" :class="{ 'is-open': dropState }" class="action-btn">
 			<!-- the button inside the trigger is the one tab stop: Buefy's own trigger box is taken out of the order -->
 			<b-dropdown ref="dro" :mobile-modal="false" :triggers="['contextmenu', 'click']" animation="fade1"
 				append-to-body aria-role="list" class="app-card-drop" :position="dropdownPosition" :trigger-tabindex="-1"
@@ -908,8 +908,8 @@ export default {
 			const horizontal = this.dropdownPosition.split('-')[2]
 			const { side, maxHeight } = menuPlace(rect.top, window.innerHeight - rect.bottom, menu.offsetHeight)
 			this.dropdownPosition = `is-${side}-${horizontal}`
-			// 8px: the padding of the menu around its item
-			this.menuMaxHeight = maxHeight ? maxHeight - 8 : null
+			// 18px: the padding (0.5rem each side) and the border of the menu around its item
+			this.menuMaxHeight = maxHeight ? maxHeight - 18 : null
 			await this.$nextTick()
 			dro.updateAppendToBody()
 		},
@@ -1845,11 +1845,13 @@ export default {
   }
 }
 
-// dark: the glass of the dashboard's windows
-html[data-theme='dark'] .dropdown-menu:has(.app-menu) .dropdown-content {
-  background: rgba(31, 32, 35, 0.82);
-  backdrop-filter: blur(20px) saturate(140%);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+// dark: the glass of the dashboard's windows; a phone's sheet stays solid, see below
+@media (min-width: 769px) {
+  html[data-theme='dark'] .dropdown-menu:has(.app-menu) .dropdown-content {
+    background: rgba(31, 32, 35, 0.82);
+    backdrop-filter: blur(20px) saturate(140%);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
 }
 
 .app-menu {
@@ -1957,7 +1959,8 @@ html[data-theme='dark'] .dropdown-menu:has(.app-menu) .dropdown-content {
     gap: 0.375rem;
     margin-bottom: 0.25rem;
 
-    .button {
+    // after the rows' .button.is-text below, which would make them rows again
+    .button.is-text {
       flex-direction: column;
       gap: 0.125rem;
       height: auto;
@@ -2134,9 +2137,13 @@ html[data-theme='dark'] .dropdown-menu:has(.app-menu) .dropdown-content {
 }
 
 // The compact card takes the focus: its menu button shows with it, as it does on hover
-.app-card:focus-within .action-btn {
+// and while its menu is open: the focus is then in the menu, on the body, and Escape gives it back to the button
+.app-card:focus-within .action-btn,
+.app-card .action-btn.is-open {
   visibility: visible;
   opacity: 1;
+  // shown at once: a visibility still fading in is skipped by Tab
+  transition: opacity 0.2s;
 }
 
 // A phone: a sheet at the bottom, larger rows, room between the everyday buttons and Uninstall

@@ -4572,5 +4572,7 @@
   "Percent of its virtual processors.": "Pourcentage de ses processeurs virtuels.",
   "Percent of the whole machine.": "Pourcentage de toute la machine.",
   "Percent of its processor limit, or of the whole machine when it has none.": "Pourcentage de sa limite de processeur, ou de toute la machine s'il n'en a pas.",
-  "% of one core: the cores of the machine are not known": "% d'un cœur : les cœurs de la machine ne sont pas connus"
+  "% of one core: the cores of the machine are not known": "% d'un cœur : les cœurs de la machine ne sont pas connus",
+  "App menu": "Menu de l'app",
+  "Data and access": "Données et accès"
 }
