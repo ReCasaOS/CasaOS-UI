@@ -164,12 +164,16 @@ export default {
 		 */
 		async emitSubmit() {
 			switch (this.activeTab) {
-				case 0:
-					this.dockerComposeCommands = await this.addTitleToYaml(this.dockerComposeCommands)
+				case 0: {
+					// the .env read with its compose: a paste while the icon is checked must not mix them
+					const env = this.envText
+					const compose = await this.addTitleToYaml(this.dockerComposeCommands)
+					this.dockerComposeCommands = compose
 					this.errors = ''
-					this.$emit('update', this.dockerComposeCommands, this.envText)
+					this.$emit('update', compose, env)
 					this.$emit('close')
 					break
+				}
 				case 1: {
 					const cleanedCommand = this.dockerCliCommands.replace(/`#.*?`/g, '').replace(/#.*$/gm, '').trim()
 					this.dockerComposeCommands = composerize(cleanedCommand)

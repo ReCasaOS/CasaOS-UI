@@ -81,6 +81,15 @@ describe('importing a compose with its .env', () => {
 			return parse(wrapper.emitted('update')[0][0])['x-casaos'].icon
 		}
 
+		const wrapper = panel()
+		await wrapper.setData({ dockerComposeCommands: 'services:\n  a:\n    image: a\n', envText: 'A=1\n' })
+		const submitted = wrapper.vm.emitSubmit()
+		await wrapper.setData({ dockerComposeCommands: 'services:\n  b:\n    image: b\n', envText: 'B=1\n' }) // pasted while the icon is checked
+		await submitted
+		const [[compose, env]] = wrapper.emitted('update')
+		expect(Object.keys(parse(compose).services)).toEqual(['a'])
+		expect(env).toBe('A=1\n')
+
 		expect(await iconOf('jellyfin')).toBe('https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/jellyfin.png')
 		imageLoads.mockReturnValue(false)
 		expect(await iconOf('pihole')).toBe('https://icon.casaos.io/main/all/pihole.png')
