@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { reactive } from 'vue'
 import { openFleet } from '@/components/Fleet/entry'
 import { openStatistics } from '@/components/Stats/entry'
@@ -2129,7 +2129,7 @@ describe('health strip, rich cards', () => {
 		withNet.unmount()
 	})
 
-	it('starts the history again on the interface the samples name when none was known at first', async () => {
+	it('draws the curves of the interface the samples name when none was known at first, from the same read', async () => {
 		statsApi.series.mockClear()
 		const withNet = { ...series, series: [...series.series, { chart: 'network', name: 'rx:eth0', points: [[1005, 10, 10, 10]] }, { chart: 'network', name: 'tx:eth0', points: [[1005, 5, 5, 5]] }] }
 		statsApi.series.mockResolvedValueOnce(withNet).mockResolvedValueOnce(withNet)
@@ -2139,8 +2139,54 @@ describe('health strip, rich cards', () => {
 
 		wrapper.vm.$options.sockets['casaos:system:utilization'].call(wrapper.vm, utilization(1010, 70))
 		await settle()
-		expect(statsApi.series).toHaveBeenCalledTimes(2)
+		expect(statsApi.series).toHaveBeenCalledTimes(1)
 		expect(wrapper.vm.curves.rx).toEqual([{ t: 1005, v: 10 }])
+		wrapper.unmount()
+	})
+
+	// #270: with no pick, the lead of two busy ports used to flip the followed interface and read the history again each time
+	it('keeps the interface it follows when two busy ports take the lead in turn, and reads the history once', async () => {
+		localStorage.removeItem('networkId')
+		statsApi.series.mockClear()
+		statsApi.series.mockResolvedValue(series)
+		const wrapper = strip({ compactTiles: false, store: { getters: owner, state: { hardwareInfo: { ...hardwareInfo, net: [] } } } })
+		onTestFinished(() => {
+			statsApi.series.mockReset()
+			statsApi.series.mockImplementation(() => Promise.reject(new Error('404')))
+			wrapper.unmount()
+		})
+		await settle()
+		const onUtilization = wrapper.vm.$options.sockets['casaos:system:utilization']
+		const lead = (time, first) => {
+			const payload = utilization(time, 70)
+			payload.Properties.sys_net = JSON.stringify([
+				{ name: 'eno1', bytesSent: first ? 9e9 : 1e9, bytesRecv: 0, time },
+				{ name: 'enp2s0', bytesSent: first ? 1e9 : 9e9, bytesRecv: 0, time },
+			])
+			return payload
+		}
+		onUtilization.call(wrapper.vm, lead(1010, true))
+		await settle()
+		expect(wrapper.vm.iface).toBe('eno1')
+		const reads = statsApi.series.mock.calls.length
+		for (const [i, first] of [false, true, false].entries()) {
+			onUtilization.call(wrapper.vm, lead(1015 + i * 5, first))
+			await settle()
+			expect(wrapper.vm.iface).toBe('eno1')
+		}
+		expect(statsApi.series).toHaveBeenCalledTimes(reads)
+		expect(wrapper.vm.historyAvailable).toBe(true)
+	})
+
+	it('keeps the interface the home page first showed when the first sample puts another ahead', async () => {
+		localStorage.removeItem('networkId')
+		const net = [{ name: 'eno1', bytesSent: 9000, bytesRecv: 0, time: 1000 }, { name: 'enp2s0', bytesSent: 1000, bytesRecv: 0, time: 1000 }]
+		const wrapper = strip({ store: { getters: owner, state: { hardwareInfo: { ...hardwareInfo, net } } } })
+		expect(wrapper.vm.iface).toBe('eno1')
+		const payload = utilization(1005, 70)
+		payload.Properties.sys_net = JSON.stringify([{ ...net[0], bytesSent: 9100, time: 1005 }, { ...net[1], bytesSent: 10000, time: 1005 }])
+		wrapper.vm.$options.sockets['casaos:system:utilization'].call(wrapper.vm, payload)
+		expect(wrapper.vm.iface).toBe('eno1')
 		wrapper.unmount()
 	})
 

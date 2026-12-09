@@ -362,6 +362,8 @@ export default {
 			mem: info.mem || {},
 			disk: info.sys_disk || {},
 			net: info.net || [],
+			// the interface the figures follow without a pick, kept while it exists: the one shown from the first read (#270)
+			followed: (info.net || [])[followedInterface(info.net, localStorage.getItem('networkId'))]?.name || '',
 			gpu: gpuList(info.gpu),
 			// the apps that were given the graphics card; null while unknown (not the owner, an older AM, no card)
 			gpuApps: null,
@@ -1217,16 +1219,18 @@ export default {
 
 		// the interface is the one the Network widget shows
 		netIndex(list = this.net) {
-			return followedInterface(list, localStorage.getItem('networkId'))
+			return followedInterface(list, localStorage.getItem('networkId'), this.followed)
 		},
 
 		follow(sample) {
 			const index = this.netIndex(sample)
 			this.speed = netSpeed(this.net[index], sample[index])
 			this.net = sample
-			// an interface named only now, or another one chosen in the Network widget: its curve is another series
+			this.followed = sample[index]?.name || ''
+			// an interface named only now, or another one chosen in the Network widget: its curve is another series of the same read
 			if (this.history && this.iface !== this.historyIface) {
-				this.followHistory()
+				this.historyIface = this.iface
+				this.history.follow(this.iface)
 			}
 			// the box's clock, in seconds like the series, not the browser's
 			// a read without a curve for the interface gets none made up from the samples

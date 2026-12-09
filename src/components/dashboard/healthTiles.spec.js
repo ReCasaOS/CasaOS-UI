@@ -26,6 +26,12 @@ describe('followedInterface', () => {
 		expect(followedInterface(net, '7')).toBe(1)
 		expect(followedInterface(net, 'x')).toBe(1)
 	})
+	it('keeps the interface it already follows while it exists, even when another one carried more since', () => {
+		expect(followedInterface(net, null, 'eno1')).toBe(0)
+		expect(followedInterface(net, null, 'gone0')).toBe(1)
+		// a pick still wins
+		expect(followedInterface(net, '2', 'eno1')).toBe(2)
+	})
 	it('reads 0 on an empty list', () => {
 		expect(followedInterface([], null)).toBe(0)
 		expect(followedInterface(undefined, '3')).toBe(0)
