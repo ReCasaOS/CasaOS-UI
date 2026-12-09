@@ -78,13 +78,28 @@ it('keeps a pick made in the dropdown, and only a pick', () => {
 	localStorage.removeItem('networkId')
 	const net = [{ name: 'eno1', bytesSent: 1, bytesRecv: 1, time: 1 }, { name: 'enp2s0', bytesSent: 9, bytesRecv: 9, time: 1 }]
 	const wrapper = shallowMount(Network, { global: { mocks: { $t: key => key, $store: { state: { hardwareInfo: { net: [net[0]] } } } } } })
-	// a second interface shows up after the mount: the default moves to it without being kept
-	wrapper.vm.buildDatas(net)
-	expect(wrapper.vm.networkId).toBe(1)
-	expect(localStorage.getItem('networkId')).toBeNull()
-	wrapper.vm.pick(0)
+	// a second interface shows up after the mount: the default stays on the one it follows, and is not kept
 	wrapper.vm.buildDatas(net)
 	expect(wrapper.vm.networkId).toBe(0)
-	expect(localStorage.getItem('networkId')).toBe('0')
+	expect(localStorage.getItem('networkId')).toBeNull()
+	wrapper.vm.pick(1)
+	wrapper.vm.buildDatas(net)
+	expect(wrapper.vm.networkId).toBe(1)
+	expect(localStorage.getItem('networkId')).toBe('1')
 	localStorage.removeItem('networkId')
+})
+
+it('keeps the interface it follows when two busy ports take the lead in turn', () => {
+	localStorage.removeItem('networkId')
+	const net = (time, first) => [
+		{ name: 'eno1', bytesSent: first ? 9e9 : 1e9, bytesRecv: 0, time },
+		{ name: 'enp2s0', bytesSent: first ? 1e9 : 9e9, bytesRecv: 0, time },
+	]
+	const wrapper = shallowMount(Network, { global: { mocks: { $t: key => key, $store: { state: { hardwareInfo: { net: net(10, true) } } } } } })
+	expect(wrapper.vm.networkId).toBe(0)
+	for (const [i, first] of [false, true, false].entries()) {
+		wrapper.vm.buildDatas(net(12 + i * 2, first))
+		expect(wrapper.vm.networkId).toBe(0)
+	}
+	expect(localStorage.getItem('networkId')).toBeNull()
 })

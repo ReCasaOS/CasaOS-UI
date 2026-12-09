@@ -7,6 +7,8 @@ const EMPTY = () => hostCurves(null)
 
 export function createHostHistory({ fetch = () => statsApi.series('core', 'host', 'live'), iface, onChange = () => {}, isHidden } = {}) {
 	let curves = EMPTY()
+	// the last read, so another interface's curves need no read of their own
+	let read = null
 	let ok = false
 	let stopped = true
 
@@ -16,7 +18,8 @@ export function createHostHistory({ fetch = () => statsApi.series('core', 'host'
 		async run() {
 			let next = null
 			try {
-				next = hostCurves(await fetch(), { iface })
+				read = await fetch()
+				next = hostCurves(read, { iface })
 			} catch {
 				// a refused or failed read leaves the cards without history
 			}
@@ -43,6 +46,15 @@ export function createHostHistory({ fetch = () => statsApi.series('core', 'host'
 			poller.stop()
 		},
 		visibilityChanged,
+		// the whole series holds every interface: another one's curves come from the last read
+		follow(name) {
+			iface = name
+			if (ok) {
+				const { rx, tx } = hostCurves(read, { iface })
+				curves = { ...curves, rx, tx }
+				onChange()
+			}
+		},
 		curves: () => curves,
 		available: () => ok,
 		// t in Unix seconds like the series; values at the cards' scale

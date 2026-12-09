@@ -70,6 +70,8 @@ export default {
 		return {
 			initNetwork: net,
 			networkId: followedInterface(net, localStorage.getItem('networkId')),
+			// without a pick, the interface followed so far stays while it exists (#270)
+			followed: '',
 			networks: [],
 			currentUpSpeed: 0,
 			currentDownSpeed: 0,
@@ -215,7 +217,8 @@ export default {
 				this.networks[index][1].cacheData = el.bytesRecv
 				this.networks[index][1].cacheTime = el.time
 			})
-			this.networkId = followedInterface(data, localStorage.getItem('networkId'))
+			this.networkId = followedInterface(data, localStorage.getItem('networkId'), this.followed || this.initNetwork[this.networkId]?.name)
+			this.followed = data[this.networkId]?.name || ''
 			// Vue 3 sees the pushes above; vue3-apexcharts watches the series prop deep
 			// and redraws, so the updateSeries() call Vue 2 needed is gone.
 			if (this.networks) {
