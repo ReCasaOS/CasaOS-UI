@@ -369,4 +369,17 @@ describe('the menu from the keyboard', () => {
 		expect(document.activeElement.matches('.app-menu-trigger')).toBe(true)
 		wrapper.unmount()
 	})
+
+	// the opening moves the focus into the menu a moment later: closed before that, the focus stays on the button
+	it('keeps the focus on its button when Escape comes before the menu took it', async () => {
+		const wrapper = await card({}, WRITER)
+		wrapper.vm.$refs.dro.isActive = true
+		await wrapper.vm.$nextTick()
+		key('Escape')
+		await new Promise(resolve => setTimeout(resolve, 50))
+		await flushPromises()
+		expect(wrapper.vm.$refs.dro.isActive).toBe(false)
+		expect(document.activeElement.matches('.app-menu-trigger')).toBe(true)
+		wrapper.unmount()
+	})
 })
