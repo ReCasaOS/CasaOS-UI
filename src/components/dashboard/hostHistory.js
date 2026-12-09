@@ -10,7 +10,8 @@ export function createHostHistory({ fetch = () => statsApi.series('core', 'host'
 	// the last read, so another interface's curves need no read of their own
 	let read = null
 	// the network curves of the interfaces left since that read, with the live points they got meanwhile
-	let left = {}
+	// a Map: an interface name is data, never an inherited property
+	const left = new Map()
 	let ok = false
 	let stopped = true
 
@@ -21,7 +22,7 @@ export function createHostHistory({ fetch = () => statsApi.series('core', 'host'
 			let next = null
 			try {
 				read = await fetch()
-				left = {}
+				left.clear()
 				next = hostCurves(read, { iface })
 			} catch {
 				// a refused or failed read leaves the cards without history
@@ -52,8 +53,8 @@ export function createHostHistory({ fetch = () => statsApi.series('core', 'host'
 		// the whole series holds every interface: another one's curves come from the last read
 		follow(name) {
 			if (ok) {
-				left[iface] = { rx: curves.rx, tx: curves.tx }
-				const { rx, tx } = left[name] ?? hostCurves(read, { iface: name })
+				left.set(iface, { rx: curves.rx, tx: curves.tx })
+				const { rx, tx } = left.get(name) ?? hostCurves(read, { iface: name })
 				curves = { ...curves, rx, tx }
 				onChange()
 			}

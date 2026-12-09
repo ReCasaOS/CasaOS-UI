@@ -60,6 +60,16 @@ describe('createHostHistory', () => {
 		h.stop()
 	})
 
+	it('reads an interface named like an object property from the last read', async () => {
+		const h = createHostHistory({ fetch: async () => response, iface: 'eth0', isHidden: () => false })
+		h.start()
+		await vi.advanceTimersByTimeAsync(0)
+		h.follow('constructor')
+		expect(h.curves().rx).toEqual([])
+		expect(h.curves().tx).toEqual([])
+		h.stop()
+	})
+
 	it('extends the curves with a pushed sample and tells onChange', async () => {
 		const onChange = vi.fn()
 		const h = createHostHistory({ fetch: async () => response, isHidden: () => false, onChange })
