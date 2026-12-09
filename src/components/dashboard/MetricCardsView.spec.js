@@ -217,6 +217,23 @@ describe('metric cards', () => {
 		expect(text(one, 'storage')).toContain('60 GB free · 1 disk')
 	})
 
+	it('lists each drive in the Storage card with what it holds, from two drives on, four at most', () => {
+		const rows = [
+			{ ...drives[0], percent: 19, detail: '174 GB / 876 GB' },
+			{ ...drives[1], percent: 10, detail: '204 MB / 1.93 GB' },
+		]
+		const two = cards({ drives: rows }).find('[data-key="storage"]')
+		expect(two.findAll('.drive-list li').map(li => li.text())).toEqual(['System drive174 GB / 876 GB', 'Data 1 (sdb)204 MB / 1.93 GB'])
+		expect(two.find('.drive-list .card-bar span').attributes('style')).toContain('width: 19%')
+
+		// one drive is the card's own figure, said once
+		expect(cards({ drives: rows.slice(0, 1) }).find('.drive-list').exists()).toBe(false)
+
+		const many = cards({ drives: [...rows, { ...drives[2], percent: 5 }, { key: 'sdd', name: 'D', percent: 1 }, { key: 'sde', name: 'E', percent: 1 }, { key: 'sdf', name: 'F', percent: 1 }] })
+		expect(many.findAll('.drive-list li')).toHaveLength(5)
+		expect(many.find('.drive-list li:last-child').text()).toBe('+2')
+	})
+
 	it('writes the CPU units the way the interface language does', () => {
 		const wrapper = cards({ cpu: { percent: 20, num: 4, freq: 3400, temperature: 45 }, watts: 41.3 }, 'fr_fr')
 		expect(wrapper.find('[data-key="cpu"] .card-sub').text()).toBe('4 cores · 3,4 GHz')
