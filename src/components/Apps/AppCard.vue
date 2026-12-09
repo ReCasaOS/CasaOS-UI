@@ -894,6 +894,10 @@ export default {
 				// measure once it is shown, then ask Buefy to place it again
 				this.$nextTick(() => setTimeout(async () => {
 					await this.placeMenu()
+					// closed meanwhile (an Escape right after opening): the focus went back to the button, leave it there
+					if (!this.$refs.dro?.isActive) {
+						return
+					}
 					// into the menu, so that the arrows move in it at once; the mouse leaves no ring (focus-visible)
 					this.menuItems()[0]?.focus({ preventScroll: true })
 				}, 0))
