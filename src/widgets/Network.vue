@@ -9,8 +9,8 @@
 					{{ $t('Network Status') }}
 				</div>
 				<div class="is-flex-shrink-0">
-					<b-dropdown v-if="initNetwork.length > 0" v-model="networkId" :mobile-modal="false" animation="fade1"
-						aria-role="list" class="netowrk-dropdown" position="is-bottom-left">
+					<b-dropdown v-if="initNetwork.length > 0" :model-value="networkId" :mobile-modal="false" animation="fade1"
+						aria-role="list" class="netowrk-dropdown" position="is-bottom-left" @update:model-value="pick">
 						<template #trigger="{ active }">
 							<b-button :icon-right="active ? 'up-outline' : 'down-outline'"
 								:label="initNetwork[networkId].name" icon-pack="casa" type="is-primary" />
@@ -51,6 +51,7 @@
 <script>
 import { defineAsyncComponent } from 'vue'
 // import VueApexCharts from 'vue3-apexcharts'
+import { followedInterface } from '@/components/dashboard/healthTiles'
 import { mixin } from '@/mixins/mixin'
 
 export default {
@@ -65,9 +66,10 @@ export default {
 		VueApexCharts: defineAsyncComponent(() => import('vue3-apexcharts')),
 	},
 	data() {
+		const net = this.$store.state.hardwareInfo.net || []
 		return {
-			initNetwork: [],
-			networkId: 0,
+			initNetwork: net,
+			networkId: followedInterface(net, localStorage.getItem('networkId')),
 			networks: [],
 			currentUpSpeed: 0,
 			currentDownSpeed: 0,
@@ -156,27 +158,20 @@ export default {
 			},
 		}
 	},
-	created() {
-		this.initNetwork = this.$store.state.hardwareInfo.net
-
-		// select the network last time
-		localStorage.getItem('networkId') && (this.networkId = localStorage.getItem('networkId'))
-	},
-
 	watch: {
 		// a session without the message bus has the box's load read again into the store (Home.vue)
 		'$store.state.hardwareInfo': function (info) {
 			this.initNetwork = info.net
 			this.buildDatas(info.net)
 		},
-		networkId(val, oldVal) {
-			if (val !== oldVal) {
-				localStorage.setItem('networkId', val)
-			}
-		},
 	},
 
 	methods: {
+		// only a pick is kept for this browser: the default follows the busiest interface (#270)
+		pick(index) {
+			this.networkId = index
+			localStorage.setItem('networkId', index)
+		},
 		buildDatas(data) {
 			if (data.length == 0) {
 				return
@@ -220,7 +215,7 @@ export default {
 				this.networks[index][1].cacheData = el.bytesRecv
 				this.networks[index][1].cacheTime = el.time
 			})
-			this.networkId = this.networkId > this.networks.length - 1 ? 0 : this.networkId
+			this.networkId = followedInterface(data, localStorage.getItem('networkId'))
 			// Vue 3 sees the pushes above; vue3-apexcharts watches the series prop deep
 			// and redraws, so the updateSeries() call Vue 2 needed is gone.
 			if (this.networks) {

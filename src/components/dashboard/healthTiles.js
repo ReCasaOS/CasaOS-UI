@@ -15,6 +15,19 @@ export function percent(used, total) {
 	return Math.min(100, Math.floor(u * 100 / t))
 }
 
+// The interface the network figures follow: the one picked in the Network widget (an index, kept per browser),
+// else the one that carried the most bytes. Index 0 can be a port with no cable, which a browser that never picked
+// one (a phone) showed at 0 Bytes/s (#270).
+export function followedInterface(list, saved) {
+	const items = Array.isArray(list) ? list : []
+	const wanted = saved === null || saved === undefined || saved === '' ? -1 : Number(saved)
+	if (Number.isInteger(wanted) && wanted >= 0 && wanted < items.length) {
+		return wanted
+	}
+	const carried = item => (Number(item?.bytesSent) || 0) + (Number(item?.bytesRecv) || 0)
+	return items.reduce((best, item, index) => (carried(item) > carried(items[best]) ? index : best), 0)
+}
+
 // bytes per second between two samples of one interface, null until there are two
 // (a counter that went back, an interface that was reset, reads as no traffic)
 export function netSpeed(prev, cur) {

@@ -41,3 +41,50 @@ it('follows the network read again into the store', async () => {
 	await wrapper.vm.$nextTick()
 	expect(wrapper.vm.initNetwork).toEqual([{ name: 'eth0', bytesSent: 1000, bytesRecv: 2000, time: 10 }])
 })
+
+// #270: a browser that never picked an interface (a phone) followed index 0, a port with no traffic
+it('follows the busiest interface when this browser never picked one', async () => {
+	localStorage.removeItem('networkId')
+	const net = time => [
+		{ name: 'eno1', bytesSent: 1000, bytesRecv: 2000, time },
+		{ name: 'enp2s0', bytesSent: time * 2048, bytesRecv: time * 4096, time },
+	]
+	const wrapper = shallowMount(Network, {
+		global: { mocks: { $t: key => key, $store: { state: { hardwareInfo: { net: net(10) } } } } },
+	})
+	const onUtilization = wrapper.vm.$options.sockets['casaos:system:utilization']
+	onUtilization.call(wrapper.vm, { Properties: { sys_net: JSON.stringify(net(10)) } })
+	onUtilization.call(wrapper.vm, { Properties: { sys_net: JSON.stringify(net(12)) } })
+	await wrapper.vm.$nextTick()
+
+	expect(wrapper.vm.networkId).toBe(1)
+	expect(wrapper.vm.currentDownSpeed).toBe('4')
+	// the default is not a choice: nothing is kept for this browser
+	expect(localStorage.getItem('networkId')).toBeNull()
+})
+
+it('keeps the interface this browser picked, and survives a pick the box no longer has', () => {
+	const net = [{ name: 'eno1', bytesSent: 1, bytesRecv: 1, time: 1 }, { name: 'enp2s0', bytesSent: 9, bytesRecv: 9, time: 1 }]
+	const mount = () => shallowMount(Network, { global: { mocks: { $t: key => key, $store: { state: { hardwareInfo: { net } } } } } })
+	localStorage.setItem('networkId', '0')
+	expect(mount().vm.networkId).toBe(0)
+	// a USB adapter unplugged since: the widget used to throw on initNetwork[5].name
+	localStorage.setItem('networkId', '5')
+	expect(mount().vm.networkId).toBe(1)
+	localStorage.removeItem('networkId')
+})
+
+it('keeps a pick made in the dropdown, and only a pick', () => {
+	localStorage.removeItem('networkId')
+	const net = [{ name: 'eno1', bytesSent: 1, bytesRecv: 1, time: 1 }, { name: 'enp2s0', bytesSent: 9, bytesRecv: 9, time: 1 }]
+	const wrapper = shallowMount(Network, { global: { mocks: { $t: key => key, $store: { state: { hardwareInfo: { net: [net[0]] } } } } } })
+	// a second interface shows up after the mount: the default moves to it without being kept
+	wrapper.vm.buildDatas(net)
+	expect(wrapper.vm.networkId).toBe(1)
+	expect(localStorage.getItem('networkId')).toBeNull()
+	wrapper.vm.pick(0)
+	wrapper.vm.buildDatas(net)
+	expect(wrapper.vm.networkId).toBe(0)
+	expect(localStorage.getItem('networkId')).toBe('0')
+	localStorage.removeItem('networkId')
+})
