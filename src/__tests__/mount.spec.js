@@ -88,6 +88,7 @@ const state = {
 	searchEngineSwitch: true,
 	appLaunchInIframe: false,
 	appLaunchExceptions: [],
+	appLaunchInstalledNewTab: false,
 	hardwareInfo: { cpu: { num: 1, percent: 0 }, mem: { total: 1, used: 0 }, net: [], disk: {} },
 	user: { username: 'tester', avatar: '', role: 'admin' },
 	currentPath: '/',

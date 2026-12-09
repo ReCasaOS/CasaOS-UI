@@ -21,6 +21,7 @@ export default {
 			return shouldOpenInNewWindow(appInfo, {
 				inIframe: this.$store.state.appLaunchInIframe,
 				exceptions: this.$store.state.appLaunchExceptions,
+				installedInNewTab: this.$store.state.appLaunchInstalledNewTab,
 			})
 		},
 		// An app says where its web interface is with a published port or an index. The

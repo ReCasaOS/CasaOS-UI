@@ -21,6 +21,19 @@
 					<p class="is-size-7 _has-text-gray">
 						{{ $t('When this is off, every app opens in a new browser tab.') }}
 					</p>
+
+					<!-- CasaOS#276: every installed app to a tab at once, the built-in ones still inside -->
+					<template v-if="inIframe">
+						<b-field class="mb-0 mt-3">
+							<b-switch v-model="installedInNewTab" data-installed-new-tab>
+								{{ $t('Open installed apps in a new tab') }}
+							</b-switch>
+						</b-field>
+
+						<p class="is-size-7 _has-text-gray">
+							{{ $t('Built-in apps such as Files and the App Store still open inside CasaOS.') }}
+						</p>
+					</template>
 				</div>
 			</section>
 
@@ -43,32 +56,35 @@
 						</div>
 					</div>
 
-					<p class="_group">{{ $t('Installed apps') }}</p>
+					<!-- with every installed app in a tab, ticking one of them would change nothing -->
+					<template v-if="!installedInNewTab">
+						<p class="_group">{{ $t('Installed apps') }}</p>
 
-					<b-message v-if="loadError" size="is-small" type="is-warning">
-						{{ loadError }}
-					</b-message>
+						<b-message v-if="loadError" size="is-small" type="is-warning">
+							{{ loadError }}
+						</b-message>
 
-					<b-loading v-model="isLoading" :is-full-page="false" />
+						<b-loading v-model="isLoading" :is-full-page="false" />
 
-					<div v-if="!isLoading && !loadError && apps.length === 0" class="is-size-7 _has-text-gray">
-						{{ $t('No other app is installed yet.') }}
-					</div>
-
-					<div class="_apps">
-						<div v-for="app in apps" :key="app.id" class="app-launch-modal__row">
-							<b-checkbox :model-value="isExcepted(app.id)" @update:model-value="toggleException(app.id)">
-								{{ app.title }}
-							</b-checkbox>
+						<div v-if="!isLoading && !loadError && apps.length === 0" class="is-size-7 _has-text-gray">
+							{{ $t('No other app is installed yet.') }}
 						</div>
-					</div>
+
+						<div class="_apps">
+							<div v-for="app in apps" :key="app.id" class="app-launch-modal__row">
+								<b-checkbox :model-value="isExcepted(app.id)" @update:model-value="toggleException(app.id)">
+									{{ app.title }}
+								</b-checkbox>
+							</div>
+						</div>
+					</template>
 				</div>
 			</section>
 		</section>
 
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
 			<b-button :label="$t('Cancel')" rounded @click="$emit('close')" />
-			<b-button :label="$t('Save')" rounded type="is-primary" @click="save" />
+			<b-button :label="$t('Save')" :loading="saving" rounded type="is-primary" @click="save" />
 		</footer>
 	</div>
 </template>
@@ -77,7 +93,7 @@
 import { hasFleet } from '@/components/Fleet/entry'
 import { hasLogs } from '@/components/Logs/entry'
 import { hasVirtualMachines } from '@/components/VirtualMachines/entry'
-import { APP_STORE_LAUNCH_ID, FILES_LAUNCH_ID, FLEET_LAUNCH_ID, LOGS_LAUNCH_ID, STATS_LAUNCH_ID, VMS_LAUNCH_ID } from '@/mixins/app/appLaunchPreference'
+import { APP_LAUNCH_SERVER_KEY, APP_STORE_LAUNCH_ID, FILES_LAUNCH_ID, FLEET_LAUNCH_ID, LOGS_LAUNCH_ID, STATS_LAUNCH_ID, toServerPreference, VMS_LAUNCH_ID } from '@/mixins/app/appLaunchPreference'
 
 export default {
 	name: 'AppLaunchModal',
@@ -85,6 +101,8 @@ export default {
 		return {
 			inIframe: this.$store.state.appLaunchInIframe,
 			exceptions: [...(this.$store.state.appLaunchExceptions || [])],
+			installedInNewTab: this.$store.state.appLaunchInstalledNewTab === true,
+			saving: false,
 			apps: [],
 			hasVMs: false,
 			logsAvailable: false,
@@ -96,7 +114,7 @@ export default {
 	computed: {
 		// how many of the apps listed are ticked; an exception kept for an app that is gone is not counted
 		tickedCount() {
-			return [...this.builtins, ...this.apps].filter(app => this.isExcepted(app.id)).length
+			return [...this.builtins, ...(this.installedInNewTab ? [] : this.apps)].filter(app => this.isExcepted(app.id)).length
 		},
 		// the account's own: the dialog is also mounted without the store's getters (its specs), the owner's then
 		canWrite() {
@@ -173,9 +191,32 @@ export default {
 				: [...this.exceptions, id]
 		},
 
-		save() {
+		// this browser first, then the account's copy on the box, so the choice follows the account to its other devices
+		async save() {
 			this.$store.commit('SET_APP_LAUNCH_IN_IFRAME', this.inIframe)
 			this.$store.commit('SET_APP_LAUNCH_EXCEPTIONS', this.exceptions)
+			this.$store.commit('SET_APP_LAUNCH_INSTALLED_NEW_TAB', this.installedInNewTab)
+			this.saving = true
+			let kept = false
+			try {
+				const res = await this.$api.users.setCustomStorage(APP_LAUNCH_SERVER_KEY, toServerPreference({
+					inIframe: this.inIframe,
+					exceptions: this.exceptions,
+					installedInNewTab: this.installedInNewTab,
+				}))
+				kept = res && res.data && res.data.success === 200
+			} catch {
+				kept = false
+			}
+			this.saving = false
+			if (!kept) {
+				this.$buefy.toast.open({
+					message: this.$t('Saved on this browser only: the box could not keep it for your account.'),
+					type: 'is-warning',
+					position: 'is-top',
+					duration: 5000,
+				})
+			}
 			this.$emit('close')
 		},
 	},

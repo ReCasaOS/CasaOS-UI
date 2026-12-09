@@ -2,6 +2,7 @@ import { getDefaultWallpaperPath, normalizeWallpaperPath } from '@/components/wa
 import {
 	APP_LAUNCH_EXCEPTIONS_KEY,
 	APP_LAUNCH_IFRAME_KEY,
+	APP_LAUNCH_INSTALLED_NEW_TAB_KEY,
 } from '@/mixins/app/appLaunchPreference'
 import { cacheLoginStyle, LOGIN_STYLES } from '@/views/loginStyle'
 import { emptyUser, FILE_SORT_STORAGE_KEY } from './state'
@@ -20,6 +21,11 @@ const mutations = {
 	SET_APP_LAUNCH_EXCEPTIONS(state, val) {
 		state.appLaunchExceptions = val
 		localStorage.setItem(APP_LAUNCH_EXCEPTIONS_KEY, JSON.stringify(val))
+	},
+
+	SET_APP_LAUNCH_INSTALLED_NEW_TAB(state, val) {
+		state.appLaunchInstalledNewTab = val
+		localStorage.setItem(APP_LAUNCH_INSTALLED_NEW_TAB_KEY, String(val))
 	},
 
 	SET_REFRESH_TOKEN(state, token) {

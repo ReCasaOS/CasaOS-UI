@@ -80,7 +80,7 @@ import SideBar from '@/components/SideBar.vue'
 import { createPoller } from '@/components/Stats/poller'
 import TopBar from '@/components/TopBar.vue'
 import events from '@/events/events'
-import { builtinOpensInNewTab, FILES_LAUNCH_ID } from '@/mixins/app/appLaunchPreference'
+import { builtinOpensInNewTab, FILES_LAUNCH_ID, loadAccountAppLaunch } from '@/mixins/app/appLaunchPreference'
 import { mixin } from '@/mixins/mixin'
 import { knownLanguage } from '@/plugins/language'
 import { openPage } from '@/router/pageTabs'
@@ -192,6 +192,7 @@ export default {
 		 * @return {*}
 		 */
 		async getConfig() {
+			this.loadAppLaunch()
 			let systemConfig = await this.$api.users.getCustomStorage('system')
 			if (systemConfig.data.success != 200 || systemConfig.data.data == '') {
 				const barData = {
@@ -222,6 +223,11 @@ export default {
 			}
 			this.barData = config
 			this.isLoading = false
+		},
+
+		// The account's App launching choice, kept on the box (CasaOS#276). Not awaited: the home does not wait for it.
+		loadAppLaunch() {
+			return loadAccountAppLaunch(this.$api, this.$store)
 		},
 
 		/**
