@@ -9,10 +9,10 @@
 		<div v-if="item.app_type !== 'system' && !isUninstalling && hasActions" :class="{ 'is-open': dropState }" class="action-btn">
 			<!-- the button inside the trigger is the one tab stop: Buefy's own trigger box is taken out of the order -->
 			<b-dropdown ref="dro" :mobile-modal="false" :triggers="['contextmenu', 'click']" animation="fade1"
-				append-to-body aria-role="list" class="app-card-drop" :position="dropdownPosition" :trigger-tabindex="-1"
+				append-to-body class="app-card-drop" :position="dropdownPosition" :trigger-tabindex="-1"
 				@active-change="setDropState">
 				<template #trigger>
-					<button :aria-expanded="String(dropState)" :aria-label="$t('App menu')" aria-haspopup="true" class="app-menu-trigger" type="button" @click="handleDorpdownPosition">
+					<button :aria-controls="menuId" :aria-expanded="String(dropState)" :aria-label="$t('App menu')" class="app-menu-trigger" type="button" @click="handleDorpdownPosition">
 						<b-icon class="is-clickable" icon="dots-vertical-outline" pack="casa" />
 					</button>
 				</template>
@@ -20,7 +20,7 @@
 				<!-- CasaOS#273: the entries grouped as in the Settings menu. Each keeps the condition it had in the flat
 					list: `menu` holds them all, and a group shows only when one of its entries does. -->
 				<b-dropdown-item :focusable="false" aria-role="menu-item" custom :style="menuStyle">
-					<div ref="menu" :aria-label="containerName" class="app-menu" role="group" @keydown="onMenuKey">
+					<div :id="menuId" ref="menu" :aria-label="containerName" class="app-menu" role="group" @keydown="onMenuKey">
 						<!-- a phone shows the menu as a sheet: the veil behind it takes the tap that closes it, not the card under it -->
 						<div class="app-menu-veil" @click.stop="closeMenu"></div>
 
@@ -604,6 +604,10 @@ export default {
 				uninstall: w && !this.isLinkApp && app,
 			}
 		},
+		// what the menu button names as the panel it opens: a disclosure, its entries native buttons and links
+		menuId() {
+			return `app-menu-${this.$.uid}`
+		},
 		// a group shows its title only when it has an entry
 		groups() {
 			const m = this.menu
@@ -713,8 +717,13 @@ export default {
 			})
 		},
 		toggleFavorite() {
+			const fromMenu = this.$refs.menu?.contains(document.activeElement)
 			this.closeMenu()
 			this.$emit('toggleFavorite', this.item)
+			// from the keyboard, the focus goes back to the menu button rather than to the closed menu
+			if (fromMenu) {
+				this.$nextTick(() => this.$el.querySelector?.('.app-menu-trigger')?.focus())
+			}
 		},
 		// The menu button and the state link have their own click; a card at work is not opened a second time. Their click is
 		// left to go up: it is what closes a menu left open on another card.
@@ -905,7 +914,8 @@ export default {
 				return
 			}
 			const rect = trigger.getBoundingClientRect()
-			const horizontal = this.dropdownPosition.split('-')[2]
+			// measured here too: a right-click opens the menu without the button's click
+			const horizontal = rect.left + menu.offsetWidth <= window.innerWidth ? 'right' : 'left'
 			const { side, maxHeight } = menuPlace(rect.top, window.innerHeight - rect.bottom, menu.offsetHeight)
 			this.dropdownPosition = `is-${side}-${horizontal}`
 			// 18px: the padding (0.5rem each side) and the border of the menu around its item
@@ -1898,6 +1908,8 @@ export default {
   }
 
   .app-menu-facts {
+    // a long version has no space to break at
+    overflow-wrap: anywhere;
     font-size: 0.75rem;
     line-height: 1rem;
     color: var(--casa-text-hint);

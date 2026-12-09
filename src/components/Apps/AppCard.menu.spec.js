@@ -271,6 +271,9 @@ describe('the menu from the keyboard', () => {
 		const trigger = wrapper.find('.app-menu-trigger')
 		expect(trigger.element.tagName).toBe('BUTTON')
 		expect(trigger.attributes('aria-label')).toBe('App menu')
+		// a disclosure of native buttons, not an ARIA menu: it names the panel it opens
+		expect(trigger.attributes('aria-haspopup')).toBeUndefined()
+		expect(document.getElementById(trigger.attributes('aria-controls')).classList).toContain('app-menu')
 		// Buefy's own box around it is no second tab stop
 		expect(wrapper.find('.dropdown-trigger').attributes('tabindex')).toBe('-1')
 		wrapper.unmount()
@@ -319,6 +322,16 @@ describe('the menu from the keyboard', () => {
 		key('ArrowDown')
 		expect(focused()).toBe('Start')
 		owner.unmount()
+	})
+
+	it('gives the focus back to its button after the star, used from the keyboard', async () => {
+		const wrapper = await card({}, WRITER, { compact: true })
+		document.querySelector('[data-favorite]').focus()
+		document.querySelector('[data-favorite]').click()
+		await flushPromises()
+		expect(wrapper.emitted('toggleFavorite')).toHaveLength(1)
+		expect(document.activeElement.matches('.app-menu-trigger')).toBe(true)
+		wrapper.unmount()
 	})
 
 	it('closes on Escape and gives the focus back to its button', async () => {
