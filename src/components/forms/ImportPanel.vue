@@ -97,6 +97,7 @@
 <script>
 import composerize from 'composerize'
 import { parse, stringify } from 'yaml'
+import { guessedIcon, iconFallback } from '@/components/Apps/appIcon'
 import { APP_NAME, asWritten, composeInfo, withInstallEnv } from './installEnv'
 
 export default {
@@ -161,10 +162,10 @@ export default {
 		 * @description: Emit Event to tell parent Update
 		 * @return {*} void
 		 */
-		emitSubmit() {
+		async emitSubmit() {
 			switch (this.activeTab) {
 				case 0:
-					this.dockerComposeCommands = this.addTitleToYaml(this.dockerComposeCommands)
+					this.dockerComposeCommands = await this.addTitleToYaml(this.dockerComposeCommands)
 					this.errors = ''
 					this.$emit('update', this.dockerComposeCommands, this.envText)
 					this.$emit('close')
@@ -172,7 +173,7 @@ export default {
 				case 1: {
 					const cleanedCommand = this.dockerCliCommands.replace(/`#.*?`/g, '').replace(/#.*$/gm, '').trim()
 					this.dockerComposeCommands = composerize(cleanedCommand)
-					this.dockerComposeCommands = this.addTitleToYaml(this.dockerComposeCommands)
+					this.dockerComposeCommands = await this.addTitleToYaml(this.dockerComposeCommands)
 					this.$emit('update', this.dockerComposeCommands)
 					this.$emit('close')
 					break
@@ -189,7 +190,7 @@ export default {
 			}
 		},
 
-		addTitleToYaml(yaml) {
+		async addTitleToYaml(yaml) {
 			const yamlObj = parse(yaml)
 			if (yamlObj['x-casaos'] !== undefined)
 				return yaml
@@ -200,7 +201,8 @@ export default {
 			yamlObj['x-casaos'] = {}
 			yamlObj['x-casaos'].title = {}
 			yamlObj['x-casaos'].title.en_us = serviceName
-			yamlObj['x-casaos'].icon = `https://icon.casaos.io/main/all/${serviceName}.png`
+			const icon = guessedIcon(serviceName)
+			yamlObj['x-casaos'].icon = (await iconFallback(icon)) || icon
 			return stringify(yamlObj)
 		},
 

@@ -1449,19 +1449,6 @@ export default {
 		},
 
 		/**
-		 * @description: Get App icon form image
-		 * @param {*} image
-		 * @return {*}
-		 */
-		getIconFromImage(image) {
-			if (image == '') {
-				return ''
-			} else {
-				const appIcon = image.split(':')[0].split('/').pop()
-				return `https://icon.casaos.io/main/all/${appIcon}.png`
-			}
-		},
-		/**
 		 * @description: Back to prev Step
 		 * @param {*}
 		 * @return {*} void

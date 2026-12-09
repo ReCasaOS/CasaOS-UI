@@ -266,6 +266,7 @@ import CommandsInput from '../forms/CommandsInput.vue'
 import EnvInputGroup from '../forms/EnvInputGroup.vue'
 import InputGroup from '../forms/InputGroup.vue'
 import Ports from '../forms/Ports.vue'
+import { guessedIcon, iconFallback, iconNameFromImage } from './appIcon'
 import { joinLabels, labelProblems, splitLabels } from './composeLabels'
 import { normalizeVolume, resolveAppID } from './composeVolumes'
 import FoldCard from './FoldCard.vue'
@@ -752,22 +753,13 @@ export default {
 		 * @return {*} void
 		 */
 		changeIcon(image) {
-			// set this.configData['x-casaos'].icon
-			this.configData['x-casaos'].icon = this.getIconFromImage(image)
-		},
-
-		/**
-		 * @description: Get App icon form image
-		 * @param {*} image
-		 * @return {*}
-		 */
-		getIconFromImage(image) {
-			if (image === '') {
-				return ''
-			} else {
-				const appIcon = image.split(':')[0].split('/').pop()
-				return `https://icon.casaos.io/main/all/${appIcon}.png`
-			}
+			const icon = guessedIcon(iconNameFromImage(image))
+			this.configData['x-casaos'].icon = icon
+			iconFallback(icon).then((other) => {
+				// only if nothing changed the icon meanwhile (a later keystroke, the person's own URL)
+				if (other && this.configData['x-casaos'].icon === icon)
+					this.configData['x-casaos'].icon = other
+			})
 		},
 
 		/**
