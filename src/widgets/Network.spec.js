@@ -103,3 +103,13 @@ it('keeps the interface it follows when two busy ports take the lead in turn', (
 	}
 	expect(localStorage.getItem('networkId')).toBeNull()
 })
+
+// #270 again: a widget that starts before any interface is known must not take index 0 of the first sample as kept
+it('follows the busiest interface of the first sample when it started with none', async () => {
+	localStorage.removeItem('networkId')
+	const $store = reactive({ state: { hardwareInfo: { net: [] } } })
+	const wrapper = shallowMount(Network, { global: { mocks: { $t: key => key, $store } } })
+	$store.state.hardwareInfo = { net: [{ name: 'eno1', bytesSent: 10, bytesRecv: 20, time: 10 }, { name: 'enp2s0', bytesSent: 5e6, bytesRecv: 9e6, time: 10 }] }
+	await wrapper.vm.$nextTick()
+	expect(wrapper.vm.networkId).toBe(1)
+})

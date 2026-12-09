@@ -2178,6 +2178,18 @@ describe('health strip, rich cards', () => {
 		expect(wrapper.vm.historyAvailable).toBe(true)
 	})
 
+	it('keeps the interface the home page first showed when the first sample puts another ahead', async () => {
+		localStorage.removeItem('networkId')
+		const net = [{ name: 'eno1', bytesSent: 9000, bytesRecv: 0, time: 1000 }, { name: 'enp2s0', bytesSent: 1000, bytesRecv: 0, time: 1000 }]
+		const wrapper = strip({ store: { getters: owner, state: { hardwareInfo: { ...hardwareInfo, net } } } })
+		expect(wrapper.vm.iface).toBe('eno1')
+		const payload = utilization(1005, 70)
+		payload.Properties.sys_net = JSON.stringify([{ ...net[0], bytesSent: 9100, time: 1005 }, { ...net[1], bytesSent: 10000, time: 1005 }])
+		wrapper.vm.$options.sockets['casaos:system:utilization'].call(wrapper.vm, payload)
+		expect(wrapper.vm.iface).toBe('eno1')
+		wrapper.unmount()
+	})
+
 	it('shows the cards without curves when the history cannot be read', async () => {
 		const wrapper = strip({ compactTiles: false })
 		await settle()

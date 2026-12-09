@@ -362,8 +362,8 @@ export default {
 			mem: info.mem || {},
 			disk: info.sys_disk || {},
 			net: info.net || [],
-			// the interface the figures follow without a pick, kept while it exists (#270)
-			followed: '',
+			// the interface the figures follow without a pick, kept while it exists: the one shown from the first read (#270)
+			followed: (info.net || [])[followedInterface(info.net, localStorage.getItem('networkId'))]?.name || '',
 			gpu: gpuList(info.gpu),
 			// the apps that were given the graphics card; null while unknown (not the owner, an older AM, no card)
 			gpuApps: null,
