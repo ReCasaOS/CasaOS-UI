@@ -187,7 +187,7 @@ describe('app card git badge', () => {
 
 	it('offers a git app with no container only its panel and its deletion', async () => {
 		const wrapper = await card(withoutContainer)
-		expect([...document.body.querySelectorAll('button')].map(b => b.textContent.trim())).toEqual(['Setting', 'Delete'])
+		expect([...document.body.querySelectorAll('.dropdown-item button')].map(b => b.textContent.trim())).toEqual(['Setting', 'Delete'])
 		wrapper.unmount()
 	})
 
@@ -262,7 +262,7 @@ describe('imported container', () => {
 	const imported = { name: 'ab12cd34ef56', app_type: 'container', title: { en_us: 'plex' } }
 
 	function labels() {
-		return [...document.body.querySelectorAll('button')].map(b => b.textContent.trim())
+		return [...document.body.querySelectorAll('.dropdown-item button')].map(b => b.textContent.trim())
 	}
 
 	function offersRecreate() {
@@ -1096,7 +1096,7 @@ describe('the compact card (beta dashboard)', () => {
 		const { wrapper, homeShowFiles } = compactCard(true, { name: 'syncthing', app_type: 'LinkApp', hostname: 'http://x', status: 'running', title: { en_us: 'X' } })
 		const open = vi.spyOn(window, 'open').mockImplementation(() => null)
 
-		await wrapper.find('.action-btn p').trigger('click')
+		await wrapper.find('.action-btn .app-menu-trigger').trigger('click')
 
 		expect(open).not.toHaveBeenCalled()
 		expect(homeShowFiles).not.toHaveBeenCalled()

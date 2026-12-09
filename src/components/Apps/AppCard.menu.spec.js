@@ -71,9 +71,22 @@ describe('the entries of the app menu, by kind of app and role', () => {
 		vulnScan.apps = { syncthing: { critical: 1 } }
 		const wrapper = await card({ release_notes: 'https://github.com/x/y/releases', before_update: true }, OWNER, { compact: true })
 		expect(entries()).toEqual([
-			'Add to favorites', 'Back up', 'Check then update', 'Containers', 'Delete the copy before the update', 'Do not check for updates',
-			'Go back to the version before', 'Logs', 'Open', 'Release notes', 'Security', 'Setting', 'Share on the Internet', 'Tips',
-			'Uninstall', 'Update without a copy',
+			'Add to favorites',
+			'Back up',
+			'Check then update',
+			'Containers',
+			'Delete the copy before the update',
+			'Do not check for updates',
+			'Go back to the version before',
+			'Logs',
+			'Open',
+			'Release notes',
+			'Security',
+			'Setting',
+			'Share on the Internet',
+			'Tips',
+			'Uninstall',
+			'Update without a copy',
 		])
 		expect(hasPower()).toBe(true)
 		wrapper.unmount()
@@ -85,10 +98,13 @@ describe('the entries of the app menu, by kind of app and role', () => {
 		wrapper.unmount()
 	})
 
-	it('lets who may write start a stopped app', async () => {
+	// Open was "Start and open" here: Start now sits beside it, and a click on the card still starts and opens
+	it('lets who may write start a stopped app, beside an Open it cannot use yet', async () => {
 		const wrapper = await card({ status: 'exited' }, WRITER)
-		expect(entries()).toEqual(['Back up', 'Check then update', 'Containers', 'Logs', 'Setting', 'Tips', 'Uninstall', 'launch-and-open'])
-		expect(hasPower()).toBe(true)
+		expect(entries()).toEqual(['Back up', 'Check then update', 'Containers', 'Logs', 'Open', 'Setting', 'Tips', 'Uninstall'])
+		expect(document.querySelector('[data-open]').disabled).toBe(true)
+		expect(document.querySelector('[data-restart]').disabled).toBe(true)
+		expect(document.querySelector('[data-power]').textContent.trim()).toBe('Start')
 		wrapper.unmount()
 	})
 
@@ -156,8 +172,164 @@ describe('the entries of the app menu, by kind of app and role', () => {
 
 	it('gives a link its settings and delete, and no power', async () => {
 		const wrapper = await card({ app_type: 'LinkApp', status: undefined, hostname: 'https://example.org' }, WRITER)
-		expect(entries()).toEqual(['Delete', 'Setting', 'launch-and-open'])
+		expect(entries()).toEqual(['Delete', 'Open', 'Setting'])
+		// a link has no state: it always opens
+		expect(document.querySelector('[data-open]').disabled).toBe(false)
 		expect(hasPower()).toBe(false)
+		wrapper.unmount()
+	})
+})
+
+const texts = selector => [...document.body.querySelectorAll(selector)].map(el => el.textContent.trim())
+
+describe('the grouped menu (CasaOS#273)', () => {
+	it('says which app it is, its state and its version', async () => {
+		const wrapper = await card({ version: '4.2.3' }, OWNER)
+		expect(texts('.app-menu-name')).toEqual(['Syncthing'])
+		expect(texts('.app-menu-facts')).toEqual(['Running · 4.2.3'])
+		wrapper.unmount()
+	})
+
+	it('puts Open, Restart and Stop first, then the groups in order, then Uninstall alone', async () => {
+		publicShare.ok = true
+		vulnScan.ok = true
+		vulnScan.apps = { syncthing: { critical: 1 } }
+		const wrapper = await card({}, OWNER)
+		expect(texts('.app-menu-quick .button')).toEqual(['Open', 'Restart', 'Stop'])
+		expect(texts('.app-menu-group')).toEqual(['Manage', 'Updates', 'Data and access'])
+		expect(texts('.app-menu-section')[0]).toBe('SettingContainersLogsSecurity')
+		expect(texts('.app-menu-danger .button')).toEqual(['Uninstall'])
+		expect(document.querySelector('.app-menu-danger .button').classList).toContain('has-text-red')
+		wrapper.unmount()
+	})
+
+	it('keeps the update entries under one Update row, with the card\'s own badge', async () => {
+		const wrapper = await card({ update_available: true }, OWNER)
+		const toggle = document.querySelector('[data-update-toggle]')
+		const more = document.querySelector('[data-update-more]')
+		expect(toggle.textContent).toContain('New version')
+		expect(toggle.getAttribute('aria-expanded')).toBe('false')
+		expect(more.style.display).toBe('none')
+
+		toggle.click()
+		await flushPromises()
+		expect(toggle.getAttribute('aria-expanded')).toBe('true')
+		expect(more.style.display).toBe('')
+		wrapper.unmount()
+	})
+
+	it('has no badge when the card has none: no update, or a git app whose own badge wins', async () => {
+		let wrapper = await card({}, OWNER)
+		expect(document.querySelector('[data-update-toggle]').textContent).not.toContain('New version')
+		wrapper.unmount()
+
+		wrapper = await card({ update_available: true, git: { state: 'deployed', new_commits: true, deployed: true } }, OWNER)
+		expect(document.querySelector('[data-update-toggle]').textContent).not.toContain('New version')
+		wrapper.unmount()
+	})
+
+	it('never hides an update entry that is alone behind the Update row', async () => {
+		let wrapper = await card({ release_notes: 'https://github.com/x/y/releases' }, READER)
+		expect(document.querySelector('[data-update-toggle]')).toBeNull()
+		expect(document.querySelector('[data-update-more]').style.display).toBe('')
+		wrapper.unmount()
+
+		wrapper = await card({ app_type: 'container' }, WRITER)
+		expect(document.querySelector('[data-update-toggle]')).toBeNull()
+		expect(document.querySelector('[data-update-more]').style.display).toBe('')
+		wrapper.unmount()
+	})
+
+	it('shows no empty part: no buttons row, no group title, no rule above nothing', async () => {
+		const wrapper = await card({ status: 'exited' }, READER)
+		expect(document.querySelector('.app-menu-quick')).toBeNull()
+		expect(texts('.app-menu-group')).toEqual(['Manage'])
+		expect(document.querySelector('.app-menu-danger')).toBeNull()
+		wrapper.unmount()
+	})
+
+	it('offers the star and the tips as buttons that say what they do', async () => {
+		const wrapper = await card({}, WRITER, { compact: true, favorite: true })
+		const star = document.querySelector('[data-favorite]')
+		expect(star.getAttribute('aria-pressed')).toBe('true')
+		expect(star.textContent.trim()).toBe('Remove from favorites')
+		star.click()
+		expect(wrapper.emitted('toggleFavorite')).toHaveLength(1)
+		expect(document.querySelector('[data-tips]').textContent.trim()).toBe('Tips')
+		wrapper.unmount()
+	})
+})
+
+describe('the menu from the keyboard', () => {
+	const key = (name) => {
+		document.querySelector('.app-menu').dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }))
+	}
+	const focused = () => document.activeElement?.textContent.trim()
+
+	it('is opened by a real button', async () => {
+		const wrapper = await card({}, WRITER)
+		const trigger = wrapper.find('.app-menu-trigger')
+		expect(trigger.element.tagName).toBe('BUTTON')
+		expect(trigger.attributes('aria-label')).toBe('App menu')
+		// Buefy's own box around it is no second tab stop
+		expect(wrapper.find('.dropdown-trigger').attributes('tabindex')).toBe('-1')
+		wrapper.unmount()
+	})
+
+	it('moves with the arrows, Home and End, past the update entries while they are folded', async () => {
+		const wrapper = await card({}, WRITER)
+		key('ArrowDown')
+		// the head first: Tips, then the buttons
+		expect(focused()).toBe('Tips')
+		key('ArrowDown')
+		expect(focused()).toBe('Open')
+		key('ArrowDown')
+		expect(focused()).toBe('Restart')
+		key('ArrowUp')
+		key('ArrowUp')
+		key('ArrowUp')
+		expect(focused()).toBe('Uninstall')
+		key('Home')
+		expect(focused()).toBe('Tips')
+		key('End')
+		expect(focused()).toBe('Uninstall')
+		key('ArrowUp')
+		expect(focused()).toBe('Back up')
+		key('ArrowUp')
+		// the Update row, not Check then update under it
+		expect(document.activeElement.matches('[data-update-toggle]')).toBe(true)
+
+		document.activeElement.click()
+		await flushPromises()
+		key('ArrowDown')
+		expect(focused()).toContain('Check then update')
+		wrapper.unmount()
+	})
+
+	it('skips what cannot be used: Open and Restart of a stopped app', async () => {
+		const wrapper = await card({ status: 'exited' }, READER, { compact: true })
+		// a reader: the star, then nothing of the buttons row, which it has not
+		key('End')
+		key('Home')
+		expect(focused()).toBe('Add to favorites')
+		wrapper.unmount()
+
+		const owner = await card({ status: 'exited' }, WRITER)
+		key('ArrowDown')
+		key('ArrowDown')
+		expect(focused()).toBe('Start')
+		owner.unmount()
+	})
+
+	it('closes on Escape and gives the focus back to its button', async () => {
+		const wrapper = await card({}, WRITER)
+		wrapper.vm.$refs.dro.isActive = true
+		await flushPromises()
+		key('ArrowDown')
+		key('Escape')
+		await flushPromises()
+		expect(wrapper.vm.$refs.dro.isActive).toBe(false)
+		expect(document.activeElement.matches('.app-menu-trigger')).toBe(true)
 		wrapper.unmount()
 	})
 })

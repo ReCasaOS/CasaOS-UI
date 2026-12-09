@@ -7,175 +7,167 @@
 		<span v-else-if="compact && item.update_available && !repoBadge" class="update-chip">{{ $t('Available update') }}</span>
 		<!-- Action Button Start -->
 		<div v-if="item.app_type !== 'system' && !isUninstalling && hasActions" class="action-btn">
+			<!-- the button inside the trigger is the one tab stop: Buefy's own trigger box is taken out of the order -->
 			<b-dropdown ref="dro" :mobile-modal="false" :triggers="['contextmenu', 'click']" animation="fade1"
-				append-to-body aria-role="list" class="app-card-drop" :position="dropdownPosition"
+				append-to-body aria-role="list" class="app-card-drop" :position="dropdownPosition" :trigger-tabindex="-1"
 				@active-change="setDropState">
 				<template #trigger>
-					<p role="button" @click="handleDorpdownPosition">
+					<button :aria-expanded="String(dropState)" :aria-label="$t('App menu')" aria-haspopup="true" class="app-menu-trigger" type="button" @click="handleDorpdownPosition">
 						<b-icon class="is-clickable" icon="dots-vertical-outline" pack="casa" />
-					</p>
+					</button>
 				</template>
 
-				<!-- A git app no deployment has given a container: its panel, which holds the
-					Repository tab, and deleting it are all there is to do with it. -->
-				<b-dropdown-item v-if="isGitAppWithoutContainer" :focusable="false" aria-role="menu-item" custom
-					:style="menuStyle">
-					<b-button v-if="canWrite" expanded type="is-text" @click="configApp()">
-						{{ $t('Setting') }}
-					</b-button>
-					<b-button v-if="canWrite" class="has-text-red" expanded type="is-text" @click="deleteGitAppConfirm">
-						{{ $t('Delete') }}
-					</b-button>
-				</b-dropdown-item>
-				<b-dropdown-item v-else :focusable="false" aria-role="menu-item" custom
-					:style="menuStyle">
-					<!-- a container CasaOS did not install has no app to open, start or
-						uninstall: the one thing it can be offered is the recreate below -->
-					<template v-if="!isContainerApp">
-						<b-button v-if="item.status === 'running'" expanded tag="a" type="is-text" @click="openApp(item)">
-							{{
-								$t('Open') }}
-						</b-button>
-						<b-button v-else-if="canWrite" expanded tag="a" type="is-text" @click="openApp(item)">
-							{{
-								$t('launch-and-open') }}
-						</b-button>
-					</template>
-					<b-button v-if="compact && !isContainerApp" expanded type="is-text" @click="toggleFavorite">
-						{{ favorite ? $t('Remove from favorites') : $t('Add to favorites') }}
-					</b-button>
-					<b-button v-if="isV2App && canWrite" expanded icon-pack="casa" icon-right="question-outline" size="is-16"
-						type="is-text" @click="openTips(item.name)">
-						{{ $t('Tips') }}
-					</b-button>
-					<b-button v-if="canWrite && (isV2App || isLinkApp)" expanded type="is-text" @click="configApp()">
-						{{
-							$t('Setting')
-						}}
-					</b-button>
-					<!-- straight to the Containers tab of its settings: what it runs, and what each container uses -->
-					<b-button v-if="canWrite && isV2App" data-containers expanded type="is-text" @click="configApp('containers')">
-						{{ $t('Containers') }}
-					</b-button>
+				<!-- CasaOS#273: the entries grouped as in the Settings menu. Each keeps the condition it had in the flat
+					list: `menu` holds them all, and a group shows only when one of its entries does. -->
+				<b-dropdown-item :focusable="false" aria-role="menu-item" custom :style="menuStyle">
+					<div ref="menu" :aria-label="containerName" class="app-menu" role="group" @keydown="onMenuKey">
+						<!-- a phone shows the menu as a sheet: the veil behind it takes the tap that closes it, not the card under it -->
+						<div class="app-menu-veil" @click.stop="closeMenu"></div>
 
-					<!-- imported apps too: for those the update is a pull of the tags they already
-						name, which is the only kind of update they can have -->
-					<b-button v-if="canWrite && isV2App" expanded type="is-text" @click="checkAppVersion(item.name)">
-						{{
-							$t('Check then update')
-						}}
-						<b-loading :active="isCheckThenUpdate || isUpdating" :is-full-page="false">
-							<img :src="$asset('/img/loading/waiting.svg')" alt="pending" class="ml-4 is-24x24">
-						</b-loading>
-					</b-button>
-
-					<!-- CasaOS#171: no badge, no update by Update all nor the nights; the owner's alone. Not
-						for an app built from a repository: its own deployments do not read the list -->
-					<b-button v-if="isAdmin && isV2App && !item.git" data-update-checks expanded type="is-text" @click="toggleUpdateChecks">
-						{{ item.update_checks_off ? $t('Check for updates again') : $t('Do not check for updates') }}
-					</b-button>
-
-					<!-- the copy of the app's data taken before its last update: the owner's alone, like the checks -->
-					<template v-if="isAdmin && isV2App && !item.git">
-						<b-button v-if="item.before_update" data-go-back expanded type="is-text" @click="goBackConfirm">
-							{{ $t('Go back to the version before') }}
-						</b-button>
-						<b-button v-if="item.before_update" data-drop-copy expanded type="is-text" @click="dropCopyConfirm">
-							{{ $t('Delete the copy before the update') }}
-						</b-button>
-						<b-button data-without-copy expanded type="is-text" @click="toggleUpdateWithoutCopy">
-							{{ item.update_without_copy ? $t('Update with a copy again') : $t('Update without a copy') }}
-						</b-button>
-					</template>
-
-					<!-- the releases page its image names, opened in a new tab: the backend sends only https://github.com/... -->
-					<b-button v-if="item.release_notes" :href="item.release_notes" expanded rel="noopener noreferrer" tag="a" target="_blank" type="is-text" data-release-notes>
-						{{ $t('Release notes') }}
-					</b-button>
-
-					<b-button v-if="logsAvailable && (isV2App || (isV1App && canWrite))" expanded type="is-text" @click="showLogs()">
-						{{ $t('Logs') }}
-					</b-button>
-
-					<b-button v-if="vuln" expanded type="is-text" @click="showSecurity()">
-						{{ $t('Security') }}
-					</b-button>
-
-					<b-button v-if="isContainerApp" expanded type="is-text" @click="showContainerDetail()">
-						{{
-							$t('Details')
-						}}
-					</b-button>
-
-					<!-- container only, and only one that belongs to no compose project: see canRecreate -->
-					<b-button v-if="canWrite && canRecreate" :loading="isRecreating" expanded type="is-text"
-						@click="recreateConfirm">
-						{{
-							$t('Pull image and recreate')
-						}}
-					</b-button>
-
-					<!-- no registry holds an image built on the box: this is that app's update -->
-					<b-button v-if="canWrite && isV2App && item.built && !item.git" :loading="isRebuildingImages" expanded
-						type="is-text" @click="rebuildImages">
-						{{
-							$t('Rebuild images')
-						}}
-					</b-button>
-
-					<b-button v-if="canWrite && isV2App" expanded type="is-text" @click="backupApp()">
-						{{
-							$t('Back up')
-						}}
-					</b-button>
-
-					<b-button v-if="canWrite && isV2App && publicShare.ok" expanded type="is-text" @click="shareApp()">
-						{{
-							$t('Share on the Internet')
-						}}
-					</b-button>
-
-					<b-button v-if="isV1App && canWrite" expanded type="is-text" @click="exportYAML(item)">
-						{{
-							$t('Export as Compose')
-						}}
-					</b-button>
-
-					<b-button v-if="canWrite && isV1App" :loading="isRebuilding" expanded type="is-text" @click="rebuild(item)">
-						{{
-							$t('Rebuild')
-						}}
-					</b-button>
-
-					<b-button v-if="canWrite && isLinkApp" class="mb-1" expanded type="is-text" @click="uninstallApp(true)">
-						{{ $t('Delete') }}
-						<b-loading v-model="isUninstalling" :is-full-page="false">
-							<img :src="$asset('/img/loading/waiting.svg')" alt="pending" class="ml-4 is-24x24">
-						</b-loading>
-					</b-button>
-					<b-button v-else-if="canWrite && !isContainerApp" class="has-text-red" expanded type="is-text"
-						@click="uninstallConfirm">
-						{{ $t('Uninstall') }}
-						<b-loading v-model="isUninstalling" :is-full-page="false">
-							<img :src="$asset('/img/loading/waiting.svg')" alt="pending" class="ml-4 is-24x24">
-						</b-loading>
-					</b-button>
-
-					<div v-if="canWrite && !isLinkApp && !isContainerApp" class="gap">
-						<div class="columns is-gapless _b-bor is-flex">
-							<div class="column is-flex is-justify-content-center is-align-items-center">
-								<b-button :loading="isRestarting" expanded type="is-text" :disabled="item.status !== 'running'"
-									@click="restartApp">
-									<b-icon custom-size="is-size-20px" icon="restart-outline" pack="casa" />
-								</b-button>
+						<div class="app-menu-head">
+							<b-image :src="item.icon" :src-fallback="$asset('/img/app/default.svg')" class="app-menu-icon" />
+							<div class="app-menu-title">
+								<p class="app-menu-name">{{ containerName }}</p>
+								<p v-if="headFacts" class="app-menu-facts">
+									<span v-if="showState" :class="healthWarning ? healthWarning.dot : item.status === 'running' ? 'is-running' : 'is-stopped'" class="state-dot"></span>
+									{{ headFacts }}
+								</p>
 							</div>
-							<div class="column is-flex is-justify-content-center is-align-items-center">
-								<b-button :class="item.status" :loading="isStarting" class="has-text-red" expanded
+							<button v-if="menu.favorite" :aria-pressed="String(favorite)" :title="favorite ? $t('Remove from favorites') : $t('Add to favorites')"
+								class="app-menu-icon-btn" data-favorite type="button" @click="toggleFavorite">
+								<b-icon :class="{ 'is-on': favorite }" :icon="favorite ? 'star' : 'star-outline'" />
+								<span class="is-sr-only">{{ favorite ? $t('Remove from favorites') : $t('Add to favorites') }}</span>
+							</button>
+							<button v-if="menu.tips" :title="$t('Tips')" class="app-menu-icon-btn" data-tips type="button" @click="openTips(item.name)">
+								<b-icon icon="help-circle-outline" />
+								<span class="is-sr-only">{{ $t('Tips') }}</span>
+							</button>
+						</div>
+
+						<!-- what is done most, with words: Open, and for who may write Restart and Start or Stop -->
+						<div v-if="menu.open || menu.power" class="app-menu-quick">
+							<b-button v-if="menu.open" :disabled="!canOpen" data-open icon-left="open-in-new" tag="button" type="is-text" @click="openApp(item)">
+								{{ $t('Open') }}
+							</b-button>
+							<template v-if="menu.power">
+								<b-button :disabled="item.status !== 'running'" :loading="isRestarting" data-restart icon-left="restart" type="is-text" @click="restartApp">
+									{{ $t('Restart') }}
+								</b-button>
+								<b-button :class="item.status === 'running' ? 'is-stop' : 'is-start'" :icon-left="item.status === 'running' ? 'stop' : 'play'" :loading="isStarting" data-power
 									type="is-text" @click="toggle(item)">
-									<b-icon custom-size="is-size-20px" icon="shutdown-outline" pack="casa"
-										:custom-class="shutDownClass" />
+									{{ item.status === 'running' ? $t('Stop') : $t('Start') }}
+								</b-button>
+							</template>
+						</div>
+
+						<template v-if="groups.manage">
+							<p class="app-menu-group">{{ $t('Manage') }}</p>
+							<div class="app-menu-section">
+								<b-button v-if="menu.settings" expanded icon-left="cog-outline" type="is-text" @click="configApp()">
+									{{ $t('Setting') }}
+								</b-button>
+								<!-- straight to the Containers tab of its settings: what it runs, and what each container uses -->
+								<b-button v-if="menu.containers" data-containers expanded icon-left="cube-outline" type="is-text" @click="configApp('containers')">
+									{{ $t('Containers') }}
+								</b-button>
+								<b-button v-if="menu.logs" expanded icon-left="text-box-outline" type="is-text" @click="showLogs()">
+									{{ $t('Logs') }}
+								</b-button>
+								<b-button v-if="menu.security" expanded icon-left="shield-outline" type="is-text" @click="showSecurity()">
+									{{ $t('Security') }}
+								</b-button>
+								<b-button v-if="menu.details" expanded icon-left="information-outline" type="is-text" @click="showContainerDetail()">
+									{{ $t('Details') }}
+								</b-button>
+								<b-button v-if="menu.exportCompose" expanded icon-left="file-export-outline" type="is-text" @click="exportYAML(item)">
+									{{ $t('Export as Compose') }}
+								</b-button>
+								<b-button v-if="menu.rebuild" :loading="isRebuilding" expanded icon-left="autorenew" type="is-text" @click="rebuild(item)">
+									{{ $t('Rebuild') }}
 								</b-button>
 							</div>
+						</template>
+
+						<template v-if="groups.updates">
+							<p class="app-menu-group">{{ $t('Updates') }}</p>
+							<div class="app-menu-section">
+								<!-- one row, the rest under it; an entry alone (a reader's release notes, a container's recreate) is never hidden -->
+								<button v-if="menu.checkUpdate" :aria-expanded="String(updatesOpen)" class="button is-text is-fullwidth app-menu-toggle" data-update-toggle type="button" @click="toggleUpdates">
+									<b-icon icon="update" />
+									<span class="app-menu-grow">{{ $t('Update') }}</span>
+									<span v-if="updateBadge" class="app-menu-badge">{{ $t('New version') }}</span>
+									<b-icon :icon="updatesOpen ? 'chevron-up' : 'chevron-down'" class="app-menu-chevron" />
+								</button>
+								<div v-show="updatesOpen || !menu.checkUpdate" :class="{ 'is-nested': menu.checkUpdate }" class="app-menu-more" data-update-more>
+									<!-- imported apps too: for those the update is a pull of the tags they already
+										name, which is the only kind of update they can have -->
+									<b-button v-if="menu.checkUpdate" expanded icon-left="cloud-download-outline" type="is-text" @click="checkAppVersion(item.name)">
+										{{ $t('Check then update') }}
+										<b-loading :active="isCheckThenUpdate || isUpdating" :is-full-page="false">
+											<img :src="$asset('/img/loading/waiting.svg')" alt="pending" class="ml-4 is-24x24">
+										</b-loading>
+									</b-button>
+									<!-- CasaOS#171: no badge, no update by Update all nor the nights; the owner's alone. Not
+										for an app built from a repository: its own deployments do not read the list -->
+									<b-button v-if="menu.updateChecks" :icon-left="item.update_checks_off ? 'sync' : 'sync-off'" data-update-checks expanded type="is-text" @click="toggleUpdateChecks">
+										{{ item.update_checks_off ? $t('Check for updates again') : $t('Do not check for updates') }}
+									</b-button>
+									<!-- the copy of the app's data taken before its last update: the owner's alone, like the checks -->
+									<b-button v-if="menu.goBack" data-go-back expanded icon-left="history" type="is-text" @click="goBackConfirm">
+										{{ $t('Go back to the version before') }}
+									</b-button>
+									<b-button v-if="menu.dropCopy" data-drop-copy expanded icon-left="delete-clock-outline" type="is-text" @click="dropCopyConfirm">
+										{{ $t('Delete the copy before the update') }}
+									</b-button>
+									<b-button v-if="menu.withoutCopy" data-without-copy expanded icon-left="content-copy" type="is-text" @click="toggleUpdateWithoutCopy">
+										{{ item.update_without_copy ? $t('Update with a copy again') : $t('Update without a copy') }}
+									</b-button>
+									<!-- the releases page its image names, opened in a new tab: the backend sends only https://github.com/... -->
+									<b-button v-if="menu.releaseNotes" :href="item.release_notes" data-release-notes expanded icon-left="note-text-outline" rel="noopener noreferrer" tag="a" target="_blank" type="is-text">
+										{{ $t('Release notes') }}
+									</b-button>
+									<!-- container only, and only one that belongs to no compose project: see canRecreate -->
+									<b-button v-if="menu.recreate" :loading="isRecreating" expanded icon-left="restore" type="is-text" @click="recreateConfirm">
+										{{ $t('Pull image and recreate') }}
+									</b-button>
+									<!-- no registry holds an image built on the box: this is that app's update -->
+									<b-button v-if="menu.rebuildImages" :loading="isRebuildingImages" expanded icon-left="hammer-wrench" type="is-text" @click="rebuildImages">
+										{{ $t('Rebuild images') }}
+									</b-button>
+								</div>
+							</div>
+						</template>
+
+						<template v-if="groups.data">
+							<p class="app-menu-group">{{ $t('Data and access') }}</p>
+							<div class="app-menu-section">
+								<b-button v-if="menu.backup" expanded icon-left="backup-restore" type="is-text" @click="backupApp()">
+									{{ $t('Back up') }}
+								</b-button>
+								<b-button v-if="menu.share" expanded icon-left="share-variant-outline" type="is-text" @click="shareApp()">
+									{{ $t('Share on the Internet') }}
+								</b-button>
+							</div>
+						</template>
+
+						<!-- alone at the bottom, after a rule: each keeps the confirmation it had -->
+						<div v-if="menu.deleteLink || menu.deleteGit || menu.uninstall" class="app-menu-danger">
+							<b-button v-if="menu.deleteLink" class="has-text-red" expanded icon-left="delete-outline" type="is-text" @click="uninstallApp(true)">
+								{{ $t('Delete') }}
+								<b-loading v-model="isUninstalling" :is-full-page="false">
+									<img :src="$asset('/img/loading/waiting.svg')" alt="pending" class="ml-4 is-24x24">
+								</b-loading>
+							</b-button>
+							<!-- A git app no deployment has given a container: its panel, which holds the Repository tab, and deleting it -->
+							<b-button v-else-if="menu.deleteGit" class="has-text-red" expanded icon-left="delete-outline" type="is-text" @click="deleteGitAppConfirm">
+								{{ $t('Delete') }}
+							</b-button>
+							<b-button v-else class="has-text-red" expanded icon-left="delete-outline" type="is-text" @click="uninstallConfirm">
+								{{ $t('Uninstall') }}
+								<b-loading v-model="isUninstalling" :is-full-page="false">
+									<img :src="$asset('/img/loading/waiting.svg')" alt="pending" class="ml-4 is-24x24">
+								</b-loading>
+							</b-button>
 						</div>
 					</div>
 				</b-dropdown-item>
@@ -408,6 +400,8 @@ export default {
 			tipSide: 'is-top',
 			dropdownPosition: 'is-bottom-right',
 			menuMaxHeight: null,
+			// the Update row of the menu shows the update entries under it
+			updatesOpen: false,
 			// whether AppManagement keeps logs: an older one gets no Logs entry
 			logsAvailable: false,
 		}
@@ -573,8 +567,67 @@ export default {
 		containerName() {
 			return this.i18n(this.item.title) || this.item.name
 		},
-		shutDownClass() {
-			return this.item.status !== 'running' ? 'shutdown-rounded' : ''
+		// What the menu offers (CasaOS#273): each entry with the condition it had in the flat list. A git app no
+		// deployment has given a container has its settings and its delete, nothing else.
+		menu() {
+			const w = this.canWrite
+			if (this.isGitAppWithoutContainer) {
+				return { settings: w, deleteGit: w }
+			}
+			const app = !this.isContainerApp
+			const v2 = this.isV2App
+			// the owner's choices on the updates of an app ReCasaOS runs: a git app's deployments do not read them
+			const owner = this.isAdmin && v2 && !this.item.git
+			return {
+				open: app && (this.item.status === 'running' || w),
+				favorite: this.compact && app,
+				tips: v2 && w,
+				power: w && !this.isLinkApp && app,
+				settings: w && (v2 || this.isLinkApp),
+				containers: w && v2,
+				logs: this.logsAvailable && (v2 || (this.isV1App && w)),
+				security: Boolean(this.vuln),
+				details: this.isContainerApp,
+				exportCompose: this.isV1App && w,
+				rebuild: w && this.isV1App,
+				checkUpdate: w && v2,
+				updateChecks: owner,
+				goBack: owner && Boolean(this.item.before_update),
+				dropCopy: owner && Boolean(this.item.before_update),
+				withoutCopy: owner,
+				releaseNotes: Boolean(this.item.release_notes),
+				recreate: w && this.canRecreate,
+				rebuildImages: w && v2 && Boolean(this.item.built) && !this.item.git,
+				backup: w && v2,
+				share: w && v2 && publicShare.ok,
+				deleteLink: w && this.isLinkApp,
+				uninstall: w && !this.isLinkApp && app,
+			}
+		},
+		// a group shows its title only when it has an entry
+		groups() {
+			const m = this.menu
+			return {
+				manage: Boolean(m.settings || m.containers || m.logs || m.security || m.details || m.exportCompose || m.rebuild),
+				updates: Boolean(m.checkUpdate || m.updateChecks || m.goBack || m.dropCopy || m.withoutCopy || m.releaseNotes || m.recreate || m.rebuildImages),
+				data: Boolean(m.backup || m.share),
+			}
+		},
+		// a stopped app is started with Start beside it; a link has no state and always opens
+		canOpen() {
+			return this.item.status === 'running' || this.isLinkApp
+		},
+		// what the card's own update chip says, in the menu's Update row
+		updateBadge() {
+			return Boolean(this.item.update_available && !this.repoBadge)
+		},
+		// a link has no state, nor has a git app without a container yet
+		showState() {
+			return !this.isLinkApp && !this.isGitAppWithoutContainer
+		},
+		// under the name in the head of the menu: its state and the version it runs
+		headFacts() {
+			return [this.showState ? this.stateWord : '', this.item.version || ''].filter(Boolean).join(' · ')
 		},
 
 	},
@@ -649,12 +702,13 @@ export default {
 			this.tipSide = tipSide(rect.top, window.innerHeight - rect.bottom)
 		},
 		renderSize,
+		// the side the menu opens on, from where its button is: the mouse is not there when Enter opened it
 		handleDorpdownPosition(event) {
+			const rect = event.currentTarget.getBoundingClientRect()
 			this.$nextTick(() => {
-				const rightOffset = window.innerWidth - event.clientX - 160
-				const horizontalPos = rightOffset > 0 ? 'right' : 'left'
-				const bottomOffset = window.innerHeight - event.clientY - 212
-				const verticalPos = bottomOffset > 0 ? 'bottom' : 'top'
+				// 18rem: the width of the menu
+				const horizontalPos = window.innerWidth - rect.left - 288 > 0 ? 'right' : 'left'
+				const verticalPos = window.innerHeight - rect.bottom - 212 > 0 ? 'bottom' : 'top'
 				this.dropdownPosition = `is-${verticalPos}-${horizontalPos}`
 			})
 		},
@@ -824,32 +878,87 @@ export default {
 		setDropState(e) {
 			this.dropState = e
 			if (e) {
+				this.updatesOpen = false
 				// Buefy shows the menu and places it (from the position prop as it was) after this event:
-				// measure once it is shown, then ask Buefy to place it again. The menu grew with logs,
-				// backup and sharing entries, so measure it rather than guess a height.
+				// measure once it is shown, then ask Buefy to place it again
 				this.$nextTick(() => setTimeout(async () => {
-					const dro = this.$refs.dro
-					const menu = dro && dro.$refs.dropdownMenu
-					const trigger = dro && dro.$refs.trigger
-					if (!menu || !trigger || !dro.isActive) {
-						return
-					}
-					// measure the menu at its natural height, not the one capped on an earlier opening
-					this.menuMaxHeight = null
-					await this.$nextTick()
-					if (!menu.offsetHeight) {
-						return
-					}
-					const rect = trigger.getBoundingClientRect()
-					const horizontal = this.dropdownPosition.split('-')[2]
-					const { side, maxHeight } = menuPlace(rect.top, window.innerHeight - rect.bottom, menu.offsetHeight)
-					this.dropdownPosition = `is-${side}-${horizontal}`
-					// 8px: the padding of the menu around its item
-					this.menuMaxHeight = maxHeight ? maxHeight - 8 : null
-					await this.$nextTick()
-					dro.updateAppendToBody()
+					await this.placeMenu()
+					// into the menu, so that the arrows move in it at once; the mouse leaves no ring (focus-visible)
+					this.menuItems()[0]?.focus({ preventScroll: true })
 				}, 0))
 			}
+		},
+
+		// The menu grew with logs, backup and sharing entries, and grows again when the Update row opens:
+		// measured, not guessed. A phone shows it as a sheet at the bottom, placed by its CSS.
+		async placeMenu() {
+			const dro = this.$refs.dro
+			const menu = dro && dro.$refs.dropdownMenu
+			const trigger = dro && dro.$refs.trigger
+			if (!menu || !trigger || !dro.isActive) {
+				return
+			}
+			// measure the menu at its natural height, not the one capped on an earlier opening
+			this.menuMaxHeight = null
+			await this.$nextTick()
+			if (!menu.offsetHeight || window.matchMedia?.('(max-width: 768px)').matches) {
+				return
+			}
+			const rect = trigger.getBoundingClientRect()
+			const horizontal = this.dropdownPosition.split('-')[2]
+			const { side, maxHeight } = menuPlace(rect.top, window.innerHeight - rect.bottom, menu.offsetHeight)
+			this.dropdownPosition = `is-${side}-${horizontal}`
+			// 8px: the padding of the menu around its item
+			this.menuMaxHeight = maxHeight ? maxHeight - 8 : null
+			await this.$nextTick()
+			dro.updateAppendToBody()
+		},
+
+		toggleUpdates() {
+			this.updatesOpen = !this.updatesOpen
+			this.placeMenu()
+		},
+
+		// what the arrows move between: what can be clicked, and shown
+		menuItems() {
+			const root = this.$refs.menu
+			if (!root) {
+				return []
+			}
+			const hidden = this.menu.checkUpdate && !this.updatesOpen
+			return [...root.querySelectorAll('button:not([disabled]), a[href]')].filter(el => !(hidden && el.closest('[data-update-more]')))
+		},
+
+		// Up and Down move in the menu, Home and End to its ends; Enter is the button's own. Escape closes it, as
+		// Buefy does, and gives the focus back to the button that opened it.
+		onMenuKey(event) {
+			if (event.key === 'Escape') {
+				this.closeMenu()
+				this.$el.querySelector?.('.app-menu-trigger')?.focus()
+				return
+			}
+			const steps = { ArrowDown: 1, ArrowUp: -1, Home: 0, End: 0 }
+			if (!(event.key in steps)) {
+				return
+			}
+			const items = this.menuItems()
+			if (!items.length) {
+				return
+			}
+			event.preventDefault()
+			const at = items.indexOf(document.activeElement)
+			const last = items.length - 1
+			let next
+			if (event.key === 'Home') {
+				next = 0
+			} else if (event.key === 'End') {
+				next = last
+			} else if (at < 0) {
+				next = steps[event.key] > 0 ? 0 : last
+			} else {
+				next = (at + steps[event.key] + items.length) % items.length
+			}
+			items[next].focus()
 		},
 
 		/**
@@ -1715,133 +1824,377 @@ export default {
   padding-bottom: 3px;
 }
 
-.shutdown-rounded {
-  border-radius: 50%;
-  background-color: #000;
-  color: #fff;
+// The menu of an app card (CasaOS#273), in the language of the Settings menu: a head, three buttons with words,
+// groups of rows under a small title, Uninstall alone at the bottom. It is appended to the body: nothing of the
+// card reaches it, so it is styled from its own .app-menu.
+.dropdown-menu:has(.app-menu) {
+  min-width: 18rem;
+  max-width: calc(100vw - 1rem);
+
+  .dropdown-content {
+    padding: 0.5rem !important;
+    background: var(--casa-surface);
+    border: 1px solid var(--casa-divider-soft);
+    border-radius: 14px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  }
+
+  .dropdown-item {
+    padding: 0;
+    white-space: normal;
+  }
 }
 
-.app-card-drop {
-  .dropdown-menu {
-    min-width: 10rem;
+// dark: the glass of the dashboard's windows
+html[data-theme='dark'] .dropdown-menu:has(.app-menu) .dropdown-content {
+  background: rgba(31, 32, 35, 0.82);
+  backdrop-filter: blur(20px) saturate(140%);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
 
-    .dropdown-content {
-      padding: 4px !important;
-      background: none;
-      background: var(--casa-surface);
+.app-menu {
+  width: 17rem;
+  max-width: 100%;
+  font-size: 0.875rem;
+  color: var(--casa-text);
+
+  .app-menu-veil {
+    display: none;
+  }
+
+  .app-menu-head {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.25rem 0.25rem 0.625rem;
+  }
+
+  .app-menu-icon {
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+
+    img {
+      border-radius: 8px;
+    }
+  }
+
+  .app-menu-title {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .app-menu-name,
+  .app-menu-facts {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .app-menu-name {
+    font-weight: 600;
+    line-height: 1.25rem;
+  }
+
+  .app-menu-facts {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--casa-text-hint);
+  }
+
+  .state-dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: 0.125rem;
+    border-radius: 50%;
+
+    &.is-running {
+      background: #8fd16a;
+    }
+
+    &.is-stopped {
+      background: #9aa4ad;
+    }
+
+    &.is-unhealthy {
+      background: #ff5c5c;
+    }
+
+    &.is-starting {
+      background: #ffb648;
+    }
+  }
+
+  .app-menu-icon-btn {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--casa-text-hint);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--casa-hover-tint);
+      color: var(--casa-text);
+    }
+
+    .is-on {
+      color: #f5b301;
+    }
+  }
+
+  .app-menu-quick {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 0.375rem;
+    margin-bottom: 0.25rem;
+
+    .button {
+      flex-direction: column;
+      gap: 0.125rem;
+      height: auto;
+      min-height: 3.25rem;
+      padding: 0.375rem 0.25rem;
+      justify-content: center;
+      background: var(--casa-surface-card);
+      border: 1px solid var(--casa-divider-soft) !important;
+      border-radius: 10px;
+      font-size: 0.75rem;
+
+      .icon {
+        margin: 0 !important;
+      }
+
+      &.is-stop .icon {
+        color: var(--casa-text-danger);
+      }
+
+      &.is-start .icon {
+        color: #48a34a;
+      }
+    }
+  }
+
+  // the small muted title of a group, as in the Settings menu
+  .app-menu-group {
+    margin: 0.75rem 0.25rem 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1rem;
+    color: var(--casa-text-hint);
+  }
+
+  .app-menu-section {
+    overflow: hidden;
+    background: var(--casa-surface-card);
+    border: 1px solid var(--casa-divider-soft);
+    border-radius: 10px;
+
+    > .button + .button,
+    > .button + .app-menu-more > .button:first-child,
+    .app-menu-more > .button + .button {
+      border-top: 1px solid var(--casa-divider-soft) !important;
+    }
+  }
+
+  // the entries under the Update row, a step in
+  .app-menu-more.is-nested .button {
+    padding-left: 2.25rem;
+  }
+
+  .button.is-text {
+    justify-content: flex-start;
+    gap: 0.5rem;
+    width: 100%;
+    height: 2.5rem;
+    padding: 0 0.625rem;
+    border: none;
+    border-radius: 0;
+    color: var(--casa-text);
+    font-size: 0.875rem;
+    text-decoration: none;
+    transition: background-color 0.15s;
+
+    .icon {
+      margin: 0 !important;
+      color: var(--casa-text-hint);
+    }
+
+    &:hover {
+      background-color: var(--casa-hover-tint);
+    }
+
+    &:active {
+      background-color: var(--casa-active);
+    }
+
+    &:focus:not(:focus-visible) {
+      box-shadow: none;
+    }
+
+    &[disabled] {
+      opacity: 0.45;
+    }
+
+    &.is-loading::after {
+      border-color: transparent transparent var(--casa-text-hint) var(--casa-text-hint) !important;
+    }
+  }
+
+  .app-menu-grow {
+    flex: 1;
+    text-align: left;
+  }
+
+  .app-menu-chevron {
+    margin-left: auto !important;
+  }
+
+  .app-menu-badge {
+    padding: 0 0.5rem;
+    border-radius: 999px;
+    background: #1f6fe5;
+    color: #fff;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+  }
+
+  // keyboard focus, seen on every kind of entry
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--casa-focus-ring);
+    outline-offset: -2px;
+    box-shadow: none;
+  }
+
+  // Uninstall alone at the bottom, after a rule, in red
+  .app-menu-danger {
+    margin-top: 0.625rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--casa-divider);
+
+    .button.has-text-red,
+    .button.has-text-red .icon {
+      color: var(--casa-text-danger) !important;
+    }
+
+    .button.has-text-red {
       border-radius: 10px;
 
-      .dropdown-item {
-        padding: 0;
-
-        &>* {
-          margin: 1px 0;
-        }
+      &:hover {
+        background: var(--casa-danger-tint);
       }
 
-      .button {
-        padding-left: 1rem;
-        padding-right: 1rem;
-        border-radius: 5px;
-
-        span {
-          line-height: 1.25rem !important;
-          height: 1.25rem !important;
-        }
-
-        span+span i {
-          color: var(--casa-text-icon);
-        }
-
-        &.is-text {
-          text-decoration: none;
-          justify-content: flex-start;
-          outline: none;
-          transition: all 0.2s;
-          border: none !important;
-          height: 2rem;
-          font-size: 0.875rem;
-          color: var(--casa-text);
-
-          &.running {
-            color: #779e2a !important;
-          }
-
-          &.exited {
-            color: #ff1616 !important;
-          }
-        }
-
-        &.has-text-red {
-          &:hover {
-            background: var(--casa-danger-tint);
-          }
-
-          &:active {
-            background: var(--casa-danger-tint-strong);
-          }
-        }
-
-        &:focus {
-          background: none;
-          box-shadow: none;
-          outline: none;
-        }
-
-        &:hover {
-          background-color: var(--casa-hover);
-        }
-
-        &:active {
-          /* Gary/200 */
-          background-color: var(--casa-active);
-        }
+      &:active {
+        background: var(--casa-danger-tint-strong);
       }
+    }
+  }
 
-      .gap {
-        margin-left: -4px;
-        margin-right: -4px;
-      }
+  .loading-overlay {
+    &.is-active {
+      background: var(--casa-hover) !important;
+      justify-content: flex-start;
+    }
 
-      ._b-bor {
-        border-top: var(--casa-border-faint) 1px solid;
+    .loading-background {
+      background: none;
+    }
+  }
 
-        .is-text {
-          text-decoration: none;
-          justify-content: center !important;
-        }
+  .is-24x24 {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}
 
-        .column {
-          margin-bottom: -4px;
+// the button that opens it: a real button, so that Tab reaches it and Enter opens it
+.app-menu-trigger {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
 
-          .button {
-            margin: 4px;
-            height: 2rem;
-          }
-        }
+  &:focus-visible {
+    outline: 2px solid var(--casa-focus-ring);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
 
-        .column:first-child {
-          border-right: var(--casa-border-faint) 1px solid;
-        }
-      }
+// The compact card takes the focus: its menu button shows with it, as it does on hover
+.app-card:focus-within .action-btn {
+  visibility: visible;
+  opacity: 1;
+}
 
-      /*common*/
-      .loading-overlay {
-        &.is-active {
-          background: var(--casa-hover) !important;
-          justify-content: flex-start;
-        }
+// A phone: a sheet at the bottom, larger rows, room between the everyday buttons and Uninstall
+@media (max-width: 768px) {
+  .dropdown-menu:has(.app-menu) {
+    position: fixed !important;
+    inset: auto 0 0 0 !important;
+    top: auto !important;
+    left: 0 !important;
+    width: 100% !important;
+    max-width: none;
+    min-width: 0;
+    padding: 0;
+    z-index: 100 !important;
 
-        .loading-background {
-          background: none;
-        }
-      }
+    .dropdown-content {
+      max-height: 85vh;
+      overflow-y: auto !important;
+      padding: 0.75rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom)) !important;
+      border-radius: 18px 18px 0 0;
+      border-bottom: 0;
+    }
 
-      .is-24x24 {
-        width: 1.5rem;
-        height: 1.5rem;
-      }
+    .dropdown-item {
+      max-height: none !important;
+      overflow: visible !important;
+    }
+  }
 
+  .app-menu {
+    width: 100%;
+
+    // behind the sheet: dims the page and takes the tap that closes the menu
+    .app-menu-veil {
+      display: block;
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: rgba(0, 0, 0, 0.45);
+    }
+
+    .app-menu-quick .button {
+      min-height: 4rem;
+      font-size: 0.8125rem;
+    }
+
+    .button.is-text {
+      height: 3rem;
+      font-size: 0.9375rem;
+    }
+
+    .app-menu-icon-btn {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+
+    .app-menu-danger {
+      margin-top: 1.5rem;
     }
   }
 }
