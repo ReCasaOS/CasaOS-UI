@@ -279,6 +279,20 @@ describe('the menu from the keyboard', () => {
 		wrapper.unmount()
 	})
 
+	it('opens from its button with the focus on its first entry, where the arrows go on', async () => {
+		const wrapper = await card({}, WRITER)
+		wrapper.find('.app-menu-trigger').element.click()
+		await flushPromises()
+		// placed, then focused, after Buefy shows it
+		await new Promise(resolve => setTimeout(resolve, 20))
+		await flushPromises()
+		expect(wrapper.vm.$refs.dro.isActive).toBe(true)
+		expect(focused()).toBe('Tips')
+		document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+		expect(focused()).toBe('Open')
+		wrapper.unmount()
+	})
+
 	it('moves with the arrows, Home and End, past the update entries while they are folded', async () => {
 		const wrapper = await card({}, WRITER)
 		key('ArrowDown')
