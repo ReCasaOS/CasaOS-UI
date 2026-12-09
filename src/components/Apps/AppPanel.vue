@@ -521,11 +521,12 @@
 					:err-info="errInfo"
 					:gpu-info="gpuInfo"
 					:nvidia-install="nvidiaInstall"
-					@install-nvidia-toolkit="showNvidiaToolkit"
 					:networks="networks"
 					:newer-tags="newerTags"
 					:state="state"
 					:total-memory="totalMemory"
+					@install-nvidia-toolkit="showNvidiaToolkit"
+					@dirty="settingsDirty = $event"
 					@updateDockerComposeCommands="updateDockerComposeCommands"
 					@updateDockerComposeServiceName="updateDockerComposeServiceName"
 					@updateMainName="name => (currentInstallId = name)" />
@@ -619,8 +620,19 @@
 		<!-- Modal-Card Footer Start -->
 		<footer :class="{ 'is-justify-content-center': currentSlide == 0 }"
 			class="modal-card-foot is-flex is-align-items-center">
-			<div class="is-flex-grow-1"></div>
-			<div>
+			<!-- the save bar of the settings form (CasaOS#275): whether something changed, and the way back -->
+			<p v-if="saveBar" aria-live="polite" class="is-flex-grow-1 is-size-7 mr-3 save-bar-status" data-save-status role="status">
+				{{ settingsDirty ? $t('Unsaved changes. Saving pulls the image and recreates the containers that changed.') : $t('No changes') }}
+			</p>
+			<div v-else class="is-flex-grow-1"></div>
+			<div class="is-flex-shrink-0">
+				<b-button v-if="saveBar"
+					:disabled="!settingsDirty || isLoading"
+					:label="$t('Discard')"
+					class="mr-2"
+					data-save-discard
+					rounded
+					@click="$refs.ComposeConfig.discard()" />
 				<b-button v-if="currentSlide == 2 && currentInstallAppError"
 					:label="$t('Back')"
 					rounded
@@ -631,8 +643,8 @@
 					rounded
 					type="is-primary"
 					@click="checkComposeAppAndInstallComposeApp(dockerComposeCommands, currentInstallId)" />
-				<b-button v-if="isCasa && currentSlide == 1 && state == 'update' && editorTab === 'settings' && !gitApp"
-					:label="$t('Save')"
+				<b-button v-if="saveBar"
+					:label="$t('Save and apply')"
 					:loading="isLoading"
 					rounded
 					type="is-primary"
@@ -844,6 +856,8 @@ export default {
 			gpuInfo: null,
 			nvidiaInstall: false,
 			editorState: { canApply: false, isApplying: false, isDirty: false },
+			// the settings form holds something the app does not have yet
+			settingsDirty: false,
 			envText: '',
 			envLoaded: false,
 			envLoading: false,
@@ -949,6 +963,10 @@ export default {
 	},
 
 	computed: {
+		// the footer of the settings form of an installed app: its status, Discard and Save
+		saveBar() {
+			return this.isCasa && this.currentSlide == 1 && this.state == 'update' && this.editorTab === 'settings' && !this.gitApp
+		},
 		isAdmin() {
 			return this.$store.getters.isAdmin
 		},
@@ -1986,7 +2004,8 @@ export default {
 
 			// Leaving an editor tab throws its draft away: the form and the raw files
 			// are deliberately not synchronised, so an unapplied draft cannot survive.
-			if (!this.editorState.isDirty) {
+			// the settings form is unmounted too: its changes go with it
+			if (!this.editorState.isDirty && !(this.editorTab === 'settings' && this.settingsDirty)) {
 				this.switchEditorTab(tab)
 				return
 			}
@@ -2005,6 +2024,7 @@ export default {
 			// not keep the Apply button of the next tab enabled.
 			this.editorTab = tab
 			this.editorState = { canApply: false, isApplying: false, isDirty: false }
+			this.settingsDirty = false
 			if (tab === 'env' && !this.envLoaded)
 				this.loadEnv()
 		},
@@ -2431,6 +2451,13 @@ export default {
 </style>
 
 <style lang="scss" scoped>
+// the status of the save bar: quiet, and it gives way to the buttons on a phone
+.save-bar-status {
+	min-width: 0;
+	margin-bottom: 0;
+	color: var(--casa-text-secondary);
+}
+
 .close {
     height: 2rem;
     width: 2rem;

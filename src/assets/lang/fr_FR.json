@@ -4572,5 +4572,22 @@
   "Percent of its virtual processors.": "Pourcentage de ses processeurs virtuels.",
   "Percent of the whole machine.": "Pourcentage de toute la machine.",
   "Percent of its processor limit, or of the whole machine when it has none.": "Pourcentage de sa limite de processeur, ou de toute la machine s'il n'en a pas.",
-  "% of one core: the cores of the machine are not known": "% d'un cœur : les cœurs de la machine ne sont pas connus"
+  "% of one core: the cores of the machine are not known": "% d'un cœur : les cœurs de la machine ne sont pas connus",
+  "Sections": "Sections",
+  "Docker image and tag used to create the container.": "Image Docker et tag utilisés pour créer le conteneur.",
+  "Name, icon and address shown on the dashboard.": "Nom, icône et adresse affichés sur le tableau de bord.",
+  "Docker network and the ports published on the box.": "Réseau Docker et ports publiés sur le serveur.",
+  "Folders of the box mounted inside the container.": "Dossiers du serveur montés dans le conteneur.",
+  "Variables and labels passed to the container when it starts.": "Variables et étiquettes transmises au conteneur à son démarrage.",
+  "Devices given to the container, and the command it starts with.": "Périphériques donnés au conteneur, et la commande qui le lance.",
+  "Special permissions, GPU, and memory and CPU limits.": "Permissions spéciales, GPU, et limites de mémoire et de CPU.",
+  "Restart policy, capabilities and name.": "Politique de redémarrage, capacités et nom.",
+  "Full access to the host. Use with care.": "Accès complet au serveur. À utiliser avec prudence.",
+  "Exposes the GPU to the container.": "Donne accès à la carte graphique au conteneur.",
+  "Filter": "Filtrer",
+  "Filter variables": "Filtrer les variables",
+  "No variable matches “{query}”.": "Aucune variable ne correspond à « {query} ».",
+  "No changes": "Aucune modification",
+  "Unsaved changes. Saving pulls the image and recreates the containers that changed.": "Modifications non enregistrées. L’enregistrement télécharge l’image et recrée les conteneurs modifiés.",
+  "Save and apply": "Enregistrer et appliquer"
 }

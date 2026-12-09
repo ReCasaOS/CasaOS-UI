@@ -4570,5 +4570,22 @@
   "Percent of its virtual processors.": "Percent of its virtual processors.",
   "Percent of the whole machine.": "Percent of the whole machine.",
   "Percent of its processor limit, or of the whole machine when it has none.": "Percent of its processor limit, or of the whole machine when it has none.",
-  "% of one core: the cores of the machine are not known": "% of one core: the cores of the machine are not known"
+  "% of one core: the cores of the machine are not known": "% of one core: the cores of the machine are not known",
+  "Sections": "Sections",
+  "Docker image and tag used to create the container.": "Docker image and tag used to create the container.",
+  "Name, icon and address shown on the dashboard.": "Name, icon and address shown on the dashboard.",
+  "Docker network and the ports published on the box.": "Docker network and the ports published on the box.",
+  "Folders of the box mounted inside the container.": "Folders of the box mounted inside the container.",
+  "Variables and labels passed to the container when it starts.": "Variables and labels passed to the container when it starts.",
+  "Devices given to the container, and the command it starts with.": "Devices given to the container, and the command it starts with.",
+  "Special permissions, GPU, and memory and CPU limits.": "Special permissions, GPU, and memory and CPU limits.",
+  "Restart policy, capabilities and name.": "Restart policy, capabilities and name.",
+  "Full access to the host. Use with care.": "Full access to the host. Use with care.",
+  "Exposes the GPU to the container.": "Exposes the GPU to the container.",
+  "Filter": "Filter",
+  "Filter variables": "Filter variables",
+  "No variable matches “{query}”.": "No variable matches “{query}”.",
+  "No changes": "No changes",
+  "Unsaved changes. Saving pulls the image and recreates the containers that changed.": "Unsaved changes. Saving pulls the image and recreates the containers that changed.",
+  "Save and apply": "Save and apply"
 }
