@@ -1225,6 +1225,14 @@ describe('top bar dropdown widths (#106)', () => {
 	})
 })
 
+// CasaOS#269: the two columns of cards stack on their own. jsdom has no layout, so this only holds the rule's scope: floating
+// during a search would leave a hole where a hidden card was, and without the list the grid has three columns.
+describe('the settings cards', () => {
+	it('float in two columns only with the list of categories and outside a search', () => {
+		expect(source).toMatch(/@container \(min-width: 45rem\) \{\s*\._settings-panel\.has-nav:not\(\.is-searching\) \._settings-card \{\s*float: left;/)
+	})
+})
+
 describe('the update channel (pre-releases)', () => {
 	it('is a row of the updates section, shown when the core says its channel', () => {
 		expect(source).toMatch(/<!-- Update channel Start[\s\S]*?v-if="!updateInfo.image_managed && updateInfo.channel"[\s\S]*?value="release"[\s\S]*?value="prerelease"[\s\S]*?<!-- Update channel End -->/)
