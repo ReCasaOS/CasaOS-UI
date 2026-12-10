@@ -123,6 +123,20 @@
 							</option>
 						</b-select>
 					</div>
+					<!-- an older core sends no temperature thresholds and would ignore them -->
+					<div v-for="temp in shownTemps" :key="temp.key" class="is-flex is-align-items-center is-size-7 mt-2">
+						{{ $t(temp.label) }}
+						<b-select :aria-label="$t(temp.label)"
+							:disabled="saving"
+							:model-value="view[temp.key]"
+							class="ml-2"
+							size="is-small"
+							@update:model-value="save({ [temp.key]: $event })">
+							<option v-for="degrees in temp.range" :key="degrees" :value="degrees">
+								{{ degrees }} °C
+							</option>
+						</b-select>
+					</div>
 				</div>
 
 				<!-- an older core sends no dashboard_url and would ignore it -->
@@ -205,12 +219,19 @@ export default {
 			],
 			// the core's bounds
 			thresholds: Array.from({ length: 50 }, (_, i) => 50 + i),
+			temps: [
+				{ key: 'disk_temp_hdd', label: 'A hard disk is too hot from', range: Array.from({ length: 36 }, (_, i) => 35 + i) },
+				{ key: 'disk_temp_ssd', label: 'An SSD or NVMe drive is too hot from', range: Array.from({ length: 51 }, (_, i) => 40 + i) },
+			],
 		}
 	},
 	computed: {
 		// A core older than a category sends no such key: a box for it would be a switch that does nothing.
 		shownCategories() {
 			return this.categories.filter(category => !['resources', 'fleet', 'app-updates', 'cleanup', 'vulnerabilities', 'monitors'].includes(category.key) || Object.prototype.hasOwnProperty.call(this.view?.categories || {}, category.key))
+		},
+		shownTemps() {
+			return this.temps.filter(temp => temp.key in (this.view || {}))
 		},
 		kind() {
 			return ALERT_KINDS.find(kind => kind.id === this.draft.kind)

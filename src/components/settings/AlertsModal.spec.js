@@ -317,6 +317,25 @@ describe('the dashboard address of the messages', () => {
 	})
 })
 
+describe('the disks\' temperature thresholds', () => {
+	it('are hidden for a core that does not send them', async () => {
+		const wrapper = await open({})
+
+		expect(wrapper.vm.shownTemps).toEqual([])
+	})
+
+	it('show the core\'s values in its bounds and save the one picked', async () => {
+		const setAlerts = answer({})
+		const wrapper = await open({ setAlerts, getAlerts: answer(view({ disk_temp_hdd: 50, disk_temp_ssd: 70 })) })
+
+		expect(wrapper.vm.shownTemps.map(temp => [temp.key, temp.range[0], temp.range.at(-1)])).toEqual([['disk_temp_hdd', 35, 70], ['disk_temp_ssd', 40, 90]])
+		expect(wrapper.text()).toContain('A hard disk is too hot from')
+		await wrapper.vm.save({ disk_temp_ssd: 75 })
+
+		expect(setAlerts).toHaveBeenCalledWith({ disk_temp_ssd: 75 })
+	})
+})
+
 describe('the alerts dialog\'s words', () => {
 	it.each([
 		'Alerts',
@@ -342,6 +361,8 @@ describe('the alerts dialog\'s words', () => {
 		'Alerts could not be loaded: {error}',
 		'Link in the messages',
 		'Messages end with a link to this dashboard. Leave empty for the address the box picks, or type the one to use: an IP address, a host name or an https address.',
+		'A hard disk is too hot from',
+		'An SSD or NVMe drive is too hot from',
 	])('says "%s" in English and French', (key) => {
 		expect(en[key]).toBe(key)
 		expect(fr[key]).toBeTruthy()

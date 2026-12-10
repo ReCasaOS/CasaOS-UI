@@ -1209,6 +1209,8 @@
   "A disk counts as full above": "Un disque est considéré comme plein au-delà de",
   "Link in the messages": "Lien dans les messages",
   "Messages end with a link to this dashboard. Leave empty for the address the box picks, or type the one to use: an IP address, a host name or an https address.": "Les messages se terminent par un lien vers ce tableau de bord. Laissez vide pour l'adresse que la box choisit, ou saisissez celle à utiliser : une adresse IP, un nom d'hôte ou une adresse https.",
+  "A hard disk is too hot from": "Un disque dur est trop chaud à partir de",
+  "An SSD or NVMe drive is too hot from": "Un SSD ou un disque NVMe est trop chaud à partir de",
   "New name for {name}": "Nouveau nom pour {name}",
   "Remove {name}? Alerts are no longer sent there.": "Supprimer {name} ? Les alertes n'y seront plus envoyées.",
   "Sent": "Envoyé",

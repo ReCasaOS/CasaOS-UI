@@ -369,13 +369,13 @@ const sys = {
 		return api.put(`${PREFIX}/autoupdate`, data)
 	},
 
-	// Push alerts: { channels: [{ id, name, service, host }], categories, disk_threshold, dashboard_url,
+	// Push alerts: { channels: [{ id, name, service, host }], categories, disk_threshold, disk_temp_hdd, disk_temp_ssd, dashboard_url,
 	// last_failure }. A channel's URL is never sent back. A core older than the feature answers 404.
 	getAlerts() {
 		return api.get(`${PREFIX}/alerts`)
 	},
 
-	// data: any of { channels, categories, disk_threshold, dashboard_url }. `channels` replaces the list:
+	// data: any of { channels, categories, disk_threshold, disk_temp_hdd, disk_temp_ssd, dashboard_url }. `channels` replaces the list:
 	// an entry with an id and no url keeps its stored URL, a new entry brings its url.
 	setAlerts(data) {
 		return api.put(`${PREFIX}/alerts`, data)
