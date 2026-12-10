@@ -9,7 +9,7 @@
 		<div v-if="item.app_type !== 'system' && !isUninstalling && hasActions" :class="{ 'is-open': dropState }" class="action-btn">
 			<!-- the button inside the trigger is the one tab stop: Buefy's own trigger box is taken out of the order -->
 			<b-dropdown ref="dro" :mobile-modal="false" :triggers="['contextmenu', 'click']" animation="fade1"
-				append-to-body class="app-card-drop" :position="dropdownPosition" :trigger-tabindex="-1"
+				append-to-body class="app-card-drop is-glass" :position="dropdownPosition" :trigger-tabindex="-1"
 				@active-change="setDropState">
 				<template #trigger>
 					<button :aria-controls="menuId" :aria-expanded="String(dropState)" :aria-label="$t('App menu')" class="app-menu-trigger" type="button" @click="handleDorpdownPosition">
@@ -1861,11 +1861,9 @@ export default {
   }
 }
 
-// dark: the glass of the dashboard's windows; a phone's sheet stays solid, see below
+// the frosted surface itself is `.is-glass` (_dropdown.scss); dark only needs a deeper shadow under it
 @media (min-width: 769px) {
   html[data-theme='dark'] .dropdown-menu:has(.app-menu) .dropdown-content {
-    background: rgba(31, 32, 35, 0.82);
-    backdrop-filter: blur(20px) saturate(140%);
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   }
 }
