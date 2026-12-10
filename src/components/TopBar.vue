@@ -447,6 +447,21 @@
 											</div>
 											<!-- HTTPS certificate End -->
 
+											<!-- Domains Start: a domain of the owner's for an app, over HTTPS (CasaOS#294) -->
+											<div v-if="$store.getters.canWrite"
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('domains') }">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="web" size="is-20" />
+													{{ $t("Domains") }}
+												</div>
+												<div class="ml-2">
+													<b-button data-domains-configure rounded size="is-small" type="is-dark" @click="showDomains">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Domains End -->
+
 											<!-- Beta login page Switch Start: for the whole box, not this user -->
 											<div v-if="$store.getters.canWrite"
 												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('loginBeta') }">
@@ -1160,6 +1175,7 @@ import BackupDestinations from './settings/BackupDestinations.vue'
 import { pickSettingsCategory, SETTINGS_CATEGORY_KEY, settingsCategoriesFor } from './settings/categories'
 import CloudSync from './settings/CloudSync.vue'
 import { syncAvailable } from './settings/cloudSyncText.js'
+import DomainsModal from './settings/DomainsModal.vue'
 import FeedsModal from './settings/FeedsModal.vue'
 import GlobalVariablesModal from './settings/GlobalVariablesModal.vue'
 import HttpsCertificateModal from './settings/HttpsCertificateModal.vue'
@@ -2023,6 +2039,16 @@ export default {
 		showHttpsCertificate() {
 			openFromSettings(this, {
 				component: HttpsCertificateModal,
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+			})
+		},
+		showDomains() {
+			openFromSettings(this, {
+				component: DomainsModal,
 				hasModalCard: true,
 				trapFocus: true,
 				canCancel: ['escape'],

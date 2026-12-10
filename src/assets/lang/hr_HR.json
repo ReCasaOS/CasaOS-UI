@@ -555,5 +555,6 @@
   "Automatic": "Automatski",
   "Network interface": "Mrežno sučelje",
   "Show all": "Prikaži sve",
-  "HTTPS certificate": "HTTPS certifikat"
+  "HTTPS certificate": "HTTPS certifikat",
+  "Domains": "Domene"
 }

@@ -555,5 +555,6 @@
   "Automatic": "Otomatik",
   "Network interface": "Ağ arayüzü",
   "Show all": "Tümünü göster",
-  "HTTPS certificate": "HTTPS sertifikası"
+  "HTTPS certificate": "HTTPS sertifikası",
+  "Domains": "Alan adları"
 }

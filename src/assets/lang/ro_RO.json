@@ -555,5 +555,6 @@
   "Automatic": "Automat",
   "Network interface": "Interfață de rețea",
   "Show all": "Afișează tot",
-  "HTTPS certificate": "Certificat HTTPS"
+  "HTTPS certificate": "Certificat HTTPS",
+  "Domains": "Domenii"
 }

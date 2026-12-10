@@ -556,5 +556,6 @@
   "Automatic": "Automatisch",
   "Network interface": "Netwerkinterface",
   "Show all": "Alles tonen",
-  "HTTPS certificate": "HTTPS-certificaat"
+  "HTTPS certificate": "HTTPS-certificaat",
+  "Domains": "Domeinen"
 }

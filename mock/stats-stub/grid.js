@@ -648,6 +648,63 @@ function newCleanup() {
 	}
 }
 
+// one domain served, one Let's Encrypt cannot validate yet; the core's checks and Let's Encrypt are not played
+function demoDomains() {
+	return {
+		dashboard_public: false,
+		list: [
+			{ host: 'jellyfin.example.com', app: 'jellyfin', port: '', cert: 'letsencrypt', state: 'valid', not_after: '2027-03-01T00:00:00Z', issuer: 'R11', error: '', next_try: null },
+			{ host: 'cloud.example.com', app: 'nextcloud', port: '', cert: 'letsencrypt', state: 'none', not_after: null, issuer: '', error: 'cloud.example.com points to 198.51.100.9, but this box\'s public address is 203.0.113.7: change its A record', next_try: '2026-12-11T09:00:00Z' },
+		],
+	}
+}
+
+function domains(verb, path, body, state) {
+	const d = state.domains ??= demoDomains()
+	const refuse = (status, message) => ({ status, body: { success: status, message } })
+	const view = () => core({ dashboard_public: d.dashboard_public, locked: d.list.length > 0 && !d.dashboard_public, caller_local: !state.domainsOutside, tos_url: 'https://letsencrypt.org/repository/', domains: d.list })
+	if (path === '/v1/domains') {
+		if (verb === 'POST') {
+			const host = String(body?.host || '').trim().toLowerCase()
+			if (!/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(host)) {
+				return refuse(400, 'this is not a domain name: type it as app.example.com')
+			}
+			if (d.list.some(e => e.host === host)) {
+				return refuse(409, 'this domain is already set')
+			}
+			if (!d.list.length) {
+				d.dashboard_public = !!state.domainsOutside
+			}
+			d.list.push({ host, app: body.app, port: body.port || '', cert: 'letsencrypt', state: 'pending', not_after: null, issuer: '', error: '', next_try: null })
+		}
+		return view()
+	}
+	if (path === '/v1/domains/access' && verb === 'PUT') {
+		if (body?.dashboard_public === false && state.domainsOutside) {
+			return refuse(409, 'you are connected from outside your network: closing the dashboard to the internet would cut you off. Connect from your network or through a VPN first')
+		}
+		d.dashboard_public = body?.dashboard_public === true
+		return view()
+	}
+	const [, host = '', rest = ''] = path.match(/^\/v1\/domains\/([^/]+)(\/.*)?$/) || []
+	const entry = d.list.find(e => e.host === decodeURIComponent(host))
+	if (!entry) {
+		return refuse(404, 'no such domain')
+	}
+	if (!rest && verb === 'DELETE') {
+		d.list = d.list.filter(e => e !== entry)
+	} else if (!rest && verb === 'PUT') {
+		Object.assign(entry, { app: body?.app, port: body?.port || '' })
+	} else if (rest === '/certificate' && verb === 'PUT') {
+		Object.assign(entry, { cert: 'imported', state: 'valid', not_after: '2027-06-01T00:00:00Z', issuer: 'Home CA', error: '', next_try: null })
+	} else if (rest === '/certificate' && verb === 'DELETE') {
+		Object.assign(entry, { cert: 'letsencrypt', state: 'pending', not_after: null, issuer: '' })
+	} else if (rest === '/retry' && verb === 'POST') {
+		Object.assign(entry, { state: 'pending', error: '', next_try: null })
+	}
+	return view()
+}
+
 export function handleGrid({ method = 'GET', path = '', query = {}, body = null } = {}, state = newGridState()) {
 	const verb = method.toUpperCase()
 	if (path === '/v2/virt_management/images/upload') {
@@ -714,6 +771,14 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 			state.httpsRedirect = body?.enabled === true
 		}
 		return core(state.httpsRedirect ?? false)
+	}
+	// the owner's domains (CasaOS#294); /__stub/domains?outside=1 answers as to a caller from outside the network
+	if (path === '/__stub/domains') {
+		state.domainsOutside = query.outside === '1'
+		return core({ outside: state.domainsOutside })
+	}
+	if (path === '/v1/domains' || path.startsWith('/v1/domains/')) {
+		return domains(verb, path, body, state)
 	}
 	const cleaned = cleanup(verb, path, body, state)
 	if (cleaned) {

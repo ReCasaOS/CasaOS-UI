@@ -1,0 +1,304 @@
+<template>
+	<div class="modal-card domains-modal touch-targets">
+		<header class="modal-card-head">
+			<h3 class="title is-header">
+				{{ $t('Domains') }}
+			</h3>
+		</header>
+
+		<section class="modal-card-body">
+			<p class="settings-intro mb-3">
+				{{ $t('Open an app by a domain you own, over HTTPS. Point the domain\'s A record to this box\'s public address and let ports 80 and 443 through your router: Let\'s Encrypt issues the certificate, and the box renews it.') }}
+			</p>
+
+			<b-message v-if="error" class="mb-3" data-domains-error size="is-small" type="is-danger">
+				{{ error }}
+			</b-message>
+
+			<template v-if="view">
+				<!-- the dashboard from the internet (CasaOS#294): closed once there is a domain, unless the owner, from outside, would be cut off -->
+				<div v-if="view.domains.length" class="settings-card" data-domains-access>
+					<b-field class="mb-1">
+						<b-switch :disabled="busy || (view.dashboard_public && !view.caller_local)" :model-value="!view.dashboard_public" data-domains-lock @update:model-value="setLocked">
+							{{ $t('Dashboard on the local network and VPN only') }}
+						</b-switch>
+					</b-field>
+					<p class="is-size-7" data-domains-access-text>
+						{{ view.dashboard_public
+							? $t('The dashboard answers from the internet too, at the box\'s address. Your domains never serve it.')
+							: $t('The dashboard answers on your local network and through a VPN only. Your domains serve their apps to everyone, never the dashboard.') }}
+					</p>
+					<p v-if="view.dashboard_public && !view.caller_local" class="is-size-7 has-text-warning mt-1" data-domains-outside>
+						{{ $t('You are connected from outside your network: turn this on from home or through your VPN, or it would cut you off.') }}
+					</p>
+					<p v-if="!view.dashboard_public" class="is-size-7 has-text-grey mt-1">
+						{{ $t('Cut off? From the box\'s console, set "dashboard_public": true in /var/lib/casaos/domains/domains.json, then restart casaos.') }}
+					</p>
+				</div>
+
+				<div v-for="d in view.domains" :key="d.host" :data-domain="d.host" class="settings-card">
+					<div class="is-flex is-align-items-center">
+						<a :href="`https://${d.host}`" class="has-text-weight-semibold is-flex-grow-1" rel="noopener" target="_blank">{{ d.host }}</a>
+						<b-tag :type="stateType(d)" data-domain-state rounded>
+							{{ stateText(d) }}
+						</b-tag>
+					</div>
+					<p class="is-size-7">
+						{{ d.port ? $t('{app}, port {port}', { app: titleOf(d.app), port: d.port }) : $t('{app}, its web port', { app: titleOf(d.app) }) }}
+					</p>
+					<p v-if="certLine(d)" class="is-size-7" data-domain-cert>
+						{{ certLine(d) }}
+					</p>
+					<p v-if="d.error" class="is-size-7 has-text-danger" data-domain-error>
+						{{ d.error }}
+					</p>
+					<p v-if="d.next_try" class="is-size-7" data-domain-next>
+						{{ $t('Let\'s Encrypt is asked again at {time}.', { time: timeOf(d.next_try) }) }}
+					</p>
+
+					<div class="buttons mt-2 mb-0">
+						<b-button v-if="d.cert === 'letsencrypt' && (d.error || d.next_try)" :disabled="busy" data-domain-retry rounded size="is-small" @click="retry(d)">
+							{{ $t('Try again') }}
+						</b-button>
+						<b-button :disabled="busy" data-domain-edit rounded size="is-small" @click="startEdit(d)">
+							{{ $t('Change the app') }}
+						</b-button>
+						<b-button :disabled="busy" data-domain-import-open rounded size="is-small" @click="openImport(d)">
+							{{ d.cert === 'imported' ? $t('Replace it') : $t('Import a certificate') }}
+						</b-button>
+						<b-button v-if="d.cert === 'imported'" :disabled="busy" data-domain-letsencrypt rounded size="is-small" @click="useLetsEncrypt(d)">
+							{{ $t('Back to Let\'s Encrypt') }}
+						</b-button>
+						<b-button :disabled="busy" data-domain-remove rounded size="is-small" type="is-danger" @click="remove(d)">
+							{{ $t('Remove') }}
+						</b-button>
+					</div>
+
+					<div v-if="importing === d.host" class="mt-3" data-domain-import-form>
+						<!-- the key is only ever sent over HTTPS: over plain HTTP anyone on the network could read it -->
+						<b-message v-if="plainHttp" class="mb-3" data-domain-plain size="is-small" type="is-warning">
+							{{ $t('This page is open over plain HTTP: the private key would cross the network unencrypted. Turn the HTTPS port on (Settings, Web UI port), then import it from there.') }}
+						</b-message>
+						<b-field :label="$t('Certificate, then its intermediate certificates (PEM)')">
+							<b-input v-model="chain" :disabled="locked" data-domain-chain placeholder="-----BEGIN CERTIFICATE-----" rows="4" type="textarea" />
+						</b-field>
+						<b-field :label="$t('Private key (PEM, without a passphrase)')">
+							<!-- no spell checker or writing extension may read the key: some send the text off the page -->
+							<b-input v-model="key" :disabled="locked" autocomplete="off" data-domain-key data-gramm="false" placeholder="-----BEGIN PRIVATE KEY-----" rows="4" spellcheck="false" type="textarea" />
+						</b-field>
+						<div class="buttons">
+							<b-button :disabled="locked || !chain.trim() || !key.trim()" :loading="busy" data-domain-import rounded size="is-small" type="is-primary" @click="importPair(d)">
+								{{ $t('Import') }}
+							</b-button>
+							<b-button rounded size="is-small" @click="closeImport">
+								{{ $t('Cancel') }}
+							</b-button>
+						</div>
+					</div>
+				</div>
+
+				<div class="settings-card" data-domain-form>
+					<p class="has-text-weight-semibold mb-2">
+						{{ editing ? $t('Change the app of {host}', { host: editing }) : $t('Add a domain') }}
+					</p>
+					<b-field v-if="!editing" :label="$t('Domain')">
+						<b-input v-model="form.host" autocapitalize="off" autocomplete="off" data-domain-host placeholder="app.example.com" spellcheck="false" />
+					</b-field>
+					<b-field :label="$t('App')">
+						<b-select v-model="form.app" data-domain-app expanded>
+							<option v-for="app in apps" :key="app.name" :value="app.name">
+								{{ app.title }}
+							</option>
+						</b-select>
+					</b-field>
+					<b-field :label="$t('Port')" :message="$t('Leave it empty for the app\'s web port, or give another port the app publishes.')">
+						<b-input v-model="form.port" data-domain-port inputmode="numeric" maxlength="5" />
+					</b-field>
+					<template v-if="!editing">
+						<p v-if="!view.domains.length" class="is-size-7 mb-2" data-domain-first>
+							{{ view.caller_local
+								? $t('Once a domain is set, the dashboard answers on your local network and through a VPN only.')
+								: $t('You are connected from outside your network: the dashboard stays open to the internet, and you can close it from home or through your VPN.') }}
+						</p>
+						<p class="is-size-7 mb-2">
+							{{ $t('By adding a domain, you accept the terms of Let\'s Encrypt:') }}
+							<a :href="view.tos_url" rel="noopener" target="_blank">{{ view.tos_url }}</a>
+						</p>
+					</template>
+					<div class="buttons">
+						<b-button :disabled="busy || !form.app || (!editing && !form.host.trim())" :loading="busy" data-domain-save rounded size="is-small" type="is-primary" @click="save">
+							{{ editing ? $t('Save') : $t('Add') }}
+						</b-button>
+						<b-button v-if="editing" rounded size="is-small" @click="cancelEdit">
+							{{ $t('Cancel') }}
+						</b-button>
+					</div>
+				</div>
+			</template>
+			<b-loading :is-full-page="false" :model-value="!view && !error" />
+		</section>
+
+		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
+			<b-button :label="$t('Close')" rounded @click="$emit('close')" />
+		</footer>
+	</div>
+</template>
+
+<script>
+import escape from 'lodash/escape'
+import { ice_i18n } from '@/mixins/base/common-i18n'
+
+// a core without the routes: the gateway answers 404, a service with a request validator 400 "no matching operation"
+function tooOld(error) {
+	return error?.response?.status === 404
+		|| (error?.response?.status === 400 && String(error?.response?.data?.message || '').includes('no matching operation'))
+}
+
+export default {
+	name: 'DomainsModal',
+	emits: ['close'],
+	data() {
+		return { view: null, apps: [], form: { host: '', app: '', port: '' }, editing: '', importing: '', chain: '', key: '', busy: false, error: '' }
+	},
+	computed: {
+		plainHttp() {
+			return this.$protocol === 'http:'
+		},
+		locked() {
+			return this.busy || this.plainHttp
+		},
+	},
+	mounted() {
+		this.load()
+	},
+	methods: {
+		async load() {
+			try {
+				const [domains, grid] = await Promise.all([
+					this.$api.domains.list(),
+					this.$openAPI.appGrid.getAppGrid().catch(() => null),
+				])
+				this.apps = (grid?.data?.data || [])
+					.filter(item => item.app_type === 'v2app')
+					.map(item => ({ name: item.name, title: (item.title && ice_i18n(item.title)) || item.name }))
+					.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }))
+				this.form.app = this.apps[0]?.name || ''
+				this.view = domains.data.data
+			} catch (error) {
+				this.error = tooOld(error)
+					? this.$t('This box is too old for domains: update ReCasaOS.')
+					: this.$t('The domains could not be loaded: {error}', { error: this.messageOf(error) })
+			}
+		},
+		titleOf(name) {
+			return this.apps.find(app => app.name === name)?.title || name
+		},
+		dateOf(at) {
+			const d = new Date(at)
+			return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(this.$i18n?.locale?.replace('_', '-'))
+		},
+		timeOf(at) {
+			const d = new Date(at)
+			return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(this.$i18n?.locale?.replace('_', '-'), { dateStyle: 'short', timeStyle: 'short' })
+		},
+		stateType(d) {
+			return { valid: 'is-success', pending: 'is-info', expired: 'is-danger' }[d.state] || (d.error ? 'is-danger' : 'is-light')
+		},
+		stateText(d) {
+			if (d.state === 'pending')
+				return this.$t('Asking Let\'s Encrypt')
+			if (d.state === 'valid')
+				return this.$t('Valid')
+			if (d.state === 'expired')
+				return this.$t('Expired')
+			return d.cert === 'imported' ? this.$t('No certificate') : this.$t('Waiting')
+		},
+		certLine(d) {
+			if (!d.not_after)
+				return d.cert === 'imported' ? this.$t('Import the certificate of this domain.') : ''
+			const date = this.dateOf(d.not_after)
+			if (d.state === 'expired')
+				return this.$t('Expired on {date}: browsers warn about it.', { date })
+			return d.cert === 'imported'
+				? this.$t('Your certificate, valid until {date}', { date })
+				: this.$t('Let\'s Encrypt certificate, valid until {date}, renewed by the box', { date })
+		},
+		save() {
+			const port = this.form.port.trim()
+			if (this.editing) {
+				return this.run(() => this.$api.domains.edit(this.editing, this.form.app, port), error => this.$t('The app was not changed: {error}', { error }), () => this.cancelEdit())
+			}
+			return this.run(() => this.$api.domains.add(this.form.host.trim(), this.form.app, port), error => this.$t('The domain was not added: {error}', { error }), () => {
+				this.form.host = ''
+				this.form.port = ''
+			})
+		},
+		startEdit(d) {
+			this.editing = d.host
+			this.form.app = d.app
+			this.form.port = d.port || ''
+		},
+		cancelEdit() {
+			this.editing = ''
+			this.form.app = this.apps[0]?.name || ''
+			this.form.port = ''
+		},
+		retry(d) {
+			return this.run(() => this.$api.domains.retry(d.host), error => this.$t('The domain could not be tried again: {error}', { error }))
+		},
+		openImport(d) {
+			this.importing = d.host
+			this.chain = this.key = ''
+		},
+		closeImport() {
+			this.importing = ''
+			this.chain = this.key = ''
+		},
+		importPair(d) {
+			return this.run(() => this.$api.domains.importCertificate(d.host, this.chain, this.key), error => this.$t('The certificate was not imported: {error}', { error }), () => this.closeImport())
+		},
+		useLetsEncrypt(d) {
+			return this.run(() => this.$api.domains.useLetsEncrypt(d.host), error => this.$t('The setting could not be saved: {error}', { error }))
+		},
+		remove(d) {
+			this.$buefy.dialog.confirm({
+				// shown as HTML: a sentence of ours, and the name escaped
+				message: this.$t('Remove {host}? The box stops serving it, and deletes its certificate and private key.', { host: escape(d.host) }),
+				type: 'is-danger',
+				confirmText: this.$t('Remove'),
+				cancelText: this.$t('Cancel'),
+				onConfirm: () => this.run(() => this.$api.domains.remove(d.host), error => this.$t('The domain was not removed: {error}', { error })),
+			})
+		},
+		setLocked(on) {
+			return this.run(() => this.$api.domains.setDashboardPublic(!on), error => this.$t('The setting could not be saved: {error}', { error }))
+		},
+		// every write answers the whole list; failure turns the core's reason into the sentence shown
+		async run(call, failure, done) {
+			this.busy = true
+			this.error = ''
+			try {
+				const res = await call()
+				if (res?.data?.data)
+					this.view = res.data.data
+				done?.()
+			} catch (error) {
+				this.error = failure(this.messageOf(error))
+			} finally {
+				this.busy = false
+			}
+		},
+		messageOf(error) {
+			return error?.response?.data?.message || error?.message || ''
+		},
+	},
+}
+</script>
+
+<style lang="scss" scoped>
+.domains-modal :deep(textarea) {
+	min-height: 6rem;
+	font-family: monospace;
+	font-size: 0.75rem;
+}
+</style>

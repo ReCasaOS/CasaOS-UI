@@ -555,5 +555,6 @@
   "Automatic": "Automatiskt",
   "Network interface": "Nätverksgränssnitt",
   "Show all": "Visa alla",
-  "HTTPS certificate": "HTTPS-certifikat"
+  "HTTPS certificate": "HTTPS-certifikat",
+  "Domains": "Domäner"
 }

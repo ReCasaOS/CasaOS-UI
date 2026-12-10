@@ -555,5 +555,6 @@
   "Automatic": "Tự động",
   "Network interface": "Giao diện mạng",
   "Show all": "Hiện tất cả",
-  "HTTPS certificate": "Chứng chỉ HTTPS"
+  "HTTPS certificate": "Chứng chỉ HTTPS",
+  "Domains": "Tên miền"
 }

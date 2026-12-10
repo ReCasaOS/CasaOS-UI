@@ -555,5 +555,6 @@
   "Automatic": "Samodejno",
   "Network interface": "Omrežni vmesnik",
   "Show all": "Prikaži vse",
-  "HTTPS certificate": "Potrdilo HTTPS"
+  "HTTPS certificate": "Potrdilo HTTPS",
+  "Domains": "Domene"
 }

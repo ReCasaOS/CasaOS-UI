@@ -555,5 +555,6 @@
   "Automatic": "自動",
   "Network interface": "ネットワークインターフェース",
   "Show all": "すべて表示",
-  "HTTPS certificate": "HTTPS 証明書"
+  "HTTPS certificate": "HTTPS 証明書",
+  "Domains": "ドメイン"
 }

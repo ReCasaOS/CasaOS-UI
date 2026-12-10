@@ -555,5 +555,6 @@
   "Automatic": "Automatycznie",
   "Network interface": "Interfejs sieciowy",
   "Show all": "Pokaż wszystko",
-  "HTTPS certificate": "Certyfikat HTTPS"
+  "HTTPS certificate": "Certyfikat HTTPS",
+  "Domains": "Domeny"
 }
