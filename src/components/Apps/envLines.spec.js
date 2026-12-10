@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ENV_KEY, setVariable } from './envLines'
 
-// every output below, but the one of a file compose refuses, was fed once through compose-go
+// every output below, but those of files compose refuses, was fed once through compose-go
 // v2.15.0's dotenv parser (the box's version) and read back as the same value, other keys untouched
 describe('envLines', () => {
 	it('takes only letters, digits and _ as a name, not starting with a digit', () => {
@@ -66,8 +66,11 @@ describe('envLines', () => {
 		// a lone CR ends no line: `B=2` is part of A's value, not a definition
 		expect(setVariable('A=foo\rB=2\n', 'B', '3')).toBe('A=foo\rB=2\nB=3\n')
 		expect(setVariable('A=foo\rB=2\r\n', 'A', 'new')).toBe('A=new\r\n')
-		// compose takes `A<tab>B` for a name of its own: passed over, the A after it is still found
+		// compose takes `A<tab>B` for a name of its own, its value over as many lines as it quotes
 		expect(setVariable('A=1\nA\tB=2\nA=3\n', 'A', '4')).toBe('A=1\nA\tB=2\nA=4\n')
+		expect(setVariable(`A=1\nX\tY='hello\nA=inside\nZ=end'\n`, 'A', 'new')).toBe(`A=new\nX\tY='hello\nA=inside\nZ=end'\n`)
+		// a name compose refuses: its quoted value is still not read as lines of the file
+		expect(setVariable(`A=1\nNO SPACE="x\nA=inside"\n`, 'A', '2')).toBe(`A=2\nNO SPACE="x\nA=inside"\n`)
 		expect(setVariable('A=1\nA\r=2\n', 'A', '3')).toBe('A=1\nA\r=3\n')
 		expect(setVariable('﻿A=1\n', 'A', '2')).toBe('﻿A=2\n')
 		expect(setVariable('É=1\n##########\nA=1\n', 'A', '2')).toBe('É=1\n##########\nA=2\n')
