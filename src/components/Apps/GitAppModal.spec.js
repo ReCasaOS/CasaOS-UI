@@ -290,6 +290,27 @@ describe('gitAppModal review step', () => {
 		wrapper.unmount()
 	})
 
+	// ReCasaOS/CasaOS#285: Musikat's compose reads backend/.env, which the clone lacks
+	it('offers the env_files the clone lacks and deploys with them', async () => {
+		const { wrapper, gitApps, click } = await reviewed(cloned({ env_files: [
+			{ path: 'backend/.env', template: 'API_KEY=\n', exists: false },
+			{ path: 'worker.env', template: null, exists: false },
+			{ path: 'kept.env', template: 'A=\n', exists: true },
+		] }))
+		const editors = wrapper.findAllComponents({ name: 'CodeMirrorEditor' }).map(e => e.vm.codemirror)
+		expect(editors).toHaveLength(4)
+		expect(wrapper.text()).toContain('backend/.env')
+		expect(editors[1].getValue()).toBe('API_KEY=\n')
+		expect(editors[2].getValue()).toBe('')
+		expect(editors[3].getValue()).toBe('') // already there: kept unless written again
+		expect(wrapper.text()).toContain('Leave it empty to keep it')
+
+		editors[1].setValue('API_KEY=abc\n')
+		await click('Deploy')
+		expect(gitApps.deploy).toHaveBeenCalledWith('jarvis', { env: 'TOKEN=\n', env_files: { 'backend/.env': 'API_KEY=abc\n', 'worker.env': '' } })
+		wrapper.unmount()
+	})
+
 	it('keeps a tracked .env read-only and does not send it', async () => {
 		const { wrapper, gitApps, click } = await reviewed(cloned({ env_tracked: true, env_template: null }))
 		expect(wrapper.findComponent({ name: 'CodeMirrorEditor' }).vm.codemirror.getOption('readOnly')).toBe(true)
