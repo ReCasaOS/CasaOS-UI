@@ -135,6 +135,7 @@
 					</p>
 					<b-field>
 						<b-input v-model="address"
+							:aria-label="$t('Link in the messages')"
 							autocomplete="off"
 							expanded
 							placeholder="https://nas.example.com"
@@ -262,7 +263,12 @@ export default {
 
 		// The core checks the address and answers it as a URL: the field then shows it so.
 		async saveAddress() {
-			if (await this.save({ dashboard_url: this.address.trim() }))
+			// Enter is not stopped by the disabled button
+			if (this.saving)
+				return
+			const typed = this.address
+			// what was typed meanwhile is kept
+			if (await this.save({ dashboard_url: typed.trim() }) && this.address === typed)
 				this.address = this.view.dashboard_url || ''
 		},
 

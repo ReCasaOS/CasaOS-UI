@@ -287,6 +287,21 @@ describe('the dashboard address of the messages', () => {
 		expect(wrapper.vm.address).toBe('http://nas.lan')
 	})
 
+	it('sends one save at a time, and keeps what was typed meanwhile', async () => {
+		const setAlerts = answer({})
+		const wrapper = await open({ setAlerts, getAlerts: answer(view({ dashboard_url: '' })) })
+
+		wrapper.vm.address = 'nas.lan'
+		const first = wrapper.vm.saveAddress()
+		wrapper.vm.saveAddress()
+		wrapper.vm.address = 'other.lan'
+		await first
+		await flushPromises()
+
+		expect(setAlerts).toHaveBeenCalledTimes(1)
+		expect(wrapper.vm.address).toBe('other.lan')
+	})
+
 	it('shows the core\'s refusal and keeps the stored address', async () => {
 		const setAlerts = vi.fn(() => Promise.reject(Object.assign(new Error('400'), { response: { data: { message: 'invalid alerts settings: dashboard_url: only http and https are allowed' } } })))
 		const wrapper = await open({ setAlerts, getAlerts: answer(view({ dashboard_url: '' })) })
