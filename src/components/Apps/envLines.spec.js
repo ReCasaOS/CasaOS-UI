@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { ENV_KEY, setVariable } from './envLines'
 
-// every output below was fed once through compose-go v2.15.0's dotenv parser (the box's version)
-// and read back as the same value, the other keys untouched
+// every output below, but the one of a file compose refuses, was fed once through compose-go
+// v2.15.0's dotenv parser (the box's version) and read back as the same value, other keys untouched
 describe('envLines', () => {
 	it('takes only letters, digits and _ as a name, not starting with a digit', () => {
 		for (const ok of ['A', '_a', 'API_KEY2'])
