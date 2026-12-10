@@ -38,7 +38,8 @@ const gitApps = {
 	// `{ commit?, tag?, env? }`: neither commit nor tag is the remote's latest (the
 	// highest eligible tag for an app that follows tags), a commit from the history
 	// is a revert, a tag is that tag, lower ones included; both at once is a 400.
-	// `env` only while no deployment has succeeded.
+	// `env` and `env_files` (by path, the env_files the app lists) only while no
+	// deployment has succeeded.
 	deploy(app, body = {}) {
 		return api.post(`${PREFIX}/${encodeURIComponent(app)}/deploy`, body)
 	},
