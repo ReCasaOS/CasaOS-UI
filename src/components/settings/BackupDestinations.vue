@@ -156,6 +156,9 @@
 
 						<b-field v-if="!draft.editing" :label="$t(rootField(draft.backend).label)" label-position="on-border">
 							<b-input v-model="draft.root" :placeholder="rootField(draft.backend).placeholder" expanded size="is-small" />
+							<p v-if="rootField(draft.backend).pick" class="control">
+								<b-button size="is-small" @click="pickRoot">{{ $t('Choose') }}</b-button>
+							</p>
 						</b-field>
 						<p v-if="rootField(draft.backend).hint && !draft.editing" class="_has-text-gray is-size-7">
 							{{ $t(rootField(draft.backend).hint) }}
@@ -273,6 +276,7 @@
 <script>
 import escape from 'lodash/escape'
 import DocsButton from '@/components/basicComponents/DocsButton.vue'
+import FilePanel from '@/components/fileList/FilePanel.vue'
 import { renderSize } from '@/mixins/file_utils'
 import { backupStatus, refresh as refreshBackupStatus } from '@/service/backupStatus'
 import { backendHelp, BACKUP_BACKENDS, canSignIn, parametersFrom, rootField, suggestedFields } from './backupBackends'
@@ -554,6 +558,21 @@ export default {
 			}
 
 			return { level: 'none', text: this.$t('Not checked yet') }
+		},
+
+		// the drives are mounted under /media: start there, as Files shows them
+		pickRoot() {
+			this.$buefy.modal.open({
+				component: FilePanel,
+				hasModalCard: true,
+				customClass: 'file-sel-modal',
+				trapFocus: true,
+				canCancel: [],
+				scroll: 'keep',
+				animation: 'zoom-in',
+				props: { initPath: this.draft.root || '/media', rootPath: '/', showFile: false },
+				events: { updatePath: (path) => { this.draft.root = path } },
+			})
 		},
 
 		fillSuggestions(backend) {

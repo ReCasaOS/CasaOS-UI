@@ -3023,6 +3023,8 @@
   "Folder (optional)": "Folder (optional)",
   "The bucket you made at your provider. Without one, each app is put in a bucket named after it, which most providers refuse because bucket names are shared by everyone.": "The bucket you made at your provider. Without one, each app is put in a bucket named after it, which most providers refuse because bucket names are shared by everyone.",
   "Share (and folder)": "Share (and folder)",
+  "Folder on the drive": "Folder on the drive",
+  "The folder on a drive of this box where backups go, under /media, /mnt or /DATA. When you save, the box remembers which drive is mounted there: while another drive or none is, nothing is backed up, and a backup stops if its drive goes while it runs. Give the drive a label: one without is mounted under its device name, which can change.": "The folder on a drive of this box where backups go, under /media, /mnt or /DATA. When you save, the box remembers which drive is mounted there: while another drive or none is, nothing is backed up, and a backup stops if its drive goes while it runs. Give the drive a label: one without is mounted under its device name, which can change.",
   "The shared folder on that computer, as share or share/folder. The user given below needs to be able to write there.": "The shared folder on that computer, as share or share/folder. The user given below needs to be able to write there.",
   "Keep with restic…": "Keep with restic…",
   "Keep backups to {name} with restic?": "Keep backups to {name} with restic?",

@@ -53,6 +53,20 @@ export const BACKUP_BACKENDS = [
 		},
 	},
 	{
+		id: 'local',
+		// a drive of this box, internal or USB (CasaOS#280): the box remembers which drive is mounted at the
+		// folder and refuses to back up while another one, or none, is there
+		label: 'A drive of this box (internal or USB)',
+		fields: [],
+		root: {
+			label: 'Folder on the drive',
+			placeholder: '/media/usb/backups',
+			hint: 'The folder on a drive of this box where backups go, under /media, /mnt or /DATA. When you save, the box remembers which drive is mounted there: while another drive or none is, nothing is backed up, and a backup stops if its drive goes while it runs. Give the drive a label: one without is mounted under its device name, which can change.',
+			required: true,
+			pick: true,
+		},
+	},
+	{
 		id: 'mega',
 		label: 'MEGA',
 		// 2fa left out: rclone takes MEGA's one-time code as an option, and it expires before the next login
@@ -110,9 +124,9 @@ export function backendHelp(id) {
 
 /**
  * @param {string} id an rclone backend name
- * @returns {{label: string, placeholder: string, hint: string, required: boolean}} how the
- *   destination's Folder field reads for that backend: a bucket for S3, a share for SMB,
- *   otherwise an optional folder. label and hint are language-file keys.
+ * @returns {{label: string, placeholder: string, hint: string, required: boolean, pick?: boolean}} how the
+ *   destination's Folder field reads for that backend: a bucket for S3, a share for SMB, a folder
+ *   of this box picked from its drives, otherwise an optional folder. label and hint are language-file keys.
  */
 export function rootField(id) {
 	const backend = BACKUP_BACKENDS.find(candidate => candidate.id === id)
