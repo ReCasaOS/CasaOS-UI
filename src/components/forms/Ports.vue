@@ -28,9 +28,11 @@
 
 				<VeeField v-slot="{ errors, meta }" :model-value="item.target" :name="`container-${index}`" rules="yaml_port">
 					<!-- Only show title when the first item. -->
-					<b-field :label="index < 1 ? $t('Container') : ''" :message="errors"
+					<!-- a container port the file writes as a .env reference (#285): the box writes the reference back, so the number is not typed here -->
+					<b-field :label="index < 1 ? $t('Container') : ''"
+						:message="errors[0] ? errors : item['x-casaos-target'] ? $t('Set by {ref}: change it in the .env', { ref: item['x-casaos-target'].written }) : ''"
 						:type="{ 'is-danger': errors[0], 'is-success': meta.valid }" expanded>
-						<b-input v-model.number="item.target" :placeholder="$t('Container')" expanded></b-input>
+						<b-input v-model.number="item.target" :placeholder="$t('Container')" :disabled="!!item['x-casaos-target']" expanded></b-input>
 					</b-field>
 				</VeeField>
 
