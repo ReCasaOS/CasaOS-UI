@@ -2047,14 +2047,14 @@ export default {
 			})
 		},
 		showDomains() {
+			// Escape closes the topmost window only: the confirm of a removal, not the dialog under it
 			openFromSettings(this, {
 				component: DomainsModal,
 				hasModalCard: true,
 				trapFocus: true,
-				canCancel: ['escape'],
 				scroll: 'keep',
 				animation: 'zoom-in',
-			})
+			}, { escape: true })
 		},
 		showChangeWallpaperModal() {
 			this.$EventBus.$emit(events.SHOW_CHANGE_WALLPAPER_MODAL)

@@ -108,6 +108,10 @@
 					<b-field v-if="!editing" :label="$t('Domain')">
 						<b-input v-model="form.host" autocapitalize="off" autocomplete="off" data-domain-host placeholder="app.example.com" spellcheck="false" />
 					</b-field>
+					<p v-if="appsFailed" class="is-size-7 has-text-danger mb-2" data-domain-apps-failed>
+						{{ $t('The list of apps could not be read.') }}
+						<a href="#" data-domain-apps-retry @click.prevent="loadApps">{{ $t('Try again') }}</a>
+					</p>
 					<b-field :label="$t('App')">
 						<b-select v-model="form.app" data-domain-app expanded>
 							<option v-for="app in apps" :key="app.name" :value="app.name">
@@ -165,7 +169,7 @@ export default {
 	name: 'DomainsModal',
 	emits: ['close'],
 	data() {
-		return { view: null, apps: [], ports: { plain: null, https: null }, form: { host: '', app: '', port: '' }, editing: '', importing: '', chain: '', key: '', busy: false, error: '', timer: null, gone: false }
+		return { view: null, apps: [], ports: { plain: null, https: null }, form: { host: '', app: '', port: '' }, editing: '', importing: '', chain: '', key: '', busy: false, error: '', timer: null, gone: false, appsFailed: false, writes: 0 }
 	},
 	computed: {
 		plainHttp() {
@@ -205,18 +209,13 @@ export default {
 	methods: {
 		async load() {
 			try {
-				const [domains, grid, plain, https] = await Promise.all([
+				const [domains, , plain, https] = await Promise.all([
 					this.$api.domains.list(),
-					this.$openAPI.appGrid.getAppGrid().catch(() => null),
+					this.loadApps(),
 					this.$api.sys.getServerPort().then(res => String(res.data.data || ''), () => null),
 					this.$api.sys.getHttpsPort().then(res => String(res.data.data || '443'), () => null),
 				])
 				this.ports = { plain, https }
-				this.apps = (grid?.data?.data || [])
-					.filter(item => item.app_type === 'v2app')
-					.map(item => ({ name: item.name, title: (item.title && ice_i18n(item.title)) || item.name }))
-					.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }))
-				this.form.app = this.apps[0]?.name || ''
 				this.view = domains.data.data
 			} catch (error) {
 				this.error = tooOld(error)
@@ -224,16 +223,35 @@ export default {
 					: this.$t('The domains could not be loaded: {error}', { error: this.messageOf(error) })
 			}
 		},
+		// the apps a domain can point at; a list that does not come says so, and can be asked again
+		async loadApps() {
+			try {
+				const grid = await this.$openAPI.appGrid.getAppGrid()
+				this.apps = (grid?.data?.data || [])
+					.filter(item => item.app_type === 'v2app')
+					.map(item => ({ name: item.name, title: (item.title && ice_i18n(item.title)) || item.name }))
+					.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }))
+				this.appsFailed = false
+			} catch {
+				this.appsFailed = true
+			}
+			if (!this.apps.some(app => app.name === this.form.app))
+				this.form.app = this.apps[0]?.name || ''
+		},
 		schedule() {
 			clearTimeout(this.timer)
 			this.timer = this.waiting && !this.gone ? setTimeout(() => this.refresh(), REFRESH_MS) : null
 		},
-		// a failed read is tried again at the next tick; a write under way keeps its own answer
+		// a failed read is tried again at the next tick. A write answers the whole list: a read started before it,
+		// or while it runs, is older and is dropped.
 		async refresh() {
+			const writes = this.writes
 			try {
-				const res = await this.$api.domains.list()
-				if (!this.busy && !this.gone)
-					this.view = res.data.data
+				if (!this.busy) {
+					const res = await this.$api.domains.list()
+					if (writes === this.writes && !this.busy && !this.gone)
+						this.view = res.data.data
+				}
 			} catch {
 			} finally {
 				this.schedule()
@@ -324,6 +342,7 @@ export default {
 		},
 		// every write answers the whole list; failure turns the core's reason into the sentence shown
 		async run(call, failure, done) {
+			this.writes++
 			this.busy = true
 			this.error = ''
 			try {

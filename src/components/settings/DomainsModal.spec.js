@@ -18,7 +18,7 @@ const grid = { data: { data: [
 	{ name: 'portainer', app_type: 'container' },
 ] } }
 
-async function open(domains = {}, protocol = 'https:', ports = { plain: '80', https: '443' }) {
+async function open(domains = {}, protocol = 'https:', ports = { plain: '80', https: '443' }, getAppGrid = vi.fn(() => Promise.resolve(grid))) {
 	const wrapper = mount(DomainsModal, {
 		global: {
 			plugins: [Buefy],
@@ -26,7 +26,7 @@ async function open(domains = {}, protocol = 'https:', ports = { plain: '80', ht
 				$t: (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, k) => params[k]) : key),
 				$protocol: protocol,
 				$buefy: { dialog: { confirm: opts => opts.onConfirm() } },
-				$openAPI: { appGrid: { getAppGrid: vi.fn(() => Promise.resolve(grid)) } },
+				$openAPI: { appGrid: { getAppGrid } },
 				$api: {
 					sys: { getServerPort: answer(ports.plain), getHttpsPort: answer(ports.https) },
 					domains: {
@@ -200,5 +200,37 @@ describe('the domains settings', () => {
 		closed.unmount()
 		await vi.advanceTimersByTimeAsync(20000)
 		expect(quiet).toHaveBeenCalledTimes(1)
+	})
+
+	it('says when the list of apps does not come, and asks it again', async () => {
+		const getAppGrid = vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue(grid)
+		const wrapper = await open({}, 'https:', undefined, getAppGrid)
+		expect(wrapper.find('[data-domain-apps-failed]').text()).toContain('The list of apps could not be read.')
+		expect(wrapper.find('[data-domain-save]').attributes('disabled')).toBeDefined()
+
+		await wrapper.find('[data-domain-apps-retry]').trigger('click')
+		await flushPromises()
+		expect(wrapper.find('[data-domain-apps-failed]').exists()).toBe(false)
+		expect(wrapper.findAll('[data-domain-app] option').map(o => o.text())).toEqual(['Jellyfin', 'Nextcloud'])
+	})
+
+	it('keeps what a write answered over a read started before it', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		const added = viewOf([waiting, { ...served, host: 'tv.example.com' }])
+		let late
+		const list = vi.fn()
+			.mockResolvedValueOnce({ data: { data: viewOf([waiting]) } })
+			.mockImplementationOnce(() => new Promise((resolve) => { late = resolve }))
+			.mockResolvedValue({ data: { data: added } })
+		const wrapper = await open({ list, add: answer(added) })
+
+		await vi.advanceTimersByTimeAsync(5000) // a read of the list starts, and takes its time
+		expect(list).toHaveBeenCalledTimes(2)
+		await wrapper.find('input[data-domain-host]').setValue('tv.example.com')
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		late({ data: { data: viewOf([waiting]) } })
+		await flushPromises()
+		expect(wrapper.find('[data-domain="tv.example.com"]').exists()).toBe(true)
 	})
 })

@@ -16,6 +16,7 @@ import ApiWidgetEditor from './apiWidgets/ApiWidgetEditor.vue'
 import AlertsModal from './settings/AlertsModal.vue'
 import ApiWidgetsModal from './settings/ApiWidgetsModal.vue'
 import { SETTINGS_CATEGORIES, SETTINGS_CATEGORY_KEY } from './settings/categories'
+import DomainsModal from './settings/DomainsModal.vue'
 import FleetModal from './settings/FleetModal.vue'
 import LogsSettingsModal from './settings/LogsSettingsModal.vue'
 import ModulesModal from './settings/ModulesModal.vue'
@@ -1318,6 +1319,14 @@ describe('the API widgets row of the settings', () => {
 })
 
 // The bar's settings and the home share one object: a switch saved once must still reach the dashboard the next time.
+describe('the domains row of the settings', () => {
+	it('opens the window with Escape for the window on top only, as a removal asks over it', () => {
+		const open = vi.fn()
+		TopBar.methods.showDomains.call({ $refs: { settingsDrop: { toggle: vi.fn() } }, $buefy: { modal: { open } } })
+		expect(open.mock.calls[0][0]).toMatchObject({ component: DomainsModal, hasModalCard: true, trapFocus: true, canCancel: [], customClass: expect.stringMatching(/^settings-window-\d+ vm-escape-\d+$/) })
+	})
+})
+
 describe('the dashboard settings saved from the bar', () => {
 	const never = () => new Promise(() => {})
 	const waiting = new Proxy({}, { get: () => never })
