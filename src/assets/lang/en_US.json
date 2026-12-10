@@ -212,6 +212,7 @@
   "Icon URL": "Icon URL",
   "Network": "Network",
   "Privileged": "Privileges",
+  "Set by {ref}: change it in the .env": "Set by {ref}: change it in the .env",
   "Container Command": "Container Command",
   "Container Capabilities (cap-add)": "Container Capabilities (cap-add)",
   "Container Name": "Container Name",

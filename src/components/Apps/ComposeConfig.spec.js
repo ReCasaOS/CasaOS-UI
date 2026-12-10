@@ -524,3 +524,28 @@ describe('the icon guessed from the image', () => {
 		vi.unstubAllGlobals()
 	})
 })
+
+// ReCasaOS/CasaOS#285: the box sends a container port written `${API_PORT:-8000}` as the number it
+// stands for plus `x-casaos-target`; the form must send that key back, or the box cannot write
+// the reference back and refuses the save.
+describe('composeConfig container port kept as a reference', () => {
+	it('sends x-casaos-target back unchanged', () => {
+		const ref = '$' + '{API_PORT:-8000}'
+		const text = `name: jellyfin
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    ports:
+      - target: 8582
+        published: ${ref}
+        protocol: tcp
+        mode: ingress
+        x-casaos-target:
+          shown: 8582
+          written: ${ref}
+`
+		const out = emitYaml(editorModel(text), text).services.jellyfin
+		expect(out.ports).toHaveLength(1)
+		expect(out.ports[0]).toMatchObject({ 'target': 8582, 'published': ref, 'x-casaos-target': { shown: 8582, written: ref } })
+	})
+})
