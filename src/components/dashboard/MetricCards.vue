@@ -50,6 +50,14 @@
 					<!-- a failed drive, else a full one beside the system disk, takes the line of the free space: it is what matters then -->
 					<div v-if="driveReason" class="card-foot"><span :title="driveReason" class="card-reason">{{ driveReason }}</span></div>
 					<div v-else class="card-foot">{{ [$t('{free} free', { free: size(diskFree) }), diskCount].filter(Boolean).join(' · ') }}</div>
+					<!-- each drive on its own, as the classic home had them: the figure above is the system disk's, the total is one line -->
+					<ul v-if="driveRows.length > 1" class="drive-list">
+						<li v-for="drive in driveRows" :key="drive.key" :title="[drive.name, drive.detail].filter(Boolean).join(' · ')">
+							<span class="drive-line"><span class="drive-name">{{ drive.name }}</span><span class="card-word">{{ drive.detail || `${drive.percent} %` }}</span></span>
+							<span class="card-bar is-thin"><span :class="{ 'is-alert': drive.level === 'danger' }" :style="{ width: `${drive.percent}%` }"></span></span>
+						</li>
+						<li v-if="moreDrives" class="card-word">+{{ moreDrives }}</li>
+					</ul>
 					<div v-if="diskSpeed" :title="$t('Read / write, all disks')" class="card-foot">
 						<span>{{ $t('Read {speed}', { speed: diskSpeed.read }) }}</span>
 						<span>{{ $t('Write {speed}', { speed: diskSpeed.write }) }}</span>
@@ -128,6 +136,8 @@ import { latest, localNumber, shortSize } from './metricCards.js'
 import Sparkline from './Sparkline.vue'
 
 const ALERT = 90
+// the drives the Storage card lists; the rest is a count
+const DRIVE_ROWS = 4
 const MAX_BARS = 32
 const ICONS = { cpu: 'cpu-64-bit', mem: 'expansion-card-variant', storage: 'harddisk', net: 'swap-vertical', gpu: 'expansion-card', backup: 'backup-restore' }
 
@@ -241,6 +251,13 @@ export default {
 			// a drive without a SMART word (USB, an unknown pool) neither vouches nor accuses
 			const known = this.drives.filter(drive => drive.health)
 			return known.length && known.every(drive => drive.health === 'passed') ? { level: 'ok', text: this.$t('Healthy') } : null
+		},
+		// the first drives of the card, the rest as a count: the card stays the height of its neighbours' on a box of many disks
+		driveRows() {
+			return this.drives.slice(0, DRIVE_ROWS)
+		},
+		moreDrives() {
+			return Math.max(0, this.drives.length - DRIVE_ROWS)
 		},
 		// the pools are not disks
 		diskCount() {
@@ -683,8 +700,43 @@ $muted: rgba(249, 250, 251, 0.78);
 	color: rgba(249, 250, 251, 0.85);
 }
 
+.drive-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	margin: 0.25rem 0 0;
+	padding: 0;
+	list-style: none;
+
+	li {
+		display: flex;
+		flex-direction: column;
+		gap: 0.125rem;
+		min-width: 0;
+	}
+
+	.card-bar span {
+		display: block;
+		height: 100%;
+		background: #fff;
+
+		&.is-alert {
+			background: $alert;
+		}
+	}
+}
+
+.drive-line {
+	display: flex;
+	justify-content: space-between;
+	gap: 0.5rem;
+	min-width: 0;
+	font-size: 0.75rem;
+}
+
 // one line, the whole text on hover
-.card-reason {
+.card-reason,
+.drive-name {
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
