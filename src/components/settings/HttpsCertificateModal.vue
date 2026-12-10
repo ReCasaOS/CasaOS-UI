@@ -35,21 +35,29 @@
 					<p class="has-text-weight-semibold mb-2">
 						{{ certificate ? $t('Replace it') : $t('Import a certificate') }}
 					</p>
-					<b-message v-if="$protocol === 'http:'" class="mb-3" data-cert-plain size="is-small" type="is-warning">
-						{{ $t('This page is open over plain HTTP: the private key would cross the network unencrypted. Open the dashboard on its HTTPS port to import it.') }}
+					<!-- the key is only ever sent over HTTPS: over plain HTTP anyone on the network could read it -->
+					<b-message v-if="plainHttp" class="mb-3" data-cert-plain size="is-small" type="is-warning">
+						<template v-if="httpsUrl">
+							{{ $t('This page is open over plain HTTP: the private key would cross the network unencrypted. Import it from the HTTPS port:') }}
+							<a :href="httpsUrl" data-cert-https>{{ httpsUrl }}</a>
+						</template>
+						<template v-else>
+							{{ $t('This page is open over plain HTTP: the private key would cross the network unencrypted. Turn the HTTPS port on (Settings, Web UI port), then import it from there.') }}
+						</template>
 					</b-message>
 					<b-field :label="$t('Certificate, then its intermediate certificates (PEM)')">
-						<b-input v-model="chain" :disabled="busy" data-cert-chain placeholder="-----BEGIN CERTIFICATE-----" rows="4" type="textarea" />
+						<b-input v-model="chain" :disabled="locked" data-cert-chain placeholder="-----BEGIN CERTIFICATE-----" rows="4" type="textarea" />
 					</b-field>
-					<b-button :disabled="busy" class="mb-3" icon-left="file-upload-outline" rounded size="is-small" @click="$refs.chainFile.click()">
+					<b-button :disabled="locked" class="mb-3" icon-left="file-upload-outline" rounded size="is-small" @click="$refs.chainFile.click()">
 						{{ $t('Choose a file') }}
 					</b-button>
 					<input ref="chainFile" accept=".pem,.crt,.cer,.txt" class="is-hidden" data-cert-chain-file tabindex="-1" type="file" @change="readFile($event, 'chain')">
 
 					<b-field :label="$t('Private key (PEM, without a passphrase)')">
-						<b-input v-model="key" :disabled="busy" autocomplete="off" data-cert-key placeholder="-----BEGIN PRIVATE KEY-----" rows="4" type="textarea" />
+						<!-- no spell checker or writing extension may read the key: some send the text off the page -->
+						<b-input v-model="key" :disabled="locked" autocomplete="off" data-cert-key data-gramm="false" placeholder="-----BEGIN PRIVATE KEY-----" rows="4" spellcheck="false" type="textarea" />
 					</b-field>
-					<b-button :disabled="busy" icon-left="file-upload-outline" rounded size="is-small" @click="$refs.keyFile.click()">
+					<b-button :disabled="locked" icon-left="file-upload-outline" rounded size="is-small" @click="$refs.keyFile.click()">
 						{{ $t('Choose a file') }}
 					</b-button>
 					<input ref="keyFile" accept=".pem,.key,.txt" class="is-hidden" data-cert-key-file tabindex="-1" type="file" @change="readFile($event, 'key')">
@@ -57,12 +65,13 @@
 
 				<div class="settings-card">
 					<b-field class="mb-1">
-						<b-switch v-model="redirect" :disabled="busy || !certificate || certificate.expired" data-cert-redirect @update:model-value="setRedirect">
+						<!-- turning it off stays possible once the certificate has expired or gone -->
+						<b-switch v-model="redirect" :disabled="busy || (!redirect && (!certificate || certificate.expired))" data-cert-redirect @update:model-value="setRedirect">
 							{{ $t('Send browsers to HTTPS') }}
 						</b-switch>
 					</b-field>
 					<p class="is-size-7">
-						{{ $t('A browser that opens the dashboard over HTTP by a name of this certificate is sent to the HTTPS port. Addresses, other names, apps and API clients stay on HTTP.') }}
+						{{ $t('A browser that opens the dashboard over HTTP by a name or address this certificate covers is sent to the HTTPS port. Other names and addresses, apps and API clients stay on HTTP.') }}
 					</p>
 				</div>
 			</template>
@@ -71,7 +80,7 @@
 
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
 			<b-button :label="$t('Close')" rounded @click="$emit('close')" />
-			<b-button :disabled="!loaded || busy || !chain.trim() || !key.trim()" :label="$t('Import')" :loading="busy" data-cert-import rounded type="is-primary" @click="importPair" />
+			<b-button :disabled="!loaded || locked || !chain.trim() || !key.trim()" :label="$t('Import')" :loading="busy" data-cert-import rounded type="is-primary" @click="importPair" />
 		</footer>
 	</div>
 </template>
@@ -85,9 +94,21 @@ export default {
 	name: 'HttpsCertificateModal',
 	emits: ['close'],
 	data() {
-		return { loaded: false, certificate: null, redirect: false, chain: '', key: '', busy: false, error: '' }
+		return { loaded: false, certificate: null, redirect: false, httpsPort: null, chain: '', key: '', busy: false, error: '' }
 	},
 	computed: {
+		plainHttp() {
+			return this.$protocol === 'http:'
+		},
+		locked() {
+			return this.busy || this.plainHttp
+		},
+		// where this same dashboard answers over HTTPS; empty when the HTTPS port is off or unknown
+		httpsUrl() {
+			if (!this.httpsPort || this.httpsPort === '0')
+				return ''
+			return `https://${this.$baseIp}${this.httpsPort === '443' ? '' : `:${this.httpsPort}`}`
+		},
 		endDate() {
 			const d = new Date(this.certificate?.not_after)
 			return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(this.$i18n?.locale?.replace('_', '-'))
@@ -102,9 +123,14 @@ export default {
 	methods: {
 		async load() {
 			try {
-				const [certificate, redirect] = await Promise.all([this.$api.sys.getCertificate(), this.$api.sys.getHttpsRedirect()])
+				const [certificate, redirect, httpsPort] = await Promise.all([
+					this.$api.sys.getCertificate(),
+					this.$api.sys.getHttpsRedirect(),
+					this.$api.sys.getHttpsPort().then(res => res.data.data || '443', () => null),
+				])
 				this.certificate = certificate.data.data || null
 				this.redirect = redirect.data.data === true
+				this.httpsPort = httpsPort
 				this.loaded = true
 			} catch (error) {
 				this.error = this.$t('The certificate could not be loaded: {error}', { error: this.messageOf(error) })
@@ -119,8 +145,12 @@ export default {
 				this.error = this.$t('This file is too large to be a certificate or a key.')
 				return
 			}
-			this[field] = await file.text()
-			this.error = ''
+			try {
+				this[field] = await file.text()
+				this.error = ''
+			} catch {
+				this.error = this.$t('This file could not be read.')
+			}
 		},
 		async importPair() {
 			await this.run(async () => {

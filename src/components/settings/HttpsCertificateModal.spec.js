@@ -17,11 +17,13 @@ async function open(sys = {}, protocol = 'https:') {
 			mocks: {
 				$t: (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, k) => params[k]) : key),
 				$protocol: protocol,
+				$baseIp: 'box.lan',
 				$buefy: { dialog: { confirm: opts => opts.onConfirm() } },
 				$api: {
 					sys: {
 						getCertificate: answer(null),
 						getHttpsRedirect: answer(false),
+						getHttpsPort: answer('443'),
 						importCertificate: answer(imported),
 						removeCertificate: answer(null),
 						setHttpsRedirect: answer(null),
@@ -54,6 +56,7 @@ describe('the HTTPS certificate settings', () => {
 		expect(wrapper.find('[data-cert-names]').text()).toBe('nas.example.com, 192.168.1.10')
 		expect(wrapper.find('[data-cert-end]').text()).toContain('Valid until')
 		expect(wrapper.find('textarea[data-cert-key]').element.value).toBe('')
+		expect(wrapper.find('textarea[data-cert-key]').attributes('spellcheck')).toBe('false')
 		expect(wrapper.find('[data-cert-redirect] input').element.disabled).toBe(false)
 	})
 
@@ -76,14 +79,24 @@ describe('the HTTPS certificate settings', () => {
 		await flushPromises()
 
 		expect(wrapper.find('textarea[data-cert-chain]').element.value).toBe('-----BEGIN CERTIFICATE-----')
+
+		const key = wrapper.find('[data-cert-key-file]')
+		Object.defineProperty(key.element, 'files', { value: [{ size: 10, text: () => Promise.reject(new Error('gone')) }] })
+		await key.trigger('change')
+		await flushPromises()
+		expect(wrapper.find('[data-cert-error]').text()).toBe('This file could not be read.')
 	})
 
-	it('shows an expired certificate as expired, and does not offer the redirect for it', async () => {
+	it('shows an expired certificate as expired, and does not offer to turn the redirect on for it', async () => {
 		const wrapper = await open({ getCertificate: answer({ ...imported, expired: true }) })
 
 		expect(wrapper.find('[data-cert-end]').classes()).toContain('has-text-danger')
 		expect(wrapper.find('[data-cert-end]').text()).toContain('Expired on')
 		expect(wrapper.find('[data-cert-redirect] input').element.disabled).toBe(true)
+
+		// a redirect left on can still be turned off
+		const left = await open({ getCertificate: answer({ ...imported, expired: true }), getHttpsRedirect: answer(true) })
+		expect(left.find('[data-cert-redirect] input').element.disabled).toBe(false)
 	})
 
 	it('turns the redirect on, and back off when the gateway refuses', async () => {
@@ -112,9 +125,20 @@ describe('the HTTPS certificate settings', () => {
 		expect(wrapper.vm.redirect).toBe(false)
 	})
 
-	it('warns before a key is sent over plain HTTP', async () => {
-		expect((await open({}, 'http:')).find('[data-cert-plain]').exists()).toBe(true)
-		expect((await open({}, 'https:')).find('[data-cert-plain]').exists()).toBe(false)
+	it('takes no key over plain HTTP, and links to the HTTPS port instead', async () => {
+		const plain = await open({ getHttpsPort: answer('8443') }, 'http:')
+		expect(plain.find('[data-cert-https]').attributes('href')).toBe('https://box.lan:8443')
+		expect(plain.find('textarea[data-cert-key]').element.disabled).toBe(true)
+		expect(plain.find('[data-cert-import]').element.disabled).toBe(true)
+
+		expect((await open({}, 'http:')).find('[data-cert-https]').attributes('href')).toBe('https://box.lan')
+		const off = await open({ getHttpsPort: answer('0') }, 'http:')
+		expect(off.find('[data-cert-https]').exists()).toBe(false)
+		expect(off.find('[data-cert-plain]').text()).toContain('Turn the HTTPS port on')
+
+		const secure = await open({}, 'https:')
+		expect(secure.find('[data-cert-plain]').exists()).toBe(false)
+		expect(secure.find('textarea[data-cert-key]').element.disabled).toBe(false)
 	})
 
 	it('says when the gateway cannot be asked, and offers no form', async () => {
