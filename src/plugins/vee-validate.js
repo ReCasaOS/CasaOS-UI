@@ -37,8 +37,9 @@ defineRule('yaml_port', (value) => {
 		return true
 	}
 	// a port the compose file writes as a .env reference (`${PORT}`, `${API_PORT:-8000}`,
-	// #285): the box resolves and checks it, the form has no value to check
-	if (/\$\{?[A-Z_]/i.test(value)) {
+	// #285): the box resolves and checks it, the form has no value to check; each `$` must open a
+	// whole reference (`${PORT` is refused)
+	if (/\$/.test(value) && !/\$/.test(value.replace(/\$\{[A-Z_]\w*(?:[:?+-][^}]*)?\}|\$[A-Z_]\w*/gi, ''))) {
 		return true
 	}
 
