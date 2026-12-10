@@ -34,6 +34,45 @@
 			</template>
 		</div>
 
+		<!-- one variable without knowing the KEY=VALUE syntax: it only edits the draft, Apply saves it -->
+		<template v-if="!readonly">
+			<div class="is-flex is-align-items-center is-flex-wrap-wrap is-gap-1 mb-2">
+				<b-input ref="name"
+					v-model="newName"
+					:aria-describedby="nameError ? 'env-add-error' : null"
+					:aria-invalid="String(nameError)"
+					:aria-label="$t('Variable name')"
+					:placeholder="$t('Name')"
+					autocapitalize="off"
+					autocomplete="off"
+					autocorrect="off"
+					class="env-editor__name"
+					data-env-name
+					size="is-small"
+					spellcheck="false"
+					@update:model-value="nameError = false" />
+				<!-- new-password: a browser must not fill the sign-in password into a hidden value -->
+				<b-input v-model="newValue"
+					:aria-label="$t('Variable value')"
+					autocomplete="new-password"
+					:placeholder="$t('Value')"
+					:type="masked ? 'password' : 'text'"
+					autocapitalize="off"
+					autocorrect="off"
+					class="env-editor__value"
+					data-env-value
+					size="is-small"
+					spellcheck="false"
+					@keydown.enter.prevent="addVariable" />
+				<b-button :disabled="isApplying" data-env-add icon-left="plus" rounded size="is-small" @click="addVariable">
+					{{ $t('Add') }}
+				</b-button>
+			</div>
+			<p v-if="nameError" id="env-add-error" class="help is-danger mt-0 mb-2" role="alert">
+				{{ $t('Use letters, digits and _, not starting with a digit.') }}
+			</p>
+		</template>
+
 		<!-- hidden values: a read-only copy where every value is dots; the editor comes back with "Show values" -->
 		<pre v-if="masked" :aria-label="$t('Values hidden')" class="env-editor__masked" data-env-masked>{{ maskedDraft }}</pre>
 		<Codemirror v-else
@@ -60,6 +99,7 @@
 <script>
 import Codemirror from '@/components/basicComponents/CodeMirror.vue'
 import { codeParts } from './codeWords'
+import { ENV_KEY, setVariable } from './envLines'
 
 // What a line must start with to be worth sending: the server's dotenv parser
 // is authoritative for everything after the `=`.
@@ -88,6 +128,9 @@ export default {
 			draft: this.value,
 			isApplying: false,
 			masked: false,
+			newName: '',
+			newValue: '',
+			nameError: false,
 			serverError: '',
 			cmOptions: {
 				mode: 'text/x-sh',
@@ -156,6 +199,21 @@ export default {
 	},
 	methods: {
 		codeParts,
+
+		addVariable(event) {
+			// an Enter that only confirms an input method's composition is not an "add"
+			if (event?.isComposing || this.isApplying)
+				return
+
+			const name = this.newName.trim()
+			this.nameError = !ENV_KEY.test(name)
+			if (!this.nameError) {
+				this.onInput(setVariable(this.draft, name, this.newValue))
+				this.newName = ''
+				this.newValue = ''
+			}
+			this.$refs.name.focus()
+		},
 
 		async importFile(event) {
 			const file = event.target.files[0]
@@ -238,6 +296,14 @@ export default {
     background: var(--casa-hover-tint);
     color: inherit;
     font-size: 0.75rem;
+  }
+
+  &__name {
+    flex: 1 1 8rem;
+  }
+
+  &__value {
+    flex: 2 1 12rem;
   }
 
   &__masked {
