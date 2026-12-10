@@ -52,7 +52,7 @@ describe('overrideEditor', () => {
 		expect(setOverride.mock.calls).toEqual([['musikat', PRIVILEGED, true], ['musikat', PRIVILEGED, false]])
 		expect(dialog.confirm.mock.calls[0][0].message).toContain('web: Privileged mode')
 		expect(toast.open.mock.calls[0][0].message).toBe('Saved: the app started again with it.')
-		expect(wrapper.emitted('applied')).toHaveLength(1)
+		expect(wrapper.emitted('applied')).toEqual([[{ dirty: false }]])
 		wrapper.unmount()
 	})
 
@@ -94,6 +94,8 @@ describe('overrideEditor', () => {
 		expect(editor().getValue()).toBe('services: {}\n')
 		await wrapper.vm.$nextTick()
 		expect(wrapper.emitted('state').at(-1)[0].isDirty).toBe(true)
+		// the panel stays open on them
+		expect(wrapper.emitted('applied')).toEqual([[{ dirty: true }]])
 		wrapper.unmount()
 	})
 

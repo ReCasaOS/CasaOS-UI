@@ -2011,7 +2011,8 @@ export default {
 		},
 
 		setEditorTab(tab) {
-			if (tab === this.editorTab)
+			// an apply under way ends in this tab: its editor is the one that hears how it went
+			if (tab === this.editorTab || this.editorState.isApplying)
 				return
 
 			// Leaving an editor tab throws its draft away: the form and the raw files
@@ -2062,10 +2063,12 @@ export default {
 			this.$emit('close')
 		},
 
-		onOverrideApplied() {
-			// the app started again with it: the panel's copy of its compose is the old one
+		onOverrideApplied({ dirty } = {}) {
+			// the app started again with it: the panel's copy of its compose is the old one.
+			// Edits typed during the write stay open, unsaved
 			this.$emit('updateState')
-			this.$emit('close')
+			if (!dirty)
+				this.$emit('close')
 		},
 
 		onEnvApplied() {

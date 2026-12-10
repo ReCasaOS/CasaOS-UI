@@ -175,7 +175,8 @@ export default {
 					message: this.view.restarted ? this.$t('Saved: the app started again with it.') : this.$t('Saved: the next deployment reads it.'),
 					type: 'is-success',
 				})
-				this.$emit('applied')
+				// whether edits typed during the write are still unsaved
+				this.$emit('applied', { dirty: this.isDirty })
 			} catch (error) {
 				this.serverError = this.readServerError(error)
 			} finally {
