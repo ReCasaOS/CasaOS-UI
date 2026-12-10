@@ -89,6 +89,16 @@ describe('the stub of the shell', () => {
 		expect(ask('PUT', '/v1/gateway/httpsport', { port: '80' }).body).toMatchObject({ success: 400, message: expect.any(String) })
 	})
 
+	it('keeps an imported certificate and its redirect until it is removed', () => {
+		const state = newGridState()
+		expect(ask('GET', '/v1/gateway/certificate', null, state).body.data).toBeNull()
+		expect(ask('PUT', '/v1/gateway/certificate', { certificate: 'c', key: 'k' }, state).body.data).toMatchObject({ names: expect.any(Array), expired: false })
+		expect(ask('PUT', '/v1/gateway/httpsredirect', { enabled: true }, state).body.data).toBe(true)
+		ask('DELETE', '/v1/gateway/certificate', null, state)
+		expect(ask('GET', '/v1/gateway/certificate', null, state).body.data).toBeNull()
+		expect(ask('GET', '/v1/gateway/httpsredirect', null, state).body.data).toBe(false)
+	})
+
 	it('leaves every other path to the caller', () => {
 		expect(ask('GET', '/v1/sys/nothing-here')).toBeNull()
 		expect(ask('DELETE', '/v2/virt_management/vms')).toBeNull()

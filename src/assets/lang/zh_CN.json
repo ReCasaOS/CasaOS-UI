@@ -554,5 +554,6 @@
   "Starting up": "正在启动",
   "Automatic": "自动",
   "Network interface": "网络接口",
-  "Show all": "显示全部"
+  "Show all": "显示全部",
+  "HTTPS certificate": "HTTPS 证书"
 }

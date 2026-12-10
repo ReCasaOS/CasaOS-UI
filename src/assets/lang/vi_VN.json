@@ -554,5 +554,6 @@
   "Starting up": "Đang khởi động",
   "Automatic": "Tự động",
   "Network interface": "Giao diện mạng",
-  "Show all": "Hiện tất cả"
+  "Show all": "Hiện tất cả",
+  "HTTPS certificate": "Chứng chỉ HTTPS"
 }

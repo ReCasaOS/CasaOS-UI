@@ -432,6 +432,21 @@
 											</div>
 											<!-- WebUI Port End -->
 
+											<!-- HTTPS certificate Start: your own, for the HTTPS port (CasaOS#176) -->
+											<div
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('certificate') }">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="certificate-outline" size="is-20" />
+													{{ $t("HTTPS certificate") }}
+												</div>
+												<div class="ml-2">
+													<b-button data-certificate-configure rounded size="is-small" type="is-dark" @click="showHttpsCertificate">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- HTTPS certificate End -->
+
 											<!-- Beta login page Switch Start: for the whole box, not this user -->
 											<div v-if="$store.getters.canWrite"
 												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('loginBeta') }">
@@ -1147,6 +1162,7 @@ import CloudSync from './settings/CloudSync.vue'
 import { syncAvailable } from './settings/cloudSyncText.js'
 import FeedsModal from './settings/FeedsModal.vue'
 import GlobalVariablesModal from './settings/GlobalVariablesModal.vue'
+import HttpsCertificateModal from './settings/HttpsCertificateModal.vue'
 import ModulesModal from './settings/ModulesModal.vue'
 import MonitorsModal from './settings/MonitorsModal.vue'
 import { listView } from './settings/osModules'
@@ -2002,6 +2018,16 @@ export default {
 				props: {
 					initPort: this.port,
 				},
+			})
+		},
+		showHttpsCertificate() {
+			openFromSettings(this, {
+				component: HttpsCertificateModal,
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
 			})
 		},
 		showChangeWallpaperModal() {

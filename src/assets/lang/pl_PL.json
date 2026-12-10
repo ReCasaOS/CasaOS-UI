@@ -554,5 +554,6 @@
   "Starting up": "Uruchamianie",
   "Automatic": "Automatycznie",
   "Network interface": "Interfejs sieciowy",
-  "Show all": "Pokaż wszystko"
+  "Show all": "Pokaż wszystko",
+  "HTTPS certificate": "Certyfikat HTTPS"
 }

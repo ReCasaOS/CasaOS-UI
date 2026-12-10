@@ -554,5 +554,6 @@
   "Starting up": "Εκκινείται",
   "Automatic": "Αυτόματα",
   "Network interface": "Διεπαφή δικτύου",
-  "Show all": "Εμφάνιση όλων"
+  "Show all": "Εμφάνιση όλων",
+  "HTTPS certificate": "Πιστοποιητικό HTTPS"
 }

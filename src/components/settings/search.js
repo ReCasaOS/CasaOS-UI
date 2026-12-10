@@ -17,6 +17,7 @@ export const SETTINGS_ROWS = [
 	{ id: 'apiWidgets', category: 'display', label: 'API widgets', keywords: 'widget' },
 	{ id: 'weather', category: 'display', label: 'Weather', keywords: '' },
 	{ id: 'port', category: 'system', label: 'WebUI Port', keywords: 'http' },
+	{ id: 'certificate', category: 'system', label: 'HTTPS certificate', keywords: 'https ssl tls certificate' },
 	{ id: 'loginBeta', category: 'system', label: 'New login page (beta)', keywords: 'login' },
 	{ id: 'power', category: 'system', label: 'Power saving', keywords: 'cpu' },
 	{ id: 'usb', category: 'system', label: 'Automount USB Drive', keywords: 'usb' },
