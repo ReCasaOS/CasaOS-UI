@@ -16,6 +16,10 @@
 			</b-message>
 
 			<template v-if="view">
+				<b-message v-if="portsWarning" class="mb-3" data-domains-ports size="is-small" type="is-warning">
+					{{ portsWarning }}
+				</b-message>
+
 				<!-- the dashboard from the internet (CasaOS#294): closed once there is a domain, unless the owner, from outside, would be cut off -->
 				<div v-if="view.domains.length" class="settings-card" data-domains-access>
 					<b-field class="mb-1">
@@ -111,7 +115,7 @@
 							</option>
 						</b-select>
 					</b-field>
-					<b-field :label="$t('Port')" :message="$t('Leave it empty for the app\'s web port, or give another port the app publishes.')">
+					<b-field :label="$t('Port of the app')" :message="$t('Leave it empty for the app\'s web port, or give another port the app publishes.')">
 						<b-input v-model="form.port" data-domain-port inputmode="numeric" maxlength="5" />
 					</b-field>
 					<template v-if="!editing">
@@ -148,6 +152,9 @@
 import escape from 'lodash/escape'
 import { ice_i18n } from '@/mixins/base/common-i18n'
 
+// how often the list is read again while Let's Encrypt has not issued a certificate yet
+const REFRESH_MS = 5000
+
 // a core without the routes: the gateway answers 404, a service with a request validator 400 "no matching operation"
 function tooOld(error) {
 	return error?.response?.status === 404
@@ -158,7 +165,7 @@ export default {
 	name: 'DomainsModal',
 	emits: ['close'],
 	data() {
-		return { view: null, apps: [], form: { host: '', app: '', port: '' }, editing: '', importing: '', chain: '', key: '', busy: false, error: '' }
+		return { view: null, apps: [], ports: { plain: null, https: null }, form: { host: '', app: '', port: '' }, editing: '', importing: '', chain: '', key: '', busy: false, error: '', timer: null, gone: false }
 	},
 	computed: {
 		plainHttp() {
@@ -167,17 +174,44 @@ export default {
 		locked() {
 			return this.busy || this.plainHttp
 		},
+		// a domain needs Let's Encrypt to reach port 80, and browsers to find HTTPS on 443
+		portsWarning() {
+			const { plain, https } = this.ports
+			if (!plain || !https || !this.view?.domains.length)
+				return ''
+			if (https === '0')
+				return this.$t('The HTTPS port is off, and a domain is served over HTTPS only: turn it on, on port 443 (Settings, Web UI port).')
+			if (plain !== '80' || https !== '443')
+				return this.$t('Let\'s Encrypt reaches the box on port 80, and browsers open a domain on port 443: this box uses {plain} and {https}. Change them in Settings, Web UI port.', { plain, https })
+			return ''
+		},
+		// a certificate Let's Encrypt has not issued yet: the box works on it in the background
+		waiting() {
+			return !!this.view?.domains.some(d => d.cert === 'letsencrypt' && d.state !== 'valid')
+		},
+	},
+	watch: {
+		view() {
+			this.schedule()
+		},
 	},
 	mounted() {
 		this.load()
 	},
+	beforeUnmount() {
+		this.gone = true
+		clearTimeout(this.timer)
+	},
 	methods: {
 		async load() {
 			try {
-				const [domains, grid] = await Promise.all([
+				const [domains, grid, plain, https] = await Promise.all([
 					this.$api.domains.list(),
 					this.$openAPI.appGrid.getAppGrid().catch(() => null),
+					this.$api.sys.getServerPort().then(res => String(res.data.data || ''), () => null),
+					this.$api.sys.getHttpsPort().then(res => String(res.data.data || '443'), () => null),
 				])
+				this.ports = { plain, https }
 				this.apps = (grid?.data?.data || [])
 					.filter(item => item.app_type === 'v2app')
 					.map(item => ({ name: item.name, title: (item.title && ice_i18n(item.title)) || item.name }))
@@ -188,6 +222,21 @@ export default {
 				this.error = tooOld(error)
 					? this.$t('This box is too old for domains: update ReCasaOS.')
 					: this.$t('The domains could not be loaded: {error}', { error: this.messageOf(error) })
+			}
+		},
+		schedule() {
+			clearTimeout(this.timer)
+			this.timer = this.waiting && !this.gone ? setTimeout(() => this.refresh(), REFRESH_MS) : null
+		},
+		// a failed read is tried again at the next tick; a write under way keeps its own answer
+		async refresh() {
+			try {
+				const res = await this.$api.domains.list()
+				if (!this.busy && !this.gone)
+					this.view = res.data.data
+			} catch {
+			} finally {
+				this.schedule()
 			}
 		},
 		titleOf(name) {

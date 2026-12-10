@@ -2,7 +2,7 @@
 
 import { flushPromises, mount } from '@vue/test-utils'
 import Buefy from 'buefy'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import DomainsModal from './DomainsModal.vue'
 
 const answer = data => vi.fn(() => Promise.resolve({ data: { success: 200, data } }))
@@ -18,7 +18,7 @@ const grid = { data: { data: [
 	{ name: 'portainer', app_type: 'container' },
 ] } }
 
-async function open(domains = {}, protocol = 'https:') {
+async function open(domains = {}, protocol = 'https:', ports = { plain: '80', https: '443' }) {
 	const wrapper = mount(DomainsModal, {
 		global: {
 			plugins: [Buefy],
@@ -28,6 +28,7 @@ async function open(domains = {}, protocol = 'https:') {
 				$buefy: { dialog: { confirm: opts => opts.onConfirm() } },
 				$openAPI: { appGrid: { getAppGrid: vi.fn(() => Promise.resolve(grid)) } },
 				$api: {
+					sys: { getServerPort: answer(ports.plain), getHttpsPort: answer(ports.https) },
 					domains: {
 						list: answer(viewOf([served, waiting])),
 						add: answer(viewOf([served, waiting])),
@@ -48,6 +49,10 @@ async function open(domains = {}, protocol = 'https:') {
 }
 
 describe('the domains settings', () => {
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
 	it('lists each domain with its app, its certificate and what is in the way', async () => {
 		const wrapper = await open()
 		const one = wrapper.find('[data-domain="jellyfin.example.com"]')
@@ -163,5 +168,37 @@ describe('the domains settings', () => {
 		const wrapper = await open({ list: refuse('Not Found', 404) })
 		expect(wrapper.find('[data-domains-error]').text()).toBe('This box is too old for domains: update ReCasaOS.')
 		expect(wrapper.find('[data-domain-form]').exists()).toBe(false)
+	})
+
+	it('says when the ports keep Let\'s Encrypt or browsers away', async () => {
+		expect((await open()).find('[data-domains-ports]').exists()).toBe(false)
+		expect((await open({}, 'https:', { plain: '80', https: '0' })).find('[data-domains-ports]').text()).toContain('The HTTPS port is off')
+		expect((await open({}, 'https:', { plain: '8080', https: '8443' })).find('[data-domains-ports]').text()).toContain('this box uses 8080 and 8443')
+		// no domain yet: nothing to warn about
+		expect((await open({ list: answer(viewOf([])) }, 'https:', { plain: '8080', https: '443' })).find('[data-domains-ports]').exists()).toBe(false)
+	})
+
+	it('reads the list again while a certificate is on its way, and stops once it is issued or closed', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		const added = { ...served, host: 'tv.example.com', state: 'none', not_after: null }
+		const list = vi.fn()
+			.mockResolvedValueOnce({ data: { data: viewOf([served, added]) } })
+			.mockResolvedValueOnce({ data: { data: viewOf([served, { ...added, state: 'pending' }]) } })
+			.mockResolvedValue({ data: { data: viewOf([served, { ...added, state: 'valid', not_after: '2027-03-09T00:00:00Z' }]) } })
+		const wrapper = await open({ list })
+		expect(list).toHaveBeenCalledTimes(1)
+
+		await vi.advanceTimersByTimeAsync(5000)
+		expect(wrapper.find('[data-domain="tv.example.com"] [data-domain-state]').text()).toBe('Asking Let\'s Encrypt')
+		await vi.advanceTimersByTimeAsync(5000)
+		expect(wrapper.find('[data-domain="tv.example.com"] [data-domain-state]').text()).toBe('Valid')
+		await vi.advanceTimersByTimeAsync(20000)
+		expect(list).toHaveBeenCalledTimes(3)
+
+		const quiet = answer(viewOf([waiting]))
+		const closed = await open({ list: quiet })
+		closed.unmount()
+		await vi.advanceTimersByTimeAsync(20000)
+		expect(quiet).toHaveBeenCalledTimes(1)
 	})
 })

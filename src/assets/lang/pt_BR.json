@@ -4623,5 +4623,8 @@
   "The domain was not added: {error}": "O domínio não foi adicionado: {error}",
   "The domain could not be tried again: {error}": "Não foi possível tentar o domínio de novo: {error}",
   "Remove {host}? The box stops serving it, and deletes its certificate and private key.": "Remover {host}? A máquina deixa de servi-lo e apaga seu certificado e sua chave privada.",
-  "The domain was not removed: {error}": "O domínio não foi removido: {error}"
+  "The domain was not removed: {error}": "O domínio não foi removido: {error}",
+  "Port of the app": "Porta do app",
+  "The HTTPS port is off, and a domain is served over HTTPS only: turn it on, on port 443 (Settings, Web UI port).": "A porta HTTPS está desativada, e um domínio só é servido em HTTPS: ative-a, na porta 443 (Configurações, Porta da interface web).",
+  "Let's Encrypt reaches the box on port 80, and browsers open a domain on port 443: this box uses {plain} and {https}. Change them in Settings, Web UI port.": "O Let's Encrypt acessa a máquina pela porta 80, e os navegadores abrem um domínio na porta 443: esta máquina usa {plain} e {https}. Altere-as em Configurações, Porta da interface web."
 }
