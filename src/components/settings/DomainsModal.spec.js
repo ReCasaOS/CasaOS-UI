@@ -233,4 +233,24 @@ describe('the domains settings', () => {
 		await flushPromises()
 		expect(wrapper.find('[data-domain="tv.example.com"]').exists()).toBe(true)
 	})
+
+	it('reads the list again when a write gets no answer, until a read says what the box holds', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		const lost = () => Promise.reject(new Error('Network Error'))
+		const list = vi.fn()
+			.mockResolvedValueOnce({ data: { data: viewOf([served], { dashboard_public: true, locked: false }) } })
+			.mockImplementationOnce(lost) // right after the write
+			.mockResolvedValue({ data: { data: viewOf([served]) } }) // the box did close it
+		const wrapper = await open({ list, setDashboardPublic: vi.fn(lost) })
+		await wrapper.find('[data-domains-lock] input').setValue(true)
+		await flushPromises()
+		expect(wrapper.find('[data-domains-error]').exists()).toBe(true)
+		expect(wrapper.find('[data-domains-lock] input').element.checked).toBe(false)
+
+		await vi.advanceTimersByTimeAsync(5000)
+		expect(list).toHaveBeenCalledTimes(3)
+		expect(wrapper.find('[data-domains-lock] input').element.checked).toBe(true)
+		await vi.advanceTimersByTimeAsync(5000)
+		expect(list).toHaveBeenCalledTimes(3) // known again, and no certificate on its way: no more reads
+	})
 })

@@ -23,7 +23,7 @@
 				<!-- the dashboard from the internet (CasaOS#294): closed once there is a domain, unless the owner, from outside, would be cut off -->
 				<div v-if="view.domains.length" class="settings-card" data-domains-access>
 					<b-field class="mb-1">
-						<b-switch :disabled="busy || (view.dashboard_public && !view.caller_local)" :model-value="!view.dashboard_public" data-domains-lock @update:model-value="setLocked">
+						<b-switch :disabled="busy || (view.dashboard_public && !view.caller_local)" :model-value="lockShown" data-domains-lock @update:model-value="setLocked">
 							{{ $t('Dashboard on the local network and VPN only') }}
 						</b-switch>
 					</b-field>
@@ -169,7 +169,7 @@ export default {
 	name: 'DomainsModal',
 	emits: ['close'],
 	data() {
-		return { view: null, apps: [], ports: { plain: null, https: null }, form: { host: '', app: '', port: '' }, editing: '', importing: '', chain: '', key: '', busy: false, error: '', timer: null, gone: false, appsFailed: false, writes: 0 }
+		return { view: null, apps: [], ports: { plain: null, https: null }, form: { host: '', app: '', port: '' }, editing: '', importing: '', chain: '', key: '', busy: false, error: '', timer: null, gone: false, appsFailed: false, writes: 0, unsure: false, lockShown: false }
 	},
 	computed: {
 		plainHttp() {
@@ -189,13 +189,15 @@ export default {
 				return this.$t('Let\'s Encrypt reaches the box on port 80, and browsers open a domain on port 443: this box uses {plain} and {https}. Change them in Settings, Web UI port.', { plain, https })
 			return ''
 		},
-		// a certificate Let's Encrypt has not issued yet: the box works on it in the background
+		// a certificate Let's Encrypt has not issued yet: the box works on it in the background. Or a write whose
+		// outcome is not known yet: the list is read until it says.
 		waiting() {
-			return !!this.view?.domains.some(d => d.cert === 'letsencrypt' && d.state !== 'valid')
+			return this.unsure || !!this.view?.domains.some(d => d.cert === 'letsencrypt' && d.state !== 'valid')
 		},
 	},
 	watch: {
 		view() {
+			this.lockShown = !this.view?.dashboard_public
 			this.schedule()
 		},
 	},
@@ -249,8 +251,10 @@ export default {
 			try {
 				if (!this.busy) {
 					const res = await this.$api.domains.list()
-					if (writes === this.writes && !this.busy && !this.gone)
+					if (writes === this.writes && !this.busy && !this.gone) {
 						this.view = res.data.data
+						this.unsure = false
+					}
 				}
 			} catch {
 			} finally {
@@ -337,8 +341,11 @@ export default {
 				onConfirm: () => this.run(() => this.$api.domains.remove(d.host), error => this.$t('The domain was not removed: {error}', { error })),
 			})
 		},
-		setLocked(on) {
-			return this.run(() => this.$api.domains.setDashboardPublic(!on), error => this.$t('The setting could not be saved: {error}', { error }))
+		// the switch shows the click while the box works on it, then what the box holds, done or not
+		async setLocked(on) {
+			this.lockShown = on
+			await this.run(() => this.$api.domains.setDashboardPublic(!on), error => this.$t('The setting could not be saved: {error}', { error }))
+			this.lockShown = !this.view.dashboard_public
 		},
 		// every write answers the whole list; failure turns the core's reason into the sentence shown
 		async run(call, failure, done) {
@@ -352,6 +359,13 @@ export default {
 				done?.()
 			} catch (error) {
 				this.error = failure(this.messageOf(error))
+				// the box may have done it, and only its answer was lost: what is shown is what the box holds
+				try {
+					this.view = (await this.$api.domains.list()).data.data
+				} catch {
+					this.unsure = true
+					this.schedule()
+				}
 			} finally {
 				this.busy = false
 			}
