@@ -495,6 +495,7 @@
 				<OverrideEditor v-if="gitApp && isAdmin && editorTab === 'override'"
 					ref="overrideEditor"
 					:app="gitApp.app"
+					@applied="onOverrideApplied"
 					@state="onEditorState" />
 
 				<AppVisibility v-if="isCasa && state == 'update' && editorTab === 'visibility'" :app-id="id" @state="onEditorState" />
@@ -2057,6 +2058,12 @@ export default {
 
 		onComposeApplied(composeYAML) {
 			this.dockerComposeConfig = composeYAML
+			this.$emit('updateState')
+			this.$emit('close')
+		},
+
+		onOverrideApplied() {
+			// the app started again with it: the panel's copy of its compose is the old one
 			this.$emit('updateState')
 			this.$emit('close')
 		},

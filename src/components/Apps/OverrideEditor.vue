@@ -27,7 +27,10 @@
 				</p>
 			</b-message>
 
-			<Codemirror :options="cmOptions"
+			<!-- the repository's own file: shown, never editable here -->
+			<pre v-if="view.tracked" class="override-editor__tracked" data-override-readonly>{{ draft }}</pre>
+			<Codemirror v-else
+				:options="cmOptions"
 				:value="draft"
 				class="override-editor__area"
 				@input="onInput" />
@@ -45,6 +48,7 @@
 </template>
 
 <script>
+import escape from 'lodash/escape'
 import Codemirror from '@/components/basicComponents/CodeMirror.vue'
 import { sensitiveLabel } from './gitApps'
 
@@ -92,7 +96,6 @@ export default {
 				lineNumbers: true,
 				lineWrapping: true,
 				styleActiveLine: true,
-				readOnly: Boolean(this.view && this.view.tracked),
 			}
 		},
 
@@ -116,6 +119,10 @@ export default {
 	mounted() {
 		this.emitState()
 		this.load()
+	},
+	beforeUnmount() {
+		// a tab left while a save waits for its check: the save stops there
+		this.unmounted = true
 	},
 	methods: {
 		async load() {
@@ -148,18 +155,22 @@ export default {
 			if (!this.canApply)
 				return
 
+			// what was checked, confirmed and written is the same text, whatever is typed meanwhile
+			const content = this.draft
 			this.isApplying = true
 			this.serverError = ''
 			try {
-				const checked = await this.$api.gitApps.setOverride(this.app, this.draft, true)
+				const checked = await this.$api.gitApps.setOverride(this.app, content, true)
 				const lines = sensitiveLinesOf(checked.data.data.sensitive || {}, this.$t)
-				if (lines.length && !(await this.confirmSensitive(lines)))
+				if (this.unmounted || (lines.length && !(await this.confirmSensitive(lines))) || this.unmounted)
 					return
 
-				const res = await this.$api.gitApps.setOverride(this.app, this.draft, false)
+				const res = await this.$api.gitApps.setOverride(this.app, content, false)
 				this.view = res.data.data
 				this.base = this.view.content === null ? OVERRIDE_EXAMPLE : this.view.content
-				this.draft = this.base
+				// typed while it was written: kept, and still unsaved
+				if (this.draft === content)
+					this.draft = this.base
 				this.$buefy.toast.open({
 					message: this.view.restarted ? this.$t('Saved: the app started again with it.') : this.$t('Saved: the next deployment reads it.'),
 					type: 'is-success',
@@ -176,7 +187,7 @@ export default {
 			return new Promise((resolve) => {
 				this.$buefy.dialog.confirm({
 					title: this.$t('These services reach beyond their own container:'),
-					message: lines.map(line => `<p>${escapeHtml(line)}</p>`).join(''),
+					message: lines.map(line => `<p>${escape(line)}</p>`).join(''),
 					confirmText: this.$t('Apply'),
 					cancelText: this.$t('Cancel'),
 					type: 'is-warning',
@@ -204,10 +215,6 @@ export default {
 function sensitiveLinesOf(sensitive, t) {
 	return Object.keys(sensitive).sort().map(name => `${name}: ${sensitive[name].map(option => t(sensitiveLabel(option))).join(', ')}`)
 }
-
-function escapeHtml(text) {
-	return text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' })[c])
-}
 </script>
 
 <style lang="scss" scoped>
@@ -219,6 +226,16 @@ function escapeHtml(text) {
 
   > * {
     flex-shrink: 0;
+  }
+
+  &__tracked {
+    min-height: 12rem;
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    overflow: auto;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    white-space: pre-wrap;
   }
 
   &__area {

@@ -67,14 +67,50 @@ describe('overrideEditor', () => {
 	})
 
 	it('says when the repository tracks it, adds it upstream, or COMPOSE_FILE leaves it out', async () => {
-		const { wrapper, editor } = await setup({ content: 'services: {}\n', tracked: true, upstream: true, ignored: true, sensitive: { db: ['devices'] } })
+		const { wrapper } = await setup({ content: 'services: {}\n', tracked: true, upstream: true, ignored: true, sensitive: { db: ['devices'] } })
 		expect(wrapper.find('[data-override-tracked]').exists()).toBe(true)
 		expect(wrapper.find('[data-override-upstream]').exists()).toBe(true)
 		expect(wrapper.find('[data-override-ignored]').exists()).toBe(true)
 		expect(wrapper.find('[data-override-sensitive]').text()).toContain('db: Host devices')
-		expect(editor().getValue()).toBe('services: {}\n')
+		expect(wrapper.find('[data-override-readonly]').text()).toBe('services: {}')
 		expect(wrapper.emitted('state').at(-1)[0].canApply).toBe(false)
 		wrapper.unmount()
+	})
+
+	it('writes what was checked, and keeps what is typed meanwhile', async () => {
+		const { wrapper, setOverride, editor } = await setup()
+		let release
+		setOverride.mockImplementationOnce((app, content) => new Promise((resolve) => {
+			release = () => resolve({ data: { data: { ...VIEW, content, sensitive: {} } } })
+		}))
+		editor().setValue(PRIVILEGED)
+		await wrapper.vm.$nextTick()
+
+		const applying = wrapper.vm.apply()
+		editor().setValue('services: {}\n')
+		release()
+		await applying
+		expect(setOverride.mock.calls.map(call => call[1])).toEqual([PRIVILEGED, PRIVILEGED])
+		expect(editor().getValue()).toBe('services: {}\n')
+		await wrapper.vm.$nextTick()
+		expect(wrapper.emitted('state').at(-1)[0].isDirty).toBe(true)
+		wrapper.unmount()
+	})
+
+	it('writes nothing once the tab is left during the check', async () => {
+		const { wrapper, setOverride, editor } = await setup()
+		let release
+		setOverride.mockImplementationOnce((app, content) => new Promise((resolve) => {
+			release = () => resolve({ data: { data: { ...VIEW, content, sensitive: {} } } })
+		}))
+		editor().setValue(PRIVILEGED)
+		await wrapper.vm.$nextTick()
+
+		const applying = wrapper.vm.apply()
+		wrapper.unmount()
+		release()
+		await applying
+		expect(setOverride).toHaveBeenCalledTimes(1)
 	})
 
 	it('shows what the server refused', async () => {
