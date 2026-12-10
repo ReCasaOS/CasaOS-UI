@@ -18,7 +18,7 @@
 			<!-- Account Dropmenu Start -->
 			<b-dropdown animation="fade1"
 				aria-role="list"
-				class="navbar-item"
+				class="navbar-item is-glass"
 				:close-on-click="true"
 				@active-change="getUserInfo">
 				<template #trigger>
@@ -43,7 +43,7 @@
 			<b-dropdown ref="settingsDrop"
 				animation="fade1"
 				aria-role="list"
-				class="navbar-item settings-drop"
+				class="navbar-item settings-drop is-glass"
 				@active-change="onOpen">
 				<template #trigger>
 					<b-tooltip :active="!$store.state.isMobile"

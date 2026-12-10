@@ -37,3 +37,56 @@ a.dropdown-item {
     padding-right: 1.5rem;
     font-size: 0.875rem;
 }
+
+// The menus over the wallpaper and the Settings panel are frosted glass (CasaOS#273). Opt-in with `is-glass` on the
+// b-dropdown, so the Files menus that share .file-dropdown stay solid. `html` outranks the component styles that
+// paint a menu's surface.
+@mixin frosted {
+	.dropdown-menu .dropdown-content {
+		background: var(--casa-surface-glass);
+		backdrop-filter: blur(20px) saturate(140%);
+	}
+
+	// Bulma fills each entry: on the glass only the pointed one and the chosen one keep a fill
+	a.dropdown-item:not(.is-active):not(:hover) {
+		background-color: transparent;
+	}
+
+	// the account overview is cards on its window; its forms keep the solid window
+	.account-panel:has(.settings-card .account-item) {
+		background: transparent;
+	}
+
+	// words that sit on the glass itself: muted grey does not read there, and the power row gets a surface
+	._settings-tab-hint {
+		color: var(--casa-text-hint);
+	}
+
+	._footer {
+		background: var(--casa-surface-card);
+	}
+
+	@media (prefers-reduced-transparency: reduce) {
+		.dropdown-menu .dropdown-content {
+			background: var(--casa-surface);
+			backdrop-filter: none;
+		}
+	}
+}
+
+// A phone keeps solid menus. Below 1024px Buefy shows a menu as a window over a dark veil (.is-mobile-modal),
+// where glass would only turn grey: solid there too. The build keeps no -webkit- prefix, so Safari before 18 stays
+// solid as well: translucent without a blur would put the picture behind the words.
+@supports (backdrop-filter: blur(1px)) {
+	@media (min-width: 769px) {
+		html .dropdown.is-glass:not(.is-mobile-modal) {
+			@include frosted;
+		}
+	}
+
+	@media (min-width: 1024px) {
+		html .dropdown.is-glass.is-mobile-modal {
+			@include frosted;
+		}
+	}
+}

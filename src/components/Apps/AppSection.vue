@@ -76,7 +76,7 @@
 
 			<!-- beta dashboard: the order shown (CasaOS#183); only the custom one is dragged. A chip like the
 				filters', opening the dashboard's own menu, as the + beside it -->
-			<b-dropdown v-if="compact" v-model="sort" animation="fade1" aria-role="list" class="file-dropdown app-sort mr-3" data-app-sort position="is-bottom-left">
+			<b-dropdown v-if="compact" v-model="sort" animation="fade1" aria-role="list" class="file-dropdown app-sort is-glass mr-3" data-app-sort position="is-bottom-left">
 				<template #trigger>
 					<button :aria-label="$t('Sort by')" :class="{ 'is-sorted': sort !== 'custom' }" class="filter-chip sort-chip" data-app-sort-trigger type="button">
 						<b-icon custom-size="mdi-14px" icon="sort" />
@@ -91,7 +91,7 @@
 				</b-dropdown-item>
 			</b-dropdown>
 
-			<b-dropdown v-if="$store.getters.canWrite" animation="fade1" aria-role="menu" class="file-dropdown" position="is-bottom-left">
+			<b-dropdown v-if="$store.getters.canWrite" animation="fade1" aria-role="menu" class="file-dropdown is-glass" position="is-bottom-left">
 				<template #trigger>
 					<b-icon class="polymorphic is-clickable has-text-grey-100"
 						icon="plus-outline"
