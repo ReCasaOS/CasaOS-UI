@@ -180,7 +180,7 @@ export default {
 			// GET /v1/sys/alerts: { channels: [{ id, name, service, host }], categories,
 			// disk_threshold, dashboard_url, last_failure }. null until the core answers.
 			view: null,
-			// the dashboard address as typed, set from the core's at each load
+			// the dashboard address as typed: the core's at the first load and after it is saved
 			address: '',
 			error: '',
 			saving: false,
@@ -225,9 +225,12 @@ export default {
 		async load() {
 			try {
 				const res = await this.$api.sys.getAlerts()
+				const first = !this.view
 				// Go writes an empty list as null
 				this.view = { ...res.data.data, channels: res.data.data.channels || [] }
-				this.address = this.view.dashboard_url || ''
+				// only at the first load: saving another setting must not wipe an address being typed
+				if (first)
+					this.address = this.view.dashboard_url || ''
 			} catch (error) {
 				this.error = this.$t('Alerts could not be loaded: {error}', { error: this.messageOf(error) })
 			}
@@ -258,8 +261,9 @@ export default {
 		},
 
 		// The core checks the address and answers it as a URL: the field then shows it so.
-		saveAddress() {
-			return this.save({ dashboard_url: this.address.trim() })
+		async saveAddress() {
+			if (await this.save({ dashboard_url: this.address.trim() }))
+				this.address = this.view.dashboard_url || ''
 		},
 
 		pick(kind) {

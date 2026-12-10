@@ -272,6 +272,21 @@ describe('the dashboard address of the messages', () => {
 		expect(setAlerts).toHaveBeenCalledWith({ dashboard_url: 'https://nas.example.com' })
 	})
 
+	it('keeps an address being typed when another setting is saved, and shows the core\'s form once saved', async () => {
+		const getAlerts = vi.fn()
+			.mockImplementationOnce(answer(view({ dashboard_url: '' })))
+			.mockImplementationOnce(answer(view({ dashboard_url: '', disk_threshold: 80 })))
+			.mockImplementation(answer(view({ dashboard_url: 'http://nas.lan' })))
+		const wrapper = await open({ getAlerts })
+
+		wrapper.vm.address = 'nas.lan'
+		await wrapper.vm.save({ disk_threshold: 80 })
+		expect(wrapper.vm.address).toBe('nas.lan')
+
+		await wrapper.vm.saveAddress()
+		expect(wrapper.vm.address).toBe('http://nas.lan')
+	})
+
 	it('shows the core\'s refusal and keeps the stored address', async () => {
 		const setAlerts = vi.fn(() => Promise.reject(Object.assign(new Error('400'), { response: { data: { message: 'invalid alerts settings: dashboard_url: only http and https are allowed' } } })))
 		const wrapper = await open({ setAlerts, getAlerts: answer(view({ dashboard_url: '' })) })
