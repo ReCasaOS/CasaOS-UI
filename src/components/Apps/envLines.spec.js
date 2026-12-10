@@ -63,6 +63,12 @@ describe('envLines', () => {
 		expect(setVariable('A=1\nA =2\n', 'A', '3')).toBe('A=1\nA =3\n')
 		// a second statement after a closing quote, on the same line
 		expect(setVariable('B=0\nA="x" B=2\n', 'B', '3')).toBe('B=0\nA="x" B=3\n')
+		// a lone CR ends no line: `B=2` is part of A's value, not a definition
+		expect(setVariable('A=foo\rB=2\n', 'B', '3')).toBe('A=foo\rB=2\nB=3\n')
+		expect(setVariable('A=foo\rB=2\r\n', 'A', 'new')).toBe('A=new\r\n')
+		// compose takes `A<tab>B` for a name of its own: passed over, the A after it is still found
+		expect(setVariable('A=1\nA\tB=2\nA=3\n', 'A', '4')).toBe('A=1\nA\tB=2\nA=4\n')
+		expect(setVariable('A=1\nA\r=2\n', 'A', '3')).toBe('A=1\nA\r=3\n')
 		expect(setVariable('﻿A=1\n', 'A', '2')).toBe('﻿A=2\n')
 		expect(setVariable('É=1\n##########\nA=1\n', 'A', '2')).toBe('É=1\n##########\nA=2\n')
 		// a banner above a line nobody can read must not hang the scan

@@ -2,18 +2,22 @@
 export const ENV_KEY = /^[A-Z_]\w*$/i
 
 // compose-go's blanks inside a line, `\r` left out so that a CRLF end is never taken for one
-const BLANK = String.raw`[\t\v\f \x85\xA0]`
+const BLANKS = String.raw`\t\v\f \x85\xA0`
+const BLANK = `[${BLANKS}]`
+// only a LF ends a line for the parser; `$` would also stop at a lone CR
+const END = String.raw`\r?(?![^\n])`
 
 // One statement as compose-go's dotenv parser reads it. Sticky: each starts where the last one
 // ended, as the parser walks the file, so a second statement after a closing quote is seen and a
 // `NAME=` inside a quoted value is not. A comment is only ever taken whole (`(?![^\n])`), else a
 // banner of `#` backtracks forever.
 const STATEMENT = new RegExp(
-	String.raw`((?:[\s\x85]|#[^\n]*(?![^\n]))*(?:export${BLANK}+)?)` // what precedes the name
-	+ String.raw`([\p{L}\p{N}_.[\]-]+)` // the name, then `=` or `:` and the value; ` #` ends an unquoted one
-	+ String.raw`(?:(${BLANK}*[=:]${BLANK}*)("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|(?:(?! #)[^\r\n])*)`
-	+ String.raw`|(?=${BLANK}*\r?$))`, // or nothing: a bare name
-	'gmuy',
+	String.raw`((?:[\s\x85]|#[^\n]*(?![^\n]))*(?:export${BLANK}+(?!${BLANK}))?)` // what precedes the name
+	+ String.raw`(?:([\p{L}\p{N}_.[\]-]+)` // the name, then `=` or `:` and the value; ` #` ends an unquoted one
+	+ String.raw`(?:([\r${BLANKS}]*[=:]${BLANK}*)("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|(?:(?! #|${END})[^\n])*)`
+	+ String.raw`|(?=${BLANK}*${END}))` // or nothing: a bare name
+	+ String.raw`|[^\n]+)`, // a line this cannot read is passed over, it must not end the walk
+	'guy',
 )
 
 // Bare when nothing in it means anything to the parser, else single quotes (literal), else double
