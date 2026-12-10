@@ -2063,12 +2063,22 @@ export default {
 			this.$emit('close')
 		},
 
-		onOverrideApplied({ dirty } = {}) {
+		async onOverrideApplied({ dirty } = {}) {
 			// the app started again with it: the panel's copy of its compose is the old one.
-			// Edits typed during the write stay open, unsaved
+			// Edits typed during the write stay open, unsaved, on the compose read again
 			this.$emit('updateState')
-			if (!dirty)
+			if (!dirty) {
 				this.$emit('close')
+				return
+			}
+			try {
+				const res = await this.$openAPI.appManagement.compose.myComposeApp(this.id, {
+					headers: { 'content-type': 'application/yaml', 'accept': 'application/yaml' },
+				})
+				this.dockerComposeConfig = res.data
+			} catch {
+				// kept as it was: the next opening of the panel reads it
+			}
 		},
 
 		onEnvApplied() {
