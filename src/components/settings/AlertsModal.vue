@@ -124,6 +124,33 @@
 						</b-select>
 					</div>
 				</div>
+
+				<!-- an older core sends no dashboard_url and would ignore it -->
+				<div v-if="'dashboard_url' in view" class="settings-card">
+					<h4 class="has-text-weight-bold mb-3">
+						{{ $t('Link in the messages') }}
+					</h4>
+					<p class="is-size-7 _has-text-gray mb-3">
+						{{ $t('Messages end with a link to this dashboard. Leave empty for the address the box picks, or type the one to use: an IP address, a host name or an https address.') }}
+					</p>
+					<b-field>
+						<b-input v-model="address"
+							autocomplete="off"
+							expanded
+							placeholder="https://nas.example.com"
+							size="is-small"
+							@keyup.enter="saveAddress" />
+						<p class="control">
+							<b-button :disabled="saving || address.trim() === view.dashboard_url"
+								rounded
+								size="is-small"
+								type="is-primary"
+								@click="saveAddress">
+								{{ $t('Save') }}
+							</b-button>
+						</p>
+					</b-field>
+				</div>
 			</template>
 			<b-loading :is-full-page="false" :model-value="!view && !error" />
 		</section>
@@ -151,8 +178,10 @@ export default {
 	data() {
 		return {
 			// GET /v1/sys/alerts: { channels: [{ id, name, service, host }], categories,
-			// disk_threshold, last_failure }. null until the core answers.
+			// disk_threshold, dashboard_url, last_failure }. null until the core answers.
 			view: null,
+			// the dashboard address as typed, set from the core's at each load
+			address: '',
 			error: '',
 			saving: false,
 			// the channel id a test is running for
@@ -198,12 +227,13 @@ export default {
 				const res = await this.$api.sys.getAlerts()
 				// Go writes an empty list as null
 				this.view = { ...res.data.data, channels: res.data.data.channels || [] }
+				this.address = this.view.dashboard_url || ''
 			} catch (error) {
 				this.error = this.$t('Alerts could not be loaded: {error}', { error: this.messageOf(error) })
 			}
 		},
 
-		// change: any of { channels, categories, disk_threshold }. The dialog moves at
+		// change: any of { channels, categories, disk_threshold, dashboard_url }. The dialog moves at
 		// once and ends where the core says it is: a refused PUT puts it back. Channels
 		// are sent as PUT reads them: an id keeps its stored URL, a new one brings its url.
 		async save(change) {
@@ -225,6 +255,11 @@ export default {
 			}
 			await this.load()
 			return true
+		},
+
+		// The core checks the address and answers it as a URL: the field then shows it so.
+		saveAddress() {
+			return this.save({ dashboard_url: this.address.trim() })
 		},
 
 		pick(kind) {

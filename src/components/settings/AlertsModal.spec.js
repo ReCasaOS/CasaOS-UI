@@ -253,6 +253,40 @@ describe('the alerts dialog', () => {
 	})
 })
 
+describe('the dashboard address of the messages', () => {
+	it('is hidden for a core that does not send it', async () => {
+		const wrapper = await open({})
+
+		expect(wrapper.text()).not.toContain('Link in the messages')
+	})
+
+	it('shows the stored address and saves the one typed, trimmed', async () => {
+		const setAlerts = answer({})
+		const wrapper = await open({ setAlerts, getAlerts: answer(view({ dashboard_url: 'http://192.168.1.10' })) })
+
+		expect(wrapper.text()).toContain('Link in the messages')
+		expect(wrapper.vm.address).toBe('http://192.168.1.10')
+		wrapper.vm.address = ' https://nas.example.com '
+		await wrapper.vm.saveAddress()
+
+		expect(setAlerts).toHaveBeenCalledWith({ dashboard_url: 'https://nas.example.com' })
+	})
+
+	it('shows the core\'s refusal and keeps the stored address', async () => {
+		const setAlerts = vi.fn(() => Promise.reject(Object.assign(new Error('400'), { response: { data: { message: 'invalid alerts settings: dashboard_url: only http and https are allowed' } } })))
+		const wrapper = await open({ setAlerts, getAlerts: answer(view({ dashboard_url: '' })) })
+
+		wrapper.vm.address = 'ftp://nas'
+		await wrapper.vm.saveAddress()
+		await flushPromises()
+
+		expect(wrapper.text()).toContain('only http and https are allowed')
+		expect(wrapper.vm.view.dashboard_url).toBe('')
+		// what was typed stays, to be fixed
+		expect(wrapper.vm.address).toBe('ftp://nas')
+	})
+})
+
 describe('the alerts dialog\'s words', () => {
 	it.each([
 		'Alerts',
@@ -276,6 +310,8 @@ describe('the alerts dialog\'s words', () => {
 		'Sent',
 		'Not sent: {error}',
 		'Alerts could not be loaded: {error}',
+		'Link in the messages',
+		'Messages end with a link to this dashboard. Leave empty for the address the box picks, or type the one to use: an IP address, a host name or an https address.',
 	])('says "%s" in English and French', (key) => {
 		expect(en[key]).toBe(key)
 		expect(fr[key]).toBeTruthy()
