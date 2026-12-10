@@ -2537,6 +2537,29 @@ export default {
 	align-items: start;
 }
 
+// A grid row is as tall as its tallest card, which left a gap under a short one (CasaOS#269): floats stack each column on its own and keep
+// every card in its column. Not while searching, where a hidden card would still count for :nth-child, nor without the list of categories.
+// shortcut: a float cannot start above the one before it. Fine while Dashboard has at least as many rows as "Language and theme", which
+// it does for the accounts that get two columns; two column wrappers in the template if a card ever breaks that.
+._settings-panel.has-nav:not(.is-searching) ._settings-cards {
+	display: flow-root;
+	container-type: inline-size;
+}
+
+// 45rem: two of the grid's 22rem columns and their gap
+@container (min-width: 45rem) {
+	._settings-panel.has-nav:not(.is-searching) ._settings-card {
+		float: left;
+		clear: left;
+		width: calc(50% - 0.5rem);
+
+		&:nth-child(even) {
+			float: right;
+			clear: right;
+		}
+	}
+}
+
 ._settings-back {
 	display: flex;
 	align-items: center;
