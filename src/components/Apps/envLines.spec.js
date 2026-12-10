@@ -46,9 +46,28 @@ describe('envLines', () => {
 		expect(setVariable('A: old\r\nB=2\r\n', 'A', 'new')).toBe('A: new\r\nB=2\r\n')
 		expect(setVariable('export A\nB=2\n', 'A', '1')).toBe('export A=1\nB=2\n')
 		expect(setVariable('A=\nB=2\n', 'A', '1')).toBe('A=1\nB=2\n')
-		expect(setVariable(`A='old # not a comment' # why\n`, 'A', 'new')).toBe('A=new # why\n')
-		// without the space a bare value would swallow the comment
-		expect(setVariable('A="old"#why\n', 'A', 'new')).toBe('A=new #why\n')
+	})
+
+	it('keeps a quoted value quoted when something follows it on its line', () => {
+		// bare, the new value would take the rest of the line into itself
+		expect(setVariable(`A='old # not a comment' # why\n`, 'A', 'new')).toBe(`A='new' # why\n`)
+		expect(setVariable('A="old"#why\n', 'A', 'new')).toBe(`A='new'#why\n`)
+		expect(setVariable('A="old"\t#why\n', 'A', 'new')).toBe(`A='new'\t#why\n`)
+		expect(setVariable('A="old" B=2\n', 'A', 'new')).toBe(`A='new' B=2\n`)
+		// nothing after it: as plain as the value allows
+		expect(setVariable('A="old"  \r\nB=2', 'A', 'new')).toBe('A=new  \r\nB=2')
+	})
+
+	it('finds a definition wherever compose reads one', () => {
+		// a non-breaking space before `=` is a blank to compose
+		expect(setVariable('A=1\nA =2\n', 'A', '3')).toBe('A=1\nA =3\n')
+		// a second statement after a closing quote, on the same line
+		expect(setVariable('B=0\nA="x" B=2\n', 'B', '3')).toBe('B=0\nA="x" B=3\n')
+		expect(setVariable('﻿A=1\n', 'A', '2')).toBe('﻿A=2\n')
+		expect(setVariable('É=1\n##########\nA=1\n', 'A', '2')).toBe('É=1\n##########\nA=2\n')
+		// a banner above a line nobody can read must not hang the scan
+		const broken = `${'#'.repeat(200)}\n!\n`
+		expect(setVariable(broken, 'A', '1')).toBe(`${broken}A=1\n`)
 	})
 
 	it('takes a quoted value over several lines as one', () => {
