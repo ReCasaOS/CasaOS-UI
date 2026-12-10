@@ -1211,6 +1211,8 @@
   "A disk counts as full above": "A disk counts as full above",
   "Link in the messages": "Link in the messages",
   "Messages end with a link to this dashboard. Leave empty for the address the box picks, or type the one to use: an IP address, a host name or an https address.": "Messages end with a link to this dashboard. Leave empty for the address the box picks, or type the one to use: an IP address, a host name or an https address.",
+  "A hard disk is too hot from": "A hard disk is too hot from",
+  "An SSD or NVMe drive is too hot from": "An SSD or NVMe drive is too hot from",
   "New name for {name}": "New name for {name}",
   "Remove {name}? Alerts are no longer sent there.": "Remove {name}? Alerts are no longer sent there.",
   "Sent": "Sent",
