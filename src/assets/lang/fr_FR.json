@@ -3021,6 +3021,8 @@
   "Folder (optional)": "Dossier (facultatif)",
   "The bucket you made at your provider. Without one, each app is put in a bucket named after it, which most providers refuse because bucket names are shared by everyone.": "Le bucket que vous avez créé chez votre fournisseur. Sans lui, chaque application va dans un bucket qui porte son nom, ce que la plupart des fournisseurs refusent, car les noms de bucket sont partagés par tout le monde.",
   "Share (and folder)": "Partage (et dossier)",
+  "Folder on the drive": "Dossier sur le disque",
+  "The folder on a drive of this box where backups go, under /media, /mnt or /DATA. When you save, the box remembers which drive is mounted there; while another drive or none is, nothing is backed up, so backups never fill the system disk.": "Le dossier, sur un disque de cette box, où vont les sauvegardes, sous /media, /mnt ou /DATA. À l'enregistrement, la box retient quel disque y est monté ; tant qu'un autre disque ou aucun n'y est, rien n'est sauvegardé : les sauvegardes ne remplissent jamais le disque système.",
   "The shared folder on that computer, as share or share/folder. The user given below needs to be able to write there.": "Le dossier partagé sur cet ordinateur, sous la forme partage ou partage/dossier. L'utilisateur indiqué plus bas doit pouvoir y écrire.",
   "Keep with restic…": "Garder avec restic…",
   "Keep backups to {name} with restic?": "Garder les sauvegardes vers {name} avec restic ?",
