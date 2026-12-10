@@ -9,9 +9,10 @@ import EnvEditor from './EnvEditor.vue'
 // require.context has no Vite equivalent; an empty table makes $t return its key.
 vi.mock('@/assets/lang', () => ({ default: { en_us: {} } }))
 
-function setup(value = '', props = {}) {
+function setup(value = '', props = {}, options = {}) {
 	const applyComposeEnv = vi.fn().mockResolvedValue({ data: { message: 'ok' } })
 	const wrapper = mount(EnvEditor, {
+		...options,
 		props: { appId: 'jellyfin', value, ...props },
 		global: {
 			plugins: [Buefy, i18n],
@@ -138,9 +139,70 @@ describe('envEditor', () => {
 		wrapper.unmount()
 	})
 
+	it('adds a typed variable to the draft, clears the row and goes back to the name', async () => {
+		const { wrapper, applyComposeEnv, lastState } = setup('# keep\nA=1', {}, { attachTo: document.body })
+		const name = wrapper.find('input[data-env-name]')
+		const value = wrapper.find('input[data-env-value]')
+
+		await name.setValue(' TOKEN ')
+		await value.setValue('a b')
+		await wrapper.find('[data-env-add]').trigger('click')
+		await wrapper.vm.$nextTick()
+		expect(wrapper.vm.draft).toBe('# keep\nA=1\nTOKEN=\'a b\'\n')
+		expect(wrapper.findComponent({ name: 'CodeMirrorEditor' }).vm.view.state.doc.toString()).toBe(wrapper.vm.draft)
+		expect([name.element.value, value.element.value]).toEqual(['', ''])
+		expect(document.activeElement).toBe(name.element)
+		expect(lastState()).toMatchObject({ isDirty: true, canApply: true })
+
+		// Enter in the value adds too, and a known name gets its line rewritten
+		await name.setValue('A')
+		await value.setValue('2')
+		await value.trigger('keydown', { key: 'Enter', isComposing: true })
+		expect(wrapper.vm.draft).toContain('A=1')
+		await value.trigger('keydown', { key: 'Enter' })
+		expect(wrapper.vm.draft).toBe('# keep\nA=2\nTOKEN=\'a b\'\n')
+		expect(applyComposeEnv).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
+
+	it('refuses a name a .env cannot hold and leaves the draft', async () => {
+		const { wrapper } = setup('A=1\n')
+		const name = wrapper.find('input[data-env-name]')
+
+		await name.setValue('2-bad')
+		await wrapper.find('[data-env-add]').trigger('click')
+		expect(wrapper.find('[role="alert"]').text()).toContain('not starting with a digit')
+		expect(name.attributes('aria-invalid')).toBe('true')
+		expect(name.attributes('aria-describedby')).toBe(wrapper.find('[role="alert"]').attributes('id'))
+		expect(wrapper.vm.draft).toBe('A=1\n')
+
+		await name.setValue('GOOD')
+		expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('never shows a value typed while the values are hidden', async () => {
+		const { wrapper } = setup('A=1\n')
+		const value = wrapper.find('input[data-env-value]')
+		expect(value.attributes('type')).toBe('text')
+
+		await wrapper.find('[data-env-mask]').trigger('click')
+		expect(value.attributes('type')).toBe('password')
+		expect(value.attributes('autocomplete')).toBe('new-password')
+
+		await wrapper.find('input[data-env-name]').setValue('SECRET')
+		await value.setValue('hunter2')
+		await value.trigger('keydown', { key: 'Enter' })
+		expect(wrapper.find('[data-env-masked]').text()).toContain('SECRET=••••••')
+		expect(wrapper.html()).not.toContain('hunter2')
+		expect(wrapper.vm.draft).toBe('A=1\nSECRET=hunter2\n')
+		wrapper.unmount()
+	})
+
 	it('offers no import on a read-only file', () => {
 		const { wrapper } = setup('A=1\n', { readonly: true })
 		expect(wrapper.find('[data-env-import]').exists()).toBe(false)
+		expect(wrapper.find('[data-env-add]').exists()).toBe(false)
 		expect(wrapper.find('[data-env-mask]').exists()).toBe(true)
 		wrapper.unmount()
 	})
