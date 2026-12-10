@@ -1946,6 +1946,9 @@ export default {
 
 		// a draft in the open tab (the visibility ticks too) is not thrown away by a click on the cross
 		requestClose() {
+			// an apply under way ends first: what it writes cannot be discarded any more
+			if (this.editorState.isApplying)
+				return
 			if (!this.editorState.isDirty) {
 				this.$emit('close')
 				return
