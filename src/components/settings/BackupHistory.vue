@@ -33,7 +33,12 @@
 
 			<b-table-column v-slot="{ row }" :label="$t('Result')" field="error">
 				<span v-if="row.restore" class="_chip is-info mr-1">{{ $t('Restore') }}</span>
-				<span v-if="!row.error" class="_chip is-ok">{{ $t('Done') }}</span>
+				<!-- finished, and holds none of the app's data: not a plain success (CasaOS#284) -->
+				<template v-if="!row.error && row.warning">
+					<span class="_chip is-warn">{{ $t('Done, no data') }}</span>
+					<span class="_error has-text-warning-on-scheme" :title="row.warning">{{ row.warning }}</span>
+				</template>
+				<span v-else-if="!row.error && !row.warning" class="_chip is-ok">{{ $t('Done') }}</span>
 				<span v-else-if="wasStopped(row.error)" class="_chip is-warn">{{ $t('Stopped from the interface') }}</span>
 				<template v-else>
 					<span class="_chip is-bad">{{ $t('Failed') }}</span>
