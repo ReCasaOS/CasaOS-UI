@@ -61,7 +61,7 @@ export const BACKUP_BACKENDS = [
 		root: {
 			label: 'Folder on the drive',
 			placeholder: '/media/usb/backups',
-			hint: 'The folder on a drive of this box where backups go, under /media, /mnt or /DATA. When you save, the box remembers which drive is mounted there; while another drive or none is, nothing is backed up, so backups never fill the system disk.',
+			hint: 'The folder on a drive of this box where backups go, under /media, /mnt or /DATA. When you save, the box remembers which drive is mounted there: while another drive or none is, nothing is backed up, and a backup stops if its drive goes while it runs. Give the drive a label: one without is mounted under its device name, which can change.',
 			required: true,
 			pick: true,
 		},
