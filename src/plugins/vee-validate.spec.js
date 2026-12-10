@@ -89,7 +89,8 @@ describe('vee-validate wiring', () => {
 // looks exactly like one that works, until somebody types a port. Pin both
 // halves, so a collapsed \d fails here rather than in the install dialog.
 describe('yaml_port', () => {
-	const accepted = ['8080', '80-8080', '192.168.1.1:8080', '192.168.1.1:8080-8090', '192.168.1.1', '65535']
+	// eslint-disable-next-line no-template-curly-in-string -- compose references are the data here
+	const accepted = ['8080', '80-8080', '192.168.1.1:8080', '192.168.1.1:8080-8090', '192.168.1.1', '65535', '${API_PORT:-8000}', '$PORT', '127.0.0.1:${PORT}']
 	const rejected = ['nope', 'dddd', 'ddddd-ddddd', 'abc123']
 
 	it.each(accepted)('accepts %s', async (value) => {

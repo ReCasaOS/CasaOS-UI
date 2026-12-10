@@ -36,6 +36,11 @@ defineRule('yaml_port', (value) => {
 	if (isEmpty(value)) {
 		return true
 	}
+	// a port the compose file writes as a .env reference (`${PORT}`, `${API_PORT:-8000}`,
+	// #285): the box resolves and checks it, the form has no value to check
+	if (/\$\{?[A-Z_]/i.test(value)) {
+		return true
+	}
 
 	// Written as one literal rather than assembled from strings: moving this
 	// rule between two APIs is exactly how the escapes were lost once already.
