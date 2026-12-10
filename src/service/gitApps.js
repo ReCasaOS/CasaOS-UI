@@ -51,6 +51,19 @@ const gitApps = {
 		return api.get(`${PREFIX}/${encodeURIComponent(app)}/tags`)
 	},
 
+	// The app's own compose override, owner only: `{ data: { path, content, tracked,
+	// upstream, ignored, sensitive, restarted } }`, content null when there is none,
+	// sensitive by service what the files with it reach beyond the container.
+	override(app) {
+		return api.get(`${PREFIX}/${encodeURIComponent(app)}/override`)
+	},
+
+	// Checks content with the repository's compose files, then (not a dry run) writes it,
+	// empty removing it, and starts a deployed app again on the build that runs.
+	setOverride(app, content, dryRun = false) {
+		return api.put(`${PREFIX}/${encodeURIComponent(app)}/override`, { content, dry_run: dryRun })
+	},
+
 	// Removes an app no deployment has succeeded for, with whatever a failed one
 	// left; 409 once one has.
 	remove(app) {
