@@ -464,6 +464,14 @@
 						@click="setEditorTab('repository')">
 						{{ $t('Repository') }}
 					</b-button>
+					<!-- the owner's own compose override, kept out of the repository (#287) -->
+					<b-button v-if="gitApp && isAdmin"
+						:type="editorTab === 'override' ? 'is-primary' : 'is-text'"
+						rounded
+						size="is-small"
+						@click="setEditorTab('override')">
+						{{ $t('Override') }}
+					</b-button>
 				</div>
 
 				<!-- A git or adoptable app is its repository: an edit here would modify
@@ -472,6 +480,10 @@
 					<b-message class="mb-0" size="is-small" type="is-info">
 						{{ $t('This app is defined by its git repository: change it there. An edit here would modify tracked files and block every later deployment.') }}
 						<a href="#" @click.prevent="setEditorTab('repository')">{{ $t('Open the Repository tab') }}</a>
+						<template v-if="isAdmin">
+							·
+							<a href="#" data-open-override @click.prevent="setEditorTab('override')">{{ $t('Change it locally in the Override tab') }}</a>
+						</template>
 					</b-message>
 				</div>
 
@@ -479,6 +491,12 @@
 					:app-id="id"
 					:git-app="gitApp"
 					@change="gitApp = $event" />
+
+				<OverrideEditor v-if="gitApp && isAdmin && editorTab === 'override'"
+					ref="overrideEditor"
+					:app="gitApp.app"
+					@applied="onOverrideApplied"
+					@state="onEditorState" />
 
 				<AppVisibility v-if="isCasa && state == 'update' && editorTab === 'visibility'" :app-id="id" @state="onEditorState" />
 
@@ -651,7 +669,7 @@
 					rounded
 					type="is-primary"
 					@click="updateApp()" />
-				<b-button v-if="isCasa && currentSlide == 1 && state == 'update' && ((editorTab === 'compose' && !gitApp) || (editorTab === 'env' && !envTracked))"
+				<b-button v-if="isCasa && currentSlide == 1 && state == 'update' && ((editorTab === 'compose' && !gitApp) || (editorTab === 'env' && !envTracked) || (editorTab === 'override' && gitApp))"
 					:disabled="!editorState.canApply"
 					:label="$t('Apply')"
 					:loading="editorState.isApplying"
@@ -706,6 +724,7 @@ import { CONTAINER_STATES, pickContainerId } from '@/components/Apps/containerSu
 import EnvEditor from '@/components/Apps/EnvEditor.vue'
 import GitRepoTab from '@/components/Apps/GitRepoTab.vue'
 import NvidiaToolkitModal from '@/components/Apps/NvidiaToolkitModal.vue'
+import OverrideEditor from '@/components/Apps/OverrideEditor.vue'
 import DocsButton from '@/components/basicComponents/DocsButton.vue'
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
 import { categoryMenu } from '@/mixins/app/appStoreCategories'
@@ -762,6 +781,7 @@ export default {
 		ComposeConfig,
 		ComposeEditor,
 		EnvEditor,
+		OverrideEditor,
 		ContainersTab,
 		GitRepoTab,
 		VeeField,
@@ -1926,6 +1946,9 @@ export default {
 
 		// a draft in the open tab (the visibility ticks too) is not thrown away by a click on the cross
 		requestClose() {
+			// an apply under way ends first: what it writes cannot be discarded any more
+			if (this.editorState.isApplying)
+				return
 			if (!this.editorState.isDirty) {
 				this.$emit('close')
 				return
@@ -1991,7 +2014,8 @@ export default {
 		},
 
 		setEditorTab(tab) {
-			if (tab === this.editorTab)
+			// an apply under way ends in this tab: its editor is the one that hears how it went
+			if (tab === this.editorTab || this.editorState.isApplying)
 				return
 
 			// Leaving an editor tab throws its draft away: the form and the raw files
@@ -2040,6 +2064,24 @@ export default {
 			this.dockerComposeConfig = composeYAML
 			this.$emit('updateState')
 			this.$emit('close')
+		},
+
+		async onOverrideApplied({ dirty } = {}) {
+			// the app started again with it: the panel's copy of its compose is the old one.
+			// Edits typed during the write stay open, unsaved, on the compose read again
+			this.$emit('updateState')
+			if (!dirty) {
+				this.$emit('close')
+				return
+			}
+			try {
+				const res = await this.$openAPI.appManagement.compose.myComposeApp(this.id, {
+					headers: { 'content-type': 'application/yaml', 'accept': 'application/yaml' },
+				})
+				this.dockerComposeConfig = res.data
+			} catch {
+				// kept as it was: the next opening of the panel reads it
+			}
 		},
 
 		onEnvApplied() {
