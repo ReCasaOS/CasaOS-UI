@@ -159,6 +159,10 @@ import { ice_i18n } from '@/mixins/base/common-i18n'
 // how often the list is read again while Let's Encrypt has not issued a certificate yet
 const REFRESH_MS = 5000
 
+// writes under way, whichever dialog started them: one closed during a write leaves it running, and the dialog
+// opened next reads the list until a read starts once they are done
+let underWay = 0
+
 // a core without the routes: the gateway answers 404, a service with a request validator 400 "no matching operation"
 function tooOld(error) {
 	return error?.response?.status === 404
@@ -210,6 +214,7 @@ export default {
 	},
 	methods: {
 		async load() {
+			const settled = underWay === 0
 			try {
 				const [domains, , plain, https] = await Promise.all([
 					this.$api.domains.list(),
@@ -218,6 +223,7 @@ export default {
 					this.$api.sys.getHttpsPort().then(res => String(res.data.data || '443'), () => null),
 				])
 				this.ports = { plain, https }
+				this.unsure = !settled
 				this.view = domains.data.data
 			} catch (error) {
 				this.error = tooOld(error)
@@ -248,12 +254,13 @@ export default {
 		// or while it runs, is older and is dropped.
 		async refresh() {
 			const writes = this.writes
+			const settled = underWay === 0
 			try {
 				if (!this.busy) {
 					const res = await this.$api.domains.list()
 					if (writes === this.writes && !this.busy && !this.gone) {
+						this.unsure = !settled
 						this.view = res.data.data
-						this.unsure = false
 					}
 				}
 			} catch {
@@ -350,6 +357,7 @@ export default {
 		// every write answers the whole list; failure turns the core's reason into the sentence shown
 		async run(call, failure, done) {
 			this.writes++
+			underWay++
 			this.busy = true
 			this.error = ''
 			try {
@@ -367,6 +375,7 @@ export default {
 					this.schedule()
 				}
 			} finally {
+				underWay--
 				this.busy = false
 			}
 		},

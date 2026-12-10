@@ -253,4 +253,27 @@ describe('the domains settings', () => {
 		await vi.advanceTimersByTimeAsync(5000)
 		expect(list).toHaveBeenCalledTimes(3) // known again, and no certificate on its way: no more reads
 	})
+
+	it('reads the list until a write left running by a dialog closed meanwhile is done', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		let finish
+		const first = await open({
+			list: answer(viewOf([served], { dashboard_public: true, locked: false })),
+			setDashboardPublic: vi.fn(() => new Promise((resolve) => { finish = resolve })),
+		})
+		await first.find('[data-domains-lock] input').setValue(true)
+		first.unmount()
+
+		const list = vi.fn()
+			.mockResolvedValueOnce({ data: { data: viewOf([served], { dashboard_public: true, locked: false }) } }) // before the write lands
+			.mockResolvedValue({ data: { data: viewOf([served]) } })
+		const second = await open({ list })
+		expect(second.find('[data-domains-lock] input').element.checked).toBe(false)
+		finish({ data: { data: viewOf([served]) } })
+		await flushPromises()
+		await vi.advanceTimersByTimeAsync(5000)
+		expect(second.find('[data-domains-lock] input').element.checked).toBe(true)
+		await vi.advanceTimersByTimeAsync(5000)
+		expect(list).toHaveBeenCalledTimes(2) // known again: no more reads
+	})
 })
