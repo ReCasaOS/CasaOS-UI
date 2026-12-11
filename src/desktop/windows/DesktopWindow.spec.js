@@ -124,8 +124,25 @@ describe('a window on the desktop', () => {
 		vi.useRealTimers()
 	})
 
-	it('lets an app\'s page copy but never read the clipboard', () => {
-		expect(setup().wrapper.find('iframe').attributes('allow')).toBe('autoplay; fullscreen; clipboard-write')
+	it('gives an app\'s page no clipboard, as the Classic dashboard\'s frame does', () => {
+		expect(setup().wrapper.find('iframe').attributes('allow')).toBe('autoplay; fullscreen')
+	})
+
+	it('says why an app is not shown in a frame, and remembers only the app\'s own refusal', async () => {
+		localStorage.clear()
+		const { forgetRefusals, refusesFrame } = await import('../apps/refusals')
+		forgetRefusals()
+		const mixed = vi.fn(async () => ({ data: { data: { embeddable: false, reason: 'mixed-content' } } }))
+		const first = setup('app', { check: mixed }).wrapper
+		await flushPromises()
+		expect(first.find('.dk-win-refused').text()).toContain('plain HTTP')
+		expect(refusesFrame('http://box:8096/')).toBe(false)
+		const own = vi.fn(async () => ({ data: { data: { embeddable: false, reason: 'frame-ancestors' } } }))
+		const second = setup('app', { check: own }).wrapper
+		await flushPromises()
+		expect(second.find('.dk-win-refused').text()).toContain('does not allow being shown inside another page')
+		expect(refusesFrame('http://box:8096/')).toBe(true)
+		forgetRefusals()
 	})
 })
 

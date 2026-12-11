@@ -130,3 +130,15 @@ describe('loading the apps', () => {
 		expect(ok.find(app => app.ref === 'link:p').url).toBe('//10.0.0.2:5000')
 	})
 })
+
+describe('the older apps the Classic dashboard shows', () => {
+	const v1 = { name: 'oldapp', title: { en_us: 'Old app' }, app_type: 'v1app', status: 'running', port: '81', hostname: '' }
+	const loose = { name: 'portainer', title: { en_us: 'Portainer' }, app_type: 'container', status: 'running', port: '9000', hostname: '' }
+	const getters = { canWrite: false, canReadModule: () => false }
+
+	it('are on the desktop when its "existing apps" switch shows them, as on the Classic grid', () => {
+		const refs = legacy => buildCatalog({ grid: [v1, loose], links: [], getters, lang: 'en_us', baseIp: 'box', legacy }).map(app => app.ref)
+		expect(refs(true)).toEqual(['oldapp', 'portainer'])
+		expect(refs(false)).toEqual([])
+	})
+})

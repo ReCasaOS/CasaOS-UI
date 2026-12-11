@@ -46,8 +46,17 @@ describe('files in a window', () => {
 		document.body.dispatchEvent(new Event('paste', { bubbles: true }))
 		expect(pasted).not.toHaveBeenCalled()
 		await wrapper.setProps({ active: true })
+		// a paste aimed at the page counts as Files' only when the last press was in Files
+		document.body.dispatchEvent(new Event('paste', { bubbles: true }))
+		expect(pasted).not.toHaveBeenCalled()
+		wrapper.element.dispatchEvent(new Event('pointerdown', { bubbles: true }))
 		document.body.dispatchEvent(new Event('paste', { bubbles: true }))
 		expect(pasted).toHaveBeenCalledTimes(1)
+		// a click on the desktop, then Ctrl+V: not into the Files folder left behind
+		document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+		document.body.dispatchEvent(new Event('paste', { bubbles: true }))
+		expect(pasted).toHaveBeenCalledTimes(1)
+		wrapper.element.dispatchEvent(new Event('pointerdown', { bubbles: true }))
 		const outside = document.createElement('input')
 		document.body.appendChild(outside)
 		outside.dispatchEvent(new Event('paste', { bubbles: true }))
@@ -55,5 +64,23 @@ describe('files in a window', () => {
 		outside.remove()
 		wrapper.unmount()
 		expect(document.onpaste).toBe(null)
+	})
+})
+
+describe('the image viewer\'s keys in a Files window', () => {
+	it('reach it only while Files is in use, as the page\'s paste does', async () => {
+		const seen = vi.fn()
+		const { wrapper } = body({ active: true })
+		window.onkeyup = seen
+		// the test browser does not run window.onkeyup itself: the handler the browser would run is called
+		const key = () => window.onkeyup?.({ type: 'keyup', key: 'ArrowRight', target: window })
+		wrapper.element.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+		key()
+		expect(seen).toHaveBeenCalledTimes(1)
+		await wrapper.setProps({ active: false })
+		key()
+		expect(seen).toHaveBeenCalledTimes(1)
+		wrapper.unmount()
+		expect(window.onkeyup ?? null).toBe(null)
 	})
 })

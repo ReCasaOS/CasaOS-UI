@@ -152,3 +152,12 @@ describe('a tool in a window or on a tab', () => {
 		expect(toolMode({ ...emptyLayout(), openIn: { default: 'window', apps: { 'tool:monitor': 'tab' } } }, monitor)).toBe('window')
 	})
 })
+
+describe('the dashboard\'s "open installed apps in a new tab" setting', () => {
+	it('opens apps in a tab unless the account chose a window for one', () => {
+		const ctx = context({ preference: { inIframe: false, exceptions: [] } })
+		expect(launch(jellyfin, emptyLayout(), ctx)).toEqual({ opened: 'tab' })
+		const chosen = { ...emptyLayout(), openIn: { default: 'window', apps: { jellyfin: 'window' } } }
+		expect(launch(jellyfin, chosen, ctx)).toEqual({ opened: 'window' })
+	})
+})

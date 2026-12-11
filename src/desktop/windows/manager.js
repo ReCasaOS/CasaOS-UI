@@ -103,7 +103,7 @@ export function createWindowManager({ width, height, onSettle = () => {} }) {
 			y: box ? box.y : 60 + n * 34,
 			w: box ? box.w : w,
 			h: box ? box.h : h,
-			z: ++state.z,
+			z: 0,
 			min: false,
 			max: state.width < NARROW || Boolean(box?.max),
 			// maximised because the screen was narrow, not by the person: undone when it grows
@@ -115,6 +115,8 @@ export function createWindowManager({ width, height, onSettle = () => {} }) {
 		}
 		clamp(win)
 		state.list.push(win)
+		// through raise, as every window that comes forward: the layers are numbered again in time
+		raise(win)
 		state.active = win.id
 		return win.id
 	}
@@ -241,6 +243,12 @@ export function createWindowManager({ width, height, onSettle = () => {} }) {
 		return win && !win.min ? win.id : null
 	}
 
+	// the person went to the desktop itself (a click outside any window): no window is in use, and
+	// none takes the keys or a paste meant for the page
+	function blur() {
+		state.active = null
+	}
+
 	function keepOnly(refs) {
 		state.list = state.list.filter(win => refs.has(win.ref))
 		if (!find(state.active))
@@ -271,6 +279,7 @@ export function createWindowManager({ width, height, onSettle = () => {} }) {
 		viewport,
 		top,
 		keepOnly,
+		blur,
 		settle,
 		setDragging,
 	}

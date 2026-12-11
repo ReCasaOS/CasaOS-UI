@@ -26,12 +26,12 @@
 			</div>
 			<div class="dk-win-body" :class="{ 'is-busy': busy }">
 				<div v-if="win.kind === 'app' && refused" class="dk-win-refused">
-					<p>{{ $t('{app} does not let itself be shown inside the dashboard.', { app: win.title }) }}</p>
+					<p>{{ refusal }}</p>
 					<button class="dk-hover" type="button" @click="toTab">
 						{{ $t('Open in a new tab') }}
 					</button>
 				</div>
-				<iframe v-else-if="win.kind === 'app'" allow="autoplay; fullscreen; clipboard-write" referrerpolicy="no-referrer" :src="win.url" :title="win.title"></iframe>
+				<iframe v-else-if="win.kind === 'app'" allow="autoplay; fullscreen" referrerpolicy="no-referrer" :src="win.url" :title="win.title"></iframe>
 				<iframe v-else-if="win.kind === 'page'" allow="clipboard-write; fullscreen" :src="win.url" :title="win.title" @load="watchPage"></iframe>
 				<slot v-else />
 			</div>
@@ -50,6 +50,16 @@
 import { rememberRefusal } from '../apps/refusals'
 import { snapZone, TASKBAR } from './manager'
 
+// What the person is told, by the reason the box gives (AppManagement /web/frame-check), in the
+// words of the Classic dashboard's AppIframe
+const REFUSALS = {
+	'x-frame-options': '{name} does not allow being shown inside another page.',
+	'frame-ancestors': '{name} does not allow being shown inside another page.',
+	'untrusted-certificate': '{name} uses an HTTPS certificate the browser does not trust, and inside the dashboard there is no way to accept it.',
+	'mixed-content': '{name} is served over plain HTTP, which the browser does not show inside a dashboard opened over HTTPS.',
+}
+const KEPT_REFUSALS = ['x-frame-options', 'frame-ancestors']
+
 const SNAP_REST_MS = 400
 
 export default {
@@ -62,9 +72,13 @@ export default {
 		phone: { type: Boolean, default: false }, // the house button goes back to the home screen
 	},
 	data() {
-		return { busy: false, refused: false, zone: null, preview: null, previewTarget: null }
+		// refused: the reason the box gave for the app's page not showing in a frame (AppIframe's)
+		return { busy: false, refused: null, zone: null, preview: null, previewTarget: null }
 	},
 	computed: {
+		refusal() {
+			return this.$t(REFUSALS[this.refused] || '{name} does not allow being shown inside another page.', { name: this.win.title })
+		},
 		box() {
 			if (this.win.max)
 				return { left: '0px', top: '0px', width: '100%', height: `calc(100% - ${TASKBAR}px)`, zIndex: this.win.z }
@@ -86,9 +100,13 @@ export default {
 				return
 			try {
 				const res = await this.$api.webFrame.check(url, window.location.origin)
-				if (url === this.win.url && res.data?.data?.embeddable === false) {
-					this.refused = true
-					rememberRefusal(url)
+				const answer = res.data?.data
+				if (url === this.win.url && answer?.embeddable === false) {
+					this.refused = answer.reason || 'x-frame-options'
+					// only the app's own refusal is kept: a certificate or plain HTTP under an HTTPS
+					// dashboard depends on how the dashboard was opened this time
+					if (KEPT_REFUSALS.includes(this.refused))
+						rememberRefusal(url)
 				}
 			} catch {
 				// not an answer either way

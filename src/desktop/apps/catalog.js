@@ -63,11 +63,14 @@ function linkApps(links) {
 
 /**
  * @param {{ grid: object[], links: object[], getters: object, lang: string, baseIp: string }} input
- *   grid: the app grid (getAppGrid), links: the account's link apps, getters: the store's getters
+ *   grid: the app grid (getAppGrid), links: the account's link apps, getters: the store's getters;
+ *   legacy: the Classic dashboard's "existing apps" switch, which shows its older apps (v1 apps and
+ *   containers it does not manage) too
  * @returns {object[]} DesktopApps sorted by title
  */
-export function buildCatalog({ grid, links, getters, lang, baseIp }) {
-	const apps = (grid || []).filter(item => item.app_type === 'v2app').map(item => ({
+export function buildCatalog({ grid, links, getters, lang, baseIp, legacy = false }) {
+	const shown = item => item.app_type === 'v2app' || (legacy && (item.app_type === 'v1app' || item.app_type === 'container'))
+	const apps = (grid || []).filter(shown).map(item => ({
 		ref: item.name,
 		title: titleOf(item.title, lang, item.name),
 		icon: item.icon || '',
@@ -103,7 +106,7 @@ export function cachedCatalog(vm, username) {
 		const saved = JSON.parse(localStorage.getItem(cacheKey(username)) || 'null')
 		if (!saved || !Array.isArray(saved.grid) || !Array.isArray(saved.links))
 			return []
-		return buildCatalog({ grid: saved.grid, links: saved.links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp })
+		return buildCatalog({ grid: saved.grid, links: saved.links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp, legacy: vm.$store.state?.existingAppsSwitch !== false })
 	} catch {
 		return []
 	}
@@ -135,5 +138,5 @@ export async function loadCatalog(vm, username) {
 			// a full or blocked storage only costs the quick first paint
 		}
 	}
-	return { apps: buildCatalog({ grid, links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp }), complete }
+	return { apps: buildCatalog({ grid, links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp, legacy: vm.$store.state?.existingAppsSwitch !== false }), complete }
 }
