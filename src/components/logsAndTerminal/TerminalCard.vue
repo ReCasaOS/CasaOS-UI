@@ -369,7 +369,9 @@ export default {
 		initSocket() {
 			// The shell starts at the size on screen. An AppManagement of before #299 applies
 			// no resize to an app's shell: there, this first size is the only one it gets.
-			this.socket = new WebSocket(`${this.wsUrl}${this.wsUrl.includes('?') ? '&' : '?'}cols=${this.term.cols}&rows=${this.term.rows}`)
+			// Behind the Logs or Files tab the terminal measures nothing true (12 columns): the box's default then.
+			const size = this.term.element?.offsetWidth ? `${this.wsUrl.includes('?') ? '&' : '?'}cols=${this.term.cols}&rows=${this.term.rows}` : ''
+			this.socket = new WebSocket(`${this.wsUrl}${size}`)
 			this.socketOnClose()
 			this.socketOnOpen()
 			this.socketOnError()

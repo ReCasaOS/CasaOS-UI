@@ -252,6 +252,15 @@ describe('the Terminal\'s size', () => {
 		['the box', 'ws://box/v1/sys/wsssh?username=ubuntu&port=22&token=jwt', 'ws://box/v1/sys/wsssh?username=ubuntu&port=22&token=jwt&cols=92&rows=37'],
 		['an address with no query', 'ws://box/x', 'ws://box/x?cols=92&rows=37'],
 	])('puts the size on screen in the address of %s', (_, wsUrl, opened) => {
+		expect(opening(wsUrl, 936)).toEqual([opened])
+	})
+
+	// an app's panel opened on its Logs or Files tab: xterm measures a hidden element as 12 columns
+	it('leaves the size to the box when the terminal is not on screen', () => {
+		expect(opening('ws://box/v1/container/x/terminal?token=jwt', 0)).toEqual(['ws://box/v1/container/x/terminal?token=jwt'])
+	})
+
+	function opening(wsUrl, offsetWidth) {
 		const urls = []
 		vi.stubGlobal('WebSocket', class {
 			constructor(url) {
@@ -260,16 +269,16 @@ describe('the Terminal\'s size', () => {
 		})
 		try {
 			const vm = card()
-			Object.assign(vm.term, { cols: 92, rows: 37 })
+			Object.assign(vm.term, { cols: 92, rows: 37, element: { offsetWidth } })
 			vm.wsUrl = wsUrl
 			for (const name of ['socketOnClose', 'socketOnOpen', 'socketOnError'])
 				vm[name] = TerminalCard.methods[name].bind(vm)
 			TerminalCard.methods.initSocket.call(vm)
-			expect(urls).toEqual([opened])
+			return urls
 		} finally {
 			vi.unstubAllGlobals()
 		}
-	})
+	}
 })
 
 // #262: a key-only box (a cloud VM whose user has no password) logs in with a private key
