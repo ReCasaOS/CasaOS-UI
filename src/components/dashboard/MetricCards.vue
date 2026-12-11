@@ -738,6 +738,7 @@ $muted: rgba(249, 250, 251, 0.78);
 // no wrap: a long reason is cut, the button stays beside it
 .storage-foot {
 	flex-wrap: nowrap;
+	column-gap: 0.25rem;
 }
 
 // the padding is taken back by the margin: a taller target in a line no taller
@@ -745,7 +746,6 @@ $muted: rgba(249, 250, 251, 0.78);
 	display: flex;
 	flex-shrink: 0;
 	align-items: center;
-	gap: 0.125rem;
 	margin: -0.1875rem -0.25rem;
 	padding: 0.1875rem 0.25rem;
 	border: 0;
