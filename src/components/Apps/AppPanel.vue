@@ -2391,11 +2391,6 @@ export default {
     .modal-card {
         max-height: calc(var(--vh, 1vh) * 100);
         border-radius: 0;
-
-        ._pl {
-            margin-right: 0;
-            margin-left: calc(100vw - 100%);
-        }
     }
 }
 
