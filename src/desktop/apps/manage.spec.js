@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { describe, expect, it, vi } from 'vitest'
-import { powerBox, removeLink, setAppState, uninstallApp } from './manage'
+import { deleteGitApp, openInstall, powerBox, removeLink, setAppState, uninstallApp } from './manage'
 
 function desktop({ fails = false } = {}) {
 	const compose = {
@@ -65,5 +65,59 @@ describe('managing an app from the desktop', () => {
 		expect(power).not.toHaveBeenCalled()
 		await vm.$buefy.dialog.confirm.mock.calls[0][0].onConfirm()
 		expect(power).toHaveBeenCalledWith('off')
+	})
+})
+
+describe('what the review of part 4 found', () => {
+	it('deletes a git app without a container through its own route, after asking, as the Classic card does', async () => {
+		const { vm, compose } = desktop()
+		const remove = vi.fn(async () => ({}))
+		vm.$api = { gitApps: { remove } }
+		const changed = vi.fn()
+		deleteGitApp(vm, { ref: 'jarvis', title: 'jarvis', kind: 'app', raw: { name: 'jarvis' } }, changed)
+		expect(remove).not.toHaveBeenCalled()
+		await vm.$buefy.dialog.confirm.mock.calls[0][0].onConfirm()
+		expect(remove).toHaveBeenCalledWith('jarvis')
+		expect(compose.uninstallComposeApp).not.toHaveBeenCalled()
+		expect(changed).toHaveBeenCalled()
+	})
+
+	it('sends a start once, whatever the clicks while it runs', async () => {
+		const { vm, compose } = desktop()
+		let finish
+		compose.setComposeAppStatus.mockImplementationOnce(() => new Promise((resolve) => {
+			finish = resolve
+		}))
+		const first = setAppState(vm, app, 'start')
+		await expect(setAppState(vm, app, 'start')).resolves.toBe(false)
+		finish({})
+		await expect(first).resolves.toBe(true)
+		expect(compose.setComposeAppStatus).toHaveBeenCalledTimes(1)
+	})
+
+	it('checks for image updates once, whatever the clicks while it runs', async () => {
+		const { vm } = desktop()
+		let finish
+		const checkImageUpdates = vi.fn(() => new Promise((resolve) => {
+			finish = resolve
+		}))
+		vm.$openAPI.appManagement.app = { checkImageUpdates }
+		const first = openInstall(vm, 'images', vi.fn())
+		await openInstall(vm, 'images', vi.fn())
+		await vi.waitFor(() => expect(checkImageUpdates).toHaveBeenCalledTimes(1))
+		finish({ data: { data: {} } })
+		await first
+		expect(checkImageUpdates).toHaveBeenCalledTimes(1)
+	})
+
+	it('says a refused restart of the box in the top bar\'s words, never the box\'s own', async () => {
+		const { vm } = desktop()
+		vm.$api = { sys: { power: vi.fn(async () => {
+			throw Object.assign(new Error('x'), { response: { status: 500, data: { message: '<b>raw</b>' } } })
+		}) } }
+		powerBox(vm, 'restart')
+		await vm.$buefy.dialog.confirm.mock.calls[0][0].onConfirm()
+		const message = vm.$buefy.toast.open.mock.calls.at(-1)[0].message
+		expect(message).not.toContain('raw')
 	})
 })

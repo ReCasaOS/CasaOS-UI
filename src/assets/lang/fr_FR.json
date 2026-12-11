@@ -3189,6 +3189,8 @@
   "Your desktop was read from the box: changes made while it was out of reach were not kept.": "Votre bureau a été lu sur le serveur : les modifications faites pendant qu’il était injoignable n’ont pas été gardées.",
   "Your desktop is still loading. Try again in a moment.": "Votre bureau est encore en cours de chargement. Réessayez dans un instant.",
   "Opens in a new tab": "S’ouvre dans un nouvel onglet",
+  "Delete…": "Supprimer…",
+  "Not enough room for the copy before the update ({size} needed). Update without a copy?": "Pas assez de place pour la copie d'avant ({size} nécessaires). Mettre à jour sans copie ?",
   "Apps ({n})": "Applications ({n})",
   "Virtual machines ({n})": "Machines virtuelles ({n})",
   "Other containers ({n})": "Autres conteneurs ({n})",

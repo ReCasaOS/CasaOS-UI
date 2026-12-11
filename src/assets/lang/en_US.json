@@ -3189,6 +3189,8 @@
   "Your desktop was read from the box: changes made while it was out of reach were not kept.": "Your desktop was read from the box: changes made while it was out of reach were not kept.",
   "Your desktop is still loading. Try again in a moment.": "Your desktop is still loading. Try again in a moment.",
   "Opens in a new tab": "Opens in a new tab",
+  "Delete…": "Delete…",
+  "Not enough room for the copy before the update ({size} needed). Update without a copy?": "Not enough room for the copy before the update ({size} needed). Update without a copy?",
   "Apps ({n})": "Apps ({n})",
   "Virtual machines ({n})": "Virtual machines ({n})",
   "Other containers ({n})": "Other containers ({n})",

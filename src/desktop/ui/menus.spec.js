@@ -116,7 +116,7 @@ describe('the menu of the desktop', () => {
 	})
 
 	it('keeps the rarer things behind More and Apps, and the box\'s power behind its button', () => {
-		expect(appMoreMenu({ title: 'Jellyfin' }).map(row => row.action).filter(Boolean)).toEqual(['extra:containers', 'extra:backup', 'extra:security', 'extra:share'])
+		expect(appMoreMenu({ title: 'Jellyfin' }, { security: true }).map(row => row.action).filter(Boolean)).toEqual(['extra:containers', 'extra:backup', 'extra:security', 'extra:share'])
 		expect(appsMenu().map(row => row.action).filter(Boolean)).toEqual(['link:add', 'install:custom', 'install:git', 'install:updateAll', 'install:images'])
 		expect(powerMenu().map(row => row.action)).toEqual(['power:restart', 'power:off'])
 		const layout = emptyLayout()
@@ -139,5 +139,23 @@ describe('the desktop\'s View and Sort by menus, as on Windows', () => {
 
 	it('sorts by name or by type', () => {
 		expect(actions(sortMenu())).toEqual(['sort:name', 'sort:type'])
+	})
+})
+
+describe('the apps the Classic card manages in its own way', () => {
+	it('gives a git app no deployment gave a container only its settings and its own deletion', () => {
+		const jarvis = { ref: 'jarvis', title: 'jarvis', kind: 'app', status: 'unknown', raw: { name: 'jarvis', app_type: 'v2app', status: '', git: { deployed: false, state: 'build_failed' } } }
+		const rows = appMenu(jarvis, emptyLayout(), { where: 'desktop', owner: true }).map(row => row.action).filter(action => action?.startsWith('manage:'))
+		expect(rows).toEqual(['manage:settings', 'manage:deleteGit'])
+	})
+
+	it('offers no compose management for an older app (v1, or a container nothing here manages)', () => {
+		const old = { ref: 'portainer', title: 'Portainer', kind: 'app', status: 'running', raw: { name: 'portainer', app_type: 'container' } }
+		expect(appMenu(old, emptyLayout(), { where: 'desktop', owner: true }).some(row => row.action?.startsWith('manage:'))).toBe(false)
+	})
+
+	it('offers Security only when the scan has a report for the app', () => {
+		expect(actions(appMoreMenu({ title: 'Jellyfin' }))).not.toContain('extra:security')
+		expect(actions(appMoreMenu({ title: 'Jellyfin' }, { security: true }))).toContain('extra:security')
 	})
 })
