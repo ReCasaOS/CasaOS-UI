@@ -4,7 +4,7 @@ import ComposeConfig from './ComposeConfig.vue'
 
 vi.mock('@/service/appInfo', () => ({ default: { supports: vi.fn().mockResolvedValue(false) } }))
 
-const { card, cardSummary, checkStep, counted, showPorts, memoryText, sectionIn, pick, onSectionKey, discard, outputConfigDataCommands, tabIn, visible, panelOf } = ComposeConfig.methods
+const { card, cardSummary, checkStep, counted, showPorts, memoryText, sectionIn, pick, onSectionKey, discard, outputConfigDataCommands, tabIn, visible, panelOf, showService } = ComposeConfig.methods
 
 // the form as the methods see it: no section picked by hand yet
 function form(over = {}) {
@@ -32,6 +32,7 @@ function form(over = {}) {
 	context.sectionIn = key => sectionIn.call(context, key)
 	context.pick = (key, id) => pick.call(context, key, id)
 	context.tabIn = key => tabIn.call(context, key)
+	context.showService = key => showService.call(context, key)
 	return context
 }
 
@@ -259,6 +260,8 @@ describe('every section of the settings form on one page', () => {
 		})
 		await checkStep.call(context)
 		expect(context.shown).toBe('db')
+		// the window's Terminal & Logs and the stable tag follow the service on screen
+		expect(context.current_service).toBe('db')
 		expect(context.scrollToSection).toHaveBeenCalledExactlyOnceWith('db', 'container')
 	})
 
@@ -289,6 +292,7 @@ describe('every section of the settings form on one page', () => {
 		const services = { web: { ports: [port('8080'), port('53')] }, db: { ports: [port('5432'), port('53', 'udp')] } }
 		const other = refused({ tcp: ['5432'], udp: [] }, services)
 		expect(other.shown).toBe('db')
+		expect(other.current_service).toBe('db')
 		expect(other.scrollToSection).toHaveBeenCalledExactlyOnceWith('db', 'network')
 		// the same number on the other protocol is another port
 		expect(refused({ TCP: [], UDP: ['53'] }, services).shown).toBe('db')

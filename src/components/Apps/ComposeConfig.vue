@@ -682,7 +682,7 @@ export default {
 					const holders = Object.keys(this.configData.services || {}).filter(publishes)
 					const inView = holders.includes(this.tabInView) ? this.tabInView : holders[0] ?? this.tabInView
 					if (inView !== this.tabInView)
-						this.shown = inView
+						this.showService(inView)
 					if (this.showAll)
 						this.scrollToSection(inView, 'network')
 				}
@@ -741,6 +741,11 @@ export default {
 		sectionIn(key) {
 			// own keys only: a service named "constructor" would read the object's own function
 			return Object.hasOwn(this.sections, key) ? this.sections[key] : SECTION_IDS[0]
+		},
+		// a tab the form picks itself: the window follows it as it does a click (Terminal & Logs, the stable tag)
+		showService(key) {
+			this.shown = key
+			this.current_service = key
 		},
 		// the entry of the list in use
 		tabIn(key) {
@@ -967,7 +972,7 @@ export default {
 			})
 			// nothing to correct on the tab in view: go to the first service that has something
 			if (refusedIn.length > 0 && !refusedIn.includes(this.tabInView))
-				this.shown = refusedIn[0]
+				this.showService(refusedIn[0])
 			if (Object.keys(shown).length > 0)
 				this.sections = { ...this.sections, ...shown }
 			// all the sections are on the page: the first refused one of the tab now in view is scrolled to
