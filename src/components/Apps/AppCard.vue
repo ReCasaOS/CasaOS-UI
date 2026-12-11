@@ -2355,6 +2355,11 @@ export default {
     font-weight: 600;
     line-height: 1rem;
     pointer-events: none;
+    // one line, cut at the card: a second line covers the icon of a pinned tile
+    white-space: nowrap;
+    max-width: calc(100% - 1.5rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   aspect-ratio: auto;
