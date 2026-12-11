@@ -31,28 +31,28 @@
 			</b-tooltip>
 
 			<b-tooltip :label="$t('Zoom in')" type="is-dark">
-				<div class="toolbar-item" @click="viewer.zoom(0.1)">
+				<div class="toolbar-item" @click="$refs.gallery.zoom(0.1)">
 					<span class="has-text-white block">
 						<b-icon icon="magnify-plus-outline" size="is-small"></b-icon>
 					</span>
 				</div>
 			</b-tooltip>
 			<b-tooltip :label="$t('Rotate')" type="is-dark">
-				<div class="toolbar-item" @click="viewer.rotate(90)">
+				<div class="toolbar-item" @click="$refs.gallery.rotate(90)">
 					<span class="has-text-white block">
 						<b-icon custom-class="mdi-flip-h" icon="format-rotate-90" size="is-small"></b-icon>
 					</span>
 				</div>
 			</b-tooltip>
 			<b-tooltip :label="$t('Reset')" type="is-dark">
-				<div class="toolbar-item" @click="viewer.reset()">
+				<div class="toolbar-item" @click="$refs.gallery.reset()">
 					<span class="has-text-white block">
 						<b-icon icon="restore" size="is-small"></b-icon>
 					</span>
 				</div>
 			</b-tooltip>
 			<b-tooltip :label="$t('Zoom out')" type="is-dark">
-				<div class="toolbar-item" @click="viewer.zoom(-0.1)">
+				<div class="toolbar-item" @click="$refs.gallery.zoom(-0.1)">
 					<span class="has-text-white block">
 						<b-icon icon="magnify-minus-outline" size="is-small"></b-icon>
 					</span>
@@ -72,10 +72,10 @@
 
 		<!-- Player Start -->
 		<div class=" v-container pl-4 pr-4">
-			<viewer :images="currentItemArray" :options="viewerOptions" class="viewer" @inited="inited">
-				<template #default="scope">
-					<img alt="image" v-for="src in scope.images" :key="src" :src="src">
-				</template>
+			<!-- v-viewer 5 shows the pictures of its slot: it has no images prop and no inited event.
+				rebuild: without it a picture still loading, or failed, stays when the next one is asked -->
+			<viewer ref="gallery" :options="viewerOptions" class="viewer" rebuild>
+				<img v-for="src in currentItemArray" :key="src" alt="image" :src="src">
 			</viewer>
 		</div>
 		<!-- Player Start -->
@@ -115,7 +115,6 @@ export default {
 			currentItem: this.item,
 			currentItemIndex: 0,
 			currentItemArray: [],
-			viewer: {},
 			viewerOptions: {
 				button: false, // Hide FullScreen Button
 				toolbar: false, // Hide Toolbar
@@ -142,6 +141,7 @@ export default {
 		this.setSourceImageURLs()
 	},
 	mounted() {
+		this.onMouseMove()
 		window.onkeyup = (e) => {
 			switch (e.code) {
 				case 'ArrowRight':
@@ -157,11 +157,6 @@ export default {
 	methods: {
 		close() {
 			this.$emit('close')
-		},
-		inited(viewer) {
-			this.viewer = viewer
-			this.viewer.show()
-			this.onMouseMove()
 		},
 		download() {
 			this.$refs.dropDown?.toggle()

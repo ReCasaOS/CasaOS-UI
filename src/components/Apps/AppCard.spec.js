@@ -187,7 +187,7 @@ describe('app card git badge', () => {
 
 	it('offers a git app with no container only its panel and its deletion', async () => {
 		const wrapper = await card(withoutContainer)
-		expect([...document.body.querySelectorAll('button')].map(b => b.textContent.trim())).toEqual(['Setting', 'Delete'])
+		expect([...document.body.querySelectorAll('.dropdown-item button')].map(b => b.textContent.trim())).toEqual(['Setting', 'Delete'])
 		wrapper.unmount()
 	})
 
@@ -235,6 +235,50 @@ describe('app card git badge', () => {
 	})
 })
 
+// CasaOS#300: the icon of a compact card is beside its name, so a badge of words there is drawn over it
+describe('app card git badge placement', () => {
+	const compactCard = async (item) => {
+		const wrapper = mount(AppCard, {
+			props: { compact: true, item: { name: 'syncthing', app_type: 'v2app', status: 'running', title: { en_us: 'Syncthing' }, ...item } },
+			global: { plugins: [Buefy, i18n], provide: { homeShowFiles: () => {}, openAppStore: () => {} }, mocks: { $baseIp: 'localhost', $store: { getters: { canWrite: true, canReadModule: () => true } } } },
+			attachTo: document.body,
+		})
+		await nextTick()
+		return wrapper
+	}
+	const chips = wrapper => wrapper.findAll('.update-chip').map(chip => [chip.text(), chip.classes('is-critical')])
+
+	it('carries it on the icon of a classic card, its words whole on hover, with no chip', async () => {
+		const wrapper = await card({ git: { state: 'unreachable', new_commits: false } })
+		expect(wrapper.find('[data-git-badge]').attributes('title')).toBe('Repository unreachable')
+		expect(wrapper.find('.update-chip').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('says it in the chip of a compact card, and puts nothing on the icon', async () => {
+		const wrapper = await compactCard({ git: { state: 'idle', new_commits: true } })
+		expect(chips(wrapper)).toEqual([['New commits', false]])
+		expect(badges(wrapper)).toEqual([])
+		wrapper.unmount()
+	})
+
+	it('gives the compact chip to a failed build, in red, before an update and its vulnerabilities', async () => {
+		vulnScan.ok = true
+		vulnScan.apps = { syncthing: { critical: 2, high: 5, actionable: true } }
+		const wrapper = await compactCard({ git: { state: 'build_failed', new_commits: true }, update_available: true })
+		expect(chips(wrapper)).toEqual([['Build failed', true]])
+		expect(badges(wrapper)).toEqual([])
+		wrapper.unmount()
+	})
+
+	it('gives a compact card with an idle git app and nothing new neither', async () => {
+		const wrapper = await compactCard({ git: { state: 'idle', new_commits: false } })
+		expect(chips(wrapper)).toEqual([])
+		expect(badges(wrapper)).toEqual([])
+		wrapper.unmount()
+	})
+})
+
 describe('app card update button', () => {
 	function offersUpdate() {
 		return [...document.body.querySelectorAll('button')]
@@ -262,7 +306,7 @@ describe('imported container', () => {
 	const imported = { name: 'ab12cd34ef56', app_type: 'container', title: { en_us: 'plex' } }
 
 	function labels() {
-		return [...document.body.querySelectorAll('button')].map(b => b.textContent.trim())
+		return [...document.body.querySelectorAll('.dropdown-item button')].map(b => b.textContent.trim())
 	}
 
 	function offersRecreate() {
@@ -1046,7 +1090,7 @@ describe('logs', () => {
 	})
 
 	it('opens a compose app on its project, and a v1 app on the name of its container', async () => {
-		const vm = { $buefy: {}, $store: { state }, item: { name: 'immich' }, isV1App: false }
+		const vm = { $buefy: {}, $store: { state }, item: { name: 'immich' }, isV1App: false, closeMenu: () => {} }
 		await AppCard.methods.showLogs.call(vm)
 		expect(openLogs).toHaveBeenLastCalledWith(vm.$buefy, state, { app: 'immich' })
 
@@ -1096,7 +1140,7 @@ describe('the compact card (beta dashboard)', () => {
 		const { wrapper, homeShowFiles } = compactCard(true, { name: 'syncthing', app_type: 'LinkApp', hostname: 'http://x', status: 'running', title: { en_us: 'X' } })
 		const open = vi.spyOn(window, 'open').mockImplementation(() => null)
 
-		await wrapper.find('.action-btn p').trigger('click')
+		await wrapper.find('.action-btn .app-menu-trigger').trigger('click')
 
 		expect(open).not.toHaveBeenCalled()
 		expect(homeShowFiles).not.toHaveBeenCalled()
@@ -1830,6 +1874,75 @@ describe('the way to the containers of an app, from its card', () => {
 		expect(wrapper.find('[data-state-link]').exists()).toBe(false)
 		expect(wrapper.find('.app-state').text()).toContain('Running')
 		expect(document.body.querySelector('[data-containers]')).toBeNull()
+		wrapper.unmount()
+	})
+})
+
+describe('an app whose images are built on the box', () => {
+	// no registry holds them, so `Check then update` never finds anything: its update is a rebuild
+	function offersRebuild() {
+		return [...document.body.querySelectorAll('button')]
+			.find(b => b.textContent.includes('Rebuild images'))
+	}
+
+	it('is offered the rebuild', async () => {
+		const wrapper = await card({ built: true })
+		expect(offersRebuild()).toBeTruthy()
+		wrapper.unmount()
+	})
+
+	it('is the only kind of app offered it', async () => {
+		const pulled = await card({})
+		expect(offersRebuild()).toBeFalsy()
+		pulled.unmount()
+
+		// a git app is deployed from its Repository tab
+		const git = await card({ built: true, git: { state: 'deployed', new_commits: false, deployed: true } })
+		expect(offersRebuild()).toBeFalsy()
+		git.unmount()
+
+		const reader = await card({ built: true }, { $store: { getters: { canWrite: false, canReadModule: () => true } } })
+		expect(offersRebuild()).toBeFalsy()
+		reader.unmount()
+	})
+
+	it('asks the box for it and waits', async () => {
+		const rebuild = vi.spyOn(updates, 'rebuild').mockResolvedValue({})
+		const wrapper = await card({ built: true })
+
+		offersRebuild().click()
+		await flushPromises()
+
+		expect(rebuild).toHaveBeenCalledWith('syncthing')
+		expect(wrapper.vm.isRebuildingImages).toBe(true)
+		expect(wrapper.vm.isLoading).toBe(true)
+		rebuild.mockRestore()
+		wrapper.unmount()
+	})
+
+	it('shows why the box refused, and stops waiting', async () => {
+		const rebuild = vi.spyOn(updates, 'rebuild').mockRejectedValue({ response: { data: { message: 'the sources of service `hermes` are not on this box' } } })
+		const open = vi.fn()
+		const wrapper = await card({ built: true }, { $buefy: { toast: { open } } })
+
+		await wrapper.vm.rebuildImages()
+
+		expect(wrapper.vm.isRebuildingImages).toBe(false)
+		expect(open.mock.calls[0][0].type).toBe('is-danger')
+		expect(open.mock.calls[0][0].message).toContain('are not on this box')
+		rebuild.mockRestore()
+		wrapper.unmount()
+	})
+
+	it.each(['app:update-end', 'app:update-error'])('stops waiting on %s', async (event) => {
+		const wrapper = await card({ built: true }, { $buefy: { toast: { open: vi.fn() } } })
+		wrapper.vm.isRebuildingImages = true
+
+		wrapper.vm.$options.sockets[event].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin' } })
+		expect(wrapper.vm.isRebuildingImages).toBe(true)
+
+		wrapper.vm.$options.sockets[event].call(wrapper.vm, { Properties: { 'app:name': 'syncthing', 'message': 'the Dockerfile does not build' } })
+		expect(wrapper.vm.isRebuildingImages).toBe(false)
 		wrapper.unmount()
 	})
 })

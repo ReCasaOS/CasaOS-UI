@@ -26,7 +26,6 @@ export default {
 	mixins: [VueBreakpointMixin],
 	methods: {
 		handleShowSideBar() {
-			console.log('handleShowSideBar')
 			this.$EventBus.$emit(events.SHOW_FILES_SIDEBAR)
 		},
 	},

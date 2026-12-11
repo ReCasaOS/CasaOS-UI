@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { validateComposeYAML } from './composeValidation'
+import { locateYAMLError, validateComposeYAML } from './composeValidation'
 
 // A hand-assembled stack: the project name is nobody's service key, and the main
 // service is designated by x-casaos.main. This is the shape the editor used to
@@ -54,5 +54,21 @@ describe('validateComposeYAML', () => {
 	it('rejects a file with no top-level name at all', () => {
 		const yaml = 'services:\n  jellyfin:\n    image: x\n'
 		expect(validateComposeYAML(yaml, 'jellyfin')).toMatchObject({ ok: false, code: 'name-changed' })
+	})
+})
+
+describe('locateYAMLError', () => {
+	it('names the line at fault and quotes it', async () => {
+		const found = await locateYAMLError('name: a\nservices:\n  web:\n    image: x\n   ports:\n      - 80\n')
+		expect(found).toMatchObject({ line: 5, column: 4, reason: 'bad indentation of a mapping entry' })
+		expect(found.snippet).toContain('   ports:')
+	})
+
+	it('finds a tab used as indentation', async () => {
+		expect((await locateYAMLError('name: a\nservices:\n\tweb:\n    image: x\n')).line).toBe(3)
+	})
+
+	it('is null on readable YAML', async () => {
+		expect(await locateYAMLError('name: a\n')).toBeNull()
 	})
 })

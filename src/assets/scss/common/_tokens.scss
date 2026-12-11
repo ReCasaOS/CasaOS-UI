@@ -58,6 +58,9 @@
 	--casa-chart-primary: #2563eb; // 5.2:1 on white, 4.9:1 on a card
 	--casa-scrollbar-thumb: rgba(0, 0, 0, 0.3);
 	--casa-scrollbar-thumb-soft: rgba(0, 0, 0, 0.2);
+	// A menu opening over the wallpaper, frosted (CasaOS#273): opaque enough for its words, red ones included, over a black
+	// picture in light and a white one in dark.
+	--casa-surface-glass: rgba(255, 255, 255, 0.88);
 
 	// The file browser. Its greys are its own steps, none on the CasaOS ramp,
 	// and the invariant keeps each apart.
@@ -136,6 +139,7 @@ html[data-theme='dark'] {
 	--casa-chart-primary: #60a5fa; // 6.3:1 on a card
 	--casa-scrollbar-thumb: rgba(255, 255, 255, 0.3);
 	--casa-scrollbar-thumb-soft: rgba(255, 255, 255, 0.2);
+	--casa-surface-glass: rgba(31, 32, 35, 0.85);
 	--casa-hover-soft: rgba(255, 255, 255, 0.05);
 	--casa-hover-sunken: rgba(255, 255, 255, 0.06);
 	--casa-hover-tile: rgba(255, 255, 255, 0.1);

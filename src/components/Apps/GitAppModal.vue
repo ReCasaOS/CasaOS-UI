@@ -124,6 +124,23 @@
 						<Codemirror :options="envOptions" :value="env" class="git-app__env" @input="env = $event"></Codemirror>
 					</div>
 				</section>
+
+				<!-- an env_file the clone lacks (backend/.env beside backend/env.example, #285): written with the first deployment -->
+				<section v-for="file in app.env_files || []" :key="file.path" class="settings-card has-anatomy">
+					<div class="_head pb-0">
+						<p class="_text _name _mono">{{ file.path }}</p>
+					</div>
+					<div class="_body pt-2">
+						<p class="is-size-7 _has-text-gray">
+							{{ file.exists
+								? $t('This file is already in the folder, from a deployment that failed. Leave it empty to keep it, or write it again here.')
+								: file.template !== null
+									? $t('The compose file reads this file and the repository does not have it: it is prefilled from the example beside it.')
+									: $t('The compose file reads this file and the repository does not have it: write it here, or the deployment fails.') }}
+						</p>
+						<Codemirror :options="envFileOptions" :value="envFiles[file.path]" class="git-app__env" @input="envFiles[file.path] = $event"></Codemirror>
+					</div>
+				</section>
 			</template>
 
 			<!-- 3. the deployment, and the build as it goes -->
@@ -189,6 +206,8 @@ export default {
 			// the GitApp as the server last answered, once registered
 			app: null,
 			env: '',
+			// by path, the env_files to write with the first deployment
+			envFiles: {},
 			log: '',
 			built: false,
 			// '' while it runs, then deployed, build_failed or failed
@@ -221,6 +240,10 @@ export default {
 			return this.follow === 'tags' && Boolean(this.app) && this.app.follow !== 'tags'
 		},
 		// read once, as the editor mounts on the review step
+		// an env_file is never tracked: it stays editable when the root .env is not
+		envFileOptions() {
+			return { ...this.envOptions, readOnly: false }
+		},
 		envOptions() {
 			return { mode: 'text/x-sh', theme: 'monokai', lineNumbers: true, lineWrapping: true, readOnly: Boolean(this.app && this.app.env_tracked) }
 		},
@@ -320,6 +343,8 @@ export default {
 					return
 				}
 				this.env = app.env_template || ''
+				// one already there (a deployment that failed) is kept unless written again
+				this.envFiles = Object.fromEntries((app.env_files || []).map(file => [file.path, file.exists ? '' : file.template || '']))
 				this.step = 'review'
 			} catch (error) {
 				this.fail(error)
@@ -340,7 +365,11 @@ export default {
 			this.error = ''
 			try {
 				// a repository that tracks .env deploys its own
-				await this.$api.gitApps.deploy(this.app.app, this.app.env_tracked ? {} : { env: this.env })
+				const body = this.app.env_tracked ? {} : { env: this.env }
+				const files = (this.app.env_files || []).filter(file => !file.exists || this.envFiles[file.path] !== '')
+				if (files.length)
+					body.env_files = Object.fromEntries(files.map(file => [file.path, this.envFiles[file.path] || '']))
+				await this.$api.gitApps.deploy(this.app.app, body)
 				this.step = 'deploy'
 			} catch (error) {
 				// nothing started, so what the last attempt said still stands

@@ -12,7 +12,7 @@
 
 				<!-- NavBar Start -->
 				<b-sidebar ref="sidebar" v-model="isSideBarOpen" :overlay="isMobile" :position="sideBarPosition"
-					fullheight>
+					fullheight @click="closeOnOverlay">
 					<div class="nav-bar is-flex is-flex-direction-column">
 						<div class="is-flex-grow-1 is-flex-shrink-1 nav-bar-top scrollbars-light">
 							<!-- Files Start -->
@@ -474,8 +474,9 @@ export default {
 		containerClass() {
 			return this.$route.path == '/files' ? 'file-panel full-screen ' : ''
 		},
+		// absolute, not fixed: Buefy moves a fixed sidebar to <body>, under the Files window (CasaOS#268)
 		sideBarPosition() {
-			return this.isMobile ? 'fixed' : 'static'
+			return this.isMobile ? 'absolute' : 'static'
 		},
 		token() {
 			return (
@@ -760,6 +761,10 @@ export default {
 			if ((event.ctrlKey || event.metaKey) && event.key?.toLowerCase() === 'k' && this.pageType === 'file' && this.$refs.searchInput) {
 				event.preventDefault()
 				this.$refs.searchInput.focus()
+			}
+			// the phone drawer is not fixed, so Buefy leaves Escape to us
+			if (event.key === 'Escape' && this.isMobile) {
+				this.isSideBarOpen = false
 			}
 		},
 
@@ -1341,6 +1346,12 @@ export default {
 		},
 		handleHideSideBar() {
 			this.isSideBarOpen = false
+		},
+		// Buefy closes on an outside tap only when fixed
+		closeOnOverlay(event) {
+			if (event.target.classList.contains('sidebar-background')) {
+				this.isSideBarOpen = false
+			}
 		},
 
 		hideMobileSidebar() {

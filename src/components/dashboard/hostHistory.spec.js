@@ -26,6 +26,50 @@ describe('createHostHistory', () => {
 		h.stop()
 	})
 
+	it('moves to another interface from the last read, without reading again', async () => {
+		const net = name => [{ chart: 'network', name: `rx:${name}`, points: pts(name === 'eth0' ? 1 : 2) }, { chart: 'network', name: `tx:${name}`, points: pts(3) }]
+		const fetch = vi.fn().mockResolvedValue({ ...response, series: [...response.series, ...net('eth0'), ...net('eth1')] })
+		const onChange = vi.fn()
+		const h = createHostHistory({ fetch, iface: 'eth0', isHidden: () => false, onChange })
+		h.start()
+		await vi.advanceTimersByTimeAsync(0)
+		expect(h.curves().rx.at(-1).v).toBe(1)
+		onChange.mockClear()
+		h.follow('eth1')
+		expect(fetch).toHaveBeenCalledTimes(1)
+		expect(h.available()).toBe(true)
+		expect(h.curves().rx.at(-1).v).toBe(2)
+		expect(h.curves().cpu).toHaveLength(3)
+		expect(onChange).toHaveBeenCalled()
+		h.stop()
+	})
+
+	it('keeps the live network points of an interface across a switch away and back, without reading again', async () => {
+		const net = name => [{ chart: 'network', name: `rx:${name}`, points: pts(1) }, { chart: 'network', name: `tx:${name}`, points: pts(1) }]
+		const fetch = vi.fn().mockResolvedValue({ ...response, series: [...response.series, ...net('eth0'), ...net('eth1')] })
+		const h = createHostHistory({ fetch, iface: 'eth0', isHidden: () => false })
+		h.start()
+		await vi.advanceTimersByTimeAsync(0)
+		h.push({ t: 1015, cpu: 30, mem: 40, rx: 7, tx: 8 })
+		h.follow('eth1')
+		expect(h.curves().rx.at(-1)).toEqual({ t: 1010, v: 1 })
+		h.follow('eth0')
+		expect(h.curves().rx.at(-1)).toEqual({ t: 1015, v: 7 })
+		expect(h.curves().tx.at(-1)).toEqual({ t: 1015, v: 8 })
+		expect(fetch).toHaveBeenCalledTimes(1)
+		h.stop()
+	})
+
+	it('reads an interface named like an object property from the last read', async () => {
+		const h = createHostHistory({ fetch: async () => response, iface: 'eth0', isHidden: () => false })
+		h.start()
+		await vi.advanceTimersByTimeAsync(0)
+		h.follow('constructor')
+		expect(h.curves().rx).toEqual([])
+		expect(h.curves().tx).toEqual([])
+		h.stop()
+	})
+
 	it('extends the curves with a pushed sample and tells onChange', async () => {
 		const onChange = vi.fn()
 		const h = createHostHistory({ fetch: async () => response, isHidden: () => false, onChange })

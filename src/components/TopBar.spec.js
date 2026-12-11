@@ -15,6 +15,7 @@ import { listRegistries } from '@/service/registries'
 import ApiWidgetEditor from './apiWidgets/ApiWidgetEditor.vue'
 import AlertsModal from './settings/AlertsModal.vue'
 import ApiWidgetsModal from './settings/ApiWidgetsModal.vue'
+import { SETTINGS_CATEGORIES, SETTINGS_CATEGORY_KEY } from './settings/categories'
 import FleetModal from './settings/FleetModal.vue'
 import LogsSettingsModal from './settings/LogsSettingsModal.vue'
 import ModulesModal from './settings/ModulesModal.vue'
@@ -22,6 +23,7 @@ import MonitorsModal from './settings/MonitorsModal.vue'
 import OsSupportModal from './settings/OsSupportModal.vue'
 import RegistriesModal from './settings/RegistriesModal.vue'
 import RemoteAccessModal from './settings/RemoteAccessModal.vue'
+import { SETTINGS_ROWS } from './settings/search'
 import TelemetryPreviewModal from './settings/TelemetryPreviewModal.vue'
 import UpdateModal from './settings/UpdateModal.vue'
 import TopBar from './TopBar.vue'
@@ -1216,10 +1218,18 @@ describe('top bar dropdown widths (#106)', () => {
 	const styles = source.slice(source.indexOf('<style'))
 
 	it('makes only the settings panel wide on a PC, not the Account menu', () => {
-		expect(source).toMatch(/<b-dropdown ref="settingsDrop"[^>]*class="navbar-item settings-drop"/)
+		expect(source).toMatch(/<b-dropdown ref="settingsDrop"[^>]*class="navbar-item settings-drop is-glass"/)
 		// the 72rem width sits under .settings-drop, never on every dropdown of the bar
 		expect(styles).toMatch(/\.settings-drop \.dropdown-menu \{\s*@media screen and \(min-width: 1024px\) \{\s*width: min\(72rem/)
 		expect(styles.match(/72rem/g)).toHaveLength(1)
+	})
+})
+
+// CasaOS#269: the two columns of cards stack on their own. jsdom has no layout, so this only holds the rule's scope: floating
+// during a search would leave a hole where a hidden card was, and without the list the grid has three columns.
+describe('the settings cards', () => {
+	it('float in two columns only with the list of categories and outside a search', () => {
+		expect(source).toMatch(/@container \(min-width: 45rem\) \{\s*\._settings-panel\.has-nav:not\(\.is-searching\) \._settings-card \{\s*float: left;/)
 	})
 })
 
@@ -1270,7 +1280,7 @@ describe('the API widgets row of the settings', () => {
 		expect(toggle).toHaveBeenCalledTimes(1)
 		expect(open).toHaveBeenCalledTimes(1)
 		// Escape is not Buefy's: it would close this window under the editor it opens (modalStack.js)
-		expect(open.mock.calls[0][0]).toMatchObject({ component: ApiWidgetsModal, hasModalCard: true, trapFocus: true, canCancel: [], customClass: expect.stringMatching(/^vm-escape-\d+$/) })
+		expect(open.mock.calls[0][0]).toMatchObject({ component: ApiWidgetsModal, hasModalCard: true, trapFocus: true, canCancel: [], customClass: expect.stringMatching(/^settings-window-\d+ vm-escape-\d+$/) })
 	})
 
 	// what the window asks for: the editor of a widget or of a new one, an import, an export
@@ -1351,6 +1361,45 @@ describe('the dashboard settings saved from the bar', () => {
 		expect(fr['Compact tiles']).toBe('Tuiles compactes')
 		expect(pt['Compact tiles']).toBeTruthy()
 	})
+
+	// CasaOS#277: the beta dashboard has no sidebar, so a phone's three-lines button there toggled nothing
+	it('shows the sidebar button with the classic dashboard only', async () => {
+		const commit = vi.fn()
+		const mountWith = (dashboard_beta, sidebarOpen = false) => shallowMount(TopBar, {
+			props: { initBarData: { lang: 'en_us', search_engine: 'https://duckduckgo.com/?q=', search_switch: true, recommend_switch: true, existing_apps_switch: true, dashboard_beta } },
+			global: {
+				plugins: [Buefy],
+				mocks: {
+					$t: key => key,
+					$te: () => true,
+					$i18n: { locale: 'en_us' },
+					$api: new Proxy({}, { get: () => waiting }),
+					$EventBus: createEventBus(),
+					$messageBus: () => {},
+					$buefy: { modal: { open: vi.fn() }, toast: { open: vi.fn() } },
+					$store: {
+						state: { isMobile: true, sidebarOpen, notImportList: [], appLaunchInIframe: false, user: { username: 'tester' } },
+						commit,
+						getters: { isAdmin: true, canWrite: true, canReadModule: () => true },
+					},
+				},
+			},
+		})
+
+		expect(mountWith(false).find('#sidebar-btn').exists()).toBe(true)
+		const beta = mountWith(true)
+		expect(beta.find('#sidebar-btn').exists()).toBe(false)
+		// leaving the beta dashboard brings the button back
+		beta.vm.barData.dashboard_beta = false
+		await beta.vm.$nextTick()
+		expect(beta.find('#sidebar-btn').exists()).toBe(true)
+
+		// a sidebar left open when the button goes is closed, or the classic content would stay hidden
+		const open = mountWith(false, true)
+		open.vm.barData.dashboard_beta = true
+		await open.vm.$nextTick()
+		expect(commit).toHaveBeenCalledWith('SET_SIDEBAR_CLOSE')
+	})
 })
 
 // The Address monitoring row: the owner's, and only against a core that has the route (an older one answers 400).
@@ -1428,5 +1477,128 @@ describe('the private registries row', () => {
 		listRegistries.mockReset()
 		bar(false).getRegistries()
 		expect(listRegistries).not.toHaveBeenCalled()
+	})
+})
+
+// CasaOS#269: the rows of the menu are put in categories. Only Display is an account's; every other
+// category is the owner's, and so is the box-wide card of Display.
+describe('the settings categories', () => {
+	const panel = source.slice(source.indexOf('class="_settings-panel"'), source.indexOf('<!-- Restart or Shutdown Start -->'))
+	const sections = [...panel.matchAll(/<section ([^>]*)data-settings-category="([a-z]+)"/g)].map(m => ({ attrs: m[1], id: m[2] }))
+	const sectionText = id => panel.slice(panel.indexOf(`data-settings-category="${id}"`), panel.indexOf('</section>', panel.indexOf(`data-settings-category="${id}"`)))
+
+	it('has one section per category, in the order of the list', () => {
+		expect(sections.map(s => s.id)).toEqual(SETTINGS_CATEGORIES.map(c => c.id))
+	})
+
+	it('guards every category of the owner as a whole, and shows Display to any account', () => {
+		for (const { attrs, id } of sections) {
+			const owner = SETTINGS_CATEGORIES.find(c => c.id === id).owner === true
+			expect(attrs.startsWith('v-if="$store.getters.canWrite" '), id).toBe(owner)
+		}
+	})
+
+	it('keeps all 39 rows, each in one category', () => {
+		const rows = panel.match(/class="[^"]*\b_row\b[^"]*"/g)
+		expect(rows).toHaveLength(39)
+		const perCategory = Object.fromEntries(sections.map(({ id }) => [id, (sectionText(id).match(/class="[^"]*\b_row\b[^"]*"/g) ?? []).length]))
+		expect(perCategory).toEqual({ display: 14, system: 5, storage: 2, docker: 6, accounts: 4, monitoring: 3, updates: 5 })
+	})
+
+	it('shows an account only its own rows of Display', () => {
+		const display = sectionText('display')
+		// the box-wide card is the owner's
+		expect(display).toMatch(/<div v-if="\$store\.getters\.canWrite" class="_settings-card">\s*<p class="_settings-group">\s*\{\{ \$t\("For the whole box"\) \}\}[\s\S]*?Footer news[\s\S]*?API widgets[\s\S]*?Weather/)
+		// and the full-screen Terminal keeps its own guard
+		expect(display).toMatch(/<div v-if="\$store\.getters\.canWrite"\s+class="is-flex is-align-items-center _row _box"[^>]*>[\s\S]{0,300}Open the Terminal full screen/)
+	})
+
+	it('marks the Updates category when the system or a module has an update', () => {
+		expect(panel).toMatch(/'update-icon-dot': category\.id === 'updates' && \(updateInfo\.need_update \|\| moduleUpdates > 0\)/)
+	})
+
+	it('remembers the category opened, and a phone opens on the list', () => {
+		localStorage.clear()
+		const vm = { settingsIn: false }
+		TopBar.methods.openSettingsCategory.call(vm, 'docker')
+		expect(vm.settingsCategory).toBe('docker')
+		expect(vm.settingsIn).toBe(true)
+		expect(localStorage.getItem(SETTINGS_CATEGORY_KEY)).toBe('docker')
+		expect(source).toMatch(/onOpen\(isOpen\) \{\s*if \(isOpen\) \{\s*\/\/ a phone opens on the list of categories, unless a window of the menu just closed: then where it was\s*const back = this\.settingsReturn\s*this\.settingsReturn = null\s*this\.settingsIn = Boolean\(back\?\.inside\)/)
+	})
+
+	it('moves between categories with the arrows, Home and End, round the list', async () => {
+		const vm = {
+			settingsCategories: SETTINGS_CATEGORIES,
+			openSettingsCategory: vi.fn(),
+			$nextTick: fn => fn(),
+			$el: { querySelector: vi.fn(() => ({ focus: vi.fn() })) },
+		}
+		const key = (k, index) => {
+			const event = { key: k, preventDefault: vi.fn() }
+			TopBar.methods.onSettingsTabKey.call(vm, event, index)
+			return event
+		}
+		key('ArrowDown', 0)
+		expect(vm.openSettingsCategory).toHaveBeenLastCalledWith('system')
+		key('ArrowUp', 0)
+		expect(vm.openSettingsCategory).toHaveBeenLastCalledWith('updates')
+		key('ArrowDown', 6)
+		expect(vm.openSettingsCategory).toHaveBeenLastCalledWith('display')
+		key('End', 2)
+		expect(vm.openSettingsCategory).toHaveBeenLastCalledWith('updates')
+		key('Home', 4)
+		expect(vm.openSettingsCategory).toHaveBeenLastCalledWith('display')
+		expect(vm.$el.querySelector).toHaveBeenLastCalledWith('[data-settings-tab="display"]')
+		vm.openSettingsCategory.mockClear()
+		expect(key('Tab', 1).preventDefault).not.toHaveBeenCalled()
+		expect(vm.openSettingsCategory).not.toHaveBeenCalled()
+	})
+
+	it('names a button by what it does: Configure opens a window of settings', () => {
+		const button = handler => panel.match(new RegExp(String.raw`@click="${handler}">\s*\{\{ \$t\("([^"]+)"\)`))[1]
+		for (const handler of ['showChangeWallpaperModal', 'showPortPanel', 'showDockerLocation', 'showAppAutoUpdate'])
+			expect(button(handler), handler).toBe('Configure')
+		expect(button('showDockerCleanup')).toBe('Clean up…')
+	})
+
+	it('ties each row of the search to one row of its category', () => {
+		for (const { id, category } of SETTINGS_ROWS) {
+			const binding = `settingsRowOut('${id}')`
+			expect(panel.split(binding), id).toHaveLength(2)
+			expect(sectionText(category), id).toContain(binding)
+		}
+		// and no row of the panel is left out of the search
+		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(39)
+	})
+
+	it('shows every category while searching, and no tab as the open one', () => {
+		for (const { attrs, id } of sections)
+			expect(attrs, id).toContain(`v-show="settingsSearching || currentSettingsCategory === '${id}'"`)
+		expect(panel).toContain(':aria-selected="!settingsSearching && category.id === currentSettingsCategory"')
+	})
+
+	it('hides only the rows without the words while searching', () => {
+		const vm = { settingsSearching: false, settingsMatches: new Set(['language']) }
+		expect(TopBar.methods.settingsRowOut.call(vm, 'port')).toBe(false)
+		vm.settingsSearching = true
+		expect(TopBar.methods.settingsRowOut.call(vm, 'port')).toBe(true)
+		expect(TopBar.methods.settingsRowOut.call(vm, 'language')).toBe(false)
+	})
+
+	it('empties the search when the menu opens or a category is picked, and "/" focuses it', () => {
+		const vm = { settingsQuery: 'docker' }
+		TopBar.methods.openSettingsCategory.call(vm, 'system')
+		expect(vm.settingsQuery).toBe('')
+		expect(source).toMatch(/this\.settingsIn = Boolean\(back\?\.inside\)\s*this\.settingsQuery = back\?\.query \?\? ''\s*\/\/ the focus back on the control that opened the window, once the menu is drawn\s*if \(back\)\s*setTimeout\(focusSettingsReturn, 200, back, this\.\$refs\.settingsDrop\)\s*document\.addEventListener\('keydown', this\.onSettingsSlash\)/)
+		const focus = vi.fn()
+		const event = { key: '/', target: { tagName: 'BODY' }, preventDefault: vi.fn() }
+		TopBar.methods.onSettingsSlash.call({ $refs: { settingsSearch: { focus } } }, event)
+		expect(focus).toHaveBeenCalled()
+		expect(event.preventDefault).toHaveBeenCalled()
+		// an account with one category has no search: the key is left alone
+		const alone = { ...event, preventDefault: vi.fn() }
+		TopBar.methods.onSettingsSlash.call({ $refs: {} }, alone)
+		expect(alone.preventDefault).not.toHaveBeenCalled()
 	})
 })

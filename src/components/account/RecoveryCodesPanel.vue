@@ -62,9 +62,3 @@ export default {
 	},
 }
 </script>
-
-<style lang="scss" scoped>
-.recovery-codes-panel {
-	white-space: normal;
-}
-</style>

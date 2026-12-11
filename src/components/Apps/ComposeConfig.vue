@@ -1,242 +1,291 @@
 <template>
 	<section class="compose-config">
-		<b-tabs class="has-text-full-03" style="height: 100%" :model-value="tabInView" @update:model-value="shown = $event">
+		<!-- one service: its tab would only repeat the app's name, so the row is hidden (CasaOS#275) -->
+		<b-tabs :class="{ 'is-single': Object.keys(configData.services || {}).length < 2 }" class="has-text-full-03" style="height: 100%" :model-value="tabInView" @update:model-value="shown = $event">
 			<b-tab-item v-for="(service, key) in configData.services" :key="key" :label="key" :value="key" @click="current_service = key">
 				<VeeForm :ref="`${key}valida`" v-slot="{ errors: refused }" as="span">
-					<!-- the fields in cards that fold, one under the other, in the order they always had -->
+					<!-- the sections in a list on the left, one shown at a time (CasaOS#275), or all of them under "Show all"
+						(CasaOS#298); hidden ones stay in the page (v-show): their fields are saved and checked as those in view -->
 					<div class="_form">
-						<fold-card v-bind="card(key, 'image', service, refused)" @update:open="setOpen(key, 'image', $event)">
-							<!-- A service with a build section runs the image built on this box from its
+						<nav :aria-label="$t('Sections')" aria-orientation="vertical" class="cc-nav" role="tablist">
+							<button v-for="(id, index) in TAB_IDS" :id="`cc-tab-${key}-${id}`" :key="id"
+								:aria-controls="`cc-${key}-${id}`"
+								:aria-selected="String(tabIn(key) === id)"
+								:class="{ 'is-active': tabIn(key) === id }"
+								:data-section="id"
+								:tabindex="tabIn(key) === id ? 0 : -1"
+								class="cc-tab"
+								role="tab"
+								type="button"
+								@click="pick(key, id)"
+								@keydown="onSectionKey($event, key, index)">
+								<template v-for="made in [card(key, id, service, refused)]" :key="made.icon">
+									<span :class="made.tone" aria-hidden="true" class="cc-tab-tile"><b-icon :icon="made.icon" custom-size="mdi-18px" /></span>
+									<span class="cc-tab-text">
+										<span class="cc-tab-name">{{ made.name }}</span>
+										<span v-if="made.summary" class="cc-tab-hint">{{ made.summary }}</span>
+									</span>
+									<span v-if="made.chip" :class="made.chip.tone" class="cc-tab-chip">{{ made.chip.text }}</span>
+								</template>
+							</button>
+						</nav>
+						<div :id="`cc-${key}-all`" :class="{ 'is-all': showAll }" class="cc-content" v-bind="panelOf(key, 'all')">
+							<section v-show="visible(key, 'image')" :id="`cc-${key}-image`" class="cc-section" v-bind="panelOf(key, 'image')">
+								<h3 class="cc-title">{{ cardName('image') }}</h3>
+								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.image) }}</p>
+								<!-- A service with a build section runs the image built on this box from its
 						Dockerfile. It may name no image at all, and CasaOS never builds, so there
 						is no image or tag to pick here, and none to require: required, it blocked
 						every save of such an app before a request was even sent. -->
-							<b-field v-if="service.build" :label="$t('Docker Image')" class="mb-3">
-								<p class="has-text-full-03">
-									{{ service.image ? `${service.image} · ` : '' }}{{ $t('Built on this box from its Dockerfile.') }}
+								<b-field v-if="service.build" :label="$t('Docker Image')" class="mb-3">
+									<p class="has-text-full-03">
+										{{ service.image ? `${service.image} · ` : '' }}{{ $t('Built on this box from its Dockerfile.') }}
+									</p>
+								</b-field>
+								<b-field v-else class="mb-0" group-multiline grouped>
+									<VeeField v-slot="{ errors, meta }" :model-value="getFirstField(service.image)" name="Image0" rules="required">
+										<b-field :label="`${$t('Docker Image')} *`" :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }" class="mb-3 is-flex-grow-1 mr-3">
+											<b-input :key="service.image" :readonly="state === 'update' || serviceStableVersion !== ''" :model-value="getFirstField(service.image)" :placeholder="$t('e.g.,hello-world:latest')" @update:model-value="(V) => changeIcon(V)" @blur="
+												(E) => {
+													return (service.image = service.image.split(':')[1]
+														? `${E.target.value}:${service.image.split(':')[1]}`
+														: E.target.value);
+												}
+											" />
+										</b-field>
+									</VeeField>
+
+									<b-dropdown aria-role="menu" trap-focus>
+										<template #trigger>
+											<VeeField v-slot="{ errors, meta }" :model-value="getLateField(service.image)" name="Image1" rules="required">
+												<b-field :label="$t('Tag')"
+													:message="errors"
+													:type="{ 'is-danger': errors[0], 'is-success': meta.valid }">
+													<b-input icon-pack="casa"
+														icon-right="down-outline"
+														class="is-flex-grow-1"
+														:model-value="getLateField(service.image)"
+														@update:model-value="
+															(V) => {
+																service.image = `${service.image.split(':')[0]}:${V}`;
+															}
+														" />
+												</b-field>
+											</VeeField>
+										</template>
+										<b-dropdown-item key="latest"
+											@click="
+												() => {
+													service.image = `${service.image.split(':')[0]}:latest`;
+												}
+											">
+											latest
+										</b-dropdown-item>
+										<b-dropdown-item v-show="serviceStableVersion !== '' && firstAppName === key"
+											key="stable"
+											@click="
+												() => {
+													service.image = `${service.image.split(':')[0]}:${serviceStableVersion}`;
+												}
+											">
+											stable({{ serviceStableVersion }})
+										</b-dropdown-item>
+										<!-- what the box found in the registry: chosen here, never applied by itself -->
+										<b-dropdown-item v-for="version in newerVersions(key)" :key="`newer-${version.tag}`" :data-newer="version.tag"
+											@click="service.image = `${repoOf(service.image)}:${version.tag}`">
+											{{ version.tag }} ({{ $t(version.label) }})
+										</b-dropdown-item>
+									</b-dropdown>
+								</b-field>
+								<p v-if="newerVersions(key).length" class="is-size-7 _has-text-gray mb-3" data-newer-hint>
+									{{ $t('Newer versions of this image: {list}. Choose one in the Tag list; a major version can change how the app works.', { list: newerVersions(key).map(version => `${version.tag} (${$t(version.label)})`).join(', ') }) }}
 								</p>
-							</b-field>
-							<b-field v-else class="mb-0" group-multiline grouped>
-								<VeeField v-slot="{ errors, meta }" :model-value="getFirstField(service.image)" name="Image0" rules="required">
-									<b-field :label="`${$t('Docker Image')} *`" :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }" class="mb-3 is-flex-grow-1 mr-3">
-										<b-input :key="service.image" :readonly="state === 'update' || serviceStableVersion !== ''" :model-value="getFirstField(service.image)" :placeholder="$t('e.g.,hello-world:latest')" @update:model-value="(V) => changeIcon(V)" @blur="
-											(E) => {
-												return (service.image = service.image.split(':')[1]
-													? `${E.target.value}:${service.image.split(':')[1]}`
-													: E.target.value);
-											}
-										" />
+
+							</section>
+							<section v-show="visible(key, 'general')" :id="`cc-${key}-general`" class="cc-section" v-bind="panelOf(key, 'general')">
+								<h3 class="cc-title">{{ cardName('general') }}</h3>
+								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.general) }}</p>
+								<VeeField v-slot="{ errors, meta }" :model-value="ice_i18n(configData['x-casaos'].title)" name="composeAppName" rules="required">
+									<b-field :label="`${$t('App Name')} *`" :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }">
+										<b-input :placeholder="$t('e.g.,Your App Name')" :model-value="ice_i18n(configData['x-casaos'].title)" @blur="(E) => setTitle(E.target.value)" />
 									</b-field>
 								</VeeField>
 
-								<b-dropdown aria-role="menu" trap-focus>
-									<template #trigger>
-										<VeeField v-slot="{ errors, meta }" :model-value="getLateField(service.image)" name="Image1" rules="required">
-											<b-field :label="$t('Tag')"
-												:message="errors"
-												:type="{ 'is-danger': errors[0], 'is-success': meta.valid }">
-												<b-input icon-pack="casa"
-													icon-right="down-outline"
-													class="is-flex-grow-1"
-													:model-value="getLateField(service.image)"
-													@update:model-value="
-														(V) => {
-															service.image = `${service.image.split(':')[0]}:${V}`;
-														}
-													" />
-											</b-field>
-										</VeeField>
-									</template>
-									<b-dropdown-item key="latest"
-										@click="
-											() => {
-												service.image = `${service.image.split(':')[0]}:latest`;
-											}
-										">
-										latest
-									</b-dropdown-item>
-									<b-dropdown-item v-show="serviceStableVersion !== '' && firstAppName === key"
-										key="stable"
-										@click="
-											() => {
-												service.image = `${service.image.split(':')[0]}:${serviceStableVersion}`;
-											}
-										">
-										stable({{ serviceStableVersion }})
-									</b-dropdown-item>
-									<!-- what the box found in the registry: chosen here, never applied by itself -->
-									<b-dropdown-item v-for="version in newerVersions(key)" :key="`newer-${version.tag}`" :data-newer="version.tag"
-										@click="service.image = `${repoOf(service.image)}:${version.tag}`">
-										{{ version.tag }} ({{ $t(version.label) }})
-									</b-dropdown-item>
-								</b-dropdown>
-							</b-field>
-							<p v-if="newerVersions(key).length" class="is-size-7 _has-text-gray mb-3" data-newer-hint>
-								{{ $t('Newer versions of this image: {list}. Choose one in the Tag list; a major version can change how the app works.', { list: newerVersions(key).map(version => `${version.tag} (${$t(version.label)})`).join(', ') }) }}
-							</p>
-
-						</fold-card>
-						<fold-card v-bind="card(key, 'general', service, refused)" @update:open="setOpen(key, 'general', $event)">
-							<VeeField v-slot="{ errors, meta }" :model-value="ice_i18n(configData['x-casaos'].title)" name="composeAppName" rules="required">
-								<b-field :label="`${$t('App Name')} *`" :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }">
-									<b-input :placeholder="$t('e.g.,Your App Name')" :model-value="ice_i18n(configData['x-casaos'].title)" @blur="(E) => (configData['x-casaos'].title.custom = E.target.value)" />
+								<b-field v-if="key === firstAppName" :label="$t('Icon URL')">
+									<p class="control">
+										<span class="button is-static container-icon">
+											<b-image :key="appIcon" :src="appIcon" :src-fallback="$asset('/img/app/default.svg')" class="is-32x32" ratio="1by1" />
+										</span>
+									</p>
+									<b-input v-model="configData['x-casaos'].icon" :placeholder="$t('Your custom icon URL')" expanded />
 								</b-field>
-							</VeeField>
 
-							<b-field v-if="key === firstAppName" :label="$t('Icon URL')">
-								<p class="control">
-									<span class="button is-static container-icon">
-										<b-image :key="appIcon" :src="appIcon" :src-fallback="$asset('/img/app/default.svg')" class="is-32x32" ratio="1by1" />
-									</span>
-								</p>
-								<b-input v-model="configData['x-casaos'].icon" :placeholder="$t('Your custom icon URL')" expanded />
-							</b-field>
+								<b-field v-if="key === firstAppName" class="cc-webui" label="Web UI">
+									<b-select v-model="configData['x-casaos'].scheme">
+										<option value="http">
+											http://
+										</option>
+										<option value="https">
+											https://
+										</option>
+									</b-select>
+									<b-input v-model="configData['x-casaos'].hostname" :placeholder="baseUrl" expanded />
+									<b-autocomplete v-model="configData['x-casaos'].port_map" :data="bridgePorts(configData.services)" :open-on-focus="true" :placeholder="$t('Port')" class="has-colon" field="hostname" @select="(option) => (portSelected = option)" />
+									<b-input v-model="configData['x-casaos'].index" :placeholder="`/index.html ${$t('[Optional]')}`" expanded />
+								</b-field>
 
-							<b-field v-if="key === firstAppName" label="Web UI">
-								<b-select v-model="configData['x-casaos'].scheme">
-									<option value="http">
-										http://
-									</option>
-									<option value="https">
-										https://
-									</option>
-								</b-select>
-								<b-input v-model="configData['x-casaos'].hostname" :placeholder="baseUrl" expanded />
-								<b-autocomplete v-model="configData['x-casaos'].port_map" :data="bridgePorts(configData.services)" :open-on-focus="true" :placeholder="$t('Port')" class="has-colon" field="hostname" @select="(option) => (portSelected = option)" />
-								<b-input v-model="configData['x-casaos'].index" :placeholder="`/index.html ${$t('[Optional]')}`" expanded />
-							</b-field>
-
-						</fold-card>
-						<fold-card v-bind="card(key, 'network', service, refused)" @update:open="setOpen(key, 'network', $event)">
-							<b-field :label="$t('Network')">
-								<b-select :model-value="networkOf(service)" expanded placeholder="Select" @update:model-value="(v) => patchNetworkValue(v, service, key)">
-									<!-- the network the file of the app names ("default", one of its own): the box lists its networks under
+							</section>
+							<section v-show="visible(key, 'network')" :id="`cc-${key}-network`" class="cc-section" v-bind="panelOf(key, 'network')">
+								<h3 class="cc-title">{{ cardName('network') }}</h3>
+								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.network) }}</p>
+								<b-field :label="$t('Network')">
+									<b-select :model-value="networkOf(service)" expanded placeholder="Select" @update:model-value="(v) => patchNetworkValue(v, service, key)">
+										<!-- the network the file of the app names ("default", one of its own): the box lists its networks under
 										their Docker names, and the field stayed empty. It stays in the list once another one is picked,
 										so the way back is there. -->
-									<option v-if="ownNetworks[key]?.name && !listsNetwork(ownNetworks[key].name)" :value="ownNetworks[key].name">
-										{{ ownNetworks[key].name }}
-									</option>
-									<optgroup v-for="net in appendNetworks" :key="net.driver" :label="net.driver">
-										<option v-for="(option, index) in net.networks" :key="option.name + index" :value="option.name">
-											{{ option.name }}
+										<option v-if="ownNetworks[key]?.name && !listsNetwork(ownNetworks[key].name)" :value="ownNetworks[key].name">
+											{{ ownNetworks[key].name }}
 										</option>
-									</optgroup>
-								</b-select>
-							</b-field>
-
-							<Ports v-if="showPorts(service)" v-model="service.ports" :ports_in_use="ports_in_use" :show-host-post="showHostPort(service)" />
-
-						</fold-card>
-						<fold-card v-bind="card(key, 'volumes', service, refused)" @update:open="setOpen(key, 'volumes', $event)">
-							<VolumesInputGroup v-model="service.volumes" :label="$t('Volumes')" :message="$t('No volumes now, click “+” to add one.')" type="volume" />
-						</fold-card>
-						<fold-card v-bind="card(key, 'environment', service, refused)" @update:open="setOpen(key, 'environment', $event)">
-							<EnvInputGroup v-model="service.environment" :label="$t('Environment Variables')" :message="$t('No environment variables now, click “+” to add one.')" />
-							<template v-if="labelsSupported && service.labels">
-								<EnvInputGroup v-model="service.labels" :label="$t('Labels')" :message="$t('No labels now, click “+” to add one.')" />
-								<p v-for="(problem, index) in labelProblemsOf(key, service)" :key="index" class="help is-danger mb-2">
-									{{ $t(problem.text, problem.params || {}) }}
-								</p>
-							</template>
-						</fold-card>
-						<fold-card v-bind="card(key, 'devices', service, refused)" @update:open="setOpen(key, 'devices', $event)">
-							<InputGroup :devices="service.devices" :label="$t('Devices')" :message="$t('No devices now, click “+” to add one.')" type="device" />
-							<CommandsInput v-model="service.command" :label="$t('Container Command')" :message="$t('No commands now, click “+” to add one.')" />
-
-						</fold-card>
-						<fold-card v-bind="card(key, 'resources', service, refused)" @update:open="setOpen(key, 'resources', $event)">
-							<!-- the name inside the switch, as for the GPU: one line, and a click on the word toggles it -->
-							<div class="mb-4">
-								<b-switch v-model="service.privileged" data-privileged-switch>
-									<span class="has-text-weight-semibold">{{ $t('Privileged') }}</span>
-								</b-switch>
-							</div>
-
-							<!-- gpuInfo is null when the box cannot say (older box, not the owner): then no switch.
-								No card on the box: no switch either, unless this service has it on, so it can be turned off -->
-							<div v-if="gpuInfo && (gpuInfo.reason !== 'no_card' || service.gpu)" class="mb-4">
-								<!-- the name and the status are the label's own text: the input is named by the first and described by the second, one pair per service -->
-								<b-switch v-model="service.gpu" data-gpu-switch>
-									<span class="has-text-weight-semibold">{{ $t('Use the GPU') }}</span>
-									<span :id="`gpu-status-${key}`" class="help is-block" data-gpu-status>{{ gpuStatus(key) }}</span>
-								</b-switch>
-								<!-- outside the switch: a click inside its label would toggle it -->
-								<p v-if="nvidiaLack" class="help" data-gpu-nvidia>
-									{{ nvidiaLack }}
-									<a href="https://github.com/ReCasaOS/CasaOS-Install/blob/main/docs/gpu.md" target="_blank" rel="noopener noreferrer">{{ $t('Help') }}</a>
-									<!-- only when the core has the job (nvidiaInstall) and the toolkit is what is missing -->
-									<b-button v-if="nvidiaCanInstall" class="ml-2" data-nvidia-install rounded size="is-small" @click="$emit('install-nvidia-toolkit')">
-										{{ $t('Install') }}
-									</b-button>
-								</p>
-							</div>
-
-							<b-field :label="$t('Memory Limit')" class="mb-5">
-								<b-slider :custom-formatter="(v) => markData[v]" :max="markData.length - 1" :min="0" :step="1" :model-value="memoryIndex(service)" class="mx-2" @update:model-value="(v) => (service.deploy.resources.limits.memory = markData[v])">
-									<b-slider-tick v-for="(mark, index) in markData" :key="mark" :value="index">
-										{{ mark }}
-									</b-slider-tick>
-								</b-slider>
-							</b-field>
-
-							<b-field :label="$t('CPU Limit')" :message="$t('Cores this app may use at most. Empty means no limit.')">
-								<b-input v-model="service.deploy.resources.limits.cpus" :placeholder="$t('No limit')" min="0" step="0.5" type="number" />
-							</b-field>
-
-							<b-field :label="$t('CPU Shares')" :message="$t('Relative weight when the CPU is busy, not a cap.')">
-								<b-select v-model="service.cpu_shares" :placeholder="$t('Select')" expanded>
-									<option :value="10">
-										{{ $t("Low") }}
-									</option>
-									<option :value="50">
-										{{ $t("Medium") }}
-									</option>
-									<option :value="90">
-										{{ $t("High") }}
-									</option>
-								</b-select>
-							</b-field>
-
-						</fold-card>
-						<fold-card v-bind="card(key, 'container', service, refused)" @update:open="setOpen(key, 'container', $event)">
-							<b-field :label="$t('Restart Policy')">
-								<b-select v-model="service.restart" :placeholder="$t('Select')" expanded>
-									<option value="no">
-										no
-									</option>
-									<option value="on-failure">
-										on-failure
-									</option>
-									<option value="always">
-										always
-									</option>
-									<option value="unless-stopped">
-										unless-stopped
-									</option>
-								</b-select>
-							</b-field>
-
-							<b-field :label="$t('Container Capabilities (cap-add)')">
-								<b-taginput ref="taginput" v-model="service.cap_add" :allow-new="false" :data="capArray" :open-on-focus="false" autocomplete @typing="getFilteredTags">
-									<template #default="props">
-										{{ props.option }}
-									</template>
-									<template #empty>
-										There are no items
-									</template>
-									<template #portSelected="props">
-										<b-tag v-for="(tag, index) in props.tags" :key="index" :tabstop="false" closable @close="$refs.taginput.removeTag(index, $event)">
-											{{ tag }}
-										</b-tag>
-									</template>
-								</b-taginput>
-							</b-field>
-
-							<VeeField v-slot="{ errors, meta }" :model-value="service.container_name" name="Name" rules="ContainerName">
-								<b-field :label="$t('Container Name')" :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid && service.container_name }">
-									<b-input v-model="service.container_name" :placeholder="$t('Name of app container')" />
+										<optgroup v-for="net in appendNetworks" :key="net.driver" :label="net.driver">
+											<option v-for="(option, index) in net.networks" :key="option.name + index" :value="option.name">
+												{{ option.name }}
+											</option>
+										</optgroup>
+									</b-select>
 								</b-field>
-							</VeeField>
-						</fold-card>
+
+								<Ports v-if="showPorts(service)" v-model="service.ports" :ports_in_use="ports_in_use" :show-host-post="showHostPort(service)" />
+
+							</section>
+							<section v-show="visible(key, 'volumes')" :id="`cc-${key}-volumes`" class="cc-section" v-bind="panelOf(key, 'volumes')">
+								<h3 class="cc-title">{{ cardName('volumes') }}</h3>
+								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.volumes) }}</p>
+								<VolumesInputGroup v-model="service.volumes" :label="$t('Volumes')" :message="$t('No volumes now, click “+” to add one.')" type="volume" />
+							</section>
+							<section v-show="visible(key, 'environment')" :id="`cc-${key}-environment`" class="cc-section" v-bind="panelOf(key, 'environment')">
+								<h3 class="cc-title">{{ cardName('environment') }}</h3>
+								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.environment) }}</p>
+								<EnvInputGroup v-model="service.environment" filterable :label="$t('Environment Variables')" :message="$t('No environment variables now, click “+” to add one.')" />
+								<template v-if="labelsSupported && service.labels">
+									<EnvInputGroup v-model="service.labels" :label="$t('Labels')" :message="$t('No labels now, click “+” to add one.')" />
+									<p v-for="(problem, index) in labelProblemsOf(key, service)" :key="index" class="help is-danger mb-2">
+										{{ $t(problem.text, problem.params || {}) }}
+									</p>
+								</template>
+							</section>
+							<section v-show="visible(key, 'devices')" :id="`cc-${key}-devices`" class="cc-section" v-bind="panelOf(key, 'devices')">
+								<h3 class="cc-title">{{ cardName('devices') }}</h3>
+								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.devices) }}</p>
+								<InputGroup :devices="service.devices" :label="$t('Devices')" :message="$t('No devices now, click “+” to add one.')" type="device" />
+								<CommandsInput v-model="service.command" :label="$t('Container Command')" :message="$t('No commands now, click “+” to add one.')" />
+
+							</section>
+							<section v-show="visible(key, 'resources')" :id="`cc-${key}-resources`" class="cc-section" v-bind="panelOf(key, 'resources')">
+								<h3 class="cc-title">{{ cardName('resources') }}</h3>
+								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.resources) }}</p>
+								<!-- the name inside the switch, as for the GPU: one line, and a click on the word toggles it -->
+								<div class="mb-4">
+									<b-switch v-model="service.privileged" data-privileged-switch>
+										<span class="has-text-weight-semibold">{{ $t('Privileged') }}</span>
+									</b-switch>
+									<!-- outside the switch: a click inside its label would toggle it -->
+									<p class="help" data-privileged-help>{{ $t('Full access to the host. Use with care.') }}</p>
+								</div>
+
+								<!-- gpuInfo is null when the box cannot say (older box, not the owner): then no switch.
+								No card on the box: no switch either, unless this service has it on, so it can be turned off -->
+								<div v-if="gpuInfo && (gpuInfo.reason !== 'no_card' || service.gpu)" class="mb-4">
+									<!-- the name and the status are the label's own text: the input is named by the first and described by the second, one pair per service -->
+									<b-switch v-model="service.gpu" data-gpu-switch>
+										<span class="has-text-weight-semibold">{{ $t('Use the GPU') }}</span>
+										<span :id="`gpu-status-${key}`" class="help is-block" data-gpu-status>{{ gpuStatus(key) }}</span>
+									</b-switch>
+									<p class="help" data-gpu-help>{{ $t('Exposes the GPU to the container.') }}</p>
+									<!-- outside the switch: a click inside its label would toggle it -->
+									<p v-if="nvidiaLack" class="help" data-gpu-nvidia>
+										{{ nvidiaLack }}
+										<a href="https://github.com/ReCasaOS/CasaOS-Install/blob/main/docs/gpu.md" target="_blank" rel="noopener noreferrer">{{ $t('Help') }}</a>
+										<!-- only when the core has the job (nvidiaInstall) and the toolkit is what is missing -->
+										<b-button v-if="nvidiaCanInstall" class="ml-2" data-nvidia-install rounded size="is-small" @click="$emit('install-nvidia-toolkit')">
+											{{ $t('Install') }}
+										</b-button>
+									</p>
+								</div>
+
+								<b-field class="mb-5 cc-memory">
+									<template #label>
+										{{ $t('Memory Limit') }}
+										<span class="cc-readout" data-memory-readout>{{ memoryText(service) || $t('No limit') }}</span>
+									</template>
+									<b-slider :custom-formatter="(v) => markData[v]" :max="markData.length - 1" :min="0" :step="1" :model-value="memoryIndex(service)" class="mx-2" @update:model-value="(v) => (service.deploy.resources.limits.memory = markData[v])">
+										<b-slider-tick v-for="(mark, index) in markData" :key="mark" :value="index">
+											{{ mark }}
+										</b-slider-tick>
+									</b-slider>
+								</b-field>
+
+								<b-field :label="$t('CPU Limit')" :message="$t('Cores this app may use at most. Empty means no limit.')">
+									<b-input v-model="service.deploy.resources.limits.cpus" :placeholder="$t('No limit')" min="0" step="0.5" type="number" />
+								</b-field>
+
+								<b-field :label="$t('CPU Shares')" :message="$t('Relative weight when the CPU is busy, not a cap.')">
+									<b-select v-model="service.cpu_shares" :placeholder="$t('Select')" expanded>
+										<option :value="10">
+											{{ $t("Low") }}
+										</option>
+										<option :value="50">
+											{{ $t("Medium") }}
+										</option>
+										<option :value="90">
+											{{ $t("High") }}
+										</option>
+									</b-select>
+								</b-field>
+
+							</section>
+							<section v-show="visible(key, 'container')" :id="`cc-${key}-container`" class="cc-section" v-bind="panelOf(key, 'container')">
+								<h3 class="cc-title">{{ cardName('container') }}</h3>
+								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.container) }}</p>
+								<b-field :label="$t('Restart Policy')">
+									<b-select v-model="service.restart" :placeholder="$t('Select')" expanded>
+										<option value="no">
+											no
+										</option>
+										<option value="on-failure">
+											on-failure
+										</option>
+										<option value="always">
+											always
+										</option>
+										<option value="unless-stopped">
+											unless-stopped
+										</option>
+									</b-select>
+								</b-field>
+
+								<b-field :label="$t('Container Capabilities (cap-add)')">
+									<b-taginput ref="taginput" v-model="service.cap_add" :allow-new="false" :data="capArray" :open-on-focus="false" autocomplete @typing="getFilteredTags">
+										<template #default="props">
+											{{ props.option }}
+										</template>
+										<template #empty>
+											There are no items
+										</template>
+										<template #portSelected="props">
+											<b-tag v-for="(tag, index) in props.tags" :key="index" :tabstop="false" closable @close="$refs.taginput.removeTag(index, $event)">
+												{{ tag }}
+											</b-tag>
+										</template>
+									</b-taginput>
+								</b-field>
+
+								<VeeField v-slot="{ errors, meta }" :model-value="service.container_name" name="Name" rules="ContainerName">
+									<b-field :label="$t('Container Name')" :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid && service.container_name }">
+										<b-input v-model="service.container_name" :placeholder="$t('Name of app container')" />
+									</b-field>
+								</VeeField>
+							</section>
+						</div>
 					</div>
 				</VeeForm>
 			</b-tab-item>
@@ -266,9 +315,9 @@ import CommandsInput from '../forms/CommandsInput.vue'
 import EnvInputGroup from '../forms/EnvInputGroup.vue'
 import InputGroup from '../forms/InputGroup.vue'
 import Ports from '../forms/Ports.vue'
+import { guessedIcon, iconFallback, iconNameFromImage } from './appIcon'
 import { joinLabels, labelProblems, splitLabels } from './composeLabels'
 import { normalizeVolume, resolveAppID } from './composeVolumes'
-import FoldCard from './FoldCard.vue'
 import { newerVersionsOf, repoOf } from './newerTags'
 
 // Compose lets an environment entry be 'KEY=value', a bare 'KEY', a number, or a [key, value]
@@ -343,18 +392,49 @@ const data = [
 	'WAKE_ALARM',
 ]
 
-// The cards of the form, in their order. `fields`: the names of the checked fields a card holds.
+// The sections of the form, in their order. `fields`: the names of the checked fields a card holds.
 const CARDS = {
-	image: { icon: 'cube-outline', open: true, fields: ['Image0', 'Image1'] },
-	general: { icon: 'card-text-outline', open: true, fields: ['composeAppName'] },
-	network: { icon: 'lan', open: true },
-	volumes: { icon: 'database-outline', open: true },
-	environment: { icon: 'code-braces', open: true },
-	devices: { icon: 'chip', open: false },
-	resources: { icon: 'gauge', open: false },
-	container: { icon: 'package-variant-closed', open: false, fields: ['Name'] },
+	image: { icon: 'cube-outline', fields: ['Image0', 'Image1'] },
+	general: { icon: 'card-text-outline', fields: ['composeAppName'] },
+	network: { icon: 'lan' },
+	volumes: { icon: 'database-outline' },
+	environment: { icon: 'code-braces' },
+	devices: { icon: 'chip' },
+	resources: { icon: 'gauge' },
+	container: { icon: 'package-variant-closed', fields: ['Name'] },
 }
 const SHARES = { 10: 'Low', 50: 'Medium', 90: 'High' }
+const SECTION_IDS = Object.keys(CARDS)
+// the first entry of the list: every section on the page (CasaOS#298)
+const ALL = 'all'
+const TAB_IDS = [ALL, ...SECTION_IDS]
+// kept per browser, as the order of the apps is (appSort.js)
+const SHOW_ALL_KEY = 'casaos-settings-show-all'
+function savedShowAll() {
+	try {
+		return localStorage.getItem(SHOW_ALL_KEY) === 'true'
+	} catch {
+		return false
+	}
+}
+function saveShowAll(all) {
+	try {
+		localStorage.setItem(SHOW_ALL_KEY, String(all))
+	} catch {
+		// a private window: the choice lasts until the page is left
+	}
+}
+// the line under the title of a section
+const SECTION_DESCRIPTIONS = {
+	image: 'Docker image and tag used to create the container.',
+	general: 'Name, icon and address shown on the dashboard.',
+	network: 'Docker network and the ports published on the box.',
+	volumes: 'Folders of the box mounted inside the container.',
+	environment: 'Variables and labels passed to the container when it starts.',
+	devices: 'Devices given to the container, and the command it starts with.',
+	resources: 'Special permissions, GPU, and memory and CPU limits.',
+	container: 'Restart policy, capabilities and name.',
+}
 // The card that holds a checked field, by the name the field has in its form; the ports name theirs by their row.
 function cardOf(field) {
 	if (/^(?:host|container)-\d+$/.test(field))
@@ -365,7 +445,6 @@ function cardOf(field) {
 export default {
 	name: 'ComposeConfig',
 	components: {
-		FoldCard,
 		VeeField,
 		VeeForm,
 		Ports,
@@ -415,16 +494,20 @@ export default {
 			default: () => [],
 		},
 	},
-	emits: ['updateDockerComposeServiceName', 'updateDockerComposeCommands', 'updateMainName', 'install-nvidia-toolkit'],
+	emits: ['updateDockerComposeServiceName', 'updateDockerComposeCommands', 'updateMainName', 'install-nvidia-toolkit', 'dirty'],
 	data() {
 		return {
+			TAB_IDS,
+			SECTION_DESCRIPTIONS,
 			current_service: '',
 			// the service whose tab was chosen, by the person or by a check that found a refused field there
 			shown: '',
-			// 'service/card' -> open or not, once the person has folded or opened it
-			folds: {},
-			// on a phone only the first card starts open
-			narrow: typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 768px)').matches,
+			// service -> the section in view, once one was picked (by the person or by a check that found a refused field)
+			sections: {},
+			// every section on the page, whatever `sections` says (CasaOS#298)
+			showAll: savedShowAll(),
+			// the file as the form wrote it right after reading it: what "unsaved changes" is measured against
+			baseline: null,
 			// whether this AppManagement checks labels (GET /info); without it the form has no
 			// Labels field and leaves the labels of the file alone
 			labelsSupported: false,
@@ -590,6 +673,19 @@ export default {
 		'errInfo.ports_in_use': {
 			handler(val) {
 				this.ports_in_use = val
+				// the box refused ports: show the Network section, where they are, on every service
+				if (['tcp', 'udp', 'TCP', 'UDP'].some(protocol => val?.[protocol]?.length)) {
+					this.sections = Object.fromEntries(Object.keys(this.configData.services || {}).map(key => [key, 'network']))
+					// and the tab of a service that publishes a refused port, unless the one in view does
+					const publishes = key => (this.configData.services?.[key]?.ports || []).some(port => ['tcp', 'udp'].some(protocol =>
+						[protocol, 'both'].includes(port.protocol || 'tcp') && (val[protocol] || val[protocol.toUpperCase()])?.includes(String(port.published))))
+					const holders = Object.keys(this.configData.services || {}).filter(publishes)
+					const inView = holders.includes(this.tabInView) ? this.tabInView : holders[0] ?? this.tabInView
+					if (inView !== this.tabInView)
+						this.showService(inView)
+					if (this.showAll)
+						this.scrollToSection(inView, 'network')
+				}
 			},
 			immediate: true,
 		},
@@ -605,23 +701,24 @@ export default {
 		appInfo.supports('labels').then((supported) => {
 			if (supported && !this.labelsSupported) {
 				this.labelsSupported = true
-				if (this.dockerComposeCommands != null)
-					this.parseComposeYaml(this.dockerComposeCommands)
+				// from the form's defaults, as Discard: read onto the form, an edit made meanwhile would become the
+				// file "as read", and the save bar would call it no change
+				this.discard()
 			}
 		})
 	},
 
 	methods: {
-		// What a card shows: its name, its icon, a line that says what it holds, and whether it is open.
-		// A card that holds a refused field is red; checkStep opens it, and it then stays as the person leaves it:
-		// it does not fold under the fingers once the field is right. Privileged shows on a folded card.
+		// What a section shows in the list: its name, its icon, a line that says what it holds. A section that holds
+		// a refused field is red, and checkStep shows it. Privileged shows on the list, whatever section is in view.
 		card(key, id, service, refused) {
+			// not a section: no line of its own, and nothing to correct in it
+			if (id === ALL)
+				return { name: this.$t('Show all'), icon: 'view-agenda-outline', summary: '', tone: '', chip: null }
 			const def = CARDS[id]
 			const wrong = Object.keys(refused).filter(field => cardOf(field) === id).length
 				+ (id === 'environment' && this.labelsSupported && service.labels ? this.labelProblemsOf(key, service).length : 0)
 			const newer = id === 'image' ? this.newerVersions(key).length : 0
-			const chosen = this.folds[`${key}/${id}`]
-			const start = this.narrow ? id === 'image' : def.open
 			// beside the name: what is wrong in the card, or else what the box found for its image
 			let chip = null
 			if (wrong)
@@ -632,13 +729,88 @@ export default {
 				name: this.cardName(id),
 				icon: def.icon,
 				summary: this.cardSummary(id, key, service),
-				open: chosen === undefined ? start : chosen,
 				tone: wrong ? 'is-bad' : (id === 'resources' && service.privileged ? 'is-warn' : ''),
 				chip,
 			}
 		},
-		setOpen(key, id, open) {
-			this.folds = { ...this.folds, [`${key}/${id}`]: open }
+		// the name as typed; a blur that changed nothing leaves the file as it is (a store app names itself in en_us only)
+		setTitle(value) {
+			if (value !== ice_i18n(this.configData['x-casaos'].title))
+				this.configData['x-casaos'].title.custom = value
+		},
+		sectionIn(key) {
+			// own keys only: a service named "constructor" would read the object's own function
+			return Object.hasOwn(this.sections, key) ? this.sections[key] : SECTION_IDS[0]
+		},
+		// a tab the form picks itself: the window follows it as it does a click (Terminal & Logs, the stable tag)
+		showService(key) {
+			this.shown = key
+			this.current_service = key
+		},
+		// the entry of the list in use
+		tabIn(key) {
+			return this.showAll ? ALL : this.sectionIn(key)
+		},
+		visible(key, id) {
+			return this.showAll || this.sectionIn(key) === id
+		},
+		// what the list shows is a tab panel: one section, or all of them together, never both
+		panelOf(key, id) {
+			return (id === ALL) === Boolean(this.showAll) ? { 'role': 'tabpanel', 'aria-labelledby': `cc-tab-${key}-${id}` } : {}
+		},
+		pick(key, id) {
+			const all = id === ALL
+			if (all !== Boolean(this.showAll)) {
+				this.showAll = all
+				saveShowAll(all)
+				// the other view is read from its top
+				this.$nextTick(() => {
+					const scroller = document.getElementById(`cc-${key}-all`)?.closest('.tab-content')
+					if (scroller)
+						scroller.scrollTop = 0
+				})
+			}
+			if (!all)
+				this.sections = { ...this.sections, [key]: id }
+		},
+		// only the form's own scroller moves: scrollIntoView would move what is around the form too
+		scrollToSection(key, id) {
+			this.$nextTick(() => {
+				const section = document.getElementById(`cc-${key}-${id}`)
+				const scroller = section?.closest('.tab-content')
+				if (scroller)
+					scroller.scrollTop += section.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+			})
+		},
+		// the sections as a tab list: the arrows (up/down on a PC, left/right on the row of a phone), Home and End
+		// move to another one and show it
+		onSectionKey(event, key, index) {
+			const last = TAB_IDS.length - 1
+			const to = { ArrowDown: index + 1, ArrowRight: index + 1, ArrowUp: index - 1, ArrowLeft: index - 1, Home: 0, End: last }[event.key]
+			if (to === undefined)
+				return
+			event.preventDefault()
+			const id = TAB_IDS[(to + last + 1) % (last + 1)]
+			this.pick(key, id)
+			this.$nextTick(() => document.getElementById(`cc-tab-${key}-${id}`)?.focus())
+		},
+		// "2 GB", "512 MB"; empty when the limit is the whole memory of the box, which is what an app has when nothing was set
+		memoryText(service) {
+			const megabytes = Math.round(Number(String(service.deploy?.resources?.limits?.memory || '').replace(/m$/i, ''))) || 0
+			if (!megabytes || megabytes >= this.totalMemory)
+				return ''
+			return megabytes % 1024 === 0 ? `${megabytes / 1024} GB` : `${megabytes} MB`
+		},
+		// back to the file as it was read: the form starts again from its defaults, as when it opened
+		discard() {
+			if (this.dockerComposeCommands == null)
+				return
+			const service = this.current_service
+			this.configData = this.$options.data.call(this).configData
+			this.parseComposeYaml(this.dockerComposeCommands)
+			// reading the file picks its first service: stay on the one the person was on
+			if (Object.hasOwn(this.configData.services, service))
+				this.current_service = service
 		},
 		cardName(id) {
 			switch (id) {
@@ -661,9 +833,6 @@ export default {
 		cardSummary(id, key, service) {
 			const casaos = this.configData['x-casaos'] || {}
 			const limits = service.deploy?.resources?.limits || {}
-			// megabytes, as the form holds them once the file is read
-			const megabytes = Math.round(Number(String(limits.memory || '').replace(/m$/i, ''))) || 0
-			const size = megabytes % 1024 === 0 ? `${megabytes / 1024} GB` : `${megabytes} MB`
 			let parts = []
 			switch (id) {
 				case 'image':
@@ -702,7 +871,7 @@ export default {
 						service.privileged ? this.$t('Privileged') : '',
 						this.gpuInfo && service.gpu ? 'GPU' : '',
 						// the whole memory of the box is what an app has when nothing was set
-						this.$t('Memory {value}', { value: megabytes && megabytes < this.totalMemory ? size : this.$t('no limit') }),
+						this.$t('Memory {value}', { value: this.memoryText(service) || this.$t('no limit') }),
 						this.$t('CPU {value}', { value: limits.cpus || this.$t('no limit') }),
 						SHARES[service.cpu_shares] ? this.$t('shares: {value}', { value: this.$t(SHARES[service.cpu_shares]) }) : '',
 					]
@@ -752,22 +921,13 @@ export default {
 		 * @return {*} void
 		 */
 		changeIcon(image) {
-			// set this.configData['x-casaos'].icon
-			this.configData['x-casaos'].icon = this.getIconFromImage(image)
-		},
-
-		/**
-		 * @description: Get App icon form image
-		 * @param {*} image
-		 * @return {*}
-		 */
-		getIconFromImage(image) {
-			if (image === '') {
-				return ''
-			} else {
-				const appIcon = image.split(':')[0].split('/').pop()
-				return `https://icon.casaos.io/main/all/${appIcon}.png`
-			}
+			const icon = guessedIcon(iconNameFromImage(image))
+			this.configData['x-casaos'].icon = icon
+			iconFallback(icon).then((other) => {
+				// only if nothing changed the icon meanwhile (a later keystroke, the person's own URL)
+				if (other && this.configData['x-casaos'].icon === icon)
+					this.configData['x-casaos'].icon = other
+			})
 		},
 
 		/**
@@ -793,28 +953,32 @@ export default {
 			// Same defensive shape, per entry: the callers in AppPanel test
 			// `valid.every(v => v === true)`, which no vee-validate 4 object satisfies.
 			const answers = await Promise.all(promises)
-			// a card that holds a refused field opens, on the tab of every service
-			const opened = {}
+			// the section that holds a refused field is shown, on the tab of every service, unless the one in view holds one too
+			const shown = {}
+			const first = new Map()
 			const refusedIn = []
 			Object.keys(this.configData.services).forEach((key, index) => {
 				const refused = Object.keys(answers[index]?.errors || {})
 				const cards = refused.map(cardOf)
 				if (this.labelsSupported && this.labelProblemsOf(key, this.configData.services[key]).length > 0)
 					cards.push('environment')
-				cards.filter(Boolean).forEach(id => (opened[`${key}/${id}`] = true))
+				const flagged = SECTION_IDS.filter(id => cards.includes(id))
+				first.set(key, flagged[0])
+				if (flagged.length > 0 && !flagged.includes(this.sectionIn(key)))
+					shown[key] = flagged[0]
 				// a refused field no card is known for still counts: its tab is where to look
 				if (refused.length > 0 || cards.length > 0)
 					refusedIn.push(key)
 			})
 			// nothing to correct on the tab in view: go to the first service that has something
 			if (refusedIn.length > 0 && !refusedIn.includes(this.tabInView))
-				this.shown = refusedIn[0]
-			if (Object.keys(opened).length > 0) {
-				this.folds = { ...this.folds, ...opened }
-				// the card may open below what the window shows: bring in the first one of the tab in view (the tab of
-				// another service stays in the page, hidden, and has no place to go to)
-				this.$nextTick(() => Array.from(this.$el?.querySelectorAll?.('.fold-card.is-flagged') || []).find(card => card.offsetParent)?.scrollIntoView({ block: 'nearest' }))
-			}
+				this.showService(refusedIn[0])
+			if (Object.keys(shown).length > 0)
+				this.sections = { ...this.sections, ...shown }
+			// all the sections are on the page: the first refused one of the tab now in view is scrolled to
+			const inView = refusedIn.includes(this.tabInView) ? this.tabInView : refusedIn[0]
+			if (this.showAll && first.get(inView))
+				this.scrollToSection(inView, first.get(inView))
 			const results = answers.map(result => result?.valid ?? result)
 			if (this.labelsSupported)
 				results.push(Object.keys(this.configData.services).every(key => this.labelProblemsOf(key, this.configData.services[key]).length === 0))
@@ -854,6 +1018,8 @@ export default {
 		 */
 		async parseComposeYaml(val) {
 			try {
+				// the next file the form writes is the one read here
+				this.baseline = null
 				this.knownLabels = {}
 				this.ownNetworks = {}
 				// merge keys too: a stack that shares its settings through an anchor (`<<: *php`)
@@ -1226,7 +1392,11 @@ export default {
 
 				ConfigData = merge(yaml, ConfigData)
 			}
-			this.$emit('updateDockerComposeCommands', YAML.stringify(ConfigData))
+			const text = YAML.stringify(ConfigData)
+			if (this.baseline === null)
+				this.baseline = text
+			this.$emit('dirty', text !== this.baseline)
+			this.$emit('updateDockerComposeCommands', text)
 		},
 
 		showPorts(service) {
@@ -1384,6 +1554,16 @@ export default {
     }
   }
 
+  &.is-single {
+    ::v-deep .tabs {
+      display: none;
+    }
+
+    ::v-deep .tab-content {
+      height: 100%;
+    }
+  }
+
   /* 设置滚动条样式 */
   ::v-deep .tab-content {
     padding-right: 1.5rem;
@@ -1398,20 +1578,195 @@ export default {
   }
 }
 
-// one column of cards, as wide as the window
+// The sections (CasaOS#275), in the language of the Settings menu (#269): the list on the left, the section in view
+// on the right. On a phone the list is a row of pills above the section, and the fields take one column.
 .b-tabs ._form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+  display: grid;
+  grid-template-columns: 15.5rem minmax(0, 1fr);
+  gap: 1rem;
   padding: 0.75rem 0;
+}
 
-  .settings-card {
-    margin-bottom: 0;
+.cc-nav {
+  align-self: start;
+  position: sticky;
+  top: 0;
+}
+
+.cc-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  margin-bottom: 2px;
+  padding: 0.5rem 0.625rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--casa-hover-tint);
   }
 
-  // the fields keep their own margins: no gap of the card on top of them
-  :deep(.fold-card ._body) {
-    gap: 0;
+  &.is-active {
+    background: var(--casa-selected);
+
+    .cc-tab-name {
+      font-weight: 600;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid $primary;
+    outline-offset: -2px;
+  }
+}
+
+.cc-tab-tile {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 8px;
+  background: var(--casa-hover-tint);
+
+  &.is-warn {
+    background: rgba($warning, 0.2);
+  }
+
+  &.is-bad {
+    background: rgba($danger, 0.18);
+    color: $danger;
+  }
+}
+
+.cc-tab-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cc-tab-name {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.cc-tab-hint {
+  overflow: hidden;
+  color: var(--casa-text-secondary);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cc-tab-chip {
+  flex-shrink: 0;
+  padding: 0 0.5rem;
+  border-radius: 0.625rem;
+  background: var(--casa-hover-tint);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+
+  &.is-bad {
+    background: rgba($danger, 0.18);
+    color: $danger;
+  }
+}
+
+.cc-content {
+  min-width: 0;
+  // the line between the list of sections and the section, as in the Settings menu
+  padding-left: 1rem;
+  border-left: 1px solid var(--casa-border-faint);
+}
+
+// every section at once (CasaOS#298): a rule between two of them
+.cc-content.is-all .cc-section + .cc-section {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--casa-border-faint);
+}
+
+.cc-title {
+  color: var(--casa-text-strong);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.cc-desc {
+  margin: 0.125rem 0 1rem;
+  color: var(--casa-text-secondary);
+  font-size: 0.8125rem;
+}
+
+// the value of the slider, beside its name
+.cc-readout {
+  float: right;
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .b-tabs ._form {
+    display: block;
+  }
+
+  .cc-content {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .cc-nav {
+    position: static;
+    display: flex;
+    gap: 0.375rem;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.25rem;
+    overflow-x: auto;
+  }
+
+  .cc-tab {
+    flex: none;
+    width: auto;
+    margin: 0;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid var(--casa-border-faint);
+    border-radius: 1rem;
+    white-space: nowrap;
+  }
+
+  .cc-tab-tile {
+    width: auto;
+    height: auto;
+    background: none;
+  }
+
+  .cc-tab-hint,
+  .cc-tab-chip {
+    display: none;
+  }
+
+  // the parts of the address one under the other
+  .cc-webui :deep(.field.has-addons) {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+
+    > .control {
+      flex: 1 1 100%;
+    }
+  }
+
+  // the readout says the value: the marks under the slider would not fit
+  .cc-memory :deep(.b-slider-tick-label) {
+    display: none;
   }
 }
 

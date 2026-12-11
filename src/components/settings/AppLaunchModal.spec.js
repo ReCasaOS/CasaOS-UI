@@ -97,3 +97,59 @@ describe('the built-in apps of the App launching setting', () => {
 		wrapper.unmount()
 	})
 })
+
+// CasaOS#276: the choice is kept on the box for the account, and this browser keeps it even when the box cannot
+describe('saving the App launching setting', () => {
+	async function openWith(setCustomStorage, state = {}) {
+		const commits = []
+		const toast = vi.fn()
+		const wrapper = mount(AppLaunchModal, {
+			global: {
+				mocks: {
+					$t: key => key,
+					$store: { state: { appLaunchInIframe: true, appLaunchExceptions: ['qbittorrent'], ...state }, getters: { canWrite: true, canReadModule: () => false }, commit: (name, val) => commits.push([name, val]) },
+					$openAPI: { appManagement: { compose: { myComposeAppList: () => Promise.resolve({ data: { data: { jellyfin: { store_info: { title: { en_us: 'Jellyfin' } } } } } }) } } },
+					$api: { users: { setCustomStorage } },
+					$i18n: { locale: 'en_us' },
+					$buefy: { toast: { open: toast } },
+				},
+				stubs: { 'b-field': true, 'b-switch': true, 'b-loading': true, 'b-message': true, 'b-button': true, 'b-checkbox': { template: '<label><slot /></label>' } },
+			},
+		})
+		await flushPromises()
+		return { wrapper, commits, toast }
+	}
+
+	it('keeps it in this browser and for the account', async () => {
+		const setCustomStorage = vi.fn(() => Promise.resolve({ data: { success: 200 } }))
+		const { wrapper, commits, toast } = await openWith(setCustomStorage)
+		wrapper.vm.installedInNewTab = true
+		await wrapper.vm.save()
+
+		expect(commits).toEqual([['SET_APP_LAUNCH_IN_IFRAME', true], ['SET_APP_LAUNCH_EXCEPTIONS', ['qbittorrent']], ['SET_APP_LAUNCH_INSTALLED_NEW_TAB', true]])
+		expect(setCustomStorage).toHaveBeenCalledWith('app_launch', { in_iframe: true, exceptions: ['qbittorrent'], installed_new_tab: true })
+		expect(toast).not.toHaveBeenCalled()
+		expect(wrapper.emitted('close')).toHaveLength(1)
+		wrapper.unmount()
+	})
+
+	it('says so when the box cannot keep it, and still keeps it in this browser', async () => {
+		const { wrapper, commits, toast } = await openWith(vi.fn(() => Promise.reject(new Error('offline'))))
+		await wrapper.vm.save()
+
+		expect(commits).toHaveLength(3)
+		expect(toast).toHaveBeenCalledTimes(1)
+		expect(wrapper.emitted('close')).toHaveLength(1)
+		wrapper.unmount()
+	})
+
+	it('hides the installed apps list once they all open in a tab', async () => {
+		const { wrapper } = await openWith(vi.fn(), { appLaunchInstalledNewTab: true })
+		expect(wrapper.text()).not.toContain('Jellyfin')
+		expect(wrapper.text()).toContain('Statistics')
+		wrapper.vm.installedInNewTab = false
+		await wrapper.vm.$nextTick()
+		expect(wrapper.text()).toContain('Jellyfin')
+		wrapper.unmount()
+	})
+})

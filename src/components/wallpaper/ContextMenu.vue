@@ -1,7 +1,7 @@
 <template>
 	<div>
 		<div class="home-context-menu" :style="{ top: `${y}px`, left: `${x}px` }">
-			<b-dropdown id="dr2" ref="dropDown" aria-role="list" close-on-click class="file-dropdown"
+			<b-dropdown id="dr2" ref="dropDown" aria-role="list" close-on-click class="file-dropdown is-glass"
 				:position="`is-${verticalPos}-${horizontalPos}`" :animation="ani" :mobile-modal="false">
 				<!-- Blank Start -->
 				<b-dropdown-item key="system-context11" aria-role="menuitem" class="is-flex is-align-items-center"

@@ -1,5 +1,5 @@
 <template>
-	<div :class="{ 'narrow': currentSlide > 0, 'card-width': isFirstInstall, '_stepStoreList': currentSlide === 0 }"
+	<div :class="{ 'narrow': currentSlide > 0, 'card-width': isFirstInstall, '_stepStoreList': currentSlide === 0, '_full-height': currentSlide == 1 && state == 'update' }"
 		class="modal-card">
 		<!--    first setting！！ apps installation location -->
 		<template v-if="isFirstInstall">
@@ -51,18 +51,20 @@
 			<!-- Sidebar End -->
 
 			<!-- Modal-Card Header Start -->
-			<header :class="{ 'setting-compose-panel': currentSlide == 1 && isCasa }" class="modal-card-head _b-line has-tile">
+			<header :class="{ 'setting-compose-panel': currentSlide == 1 && isCasa, '_one-line': currentSlide == 1 && state == 'update' }" class="modal-card-head _b-line has-tile">
 				<span :class="{ 'is-plain': currentSlide > 0 }" class="_tile" aria-hidden="true">
 					<img v-if="headImage && failedHeadImage !== headImage" :src="headImage" alt="" class="_app-icon" @error="failedHeadImage = headImage">
 					<b-icon v-else :icon="headIcon" />
 				</span>
-				<div class="is-flex-grow-1 _text">
+				<div class="is-flex-grow-1 is-flex is-align-items-center _text">
 					<h3 class="setting_title is-5">
 						{{ panelTitle }}
 					</h3>
+					<!-- how the app was when its settings were opened: a dot, its name for a screen reader and on hover -->
+					<b-tooltip v-if="stateChip" :label="$t(stateChip.label)" :triggers="['hover', 'focus']" class="ml-2 is-flex" position="is-bottom" type="is-dark">
+						<span :aria-label="$t(stateChip.label)" :class="stateChip.tone" class="_dot" data-state-dot role="img" tabindex="0"></span>
+					</b-tooltip>
 				</div>
-				<!-- how the app was when its settings were opened -->
-				<span v-if="stateChip" :class="stateChip.tone" class="_chip"><span :class="stateChip.tone" class="_dot"></span>{{ $t(stateChip.label) }}</span>
 				<div class="is-flex is-align-items-center">
 					<b-button v-if="currentSlide == 0 && canWrite"
 						:label="$t('Custom Install')"
@@ -422,7 +424,7 @@
 			<!-- App Install Form Start -->
 			<template v-if="currentSlide == 1">
 				<!-- Settings / raw Compose switch, on installed CasaOS apps only -->
-				<div v-if="isCasa && state == 'update' && !repositoryOnly" class="is-flex is-flex-wrap-wrap is-gap-1 px-4 pt-3 compose-mode-switch">
+				<div v-if="isCasa && state == 'update' && !repositoryOnly" class="is-flex is-gap-1 px-4 pt-3 compose-mode-switch">
 					<b-button :type="editorTab === 'settings' ? 'is-primary' : 'is-text'"
 						rounded
 						size="is-small"
@@ -439,7 +441,7 @@
 						rounded
 						size="is-small"
 						@click="setEditorTab('env')">
-						{{ $t('Environment') }}
+						{{ $t('Environment (.env)') }}
 					</b-button>
 					<b-button v-if="isAdmin"
 						:type="editorTab === 'visibility' ? 'is-primary' : 'is-text'"
@@ -462,6 +464,14 @@
 						@click="setEditorTab('repository')">
 						{{ $t('Repository') }}
 					</b-button>
+					<!-- the owner's own compose override, kept out of the repository (#287) -->
+					<b-button v-if="gitApp && isAdmin"
+						:type="editorTab === 'override' ? 'is-primary' : 'is-text'"
+						rounded
+						size="is-small"
+						@click="setEditorTab('override')">
+						{{ $t('Override') }}
+					</b-button>
 				</div>
 
 				<!-- A git or adoptable app is its repository: an edit here would modify
@@ -470,6 +480,10 @@
 					<b-message class="mb-0" size="is-small" type="is-info">
 						{{ $t('This app is defined by its git repository: change it there. An edit here would modify tracked files and block every later deployment.') }}
 						<a href="#" @click.prevent="setEditorTab('repository')">{{ $t('Open the Repository tab') }}</a>
+						<template v-if="isAdmin">
+							·
+							<a href="#" data-open-override @click.prevent="setEditorTab('override')">{{ $t('Change it locally in the Override tab') }}</a>
+						</template>
 					</b-message>
 				</div>
 
@@ -477,6 +491,12 @@
 					:app-id="id"
 					:git-app="gitApp"
 					@change="gitApp = $event" />
+
+				<OverrideEditor v-if="gitApp && isAdmin && editorTab === 'override'"
+					ref="overrideEditor"
+					:app="gitApp.app"
+					@applied="onOverrideApplied"
+					@state="onEditorState" />
 
 				<AppVisibility v-if="isCasa && state == 'update' && editorTab === 'visibility'" :app-id="id" @state="onEditorState" />
 
@@ -521,11 +541,12 @@
 					:err-info="errInfo"
 					:gpu-info="gpuInfo"
 					:nvidia-install="nvidiaInstall"
-					@install-nvidia-toolkit="showNvidiaToolkit"
 					:networks="networks"
 					:newer-tags="newerTags"
 					:state="state"
 					:total-memory="totalMemory"
+					@install-nvidia-toolkit="showNvidiaToolkit"
+					@dirty="settingsDirty = $event"
 					@updateDockerComposeCommands="updateDockerComposeCommands"
 					@updateDockerComposeServiceName="updateDockerComposeServiceName"
 					@updateMainName="name => (currentInstallId = name)" />
@@ -619,8 +640,19 @@
 		<!-- Modal-Card Footer Start -->
 		<footer :class="{ 'is-justify-content-center': currentSlide == 0 }"
 			class="modal-card-foot is-flex is-align-items-center">
-			<div class="is-flex-grow-1"></div>
-			<div>
+			<!-- the save bar of the settings form (CasaOS#275): whether something changed, and the way back -->
+			<p v-if="saveBar" aria-live="polite" class="is-flex-grow-1 is-size-7 mr-3 save-bar-status" data-save-status role="status">
+				{{ settingsDirty ? $t('Unsaved changes. Saving pulls the image and recreates the containers that changed.') : $t('No changes') }}
+			</p>
+			<div v-else class="is-flex-grow-1"></div>
+			<div class="is-flex-shrink-0">
+				<b-button v-if="saveBar"
+					:disabled="!settingsDirty || isLoading"
+					:label="$t('Discard')"
+					class="mr-2"
+					data-save-discard
+					rounded
+					@click="$refs.ComposeConfig.discard()" />
 				<b-button v-if="currentSlide == 2 && currentInstallAppError"
 					:label="$t('Back')"
 					rounded
@@ -631,13 +663,13 @@
 					rounded
 					type="is-primary"
 					@click="checkComposeAppAndInstallComposeApp(dockerComposeCommands, currentInstallId)" />
-				<b-button v-if="isCasa && currentSlide == 1 && state == 'update' && editorTab === 'settings' && !gitApp"
-					:label="$t('Save')"
+				<b-button v-if="saveBar"
+					:label="$t('Save and apply')"
 					:loading="isLoading"
 					rounded
 					type="is-primary"
 					@click="updateApp()" />
-				<b-button v-if="isCasa && currentSlide == 1 && state == 'update' && ((editorTab === 'compose' && !gitApp) || (editorTab === 'env' && !envTracked))"
+				<b-button v-if="isCasa && currentSlide == 1 && state == 'update' && ((editorTab === 'compose' && !gitApp) || (editorTab === 'env' && !envTracked) || (editorTab === 'override' && gitApp))"
 					:disabled="!editorState.canApply"
 					:label="$t('Apply')"
 					:loading="editorState.isApplying"
@@ -692,6 +724,7 @@ import { CONTAINER_STATES, pickContainerId } from '@/components/Apps/containerSu
 import EnvEditor from '@/components/Apps/EnvEditor.vue'
 import GitRepoTab from '@/components/Apps/GitRepoTab.vue'
 import NvidiaToolkitModal from '@/components/Apps/NvidiaToolkitModal.vue'
+import OverrideEditor from '@/components/Apps/OverrideEditor.vue'
 import DocsButton from '@/components/basicComponents/DocsButton.vue'
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
 import { categoryMenu } from '@/mixins/app/appStoreCategories'
@@ -748,6 +781,7 @@ export default {
 		ComposeConfig,
 		ComposeEditor,
 		EnvEditor,
+		OverrideEditor,
 		ContainersTab,
 		GitRepoTab,
 		VeeField,
@@ -844,6 +878,8 @@ export default {
 			gpuInfo: null,
 			nvidiaInstall: false,
 			editorState: { canApply: false, isApplying: false, isDirty: false },
+			// the settings form holds something the app does not have yet
+			settingsDirty: false,
 			envText: '',
 			envLoaded: false,
 			envLoading: false,
@@ -949,6 +985,10 @@ export default {
 	},
 
 	computed: {
+		// the footer of the settings form of an installed app: its status, Discard and Save
+		saveBar() {
+			return this.isCasa && this.currentSlide == 1 && this.state == 'update' && this.editorTab === 'settings' && !this.gitApp
+		},
 		isAdmin() {
 			return this.$store.getters.isAdmin
 		},
@@ -1000,6 +1040,9 @@ export default {
 				if (!this.isCasa) {
 					return `${this.$t('Import')} ${this.currentInstallId}`
 				} else {
+					// an installed app's window says its name alone, the tabs below say the rest (CasaOS#275)
+					if (this.state === 'update')
+						return this.currentInstallId || this.id
 					return this.settingData != undefined || this.settingComposeData != undefined
 						? `${this.currentInstallId} ${this.$t('Setting')}`
 						: this.$t('Install a new App manually')
@@ -1448,19 +1491,6 @@ export default {
 			return html
 		},
 
-		/**
-		 * @description: Get App icon form image
-		 * @param {*} image
-		 * @return {*}
-		 */
-		getIconFromImage(image) {
-			if (image == '') {
-				return ''
-			} else {
-				const appIcon = image.split(':')[0].split('/').pop()
-				return `https://icon.casaos.io/main/all/${appIcon}.png`
-			}
-		},
 		/**
 		 * @description: Back to prev Step
 		 * @param {*}
@@ -1916,6 +1946,9 @@ export default {
 
 		// a draft in the open tab (the visibility ticks too) is not thrown away by a click on the cross
 		requestClose() {
+			// an apply under way ends first: what it writes cannot be discarded any more
+			if (this.editorState.isApplying)
+				return
 			if (!this.editorState.isDirty) {
 				this.$emit('close')
 				return
@@ -1981,12 +2014,14 @@ export default {
 		},
 
 		setEditorTab(tab) {
-			if (tab === this.editorTab)
+			// an apply under way ends in this tab: its editor is the one that hears how it went
+			if (tab === this.editorTab || this.editorState.isApplying)
 				return
 
 			// Leaving an editor tab throws its draft away: the form and the raw files
 			// are deliberately not synchronised, so an unapplied draft cannot survive.
-			if (!this.editorState.isDirty) {
+			// the settings form is unmounted too: its changes go with it
+			if (!this.editorState.isDirty && !(this.editorTab === 'settings' && this.settingsDirty)) {
 				this.switchEditorTab(tab)
 				return
 			}
@@ -2005,6 +2040,7 @@ export default {
 			// not keep the Apply button of the next tab enabled.
 			this.editorTab = tab
 			this.editorState = { canApply: false, isApplying: false, isDirty: false }
+			this.settingsDirty = false
 			if (tab === 'env' && !this.envLoaded)
 				this.loadEnv()
 		},
@@ -2028,6 +2064,24 @@ export default {
 			this.dockerComposeConfig = composeYAML
 			this.$emit('updateState')
 			this.$emit('close')
+		},
+
+		async onOverrideApplied({ dirty } = {}) {
+			// the app started again with it: the panel's copy of its compose is the old one.
+			// Edits typed during the write stay open, unsaved, on the compose read again
+			this.$emit('updateState')
+			if (!dirty) {
+				this.$emit('close')
+				return
+			}
+			try {
+				const res = await this.$openAPI.appManagement.compose.myComposeApp(this.id, {
+					headers: { 'content-type': 'application/yaml', 'accept': 'application/yaml' },
+				})
+				this.dockerComposeConfig = res.data
+			} catch {
+				// kept as it was: the next opening of the panel reads it
+			}
 		},
 
 		onEnvApplied() {
@@ -2431,6 +2485,57 @@ export default {
 </style>
 
 <style lang="scss" scoped>
+// an installed app's window keeps one height from tab to tab: a short tab (an empty .env, Visibility) no longer
+// shrinks it to a strip; capped by the modal's own max-height, and each tab's body fills the rest
+.modal-card._full-height {
+	height: 100vh;
+
+	// the Settings form keeps its own height: the save bar stays at the bottom all the same
+	.modal-card-foot {
+		margin-top: auto;
+	}
+}
+
+// an installed app's head stays one line on a phone too: the name gives way, the buttons stay at the right
+.modal-card-head.has-tile._one-line {
+	flex-wrap: nowrap;
+
+	._text {
+		flex: 1 1 auto;
+	}
+
+	// inside the tooltip's trigger the dot is no flex item: without a box it has no size
+	._dot {
+		display: block;
+	}
+
+	.setting_title {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+}
+
+// the tabs of an installed app on one line; on a narrow screen the line scrolls
+.compose-mode-switch {
+	flex-wrap: nowrap;
+	padding-bottom: 0.75rem;
+	border-bottom: 1px solid var(--casa-border-faint);
+	overflow-x: auto;
+	scrollbar-width: none;
+
+	> .button {
+		flex: none;
+	}
+}
+
+// the status of the save bar: quiet, and it gives way to the buttons on a phone
+.save-bar-status {
+	min-width: 0;
+	margin-bottom: 0;
+	color: var(--casa-text-secondary);
+}
+
 .close {
     height: 2rem;
     width: 2rem;

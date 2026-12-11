@@ -21,13 +21,13 @@ const SINKS = {
 	'modal.open': 'content',
 }
 // opens a modal with the options it is given, in the place of the argument
-const MODAL_OPENERS = { openWithEscape: 1 }
+const MODAL_OPENERS = { openWithEscape: 1, openFromSettings: 1 }
 // and the components that take the same as a prop
 const COMPONENTS = ['bnotification', 'bmodal', 'bdialog', 'bsnackbar']
 const PROPS = ['message', 'content']
-// the file that hands on the options its callers wrote, which are checked as
+// the files that hand on the options their callers wrote, which are checked as
 // calls of modal.open
-const HANDS_ON = ['components/VirtualMachines/modalStack.js', 'modalStack.js']
+const HANDS_ON = ['components/VirtualMachines/modalStack.js', 'modalStack.js', 'components/settings/reopen.js']
 
 function walk(node, visit) {
 	if (Array.isArray(node)) {

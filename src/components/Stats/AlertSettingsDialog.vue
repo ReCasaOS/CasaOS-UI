@@ -54,6 +54,7 @@
 								@input="edit(i, 'minutes', $event)">
 						</label>
 					</div>
+					<p v-if="rule.key === 'cpu_high'" class="stats-rule-unit">{{ cpuUnit }}</p>
 					<p v-if="invalid(i, 'threshold')" :id="`${titleId}-t${i}`" class="stats-rule-bound">{{ $t('From {min} to {max}', { min: 1, max: 100 }) }}</p>
 					<p v-if="invalid(i, 'minutes')" :id="`${titleId}-m${i}`" class="stats-rule-bound">{{ $t('From {min} to {max}', { min: 1, max: 120 }) }}</p>
 				</fieldset>
@@ -103,6 +104,7 @@ export default {
 		source: { type: String, required: true },
 		itemId: { type: String, required: true },
 		itemName: { type: String, default: '' },
+		itemKind: { type: String, default: '' },
 		// the item left the list while the dialog was open: nothing more is saved for it
 		itemGone: { type: Boolean, default: false },
 	},
@@ -120,6 +122,13 @@ export default {
 		}
 	},
 	computed: {
+		// what the services compare a processor threshold with: never the page's per-core percent
+		cpuUnit() {
+			if (this.itemKind === 'vm') {
+				return this.$t('Percent of its virtual processors.')
+			}
+			return this.itemKind === 'host' ? this.$t('Percent of the whole machine.') : this.$t('Percent of its processor limit, or of the whole machine when it has none.')
+		},
 		allValid() {
 			return this.rules.every(rule => inBounds(rule.threshold, 'threshold') && inBounds(rule.minutes, 'minutes'))
 		},
@@ -335,6 +344,12 @@ export default {
 	span {
 		flex: 1 1 10rem;
 	}
+}
+
+.stats-rule-unit {
+	margin: 0.25rem 0;
+	color: var(--casa-text-hint);
+	font-size: 0.8125rem;
 }
 
 .stats-rule-bound {

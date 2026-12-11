@@ -19,7 +19,7 @@
 				while it is saved: the answer replaces what is in the field -->
 			<b-input v-model="text" :aria-label="$t('Folders left out, one per line')" :disabled="!loaded || busy" placeholder="/mnt/nas" size="is-small" type="textarea"></b-input>
 			<p class="_has-text-gray is-size-7">
-				{{ $t('The full path of the folder on this box, not the one inside the app. Everything in it is left out, and a restore does not write to it. A larger folder that contains it is left out whole when an app mounts it. Backups already taken keep what they copied.') }}
+				{{ $t('The full path of the folder on this box, not the one inside the app. Everything in it is left out, and a restore does not write to it. When an app mounts a larger folder that contains it, the rest of that folder is copied and only this one is left out. Backups already taken keep what they copied.') }}
 			</p>
 		</div>
 

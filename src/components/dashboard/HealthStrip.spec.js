@@ -1,6 +1,7 @@
-// @vitest-environment happy-dom
 import { mount } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+// @vitest-environment happy-dom
+import Buefy from 'buefy'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { reactive } from 'vue'
 import { openFleet } from '@/components/Fleet/entry'
 import { openStatistics } from '@/components/Stats/entry'
@@ -37,10 +38,11 @@ const hardwareInfo = {
 }
 
 // the tests of the tiles mount the compact option; the rich cards have their own
-function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, rebuildJob, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users, compactTiles = true } = {}) {
+function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, rebuildJob, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users, compactTiles = true, plugins = [] } = {}) {
 	return mount(HealthStrip, {
 		props: { compactTiles },
 		global: {
+			plugins,
 			mocks: {
 				$t: (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, name) => params[name]) : key),
 				$store: store || { getters, state: { hardwareInfo } },
@@ -141,11 +143,19 @@ describe('health strip', () => {
 		expect(wrapper.text()).toContain(new Date('2026-01-02T03:00:00Z').toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))
 	})
 
-	it('keeps the compact tiles to the measures with a tile when the box has a graphics card', () => {
-		const gpuCard = { index: 0, address: '0000:08:00.0', vendor: 'nvidia', name: 'NVIDIA GeForce RTX 3080', state: 'ok', load: 29 }
+	it('gives the graphics card a compact tile, as a phone shows no rich card', () => {
+		const gpuCard = { index: 0, address: '0000:08:00.0', vendor: 'nvidia', name: 'NVIDIA GeForce RTX 3080', state: 'ok', load: 29, memory_used: 1024 ** 3, memory_total: 10 * 1024 ** 3 }
 		const wrapper = strip({ store: { getters: owner, state: { hardwareInfo: { ...hardwareInfo, gpu: [gpuCard] } } } })
-		const keys = wrapper.vm.tiles.map(tile => tile.key)
-		expect(keys).toEqual(['cpu', 'mem', 'storage', 'net', 'backup'])
+		expect(wrapper.vm.tiles.map(tile => tile.key)).toContain('gpu')
+		const tile = wrapper.vm.tiles.find(t => t.key === 'gpu')
+		expect(tile).toMatchObject({ value: '29 %', bar: 29 })
+		expect(tile.detail).toMatch(/^GeForce RTX 3080 · .+ \/ .+$/)
+	})
+
+	it('says the state of a graphics card with no reading on its tile', () => {
+		const gpuCard = { index: 0, name: 'NVIDIA GeForce RTX 3080', state: 'reserved' }
+		const wrapper = strip({ store: { getters: owner, state: { hardwareInfo: { ...hardwareInfo, gpu: [gpuCard] } } } })
+		expect(wrapper.vm.tiles.find(t => t.key === 'gpu')).toMatchObject({ value: 'Reserved for virtual machines', bar: null, detail: 'GeForce RTX 3080' })
 	})
 
 	it('lists the system drive and the USB disks in the storage panel, and the apps go in the main column', () => {
@@ -2121,7 +2131,7 @@ describe('health strip, rich cards', () => {
 		withNet.unmount()
 	})
 
-	it('starts the history again on the interface the samples name when none was known at first', async () => {
+	it('draws the curves of the interface the samples name when none was known at first, from the same read', async () => {
 		statsApi.series.mockClear()
 		const withNet = { ...series, series: [...series.series, { chart: 'network', name: 'rx:eth0', points: [[1005, 10, 10, 10]] }, { chart: 'network', name: 'tx:eth0', points: [[1005, 5, 5, 5]] }] }
 		statsApi.series.mockResolvedValueOnce(withNet).mockResolvedValueOnce(withNet)
@@ -2131,9 +2141,153 @@ describe('health strip, rich cards', () => {
 
 		wrapper.vm.$options.sockets['casaos:system:utilization'].call(wrapper.vm, utilization(1010, 70))
 		await settle()
-		expect(statsApi.series).toHaveBeenCalledTimes(2)
+		expect(statsApi.series).toHaveBeenCalledTimes(1)
 		expect(wrapper.vm.curves.rx).toEqual([{ t: 1005, v: 10 }])
 		wrapper.unmount()
+	})
+
+	// #270: with no pick, the lead of two busy ports used to flip the followed interface and read the history again each time
+	it('keeps the interface it follows when two busy ports take the lead in turn, and reads the history once', async () => {
+		localStorage.removeItem('networkId')
+		statsApi.series.mockClear()
+		statsApi.series.mockResolvedValue(series)
+		const wrapper = strip({ compactTiles: false, store: { getters: owner, state: { hardwareInfo: { ...hardwareInfo, net: [] } } } })
+		onTestFinished(() => {
+			statsApi.series.mockReset()
+			statsApi.series.mockImplementation(() => Promise.reject(new Error('404')))
+			wrapper.unmount()
+		})
+		await settle()
+		const onUtilization = wrapper.vm.$options.sockets['casaos:system:utilization']
+		const lead = (time, one, other) => {
+			const payload = utilization(time, 70)
+			payload.Properties.sys_net = JSON.stringify([
+				{ name: 'eno1', bytesSent: one, bytesRecv: 0, time },
+				{ name: 'enp2s0', bytesSent: other, bytesRecv: 0, time },
+			])
+			return payload
+		}
+		onUtilization.call(wrapper.vm, lead(1010, 9e8, 1e8))
+		await settle()
+		expect(wrapper.vm.iface).toBe('eno1')
+		const reads = statsApi.series.mock.calls.length
+		// the busy one changes at every sample
+		for (const [i, [one, other]] of [[903e6, 106e6], [909e6, 109e6], [912e6, 115e6]].entries()) {
+			onUtilization.call(wrapper.vm, lead(1015 + i * 5, one, other))
+			await settle()
+			expect(wrapper.vm.iface).toBe('eno1')
+		}
+		expect(statsApi.series).toHaveBeenCalledTimes(reads)
+		expect(wrapper.vm.historyAvailable).toBe(true)
+	})
+
+	it('keeps the interface the home page first showed when the first sample puts another ahead', async () => {
+		localStorage.removeItem('networkId')
+		const net = [{ name: 'eno1', bytesSent: 9000, bytesRecv: 0, time: 1000 }, { name: 'enp2s0', bytesSent: 1000, bytesRecv: 0, time: 1000 }]
+		const wrapper = strip({ store: { getters: owner, state: { hardwareInfo: { ...hardwareInfo, net } } } })
+		expect(wrapper.vm.iface).toBe('eno1')
+		const payload = utilization(1005, 70)
+		payload.Properties.sys_net = JSON.stringify([{ ...net[0], bytesSent: 9100, time: 1005 }, { ...net[1], bytesSent: 10000, time: 1005 }])
+		wrapper.vm.$options.sockets['casaos:system:utilization'].call(wrapper.vm, payload)
+		expect(wrapper.vm.iface).toBe('eno1')
+		wrapper.unmount()
+	})
+
+	it('forgets the interface it followed when a sample lists none, as the Network widget does', () => {
+		localStorage.removeItem('networkId')
+		const wrapper = strip({ store: { getters: owner, state: { hardwareInfo: { ...hardwareInfo, net: [{ name: 'A', bytesSent: 1, bytesRecv: 1, time: 1000 }] } } } })
+		const onUtilization = wrapper.vm.$options.sockets['casaos:system:utilization']
+		const sample = (time, net) => {
+			const payload = utilization(time, 70)
+			payload.Properties.sys_net = JSON.stringify(net)
+			return payload
+		}
+		onUtilization.call(wrapper.vm, sample(1005, []))
+		onUtilization.call(wrapper.vm, sample(1010, [{ name: 'A', bytesSent: 1, bytesRecv: 1, time: 1010 }, { name: 'B', bytesSent: 9e6, bytesRecv: 9e6, time: 1010 }]))
+		expect(wrapper.vm.iface).toBe('B')
+		wrapper.unmount()
+	})
+
+	it('works no rate out of two interfaces that took the same place in turn', () => {
+		localStorage.removeItem('networkId')
+		const wrapper = strip({ store: { getters: owner, state: { hardwareInfo: { ...hardwareInfo, net: [] } } } })
+		const onUtilization = wrapper.vm.$options.sockets['casaos:system:utilization']
+		const sample = (time, net) => {
+			const payload = utilization(time, 70)
+			payload.Properties.sys_net = JSON.stringify(net)
+			return payload
+		}
+		onUtilization.call(wrapper.vm, sample(1005, [{ name: 'C', bytesSent: 1, bytesRecv: 1, time: 1005 }]))
+		// C leaves and B comes in its place between two samples
+		onUtilization.call(wrapper.vm, sample(1010, [{ name: 'B', bytesSent: 9e9, bytesRecv: 9e9, time: 1010 }]))
+		expect(wrapper.vm.iface).toBe('B')
+		expect(wrapper.vm.speed).toBeNull()
+		wrapper.unmount()
+	})
+
+	// CasaOS#291: Ethernet and Wi-Fi both up
+	const both = (time, byDefault = '') => {
+		const payload = utilization(time, 70)
+		payload.Properties.sys_net = JSON.stringify([
+			{ name: 'eth0', bytesSent: time * 1000, bytesRecv: time * 2000, time, default: byDefault === 'eth0' },
+			{ name: 'wlan0', bytesSent: time * 10, bytesRecv: time * 20, time, default: byDefault === 'wlan0' },
+		])
+		return payload
+	}
+	const picked = (net = []) => {
+		const $store = { getters: owner, state: reactive({ hardwareInfo: { ...hardwareInfo, net }, networkInterface: '' }) }
+		$store.commit = (type, name) => {
+			$store.state.networkInterface = name
+		}
+		return $store
+	}
+
+	it('follows the card of the default route, not the busiest (CasaOS#291)', () => {
+		const wrapper = strip({ store: picked() })
+		const onUtilization = wrapper.vm.$options.sockets['casaos:system:utilization']
+		onUtilization.call(wrapper.vm, both(1005, 'wlan0'))
+		onUtilization.call(wrapper.vm, both(1010, 'wlan0'))
+		expect(wrapper.vm.iface).toBe('wlan0')
+		expect(wrapper.vm.speed).toEqual({ up: 10, down: 20 })
+		wrapper.unmount()
+	})
+
+	it('takes a pick at once, with the speed of the last two reads, and keeps it for the account', async () => {
+		const users = { setCustomStorage: vi.fn(() => Promise.resolve()), getCustomStorage: () => Promise.reject(new Error('404')) }
+		const wrapper = strip({ store: picked(), users })
+		const onUtilization = wrapper.vm.$options.sockets['casaos:system:utilization']
+		onUtilization.call(wrapper.vm, both(1005, 'eth0'))
+		onUtilization.call(wrapper.vm, both(1010, 'eth0'))
+		expect(wrapper.vm.iface).toBe('eth0')
+
+		wrapper.vm.pickInterface('wlan0')
+		await wrapper.vm.$nextTick()
+		expect(wrapper.vm.iface).toBe('wlan0')
+		expect(wrapper.vm.speed).toEqual({ up: 10, down: 20 })
+		expect(users.setCustomStorage).toHaveBeenCalledWith('network_interface', { interface: 'wlan0' })
+
+		wrapper.vm.pickInterface('')
+		await wrapper.vm.$nextTick()
+		expect(wrapper.vm.iface).toBe('eth0')
+		wrapper.unmount()
+	})
+
+	it('takes a card on the compact tile from the keyboard', async () => {
+		const users = { setCustomStorage: vi.fn(() => Promise.resolve()), getCustomStorage: () => Promise.reject(new Error('404')) }
+		const wrapper = strip({ store: picked([{ name: 'eth0', time: 1000 }, { name: 'wlan0', time: 1000 }]), users, plugins: [Buefy] })
+		await wrapper.findAll('.tile .iface-picker .dropdown-item')[2].trigger('keydown.enter')
+		expect(users.setCustomStorage).toHaveBeenCalledWith('network_interface', { interface: 'wlan0' })
+		wrapper.unmount()
+	})
+
+	it('offers the choice on the compact Network tile only where there are two cards', () => {
+		const net = [{ name: 'eth0', time: 1000 }, { name: 'wlan0', time: 1000 }]
+		const two = strip({ store: picked(net) })
+		expect(two.find('.tile .iface-picker').exists()).toBe(true)
+		two.unmount()
+		const one = strip({ store: picked([net[0]]) })
+		expect(one.find('.iface-picker').exists()).toBe(false)
+		one.unmount()
 	})
 
 	it('shows the cards without curves when the history cannot be read', async () => {

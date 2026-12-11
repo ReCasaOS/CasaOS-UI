@@ -1,16 +1,18 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import ComposeConfig from './ComposeConfig.vue'
 
 vi.mock('@/service/appInfo', () => ({ default: { supports: vi.fn().mockResolvedValue(false) } }))
 
-const { card, cardSummary, checkStep, counted, showPorts } = ComposeConfig.methods
+const { card, cardSummary, checkStep, counted, showPorts, memoryText, sectionIn, pick, onSectionKey, discard, outputConfigDataCommands, tabIn, visible, panelOf, showService } = ComposeConfig.methods
 
-// the form as the methods see it: nothing folded or opened by hand yet
+// the form as the methods see it: no section picked by hand yet
 function form(over = {}) {
-	return {
-		folds: {},
-		narrow: false,
+	const context = {
+		sections: {},
+		showAll: false,
+		$nextTick: run => run(),
+		scrollToSection: vi.fn(),
 		labelsSupported: false,
 		totalMemory: 8192,
 		baseUrl: 'box.lan',
@@ -24,20 +26,59 @@ function form(over = {}) {
 		newerVersions: () => [],
 		counted,
 		showPorts,
+		memoryText,
 		...over,
 	}
+	context.sectionIn = key => sectionIn.call(context, key)
+	context.pick = (key, id) => pick.call(context, key, id)
+	context.tabIn = key => tabIn.call(context, key)
+	context.showService = key => showService.call(context, key)
+	return context
 }
 
 const service = (over = {}) => ({ image: 'nginx:1.27', network_mode: 'bridge', ports: [], volumes: [], environment: [], devices: [], command: [], cap_add: [], deploy: { resources: { limits: {} } }, ...over })
 
-describe('the cards of the settings form', () => {
-	it('starts with the essential cards open and the rest folded; on a phone with the first one only', () => {
-		const open = context => ['image', 'general', 'network', 'volumes', 'environment', 'devices', 'resources', 'container'].filter(id => card.call(context, 'web', id, service(), {}).open)
-		expect(open(form())).toEqual(['image', 'general', 'network', 'volumes', 'environment'])
-		expect(open(form({ narrow: true }))).toEqual(['image'])
+describe('the sections of the settings form', () => {
+	it('shows the Image section first, and the one picked after that', () => {
+		const context = form()
+		expect(sectionIn.call(context, 'web')).toBe('image')
+		pick.call(context, 'web', 'resources')
+		expect(sectionIn.call(context, 'web')).toBe('resources')
+		// each service has its own
+		expect(sectionIn.call(context, 'db')).toBe('image')
+		// a service may be named as a key every object has
+		expect(sectionIn.call(context, 'constructor')).toBe('image')
 	})
 
-	it('colours the card that holds a refused field, a port of the Network card included, and says how many', () => {
+	it('moves between the entries of the list with the arrows, both ways round, Home and End, "Show all" first', () => {
+		const context = form()
+		const press = (key, index) => {
+			const event = { key, preventDefault: vi.fn() }
+			onSectionKey.call(context, event, 'web', index)
+			return event
+		}
+		expect(press('ArrowDown', 1).preventDefault).toHaveBeenCalled()
+		expect(context.sections.web).toBe('general')
+		press('ArrowUp', 1)
+		expect(context.showAll).toBe(true)
+		press('ArrowUp', 0)
+		expect(context.sections.web).toBe('container')
+		expect(context.showAll).toBe(false)
+		// the row of pills on a phone goes left and right
+		press('ArrowRight', 8)
+		expect(context.showAll).toBe(true)
+		press('ArrowRight', 0)
+		expect(context.sections.web).toBe('image')
+		press('End', 0)
+		expect(context.sections.web).toBe('container')
+		press('Home', 5)
+		expect(context.showAll).toBe(true)
+		// any other key is left to the page
+		expect(press('Tab', 0).preventDefault).not.toHaveBeenCalled()
+		expect(context.showAll).toBe(true)
+	})
+
+	it('colours the section that holds a refused field, a port of the Network section included, and says how many', () => {
 		const network = card.call(form(), 'web', 'network', service(), { 'host-0': 'in use', 'container-0': 'in use' })
 		expect(network.tone).toBe('is-bad')
 		expect(network.chip).toEqual({ text: '2 fields to correct', tone: 'is-bad' })
@@ -54,7 +95,7 @@ describe('the cards of the settings form', () => {
 		expect(card.call(context, 'web', 'environment', service({ labels: [{ container: 'a', host: 'b' }] }), {}).chip.text).toBe('1 field to correct')
 	})
 
-	it('says on the Image card how many newer versions the box found, and what is wrong first', () => {
+	it('says on the Image section how many newer versions the box found, and what is wrong first', () => {
 		const context = form({ newerVersions: () => [{ tag: '1.28' }, { tag: '2.0' }] })
 		expect(card.call(context, 'web', 'image', service(), {}).chip).toEqual({ text: '2 newer versions', tone: 'is-info' })
 		expect(card.call(context, 'web', 'image', service(), { Image1: 'required' }).chip.tone).toBe('is-bad')
@@ -62,30 +103,27 @@ describe('the cards of the settings form', () => {
 		expect(card.call(form({ newerVersions: () => [{ tag: '1.28' }] }), 'web', 'image', service(), {}).chip.text).toBe('1 newer version')
 	})
 
-	it('opens the cards a failed check points at, and leaves them open once the field is right', async () => {
-		const scrollIntoView = vi.fn()
-		const hidden = vi.fn()
-		const context = form({
-			narrow: true,
-			configData: { services: { web: service() } },
-			$refs: { webvalida: [{ validate: async () => ({ valid: false, errors: { 'host-0': 'in use', 'Name': 'not a name' } }) }] },
-			$nextTick: run => run(),
-			// the first refused card is on the tab of another service, which is not shown
-			$el: { querySelectorAll: selector => (selector === '.fold-card.is-flagged' ? [{ offsetParent: null, scrollIntoView: hidden }, { offsetParent: {}, scrollIntoView }] : []) },
-		})
-		expect(await checkStep.call(context)).toEqual([false])
-		// the screen follows the card that opened, the one in view
-		expect(scrollIntoView).toHaveBeenCalled()
-		expect(hidden).not.toHaveBeenCalled()
-		expect(card.call(context, 'web', 'network', service(), {}).open).toBe(true)
-		expect(card.call(context, 'web', 'container', service(), {}).open).toBe(true)
-		expect(card.call(context, 'web', 'volumes', service(), {}).open).toBe(false)
+	it('shows the first section a failed check points at, unless the one in view holds a refused field too', async () => {
+		const checked = async (errors, inView) => {
+			const context = form({
+				configData: { services: { web: service() } },
+				$refs: { webvalida: [{ validate: async () => ({ valid: false, errors }) }] },
+			})
+			if (inView)
+				context.sections.web = inView
+			expect(await checkStep.call(context)).toEqual([false])
+			return sectionIn.call(context, 'web')
+		}
+		// Network comes before Container in the list
+		expect(await checked({ 'Name': 'not a name', 'host-0': 'in use' })).toBe('network')
+		expect(await checked({ Name: 'not a name' }, 'volumes')).toBe('container')
+		expect(await checked({ 'Name': 'not a name', 'host-0': 'in use' }, 'container')).toBe('container')
 	})
 
 	it('goes to the tab of the service that holds the refused field, unless the tab in view holds one too', async () => {
 		const answer = errors => [{ validate: async () => ({ valid: Object.keys(errors).length === 0, errors }) }]
 		const checked = async (refs, tabInView) => {
-			const context = form({ shown: '', tabInView, configData: { services: { web: service(), db: service() } }, $refs: refs, $nextTick: run => run(), $el: { querySelectorAll: () => [] } })
+			const context = form({ shown: '', tabInView, configData: { services: { web: service(), db: service() } }, $refs: refs })
 			await checkStep.call(context)
 			return context.shown
 		}
@@ -105,16 +143,226 @@ describe('the cards of the settings form', () => {
 		expect(inView('db', undefined)).toBe('web')
 	})
 
-	it('keeps a card as the person left it', () => {
-		const context = form({ folds: { 'web/image': false, 'web/resources': true } })
-		expect(card.call(context, 'web', 'image', service(), {}).open).toBe(false)
-		expect(card.call(context, 'web', 'resources', service(), {}).open).toBe(true)
-	})
-
-	it('says Privileged on the folded Resources card', () => {
+	it('says Privileged in the list, whatever section is in view', () => {
 		const made = card.call(form({ cardSummary }), 'web', 'resources', service({ privileged: true }), {})
 		expect(made.tone).toBe('is-warn')
 		expect(made.summary).toContain('Privileged')
+	})
+
+	it('shows the Network section of every service when the box refuses a port', () => {
+		const handler = ComposeConfig.watch['errInfo.ports_in_use'].handler
+		const context = { sections: { web: 'resources' }, configData: { services: { web: {}, db: {} } } }
+		handler.call(context, { tcp: [], udp: [] })
+		expect(context.sections).toEqual({ web: 'resources' })
+		handler.call(context, { tcp: ['8080'], udp: [] })
+		expect(context.sections).toEqual({ web: 'network', db: 'network' })
+		// the shape the API declares
+		const upper = { sections: {}, configData: { services: { web: {} } } }
+		handler.call(upper, { TCP: [], UDP: ['53'] })
+		expect(upper.sections).toEqual({ web: 'network' })
+	})
+
+	it('reads the memory limit out, empty for the whole memory of the box', () => {
+		const context = form()
+		const read = memory => memoryText.call(context, service({ deploy: { resources: { limits: { memory } } } }))
+		expect(read('2048')).toBe('2 GB')
+		expect(read(512)).toBe('512 MB')
+		expect(read('768M')).toBe('768 MB')
+		expect(read(8192)).toBe('')
+		expect(read(undefined)).toBe('')
+	})
+})
+
+describe('every section of the settings form on one page', () => {
+	const KEY = 'casaos-settings-show-all'
+	const SECTIONS = ['image', 'general', 'network', 'volumes', 'environment', 'devices', 'resources', 'container']
+	const answer = errors => [{ validate: async () => ({ valid: Object.keys(errors).length === 0, errors }) }]
+	afterEach(() => localStorage.clear())
+
+	it('shows every section in "Show all", and only the one picked otherwise', () => {
+		const context = form()
+		const inView = () => SECTIONS.filter(id => visible.call(context, 'web', id))
+		expect(inView()).toEqual(['image'])
+		pick.call(context, 'web', 'all')
+		expect(inView()).toEqual(SECTIONS)
+		expect(tabIn.call(context, 'web')).toBe('all')
+		// one choice for the dialog: the tab of every service has it
+		expect(tabIn.call(context, 'db')).toBe('all')
+	})
+
+	it('goes back to one section at a time when one is picked', () => {
+		const context = form()
+		pick.call(context, 'web', 'all')
+		pick.call(context, 'web', 'volumes')
+		expect(context.showAll).toBe(false)
+		expect(tabIn.call(context, 'web')).toBe('volumes')
+		expect(SECTIONS.filter(id => visible.call(context, 'web', id))).toEqual(['volumes'])
+	})
+
+	it('makes a tab panel of each section, or of all of them together, never of both', () => {
+		const context = form()
+		expect(panelOf.call(context, 'web', 'volumes')).toEqual({ 'role': 'tabpanel', 'aria-labelledby': 'cc-tab-web-volumes' })
+		expect(panelOf.call(context, 'web', 'all')).toEqual({})
+		context.showAll = true
+		expect(panelOf.call(context, 'web', 'volumes')).toEqual({})
+		expect(panelOf.call(context, 'web', 'all')).toEqual({ 'role': 'tabpanel', 'aria-labelledby': 'cc-tab-web-all' })
+	})
+
+	it('keeps the choice for this browser and reads it back, one section at a time without one', () => {
+		expect(ComposeConfig.data().showAll).toBe(false)
+		const context = form()
+		pick.call(context, 'web', 'all')
+		expect(localStorage.getItem(KEY)).toBe('true')
+		expect(ComposeConfig.data().showAll).toBe(true)
+		pick.call(context, 'web', 'network')
+		expect(ComposeConfig.data().showAll).toBe(false)
+	})
+
+	it('works where the browser refuses to read or write its storage', () => {
+		const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+			throw new Error('denied')
+		})
+		const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+			throw new Error('denied')
+		})
+		try {
+			expect(ComposeConfig.data().showAll).toBe(false)
+			const context = form()
+			pick.call(context, 'web', 'all')
+			expect(context.showAll).toBe(true)
+		} finally {
+			get.mockRestore()
+			set.mockRestore()
+		}
+	})
+
+	it('scrolls to the first section a failed check points at, and stays on "Show all"', async () => {
+		const context = form({
+			showAll: true,
+			shown: '',
+			tabInView: 'web',
+			configData: { services: { web: service() } },
+			$refs: { webvalida: answer({ 'Name': 'not a name', 'host-0': 'in use' }) },
+		})
+		await checkStep.call(context)
+		expect(context.scrollToSection).toHaveBeenCalledWith('web', 'network')
+		expect(context.showAll).toBe(true)
+		expect(localStorage.getItem(KEY)).toBeNull()
+	})
+
+	it('goes to the tab of the service to correct and scrolls there', async () => {
+		const context = form({
+			showAll: true,
+			shown: '',
+			tabInView: 'web',
+			configData: { services: { web: service(), db: service() } },
+			$refs: { webvalida: answer({}), dbvalida: answer({ Name: 'not a name' }) },
+		})
+		await checkStep.call(context)
+		expect(context.shown).toBe('db')
+		// the window's Terminal & Logs and the stable tag follow the service on screen
+		expect(context.current_service).toBe('db')
+		expect(context.scrollToSection).toHaveBeenCalledExactlyOnceWith('db', 'container')
+	})
+
+	it('scrolls nowhere when nothing is refused, or with one section at a time', async () => {
+		const checked = async (showAll, errors) => {
+			const context = form({ showAll, shown: '', tabInView: 'web', configData: { services: { web: service() } }, $refs: { webvalida: answer(errors) } })
+			await checkStep.call(context)
+			return context.scrollToSection
+		}
+		expect(await checked(true, {})).not.toHaveBeenCalled()
+		expect(await checked(false, { Name: 'not a name' })).not.toHaveBeenCalled()
+	})
+
+	it('scrolls to Network when the box refuses a port', () => {
+		const context = form({ showAll: true, tabInView: 'web', configData: { services: { web: {} } } })
+		ComposeConfig.watch['errInfo.ports_in_use'].handler.call(context, { tcp: ['8080'], udp: [] })
+		expect(context.scrollToSection).toHaveBeenCalledWith('web', 'network')
+		expect(context.showAll).toBe(true)
+	})
+
+	it('goes to the tab of a service that publishes the refused port, unless the one in view does', () => {
+		const port = (published, protocol = 'tcp') => ({ published, protocol, target: 80 })
+		const refused = (val, services, showAll = true) => {
+			const context = form({ showAll, shown: '', tabInView: 'web', configData: { services } })
+			ComposeConfig.watch['errInfo.ports_in_use'].handler.call(context, val)
+			return context
+		}
+		const services = { web: { ports: [port('8080'), port('53')] }, db: { ports: [port('5432'), port('53', 'udp')] } }
+		const other = refused({ tcp: ['5432'], udp: [] }, services)
+		expect(other.shown).toBe('db')
+		expect(other.current_service).toBe('db')
+		expect(other.scrollToSection).toHaveBeenCalledExactlyOnceWith('db', 'network')
+		// the same number on the other protocol is another port
+		expect(refused({ TCP: [], UDP: ['53'] }, services).shown).toBe('db')
+		expect(refused({ tcp: ['8080', '5432'] }, services).shown).toBe('')
+		// no service publishes it: the tab stays
+		expect(refused({ tcp: ['9'] }, services).shown).toBe('')
+		// the same with one section at a time
+		expect(refused({ tcp: ['5432'] }, services, false).shown).toBe('db')
+	})
+})
+
+describe('the save bar of the settings form', () => {
+	it('leaves the name of a store app as it is when its field is only gone through', () => {
+		const { setTitle } = ComposeConfig.methods
+		const context = { configData: { 'x-casaos': { title: { en_us: 'Demo' } } } }
+		setTitle.call(context, 'Demo')
+		expect(context.configData['x-casaos'].title).toEqual({ en_us: 'Demo' })
+		setTitle.call(context, 'My demo')
+		expect(context.configData['x-casaos'].title).toEqual({ en_us: 'Demo', custom: 'My demo' })
+	})
+
+	const file = 'services:\n  web:\n    image: nginx:1.27\n'
+	// the form writes its file, as the deep watcher does after each change
+	const writer = () => {
+		const said = []
+		const context = { baseline: null, dockerComposeCommands: file, $emit: (event, value) => said.push([event, value]) }
+		const write = data => outputConfigDataCommands.call(context, data)
+		return { context, said, write }
+	}
+	const data = image => ({ services: { web: { ...service({ image }), deploy: { resources: { limits: { memory: 4096 } } } } } })
+
+	it('has no changes for the file as it was read, and has some once a field differs, until it is back', () => {
+		const { said, write } = writer()
+		write(data('nginx:1.27'))
+		write(data('nginx:1.28'))
+		write(data('nginx:1.27'))
+		expect(said.filter(([event]) => event === 'dirty').map(([, value]) => value)).toEqual([false, true, false])
+		// the file goes last: the parent keeps the latest one
+		expect(said.at(-1)[0]).toBe('updateDockerComposeCommands')
+	})
+
+	it('discards by reading the file again from the defaults of the form', () => {
+		const parseComposeYaml = vi.fn()
+		const context = {
+			dockerComposeCommands: file,
+			configData: { 'x-casaos': { hostname: 'typed.example' } },
+			parseComposeYaml,
+			$options: ComposeConfig,
+		}
+		discard.call(context)
+		expect(parseComposeYaml).toHaveBeenCalledWith(file)
+		// the person stays on the tab of the service they were on
+		const second = {
+			dockerComposeCommands: file,
+			current_service: 'db',
+			configData: {},
+			$options: ComposeConfig,
+			parseComposeYaml() {
+				this.configData.services = { web: {}, db: {} }
+				this.current_service = 'web'
+			},
+		}
+		discard.call(second)
+		expect(second.current_service).toBe('db')
+		// what the person typed in a field the file does not have is gone too
+		expect(context.configData['x-casaos'].hostname).toBe('')
+		// an app being installed has no file to go back to
+		const none = { dockerComposeCommands: null, parseComposeYaml: vi.fn() }
+		discard.call(none)
+		expect(none.parseComposeYaml).not.toHaveBeenCalled()
 	})
 })
 
@@ -184,7 +432,7 @@ services:
 	})
 })
 
-describe('what a card says of itself', () => {
+describe('what a section says of itself', () => {
 	const said = (id, fields, context = form()) => cardSummary.call(context, id, 'web', service(fields))
 
 	it('counts the variables and the commands and never shows what they hold', () => {

@@ -7,6 +7,7 @@
 		<!-- Content Start -->
 		<div class="contents  pt-55 contextmenu-canvas" @contextmenu.prevent="openHomeContaxtMenu">
 			<div class="container">
+				<DiscordInvite v-if="!barData.discord_invite_closed" @close="closeDiscordInvite" />
 				<!-- the beta dashboard is opt-in (Settings); the classic one stays the default -->
 				<!-- keyed by the rights: what a part decided at its creation (its widgets, cards, timers) is decided again when they change -->
 				<DashboardBeta v-if="barData.dashboard_beta && readsAModule && !hardwareInfoLoading" :key="access" :compact-tiles="Boolean(barData.dashboard_compact_tiles)" @leave="setDashboardBeta(false)" @searchBarChange="handleSearchBarChange" />
@@ -70,7 +71,9 @@ import { nanoid } from 'nanoid'
 import { defineAsyncComponent } from 'vue'
 import AppSection from '@/components/Apps/AppSection.vue'
 import CoreService from '@/components/CoreService.vue'
+import { loadAccountNetInterface } from '@/components/dashboard/netInterface'
 import DashboardBeta from '@/components/DashboardBeta.vue'
+import DiscordInvite from '@/components/DiscordInvite.vue'
 import FilePanel from '@/components/filebrowser/FilePanel.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import UpdateCompleteModal from '@/components/settings/UpdateCompleteModal.vue'
@@ -78,7 +81,7 @@ import SideBar from '@/components/SideBar.vue'
 import { createPoller } from '@/components/Stats/poller'
 import TopBar from '@/components/TopBar.vue'
 import events from '@/events/events'
-import { builtinOpensInNewTab, FILES_LAUNCH_ID } from '@/mixins/app/appLaunchPreference'
+import { builtinOpensInNewTab, FILES_LAUNCH_ID, loadAccountAppLaunch } from '@/mixins/app/appLaunchPreference'
 import { mixin } from '@/mixins/mixin'
 import { knownLanguage } from '@/plugins/language'
 import { openPage } from '@/router/pageTabs'
@@ -96,6 +99,7 @@ export default {
 		SearchBar,
 		AppSection,
 		DashboardBeta,
+		DiscordInvite,
 		TopBar,
 		CoreService,
 		FilePanel,
@@ -189,6 +193,9 @@ export default {
 		 * @return {*}
 		 */
 		async getConfig() {
+			this.loadAppLaunch()
+			// the account's network card (CasaOS#291), not awaited either: the home does not wait for it
+			loadAccountNetInterface(this.$api, this.$store)
 			let systemConfig = await this.$api.users.getCustomStorage('system')
 			if (systemConfig.data.success != 200 || systemConfig.data.data == '') {
 				const barData = {
@@ -221,6 +228,11 @@ export default {
 			this.isLoading = false
 		},
 
+		// The account's App launching choice, kept on the box (CasaOS#276). Not awaited: the home does not wait for it.
+		loadAppLaunch() {
+			return loadAccountAppLaunch(this.$api, this.$store)
+		},
+
 		/**
 		 * @description: Show SideBar
 		 * @param {*}
@@ -243,6 +255,15 @@ export default {
 				search_switch: searchSwitch,
 			}
 
+			const saveRes = await this.$api.users.setCustomStorage('system', this.barData)
+			if (saveRes.data.success === 200) {
+				this.barData = saveRes.data.data
+			}
+		},
+
+		// closed once, the invitation stays closed for this account: kept with its other system settings, a call every role may make
+		async closeDiscordInvite() {
+			this.barData = { ...this.barData, discord_invite_closed: true }
 			const saveRes = await this.$api.users.setCustomStorage('system', this.barData)
 			if (saveRes.data.success === 200) {
 				this.barData = saveRes.data.data

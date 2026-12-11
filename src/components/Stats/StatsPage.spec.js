@@ -20,6 +20,8 @@ vi.mock('@/service/stats', () => ({
 	STATS_SOURCES: ['app_management', 'virt_management', 'core'],
 	statsApi: { list: vi.fn(), series: vi.fn(), alerts: vi.fn(), setAlerts: vi.fn() },
 }))
+// the titles and icons of the apps, as the Logs page lists them
+vi.mock('@/service/logs', () => ({ logsApi: { apps: vi.fn(() => Promise.resolve({ ok: true, status: 200, data: [{ app: 'immich', title: { en_us: 'Immich' }, icon: null, services: [] }] })) } }))
 vi.mock('@/components/VirtualMachines/entry', () => ({ hasVirtualMachines: vi.fn() }))
 vi.mock('vue3-apexcharts', () => ({ __esModule: true, default: { name: 'ApexStub', props: ['options', 'series', 'type', 'height'], render: () => null } }))
 
@@ -52,9 +54,12 @@ function serve(answers) {
 }
 const defaults = () => ({ app_management: body([jelly, plex]), virt_management: body([vm]), core: body([host]) })
 
+// the account's own settings: the processor's unit is kept there
+const users = { getCustomStorage: vi.fn(() => Promise.resolve({ data: { data: {} } })), setCustomStorage: vi.fn(() => Promise.resolve({})) }
+
 let wrapper
 async function mountPage(props = {}) {
-	wrapper = mount(StatsPage, { props, attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER } } })
+	wrapper = mount(StatsPage, { props, attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER, $api: { users } } } })
 	await flushPromises()
 	return wrapper
 }
@@ -169,16 +174,18 @@ describe('the list of the Statistics page', () => {
 	it('renders names as text', async () => {
 		serve({ ...defaults(), app_management: body([anItem({ name: HOSTILE })]) })
 		await mountPage()
-		expect(document.querySelector('.stats-list img')).toBeNull()
+		// the one picture of the line is the app's icon
+		expect(document.querySelector('.stats-list img:not(.app-tree-icon)')).toBeNull()
 		expect(document.querySelector('.stats-select img')).toBeNull()
 		expect(document.querySelector('.stats-list .stats-item-name').textContent).toBe(HOSTILE)
 	})
 
-	it('shows an application container as "application / service"', async () => {
+	it('shows an app of one container under the name of the app, with nothing to open', async () => {
 		serve({ ...defaults(), app_management: body([anItem({ id: 'app:dozzle:app:1', name: 'app', app: 'dozzle' })]) })
 		await mountPage()
-		expect(document.querySelector('.stats-list .stats-item-name').textContent).toBe('dozzle / app')
-		expect(document.querySelector('.stats-name').textContent).toBe('dozzle / app')
+		expect(document.querySelector('.stats-list .stats-item-name').textContent).toBe('dozzle')
+		expect(document.querySelector('.stats-name').textContent).toBe('dozzle')
+		expect(document.querySelector('.stats-list .app-tree-expand')).toBeNull()
 	})
 
 	it('selects the initial item, else the first one', async () => {
@@ -350,7 +357,7 @@ describe('the refresh of the list', () => {
 	it('goes every 5 s, once at a time, and pauses while hidden', async () => {
 		const slow = deferred()
 		serve({ ...defaults(), core: slow.promise })
-		wrapper = mount(StatsPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER } } })
+		wrapper = mount(StatsPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER, $api: { users } } } })
 		await tick(0)
 		expect(statsApi.list).toHaveBeenCalledTimes(3)
 		await tick(60000)
@@ -372,7 +379,7 @@ describe('the refresh of the list', () => {
 	})
 
 	it('clears its timer on unmount', async () => {
-		wrapper = mount(StatsPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER } } })
+		wrapper = mount(StatsPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER, $api: { users } } } })
 		await tick(0)
 		expect(vi.getTimerCount()).toBeGreaterThan(0)
 		wrapper.unmount()
@@ -413,7 +420,7 @@ describe('the header, the periods and the figures', () => {
 
 	const tick = ms => vi.advanceTimersByTimeAsync(ms)
 	async function open(props = {}) {
-		wrapper = mount(StatsPage, { props, attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER } } })
+		wrapper = mount(StatsPage, { props, attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER, $api: { users } } } })
 		await tick(0)
 		return wrapper
 	}
@@ -734,7 +741,7 @@ describe('the alerts of the page', () => {
 
 	const tick = ms => vi.advanceTimersByTimeAsync(ms)
 	async function open(props = {}) {
-		wrapper = mount(StatsPage, { props, attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER } } })
+		wrapper = mount(StatsPage, { props, attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER, $api: { users } } } })
 		await tick(0)
 		return wrapper
 	}
@@ -880,7 +887,7 @@ describe('the alerts of the page', () => {
 
 		it('closes the dialog at the first Escape and the page at the second', async () => {
 			vi.useRealTimers()
-			host = mount({ render: () => null }, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER } } })
+			host = mount({ render: () => null }, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER, $api: { users } } } })
 			openStatistics(host.vm.$buefy, { appLaunchInIframe: true, appLaunchExceptions: [] })
 			await vi.waitFor(() => expect(isShown('.stats-page')).toBe(true))
 			await flushPromises()
@@ -1019,7 +1026,7 @@ describe('the charts across a poll of the list', () => {
 	})
 
 	it('are not built again when the list answers with new objects', async () => {
-		wrapper = mount(StatsPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER } } })
+		wrapper = mount(StatsPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: OWNER, $api: { users } } } })
 		await vi.advanceTimersByTimeAsync(0)
 		const before = wrapper.vm.charts
 		expect(before.length).toBeGreaterThan(0)
@@ -1082,5 +1089,136 @@ describe('the word for a crashed item', () => {
 		await mountPage()
 		const words = [...document.querySelectorAll('.stats-list .is-sr-only')].map(el => el.textContent)
 		expect(words).toEqual(['Exited with an error', 'Crashed'])
+	})
+})
+
+describe('an app of several containers', () => {
+	const server = anItem({ id: 'app:immich:server:1', name: 'server', app: 'immich', cpu_percent: 30, alerts: 1 })
+	const redis = anItem({ id: 'app:immich:redis:1', name: 'redis', app: 'immich', cpu_percent: 5 })
+	const IMMICH = 'app_management|app:immich'
+	const seriesCalls = () => statsApi.series.mock.calls.map(c => c[1]).sort()
+	const fold = () => document.querySelector('.stats-list .app-tree-expand')
+	const settingsButton = () => [...document.querySelectorAll('.stats-head button')].find(b => b.textContent.trim() === 'Alert settings')
+
+	beforeEach(() => {
+		document.body.innerHTML = ''
+		vi.clearAllMocks()
+		hasVirtualMachines.mockResolvedValue(true)
+		statsApi.series.mockImplementation((source, id) => Promise.resolve(seriesWith({ 'cpu/total': id === server.id ? 30 : 5 })))
+		statsApi.alerts.mockResolvedValue(anAlerts())
+		serve({ ...defaults(), app_management: body([jelly, server, redis]) })
+	})
+	afterEach(() => {
+		wrapper?.unmount()
+		wrapper = null
+	})
+
+	it('is one line under its title, folded over its containers, and adds their processor and alerts', async () => {
+		await mountPage({ initialItem: IMMICH })
+		expect(names()).toEqual(['Immich', 'Jellyfin', 'Debian', 'This machine'])
+		const row = [...document.querySelectorAll('.stats-list .stats-item')].find(b => b.textContent.includes('Immich'))
+		expect(row.textContent).toContain('35%')
+		expect(row.textContent).toContain('1 alert')
+		expect(fold().getAttribute('aria-expanded')).toBe('false')
+		expect(document.querySelectorAll('.stats-list .app-tree-expand')).toHaveLength(1)
+	})
+
+	it('shows the whole app: the sum of its containers, without alert settings', async () => {
+		await mountPage({ initialItem: IMMICH })
+		expect(pressed()).toEqual(['Immich'])
+		expect(seriesCalls()).toEqual([redis.id, server.id])
+		expect(document.querySelector('.stats-figures dd').textContent).toBe('35%')
+		expect(settingsButton()).toBeUndefined()
+	})
+
+	it('shows one container once the app is opened on it', async () => {
+		await mountPage({ initialItem: IMMICH })
+		fold().click()
+		await flushPromises()
+		expect(names()).toEqual(['Immich', 'redis', 'server', 'Jellyfin', 'Debian', 'This machine'])
+		statsApi.series.mockClear()
+		;[...document.querySelectorAll('.stats-list .stats-item')].find(b => b.textContent.includes('server')).click()
+		await flushPromises()
+		expect(pressed()).toEqual(['server'])
+		expect(seriesCalls()).toEqual([server.id])
+		expect(document.querySelector('.stats-figures dd').textContent).toBe('30%')
+		expect(settingsButton()).toBeDefined()
+	})
+
+	it('leaves out a container that is gone, but says the measurements failed when one does not answer', async () => {
+		statsApi.series.mockImplementation((source, id) => id === redis.id ? Promise.reject(failure(404)) : Promise.resolve(seriesWith({ 'cpu/total': 30 })))
+		await mountPage({ initialItem: IMMICH })
+		expect(document.querySelector('.stats-figures dd').textContent).toBe('30%')
+		wrapper.unmount()
+		statsApi.series.mockImplementation((source, id) => id === redis.id ? Promise.reject(failure(503)) : Promise.resolve(seriesWith({ 'cpu/total': 30 })))
+		await mountPage({ initialItem: IMMICH })
+		expect(document.querySelector('.stats-figures')).toBeNull()
+		expect(document.querySelector('.stats-series-error').textContent).toContain('The measurements could not be read.')
+	})
+
+	it('opens the app of a container a notification asks for', async () => {
+		await mountPage()
+		window.dispatchEvent(new CustomEvent('stats-open-item', { detail: redis.id }))
+		await flushPromises()
+		expect(fold().getAttribute('aria-expanded')).toBe('true')
+		expect(pressed()).toEqual(['redis'])
+	})
+})
+
+describe('the processor as a share of the machine', () => {
+	const busy = anItem({ id: 'app:plex:web:1', name: 'Plex', cpu_percent: 300 })
+	const plexCpu = () => [...document.querySelectorAll('.stats-list .stats-item')].find(b => b.textContent.includes('Plex')).querySelector('.stats-item-cpu').textContent
+	const modeButton = label => [...document.querySelectorAll('.stats-cpu-mode button')].find(b => b.textContent.trim() === label)
+	const hostScale = (scale) => {
+		statsApi.series.mockImplementation((source, id) => source === 'core' && id === 'host' && scale !== undefined
+			? (scale instanceof Error ? Promise.reject(scale) : Promise.resolve(aSeries({ id: 'host', scale })))
+			: new Promise(() => {}))
+	}
+
+	beforeEach(() => {
+		document.body.innerHTML = ''
+		vi.clearAllMocks()
+		hasVirtualMachines.mockResolvedValue(true)
+		serve({ ...defaults(), app_management: body([jelly, busy]) })
+		users.getCustomStorage.mockResolvedValue({ data: { data: {} } })
+		hostScale({ cpu: 'percent_of_one_core', cpu_allocation: 4 })
+	})
+	afterEach(() => {
+		wrapper?.unmount()
+		wrapper = null
+	})
+
+	it('shows the percent of one core by default, without reading the cores of the machine', async () => {
+		await mountPage()
+		expect(plexCpu()).toBe('300%')
+		expect(modeButton('% of one core').getAttribute('aria-pressed')).toBe('true')
+		expect(statsApi.series.mock.calls.some(c => c[0] === 'core')).toBe(false)
+	})
+
+	it('divides by the cores of the machine once asked, and keeps the choice for the account', async () => {
+		await mountPage()
+		modeButton('% of the machine').click()
+		await flushPromises()
+		expect(plexCpu()).toBe('75%')
+		expect(statsApi.series).toHaveBeenCalledWith('core', 'host', '15m')
+		expect(users.setCustomStorage).toHaveBeenCalledWith('stats_view', { cpu: 'machine' })
+	})
+
+	it('opens on the choice the account kept', async () => {
+		users.getCustomStorage.mockResolvedValue({ data: { data: { cpu: 'machine' } } })
+		hostScale({ cpu: 'percent_of_one_core', cpu_allocation: 16 })
+		await mountPage()
+		expect(users.getCustomStorage).toHaveBeenCalledWith('stats_view')
+		expect(plexCpu()).toBe('19%')
+		expect(modeButton('% of the machine').getAttribute('aria-pressed')).toBe('true')
+	})
+
+	it('stays per core when the cores of the machine cannot be read', async () => {
+		hostScale(failure(502))
+		await mountPage()
+		modeButton('% of the machine').click()
+		await flushPromises()
+		expect(plexCpu()).toBe('300%')
+		expect(wrapper.vm.cores).toBe(0)
 	})
 })

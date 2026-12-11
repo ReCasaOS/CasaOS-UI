@@ -38,6 +38,30 @@ describe('suggested fields', () => {
 		expect(backendHelp('swift')).toBe('')
 	})
 
+	it('offers MEGA with a user and a password, and says to empty its rubbish bin', () => {
+		// rclone's mega backend takes the password as it is and stores it obscured
+		expect(suggestedFields('mega').map(row => row.key)).toEqual(['user', 'pass', 'hard_delete'])
+		expect(canSignIn('mega')).toBe(false)
+		expect(en[backendHelp('mega')]).toBe(backendHelp('mega'))
+		expect(fr[backendHelp('mega')]).toContain('hard_delete')
+		expect(pt[backendHelp('mega')]).toContain('hard_delete')
+	})
+
+	it('offers a drive of this box, its folder required and picked from the drives (CasaOS#280)', () => {
+		expect(suggestedFields('local')).toEqual([])
+		expect(canSignIn('local')).toBe(false)
+		const root = rootField('local')
+		expect(root.required).toBe(true)
+		expect(root.pick).toBe(true)
+		expect(rootField('s3').pick).toBeFalsy()
+		for (const key of [root.label, root.hint]) {
+			expect(en[key]).toBe(key)
+			expect(fr[key]).toBeTruthy()
+			expect(fr[key]).not.toBe(key)
+			expect(pt[key]).toBeTruthy()
+		}
+	})
+
 	it('signs in for the person to the cloud drives', () => {
 		expect(canSignIn('drive')).toBe(true)
 		expect(canSignIn('dropbox')).toBe(true)

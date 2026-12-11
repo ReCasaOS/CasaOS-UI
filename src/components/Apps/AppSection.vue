@@ -54,10 +54,11 @@
 		</template>
 
 		<!-- Title Bar Start -->
-		<div class="is-flex is-align-items-center mb-4">
+		<div class="apps-title-bar is-flex is-align-items-center mb-4">
+			<!-- a phone does not drag (draggable is off there): no tip asking to -->
 			<app-section-title-tip id="appTitle1"
 				class="is-flex-grow-1 has-text-sub-04"
-				label="Drag icons to sort."
+				:label="draggable ? 'Drag icons to sort.' : ''"
 				title="Apps">
 			</app-section-title-tip>
 
@@ -75,7 +76,7 @@
 
 			<!-- beta dashboard: the order shown (CasaOS#183); only the custom one is dragged. A chip like the
 				filters', opening the dashboard's own menu, as the + beside it -->
-			<b-dropdown v-if="compact" v-model="sort" animation="fade1" aria-role="list" class="file-dropdown app-sort mr-3" data-app-sort position="is-bottom-left">
+			<b-dropdown v-if="compact" v-model="sort" animation="fade1" aria-role="list" class="file-dropdown app-sort is-glass mr-3" data-app-sort position="is-bottom-left">
 				<template #trigger>
 					<button :aria-label="$t('Sort by')" :class="{ 'is-sorted': sort !== 'custom' }" class="filter-chip sort-chip" data-app-sort-trigger type="button">
 						<b-icon custom-size="mdi-14px" icon="sort" />
@@ -90,7 +91,7 @@
 				</b-dropdown-item>
 			</b-dropdown>
 
-			<b-dropdown v-if="$store.getters.canWrite" animation="fade1" aria-role="menu" class="file-dropdown" position="is-bottom-left">
+			<b-dropdown v-if="$store.getters.canWrite" animation="fade1" aria-role="menu" class="file-dropdown is-glass" position="is-bottom-left">
 				<template #trigger>
 					<b-icon class="polymorphic is-clickable has-text-grey-100"
 						icon="plus-outline"
@@ -1492,6 +1493,12 @@ export default {
 					font-size: 0.625rem;
 				}
 
+				// a third of a phone: the chip takes the tile's width
+				.update-chip {
+					right: 0.25rem;
+					max-width: calc(100% - 0.5rem);
+				}
+
 				.action-btn {
 					top: 0.25rem;
 					right: 0.125rem;
@@ -1513,6 +1520,20 @@ export default {
 	gap: 0.375rem;
 }
 
+// a phone: the filters get their own row under the title instead of being squeezed into a column of circles
+.apps-title-bar {
+	@include mobile {
+		flex-wrap: wrap;
+		row-gap: 0.5rem;
+
+		.filters {
+			order: 1;
+			width: 100%;
+			margin-right: 0 !important;
+		}
+	}
+}
+
 .filter-chip {
 	border: 1px solid rgba(255, 255, 255, 0.25);
 	border-radius: 999px;
@@ -1523,6 +1544,7 @@ export default {
 	font-size: 0.75rem;
 	line-height: 1.25rem;
 	padding: 0.125rem 0.625rem;
+	white-space: nowrap;
 
 	&.is-active {
 		background: rgba(255, 255, 255, 0.9);

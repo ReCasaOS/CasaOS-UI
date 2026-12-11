@@ -264,11 +264,6 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-// The account panel sits in the top bar's dropdown, whose items are nowrap.
-.passkey-panel {
-	white-space: normal;
-}
-
 .passkey-item {
 	display: flex;
 	align-items: center;

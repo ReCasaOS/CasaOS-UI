@@ -37,7 +37,10 @@ export function openWithEscape(buefy, options) {
 		...options,
 		canCancel: [],
 		customClass: [options.customClass, mark].filter(Boolean).join(' '),
-		onClose: () => document.removeEventListener('keyup', onKey),
+		onClose: () => {
+			document.removeEventListener('keyup', onKey)
+			options.onClose?.()
+		},
 	})
 	return modal
 }

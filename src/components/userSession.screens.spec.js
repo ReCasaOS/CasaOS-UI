@@ -34,7 +34,7 @@ describe('statistics as an account of role user', () => {
 		statsApi.list.mockImplementation(source => Promise.resolve({ items: source === 'app_management' ? [anItem()] : [], notes: [] }))
 	})
 
-	const mountPage = store => mount(StatsPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: store } } })
+	const mountPage = store => mount(StatsPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $store: store, $api: { users: { getCustomStorage: vi.fn(() => Promise.resolve({ data: { data: {} } })), setCustomStorage: vi.fn() } } } } })
 	const alertButton = () => [...document.querySelectorAll('.stats-head button')].find(b => b.textContent.trim() === 'Alert settings')
 
 	it('asks for the apps only, and offers no Alert settings', async () => {

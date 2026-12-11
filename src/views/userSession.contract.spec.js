@@ -127,7 +127,7 @@ async function boot({ minute = true } = {}) {
 		if (config.method !== 'get' && !store.state.user.role)
 			unknownRoleWrites.push(`${config.method.toUpperCase()} ${url.pathname}`)
 		// the core answers a saved choice with what it saved (the sidebar shows what comes back)
-		const saved = config.method === 'post' && url.pathname === '/v1/users/current/custom/widgets_config'
+		const saved = config.method === 'post' && ['/v1/users/current/custom/widgets_config', '/v1/users/current/custom/system'].includes(url.pathname)
 		const answer = { data: saved ? reply(JSON.parse(config.data)) : answerFor(config.method, url.pathname), status: 200, statusText: 'OK', headers: {}, config }
 		// the server says who the account is late, for the case where nothing is stored
 		return url.pathname === '/v1/users/current' && slowRole ? new Promise(done => setTimeout(done, 3000, answer)) : Promise.resolve(answer)
@@ -184,6 +184,19 @@ describe('the dashboard in the session of an account of role user', () => {
 		expect(calls.length).toBeGreaterThan(3)
 		const outside = [...new Set(calls)].filter(call => !table.some(rule => rule.test(call)))
 		expect(outside).toEqual([])
+	}, 60000)
+
+	it('invites to the Discord server until the account closes the card, with a call of the list', async () => {
+		await boot()
+		expect(wrapper.find('.discord-invite').exists()).toBe(true)
+
+		await wrapper.find('.discord-invite-close').trigger('click')
+		await flushPromises()
+
+		expect(wrapper.find('.discord-invite').exists()).toBe(false)
+		expect(calls).toContain('POST /v1/users/current/custom/system')
+		expect(wrapper.vm.barData.discord_invite_closed).toBe(true)
+		expect([...new Set(calls)].filter(call => !allowed().some(rule => rule.test(call)))).toEqual([])
 	}, 60000)
 
 	// each right opens the reads of its module and no other, on the classic dashboard and on the new one, which reads them all

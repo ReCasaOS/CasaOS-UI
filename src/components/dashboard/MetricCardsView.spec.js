@@ -1,6 +1,7 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 // MetricCards.vue's spec: MetricCards.spec.js would be metricCards.spec.js on a case-blind disk
-import { mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { describe, expect, it, vi } from 'vitest'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
@@ -37,7 +38,7 @@ function translate(key, params) {
 	return params ? text.replace(/\{(\w+)\}/g, (_, name) => params[name]) : text
 }
 
-function cards(props = {}, locale = 'en_us', t = translate) {
+function cards(props = {}, locale = 'en_us', t = translate, plugins = []) {
 	return mount(MetricCards, {
 		props: {
 			cpu: { percent: 31.6, num: 4, per_core: [10, 20, 60, 36] },
@@ -55,7 +56,7 @@ function cards(props = {}, locale = 'en_us', t = translate) {
 			canWrite: true,
 			...props,
 		},
-		global: { mocks: { $i18n: { locale }, $t: t } },
+		global: { plugins, mocks: { $i18n: { locale }, $t: t } },
 	})
 }
 const text = (wrapper, key) => wrapper.find(`[data-key="${key}"]`).text()
@@ -71,7 +72,8 @@ describe('metric cards', () => {
 		expect(text(wrapper, 'mem')).toContain('1.5 GB free')
 		expect(text(wrapper, 'storage')).toContain('100 GB')
 		expect(wrapper.find('[data-key="storage"] .card-value').text()).toMatch(/^40 %\s*40 GB used$/)
-		expect(text(wrapper, 'storage')).toContain('60 GB free · 3 disks')
+		expect(text(wrapper, 'storage')).toContain('60 GB free')
+		expect(wrapper.find('[data-key="storage"] button.drives-toggle').text()).toBe('3 drives')
 		expect(text(wrapper, 'storage')).toContain('Read 1 MB/s')
 		expect(text(wrapper, 'storage')).toContain('Write 2 KB/s')
 		expect(text(wrapper, 'net')).toContain('eth0')
@@ -82,6 +84,46 @@ describe('metric cards', () => {
 		// a sparkline on CPU, Memory and Network, two lines on the network one
 		expect(wrapper.findAll('svg.sparkline')).toHaveLength(3)
 		expect(wrapper.findAll('[data-key="net"] svg path.sparkline-line')).toHaveLength(2)
+	})
+
+	// CasaOS#291: a card that is a button holds no control, so the title of this one is the button
+	it('offers the network cards on the Network card where there are two, and its title opens the page', async () => {
+		const wrapper = cards({ interfaces: ['eth0', 'wlan0'] })
+		const card = wrapper.find('[data-key="net"]')
+		expect(card.attributes('role')).toBeUndefined()
+		expect(card.attributes('tabindex')).toBeUndefined()
+		expect(card.find('.iface-picker').exists()).toBe(true)
+		await card.find('button.card-open').trigger('click')
+		expect(wrapper.emitted('open')).toEqual([['net']])
+		// a click in the menu is not a click on the card
+		await card.find('.card-pick').trigger('click')
+		expect(wrapper.emitted('open')).toHaveLength(1)
+		await card.trigger('click')
+		expect(wrapper.emitted('open')).toHaveLength(2)
+		expect(wrapper.find('[data-key="cpu"]').attributes('role')).toBe('button')
+	})
+
+	it('takes a network card with Enter or Space, which do nothing on a Buefy menu item', async () => {
+		const wrapper = cards({ interfaces: ['eth0', 'wlan0'], pick: '' }, 'en_us', translate, [Buefy])
+		const items = wrapper.findAll('[data-key="net"] .iface-picker .dropdown-item')
+		await items[2].trigger('keydown.enter')
+		await items[1].trigger('keydown.space')
+		expect(wrapper.emitted('pick')).toEqual([['wlan0'], ['eth0']])
+		// nor does the choice open the card
+		expect(wrapper.emitted('open')).toBeUndefined()
+	})
+
+	it('gives an account that opens no card the choice, and the title no button', () => {
+		const wrapper = cards({ interfaces: ['eth0', 'wlan0'], canWrite: false })
+		expect(wrapper.find('[data-key="net"] .iface-picker').exists()).toBe(true)
+		expect(wrapper.find('[data-key="net"] button.card-open').exists()).toBe(false)
+	})
+
+	it('has no menu with one network card, which stays a button', () => {
+		const wrapper = cards({ interfaces: ['eth0'] })
+		expect(wrapper.find('.iface-picker').exists()).toBe(false)
+		expect(wrapper.find('[data-key="net"]').attributes('role')).toBe('button')
+		expect(text(wrapper, 'net')).toContain('eth0')
 	})
 
 	it('heads each card with an icon tile and its name in clear', () => {
@@ -212,9 +254,76 @@ describe('metric cards', () => {
 		expect(pool.find('.card-reason').text()).toBe('tank Degraded')
 	})
 
-	it('counts one disk in the singular, and the ZFS pools as no disk', () => {
-		const one = cards({ drives: [drives[0], { key: 'zfs_tank', name: 'tank', role: 'zfs', health: 'passed' }] })
-		expect(text(one, 'storage')).toContain('60 GB free · 1 disk')
+	it('counts one disk in the singular, and a ZFS pool as no disk', () => {
+		expect(text(cards({ drives: [drives[0]] }), 'storage')).toContain('60 GB free · 1 disk')
+		expect(text(cards({ drives: [{ key: 'zfs_tank', name: 'tank', role: 'zfs', health: 'passed' }] }), 'storage')).not.toContain('disk')
+		// beside a pool the list has two rows: the button counts them, the line counts no disk
+		const both = cards({ drives: [drives[0], { key: 'zfs_tank', name: 'tank', role: 'zfs', health: 'passed' }] }).find('[data-key="storage"]')
+		expect(both.find('button.drives-toggle').text()).toBe('2 drives')
+		expect(both.find('.storage-foot').text()).not.toContain('1 disk')
+	})
+
+	const rows = [
+		{ ...drives[0], percent: 19, detail: '174 GB / 876 GB' },
+		{ ...drives[1], percent: 10, detail: '204 MB / 1.93 GB' },
+	]
+	// v-show, read off the element: isVisible() needs a wrapper attached to a document
+	const listed = card => card.find('.drive-list').element.style.display !== 'none'
+
+	it('folds the drive list at first, behind a button that says how many drives there are', () => {
+		const two = cards({ drives: rows }).find('[data-key="storage"]')
+		const toggle = two.find('button.drives-toggle')
+		expect(toggle.text()).toBe('2 drives')
+		expect(toggle.attributes('type')).toBe('button')
+		expect(toggle.attributes('aria-expanded')).toBe('false')
+		// hidden, not absent: aria-controls keeps its target
+		expect(two.find(`#${toggle.attributes('aria-controls')}`).classes()).toContain('drive-list')
+		expect(listed(two)).toBe(false)
+		// the count is the button's: not said twice on the line
+		expect(two.text()).not.toContain('2 disks')
+		expect(two.findAll('.drive-list li').map(li => li.text())).toEqual(['System drive174 GB / 876 GB', 'Data 1 (sdb)204 MB / 1.93 GB'])
+		expect(two.find('.drive-list .card-bar span').attributes('style')).toContain('width: 19%')
+	})
+
+	it.each([true, false])('unfolds to every drive and folds back without opening the card (canWrite %s)', async (canWrite) => {
+		const nine = Array.from({ length: 9 }, (_, i) => ({ key: `sd${i}`, name: `Data ${i}`, role: 'data', health: 'passed', percent: i }))
+		const wrapper = cards({ drives: nine, canWrite })
+		const storage = wrapper.find('[data-key="storage"]')
+		const toggle = storage.find('button.drives-toggle')
+		await toggle.trigger('click')
+		expect(toggle.attributes('aria-expanded')).toBe('true')
+		expect(listed(storage)).toBe(true)
+		// all of them, with no count of the rest
+		expect(storage.findAll('.drive-list li')).toHaveLength(9)
+		await toggle.trigger('click')
+		expect(toggle.attributes('aria-expanded')).toBe('false')
+		expect(listed(storage)).toBe(false)
+		expect(wrapper.emitted('open')).toBeUndefined()
+	})
+
+	it('has neither list nor button for one drive, the card\u2019s own figure', () => {
+		const storage = cards({ drives: rows.slice(0, 1) }).find('[data-key="storage"]')
+		expect(storage.find('.drive-list').exists()).toBe(false)
+		expect(storage.find('button').exists()).toBe(false)
+	})
+
+	// the line is narrower beside the button: the name may be cut, what is said of the drive may not
+	it('keeps the name of the drive apart from what is said of it', () => {
+		const name = 'WDC WD40EFRX-68N32N0'
+		const full = cards({ drives: [drives[0], { ...drives[1], name, percent: 94 }] }).find('.storage-foot .card-reason')
+		expect(full.find('.reason-name').text()).toBe(name)
+		expect(full.find('.reason-state').text()).toBe('94 % full')
+		expect(full.text()).toBe(`${name} 94 % full`)
+		expect(full.attributes('title')).toBe(`${name} 94 % full`)
+		const failed = cards({ drives: [drives[0], { ...drives[1], health: 'failed' }] }).find('.storage-foot .card-reason')
+		expect(failed.find('.reason-name').text()).toBe('Data 1 (sdb)')
+		expect(failed.find('.reason-state').text()).toBe('Damaged')
+	})
+
+	it('keeps the button beside the line of a drive that is full', () => {
+		const foot = cards({ drives: [drives[0], { ...drives[1], percent: 95 }] }).find('.storage-foot')
+		expect(foot.find('.card-reason').text()).toBe('Data 1 (sdb) 95 % full')
+		expect(foot.find('button.drives-toggle').text()).toBe('2 drives')
 	})
 
 	it('writes the CPU units the way the interface language does', () => {
@@ -364,6 +473,11 @@ describe('metric cards texts', () => {
 		expect(fr['{name} {percent} % full']).toBe('{name} plein à {percent} %')
 		expect(pt['{name} {percent} % full']).toBe('{name} {percent} % cheio')
 		expect(fr['{count} core']).toBe('{count} cœur')
+		expect(fr['{count} drives']).toBe('{count} disques')
+		expect(pt['{count} drives']).toBe('{count} unidades')
+		for (const [file, mod] of Object.entries(import.meta.glob('../../assets/lang/*.json', { eager: true }))) {
+			expect(mod.default['{count} drives'], file).toBeTruthy()
+		}
 		for (const lang of [en, fr, pt]) {
 			for (const key of ['High (load)', 'High (memory)', '{name} {percent} % full', '{count} core', 'Almost full', 'today (short)', 'load', 'the last one', 'failed (last backup)', '{count} disk', '{count} disk failed', '{count} disks failed', 'The curves come with the first minute of history.', 'Read {speed}', 'Write {speed}', 'no measure yet', '{free} free']) {
 				expect(lang[key], key).toBeTruthy()
