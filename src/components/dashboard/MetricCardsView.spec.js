@@ -216,6 +216,10 @@ describe('metric cards', () => {
 	it('counts one disk in the singular, and a ZFS pool as no disk', () => {
 		expect(text(cards({ drives: [drives[0]] }), 'storage')).toContain('60 GB free · 1 disk')
 		expect(text(cards({ drives: [{ key: 'zfs_tank', name: 'tank', role: 'zfs', health: 'passed' }] }), 'storage')).not.toContain('disk')
+		// beside a pool the list has two rows: the button counts them, the line counts no disk
+		const both = cards({ drives: [drives[0], { key: 'zfs_tank', name: 'tank', role: 'zfs', health: 'passed' }] }).find('[data-key="storage"]')
+		expect(both.find('button.drives-toggle').text()).toBe('2 drives')
+		expect(both.find('.storage-foot').text()).not.toContain('1 disk')
 	})
 
 	const rows = [
@@ -260,6 +264,19 @@ describe('metric cards', () => {
 		const storage = cards({ drives: rows.slice(0, 1) }).find('[data-key="storage"]')
 		expect(storage.find('.drive-list').exists()).toBe(false)
 		expect(storage.find('button').exists()).toBe(false)
+	})
+
+	// the line is narrower beside the button: the name may be cut, what is said of the drive may not
+	it('keeps the name of the drive apart from what is said of it', () => {
+		const name = 'WDC WD40EFRX-68N32N0'
+		const full = cards({ drives: [drives[0], { ...drives[1], name, percent: 94 }] }).find('.storage-foot .card-reason')
+		expect(full.find('.reason-name').text()).toBe(name)
+		expect(full.find('.reason-state').text()).toBe('94 % full')
+		expect(full.text()).toBe(`${name} 94 % full`)
+		expect(full.attributes('title')).toBe(`${name} 94 % full`)
+		const failed = cards({ drives: [drives[0], { ...drives[1], health: 'failed' }] }).find('.storage-foot .card-reason')
+		expect(failed.find('.reason-name').text()).toBe('Data 1 (sdb)')
+		expect(failed.find('.reason-state').text()).toBe('Damaged')
 	})
 
 	it('keeps the button beside the line of a drive that is full', () => {

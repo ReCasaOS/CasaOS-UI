@@ -50,7 +50,7 @@
 					<!-- a failed drive, else a full one beside the system disk, takes the line of the free space: it is what matters then.
 					The drives' button sits on that line too, so that the folded card is as tall as its neighbours -->
 					<div class="card-foot storage-foot">
-						<span v-if="driveReason" :title="driveReason" class="card-reason">{{ driveReason }}</span>
+						<span v-if="driveReason" :title="driveReason" class="card-reason"><span class="reason-name">{{ reasonParts[0] }}</span><span class="reason-state">{{ reasonParts[1] }}</span></span>
 						<span v-else>{{ [$t('{free} free', { free: size(diskFree) }), diskCount].filter(Boolean).join(' · ') }}</span>
 						<!-- stop: the card around it opens the storage -->
 						<button v-if="drives.length > 1" :aria-controls="driveListId" :aria-expanded="String(drivesOpen)" class="card-word drives-toggle" type="button" @click.stop="drivesOpen = !drivesOpen">
@@ -244,6 +244,12 @@ export default {
 				return `${failed.name} ${failed.healthText || this.$t('Damage')}`
 			}
 			return this.fullDrive ? this.$t('{name} {percent} % full', { name: this.fullDrive.name, percent: this.fullDrive.percent }) : ''
+		},
+		// the line starts with the drive's name in every language: the name may be cut, what is said of it may not
+		reasonParts() {
+			const name = (this.failedDrives[0] || this.fullDrive)?.name || ''
+			const at = this.driveReason.startsWith(name) ? name.length : this.driveReason.length
+			return [this.driveReason.slice(0, at), this.driveReason.slice(at)]
 		},
 		storageChip() {
 			const count = this.failedDrives.length
@@ -735,10 +741,19 @@ $muted: rgba(249, 250, 251, 0.78);
 	font-size: 0.75rem;
 }
 
-// no wrap: a long reason is cut, the button stays beside it
+// no wrap: a long name is cut, the button stays beside it
 .storage-foot {
 	flex-wrap: nowrap;
-	column-gap: 0.25rem;
+
+	.card-reason {
+		display: flex;
+	}
+
+	// its leading space is part of it
+	.reason-state {
+		flex-shrink: 0;
+		white-space: pre;
+	}
 }
 
 // the padding is taken back by the margin: a taller target in a line no taller
@@ -766,6 +781,7 @@ $muted: rgba(249, 250, 251, 0.78);
 
 // one line, the whole text on hover
 .card-reason,
+.reason-name,
 .drive-name {
 	min-width: 0;
 	overflow: hidden;
