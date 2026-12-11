@@ -2,9 +2,12 @@
 	<div :class="{ 'is-compact': compact }" :role="compact ? 'button' : undefined" :tabindex="compact ? 0 : undefined" class="common-card is-flex is-align-items-center is-justify-content-center  app-card"
 		@click="compact && openFromCard($event)" @keydown.enter.self="compact && openFromCard($event)" @mouseleave="hover = true" @mouseover="onOver">
 		<!-- compact (beta dashboard): the whole card opens the app, not only its icon -->
-		<!-- a critical vulnerability the update fixes says more than "an update": it takes its place -->
-		<span v-if="compact && vulnActionable && !repoBadge" class="update-chip is-critical">{{ vuln.exploited > 0 ? $t('{count} exploited · update', { count: vuln.exploited }) : $t('{count} critical · update', { count: vuln.critical }) }}</span>
-		<span v-else-if="compact && item.update_available && !repoBadge" class="update-chip">{{ $t('Available update') }}</span>
+		<!-- the icon is beside the name there, so a badge of words on it is drawn over the name (CasaOS#300): the chip says it.
+			A git app's state or new commits first, a failed build mattering more than a newer image. Then a critical
+			vulnerability the update fixes, which says more than "an update" and takes its place -->
+		<span v-if="compact && repoBadge" :class="{ 'is-critical': repoBadge.type === 'is-danger' }" class="update-chip">{{ $t(repoBadge.label) }}</span>
+		<span v-else-if="compact && vulnActionable" class="update-chip is-critical">{{ vuln.exploited > 0 ? $t('{count} exploited · update', { count: vuln.exploited }) : $t('{count} critical · update', { count: vuln.critical }) }}</span>
+		<span v-else-if="compact && item.update_available" class="update-chip">{{ $t('Available update') }}</span>
 		<!-- Action Button Start -->
 		<div v-if="item.app_type !== 'system' && !isUninstalling && hasActions" :class="{ 'is-open': dropState }" class="action-btn">
 			<!-- the button inside the trigger is the one tab stop: Buefy's own trigger box is taken out of the order -->
@@ -192,14 +195,15 @@
 							<!-- The number of active resource alerts, on the Statistics card only. Numbers only: the words are the icon's alt. -->
 							<span v-if="statsBadge" aria-hidden="true" class="stats-badge">{{ statsBadge.text }}</span>
 							<!-- Unstable -->
-							<!-- the compact card has no NEW marker, and says an update in its own chip -->
+							<!-- the compact card has no NEW marker, and says an update or a git app's state in its own chip -->
 							<CTooltip v-if="!compact && newAppIds.includes(item.name)" class="__position" content="NEW" />
 							<!-- Shown from what the last image check found, so an app nobody has
 								checked yet carries no badge rather than a claim of being current.
 								v-else so it never stacks on top of the NEW marker. -->
 							<!-- A git app's state, or its new commits: gitApps.js says which wins. Before
 								the image badge, since a failed build matters more than a newer image. -->
-							<CTooltip v-else-if="repoBadge" :content="repoBadge.label" :modal="repoBadge.type" class="__position __position-wide" />
+							<CTooltip v-else-if="!compact && repoBadge" :content="repoBadge.label" :modal="repoBadge.type" :title="$t(repoBadge.label)"
+								class="__position __position-wide __position-git" data-git-badge />
 							<CTooltip v-else-if="!compact && vulnActionable" :title="vuln.exploited > 0 ? $t('Vulnerabilities that attackers already exploit, which an update of this app fixes. See Security in its menu.') : $t('Critical vulnerabilities that an update of this app fixes. See Security in its menu.')"
 								class="__position __position-wide" :content="vuln.exploited > 0 ? $t('{count} exploited', { count: vuln.exploited }) : $t('{count} critical', { count: vuln.critical })" modal="is-danger" data-vuln-badge />
 							<CTooltip v-else-if="!compact && item.update_available" class="__position __position-wide" content="Update available" />
@@ -2258,10 +2262,27 @@ export default {
   z-index: 30;
 }
 
+// the menu button over the icon's badge: on a narrow tile a long one reaches under it, and would take its clicks
+.app-card .action-btn {
+  z-index: 31;
+}
+
 // `NEW` is three characters and sits beside the icon; a whole word has to start
 // further left or it runs past the card.
 .__position-wide {
   left: 1.25rem !important;
+  // the icon's box leaves a badge 44px: a second word went to a line below its colour, over the icon (CasaOS#300).
+  // The cap fits the narrowest tile (144px, on a 320px phone)
+  white-space: nowrap;
+  max-width: 8.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// a git app's words are the long ones ("Repository unreachable"): centred on the icon, they have the tile's width
+.__position-git {
+  left: 50% !important;
+  transform: translateX(-50%);
 }
 
 // 0.4.4
