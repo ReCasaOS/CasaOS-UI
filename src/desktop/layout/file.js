@@ -21,6 +21,7 @@ export function importLayout(text, knownRefs) {
 	try {
 		value = JSON.parse(text)
 	} catch {
+		// reason: an i18n key, translated where it is shown
 		return { ok: false, reason: 'This file is not a desktop.' }
 	}
 	if (!value || typeof value !== 'object' || value.version !== 1)

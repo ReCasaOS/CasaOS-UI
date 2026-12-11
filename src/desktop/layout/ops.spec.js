@@ -138,3 +138,12 @@ describe('auto arrange and sort by, as on Windows', () => {
 		expect(cells(sortItems(items, 'type', describe, 2))).toEqual({ f: [0, 0], app2: [0, 1], app10: [1, 0] })
 	})
 })
+
+describe('a grid not measured yet', () => {
+	it('places an icon even with no rows, rather than looping for ever', () => {
+		for (const rows of [0, undefined, Number.NaN]) {
+			const layout = placeItem(emptyLayout(), { kind: 'app', ref: 'jellyfin' }, undefined, rows)
+			expect(layout.desktop.items[0]).toMatchObject({ col: 0, row: 0 })
+		}
+	})
+})

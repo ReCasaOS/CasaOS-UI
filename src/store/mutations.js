@@ -70,6 +70,8 @@ const mutations = {
 		state.user = emptyUser()
 		state.roleConfirmed = false
 		state.roleFailed = false
+		// the next account on this tab starts on Classic until its own style is read
+		state.dashboardStyle = 'classic'
 	},
 
 	SET_INIT_KEY(state, key) {

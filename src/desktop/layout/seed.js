@@ -10,6 +10,7 @@ import { emptyLayout } from './schema'
  * @param {{ folderName?: string }} [options] the tools folder's name, in the account's language
  * @returns {object} a layout with seeded: true
  */
+// folderName: the caller gives it translated ($t('Admin tools')); the default is for the tests
 export function seedLayout(catalog, rows, { folderName = 'Admin tools' } = {}) {
 	let layout = { ...emptyLayout(), seeded: true }
 	const files = catalog.find(app => app.ref === 'tool:files')

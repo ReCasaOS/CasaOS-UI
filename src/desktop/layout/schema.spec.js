@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyLayout, LAYOUT_VERSION, MAX_ITEMS, migrateLayout, pruneLayout } from './schema'
+import { emptyLayout, LAYOUT_VERSION, MAX_ITEMS, MAX_LAYOUT_CHARS, migrateLayout, pruneLayout } from './schema'
 
 describe('the desktop layout of an account', () => {
 	it('starts empty, opening apps in a window, with the term tooltips on', () => {
@@ -172,5 +172,29 @@ describe('a layout from a file someone was handed', () => {
 		const layout = migrateLayout({ version: 1, desktop: { items }, folders: { f: { name: 'Media', items: ['a'], extra: { big: true } } } })
 		expect(layout.desktop.items).toHaveLength(MAX_ITEMS)
 		expect(layout.folders.f).toEqual({ name: 'Media', items: ['a'] })
+	})
+})
+
+describe('a layout read with care', () => {
+	it('keeps only what an icon is made of', () => {
+		const layout = migrateLayout({ version: 1, desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 1, row: 2, html: '<b>x</b>', onclick: 'x' }] } })
+		expect(layout.desktop.items).toEqual([{ id: 'a', kind: 'app', ref: 'jellyfin', col: 1, row: 2 }])
+	})
+
+	it('reads nothing of a layout larger than any desktop', () => {
+		const huge = { version: 1, tooltips: false, folders: { f: { name: 'x'.repeat(MAX_LAYOUT_CHARS), items: [] } } }
+		expect(migrateLayout(huge)).toEqual(emptyLayout())
+		expect(migrateLayout(JSON.stringify(huge))).toEqual(emptyLayout())
+	})
+
+	it('keeps the nonce that tells two saves apart, and nothing that is not one', () => {
+		expect(migrateLayout({ version: 1, nonce: 'abc123' }).nonce).toBe('abc123')
+		expect(migrateLayout({ version: 1, nonce: '<script>' }).nonce).toBeUndefined()
+	})
+
+	it('forgets an app to open at sign-in that the account can no longer open', () => {
+		const layout = { ...emptyLayout(), startApp: 'gone' }
+		expect(pruneLayout(layout, new Set(['jellyfin'])).startApp).toBe(null)
+		expect(pruneLayout({ ...layout, startApp: 'jellyfin' }, new Set(['jellyfin'])).startApp).toBe('jellyfin')
 	})
 })
