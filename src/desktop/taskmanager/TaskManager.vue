@@ -44,6 +44,7 @@ export default {
 		usage: { type: Object, required: true }, // stats/apps.js: restarting, error
 		updating: { type: Object, default: () => new Set() }, // app names the box is updating
 		canWrite: { type: Boolean, default: false },
+		active: { type: Boolean, default: true }, // its window is shown, not minimised: it asks the box only then
 	},
 	emits: ['manage', 'menu', 'open', 'openTool', 'install'],
 	data() {
@@ -69,6 +70,12 @@ export default {
 		},
 	},
 	watch: {
+		active(shown) {
+			if (shown)
+				this.poller?.start()
+			else
+				this.poller?.stop()
+		},
 		'stats.sample': {
 			handler(sample) {
 				if (!sample)
@@ -91,8 +98,11 @@ export default {
 		this.history = { ...this.history, cpu: values(curves.cpu), mem: values(curves.mem) }
 	},
 	mounted() {
+		// the only reading of the stats lists while it is open: the This box panel's own (stats/apps.js)
+		// stays at its 30 s
 		this.poller = createPoller({ run: this.read, intervalMs: 5000 })
-		this.poller.start()
+		if (this.active)
+			this.poller.start()
 		this.onVisibility = () => this.poller.visibilityChanged()
 		document.addEventListener('visibilitychange', this.onVisibility)
 		this.clock = setInterval(() => {

@@ -5,6 +5,20 @@
 import escape from 'lodash/escape'
 import events from '@/events/events'
 
+// what is being done now, by app and action: a second click while it runs sends nothing (the
+// Classic dashboard's isCheckingImages and its card's busy states)
+const running = new Set()
+async function once(key, work) {
+	if (running.has(key))
+		return undefined
+	running.add(key)
+	try {
+		return await work()
+	} finally {
+		running.delete(key)
+	}
+}
+
 function failed(vm, error, fallback) {
 	return vm.$buefy.toast.open({
 		message: escape(error?.response?.data?.data || error?.response?.data?.message || error?.message || fallback || ''),
@@ -20,13 +34,16 @@ function failed(vm, error, fallback) {
  * @returns {Promise<boolean>} whether the box took it
  */
 export async function setAppState(vm, app, status) {
-	try {
-		await vm.$openAPI.appManagement.compose.setComposeAppStatus(app.raw.name, status)
-		return true
-	} catch (error) {
-		failed(vm, error)
-		return false
-	}
+	const done = await once(`${app.raw.name}:state`, async () => {
+		try {
+			await vm.$openAPI.appManagement.compose.setComposeAppStatus(app.raw.name, status)
+			return true
+		} catch (error) {
+			failed(vm, error)
+			return false
+		}
+	})
+	return done === true
 }
 
 /**
@@ -98,7 +115,7 @@ export async function openAppLogs(vm, app) {
 export async function updateApp(vm, app, changed) {
 	const item = app.raw
 	const compose = vm.$openAPI.appManagement.compose
-	const run = async (withoutCopy) => {
+	const run = withoutCopy => once(`${item.name}:update`, async () => {
 		try {
 			const res = await (withoutCopy ? compose.updateComposeApp(item.name, undefined, { params: { without_copy: true } }) : compose.updateComposeApp(item.name))
 			vm.$buefy.toast.open({
@@ -109,7 +126,7 @@ export async function updateApp(vm, app, changed) {
 		} catch {
 			vm.$buefy.toast.open({ message: vm.$t('Unable to update at the moment!'), type: 'is-danger' })
 		}
-	}
+	})
 	if (vm.$store.getters.isAdmin && !item.git && !item.update_without_copy) {
 		let room
 		try {
@@ -155,6 +172,31 @@ export function uninstallApp(vm, app, changed) {
 			try {
 				await vm.$openAPI.appManagement.compose.uninstallComposeApp(app.raw.name, withData)
 				vm.$EventBus.$emit(events.UPDATE_SYNC_STATUS)
+				changed()
+			} catch (error) {
+				failed(vm, error)
+			}
+		},
+	})
+}
+
+/**
+ * Deleting a git app no deployment gave a container, as the Classic card does (AppCard.deleteGitApp):
+ * its own route takes what CasaOS cloned, built or left behind for it; the compose route knows no such app.
+ * @param {object} vm the desktop
+ * @param {object} app a DesktopApp of kind 'app' (gitApps.withoutContainer)
+ * @param {Function} changed called once it is gone
+ */
+export function deleteGitApp(vm, app, changed) {
+	vm.$buefy.dialog.confirm({
+		title: vm.$t('Attention'),
+		message: escape(vm.$t('Delete {name}? What CasaOS cloned, built or started for it goes with it; the repository itself is not touched.', { name: app.title })),
+		type: 'is-dark',
+		confirmText: vm.$t('Delete'),
+		cancelText: vm.$t('Cancel'),
+		onConfirm: async () => {
+			try {
+				await vm.$api.gitApps.remove(app.raw.name)
 				changed()
 			} catch (error) {
 				failed(vm, error)
@@ -262,13 +304,15 @@ export async function openInstall(vm, what, changed) {
 			const { default: UpdateAllModal } = await import('@/components/Apps/UpdateAllModal.vue')
 			openWindow(vm, UpdateAllModal)
 		} else if (what === 'images') {
-			vm.$buefy.toast.open({ message: vm.$t('Checking every app for a newer image…') })
-			const { imageUpdateSummary } = await import('@/components/Apps/imageUpdateSummary')
-			// one round trip per image: a long app list takes minutes
-			const result = (await vm.$openAPI.appManagement.app.checkImageUpdates({ timeout: 5 * 60 * 1000 })).data.data
-			changed()
-			for (const toast of imageUpdateSummary(result))
-				vm.$buefy.toast.open({ message: escape(vm.$t(toast.message, toast.params)), type: toast.type, duration: toast.duration || undefined })
+			await once('*:images', async () => {
+				vm.$buefy.toast.open({ message: vm.$t('Checking every app for a newer image…') })
+				const { imageUpdateSummary } = await import('@/components/Apps/imageUpdateSummary')
+				// one round trip per image: a long app list takes minutes
+				const result = (await vm.$openAPI.appManagement.app.checkImageUpdates({ timeout: 5 * 60 * 1000 })).data.data
+				changed()
+				for (const toast of imageUpdateSummary(result))
+					vm.$buefy.toast.open({ message: escape(vm.$t(toast.message, toast.params)), type: toast.type, duration: toast.duration || undefined })
+			})
 		}
 	} catch (error) {
 		failed(vm, error, what === 'images' ? vm.$t('Could not check for image updates.') : '')
@@ -311,7 +355,13 @@ export function powerBox(vm, what) {
 					}, 30000)
 				}
 			} catch (error) {
-				failed(vm, error, vm.$t('Failed to perform power operation.'))
+				// as the top bar: a sentence of the language files, never the box's own words
+				const { powerRefusal } = await import('@/components/settings/osUpgrade')
+				const refusal = powerRefusal(error)
+				vm.$buefy.toast.open({
+					message: escape(refusal ? vm.$t(refusal.key, refusal.params) : vm.$t('Failed to perform power operation.')),
+					type: 'is-danger',
+				})
 			}
 		},
 	})

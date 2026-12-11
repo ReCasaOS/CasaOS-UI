@@ -23,7 +23,7 @@
 
 		<DesktopWindow v-for="win in wm.list" :key="win.id" :focused="wm.top() === win.id" :open-tab="openTab" :phone="isPhone" :win="titled(win)" :wm="wm">
 			<FilesWindowBody v-if="win.kind === 'files'" :active="wm.top() === win.id && !win.min" @close="wm.close(win.id)" />
-			<TaskManager v-else-if="win.kind === 'monitor'" :can-write="$store.getters.canWrite" :catalog="catalog" :stats="stats" :updating="updating" :usage="appUsage"
+			<TaskManager v-else-if="win.kind === 'monitor'" :active="!win.min" :can-write="$store.getters.canWrite" :catalog="catalog" :stats="stats" :updating="updating" :usage="appUsage"
 				@install="openToolById('appstore')" @manage="manage" @menu="(app, pos) => openAppMenu(app, pos, { where: 'taskmanager' })" @open="openApp" @open-tool="openToolById" />
 			<div v-else-if="win.kind === 'folder' && layout.folders[win.ref]" class="dk-folder-body">
 				<DesktopIcon v-for="app in folderApps(win.ref)" :key="app.ref" :app="app" :badge="badges[app.ref] || null" :size="52" :tab="Boolean(tabs[app.ref])"
@@ -259,9 +259,6 @@ export default {
 				return null
 			return health({ sample: this.stats.sample, disks: this.stats.disks, stale: this.stats.stale })
 		},
-		monitorOpen() {
-			return this.wm.list.some(win => win.kind === 'monitor')
-		},
 		// the three apps using the most memory, by their titles
 		topApps() {
 			return this.appUsage.items.slice(0, 3).map(item => ({ ...item, title: this.byRef[item.name]?.title || item.name }))
@@ -298,10 +295,6 @@ export default {
 				this.awaitingWallpaper = false
 				this.change({ ...this.layout, wallpaper: 'mine' })
 			}
-		},
-		// app usage every 5 s while the Task Manager is open, every 30 s for the panel otherwise
-		monitorOpen(open) {
-			this.appUsage.start(open ? 5000 : 30000)
 		},
 	},
 	async mounted() {
@@ -781,7 +774,7 @@ export default {
 		},
 		async openVisibility(app) {
 			const { default: VisibilityModal } = await import('./ui/VisibilityModal.vue')
-			this.$buefy.modal.open({ component: VisibilityModal, props: { appId: app.ref, title: app.title }, hasModalCard: true, trapFocus: true, canCancel: ['escape', 'outside'] })
+			this.$buefy.modal.open({ component: VisibilityModal, props: { appId: app.ref, title: app.title }, hasModalCard: true, trapFocus: true, canCancel: ['escape'] })
 		},
 		exportDesktop() {
 			this.startOpen = false
@@ -957,6 +950,19 @@ export default {
 		async manageWith(run) {
 			return run(await import('./apps/manage'))
 		},
+		// the image scan's findings (as the Classic cards read them), at most once in five minutes
+		async readScan() {
+			try {
+				this.scan = await import('@/service/vulnScan')
+				await this.scan.refresh()
+			} catch {
+				// no scan module: no Security
+			}
+		},
+		scanned(app) {
+			const scan = this.scan?.vulnScan
+			return Boolean(scan?.ok && app.raw?.app_type === 'v2app' && scan.apps[app.raw.name])
+		},
 		// Start's power button: its two choices open as a menu at the button
 		openPowerMenu(pos) {
 			this.startOpen = false
@@ -977,7 +983,13 @@ export default {
 					setTimeout(changed, 1500)
 				}
 			} else if (what === 'restart') {
-				this.appUsage.restart(app.raw.name)
+				// the Task Manager says a refused restart on its row; the desktop says it as Classic does
+				await this.appUsage.restart(app.raw.name)
+				const error = this.appUsage.error[app.raw.name]
+				if (error)
+					this.$buefy.toast.open({ message: escape(error), type: 'is-danger', duration: 5000 })
+			} else if (what === 'deleteGit') {
+				m.deleteGitApp(this, app, changed)
 			} else if (what === 'settings') {
 				m.openAppSettings(this, app, changed)
 			} else if (what === 'logs') {
@@ -1064,8 +1076,10 @@ export default {
 				// a second menu in the place of the first: the rarer things
 				case 'more':
 					// once the click that chose it is over: that click, reaching the desktop, closes menus
-					setTimeout(() => {
-						const sub = { app: () => appMoreMenu(target.app), view: () => viewMenu(layout), sort: () => sortMenu() }[arg] || appsMenu
+					setTimeout(async () => {
+						const sub = { app: () => appMoreMenu(target.app, { security: this.scanned(target.app) }), view: () => viewMenu(layout), sort: () => sortMenu() }[arg] || appsMenu
+						if (arg === 'app')
+							await this.readScan()
 						this.menu = { rows: sub(), x, y, target }
 					})
 					return

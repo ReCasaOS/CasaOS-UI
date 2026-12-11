@@ -1,5 +1,6 @@
 // The rows of the desktop's right-click menus. A row: { kind: 'item'|'radio'|'head'|'rule',
 // label?, params?, action?, checked? }. Labels are i18n keys; DesktopRoot carries out the actions.
+import { withoutContainer } from '@/components/Apps/gitApps'
 import { openMode, toolMode } from '../apps/launch'
 
 const OPEN_IN_ROWS = [['window', 'A window here'], ['tab', 'A new browser tab'], ['self', 'This tab']]
@@ -45,8 +46,18 @@ export function appMenu(app, layout, { where, owner = false }) {
 		: { kind: 'item', label: 'Open when I sign in', action: 'startApp' })
 	if (owner && app.kind === 'app')
 		rows.push({ kind: 'item', label: 'Who can see this app…', action: 'visibility' })
-	// managing the app, as on the Classic dashboard's app card: for an account that may
-	if (owner && app.kind === 'app') {
+	// managing the app, as on the Classic dashboard's app card: for an account that may. A git app
+	// no deployment gave a container has only its settings and its own deletion there (AppCard,
+	// gitApps.withoutContainer); an older app (v1, or a container nothing here manages) none of these
+	if (owner && app.kind === 'app' && withoutContainer(app.raw || {})) {
+		rows.push(
+			{ kind: 'rule' },
+			{ kind: 'head', label: 'Manage {app}', params: { app: app.title } },
+			{ kind: 'item', label: 'Settings', action: 'manage:settings' },
+			{ kind: 'item', label: 'Delete…', action: 'manage:deleteGit' },
+			{ kind: 'rule' },
+		)
+	} else if (owner && app.kind === 'app' && (app.raw?.app_type ?? 'v2app') === 'v2app') {
 		rows.push({ kind: 'rule' }, { kind: 'head', label: 'Manage {app}', params: { app: app.title } })
 		rows.push(app.status === 'running'
 			? { kind: 'item', label: 'Stop', action: 'manage:stop' }
@@ -98,14 +109,16 @@ export function phoneMenu(look, layout) {
 /**
  * The rarer things to do with an app, behind "More…" of its menu.
  * @param {object} app a DesktopApp of kind 'app'
+ * @param {{ security?: boolean }} [found] whether the image scan has a report for it
  * @returns {object[]} menu rows
  */
-export function appMoreMenu(app) {
+export function appMoreMenu(app, { security = false } = {}) {
 	return [
 		{ kind: 'head', label: 'Manage {app}', params: { app: app.title } },
 		{ kind: 'item', label: 'Containers', action: 'extra:containers' },
 		{ kind: 'item', label: 'Back up…', action: 'extra:backup' },
-		{ kind: 'item', label: 'Security', action: 'extra:security' },
+		// as the Classic card: only when the scan module has something to show for the app
+		...(security ? [{ kind: 'item', label: 'Security', action: 'extra:security' }] : []),
 		{ kind: 'item', label: 'Share outside your home…', action: 'extra:share' },
 	]
 }
