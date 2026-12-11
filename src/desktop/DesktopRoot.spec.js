@@ -45,6 +45,8 @@ function mountDesktop({ grid = [jellyfin, frigate], saved, readFails = false, gr
 		global: {
 			plugins: [Buefy, i18n],
 			provide: { homeShowFiles: vi.fn() },
+			// the dashboard's own notice cards are the Classic dashboard's to test
+			stubs: { CoreService: true },
 			mocks: {
 				$openAPI: { appGrid: { getAppGrid: vi.fn(async () => {
 					if (gridFailing > 0) {
@@ -640,5 +642,38 @@ describe('the desktop', { timeout: 20000 }, () => {
 		wrapper.vm.selected = 'x'
 		await wrapper.find('.desktop-root').trigger('keydown', { key: 'Escape' })
 		expect(wrapper.vm.selected).toBe(null)
+	})
+
+	it('leaves every window at a press on the desktop, so none takes a paste meant elsewhere', async () => {
+		const { wrapper } = mountDesktop()
+		await settle()
+		wrapper.vm.openFiles()
+		await settle()
+		expect(wrapper.vm.wm.top()).not.toBe(null)
+		await wrapper.find('.desktop-root').trigger('pointerdown')
+		expect(wrapper.vm.wm.top()).toBe(null)
+	})
+
+	it('keeps its right-click to itself: the Classic home\'s own menu does not run too', async () => {
+		const { wrapper } = mountDesktop()
+		await settle()
+		const outer = vi.fn()
+		wrapper.element.parentElement.addEventListener('contextmenu', outer)
+		await wrapper.find('.desktop-root').trigger('contextmenu')
+		expect(outer).not.toHaveBeenCalled()
+	})
+
+	it('shows an owner the box\'s notice cards, as the Classic dashboard does', async () => {
+		const { wrapper } = mountDesktop()
+		await settle()
+		expect(wrapper.find('.dk-core').exists()).toBe(true)
+	})
+
+	it('sorts the icons by name from Start', async () => {
+		const { wrapper } = mountDesktop()
+		await settle()
+		wrapper.vm.startAction('sort:name')
+		const titles = wrapper.vm.layout.desktop.items.map(item => wrapper.vm.byRef[item.ref]?.title || wrapper.vm.layout.folders[item.ref]?.name)
+		expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true })))
 	})
 })

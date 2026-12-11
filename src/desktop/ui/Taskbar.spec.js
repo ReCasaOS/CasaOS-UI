@@ -56,8 +56,9 @@ describe('the taskbar', () => {
 		expect(wrapper.emitted('toggleStart')).toHaveLength(1)
 	})
 
-	it('shows the time', () => {
-		expect(bar().wrapper.find('.dk-task-clock').text()).toContain('20:25')
+	it('shows the time as the language writes it, 12 or 24 hours', () => {
+		expect(bar({ locale: 'fr' }).wrapper.find('.dk-task-clock').text()).toContain('20:25')
+		expect(bar({ locale: 'en-US' }).wrapper.find('.dk-task-clock').text()).toMatch(/08:25\sPM/)
 	})
 	it('shows CPU and RAM meters', () => {
 		const stats = { available: true, sample: { cpu: { percent: 14 }, mem: { percent: 45 } } }

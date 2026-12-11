@@ -129,7 +129,9 @@ export function createStatsSource({ vm, createHistory, now = Date.now }) {
 	async function readDisks() {
 		try {
 			const res = await vm.$api.disks.getDiskList()
-			state.disks = (res?.data?.data || []).map(disk => ({
+			// GET /v1/disks answers { disks, avail }, as the dashboard's HealthStrip reads it
+			const disks = res?.data?.data?.disks
+			state.disks = (Array.isArray(disks) ? disks : []).map(disk => ({
 				name: disk.name,
 				model: disk.model || disk.name || '',
 				size: disk.size || 0,

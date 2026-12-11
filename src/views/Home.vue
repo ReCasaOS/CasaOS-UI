@@ -333,7 +333,8 @@ export default {
 		followUtilization() {
 			this.utilizationPoller?.stop()
 			this.utilizationPoller = null
-			if (this.canWrite || !this.canReadModule('system')) {
+			// Desktop mode reads the load itself (src/desktop/stats/source.js)
+			if (this.canWrite || !this.canReadModule('system') || this.isDesktop) {
 				return this.getHardwareInfo()
 			}
 			this.utilizationPoller = createPoller({ run: () => this.getHardwareInfo(), intervalMs: UTILIZATION_POLL_MS })

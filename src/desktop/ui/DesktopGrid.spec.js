@@ -119,3 +119,36 @@ describe('one click or two', () => {
 		expect(wrapper.emitted('select').map(call => call[0])).toEqual(['2', '1'])
 	})
 })
+
+describe('what the review of part 3 found in a drag', () => {
+	const press = (wrapper, item) => {
+		const cell = wrapper.find('.dk-cell').element
+		cell.setPointerCapture = vi.fn()
+		wrapper.vm.down({ button: 0, clientX: 10, clientY: 10, pointerId: 1, currentTarget: cell }, item)
+	}
+
+	it('drops an icon dragged past the right edge in the last column on screen', () => {
+		const wrapper = grid({ cols: 3 })
+		press(wrapper, items[0])
+		wrapper.vm.moveDrag({ clientX: 10 + 106 * 9, clientY: 10 })
+		wrapper.vm.endDrag()
+		expect(wrapper.emitted('move')[0][1]).toEqual({ col: 2, row: 0 })
+	})
+
+	it('moves nothing when the browser cancels the pointer', () => {
+		const wrapper = grid()
+		press(wrapper, items[0])
+		wrapper.vm.moveDrag({ clientX: 300, clientY: 10 })
+		wrapper.vm.cancelDrag()
+		expect(wrapper.emitted('move')).toBeUndefined()
+		expect(wrapper.emitted('dragging').at(-1)).toEqual([false])
+	})
+
+	it('says the drag is over when the grid goes in the middle of one', () => {
+		const wrapper = grid()
+		press(wrapper, items[0])
+		wrapper.vm.moveDrag({ clientX: 300, clientY: 10 })
+		wrapper.unmount()
+		expect(wrapper.emitted('dragging').at(-1)).toEqual([false])
+	})
+})

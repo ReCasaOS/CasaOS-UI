@@ -17,8 +17,12 @@ export const desktopHome = {
 		// the footer bars of App.vue give way to the desktop's taskbar
 		isDesktop: {
 			immediate: true,
-			handler(value) {
+			handler(value, before) {
 				this.$store.commit('SET_DASHBOARD_STYLE', value ? 'desktop' : 'classic')
+				// the Classic widgets' 10 s reading of the load is not needed beside the desktop's own:
+				// decided again when the style changes (Home's followUtilization)
+				if (before !== undefined)
+					this.followUtilization?.()
 			},
 		},
 	},

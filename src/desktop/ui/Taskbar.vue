@@ -84,7 +84,7 @@ export default {
 			return Math.round(Math.max(0, Math.min(100, this.stats?.sample?.mem?.percent || 0)))
 		},
 		time() {
-			return new Intl.DateTimeFormat(this.locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(this.now)
+			return new Intl.DateTimeFormat(this.locale, { hour: '2-digit', minute: '2-digit' }).format(this.now)
 		},
 		// the day under the time, as a desktop's clock shows it
 		date() {

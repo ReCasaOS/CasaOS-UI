@@ -41,6 +41,7 @@ export default {
 		catalog: { type: Object, required: true }, // ref → DesktopApp
 		folders: { type: Object, required: true },
 		rows: { type: Number, required: true },
+		cols: { type: Number, default: Infinity }, // columns on screen: an icon is never dropped past the last
 		selected: { type: String, default: null },
 		badges: { type: Object, default: () => ({}) }, // ref → badge (apps/badges.js)
 		tabs: { type: Object, default: () => ({}) }, // ref → true: it opens in a new tab
@@ -56,6 +57,9 @@ export default {
 		},
 	},
 	beforeUnmount() {
+		// taken away in the middle of a drag: the desktop is told the drag is over
+		if (this.drag?.moved)
+			this.$emit('dragging', false)
 		this.stopListening()
 	},
 	methods: {
@@ -84,7 +88,7 @@ export default {
 			this.drag = { id: item.id, x: event.clientX, y: event.clientY, dx: 0, dy: 0, moved: false, cell: event.currentTarget, pointerId: event.pointerId }
 			window.addEventListener('pointermove', this.moveDrag)
 			window.addEventListener('pointerup', this.endDrag)
-			window.addEventListener('pointercancel', this.endDrag)
+			window.addEventListener('pointercancel', this.cancelDrag)
 		},
 		moveDrag(event) {
 			const dx = event.clientX - this.drag.x
@@ -114,7 +118,7 @@ export default {
 			if (!item)
 				return
 			const cell = {
-				col: Math.max(0, Math.round(item.col + drag.dx / CELL_W)),
+				col: Math.min(Math.max(0, this.cols - 1), Math.max(0, Math.round(item.col + drag.dx / CELL_W))),
 				row: Math.min(this.rows - 1, Math.max(0, Math.round(item.row + drag.dy / CELL_H))),
 			}
 			const target = dropTarget(this.items, item, cell)
@@ -123,10 +127,18 @@ export default {
 			else if (target.type === 'move')
 				this.$emit('move', item.id, target.cell)
 		},
+		// the browser took the pointer (a scroll, a call on a phone): the icon goes back, nothing moves
+		cancelDrag() {
+			const drag = this.drag
+			this.stopListening()
+			this.drag = null
+			if (drag?.moved)
+				this.$emit('dragging', false)
+		},
 		stopListening() {
 			window.removeEventListener('pointermove', this.moveDrag)
 			window.removeEventListener('pointerup', this.endDrag)
-			window.removeEventListener('pointercancel', this.endDrag)
+			window.removeEventListener('pointercancel', this.cancelDrag)
 		},
 		onKey(event) {
 			// the icon that has the focus, else the selected one

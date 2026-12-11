@@ -27,7 +27,9 @@ export function saveLook(look) {
 
 /**
  * @param {{ light: 'on'|'off'|'auto' }} look this device's choice
- * @param {{ deviceMemory?: number, reducedMotion?: boolean, reducedTransparency?: boolean }} env the device
+ * @param {{ deviceMemory?: number, cores?: number, reducedMotion?: boolean, reducedTransparency?: boolean }} env the
+ *   device. navigator.deviceMemory exists only in Chromium and only on a secure page (not over
+ *   http://<LAN address>): without it, two cores or fewer stand for a weak device.
  * @returns {boolean} whether blur and animations are off
  */
 export function lightMode(look, env) {
@@ -35,7 +37,8 @@ export function lightMode(look, env) {
 		return true
 	if (look.light === 'off')
 		return false
-	return Boolean((env.deviceMemory && env.deviceMemory <= 2) || env.reducedMotion || env.reducedTransparency)
+	const weak = env.deviceMemory ? env.deviceMemory <= 2 : Boolean(env.cores && env.cores <= 2)
+	return Boolean(weak || env.reducedMotion || env.reducedTransparency)
 }
 
 // what the browser says of the device (navigator.deviceMemory, media queries)
@@ -43,6 +46,7 @@ export function deviceEnv() {
 	const media = query => typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(query).matches : false
 	return {
 		deviceMemory: typeof navigator !== 'undefined' ? navigator.deviceMemory : undefined,
+		cores: typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : undefined,
 		reducedMotion: media('(prefers-reduced-motion: reduce)'),
 		reducedTransparency: media('(prefers-reduced-transparency: reduce)'),
 	}

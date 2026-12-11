@@ -43,3 +43,12 @@ describe('the accent colour', () => {
 		expect(contrast('#FFFFFF', '#000000')).toBeCloseTo(21, 0)
 	})
 })
+
+describe('a weak device where the browser does not say its memory', () => {
+	it('is told by its cores: two or fewer turn the effects off', () => {
+		expect(lightMode({ light: 'auto' }, { cores: 2 })).toBe(true)
+		expect(lightMode({ light: 'auto' }, { cores: 8 })).toBe(false)
+		// the memory, when the browser gives it, decides
+		expect(lightMode({ light: 'auto' }, { deviceMemory: 8, cores: 2 })).toBe(false)
+	})
+})
