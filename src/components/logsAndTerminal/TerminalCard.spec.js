@@ -1,11 +1,18 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TerminalCard from './TerminalCard.vue'
 import { forgetKey, FULLSCREEN_KEY, keepKey, keptKey, LOGIN_PORT_KEY, LOGIN_USER_KEY } from './terminalLogin'
 
 vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
 vi.mock('@xterm/xterm', () => ({ Terminal: class {} }))
-vi.mock('@xterm/addon-fit', () => ({ FitAddon: class { fit() {} } }))
+const { fit } = vi.hoisted(() => ({ fit: vi.fn() }))
+vi.mock('@xterm/addon-fit', () => ({
+	FitAddon: class {
+		fit() {
+			fit()
+		}
+	},
+}))
 vi.mock('@xterm/addon-attach', () => ({ AttachAddon: class { dispose() {} } }))
 
 // xterm as far as the login sees it: what is typed comes through onData, what
@@ -177,6 +184,11 @@ describe('the Terminal closing', () => {
 // vue-fullscreen acts on a change of `fullscreen`, not on its first value: the
 // card starts in the window and goes full screen once the terminal exists
 describe('the Terminal opening full screen', () => {
+	afterEach(() => {
+		vi.useRealTimers()
+		localStorage.clear()
+	})
+
 	it('starts in the window and switches after the terminal is made', async () => {
 		localStorage.setItem(FULLSCREEN_KEY, 'true')
 		vi.useFakeTimers()
@@ -186,6 +198,7 @@ describe('the Terminal opening full screen', () => {
 			initWsUrl: '',
 			createTerm: vi.fn(() => created.push(vm.fullscreen)),
 			promptLogin: vi.fn(),
+			$nextTick: () => Promise.resolve(),
 		}
 		expect(vm.fullscreen).toBe(false)
 		globalThis.document.body.innerHTML = '<div id="terminal"></div>'
@@ -195,9 +208,77 @@ describe('the Terminal opening full screen', () => {
 
 		expect(created).toEqual([false])
 		expect(vm.fullscreen).toBe(true)
-		vi.useRealTimers()
-		localStorage.clear()
 	})
+	// #299: an AppManagement of before the fix keeps the size an app's shell starts with
+	function opening(initWsUrl) {
+		localStorage.setItem(FULLSCREEN_KEY, 'true')
+		vi.useFakeTimers()
+		const order = []
+		const vm = {
+			...TerminalCard.data.call({}),
+			initWsUrl,
+			createTerm: vi.fn(),
+			initSocket: vi.fn(() => order.push('connect')),
+			promptLogin: vi.fn(),
+			$nextTick: () => Promise.resolve(),
+		}
+		fit.mockReset()
+		fit.mockImplementation(() => order.push(`fit, full screen ${vm.fullscreen}`))
+		globalThis.document.body.innerHTML = '<div id="terminal"></div>'
+		TerminalCard.mounted.call(vm)
+		return { vm, order }
+	}
+
+	it('fits the full screen before an app\'s shell starts', async () => {
+		const { order } = opening('ws://box/v1/container/x/terminal?token=jwt')
+		await vi.advanceTimersByTimeAsync(400)
+		expect(order).toEqual(['fit, full screen true', 'connect'])
+	})
+
+	it('starts no shell when closed while the full screen is laid out', async () => {
+		const { vm, order } = opening('ws://box/v1/container/x/terminal?token=jwt')
+		vi.advanceTimersByTime(400)
+		vm.closed = true
+		await Promise.resolve()
+		await Promise.resolve()
+		expect(order).toEqual([])
+	})
+})
+
+describe('the Terminal\'s size', () => {
+	// #299: the shell starts at the size on screen, not at the box's default
+	it.each([
+		['an app', 'ws://box/v1/container/x/terminal?token=jwt', 'ws://box/v1/container/x/terminal?token=jwt&cols=92&rows=37'],
+		['the box', 'ws://box/v1/sys/wsssh?username=ubuntu&port=22&token=jwt', 'ws://box/v1/sys/wsssh?username=ubuntu&port=22&token=jwt&cols=92&rows=37'],
+		['an address with no query', 'ws://box/x', 'ws://box/x?cols=92&rows=37'],
+	])('puts the size on screen in the address of %s', (_, wsUrl, opened) => {
+		expect(opening(wsUrl, 936)).toEqual([opened])
+	})
+
+	// an app's panel opened on its Logs or Files tab: xterm measures a hidden element as 12 columns
+	it('leaves the size to the box when the terminal is not on screen', () => {
+		expect(opening('ws://box/v1/container/x/terminal?token=jwt', 0)).toEqual(['ws://box/v1/container/x/terminal?token=jwt'])
+	})
+
+	function opening(wsUrl, offsetWidth) {
+		const urls = []
+		vi.stubGlobal('WebSocket', class {
+			constructor(url) {
+				urls.push(url)
+			}
+		})
+		try {
+			const vm = card()
+			Object.assign(vm.term, { cols: 92, rows: 37, element: { offsetWidth } })
+			vm.wsUrl = wsUrl
+			for (const name of ['socketOnClose', 'socketOnOpen', 'socketOnError'])
+				vm[name] = TerminalCard.methods[name].bind(vm)
+			TerminalCard.methods.initSocket.call(vm)
+			return urls
+		} finally {
+			vi.unstubAllGlobals()
+		}
+	}
 })
 
 // #262: a key-only box (a cloud VM whose user has no password) logs in with a private key

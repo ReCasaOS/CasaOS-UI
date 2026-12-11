@@ -99,10 +99,16 @@ export default {
 
 		// once the dialog has opened: a terminal made while it still animates
 		// measures nothing, and draws nothing of what is written to it
-		this.startTimer = setTimeout(() => {
+		this.startTimer = setTimeout(async () => {
 			this.createTerm()
 			if (opensFullScreen()) {
 				this.fullscreen = true
+				// the shell starts at the full screen's size (#299): it is laid out on the next render
+				await this.$nextTick()
+				if (this.closed) {
+					return
+				}
+				fitAddon.fit()
 			}
 			if (this.initWsUrl) {
 				this.isVaild = true
@@ -115,6 +121,7 @@ export default {
 	},
 	beforeUnmount() {
 		clearTimeout(this.startTimer)
+		this.closed = true
 		// the close that follows must not bring the login back on a terminal that is gone
 		this.isVaild = false
 		this.pendingLogin = null
@@ -360,7 +367,11 @@ export default {
 			}))
 		},
 		initSocket() {
-			this.socket = new WebSocket(this.wsUrl)
+			// The shell starts at the size on screen. An AppManagement of before #299 applies
+			// no resize to an app's shell: there, this first size is the only one it gets.
+			// Behind the Logs or Files tab the terminal measures nothing true (12 columns): the box's default then.
+			const size = this.term.element?.offsetWidth ? `${this.wsUrl.includes('?') ? '&' : '?'}cols=${this.term.cols}&rows=${this.term.rows}` : ''
+			this.socket = new WebSocket(`${this.wsUrl}${size}`)
 			this.socketOnClose()
 			this.socketOnOpen()
 			this.socketOnError()
