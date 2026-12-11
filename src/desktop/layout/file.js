@@ -1,0 +1,30 @@
+// A desktop as a file: an account saves its layout and another account (or this one on another
+// box) reads it back. What the reader cannot open is left out.
+import { migrateLayout, pruneLayout } from './schema'
+
+/**
+ * @param {object} layout the account's layout
+ * @param {string} username the account
+ * @returns {{ name: string, text: string }} the file's name and its JSON
+ */
+export function exportLayout(layout, username) {
+	return { name: `desktop-${username || 'account'}.json`, text: JSON.stringify(layout, null, '\t') }
+}
+
+/**
+ * @param {string} text the file's content
+ * @param {Set<string>|null} knownRefs what this account may open; null while its app list is incomplete (nothing is dropped)
+ * @returns {{ ok: true, layout: object }|{ ok: false, reason: string }} the layout to use, or why not
+ */
+export function importLayout(text, knownRefs) {
+	let value
+	try {
+		value = JSON.parse(text)
+	} catch {
+		return { ok: false, reason: 'This file is not a desktop.' }
+	}
+	if (!value || typeof value !== 'object' || value.version !== 1)
+		return { ok: false, reason: 'This file is not a desktop.' }
+	const layout = migrateLayout(value)
+	return { ok: true, layout: knownRefs ? pruneLayout(layout, knownRefs) : layout }
+}
