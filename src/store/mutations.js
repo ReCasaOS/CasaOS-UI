@@ -135,6 +135,10 @@ const mutations = {
 		state.recommendSwitch = val
 	},
 
+	SET_DASHBOARD_STYLE(state, val) {
+		state.dashboardStyle = val
+	},
+
 	SET_HARDWARE_INFO(state, val) {
 		state.hardwareInfo = val
 	},
