@@ -1,0 +1,39 @@
+// The box's health in a few words, for people who do not read graphs: one level (ok, warn, bad)
+// and one sentence (an i18n key with its params). The worst thing found speaks.
+const BUSY = 70
+const HARD = 90
+const FULL = 90
+
+/**
+ * @param {object} disk a disk of GET /v1/disks
+ * @returns {'passed'|'failed'|'unavailable'} its SMART verdict (as the dashboard's smartHealth)
+ */
+export function diskStatus(disk) {
+	if (disk && typeof disk.smart_status === 'string')
+		return disk.smart_status
+	return disk && (disk.health === true || disk.health === 'true') ? 'passed' : 'failed'
+}
+
+/**
+ * @param {{ sample: object|null, disks?: object[], stale?: boolean }} input the latest sample and the
+ *   disks (with a status). A stopped app is no trouble of the box's: its icon says it is stopped.
+ * @returns {{ level: 'ok'|'warn'|'bad', words: string, params: object }} what to say
+ */
+export function health({ sample, disks = [], stale = false }) {
+	const failing = disks.find(disk => (disk.status ?? diskStatus(disk)) === 'failed')
+	if (failing)
+		return { level: 'bad', words: 'A disk needs replacing', params: { disk: failing.model || failing.name || '' } }
+	// old figures say nothing of now
+	if (stale)
+		return { level: 'warn', words: 'No answer from the box', params: {} }
+	const cpu = sample?.cpu?.percent ?? 0
+	const ram = sample?.mem?.percent ?? 0
+	if (cpu >= HARD || ram >= HARD)
+		return { level: 'bad', words: 'The box is working very hard', params: {} }
+	const disk = sample?.disk
+	if (disk?.size && disk.used / disk.size * 100 >= FULL)
+		return { level: 'warn', words: 'Storage almost full', params: {} }
+	if (cpu >= BUSY || ram >= BUSY)
+		return { level: 'warn', words: 'The box is busy', params: {} }
+	return { level: 'ok', words: 'All good', params: {} }
+}
