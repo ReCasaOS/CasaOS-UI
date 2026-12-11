@@ -554,5 +554,6 @@
   "Starting up": "Spouští se",
   "Automatic": "Automaticky",
   "Network interface": "Síťové rozhraní",
-  "Show all": "Zobrazit vše"
+  "Show all": "Zobrazit vše",
+  "HTTPS certificate": "Certifikát HTTPS"
 }

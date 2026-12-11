@@ -554,5 +554,6 @@
   "Starting up": "Pokreće se",
   "Automatic": "Automatski",
   "Network interface": "Mrežno sučelje",
-  "Show all": "Prikaži sve"
+  "Show all": "Prikaži sve",
+  "HTTPS certificate": "HTTPS certifikat"
 }

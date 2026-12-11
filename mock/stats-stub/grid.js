@@ -698,6 +698,23 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 	if (verb === 'PUT' && path === '/v1/gateway/httpsport') {
 		return body?.port === '80' ? { status: 200, body: { success: 400, message: 'port 80 is the web UI port' } } : core(body?.port ?? '')
 	}
+	// the owner's own certificate for the HTTPS port (CasaOS#176): any pasted pair is taken, the gateway's checks are not
+	if (path === '/v1/gateway/certificate') {
+		if (verb === 'PUT') {
+			state.certificate = { names: ['nas.example.com', '192.168.1.10'], issuer: 'Home CA', not_after: '2027-06-01T00:00:00Z', expired: false }
+		}
+		if (verb === 'DELETE') {
+			state.certificate = null
+			state.httpsRedirect = false
+		}
+		return core(state.certificate ?? null)
+	}
+	if (path === '/v1/gateway/httpsredirect') {
+		if (verb === 'PUT') {
+			state.httpsRedirect = body?.enabled === true
+		}
+		return core(state.httpsRedirect ?? false)
+	}
 	const cleaned = cleanup(verb, path, body, state)
 	if (cleaned) {
 		return cleaned

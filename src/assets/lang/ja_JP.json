@@ -554,5 +554,6 @@
   "Starting up": "起動中",
   "Automatic": "自動",
   "Network interface": "ネットワークインターフェース",
-  "Show all": "すべて表示"
+  "Show all": "すべて表示",
+  "HTTPS certificate": "HTTPS 証明書"
 }

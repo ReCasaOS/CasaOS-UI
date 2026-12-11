@@ -554,5 +554,6 @@
   "Starting up": "Startar",
   "Automatic": "Automatiskt",
   "Network interface": "Nätverksgränssnitt",
-  "Show all": "Visa alla"
+  "Show all": "Visa alla",
+  "HTTPS certificate": "HTTPS-certifikat"
 }

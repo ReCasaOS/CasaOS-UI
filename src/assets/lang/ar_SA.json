@@ -554,5 +554,6 @@
   "Starting up": "قيد البدء",
   "Automatic": "تلقائي",
   "Network interface": "واجهة الشبكة",
-  "Show all": "عرض الكل"
+  "Show all": "عرض الكل",
+  "HTTPS certificate": "شهادة HTTPS"
 }

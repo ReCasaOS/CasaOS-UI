@@ -113,6 +113,30 @@ const sys = {
 		return api.put(`/gateway/httpsport`, data)
 	},
 
+	// the certificate the owner imported for the HTTPS port: { names, issuer, not_after, expired }, or null (CasaOS#176)
+	getCertificate() {
+		return api.get(`/gateway/certificate`)
+	},
+
+	// body { certificate, key }, both PEM text; the gateway checks them before keeping anything
+	importCertificate(data) {
+		return api.put(`/gateway/certificate`, data)
+	},
+
+	// back to the box's own certificate; turns the redirect off too
+	removeCertificate() {
+		return api.delete(`/gateway/certificate`)
+	},
+
+	// whether browsers opening the dashboard by a name of that certificate are sent to HTTPS
+	getHttpsRedirect() {
+		return api.get(`/gateway/httpsredirect`)
+	},
+
+	setHttpsRedirect(enabled) {
+		return api.put(`/gateway/httpsredirect`, { enabled })
+	},
+
 	// get usb status
 	getUsbStatus() {
 		return api.get(`/usb/usb-auto-mount`)

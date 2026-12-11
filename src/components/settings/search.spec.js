@@ -9,9 +9,9 @@ const french = key => fr[key] || key
 const ids = (query, translate = french) => [...settingsRowsMatching(query, translate)]
 
 describe('the settings search (CasaOS#269)', () => {
-	it('lists the 39 rows once, each in a category of the menu', () => {
-		expect(SETTINGS_ROWS).toHaveLength(39)
-		expect(new Set(SETTINGS_ROWS.map(r => r.id)).size).toBe(39)
+	it('lists the 40 rows once, each in a category of the menu', () => {
+		expect(SETTINGS_ROWS).toHaveLength(40)
+		expect(new Set(SETTINGS_ROWS.map(r => r.id)).size).toBe(40)
 		const categories = SETTINGS_CATEGORIES.map(c => c.id)
 		for (const row of SETTINGS_ROWS)
 			expect(categories, row.id).toContain(row.category)
@@ -37,7 +37,7 @@ describe('the settings search (CasaOS#269)', () => {
 	})
 
 	it('finds every row from a blank query', () => {
-		expect(ids('   ')).toHaveLength(39)
+		expect(ids('   ')).toHaveLength(40)
 	})
 
 	it('has its words in English, French and Brazilian Portuguese', () => {

@@ -554,5 +554,6 @@
   "Starting up": "正在啟動",
   "Automatic": "自動",
   "Network interface": "網路介面",
-  "Show all": "顯示全部"
+  "Show all": "顯示全部",
+  "HTTPS certificate": "HTTPS 憑證"
 }

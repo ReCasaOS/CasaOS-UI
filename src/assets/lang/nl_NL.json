@@ -555,5 +555,6 @@
   "Starting up": "Wordt gestart",
   "Automatic": "Automatisch",
   "Network interface": "Netwerkinterface",
-  "Show all": "Alles tonen"
+  "Show all": "Alles tonen",
+  "HTTPS certificate": "HTTPS-certificaat"
 }

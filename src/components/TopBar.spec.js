@@ -1498,11 +1498,11 @@ describe('the settings categories', () => {
 		}
 	})
 
-	it('keeps all 39 rows, each in one category', () => {
+	it('keeps all 40 rows, each in one category', () => {
 		const rows = panel.match(/class="[^"]*\b_row\b[^"]*"/g)
-		expect(rows).toHaveLength(39)
+		expect(rows).toHaveLength(40)
 		const perCategory = Object.fromEntries(sections.map(({ id }) => [id, (sectionText(id).match(/class="[^"]*\b_row\b[^"]*"/g) ?? []).length]))
-		expect(perCategory).toEqual({ display: 14, system: 5, storage: 2, docker: 6, accounts: 4, monitoring: 3, updates: 5 })
+		expect(perCategory).toEqual({ display: 14, system: 6, storage: 2, docker: 6, accounts: 4, monitoring: 3, updates: 5 })
 	})
 
 	it('shows an account only its own rows of Display', () => {
@@ -1569,7 +1569,7 @@ describe('the settings categories', () => {
 			expect(sectionText(category), id).toContain(binding)
 		}
 		// and no row of the panel is left out of the search
-		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(39)
+		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(40)
 	})
 
 	it('shows every category while searching, and no tab as the open one', () => {

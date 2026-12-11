@@ -554,5 +554,6 @@
   "Starting up": "Iniciant-se",
   "Automatic": "Automàtic",
   "Network interface": "Interfície de xarxa",
-  "Show all": "Mostra-ho tot"
+  "Show all": "Mostra-ho tot",
+  "HTTPS certificate": "Certificat HTTPS"
 }

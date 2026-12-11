@@ -554,5 +554,6 @@
   "Starting up": "Indul",
   "Automatic": "Automatikus",
   "Network interface": "Hálózati csatoló",
-  "Show all": "Összes megjelenítése"
+  "Show all": "Összes megjelenítése",
+  "HTTPS certificate": "HTTPS-tanúsítvány"
 }

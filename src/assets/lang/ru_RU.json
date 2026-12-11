@@ -554,5 +554,6 @@
   "Starting up": "Запускается",
   "Automatic": "Автоматически",
   "Network interface": "Сетевой интерфейс",
-  "Show all": "Показать всё"
+  "Show all": "Показать всё",
+  "HTTPS certificate": "Сертификат HTTPS"
 }
