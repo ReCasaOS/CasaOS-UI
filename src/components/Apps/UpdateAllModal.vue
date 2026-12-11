@@ -63,7 +63,7 @@
 								</p>
 								<!-- no room for the copy of its data before the update: skipped unless ticked -->
 								<div v-if="app.copy_room === false" :data-no-room="app.id" class="_hint">
-									<p>{{ $t('No room for the copy before the update ({size} needed).', { size: sizeOf(app.copy_bytes) }) }}</p>
+									<p>{{ noRoomWhy(app) }}</p>
 									<b-checkbox v-model="withoutCopy" :native-value="app.id" size="is-small">{{ $t('update without a copy') }}</b-checkbox>
 								</div>
 							</div>
@@ -84,9 +84,8 @@
 
 <script>
 import events from '@/events/events'
-import { renderSize } from '@/mixins/file_utils'
 import { assetUrl } from '@/plugins/assetUrl'
-import { describeService, runSummary, STATE_LABELS } from './updateAll'
+import { copyRoomSentence, describeService, runSummary, STATE_LABELS } from './updateAll'
 
 // Every app at once, planned first. The menu item is the first click; this list,
 // image by image, is the second: a person confirms what will change, not a word.
@@ -197,12 +196,13 @@ export default {
 			}, 2000)
 		},
 
-		sizeOf(bytes) {
-			return renderSize(bytes || 0)
-		},
-
 		describe(app, service) {
 			return describeService(app, service)
+		},
+
+		noRoomWhy(app) {
+			const { message, params } = copyRoomSentence(app.room, app.copy_bytes)
+			return this.$t(message, params)
 		},
 
 		titleOf(id) {

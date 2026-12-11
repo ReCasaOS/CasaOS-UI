@@ -62,7 +62,9 @@ vi.mock('@/assets/lang', () => ({
 			'Could not check whether a newer image exists for {name}. It keeps the image it has.': 'Could not check whether a newer image exists for {name}. It keeps the image it has.',
 			'Go back to {from}, as it was on {date}? Everything {app} wrote since the update is lost.': 'Go back to {from}, as it was on {date}? Everything {app} wrote since the update is lost.',
 			' Not put back: {paths}.': ' Not put back: {paths}.',
-			'Not enough room for the copy before the update ({size} needed). Update without a copy?': 'Not enough room for the copy before the update ({size} needed). Update without a copy?',
+			'No room for the copy before the update ({size} needed).': 'No room for the copy before the update ({size} needed).',
+			'Not enough room on {disk} for the copy before the update: it needs {size}, {free} is free and {keep} must stay free.': 'Not enough room on {disk} for the copy before the update: it needs {size}, {free} is free and {keep} must stay free.',
+			'The room for the copy before the update could not be measured: {reason}.': 'The room for the copy before the update could not be measured: {reason}.',
 			'Delete the copy of {app} taken before its last update ({size})? Going back will no longer be possible.': 'Delete the copy of {app} taken before its last update ({size})? Going back will no longer be possible.',
 		},
 	},
@@ -1747,7 +1749,25 @@ describe('app card copy before an update', () => {
 			const { wrapper, get, confirm, updateComposeApp } = await setup()
 			expect(get).toHaveBeenCalledWith('syncthing', true)
 			expect(updateComposeApp).not.toHaveBeenCalled()
-			expect(confirm.mock.calls[0][0].message).toContain('Not enough room for the copy before the update (2 GB needed)')
+			expect(confirm.mock.calls[0][0].message).toBe('No room for the copy before the update (2 GB needed). Update without a copy?')
+
+			await confirm.mock.calls[0][0].onConfirm()
+			await flushPromises()
+			expect(updateComposeApp).toHaveBeenCalledWith('syncthing', undefined, { params: { without_copy: true } })
+			wrapper.unmount()
+		})
+
+		it('says the disk is what is short, with what is free and what must stay free (CasaOS#307)', async () => {
+			const { wrapper, confirm } = await setup({}, { fits: false, bytes: 54086123, disk: '/DATA', free: 36 * 1024 ** 3, keep: 100 * 1024 ** 3 })
+			expect(confirm.mock.calls[0][0].message).toBe('Not enough room on /DATA for the copy before the update: it needs 51.58 MB, 36 GB is free and 100 GB must stay free. Update without a copy?')
+			wrapper.unmount()
+		})
+
+		it('says a room that could not be measured, and still lets the owner go without a copy', async () => {
+			const { wrapper, confirm, updateComposeApp } = await setup({}, { fits: false, bytes: 0, error: 'open /DATA/AppData/syncthing/x: permission denied' })
+			const message = confirm.mock.calls[0][0].message
+			expect(message).toBe('The room for the copy before the update could not be measured: open /DATA/AppData/syncthing/x: permission denied. Update without a copy?')
+			expect(message).not.toContain('Not enough room')
 
 			await confirm.mock.calls[0][0].onConfirm()
 			await flushPromises()

@@ -116,6 +116,8 @@ describe('an app with no room for the copy before its update', () => {
 				apps: [
 					{ id: 'seerr', title: 'Seerr', icon: '', kind: 'image', services: [], copy_room: true, copy_bytes: 10 },
 					{ id: 'immich', title: 'Immich', icon: '', kind: 'image', services: [], copy_room: false, copy_bytes: 5 * 1024 ** 3 },
+					{ id: 'npm', title: 'NPM', icon: '', kind: 'image', services: [], copy_room: false, copy_bytes: 9, room: { fits: false, bytes: 9, disk: '/DATA', free: 1, keep: 2 } },
+					{ id: 'pihole', title: 'Pi-hole', icon: '', kind: 'image', services: [], copy_room: false, copy_bytes: 0, room: { fits: false, bytes: 0, error: 'permission denied' } },
 				],
 			},
 		},
@@ -146,6 +148,15 @@ describe('an app with no room for the copy before its update', () => {
 		expect(row.text()).toContain('update without a copy')
 		expect(row.find('input').element.checked).toBe(false)
 		expect(wrapper.find('[data-no-room="seerr"]').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('says why: an older box the size, a newer one the disk, or that the room could not be measured', async () => {
+		const wrapper = await openWith(vi.fn())
+		expect(wrapper.find('[data-no-room="immich"]').text()).toContain('No room for the copy before the update ({size} needed).')
+		expect(wrapper.find('[data-no-room="npm"]').text()).toContain('Not enough room on {disk} for the copy before the update')
+		expect(wrapper.find('[data-no-room="pihole"]').text()).toContain('The room for the copy before the update could not be measured: {reason}.')
+		expect(wrapper.find('[data-no-room="pihole"]').text()).not.toContain('Not enough room')
 		wrapper.unmount()
 	})
 

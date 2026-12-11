@@ -289,6 +289,7 @@ import YAML from 'yaml'
 import { AI_ACCESS_APP_NAME, openAIAccess } from '@/components/AIAccess/entry'
 import { menuPlace, tipSide } from '@/components/Apps/menuSide'
 import tipEditorModal from '@/components/Apps/TipEditorModal.vue'
+import { copyRoomSentence } from '@/components/Apps/updateAll'
 import BackupBadge from '@/components/backup/BackupBadge.vue'
 import { badgeOfApp } from '@/components/backup/backupStatus'
 import cTooltip from '@/components/basicComponents/tooltip/tooltip.vue'
@@ -1540,9 +1541,10 @@ export default {
 				}
 				if (room && room.fits === false) {
 					this.closeMenu()
+					const why = copyRoomSentence(room, room.bytes)
 					this.$buefy.dialog.confirm({
 						title: this.$t('Attention'),
-						message: escape(this.$t('Not enough room for the copy before the update ({size} needed). Update without a copy?', { size: renderSize(room.bytes) })),
+						message: escape(`${this.$t(why.message, why.params)} ${this.$t('Update without a copy?')}`),
 						type: 'is-warning',
 						confirmText: this.$t('Update without a copy'),
 						cancelText: this.$t('Cancel'),
