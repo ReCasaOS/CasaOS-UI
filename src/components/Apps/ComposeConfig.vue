@@ -676,8 +676,15 @@ export default {
 				// the box refused ports: show the Network section, where they are, on every service
 				if (['tcp', 'udp', 'TCP', 'UDP'].some(protocol => val?.[protocol]?.length)) {
 					this.sections = Object.fromEntries(Object.keys(this.configData.services || {}).map(key => [key, 'network']))
+					// and the tab of a service that publishes a refused port, unless the one in view does
+					const publishes = key => (this.configData.services?.[key]?.ports || []).some(port => ['tcp', 'udp'].some(protocol =>
+						[protocol, 'both'].includes(port.protocol || 'tcp') && (val[protocol] || val[protocol.toUpperCase()])?.includes(String(port.published))))
+					const holders = Object.keys(this.configData.services || {}).filter(publishes)
+					const inView = holders.includes(this.tabInView) ? this.tabInView : holders[0] ?? this.tabInView
+					if (inView !== this.tabInView)
+						this.shown = inView
 					if (this.showAll)
-						this.scrollToSection(this.tabInView, 'network')
+						this.scrollToSection(inView, 'network')
 				}
 			},
 			immediate: true,

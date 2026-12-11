@@ -278,6 +278,26 @@ describe('every section of the settings form on one page', () => {
 		expect(context.scrollToSection).toHaveBeenCalledWith('web', 'network')
 		expect(context.showAll).toBe(true)
 	})
+
+	it('goes to the tab of a service that publishes the refused port, unless the one in view does', () => {
+		const port = (published, protocol = 'tcp') => ({ published, protocol, target: 80 })
+		const refused = (val, services, showAll = true) => {
+			const context = form({ showAll, shown: '', tabInView: 'web', configData: { services } })
+			ComposeConfig.watch['errInfo.ports_in_use'].handler.call(context, val)
+			return context
+		}
+		const services = { web: { ports: [port('8080'), port('53')] }, db: { ports: [port('5432'), port('53', 'udp')] } }
+		const other = refused({ tcp: ['5432'], udp: [] }, services)
+		expect(other.shown).toBe('db')
+		expect(other.scrollToSection).toHaveBeenCalledExactlyOnceWith('db', 'network')
+		// the same number on the other protocol is another port
+		expect(refused({ TCP: [], UDP: ['53'] }, services).shown).toBe('db')
+		expect(refused({ tcp: ['8080', '5432'] }, services).shown).toBe('')
+		// no service publishes it: the tab stays
+		expect(refused({ tcp: ['9'] }, services).shown).toBe('')
+		// the same with one section at a time
+		expect(refused({ tcp: ['5432'] }, services, false).shown).toBe('db')
+	})
 })
 
 describe('the save bar of the settings form', () => {
