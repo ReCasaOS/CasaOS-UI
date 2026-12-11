@@ -1,4 +1,4 @@
-// The Files app's listing and what it opens: GET /v1/folder, /v1/file/content, /v3/file and the
+// The Files app's listing and what it opens: GET /v1/folder, /v1/file (the editor), /v3/file and the
 // thumbnails of /v1/image. Pictures come from public/, so the stub holds no binary of its own.
 import { Buffer } from 'node:buffer'
 import { readFileSync } from 'node:fs'
@@ -22,13 +22,10 @@ export function handleFiles({ method, path, query }) {
 			content: Object.entries(FILES).map(([name, [, bytes]]) => ({ name, path: `${query.path}/${name}`, is_dir: false, size: bytes.length, date: '2026-12-01T10:00:00Z', write: true })),
 		})
 	}
-	if (!['/v1/file/content', '/v3/file', '/v1/image'].includes(path)) {
+	const name = query.path?.split('/').pop()
+	if (!['/v1/file', '/v3/file', '/v1/image'].includes(path) || !Object.hasOwn(FILES, name)) {
 		return null
 	}
-	const file = FILES[query.path?.split('/').pop()]
-	if (!file) {
-		return null
-	}
-	const [type, bytes] = file
-	return path === '/v1/file/content' ? ok(bytes.toString('utf8')) : { status: 200, type, body: bytes }
+	const [type, bytes] = FILES[name]
+	return { status: 200, type, body: bytes }
 }

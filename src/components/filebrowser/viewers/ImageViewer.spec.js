@@ -24,6 +24,8 @@ function setup() {
 
 const shown = wrapper => wrapper.findAll('.viewer img').map(img => new URL(img.attributes('src'), 'http://box').searchParams.get('path'))
 const tool = (wrapper, at) => wrapper.findAll('.img-toolbar .toolbar-item')[at].trigger('click')
+// happy-dom loads no picture: the viewer is told they came in
+const loaded = wrapper => wrapper.findAll('.viewer img').forEach(img => img.element.dispatchEvent(new Event('load')))
 
 describe('imageViewer', () => {
 	afterEach(() => vi.restoreAllMocks())
@@ -37,6 +39,19 @@ describe('imageViewer', () => {
 		expect(shown(wrapper)).toEqual(['/DATA/two.jpg'])
 		await tool(wrapper, 0)
 		expect(shown(wrapper)).toEqual(['/DATA/one.jpg'])
+		wrapper.unmount()
+	})
+
+	it('shows the next picture when the one before is still loading', async () => {
+		const wrapper = setup()
+		await flushPromises()
+		loaded(wrapper)
+
+		await tool(wrapper, 5)
+		await vi.waitFor(() => {
+			loaded(wrapper)
+			expect(wrapper.find('.viewer-canvas img').attributes('src')).toContain('two.jpg')
+		})
 		wrapper.unmount()
 	})
 

@@ -72,8 +72,9 @@
 
 		<!-- Player Start -->
 		<div class=" v-container pl-4 pr-4">
-			<!-- v-viewer 5 shows the pictures of its slot: it has no images prop and no inited event -->
-			<viewer ref="gallery" :options="viewerOptions" class="viewer">
+			<!-- v-viewer 5 shows the pictures of its slot: it has no images prop and no inited event.
+				rebuild: without it a picture still loading, or failed, stays when the next one is asked -->
+			<viewer ref="gallery" :options="viewerOptions" class="viewer" rebuild>
 				<img v-for="src in currentItemArray" :key="src" alt="image" :src="src">
 			</viewer>
 		</div>
