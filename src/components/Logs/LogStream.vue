@@ -465,8 +465,13 @@ export default {
 		onScroll() {
 			const el = this.$refs.scroller
 			const rh = this.rowHeight
+			// our own scrolls only go down, to the end: a move up is the reader's, however small. A finger or a
+			// trackpad moves a few px at a time, and the next batch took them back before they got two rows up.
+			const up = el.scrollTop < this.scrollTop
 			this.scrollTop = el.scrollTop
-			const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 2 * rh
+			const gap = el.scrollHeight - el.clientHeight - el.scrollTop
+			// at the very end, whichever way it got there (Clear shortens the list)
+			const atBottom = gap <= 1 || (!up && gap <= 2 * rh)
 			if (!atBottom && !this.paused) {
 				this.paused = true
 				this.emitStatus()
