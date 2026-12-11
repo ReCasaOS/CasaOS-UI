@@ -553,5 +553,6 @@
   "Unhealthy": "異常",
   "Starting up": "起動中",
   "Automatic": "自動",
-  "Network interface": "ネットワークインターフェース"
+  "Network interface": "ネットワークインターフェース",
+  "Show all": "すべて表示"
 }

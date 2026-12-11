@@ -4633,5 +4633,6 @@
   "Go to line {line}": "Aller à la ligne {line}",
   "YAML counts spaces: indent with spaces, never tabs, and start the items of one list at the same column.": "En YAML les espaces comptent : indentez avec des espaces, jamais des tabulations, et commencez les éléments d’une même liste à la même colonne.",
   "Automatic": "Automatique",
-  "Network interface": "Interface réseau"
+  "Network interface": "Interface réseau",
+  "Show all": "Tout afficher"
 }
