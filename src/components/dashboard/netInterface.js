@@ -7,6 +7,14 @@ export function readNetInterface() {
 	return (typeof localStorage === 'undefined' ? '' : localStorage.getItem(NET_INTERFACE_KEY)) || ''
 }
 
+// Buefy's menu items are anchors with no href, which Enter and Space do not click.
+export function pickByKey(event) {
+	if (event.target.classList.contains('dropdown-item')) {
+		event.preventDefault()
+		event.target.click()
+	}
+}
+
 // counts the picks: an answer of the box asked for before a pick is older than it
 let picks = 0
 

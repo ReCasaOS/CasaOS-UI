@@ -1,5 +1,6 @@
-// @vitest-environment happy-dom
 import { mount } from '@vue/test-utils'
+// @vitest-environment happy-dom
+import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { reactive } from 'vue'
 import { openFleet } from '@/components/Fleet/entry'
@@ -37,10 +38,11 @@ const hardwareInfo = {
 }
 
 // the tests of the tiles mount the compact option; the rich cards have their own
-function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, rebuildJob, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users, compactTiles = true } = {}) {
+function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, rebuildJob, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users, compactTiles = true, plugins = [] } = {}) {
 	return mount(HealthStrip, {
 		props: { compactTiles },
 		global: {
+			plugins,
 			mocks: {
 				$t: (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, name) => params[name]) : key),
 				$store: store || { getters, state: { hardwareInfo } },
@@ -2267,6 +2269,14 @@ describe('health strip, rich cards', () => {
 		wrapper.vm.pickInterface('')
 		await wrapper.vm.$nextTick()
 		expect(wrapper.vm.iface).toBe('eth0')
+		wrapper.unmount()
+	})
+
+	it('takes a card on the compact tile from the keyboard', async () => {
+		const users = { setCustomStorage: vi.fn(() => Promise.resolve()), getCustomStorage: () => Promise.reject(new Error('404')) }
+		const wrapper = strip({ store: picked([{ name: 'eth0', time: 1000 }, { name: 'wlan0', time: 1000 }]), users, plugins: [Buefy] })
+		await wrapper.findAll('.tile .iface-picker .dropdown-item')[2].trigger('keydown.enter')
+		expect(users.setCustomStorage).toHaveBeenCalledWith('network_interface', { interface: 'wlan0' })
 		wrapper.unmount()
 	})
 

@@ -1,6 +1,7 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 // MetricCards.vue's spec: MetricCards.spec.js would be metricCards.spec.js on a case-blind disk
-import { mount } from '@vue/test-utils'
+import Buefy from 'buefy'
 import { describe, expect, it, vi } from 'vitest'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
@@ -37,7 +38,7 @@ function translate(key, params) {
 	return params ? text.replace(/\{(\w+)\}/g, (_, name) => params[name]) : text
 }
 
-function cards(props = {}, locale = 'en_us', t = translate) {
+function cards(props = {}, locale = 'en_us', t = translate, plugins = []) {
 	return mount(MetricCards, {
 		props: {
 			cpu: { percent: 31.6, num: 4, per_core: [10, 20, 60, 36] },
@@ -55,7 +56,7 @@ function cards(props = {}, locale = 'en_us', t = translate) {
 			canWrite: true,
 			...props,
 		},
-		global: { mocks: { $i18n: { locale }, $t: t } },
+		global: { plugins, mocks: { $i18n: { locale }, $t: t } },
 	})
 }
 const text = (wrapper, key) => wrapper.find(`[data-key="${key}"]`).text()
@@ -99,6 +100,16 @@ describe('metric cards', () => {
 		await card.trigger('click')
 		expect(wrapper.emitted('open')).toHaveLength(2)
 		expect(wrapper.find('[data-key="cpu"]').attributes('role')).toBe('button')
+	})
+
+	it('takes a network card with Enter or Space, which do nothing on a Buefy menu item', async () => {
+		const wrapper = cards({ interfaces: ['eth0', 'wlan0'], pick: '' }, 'en_us', translate, [Buefy])
+		const items = wrapper.findAll('[data-key="net"] .iface-picker .dropdown-item')
+		await items[2].trigger('keydown.enter')
+		await items[1].trigger('keydown.space')
+		expect(wrapper.emitted('pick')).toEqual([['wlan0'], ['eth0']])
+		// nor does the choice open the card
+		expect(wrapper.emitted('open')).toBeUndefined()
 	})
 
 	it('gives an account that opens no card the choice, and the title no button', () => {

@@ -48,11 +48,14 @@ export function createRates(size = 6) {
 		const rates = new Map()
 		for (const item of Array.isArray(list) ? list : []) {
 			const read = { time: Number(item?.time), bytes: (Number(item?.bytesSent) || 0) + (Number(item?.bytesRecv) || 0) }
+			const seen = reads.get(item?.name) || []
+			// a read that lands late (the first GET after the bus's) leaves the newer ones; further back, the box's clock moved
+			const late = seen.length && read.time < seen.at(-1).time && seen.at(-1).time - read.time < 60
 			// the same read again (the store, then the bus) takes the place of the first
-			const last = [...(reads.get(item?.name) || []).filter(one => one.time < read.time), read].slice(-size)
-			const gap = read.time - last[0].time
+			const last = late ? seen : [...seen.filter(one => one.time < read.time), read].slice(-size)
+			const gap = last.at(-1).time - last[0].time
 			next.set(item?.name, last)
-			rates.set(item?.name, gap > 0 ? Math.max(0, read.bytes - last[0].bytes) / gap : 0)
+			rates.set(item?.name, gap > 0 ? Math.max(0, last.at(-1).bytes - last[0].bytes) / gap : 0)
 		}
 		reads = next
 		return rates

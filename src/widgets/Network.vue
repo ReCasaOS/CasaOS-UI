@@ -10,7 +10,7 @@
 				</div>
 				<div class="is-flex-shrink-0">
 					<b-dropdown v-if="initNetwork.length > 0" :model-value="chosen" :mobile-modal="false" animation="fade1"
-						aria-role="list" class="netowrk-dropdown" position="is-bottom-left" @update:model-value="pick">
+						aria-role="list" class="netowrk-dropdown" position="is-bottom-left" @keydown.enter="pickByKey" @keydown.space="pickByKey" @update:model-value="pick">
 						<template #trigger="{ active }">
 							<b-button :aria-label="`${$t('Network interface')}: ${initNetwork[networkId]?.name}`"
 								:icon-right="active ? 'up-outline' : 'down-outline'" :label="initNetwork[networkId]?.name" icon-pack="casa"
@@ -55,7 +55,7 @@
 import { defineAsyncComponent } from 'vue'
 // import VueApexCharts from 'vue3-apexcharts'
 import { createRates, followedInterface } from '@/components/dashboard/healthTiles'
-import { migrateNetPick, pickNetInterface } from '@/components/dashboard/netInterface'
+import { migrateNetPick, pickByKey, pickNetInterface } from '@/components/dashboard/netInterface'
 import { mixin } from '@/mixins/mixin'
 
 export default {
@@ -192,6 +192,7 @@ export default {
 		this.rates = this.rateWindow(this.initNetwork)
 	},
 	methods: {
+		pickByKey,
 		// only a choice made here is kept: Automatic follows the box's default route (CasaOS#291)
 		pick(name) {
 			pickNetInterface(this.$api, this.$store, name)

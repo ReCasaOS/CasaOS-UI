@@ -62,7 +62,7 @@
 						{{ tile.label }}
 						<!-- this tile is no button, so a menu may sit in it; one card leaves nothing to choose -->
 						<b-dropdown v-if="tile.key === 'net' && net.length > 1" :mobile-modal="false" :model-value="netChosen" :trigger-tabindex="-1"
-							aria-role="list" class="iface-picker" position="is-bottom-left" @update:model-value="pickInterface">
+							aria-role="list" class="iface-picker" position="is-bottom-left" @keydown.enter="pickByKey" @keydown.space="pickByKey" @update:model-value="pickInterface">
 							<template #trigger>
 								<button :aria-label="`${$t('Network interface')}: ${iface}`" class="iface-trigger" type="button">
 									<span class="iface-name">{{ iface }}</span><b-icon icon="chevron-down" size="is-small" />
@@ -333,7 +333,7 @@ import { cardRules, homeLayout, savedLayout } from '@/components/dashboard/homeL
 import { createHostHistory } from '@/components/dashboard/hostHistory'
 import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
 import MetricCards from '@/components/dashboard/MetricCards.vue'
-import { migrateNetPick, pickNetInterface } from '@/components/dashboard/netInterface'
+import { migrateNetPick, pickByKey, pickNetInterface } from '@/components/dashboard/netInterface'
 import { openFleet } from '@/components/Fleet/entry'
 import { cardsMixin } from '@/components/moduleCards/cardsMixin'
 import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
@@ -945,6 +945,7 @@ export default {
 		this.liveTimer = -1
 	},
 	methods: {
+		pickByKey,
 		// a list of the cards has been read: the saved choice of the widgets says which are hidden, and their order
 		async cardsBefore() {
 			const serial = ++this.savedSerial

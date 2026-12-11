@@ -22,7 +22,7 @@
 						<template v-else>{{ titles[key] }}</template>
 					</span>
 					<span v-if="hasPicker(key)" class="card-pick" @click.stop>
-						<b-dropdown :mobile-modal="false" :model-value="pick" :trigger-tabindex="-1" aria-role="list" class="iface-picker"
+						<b-dropdown :mobile-modal="false" :model-value="pick" :trigger-tabindex="-1" aria-role="list" class="iface-picker" @keydown.enter="pickByKey" @keydown.space="pickByKey"
 							position="is-bottom-left" @update:model-value="$emit('pick', $event)">
 							<template #trigger>
 								<button :aria-label="`${$t('Network interface')}: ${iface}`" class="iface-trigger" type="button">
@@ -149,6 +149,7 @@
 <script>
 import { percent } from './healthTiles.js'
 import { latest, localNumber, shortSize } from './metricCards.js'
+import { pickByKey } from './netInterface.js'
 import Sparkline from './Sparkline.vue'
 
 const ALERT = 90
@@ -379,6 +380,7 @@ export default {
 		},
 	},
 	methods: {
+		pickByKey,
 		size(bytes) {
 			return shortSize(bytes, this.locale)
 		},

@@ -69,6 +69,19 @@ describe('createRates', () => {
 		expect(rates(read(15, ['a', 2000])).get('a')).toBe(200)
 		expect(rates(read(20, ['a', 0])).get('a')).toBe(0)
 	})
+	// the first answer of GET /utilization can land after two samples of the bus
+	it('keeps the newer reads when an older one arrives late', () => {
+		const rates = createRates()
+		rates(read(10, ['a', 0]))
+		rates(read(15, ['a', 1000]))
+		expect(rates(read(12, ['a', 0])).get('a')).toBe(200)
+	})
+	it('starts afresh when the box\'s clock went far back', () => {
+		const rates = createRates()
+		rates(read(1000, ['a', 0]))
+		expect(rates(read(100, ['a', 500])).get('a')).toBe(0)
+		expect(rates(read(105, ['a', 1000])).get('a')).toBe(100)
+	})
 	it('starts a card that left afresh, and mixes no two cards', () => {
 		const rates = createRates()
 		rates(read(10, ['a', 9e9], ['b', 0]))
