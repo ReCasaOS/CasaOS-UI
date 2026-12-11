@@ -6,7 +6,8 @@
 				{{ $t("Add Source") }}
 			</b-button>
 			<div v-else-if="componentState === 'second_list_state'" key="2">
-				<b-dropdown aria-role="menu" position="is-bottom-left" class="file-dropdown source-dropdown"
+				<!-- no mobile modal: its fixed box inside the store's scrolling body is the likely reason Safari on iPhone cut it (CasaOS#304) -->
+				<b-dropdown aria-role="menu" position="is-bottom-left" class="file-dropdown source-dropdown" :mobile-modal="false"
 					animation="fade1" :close-on-click="false" ref="sourceDorpRef">
 					<template #trigger="{ active }">
 						<b-button icon-pack="casa" :icon-right="active ? 'up-outline' : 'down-outline'">
@@ -16,7 +17,7 @@
 
 					<b-dropdown-item v-for="item in sourceList" :key="item.id" aria-role="menu-item" custom>
 						<p :ref="`removeButton${item.id}`" class="is-flex is-align-items-center">
-							<span class="has-text-full-04 is-flex-grow-1 one-line">{{ item.name }}</span>
+							<span class="has-text-full-04 is-flex-grow-1 source-name">{{ item.name }}</span>
 							<template v-if="operationSourceName !== item.id">
 								<b-icon class="close-button" custom-size="casa-16px" icon="trash-outline" pack="casa"
 									@click="operationSourceName = item.id" />
@@ -225,7 +226,17 @@ onBeforeUnmount(() => {
 .source-dropdown {
 	::v-deep .dropdown-menu {
 		min-width: 11rem !important;
+		// aligned on the button's right, so it grows to the left: capped, or a long name left the dialog
+		width: max-content;
+		max-width: 16rem;
 	}
+}
+
+// a long name wraps, whole, beside its trash
+.source-name {
+	min-width: 0;
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 .add-tooltip {
