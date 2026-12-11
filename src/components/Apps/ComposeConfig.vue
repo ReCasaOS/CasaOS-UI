@@ -4,16 +4,16 @@
 		<b-tabs :class="{ 'is-single': Object.keys(configData.services || {}).length < 2 }" class="has-text-full-03" style="height: 100%" :model-value="tabInView" @update:model-value="shown = $event">
 			<b-tab-item v-for="(service, key) in configData.services" :key="key" :label="key" :value="key" @click="current_service = key">
 				<VeeForm :ref="`${key}valida`" v-slot="{ errors: refused }" as="span">
-					<!-- the sections in a list on the left, one shown at a time (CasaOS#275); the others stay in the page
-						(v-show): their fields are saved and checked as the one in view -->
+					<!-- the sections in a list on the left, one shown at a time (CasaOS#275), or all of them under "Show all"
+						(CasaOS#298); hidden ones stay in the page (v-show): their fields are saved and checked as those in view -->
 					<div class="_form">
 						<nav :aria-label="$t('Sections')" aria-orientation="vertical" class="cc-nav" role="tablist">
-							<button v-for="(id, index) in SECTION_IDS" :id="`cc-tab-${key}-${id}`" :key="id"
+							<button v-for="(id, index) in TAB_IDS" :id="`cc-tab-${key}-${id}`" :key="id"
 								:aria-controls="`cc-${key}-${id}`"
-								:aria-selected="String(sectionIn(key) === id)"
-								:class="{ 'is-active': sectionIn(key) === id }"
+								:aria-selected="String(tabIn(key) === id)"
+								:class="{ 'is-active': tabIn(key) === id }"
 								:data-section="id"
-								:tabindex="sectionIn(key) === id ? 0 : -1"
+								:tabindex="tabIn(key) === id ? 0 : -1"
 								class="cc-tab"
 								role="tab"
 								type="button"
@@ -23,14 +23,14 @@
 									<span :class="made.tone" aria-hidden="true" class="cc-tab-tile"><b-icon :icon="made.icon" custom-size="mdi-18px" /></span>
 									<span class="cc-tab-text">
 										<span class="cc-tab-name">{{ made.name }}</span>
-										<span class="cc-tab-hint">{{ made.summary }}</span>
+										<span v-if="made.summary" class="cc-tab-hint">{{ made.summary }}</span>
 									</span>
 									<span v-if="made.chip" :class="made.chip.tone" class="cc-tab-chip">{{ made.chip.text }}</span>
 								</template>
 							</button>
 						</nav>
-						<div class="cc-content">
-							<section v-show="sectionIn(key) === 'image'" :id="`cc-${key}-image`" :aria-labelledby="`cc-tab-${key}-image`" class="cc-section" role="tabpanel">
+						<div :id="`cc-${key}-all`" :class="{ 'is-all': showAll }" class="cc-content" v-bind="panelOf(key, 'all')">
+							<section v-show="visible(key, 'image')" :id="`cc-${key}-image`" class="cc-section" v-bind="panelOf(key, 'image')">
 								<h3 class="cc-title">{{ cardName('image') }}</h3>
 								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.image) }}</p>
 								<!-- A service with a build section runs the image built on this box from its
@@ -102,7 +102,7 @@
 								</p>
 
 							</section>
-							<section v-show="sectionIn(key) === 'general'" :id="`cc-${key}-general`" :aria-labelledby="`cc-tab-${key}-general`" class="cc-section" role="tabpanel">
+							<section v-show="visible(key, 'general')" :id="`cc-${key}-general`" class="cc-section" v-bind="panelOf(key, 'general')">
 								<h3 class="cc-title">{{ cardName('general') }}</h3>
 								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.general) }}</p>
 								<VeeField v-slot="{ errors, meta }" :model-value="ice_i18n(configData['x-casaos'].title)" name="composeAppName" rules="required">
@@ -135,7 +135,7 @@
 								</b-field>
 
 							</section>
-							<section v-show="sectionIn(key) === 'network'" :id="`cc-${key}-network`" :aria-labelledby="`cc-tab-${key}-network`" class="cc-section" role="tabpanel">
+							<section v-show="visible(key, 'network')" :id="`cc-${key}-network`" class="cc-section" v-bind="panelOf(key, 'network')">
 								<h3 class="cc-title">{{ cardName('network') }}</h3>
 								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.network) }}</p>
 								<b-field :label="$t('Network')">
@@ -157,12 +157,12 @@
 								<Ports v-if="showPorts(service)" v-model="service.ports" :ports_in_use="ports_in_use" :show-host-post="showHostPort(service)" />
 
 							</section>
-							<section v-show="sectionIn(key) === 'volumes'" :id="`cc-${key}-volumes`" :aria-labelledby="`cc-tab-${key}-volumes`" class="cc-section" role="tabpanel">
+							<section v-show="visible(key, 'volumes')" :id="`cc-${key}-volumes`" class="cc-section" v-bind="panelOf(key, 'volumes')">
 								<h3 class="cc-title">{{ cardName('volumes') }}</h3>
 								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.volumes) }}</p>
 								<VolumesInputGroup v-model="service.volumes" :label="$t('Volumes')" :message="$t('No volumes now, click “+” to add one.')" type="volume" />
 							</section>
-							<section v-show="sectionIn(key) === 'environment'" :id="`cc-${key}-environment`" :aria-labelledby="`cc-tab-${key}-environment`" class="cc-section" role="tabpanel">
+							<section v-show="visible(key, 'environment')" :id="`cc-${key}-environment`" class="cc-section" v-bind="panelOf(key, 'environment')">
 								<h3 class="cc-title">{{ cardName('environment') }}</h3>
 								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.environment) }}</p>
 								<EnvInputGroup v-model="service.environment" filterable :label="$t('Environment Variables')" :message="$t('No environment variables now, click “+” to add one.')" />
@@ -173,14 +173,14 @@
 									</p>
 								</template>
 							</section>
-							<section v-show="sectionIn(key) === 'devices'" :id="`cc-${key}-devices`" :aria-labelledby="`cc-tab-${key}-devices`" class="cc-section" role="tabpanel">
+							<section v-show="visible(key, 'devices')" :id="`cc-${key}-devices`" class="cc-section" v-bind="panelOf(key, 'devices')">
 								<h3 class="cc-title">{{ cardName('devices') }}</h3>
 								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.devices) }}</p>
 								<InputGroup :devices="service.devices" :label="$t('Devices')" :message="$t('No devices now, click “+” to add one.')" type="device" />
 								<CommandsInput v-model="service.command" :label="$t('Container Command')" :message="$t('No commands now, click “+” to add one.')" />
 
 							</section>
-							<section v-show="sectionIn(key) === 'resources'" :id="`cc-${key}-resources`" :aria-labelledby="`cc-tab-${key}-resources`" class="cc-section" role="tabpanel">
+							<section v-show="visible(key, 'resources')" :id="`cc-${key}-resources`" class="cc-section" v-bind="panelOf(key, 'resources')">
 								<h3 class="cc-title">{{ cardName('resources') }}</h3>
 								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.resources) }}</p>
 								<!-- the name inside the switch, as for the GPU: one line, and a click on the word toggles it -->
@@ -243,7 +243,7 @@
 								</b-field>
 
 							</section>
-							<section v-show="sectionIn(key) === 'container'" :id="`cc-${key}-container`" :aria-labelledby="`cc-tab-${key}-container`" class="cc-section" role="tabpanel">
+							<section v-show="visible(key, 'container')" :id="`cc-${key}-container`" class="cc-section" v-bind="panelOf(key, 'container')">
 								<h3 class="cc-title">{{ cardName('container') }}</h3>
 								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.container) }}</p>
 								<b-field :label="$t('Restart Policy')">
@@ -405,6 +405,25 @@ const CARDS = {
 }
 const SHARES = { 10: 'Low', 50: 'Medium', 90: 'High' }
 const SECTION_IDS = Object.keys(CARDS)
+// the first entry of the list: every section on the page (CasaOS#298)
+const ALL = 'all'
+const TAB_IDS = [ALL, ...SECTION_IDS]
+// kept per browser, as the order of the apps is (appSort.js)
+const SHOW_ALL_KEY = 'casaos-settings-show-all'
+function savedShowAll() {
+	try {
+		return localStorage.getItem(SHOW_ALL_KEY) === 'true'
+	} catch {
+		return false
+	}
+}
+function saveShowAll(all) {
+	try {
+		localStorage.setItem(SHOW_ALL_KEY, String(all))
+	} catch {
+		// a private window: the choice lasts until the page is left
+	}
+}
 // the line under the title of a section
 const SECTION_DESCRIPTIONS = {
 	image: 'Docker image and tag used to create the container.',
@@ -478,13 +497,15 @@ export default {
 	emits: ['updateDockerComposeServiceName', 'updateDockerComposeCommands', 'updateMainName', 'install-nvidia-toolkit', 'dirty'],
 	data() {
 		return {
-			SECTION_IDS,
+			TAB_IDS,
 			SECTION_DESCRIPTIONS,
 			current_service: '',
 			// the service whose tab was chosen, by the person or by a check that found a refused field there
 			shown: '',
 			// service -> the section in view, once one was picked (by the person or by a check that found a refused field)
 			sections: {},
+			// every section on the page, whatever `sections` says (CasaOS#298)
+			showAll: savedShowAll(),
 			// the file as the form wrote it right after reading it: what "unsaved changes" is measured against
 			baseline: null,
 			// whether this AppManagement checks labels (GET /info); without it the form has no
@@ -653,8 +674,11 @@ export default {
 			handler(val) {
 				this.ports_in_use = val
 				// the box refused ports: show the Network section, where they are, on every service
-				if (['tcp', 'udp', 'TCP', 'UDP'].some(protocol => val?.[protocol]?.length))
+				if (['tcp', 'udp', 'TCP', 'UDP'].some(protocol => val?.[protocol]?.length)) {
 					this.sections = Object.fromEntries(Object.keys(this.configData.services || {}).map(key => [key, 'network']))
+					if (this.showAll)
+						this.scrollToSection(this.tabInView, 'network')
+				}
 			},
 			immediate: true,
 		},
@@ -681,6 +705,9 @@ export default {
 		// What a section shows in the list: its name, its icon, a line that says what it holds. A section that holds
 		// a refused field is red, and checkStep shows it. Privileged shows on the list, whatever section is in view.
 		card(key, id, service, refused) {
+			// not a section: no line of its own, and nothing to correct in it
+			if (id === ALL)
+				return { name: this.$t('Show all'), icon: 'view-agenda-outline', summary: '', tone: '', chip: null }
 			const def = CARDS[id]
 			const wrong = Object.keys(refused).filter(field => cardOf(field) === id).length
 				+ (id === 'environment' && this.labelsSupported && service.labels ? this.labelProblemsOf(key, service).length : 0)
@@ -708,18 +735,50 @@ export default {
 			// own keys only: a service named "constructor" would read the object's own function
 			return Object.hasOwn(this.sections, key) ? this.sections[key] : SECTION_IDS[0]
 		},
+		// the entry of the list in use
+		tabIn(key) {
+			return this.showAll ? ALL : this.sectionIn(key)
+		},
+		visible(key, id) {
+			return this.showAll || this.sectionIn(key) === id
+		},
+		// what the list shows is a tab panel: one section, or all of them together, never both
+		panelOf(key, id) {
+			return (id === ALL) === Boolean(this.showAll) ? { 'role': 'tabpanel', 'aria-labelledby': `cc-tab-${key}-${id}` } : {}
+		},
 		pick(key, id) {
-			this.sections = { ...this.sections, [key]: id }
+			const all = id === ALL
+			if (all !== Boolean(this.showAll)) {
+				this.showAll = all
+				saveShowAll(all)
+				// the other view is read from its top
+				this.$nextTick(() => {
+					const scroller = document.getElementById(`cc-${key}-all`)?.closest('.tab-content')
+					if (scroller)
+						scroller.scrollTop = 0
+				})
+			}
+			if (!all)
+				this.sections = { ...this.sections, [key]: id }
+		},
+		// only the form's own scroller moves: scrollIntoView would move what is around the form too
+		scrollToSection(key, id) {
+			this.$nextTick(() => {
+				const section = document.getElementById(`cc-${key}-${id}`)
+				const scroller = section?.closest('.tab-content')
+				if (scroller)
+					scroller.scrollTop += section.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+			})
 		},
 		// the sections as a tab list: the arrows (up/down on a PC, left/right on the row of a phone), Home and End
 		// move to another one and show it
 		onSectionKey(event, key, index) {
-			const last = SECTION_IDS.length - 1
+			const last = TAB_IDS.length - 1
 			const to = { ArrowDown: index + 1, ArrowRight: index + 1, ArrowUp: index - 1, ArrowLeft: index - 1, Home: 0, End: last }[event.key]
 			if (to === undefined)
 				return
 			event.preventDefault()
-			const id = SECTION_IDS[(to + last + 1) % (last + 1)]
+			const id = TAB_IDS[(to + last + 1) % (last + 1)]
 			this.pick(key, id)
 			this.$nextTick(() => document.getElementById(`cc-tab-${key}-${id}`)?.focus())
 		},
@@ -884,6 +943,7 @@ export default {
 			const answers = await Promise.all(promises)
 			// the section that holds a refused field is shown, on the tab of every service, unless the one in view holds one too
 			const shown = {}
+			const first = new Map()
 			const refusedIn = []
 			Object.keys(this.configData.services).forEach((key, index) => {
 				const refused = Object.keys(answers[index]?.errors || {})
@@ -891,6 +951,7 @@ export default {
 				if (this.labelsSupported && this.labelProblemsOf(key, this.configData.services[key]).length > 0)
 					cards.push('environment')
 				const flagged = SECTION_IDS.filter(id => cards.includes(id))
+				first.set(key, flagged[0])
 				if (flagged.length > 0 && !flagged.includes(this.sectionIn(key)))
 					shown[key] = flagged[0]
 				// a refused field no card is known for still counts: its tab is where to look
@@ -902,6 +963,10 @@ export default {
 				this.shown = refusedIn[0]
 			if (Object.keys(shown).length > 0)
 				this.sections = { ...this.sections, ...shown }
+			// all the sections are on the page: the first refused one of the tab now in view is scrolled to
+			const inView = refusedIn.includes(this.tabInView) ? this.tabInView : refusedIn[0]
+			if (this.showAll && first.get(inView))
+				this.scrollToSection(inView, first.get(inView))
 			const results = answers.map(result => result?.valid ?? result)
 			if (this.labelsSupported)
 				results.push(Object.keys(this.configData.services).every(key => this.labelProblemsOf(key, this.configData.services[key]).length === 0))
@@ -1610,6 +1675,13 @@ export default {
   // the line between the list of sections and the section, as in the Settings menu
   padding-left: 1rem;
   border-left: 1px solid var(--casa-border-faint);
+}
+
+// every section at once (CasaOS#298): a rule between two of them
+.cc-content.is-all .cc-section + .cc-section {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--casa-border-faint);
 }
 
 .cc-title {

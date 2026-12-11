@@ -4631,5 +4631,6 @@
   "Go to line {line}": "Go to line {line}",
   "YAML counts spaces: indent with spaces, never tabs, and start the items of one list at the same column.": "YAML counts spaces: indent with spaces, never tabs, and start the items of one list at the same column.",
   "Automatic": "Automatic",
-  "Network interface": "Network interface"
+  "Network interface": "Network interface",
+  "Show all": "Show all"
 }

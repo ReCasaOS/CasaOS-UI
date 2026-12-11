@@ -553,5 +553,6 @@
   "Unhealthy": "Okvarjeno",
   "Starting up": "Se zaganja",
   "Automatic": "Samodejno",
-  "Network interface": "Omrežni vmesnik"
+  "Network interface": "Omrežni vmesnik",
+  "Show all": "Prikaži vse"
 }
