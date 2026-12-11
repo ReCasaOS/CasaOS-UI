@@ -25,6 +25,21 @@ describe('recoveryCodesPanel', () => {
 		expect(mountPanel(vi.fn()).text()).toContain('8 new recovery codes replace the old ones, which stop working.')
 	})
 
+	it('says the other sessions end only where the codes stand for the password', () => {
+		expect(mountPanel(vi.fn()).text()).toContain('This signs out your other sessions.')
+		expect(mountPanel(vi.fn(), true).text()).not.toContain('This signs out your other sessions.')
+	})
+
+	it('hands up the pair this session goes on with, when the box gives one', async () => {
+		const token = { access_token: 'a2', refresh_token: 'r2', expires_at: 2 }
+		const newRecoveryCodes = vi.fn(() => Promise.resolve({ data: { data: { recovery_codes: codes, token } } }))
+		const wrapper = mountPanel(newRecoveryCodes)
+		await wrapper.find('.stub-confirm').trigger('click')
+		await flushPromises()
+		expect(wrapper.emitted('token')).toEqual([[token]])
+		expect(wrapper.find('pre').text()).toBe(codes.join('\n'))
+	})
+
 	it('confirms, then shows the new codes once', async () => {
 		const newRecoveryCodes = vi.fn(() => Promise.resolve({ data: { data: { recovery_codes: codes } } }))
 		const wrapper = mountPanel(newRecoveryCodes)
@@ -33,6 +48,7 @@ describe('recoveryCodesPanel', () => {
 		expect(newRecoveryCodes).toHaveBeenCalledWith({ confirmation: 'tok' })
 		expect(wrapper.emitted('busy')).toEqual([[true], [false]])
 		expect(wrapper.emitted('codes')).toEqual([[true]])
+		expect(wrapper.emitted('token')).toBeUndefined()
 		expect(wrapper.find('pre').text()).toBe(codes.join('\n'))
 		expect(wrapper.text()).not.toContain('replace the old ones')
 		await wrapper.findAll('button.button').find(b => b.text() === 'I have saved these codes').trigger('click')

@@ -21,8 +21,9 @@ const stubs = {
 	TwoFactorPanel: stub('TwoFactorPanel', '<div class="two-factor-panel" />'),
 	RecoveryCodesPanel: stub('RecoveryCodesPanel', `<div class="recovery-codes-panel">
 		<button class="codes-on" @click="$emit('codes', true)" />
+		<button class="new-pair" @click="$emit('token', tok)" />
 		<button class="saved" @click="$emit('done')" />
-	</div>`),
+	</div>`, { data: () => ({ tok: token }) }),
 	PasswordlessPanel: stub('PasswordlessPanel', `<div>
 		<button class="go" @click="$emit('token', tok); $emit('done')" />
 		<button class="only-token" @click="$emit('token', tok)" />
@@ -151,6 +152,30 @@ describe('accountPanel keeps the new pair before it reads the account again', ()
 		expect(seen).toEqual(['a2'])
 		expect(localStorage.getItem('refresh_token')).toBe('r2')
 		expect(wrapper.find('.title').text()).toBe('Account')
+	})
+})
+
+describe('accountPanel keeps the pair that new recovery codes give', () => {
+	beforeEach(() => {
+		localStorage.setItem('access_token', 'a1')
+		localStorage.setItem('refresh_token', 'r1')
+	})
+
+	it('keeps it, reads the account with it, and stays over the codes', async () => {
+		const seen = []
+		const getUserInfo = () => {
+			seen.push(localStorage.getItem('access_token'))
+			return Promise.resolve({ data: { data: { ...noPassword, recovery_codes_left: 8 } } })
+		}
+		const { wrapper } = mountPanel(noPassword, { getUserInfo })
+		await edit(wrapper, 'Recovery codes').trigger('click')
+		await wrapper.find('.codes-on').trigger('click')
+		await wrapper.find('.new-pair').trigger('click')
+		await flushPromises()
+		expect(seen).toEqual(['a2'])
+		expect(localStorage.getItem('refresh_token')).toBe('r2')
+		expect(wrapper.find('.recovery-codes-panel').exists()).toBe(true)
+		expect(wrapper.find('.title').text()).toBe('Recovery codes')
 	})
 })
 

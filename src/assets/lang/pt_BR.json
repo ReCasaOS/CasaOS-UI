@@ -4513,6 +4513,8 @@
   "Your passkeys work at:": "Suas passkeys funcionam em:",
   "Keep at least two passkeys, on two devices.": "Mantenha pelo menos duas passkeys, em dois dispositivos.",
   "8 new recovery codes replace the old ones, which stop working.": "8 novos códigos de recuperação substituem os antigos, que deixam de funcionar.",
+  "8 new recovery codes replace the old ones, which stop working. This signs out your other sessions. One already open keeps working for up to 3 hours.": "8 novos códigos de recuperação substituem os antigos, que deixam de funcionar. Suas outras sessões serão encerradas. Uma sessão já aberta continua funcionando por até 3 horas.",
+  "That was your last recovery code: here are 8 new ones. They are shown once: save them before you go on.": "Esse era o seu último código de recuperação: aqui estão 8 novos. Eles são exibidos uma única vez: salve-os antes de continuar.",
   "Go passwordless": "Passar a entrar sem senha",
   "Add a passkey for this address first.": "Adicione primeiro uma passkey para este endereço.",
   "Set a password": "Definir uma senha",

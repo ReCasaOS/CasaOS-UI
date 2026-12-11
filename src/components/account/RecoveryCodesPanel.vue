@@ -3,7 +3,7 @@
 		<RecoveryCodesList v-if="codes" :codes="codes" @done="$emit('done')" />
 		<template v-else>
 			<p class="has-text-emphasis-04 has-text-gray-font mb-3">
-				{{ $t('8 new recovery codes replace the old ones, which stop working.') }}
+				{{ hasPassword ? $t('8 new recovery codes replace the old ones, which stop working.') : $t('8 new recovery codes replace the old ones, which stop working. This signs out your other sessions. One already open keeps working for up to 3 hours.') }}
 			</p>
 			<ConfirmIdentity v-model="password" @confirmed="token => regenerate({ confirmation: token })" @submit="regenerate({ password })" />
 			<p v-if="error" class="has-text-danger is-size-7 mb-3">
@@ -21,8 +21,8 @@ import RecoveryCodesList from './RecoveryCodesList.vue'
 export default {
 	name: 'RecoveryCodesPanel',
 	components: { ConfirmIdentity, RecoveryCodesList },
-	// codes: the new codes are on screen, and Back would lose them
-	emits: ['done', 'busy', 'codes'],
+	// codes: the new codes are on screen, and Back would lose them; token: the pair this session goes on with
+	emits: ['done', 'busy', 'codes', 'token'],
 	data() {
 		return { password: '', codes: null, error: '', busy: false }
 	},
@@ -49,6 +49,10 @@ export default {
 				const res = await this.$api.users.newRecoveryCodes(proof)
 				this.codes = res.data.data.recovery_codes
 				this.$emit('codes', true)
+				// without a password the codes were the password: the other sessions ended, this one too, and goes on with this pair
+				if (res.data.data.token) {
+					this.$emit('token', res.data.data.token)
+				}
 				this.password = ''
 			} catch (err) {
 				this.error = err.response?.data?.message || err.message
