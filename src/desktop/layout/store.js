@@ -1,19 +1,25 @@
 // Loading and saving an account's desktop layout: the box keeps it (the account's `desktop`
 // key), the browser keeps a copy only to paint the desktop before the box answers.
-import { timesForgotten } from '../forget'
+import { onForget, timesForgotten } from '../forget'
 import { emptyLayout, LAYOUT_VERSION, migrateLayout } from './schema'
 
 const STORAGE_KEY = 'desktop'
 const SAVE_DELAY = 500
-// The count (rev) of the layout the box was last known to keep, per account: null when it kept
-// none. Set by a read of the box, moved on by each save. An account never read has no entry, and
-// its saves are not checked (createSaver holds every save until the box was read).
+// What the box was last known to keep, per account: the stamp of its layout (its count and a
+// random nonce, "rev:nonce"), null when it kept none, NEWER when it keeps a layout of a newer
+// desktop. Set by a read of the box, moved on by each save the box took. An account never read
+// has no entry, and its saves are not checked (createSaver holds every save until the box was read).
 const known = new Map()
+// a layout this desktop cannot read, saved by a newer one: never saved over
+const NEWER = 'newer'
+const stampOf = layout => (layout ? `${layout.rev}:${layout.nonce || ''}` : null)
+const newNonce = () => Math.random().toString(36).slice(2, 12)
 
 /**
- * What the box keeps for the account, read for a save or a look: its layout's count and the layout.
+ * What the box keeps for the account, read for a save or a look: its layout's stamp and the layout.
  * @param {object} api the dashboard's $api
- * @returns {Promise<{ rev: number|null, layout: object|null }|null>} null when the box did not answer
+ * @returns {Promise<{ stamp: string|null, rev: number, layout: object|null }|null>} null when the box
+ *   did not answer; stamp null when it keeps nothing, NEWER for a newer desktop's layout
  */
 async function readBox(api) {
 	try {
@@ -21,12 +27,12 @@ async function readBox(api) {
 		if (res?.data?.success !== 200)
 			return null
 		if (res.data.data === '' || res.data.data == null)
-			return { rev: null, layout: null }
-		// a newer desktop's layout is not ours to read: its count is unlike any of ours
+			return { stamp: null, rev: 0, layout: null }
+		// a newer desktop's layout is not ours to read, nor to save over
 		if (versionOf(res.data.data) > LAYOUT_VERSION)
-			return { rev: -1, layout: null }
+			return { stamp: NEWER, rev: 0, layout: null }
 		const layout = migrateLayout(res.data.data)
-		return { rev: layout.rev, layout }
+		return { stamp: stampOf(layout), rev: layout.rev, layout }
 	} catch {
 		return null
 	}
@@ -65,10 +71,12 @@ export async function loadLayout(api, username, { onCached } = {}) {
 				return { layout: emptyLayout(), source: 'server-empty' }
 			}
 			// a layout saved by a newer desktop is not this one's to read, nor to save over
-			if (versionOf(res.data.data) > LAYOUT_VERSION)
+			if (versionOf(res.data.data) > LAYOUT_VERSION) {
+				known.set(username, NEWER)
 				return { layout: emptyLayout(), source: 'newer' }
+			}
 			const layout = migrateLayout(res.data.data)
-			known.set(username, layout.rev)
+			known.set(username, stampOf(layout))
 			// not for an account signed out meanwhile (its copy was forgotten)
 			if (asked === timesForgotten())
 				writeCache(username, layout)
@@ -103,35 +111,64 @@ const pending = new Map()
 // an older layout because its answer came last
 const sending = new Map()
 
+// A sign-out forgets what is known of the box and every save still waiting: none of them may
+// reach the box under the next account's token.
+onForget(() => {
+	for (const entry of pending.values()) {
+		clearTimeout(entry.timer)
+		entry.resolve(false)
+	}
+	pending.clear()
+	known.clear()
+})
+
+function tellConflict(onConflict, layout) {
+	try {
+		onConflict?.(layout)
+	} catch {
+		// the desktop's own trouble: the saves after this one go on
+	}
+}
+
 // One save, sent now. The box is asked first what it keeps: when that is not what this desktop
-// last knew (another tab or device saved meanwhile), nothing is sent and the newer layout is
-// given to onConflict instead.
+// last knew (another tab or device saved meanwhile, or a newer desktop), nothing is sent and the
+// newer layout is given to onConflict instead (null when it is not ours to read).
+// The check is a read then a write, from the browser: two devices that read the same layout in
+// the same instant can both write. The nonce in each save lets the next read tell them apart.
 async function sendNow(api, username, layout, { onConflict } = {}) {
 	const asked = timesForgotten()
+	if (known.get(username) === NEWER) {
+		tellConflict(onConflict, null)
+		return 'conflict'
+	}
 	let rev = 1
 	if (known.has(username)) {
 		const box = await readBox(api)
-		if (!box)
+		if (!box || asked !== timesForgotten())
 			return false
 		// a box that keeps nothing (any more) has nothing to save over
-		if (box.rev !== null && box.rev !== known.get(username)) {
-			known.set(username, box.rev)
-			if (box.layout && asked === timesForgotten())
+		if (box.stamp !== null && box.stamp !== known.get(username)) {
+			known.set(username, box.stamp)
+			if (box.layout)
 				writeCache(username, box.layout)
-			onConflict?.(box.layout)
+			tellConflict(onConflict, box.layout)
 			return 'conflict'
 		}
-		rev = (box.rev || 0) + 1
+		rev = box.rev + 1
 	}
 	try {
-		const kept = { ...layout, rev }
+		const kept = { ...layout, rev, nonce: newNonce() }
+		// signed out while the box was asked: the token is the next account's now
+		if (asked !== timesForgotten())
+			return false
 		const res = await api.users.setCustomStorage(STORAGE_KEY, kept)
 		if (res?.data?.success !== 200)
 			return false
+		if (asked !== timesForgotten())
+			return true
 		if (known.has(username))
-			known.set(username, rev)
-		if (asked === timesForgotten())
-			writeCache(username, kept)
+			known.set(username, stampOf(kept))
+		writeCache(username, kept)
 		return true
 	} catch {
 		// the box refused or is offline: the next change saves again
@@ -169,10 +206,14 @@ export function saveLayout(api, username, layout, options = {}) {
 			return sendNow(api, username, layout, options)
 		})()
 		sending.set(username, mine)
-		const saved = await mine
-		if (sending.get(username) === mine)
-			sending.delete(username)
-		entry.resolve(saved)
+		let saved = false
+		try {
+			saved = await mine
+		} finally {
+			if (sending.get(username) === mine)
+				sending.delete(username)
+			entry.resolve(saved)
+		}
 	}
 	entry.timer = setTimeout(entry.run, SAVE_DELAY)
 	pending.set(username, entry)
@@ -181,21 +222,24 @@ export function saveLayout(api, username, layout, options = {}) {
 
 /**
  * The page is being left (closed, reloaded, sent to the background): a change still waiting its
- * half second is sent at once, in a request the browser finishes after the page is gone.
+ * half second is sent at once, in a request the browser finishes after the page is gone. There is
+ * no time to ask the box first, so what is known of it does not move: the next read of the box,
+ * here or on another device, sees a stamp it does not know and shows that layout rather than
+ * saving over it. A box known to keep a newer desktop's layout is not written at all.
  * @param {string} username the signed-in account
  * @param {(url: string, init: object) => Promise<unknown>} [send] the browser's fetch (tests)
  * @returns {boolean} whether something was sent
  */
 export function flushLayout(username, send = globalThis.fetch?.bind(globalThis)) {
 	const entry = pending.get(username)
-	if (!entry || !send)
+	if (!entry || !send || known.get(username) === NEWER)
 		return false
 	let token = ''
 	try {
 		token = localStorage.getItem('access_token') || ''
 	} catch {}
-	const rev = (known.get(username) || 0) + 1
-	const body = JSON.stringify({ ...entry.layout, rev })
+	const rev = Number.parseInt(known.get(username), 10) + 1 || 1
+	const body = JSON.stringify({ ...entry.layout, rev, nonce: newNonce() })
 	if (!token)
 		return false
 	// a request kept alive past the page carries 64 KB at most: a larger desktop is sent without
@@ -203,10 +247,9 @@ export function flushLayout(username, send = globalThis.fetch?.bind(globalThis))
 	const keepalive = body.length <= 60000
 	clearTimeout(entry.timer)
 	pending.delete(username)
-	if (known.has(username))
-		known.set(username, rev)
+	// fetch settles on any answer: only a 2xx is a save
 	Promise.resolve(send(`/v1/users/current/custom/${STORAGE_KEY}`, { method: 'POST', keepalive, headers: { 'Authorization': token, 'Content-Type': 'application/json' }, body }))
-		.then(() => entry.resolve(true), () => entry.resolve(false))
+		.then(res => entry.resolve(Boolean(res?.ok)), () => entry.resolve(false))
 	return true
 }
 
@@ -222,9 +265,9 @@ export async function newerLayout(api, username) {
 		return null
 	const asked = timesForgotten()
 	const box = await readBox(api)
-	if (!box || !box.layout || box.rev === known.get(username) || pending.has(username) || sending.has(username) || asked !== timesForgotten())
+	if (!box || !box.layout || box.stamp === known.get(username) || pending.has(username) || sending.has(username) || asked !== timesForgotten())
 		return null
-	known.set(username, box.rev)
+	known.set(username, box.stamp)
 	writeCache(username, box.layout)
 	return box.layout
 }

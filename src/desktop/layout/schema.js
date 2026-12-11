@@ -44,6 +44,7 @@ export function emptyLayout() {
 // anything from outside. More than these of anything is not a desktop a person made.
 export const MAX_ITEMS = 500
 export const MAX_FOLDERS = 200
+export const MAX_LAYOUT_CHARS = 512 * 1024
 const MAX_NAME = 200
 const ITEM_KINDS = ['app', 'folder', 'path', 'tool']
 
@@ -66,24 +67,22 @@ function itemsOf(screen) {
 		if (!isObject(item) || !safeKey(item.id) || ids.has(item.id) || !ITEM_KINDS.includes(item.kind) || !safeKey(item.ref))
 			continue
 		ids.add(item.id)
-		const kept = { ...item }
+		// what an item is made of, and nothing else it may carry
+		const kept = { id: item.id, kind: item.kind, ref: item.ref }
 		for (const axis of ['col', 'row']) {
-			if (Number.isInteger(kept[axis]))
-				kept[axis] = Math.min(Math.max(kept[axis], 0), 9999)
+			if (Number.isInteger(item[axis]))
+				kept[axis] = Math.min(Math.max(item[axis], 0), 9999)
 		}
 		items.push(kept)
 	}
 	return items
 }
 
-// items saved before cells existed (x, y) get cells in their saved order, a column of 6 at a time
+// items saved without cells get cells in their saved order, a column of 6 at a time
 function withCells(items) {
 	if (items.every(item => Number.isInteger(item.col) && Number.isInteger(item.row)))
 		return items
-	return items.map((item, index) => {
-		const { x, y, ...rest } = item
-		return { ...rest, col: Math.floor(index / 6), row: index % 6 }
-	})
+	return items.map((item, index) => ({ ...item, col: Math.floor(index / 6), row: index % 6 }))
 }
 
 /**
@@ -93,6 +92,13 @@ function withCells(items) {
  */
 export function migrateLayout(raw) {
 	let value = raw
+	// more than a person's desktop could ever be: not read at all
+	try {
+		if ((typeof value === 'string' ? value : JSON.stringify(value) ?? '').length > MAX_LAYOUT_CHARS)
+			return emptyLayout()
+	} catch {
+		return emptyLayout()
+	}
 	if (typeof value === 'string') {
 		try {
 			value = JSON.parse(value)
@@ -141,6 +147,9 @@ export function migrateLayout(raw) {
 		layout.seeded = true
 	if (Number.isInteger(value.rev) && value.rev > 0)
 		layout.rev = value.rev
+	// told apart from another save with the same count (layout/store.js)
+	if (typeof value.nonce === 'string' && /^[a-z0-9]{1,40}$/.test(value.nonce))
+		layout.nonce = value.nonce
 	if (isObject(value.view)) {
 		if (typeof value.view.autoArrange === 'boolean')
 			layout.view.autoArrange = value.view.autoArrange
@@ -171,7 +180,8 @@ export function migrateLayout(raw) {
 
 /**
  * The layout without what the account can no longer open (an uninstalled app, a removed link, a
- * tool it lost the right to): off the desktop, the phone, the folders, the pins and openIn.
+ * tool it lost the right to): off the desktop, the phone, the folders, the pins, openIn and the
+ * app opened at sign-in.
  * Folders and paths stay.
  * @param {object} layout a migrated layout
  * @param {Set<string>} knownAppRefs the catalog refs the account may open
@@ -194,5 +204,6 @@ export function pruneLayout(layout, knownAppRefs) {
 		windows,
 		taskbar: { pinned: layout.taskbar.pinned.filter(known) },
 		start: { pinned: layout.start.pinned.filter(known) },
+		startApp: layout.startApp && known(layout.startApp) ? layout.startApp : null,
 	}
 }

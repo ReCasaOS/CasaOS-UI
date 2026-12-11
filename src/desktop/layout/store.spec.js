@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { forgetDesktop } from '../forget'
 import { emptyLayout } from './schema'
 import { cacheKey, createSaver, flushLayout, forgetKnown, loadLayout, newerLayout, saveLayout } from './store'
 
@@ -80,8 +81,8 @@ describe('saving the desktop of an account', () => {
 		await last
 		expect(users.setCustomStorage).toHaveBeenCalledTimes(1)
 		// each save counts the layout's rev up
-		expect(users.setCustomStorage).toHaveBeenCalledWith('desktop', { ...withTooltips(true), rev: 1 })
-		expect(JSON.parse(localStorage.getItem(cacheKey('anna')))).toEqual({ ...withTooltips(true), rev: 1 })
+		expect(users.setCustomStorage).toHaveBeenCalledWith('desktop', { ...withTooltips(true), rev: 1, nonce: expect.any(String) })
+		expect(JSON.parse(localStorage.getItem(cacheKey('anna')))).toEqual({ ...withTooltips(true), rev: 1, nonce: expect.any(String) })
 	})
 	it('survives a save the box refuses, and leaves the cache as it was', async () => {
 		vi.useFakeTimers()
@@ -116,7 +117,7 @@ describe('saving the desktop of an account', () => {
 		saver.markRead()
 		await vi.advanceTimersByTimeAsync(500)
 		expect(users.setCustomStorage).toHaveBeenCalledTimes(1)
-		expect(users.setCustomStorage).toHaveBeenCalledWith('desktop', { ...withTooltips(false), rev: 1 })
+		expect(users.setCustomStorage).toHaveBeenCalledWith('desktop', { ...withTooltips(false), rev: 1, nonce: expect.any(String) })
 		saver.save(withTooltips(true))
 		await vi.advanceTimersByTimeAsync(500)
 		expect(users.setCustomStorage).toHaveBeenCalledTimes(2)
@@ -188,7 +189,7 @@ describe('a desktop open in two places', () => {
 		const second = saveLayout(api, 'anna', withTooltips(true))
 		await vi.advanceTimersByTimeAsync(500)
 		await expect(second).resolves.toBe(true)
-		expect(api.kept).toEqual({ ...withTooltips(true), rev: 6 })
+		expect(api.kept).toEqual({ ...withTooltips(true), rev: 6, nonce: expect.any(String) })
 	})
 
 	it('does not save over a desktop saved elsewhere meanwhile, and hands that one over', async () => {
@@ -211,7 +212,7 @@ describe('a desktop open in two places', () => {
 		// from the layout handed over, saving works again
 		saver.save({ ...phone, tooltips: false })
 		await vi.advanceTimersByTimeAsync(500)
-		expect(api.kept).toEqual({ ...phone, tooltips: false, rev: 6 })
+		expect(api.kept).toEqual({ ...phone, tooltips: false, rev: 6, nonce: expect.any(String) })
 	})
 
 	it('does not save when the box cannot be asked what it keeps', async () => {
@@ -259,7 +260,7 @@ describe('leaving the page with a change not yet saved', () => {
 		const [url, init] = send.mock.calls[0]
 		expect(url).toBe('/v1/users/current/custom/desktop')
 		expect(init).toMatchObject({ method: 'POST', keepalive: true, headers: { Authorization: 'token-1' } })
-		expect(JSON.parse(init.body)).toEqual({ ...withTooltips(false), rev: 8 })
+		expect(JSON.parse(init.body)).toEqual({ ...withTooltips(false), rev: 8, nonce: expect.any(String) })
 		// the half-second save does not follow it
 		await vi.advanceTimersByTimeAsync(1000)
 		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
@@ -280,5 +281,120 @@ describe('leaving the page with a change not yet saved', () => {
 		const send = vi.fn()
 		expect(flushLayout('anna', send)).toBe(false)
 		expect(send).not.toHaveBeenCalled()
+	})
+})
+
+describe('what the review of part 1 found', () => {
+	const newer = { version: 2, desktop: { items: [] } }
+
+	it('never saves over a newer desktop\'s layout, not at the first save nor at the second', async () => {
+		vi.useFakeTimers()
+		const api = box(newer)
+		await expect(loadLayout(api, 'anna')).resolves.toMatchObject({ source: 'newer' })
+		const onConflict = vi.fn()
+		for (const tooltips of [false, true]) {
+			const done = saveLayout(api, 'anna', withTooltips(tooltips), { onConflict })
+			await vi.advanceTimersByTimeAsync(500)
+			await expect(done).resolves.toBe('conflict')
+		}
+		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
+		expect(onConflict).toHaveBeenCalledWith(null)
+		expect(api.kept).toEqual(newer)
+	})
+
+	it('finds a newer desktop that appears between two saves, and stops saving', async () => {
+		vi.useFakeTimers()
+		const api = box({ ...withTooltips(true), rev: 3 })
+		await loadLayout(api, 'anna')
+		api.put(newer)
+		for (const tooltips of [false, true]) {
+			const done = saveLayout(api, 'anna', withTooltips(tooltips))
+			await vi.advanceTimersByTimeAsync(500)
+			await expect(done).resolves.toBe('conflict')
+		}
+		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
+	})
+
+	it('sends nothing on leaving the page when the box keeps a newer desktop\'s layout', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const api = box(newer)
+		await loadLayout(api, 'anna')
+		saveLayout(api, 'anna', withTooltips(false))
+		const send = vi.fn(async () => ({ ok: true }))
+		expect(flushLayout('anna', send)).toBe(false)
+		expect(send).not.toHaveBeenCalled()
+		await vi.advanceTimersByTimeAsync(500)
+	})
+
+	it('counts a save sent on leaving the page as saved only on a 2xx, and does not move what it knows of the box', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const api = box({ ...withTooltips(true), rev: 7 })
+		await loadLayout(api, 'anna')
+		const refused = saveLayout(api, 'anna', withTooltips(false))
+		flushLayout('anna', vi.fn(async () => ({ ok: false, status: 500 })))
+		await expect(refused).resolves.toBe(false)
+		// the box still keeps rev 7: the next save is checked against it, and goes through
+		const next = saveLayout(api, 'anna', withTooltips(false))
+		await vi.advanceTimersByTimeAsync(500)
+		await expect(next).resolves.toBe(true)
+		expect(api.kept.rev).toBe(8)
+	})
+
+	it('tells two saves with the same count apart', async () => {
+		vi.useFakeTimers()
+		const api = box({ ...withTooltips(true), rev: 4, nonce: 'aaa' })
+		await loadLayout(api, 'anna')
+		// another device saved its own rev 4 meanwhile
+		const other = { ...withTooltips(false), rev: 4, nonce: 'bbb' }
+		api.put(other)
+		const onConflict = vi.fn()
+		const done = saveLayout(api, 'anna', withTooltips(true), { onConflict })
+		await vi.advanceTimersByTimeAsync(500)
+		await expect(done).resolves.toBe('conflict')
+		expect(onConflict).toHaveBeenCalledWith(other)
+	})
+
+	it('drops a save still waiting when the account signs out', async () => {
+		vi.useFakeTimers()
+		const api = box({ ...withTooltips(true), rev: 1 })
+		await loadLayout(api, 'anna')
+		const done = saveLayout(api, 'anna', withTooltips(false))
+		forgetDesktop()
+		await vi.advanceTimersByTimeAsync(1000)
+		await expect(done).resolves.toBe(false)
+		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
+	})
+
+	it('sends nothing for an account that signed out while the box was being asked', async () => {
+		vi.useFakeTimers()
+		const api = box({ ...withTooltips(true), rev: 1 })
+		await loadLayout(api, 'anna')
+		let answer
+		api.users.getCustomStorage.mockImplementationOnce(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		const done = saveLayout(api, 'anna', withTooltips(false))
+		await vi.advanceTimersByTimeAsync(500)
+		forgetDesktop()
+		answer({ data: { success: 200, data: { ...withTooltips(true), rev: 1 } } })
+		await expect(done).resolves.toBe(false)
+		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
+	})
+
+	it('goes on saving after the desktop\'s own conflict handler throws', async () => {
+		vi.useFakeTimers()
+		const api = box({ ...withTooltips(true), rev: 1 })
+		await loadLayout(api, 'anna')
+		api.put({ ...withTooltips(false), rev: 2 })
+		const first = saveLayout(api, 'anna', withTooltips(true), { onConflict: () => {
+			throw new Error('boom')
+		} })
+		await vi.advanceTimersByTimeAsync(500)
+		await expect(first).resolves.toBe('conflict')
+		const second = saveLayout(api, 'anna', withTooltips(true))
+		await vi.advanceTimersByTimeAsync(500)
+		await expect(second).resolves.toBe(true)
 	})
 })

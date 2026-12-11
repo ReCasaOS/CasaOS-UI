@@ -11,6 +11,8 @@ const newId = () => `i${Date.now().toString(36)}${Math.random().toString(36).sli
 const cellTaken = (items, col, row) => items.some(item => item.col === col && item.row === row)
 
 function firstFreeCell(items, rows) {
+	// a grid with no rows (not measured yet) still has one
+	rows = Math.max(1, rows | 0)
 	for (let col = 0; ; col++) {
 		for (let row = 0; row < rows; row++) {
 			if (!cellTaken(items, col, row))
