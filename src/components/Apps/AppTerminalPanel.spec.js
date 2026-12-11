@@ -20,7 +20,7 @@ const FileSaver = (await import('file-saver')).default
 const CardStub = { template: '<div/>', props: ['data', 'initWsUrl'], methods: { active() {} } }
 const LogsCardStub = { ...CardStub, template: '<div class="logs-card-stub"/>' }
 const download = vi.fn()
-const StreamStub = { name: 'LogStream', template: '<div class="log-stream"/>', props: { apps: Array, services: Array, embedded: Boolean }, methods: { download } }
+const StreamStub = { name: 'LogStream', template: '<div class="log-stream"/>', props: { apps: Array, services: Array, embedded: Boolean, time: String, hideLabel: Boolean }, methods: { download } }
 
 function setup(props = {}) {
 	const composeAppLogs = vi.fn().mockResolvedValue({ status: 200, data: { data: 'line one\nline two' } })
@@ -61,6 +61,25 @@ describe('appTerminalPanel logs', () => {
 		expect(wrapper.find('select').exists()).toBe(false)
 		expect(wrapper.find('.logs-card-stub').exists()).toBe(false)
 		wrapper.unmount()
+	})
+
+	// the whole time and the app's name left the line itself no room (CasaOS#303)
+	it('shortens the lines on a phone, and follows the width', async () => {
+		let onChange
+		const query = { matches: true, addEventListener: vi.fn((_, f) => (onChange = f)), removeEventListener: vi.fn() }
+		vi.spyOn(window, 'matchMedia').mockReturnValue(query)
+		const { wrapper } = setup()
+		await flushPromises()
+		const stream = wrapper.findComponent(StreamStub)
+		expect([stream.props('time'), stream.props('hideLabel')]).toEqual(['short', true])
+
+		onChange({ matches: false })
+		await flushPromises()
+		expect([stream.props('time'), stream.props('hideLabel')]).toEqual(['full', false])
+
+		wrapper.unmount()
+		expect(query.removeEventListener).toHaveBeenCalledWith('change', onChange)
+		window.matchMedia.mockRestore()
 	})
 
 	it('streams the one service it was opened on, and downloads through the stream', async () => {

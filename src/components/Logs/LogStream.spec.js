@@ -110,6 +110,68 @@ describe('the log stream', () => {
 		expect(wrapper.find('.log-banner').exists()).toBe(false)
 	})
 
+	// CasaOS#303: a finger or a trackpad moves a few px at a time, and a chatty app writes ten times a second
+	it('lets a small step up leave the bottom, and goes back to following only on the way down', async () => {
+		await mountStream()
+		const el = wrapper.find('.log-scroller').element
+		Object.defineProperty(el, 'scrollHeight', { value: 1000, configurable: true })
+		Object.defineProperty(el, 'clientHeight', { value: 200, configurable: true })
+		Object.defineProperty(el, 'scrollTop', { value: 0, writable: true, configurable: true })
+		const scrollTo = (top) => {
+			el.scrollTop = top
+			el.dispatchEvent(new Event('scroll'))
+		}
+		scrollTo(800)
+		socket().onopen()
+		scrollTo(795)
+		scrollTo(790)
+		socket().send({ t: 'line', line: line(4) })
+		await tick()
+		expect(el.scrollTop).toBe(790)
+		expect(rows()).toHaveLength(3)
+		scrollTo(799)
+		await flushPromises()
+		expect(rows()).toHaveLength(4)
+		expect(wrapper.find('.log-banner').exists()).toBe(false)
+	})
+
+	// the move that keeps the reader's line in place once older lines are above it is ours, not a step down
+	it('stays paused when older lines load under a small step up', async () => {
+		await mountStream()
+		const el = wrapper.find('.log-scroller').element
+		const rh = wrapper.vm.rowHeight
+		let height = 200 + 2 * rh
+		Object.defineProperty(el, 'scrollHeight', { get: () => height, configurable: true })
+		Object.defineProperty(el, 'clientHeight', { value: 200, configurable: true })
+		Object.defineProperty(el, 'scrollTop', { value: 2 * rh, writable: true, configurable: true })
+		el.dispatchEvent(new Event('scroll'))
+		logsApi.query.mockImplementation(() => page([line(0)]))
+		el.scrollTop = rh / 2
+		el.dispatchEvent(new Event('scroll'))
+		height += rh
+		await flushPromises()
+		expect(el.scrollTop).toBe(1.5 * rh)
+		// the browser's own event for that move
+		el.dispatchEvent(new Event('scroll'))
+		expect(wrapper.vm.paused).toBe(true)
+	})
+
+	// Clear empties the list, which moves it up on its own: a reader it paused must not stay paused
+	it('follows again when the list gets shorter than its view', async () => {
+		await mountStream()
+		const el = wrapper.find('.log-scroller').element
+		let height = 1000
+		Object.defineProperty(el, 'scrollHeight', { get: () => height, configurable: true })
+		Object.defineProperty(el, 'clientHeight', { value: 200, configurable: true })
+		Object.defineProperty(el, 'scrollTop', { value: 100, writable: true, configurable: true })
+		el.dispatchEvent(new Event('scroll'))
+		expect(wrapper.vm.paused).toBe(true)
+		height = 200
+		el.scrollTop = 0
+		el.dispatchEvent(new Event('scroll'))
+		expect(wrapper.vm.paused).toBe(false)
+	})
+
 	it('batches live lines every 100 ms', async () => {
 		await mountStream()
 		socket().onopen()

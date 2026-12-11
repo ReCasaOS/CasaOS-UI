@@ -62,6 +62,19 @@ describe('the files of a container', () => {
 		expect(wrapper.find('[data-entry=".cache"]').exists()).toBe(true)
 	})
 
+	// CasaOS#303: on one line the up arrow, Hidden files and refresh were off the side of a narrow window
+	it('lets both toolbars wrap', async () => {
+		containerFiles.content.mockResolvedValue({ data: { data: { path: '/run.sh', content: 'echo hi', size: 7 } } })
+		const wrapper = await open()
+		expect(wrapper.find('[data-up]').element.parentElement.classList).toContain('is-flex-wrap-wrap')
+
+		await wrapper.find('[data-entry="run.sh"] a').trigger('click')
+		await flushPromises()
+		const bar = wrapper.find('[data-back]').element.parentElement
+		expect(bar.classList).toContain('is-flex-wrap-wrap')
+		expect(wrapper.find('[data-edit]').element.parentElement.classList).toContain('is-flex-wrap-wrap')
+	})
+
 	it('opens a folder on a volume, and comes back by the crumbs', async () => {
 		const wrapper = await open()
 

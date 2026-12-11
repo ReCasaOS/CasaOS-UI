@@ -2,22 +2,22 @@
 	<div class="container-files" data-container-files>
 		<!-- a text file, read in place -->
 		<template v-if="viewer">
-			<div class="is-flex is-align-items-center mb-2">
+			<div class="is-flex is-align-items-center is-flex-wrap-wrap is-gap-2 mb-2">
 				<b-button icon-left="arrow-left" size="is-small" data-back @click="viewer = null">
 					{{ $t('Back') }}
 				</b-button>
-				<span class="ml-3 is-size-7 has-text-weight-semibold container-files__path">{{ viewer.path }}</span>
-				<div class="ml-auto is-flex">
+				<span class="is-size-7 has-text-weight-semibold container-files__path">{{ viewer.path }}</span>
+				<div class="ml-auto is-flex is-flex-wrap-wrap is-justify-content-flex-end is-gap-1">
 					<b-button v-if="draft === null" icon-left="pencil" size="is-small" data-edit @click="draft = viewer.content">
 						{{ $t('Edit') }}
 					</b-button>
 					<template v-else>
 						<b-button size="is-small" data-cancel @click="draft = null">{{ $t('Cancel') }}</b-button>
-						<b-button :loading="saving" class="ml-1" size="is-small" type="is-primary" data-save @click="save">
+						<b-button :loading="saving" size="is-small" type="is-primary" data-save @click="save">
 							{{ $t('Save') }}
 						</b-button>
 					</template>
-					<b-button class="ml-1" icon-left="download" size="is-small" @click="download(viewer.path)">
+					<b-button icon-left="download" size="is-small" @click="download(viewer.path)">
 						{{ $t('Download') }}
 					</b-button>
 				</div>
@@ -35,23 +35,24 @@
 						</li>
 					</ul>
 				</nav>
-				<div class="ml-auto is-flex is-align-items-center">
-					<b-button :disabled="!listed" class="mr-1" icon-left="folder-plus-outline" size="is-small" data-new-folder @click="newFolder">
+				<!-- wraps in a narrow window: every control stays reachable (CasaOS#303) -->
+				<div class="ml-auto is-flex is-align-items-center is-flex-wrap-wrap is-justify-content-flex-end is-gap-2">
+					<b-button :disabled="!listed" icon-left="folder-plus-outline" size="is-small" data-new-folder @click="newFolder">
 						{{ $t('New folder') }}
 					</b-button>
-					<b-button :disabled="!listed" class="mr-1" icon-left="file-plus-outline" size="is-small" data-new-file @click="newFile">
+					<b-button :disabled="!listed" icon-left="file-plus-outline" size="is-small" data-new-file @click="newFile">
 						{{ $t('New file') }}
 					</b-button>
-					<b-button :disabled="!listed || !!sending" class="mr-3" icon-left="upload" size="is-small" data-upload @click="$refs.picker.click()">
+					<b-button :disabled="!listed || !!sending" icon-left="upload" size="is-small" data-upload @click="$refs.picker.click()">
 						{{ $t('Upload') }}
 					</b-button>
 					<input ref="picker" class="is-hidden" multiple type="file" data-picker @change="upload">
-					<b-checkbox v-model="showHidden" class="is-size-7 mr-3" size="is-small" data-hidden>
+					<b-checkbox v-model="showHidden" class="is-size-7" size="is-small" data-hidden>
 						{{ $t('Hidden files') }}
 					</b-checkbox>
 					<b-button :aria-label="$t('Up')" :disabled="path === '/'" icon-left="arrow-up" size="is-small" data-up
 						@click="open(parent)" />
-					<b-button :aria-label="$t('Refresh')" class="ml-1" icon-left="refresh" size="is-small" data-refresh
+					<b-button :aria-label="$t('Refresh')" icon-left="refresh" size="is-small" data-refresh
 						@click="open(path)" />
 				</div>
 			</div>

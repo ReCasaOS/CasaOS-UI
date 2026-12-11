@@ -19,7 +19,8 @@
 								</b-button>
 							</div>
 							<!-- as tall as the polled log was -->
-							<LogStream ref="stream" :apps="[appName]" :services="serviceName ? [serviceName] : null" embedded style="height: 35rem" />
+							<!-- on a phone the whole time and the app's name leave the line itself no room (CasaOS#303) -->
+							<LogStream ref="stream" :apps="[appName]" :services="serviceName ? [serviceName] : null" :time="phone ? 'short' : 'full'" :hide-label="phone" embedded style="height: 35rem" />
 						</template>
 						<!-- an AppManagement older than the Logs feature: the log read every five seconds -->
 						<template v-else-if="streamed === false">
@@ -81,6 +82,8 @@ export default {
 			logData: '',
 			timer: '',
 			lines: 1000,
+			// the width where the Logs page shortens its lines
+			phone: false,
 			filesOpened: this.initialTab === 'files',
 		}
 	},
@@ -96,6 +99,9 @@ export default {
 		},
 	},
 	mounted() {
+		this.narrowQuery = window.matchMedia?.('(max-width: 768px)')
+		this.phone = !!this.narrowQuery?.matches
+		this.narrowQuery?.addEventListener?.('change', this.onNarrow)
 		// Opened straight on the logs of one service: the tab strip already shows the
 		// right tab, but the two cards still have to be told which one is on screen.
 		if (this.activeTab !== 'terminal')
@@ -111,6 +117,9 @@ export default {
 		})
 	},
 	methods: {
+		onNarrow(e) {
+			this.phone = e.matches
+		},
 		getLogs() {
 			// Opened on one service, ask the endpoint for that service only: unnamed, it
 			// answers for the whole stack, and every service would come back interleaved
@@ -150,6 +159,7 @@ export default {
 	},
 	unmounted() {
 		this.closed = true
+		this.narrowQuery?.removeEventListener?.('change', this.onNarrow)
 		clearInterval(this.timer)
 	},
 }
