@@ -223,3 +223,24 @@ describe('windows on the desktop', () => {
 		expect(wm.list[0].max).toBe(true)
 	})
 })
+
+describe('what the review of part 2 found', () => {
+	it('numbers the layers again as windows keep opening, so none climbs over the taskbar', () => {
+		const wm = createWindowManager({ width: 1440, height: 900 })
+		for (let i = 0; i < 80; i++) {
+			const id = wm.open({ ref: `app${i}`, title: 'A', kind: 'app', url: 'http://x/' })
+			if (i % 2)
+				wm.close(id)
+		}
+		expect(Math.max(...wm.list.map(win => win.z))).toBeLessThanOrEqual(10 + wm.list.length + 50)
+		expect(Math.max(...wm.list.map(win => win.z))).toBeLessThan(100)
+	})
+
+	it('leaves every window at a click outside them: none is in use', () => {
+		const wm = createWindowManager({ width: 1440, height: 900 })
+		wm.open({ ref: 'tool:files', title: 'Files', kind: 'files' })
+		expect(wm.top()).not.toBe(null)
+		wm.blur()
+		expect(wm.top()).toBe(null)
+	})
+})

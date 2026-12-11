@@ -29,13 +29,13 @@ export function toolMode(layout, app) {
 }
 
 /**
- * How an app that can open does open, everything counted: the account's choice, the dashboard's list
- * of apps that always open in a tab (qBittorrent and the like; it counts unless the account chose
- * for this app, and its "open apps inside" switch is Classic's own), and what was found of the app.
+ * How an app that can open does open, everything counted: the account's choice, then the
+ * dashboard's app launching setting (open installed apps in a new tab, and the apps that always do,
+ * qBittorrent and the like), and what was found of the app.
  *
  * @param {object} app a DesktopApp with a url
  * @param {object} layout the account's layout
- * @param {{ exceptions: string[] }} [preference] the dashboard's app launching setting
+ * @param {{ inIframe?: boolean, exceptions: string[] }} [preference] the dashboard's app launching setting ("open installed apps in a new tab" and its exceptions)
  * @returns {'window'|'tab'|'self'} where it opens
  */
 export function opensIn(app, layout, preference) {
@@ -43,14 +43,14 @@ export function opensIn(app, layout, preference) {
 	if (mode !== 'window')
 		return mode
 	const kept = preference && !layout.openIn.apps[app.ref]
-		&& shouldOpenInNewWindow(app.raw, { inIframe: true, exceptions: preference.exceptions })
+		&& shouldOpenInNewWindow(app.raw, { inIframe: preference.inIframe !== false, exceptions: preference.exceptions })
 	return kept || refusesFrame(app.url) ? 'tab' : 'window'
 }
 
 /**
  * @param {object} app a DesktopApp
  * @param {object} layout the account's layout
- * @param {{ exceptions: string[] }} [preference] the dashboard's app launching setting
+ * @param {{ inIframe?: boolean, exceptions: string[] }} [preference] the dashboard's app launching setting ("open installed apps in a new tab" and its exceptions)
  * @returns {boolean} whether its icon should say that it opens in a new tab
  */
 export function opensInTab(app, layout, preference) {

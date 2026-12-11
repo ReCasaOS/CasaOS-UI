@@ -2,6 +2,7 @@
 // that their icons can say "opens in a new tab" before the click and the click goes straight to a
 // tab. Choosing "in a window" for an app forgets what was found, and the window asks again.
 import { reactive } from 'vue'
+import { onForget } from '../forget'
 
 const KEY = 'recasaos.desktop.noFrame'
 const KEEP = 30 * 86400000
@@ -52,3 +53,6 @@ export function forgetRefusals() {
 		delete known[url]
 	write()
 }
+
+// what was found is the account's: forgotten at sign-out with the rest of the desktop (forget.js)
+onForget(forgetRefusals)

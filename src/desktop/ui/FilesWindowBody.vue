@@ -1,19 +1,23 @@
 <template>
-	<!-- file-panel: the class the dashboard's Files styles are written under (its pop-up has it) -->
 	<div class="dk-files file-panel">
-		<FilePanel ref="panel" @close="$emit('close')" />
+		<!-- file-panel: the class the dashboard's Files styles are written under (its pop-up has it) -->
+		<FilePanel ref="panel" :active="active" @close="$emit('close')" />
 	</div>
 </template>
 
 <script>
 // The dashboard's own file browser (FilePanel), in a desktop window instead of its pop-up.
-// FilePanel listens to the whole page's paste and keyup (it was a full-screen pop-up): in a window
-// those reach it only while its window is the one in use, and only from the page itself or Files,
-// never from Start's search or another field. Opened on demand; one at a time.
+// FilePanel listens to the whole page's paste and keyup, and its image viewer to the window's keyup
+// (it was a full-screen pop-up). In a window those reach it only while its window is the one in
+// use, and only from inside Files, or from the page itself when the last click was in Files:
+// never after a click on the desktop, in Start's search or in another window. Its own keydown
+// (Ctrl+K, Escape) listens only while its window is in use (FilePanel's active). Opened on demand.
 import FilePanel from '@/components/filebrowser/FilePanel.vue'
 import events from '@/events/events'
 
-const GUARDED = ['onpaste', 'onkeyup']
+// the page-wide handlers FilePanel and its viewers set, by the object they are set on
+const GUARDED = [['document', 'onpaste'], ['document', 'onkeyup'], ['window', 'onkeyup']]
+const targetOf = where => (where === 'window' ? window : document)
 
 export default {
 	name: 'FilesWindowBody',
@@ -23,25 +27,33 @@ export default {
 	},
 	emits: ['close'],
 	created() {
-		// whatever FilePanel sets as document.onpaste / onkeyup is stored guarded: the page calls the
-		// guarded handler, and reading the property gives it back
-		this.native = {}
-		for (const name of GUARDED) {
-			let owner = Object.getPrototypeOf(document)
+		// whatever FilePanel or a viewer sets as document.onpaste / document.onkeyup / window.onkeyup is
+		// stored guarded: the page calls the guarded handler, and reading the property gives that back
+		this.guards = []
+		for (const [where, name] of GUARDED) {
+			const target = targetOf(where)
+			let owner = Object.getPrototypeOf(target)
 			while (owner && !Object.getOwnPropertyDescriptor(owner, name))
 				owner = Object.getPrototypeOf(owner)
 			const native = owner && Object.getOwnPropertyDescriptor(owner, name)
-			this.native[name] = native
-			let wrapped = null
-			Object.defineProperty(document, name, {
+			let guarded = null
+			Object.defineProperty(target, name, {
 				configurable: true,
-				get: () => wrapped,
+				get: () => guarded,
 				set: (fn) => {
-					wrapped = typeof fn === 'function' ? event => (this.allows(event) ? fn(event) : undefined) : null
-					native?.set?.call(document, wrapped)
+					guarded = typeof fn === 'function' ? event => (this.allows(event) ? fn(event) : undefined) : null
+					native?.set?.call(target, guarded)
 				},
 			})
+			this.guards.push({ target, name, native })
 		}
+		// where the last press was: a paste or a key aimed at the page itself counts as Files' only
+		// when the person was last in Files
+		this.pressedInside = false
+		this.onPress = (event) => {
+			this.pressedInside = Boolean(this.$el?.contains?.(event.target))
+		}
+		document.addEventListener('pointerdown', this.onPress, true)
 	},
 	mounted() {
 		// as FilesTab: the lists measure themselves once shown
@@ -51,9 +63,10 @@ export default {
 		this.$refs.panel?.init?.()
 	},
 	beforeUnmount() {
-		for (const name of GUARDED) {
-			this.native[name]?.set?.call(document, null)
-			delete document[name]
+		document.removeEventListener('pointerdown', this.onPress, true)
+		for (const { target, name, native } of this.guards) {
+			native?.set?.call(target, null)
+			delete target[name]
 		}
 	},
 	methods: {
@@ -61,7 +74,10 @@ export default {
 			if (!this.active)
 				return false
 			const target = event.target
-			return target === document.body || target === document.documentElement || Boolean(this.$el?.contains?.(target))
+			if (this.$el?.contains?.(target))
+				return true
+			const page = target === document.body || target === document.documentElement || target === window || target === document
+			return page && this.pressedInside
 		},
 	},
 }
