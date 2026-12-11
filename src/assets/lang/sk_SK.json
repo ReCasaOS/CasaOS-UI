@@ -555,5 +555,6 @@
   "Automatic": "Automaticky",
   "Network interface": "Sieťové rozhranie",
   "Show all": "Zobraziť všetko",
-  "HTTPS certificate": "Certifikát HTTPS"
+  "HTTPS certificate": "Certifikát HTTPS",
+  "Domains": "Domény"
 }

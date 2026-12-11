@@ -555,5 +555,6 @@
   "Automatic": "Автоматично",
   "Network interface": "Мережевий інтерфейс",
   "Show all": "Показати все",
-  "HTTPS certificate": "Сертифікат HTTPS"
+  "HTTPS certificate": "Сертифікат HTTPS",
+  "Domains": "Домени"
 }

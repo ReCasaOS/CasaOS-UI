@@ -99,6 +99,20 @@ describe('the stub of the shell', () => {
 		expect(ask('GET', '/v1/gateway/httpsredirect', null, state).body.data).toBe(false)
 	})
 
+	it('keeps the domains, and refuses to close the dashboard to a caller from outside', () => {
+		const state = newGridState()
+		expect(ask('GET', '/v1/domains', null, state).body.data).toMatchObject({ locked: true, caller_local: true, domains: expect.any(Array) })
+		expect(ask('POST', '/v1/domains', { host: 'TV.example.com', app: 'jellyfin' }, state).body.data.domains.map(d => d.host)).toContain('tv.example.com')
+		expect(ask('POST', '/v1/domains', { host: 'tv.example.com', app: 'jellyfin' }, state).status).toBe(409)
+		expect(ask('PUT', '/v1/domains/tv.example.com/certificate', { certificate: 'c', key: 'k' }, state).body.data.domains.find(d => d.host === 'tv.example.com')).toMatchObject({ cert: 'imported', state: 'valid' })
+		expect(ask('DELETE', '/v1/domains/tv.example.com', null, state).body.data.domains.map(d => d.host)).not.toContain('tv.example.com')
+		expect(ask('DELETE', '/v1/domains/tv.example.com', null, state).status).toBe(404)
+
+		expect(handleGrid({ method: 'GET', path: '/__stub/domains', query: { outside: '1' } }, state).body.data).toEqual({ outside: true })
+		expect(ask('PUT', '/v1/domains/access', { dashboard_public: true }, state).body.data).toMatchObject({ dashboard_public: true, locked: false, caller_local: false })
+		expect(ask('PUT', '/v1/domains/access', { dashboard_public: false }, state).status).toBe(409)
+	})
+
 	it('leaves every other path to the caller', () => {
 		expect(ask('GET', '/v1/sys/nothing-here')).toBeNull()
 		expect(ask('DELETE', '/v2/virt_management/vms')).toBeNull()

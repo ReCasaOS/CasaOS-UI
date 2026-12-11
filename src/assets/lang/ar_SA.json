@@ -555,5 +555,6 @@
   "Automatic": "تلقائي",
   "Network interface": "واجهة الشبكة",
   "Show all": "عرض الكل",
-  "HTTPS certificate": "شهادة HTTPS"
+  "HTTPS certificate": "شهادة HTTPS",
+  "Domains": "النطاقات"
 }

@@ -555,5 +555,6 @@
   "Automatic": "Otomatis",
   "Network interface": "Antarmuka jaringan",
   "Show all": "Tampilkan semua",
-  "HTTPS certificate": "Sertifikat HTTPS"
+  "HTTPS certificate": "Sertifikat HTTPS",
+  "Domains": "Domain"
 }

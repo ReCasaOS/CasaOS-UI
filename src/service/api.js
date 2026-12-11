@@ -6,6 +6,7 @@ import cleanup from './cleanup.js'
 import cloud from './cloud.js'
 import container from './container.js'
 import disks from './disks.js'
+import domains from './domains.js'
 import driver from './driver.js'
 import file from './file.js'
 import fleetStatus from './fleetStatus.js'
@@ -49,6 +50,7 @@ export default {
 	fleet: fleetStatus,
 	// System
 	sys,
+	domains,
 	port,
 	// User
 	users,

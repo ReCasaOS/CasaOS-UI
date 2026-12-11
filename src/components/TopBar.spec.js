@@ -16,6 +16,7 @@ import ApiWidgetEditor from './apiWidgets/ApiWidgetEditor.vue'
 import AlertsModal from './settings/AlertsModal.vue'
 import ApiWidgetsModal from './settings/ApiWidgetsModal.vue'
 import { SETTINGS_CATEGORIES, SETTINGS_CATEGORY_KEY } from './settings/categories'
+import DomainsModal from './settings/DomainsModal.vue'
 import FleetModal from './settings/FleetModal.vue'
 import LogsSettingsModal from './settings/LogsSettingsModal.vue'
 import ModulesModal from './settings/ModulesModal.vue'
@@ -1318,6 +1319,14 @@ describe('the API widgets row of the settings', () => {
 })
 
 // The bar's settings and the home share one object: a switch saved once must still reach the dashboard the next time.
+describe('the domains row of the settings', () => {
+	it('opens the window with Escape for the window on top only, as a removal asks over it', () => {
+		const open = vi.fn()
+		TopBar.methods.showDomains.call({ $refs: { settingsDrop: { toggle: vi.fn() } }, $buefy: { modal: { open } } })
+		expect(open.mock.calls[0][0]).toMatchObject({ component: DomainsModal, hasModalCard: true, trapFocus: true, canCancel: [], customClass: expect.stringMatching(/^settings-window-\d+ vm-escape-\d+$/) })
+	})
+})
+
 describe('the dashboard settings saved from the bar', () => {
 	const never = () => new Promise(() => {})
 	const waiting = new Proxy({}, { get: () => never })
@@ -1498,11 +1507,11 @@ describe('the settings categories', () => {
 		}
 	})
 
-	it('keeps all 40 rows, each in one category', () => {
+	it('keeps all 41 rows, each in one category', () => {
 		const rows = panel.match(/class="[^"]*\b_row\b[^"]*"/g)
-		expect(rows).toHaveLength(40)
+		expect(rows).toHaveLength(41)
 		const perCategory = Object.fromEntries(sections.map(({ id }) => [id, (sectionText(id).match(/class="[^"]*\b_row\b[^"]*"/g) ?? []).length]))
-		expect(perCategory).toEqual({ display: 14, system: 6, storage: 2, docker: 6, accounts: 4, monitoring: 3, updates: 5 })
+		expect(perCategory).toEqual({ display: 14, system: 7, storage: 2, docker: 6, accounts: 4, monitoring: 3, updates: 5 })
 	})
 
 	it('shows an account only its own rows of Display', () => {
@@ -1569,7 +1578,7 @@ describe('the settings categories', () => {
 			expect(sectionText(category), id).toContain(binding)
 		}
 		// and no row of the panel is left out of the search
-		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(40)
+		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(41)
 	})
 
 	it('shows every category while searching, and no tab as the open one', () => {

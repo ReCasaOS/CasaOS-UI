@@ -555,5 +555,6 @@
   "Automatic": "自動",
   "Network interface": "網路介面",
   "Show all": "顯示全部",
-  "HTTPS certificate": "HTTPS 憑證"
+  "HTTPS certificate": "HTTPS 憑證",
+  "Domains": "網域"
 }
