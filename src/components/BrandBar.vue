@@ -1,15 +1,12 @@
 <template>
-	<div class="brand-bar is-flex is-align-items-flex-end has-text-white">
-		<figure class="image _is-136x26 mb-3">
-			<img alt="ReCasaOS" srcset="../assets/img/logo/logo.svg 2x, ../assets/img/logo/logo.png 1x">
-		</figure>
-		<!-- Two lines, because they answer two different questions: who publishes this
-			build, and whose work it stands on. The README says the same thing in more
-			words; a footer reading "Made by IceWhale" on a fork says the opposite. -->
-		<div class="brand-text ml-4">
-			<span class="intro-text">Made with ❤️ by ReCasaOS and YOU!</span>
-			<span class="upstream-text">Built on CasaOS by IceWhale</span>
-			<a class="kofi-link" href="https://ko-fi.com/recasaos" rel="noopener noreferrer" target="_blank">{{ $t('Support ReCasaOS on Ko-fi') }}</a>
+	<div class="brand-bar is-compact is-flex is-align-items-center has-text-white">
+		<img alt="ReCasaOS" class="brand-mark" height="16" src="../assets/img/logo/casa-white.svg" width="16">
+		<!-- One line, three parts: who publishes this build, whose work it stands on, and how to
+			support it. A footer reading "Made by IceWhale" on a fork would say the opposite. -->
+		<div class="brand-line">
+			<span class="brand-part">Made with ❤️ by ReCasaOS</span>
+			<span class="brand-part">Built on CasaOS by IceWhale</span>
+			<a class="brand-part kofi-link" href="https://ko-fi.com/recasaos" rel="noopener noreferrer" target="_blank">{{ $t('Support ReCasaOS on Ko-fi') }}</a>
 		</div>
 	</div>
 </template>
@@ -23,53 +20,44 @@ export default {
 <style lang="scss" scoped>
 .brand-bar {
 	position: fixed;
-	left: 2rem;
-	bottom: 0;
-	//z-index: 10;
+	left: 1.25rem;
+	bottom: 0.5rem;
+	gap: 0.5rem;
+	max-width: calc(50vw - 2rem);
+	opacity: 0.75;
+	transition: opacity 0.2s;
 
-	// the 7px used to sit on the span itself; it belongs on whatever the bar's last
-	// flex item is, which is now the column rather than a single line of text
-	.brand-text {
-		display: flex;
-		flex-direction: column;
-		margin-bottom: 7px;
-		min-width: 0;
+	&:hover,
+	&:focus-within {
+		opacity: 1;
 	}
+}
 
-	.intro-text {
-		font-weight: 400;
-		font-size: 0.875rem;
-		line-height: 1.25rem;
-		color: var(--casa-on-glass-dim);
+.brand-mark {
+	flex: none;
+	border-radius: 4px;
+}
 
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
+.brand-line {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 0.6875rem;
+	line-height: 1rem;
+	color: var(--casa-on-glass-dim);
+}
 
-	.kofi-link {
-		font-size: 0.75rem;
-		line-height: 1rem;
-		color: var(--casa-on-glass-dim);
-		white-space: nowrap;
-		width: fit-content;
+.brand-part + .brand-part::before {
+	content: '·';
+	margin: 0 0.4em;
+}
 
-		&:hover {
-			color: inherit;
-			text-decoration: underline;
-		}
-	}
+.kofi-link {
+	color: inherit;
 
-	.upstream-text {
-		font-weight: 400;
-		font-size: 0.75rem;
-		line-height: 1rem;
-		color: var(--casa-on-glass-dim);
-		opacity: 0.7;
-
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+	&:hover {
+		text-decoration: underline;
 	}
 }
 
@@ -77,24 +65,9 @@ export default {
 	.brand-bar {
 		left: 0;
 		bottom: 3rem;
-		display: flex;
 		width: 100%;
+		max-width: none;
 		justify-content: center;
-		font-size: 0.875rem;
-
-		.image.is-32x32 {
-			height: 24px;
-			width: 24px;
-		}
-
-		.is-size-4 {
-			font-size: 1.25rem !important;
-		}
 	}
-}
-
-._is-136x26 {
-	width: 11.25rem;
-	height: 1.625rem;
 }
 </style>
