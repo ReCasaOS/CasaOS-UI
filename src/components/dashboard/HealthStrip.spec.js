@@ -1,5 +1,6 @@
-// @vitest-environment happy-dom
 import { mount } from '@vue/test-utils'
+// @vitest-environment happy-dom
+import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { reactive } from 'vue'
 import { openFleet } from '@/components/Fleet/entry'
@@ -37,10 +38,11 @@ const hardwareInfo = {
 }
 
 // the tests of the tiles mount the compact option; the rich cards have their own
-function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, rebuildJob, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users, compactTiles = true } = {}) {
+function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, rebuildJob, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users, compactTiles = true, plugins = [] } = {}) {
 	return mount(HealthStrip, {
 		props: { compactTiles },
 		global: {
+			plugins,
 			mocks: {
 				$t: (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, name) => params[name]) : key),
 				$store: store || { getters, state: { hardwareInfo } },
@@ -2157,20 +2159,21 @@ describe('health strip, rich cards', () => {
 		})
 		await settle()
 		const onUtilization = wrapper.vm.$options.sockets['casaos:system:utilization']
-		const lead = (time, first) => {
+		const lead = (time, one, other) => {
 			const payload = utilization(time, 70)
 			payload.Properties.sys_net = JSON.stringify([
-				{ name: 'eno1', bytesSent: first ? 9e9 : 1e9, bytesRecv: 0, time },
-				{ name: 'enp2s0', bytesSent: first ? 1e9 : 9e9, bytesRecv: 0, time },
+				{ name: 'eno1', bytesSent: one, bytesRecv: 0, time },
+				{ name: 'enp2s0', bytesSent: other, bytesRecv: 0, time },
 			])
 			return payload
 		}
-		onUtilization.call(wrapper.vm, lead(1010, true))
+		onUtilization.call(wrapper.vm, lead(1010, 9e8, 1e8))
 		await settle()
 		expect(wrapper.vm.iface).toBe('eno1')
 		const reads = statsApi.series.mock.calls.length
-		for (const [i, first] of [false, true, false].entries()) {
-			onUtilization.call(wrapper.vm, lead(1015 + i * 5, first))
+		// the busy one changes at every sample
+		for (const [i, [one, other]] of [[903e6, 106e6], [909e6, 109e6], [912e6, 115e6]].entries()) {
+			onUtilization.call(wrapper.vm, lead(1015 + i * 5, one, other))
 			await settle()
 			expect(wrapper.vm.iface).toBe('eno1')
 		}
@@ -2220,6 +2223,71 @@ describe('health strip, rich cards', () => {
 		expect(wrapper.vm.iface).toBe('B')
 		expect(wrapper.vm.speed).toBeNull()
 		wrapper.unmount()
+	})
+
+	// CasaOS#291: Ethernet and Wi-Fi both up
+	const both = (time, byDefault = '') => {
+		const payload = utilization(time, 70)
+		payload.Properties.sys_net = JSON.stringify([
+			{ name: 'eth0', bytesSent: time * 1000, bytesRecv: time * 2000, time, default: byDefault === 'eth0' },
+			{ name: 'wlan0', bytesSent: time * 10, bytesRecv: time * 20, time, default: byDefault === 'wlan0' },
+		])
+		return payload
+	}
+	const picked = (net = []) => {
+		const $store = { getters: owner, state: reactive({ hardwareInfo: { ...hardwareInfo, net }, networkInterface: '' }) }
+		$store.commit = (type, name) => {
+			$store.state.networkInterface = name
+		}
+		return $store
+	}
+
+	it('follows the card of the default route, not the busiest (CasaOS#291)', () => {
+		const wrapper = strip({ store: picked() })
+		const onUtilization = wrapper.vm.$options.sockets['casaos:system:utilization']
+		onUtilization.call(wrapper.vm, both(1005, 'wlan0'))
+		onUtilization.call(wrapper.vm, both(1010, 'wlan0'))
+		expect(wrapper.vm.iface).toBe('wlan0')
+		expect(wrapper.vm.speed).toEqual({ up: 10, down: 20 })
+		wrapper.unmount()
+	})
+
+	it('takes a pick at once, with the speed of the last two reads, and keeps it for the account', async () => {
+		const users = { setCustomStorage: vi.fn(() => Promise.resolve()), getCustomStorage: () => Promise.reject(new Error('404')) }
+		const wrapper = strip({ store: picked(), users })
+		const onUtilization = wrapper.vm.$options.sockets['casaos:system:utilization']
+		onUtilization.call(wrapper.vm, both(1005, 'eth0'))
+		onUtilization.call(wrapper.vm, both(1010, 'eth0'))
+		expect(wrapper.vm.iface).toBe('eth0')
+
+		wrapper.vm.pickInterface('wlan0')
+		await wrapper.vm.$nextTick()
+		expect(wrapper.vm.iface).toBe('wlan0')
+		expect(wrapper.vm.speed).toEqual({ up: 10, down: 20 })
+		expect(users.setCustomStorage).toHaveBeenCalledWith('network_interface', { interface: 'wlan0' })
+
+		wrapper.vm.pickInterface('')
+		await wrapper.vm.$nextTick()
+		expect(wrapper.vm.iface).toBe('eth0')
+		wrapper.unmount()
+	})
+
+	it('takes a card on the compact tile from the keyboard', async () => {
+		const users = { setCustomStorage: vi.fn(() => Promise.resolve()), getCustomStorage: () => Promise.reject(new Error('404')) }
+		const wrapper = strip({ store: picked([{ name: 'eth0', time: 1000 }, { name: 'wlan0', time: 1000 }]), users, plugins: [Buefy] })
+		await wrapper.findAll('.tile .iface-picker .dropdown-item')[2].trigger('keydown.enter')
+		expect(users.setCustomStorage).toHaveBeenCalledWith('network_interface', { interface: 'wlan0' })
+		wrapper.unmount()
+	})
+
+	it('offers the choice on the compact Network tile only where there are two cards', () => {
+		const net = [{ name: 'eth0', time: 1000 }, { name: 'wlan0', time: 1000 }]
+		const two = strip({ store: picked(net) })
+		expect(two.find('.tile .iface-picker').exists()).toBe(true)
+		two.unmount()
+		const one = strip({ store: picked([net[0]]) })
+		expect(one.find('.iface-picker').exists()).toBe(false)
+		one.unmount()
 	})
 
 	it('shows the cards without curves when the history cannot be read', async () => {

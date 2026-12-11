@@ -550,5 +550,7 @@
   "Running": "运行中",
   "Stopped": "已停止",
   "Unhealthy": "不健康",
-  "Starting up": "正在启动"
+  "Starting up": "正在启动",
+  "Automatic": "自动",
+  "Network interface": "网络接口"
 }

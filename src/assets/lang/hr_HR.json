@@ -550,5 +550,7 @@
   "Running": "Pokrenuto",
   "Stopped": "Zaustavljeno",
   "Unhealthy": "Neispravno",
-  "Starting up": "Pokreće se"
+  "Starting up": "Pokreće se",
+  "Automatic": "Automatski",
+  "Network interface": "Mrežno sučelje"
 }

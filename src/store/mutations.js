@@ -1,3 +1,4 @@
+import { NET_INTERFACE_KEY } from '@/components/dashboard/netInterface'
 import { getDefaultWallpaperPath, normalizeWallpaperPath } from '@/components/wallpaper/wallpaperUtils'
 import {
 	APP_LAUNCH_EXCEPTIONS_KEY,
@@ -21,6 +22,16 @@ const mutations = {
 	SET_APP_LAUNCH_EXCEPTIONS(state, val) {
 		state.appLaunchExceptions = val
 		localStorage.setItem(APP_LAUNCH_EXCEPTIONS_KEY, JSON.stringify(val))
+	},
+
+	// the network card the dashboard follows (CasaOS#291), '' for Automatic: this browser's copy
+	SET_NETWORK_INTERFACE(state, val) {
+		state.networkInterface = val
+		try {
+			localStorage.setItem(NET_INTERFACE_KEY, val)
+		} catch {
+			// a full or refused storage: the account's copy is still saved
+		}
 	},
 
 	SET_APP_LAUNCH_INSTALLED_NEW_TAB(state, val) {

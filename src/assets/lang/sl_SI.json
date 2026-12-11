@@ -550,5 +550,7 @@
   "Running": "Teče",
   "Stopped": "Ustavljena",
   "Unhealthy": "Okvarjeno",
-  "Starting up": "Se zaganja"
+  "Starting up": "Se zaganja",
+  "Automatic": "Samodejno",
+  "Network interface": "Omrežni vmesnik"
 }

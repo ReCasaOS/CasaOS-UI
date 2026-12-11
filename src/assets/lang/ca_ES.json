@@ -550,5 +550,7 @@
   "Running": "En execució",
   "Stopped": "Aturada",
   "Unhealthy": "Amb errors",
-  "Starting up": "Iniciant-se"
+  "Starting up": "Iniciant-se",
+  "Automatic": "Automàtic",
+  "Network interface": "Interfície de xarxa"
 }

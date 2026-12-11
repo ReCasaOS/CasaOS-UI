@@ -4561,5 +4561,7 @@
   "This file is too large to be a .env file.": "Este arquivo é grande demais para ser um arquivo .env.",
   "Line {line}, column {column}: {reason}": "Linha {line}, coluna {column}: {reason}",
   "Go to line {line}": "Ir para a linha {line}",
-  "YAML counts spaces: indent with spaces, never tabs, and start the items of one list at the same column.": "No YAML os espaços contam: indente com espaços, nunca com tabulações, e comece os itens de uma mesma lista na mesma coluna."
+  "YAML counts spaces: indent with spaces, never tabs, and start the items of one list at the same column.": "No YAML os espaços contam: indente com espaços, nunca com tabulações, e comece os itens de uma mesma lista na mesma coluna.",
+  "Automatic": "Automático",
+  "Network interface": "Interface de rede"
 }

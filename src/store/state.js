@@ -1,3 +1,4 @@
+import { readNetInterface } from '@/components/dashboard/netInterface'
 import { getDefaultWallpaperPath } from '@/components/wallpaper/wallpaperUtils'
 import { readAppLaunchPreference } from '@/mixins/app/appLaunchPreference'
 import { cachedLoginStyle } from '@/views/loginStyle'
@@ -63,6 +64,9 @@ const state = {
 	appLaunchExceptions: appLaunch.exceptions,
 	// installed apps all in a tab, the dashboard's own apps inside (CasaOS#276)
 	appLaunchInstalledNewTab: appLaunch.installedInNewTab,
+
+	// the network card the dashboard follows (CasaOS#291), '' for Automatic: this browser's copy until the account's is read
+	networkInterface: readNetInterface(),
 
 	searchEngine: '',
 	searchEngineSwitch: true,

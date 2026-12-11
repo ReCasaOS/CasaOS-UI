@@ -550,5 +550,7 @@
   "Running": "قيد التشغيل",
   "Stopped": "متوقف",
   "Unhealthy": "غير سليم",
-  "Starting up": "قيد البدء"
+  "Starting up": "قيد البدء",
+  "Automatic": "تلقائي",
+  "Network interface": "واجهة الشبكة"
 }

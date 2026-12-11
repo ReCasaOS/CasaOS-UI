@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attentionItems, backupTile, cpuFrequency, cpuWatts, diskRows, fleetPanel, followedInterface, monitorReading, monitorsPanel, netSpeed, percent, runBatch, snapraidTile, usbPercent } from './healthTiles'
+import { attentionItems, backupTile, cpuFrequency, cpuWatts, createRates, diskRows, fleetPanel, followedInterface, monitorReading, monitorsPanel, netSpeed, percent, runBatch, snapraidTile, usbPercent } from './healthTiles'
 import { backupDays } from './metricCards'
 
 const t = key => key
@@ -15,26 +15,80 @@ describe('percent', () => {
 })
 
 describe('followedInterface', () => {
-	const net = [{ name: 'eno1', bytesSent: 10, bytesRecv: 20 }, { name: 'enp2s0', bytesSent: 5e6, bytesRecv: 9e6 }, { name: 'wlan0', bytesSent: 0, bytesRecv: 0 }]
-	it('follows the interface picked in this browser', () => {
-		expect(followedInterface(net, '0')).toBe(0)
-		expect(followedInterface(net, '2')).toBe(2)
+	const card = (name, bytes, extra) => ({ name, bytesSent: bytes, bytesRecv: 0, ...extra })
+	const net = [card('eno1', 30), card('enp2s0', 14e6), card('wlan0', 0)]
+	const rates = values => new Map(Object.entries(values))
+
+	it('follows the card picked by name, wherever it is in the list', () => {
+		expect(followedInterface(net, 'eno1')).toBe(0)
+		expect(followedInterface(net, 'wlan0')).toBe(2)
+		expect(followedInterface([...net].reverse(), 'wlan0')).toBe(0)
 	})
-	it('follows the busiest interface when none is picked, or the pick is gone (#270)', () => {
-		expect(followedInterface(net, null)).toBe(1)
+	it('reads a picked card that is gone as Automatic', () => {
+		expect(followedInterface(net, 'usb0')).toBe(1)
+	})
+	it('in Automatic, follows the card of the default route, over the one followed so far and the busiest (CasaOS#291)', () => {
+		const marked = [net[0], net[1], card('wlan0', 0, { default: true })]
+		expect(followedInterface(marked, '', 'enp2s0', rates({ enp2s0: 5e6 }))).toBe(2)
+		expect(followedInterface(marked, 'eno1')).toBe(0)
+	})
+	it('with no card marked, starts on the busiest now, else since boot', () => {
+		expect(followedInterface(net, '', '', rates({ wlan0: 2000, enp2s0: 100 }))).toBe(2)
 		expect(followedInterface(net, '')).toBe(1)
-		expect(followedInterface(net, '7')).toBe(1)
-		expect(followedInterface(net, 'x')).toBe(1)
-	})
-	it('keeps the interface it already follows while it exists, even when another one carried more since', () => {
-		expect(followedInterface(net, null, 'eno1')).toBe(0)
 		expect(followedInterface(net, null, 'gone0')).toBe(1)
-		// a pick still wins
-		expect(followedInterface(net, '2', 'eno1')).toBe(2)
+	})
+	it('with no card marked, keeps the one it follows until another one moves clearly more (#270)', () => {
+		// twice as much and 10 KB/s over: not for two busy ports taking the lead in turn, nor for the chatter of an idle box
+		expect(followedInterface(net, '', 'eno1', rates({ eno1: 1e6, enp2s0: 2e6 }))).toBe(0)
+		expect(followedInterface(net, '', 'eno1', rates({ eno1: 10, wlan0: 5000 }))).toBe(0)
+		expect(followedInterface(net, '', 'eno1', rates({ eno1: 1e6, enp2s0: 2.1e6 }))).toBe(1)
+		expect(followedInterface(net, '', 'eno1', rates({ wlan0: 50000 }))).toBe(2)
+		expect(followedInterface(net, '', 'eno1')).toBe(0)
 	})
 	it('reads 0 on an empty list', () => {
-		expect(followedInterface([], null)).toBe(0)
-		expect(followedInterface(undefined, '3')).toBe(0)
+		expect(followedInterface([], '')).toBe(0)
+		expect(followedInterface(undefined, 'eth0')).toBe(0)
+	})
+})
+
+describe('createRates', () => {
+	const read = (time, ...cards) => cards.map(([name, bytes]) => ({ name, time, bytesSent: bytes, bytesRecv: 0 }))
+
+	it('says what each card moved per second over its last reads', () => {
+		const rates = createRates(3)
+		expect(rates(read(10, ['a', 0])).get('a')).toBe(0)
+		expect(rates(read(15, ['a', 500])).get('a')).toBe(100)
+		expect(rates(read(20, ['a', 500])).get('a')).toBe(50)
+		// the fourth read pushes the first one out
+		expect(rates(read(25, ['a', 500])).get('a')).toBe(0)
+	})
+	it('does not count the same read twice, nor a counter that went back', () => {
+		const rates = createRates()
+		rates(read(10, ['a', 1000]))
+		expect(rates(read(15, ['a', 2000])).get('a')).toBe(200)
+		expect(rates(read(15, ['a', 2000])).get('a')).toBe(200)
+		expect(rates(read(20, ['a', 0])).get('a')).toBe(0)
+	})
+	// the first answer of GET /utilization can land after two samples of the bus
+	it('keeps the newer reads when an older one arrives late', () => {
+		const rates = createRates()
+		rates(read(10, ['a', 0]))
+		rates(read(15, ['a', 1000]))
+		expect(rates(read(12, ['a', 0])).get('a')).toBe(200)
+	})
+	it('starts afresh when the box\'s clock went far back', () => {
+		const rates = createRates()
+		rates(read(1000, ['a', 0]))
+		expect(rates(read(100, ['a', 500])).get('a')).toBe(0)
+		expect(rates(read(105, ['a', 1000])).get('a')).toBe(100)
+	})
+	it('starts a card that left afresh, and mixes no two cards', () => {
+		const rates = createRates()
+		rates(read(10, ['a', 9e9], ['b', 0]))
+		rates(read(15, ['b', 0]))
+		expect(rates(read(20, ['a', 0], ['b', 100])).get('a')).toBe(0)
+		expect(rates([]).size).toBe(0)
+		expect(rates(undefined).size).toBe(0)
 	})
 })
 

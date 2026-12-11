@@ -550,5 +550,7 @@
   "Running": "Berjalan",
   "Stopped": "Dihentikan",
   "Unhealthy": "Tidak sehat",
-  "Starting up": "Sedang dimulai"
+  "Starting up": "Sedang dimulai",
+  "Automatic": "Otomatis",
+  "Network interface": "Antarmuka jaringan"
 }

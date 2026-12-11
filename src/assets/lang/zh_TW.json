@@ -550,5 +550,7 @@
   "Running": "執行中",
   "Stopped": "已停止",
   "Unhealthy": "不健康",
-  "Starting up": "正在啟動"
+  "Starting up": "正在啟動",
+  "Automatic": "自動",
+  "Network interface": "網路介面"
 }

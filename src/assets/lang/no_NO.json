@@ -550,5 +550,7 @@
   "Running": "Kjører",
   "Stopped": "Stoppet",
   "Unhealthy": "Usunn",
-  "Starting up": "Starter"
+  "Starting up": "Starter",
+  "Automatic": "Automatisk",
+  "Network interface": "Nettverksgrensesnitt"
 }

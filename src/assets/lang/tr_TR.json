@@ -550,5 +550,7 @@
   "Running": "Çalışıyor",
   "Stopped": "Durduruldu",
   "Unhealthy": "Sağlıksız",
-  "Starting up": "Başlatılıyor"
+  "Starting up": "Başlatılıyor",
+  "Automatic": "Otomatik",
+  "Network interface": "Ağ arayüzü"
 }

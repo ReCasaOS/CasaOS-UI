@@ -550,5 +550,7 @@
   "Running": "실행 중",
   "Stopped": "중지됨",
   "Unhealthy": "비정상",
-  "Starting up": "시작 중"
+  "Starting up": "시작 중",
+  "Automatic": "자동",
+  "Network interface": "네트워크 인터페이스"
 }

@@ -550,5 +550,7 @@
   "Running": "Spuštěno",
   "Stopped": "Zastaveno",
   "Unhealthy": "Nefunkční",
-  "Starting up": "Spouští se"
+  "Starting up": "Spouští se",
+  "Automatic": "Automaticky",
+  "Network interface": "Síťové rozhraní"
 }
