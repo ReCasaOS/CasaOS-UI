@@ -467,11 +467,12 @@ export default {
 			const rh = this.rowHeight
 			// our own scrolls only go down, to the end: a move up is the reader's, however small. A finger or a
 			// trackpad moves a few px at a time, and the next batch took them back before they got two rows up.
-			const up = el.scrollTop < this.scrollTop
+			const moved = el.scrollTop - this.scrollTop
 			this.scrollTop = el.scrollTop
 			const gap = el.scrollHeight - el.clientHeight - el.scrollTop
-			// at the very end, whichever way it got there (Clear shortens the list)
-			const atBottom = gap <= 1 || (!up && gap <= 2 * rh)
+			// at the very end, whichever way it got there (Clear shortens the list). Near it, following goes on unless
+			// the view moved up; once paused only a move down resumes, not the one that keeps a line in place (loadOlder)
+			const atBottom = gap <= 1 || (gap <= 2 * rh && (this.paused ? moved > 0 : moved >= 0))
 			if (!atBottom && !this.paused) {
 				this.paused = true
 				this.emitStatus()
