@@ -94,8 +94,8 @@ export default {
 	name: 'HttpsCertificateModal',
 	emits: ['close'],
 	data() {
-		// generation drops a file read still pending when an import starts: it must not refill a field the import emptied
-		return { loaded: false, certificate: null, redirect: false, httpsPort: null, chain: '', key: '', busy: false, error: '', generation: 0 }
+		// reads counts the file reads of each field: only the last one chosen fills it, and none started before an import
+		return { loaded: false, certificate: null, redirect: false, httpsPort: null, chain: '', key: '', busy: false, error: '', reads: { chain: 0, key: 0 } }
 	},
 	computed: {
 		plainHttp() {
@@ -143,41 +143,46 @@ export default {
 			this.loaded = true
 		},
 		// what the gateway holds now, after a call that failed: it may have gone through all the same
+		// returns whether the redirect was read: only the switch has an old value to put back
 		async refresh() {
-			try {
-				const [certificate, redirect] = await Promise.all([this.$api.sys.getCertificate(), this.$api.sys.getHttpsRedirect()])
-				this.certificate = certificate.data.data || null
-				this.redirect = redirect.data.data === true
-				return true
-			} catch {
-				return false
-			}
+			const [certificate, redirect] = await Promise.allSettled([this.$api.sys.getCertificate(), this.$api.sys.getHttpsRedirect()])
+			if (certificate.status === 'fulfilled')
+				this.certificate = certificate.value.data.data || null
+			if (redirect.status === 'fulfilled')
+				this.redirect = redirect.value.data.data === true
+			return redirect.status === 'fulfilled'
 		},
 		async readFile(event, field) {
 			const file = event.target.files?.[0]
 			event.target.value = ''
 			if (!file)
 				return
+			const read = ++this.reads[field]
 			if (file.size > MAX_FILE_BYTES) {
 				this.error = this.$t('This file is too large to be a certificate or a key.')
 				return
 			}
-			const generation = this.generation
 			try {
 				const text = await file.text()
-				if (generation === this.generation) {
+				if (read === this.reads[field]) {
 					this[field] = text
 					this.error = ''
 				}
 			} catch {
-				if (generation === this.generation)
+				if (read === this.reads[field])
 					this.error = this.$t('This file could not be read.')
 			}
 		},
 		async importPair() {
-			this.generation++
+			this.reads.chain++
+			this.reads.key++
 			await this.run(async () => {
-				const res = await this.$api.sys.importCertificate({ certificate: this.chain, key: this.key })
+				const res = await this.$api.sys.importCertificate({ certificate: this.chain, key: this.key }).catch((error) => {
+					// no answer: the key may already be in service, so it does not stay on the page
+					if (!error?.response)
+						this.key = ''
+					throw error
+				})
 				this.certificate = res.data.data
 				this.chain = this.key = ''
 			}, error => this.$t('The certificate was not imported: {error}', { error }))
@@ -200,15 +205,15 @@ export default {
 				this.redirect = !enabled
 			})
 		},
-		// failure turns the gateway's reason into the sentence shown; the state shown is then read back,
-		// and undo, when given, runs only when that read fails too
+		// failure turns the gateway's refusal into the sentence shown; with no answer at all the call may have
+		// gone through. Either way the state shown is read back, and undo runs only when the redirect does not read
 		async run(call, failure, undo) {
 			this.busy = true
 			this.error = ''
 			try {
 				await call()
 			} catch (error) {
-				this.error = failure(this.messageOf(error))
+				this.error = error?.response ? failure(this.messageOf(error)) : this.$t('The gateway did not answer: it may have done it all the same. What it holds now is shown.')
 				if (!(await this.refresh()))
 					undo?.()
 			} finally {

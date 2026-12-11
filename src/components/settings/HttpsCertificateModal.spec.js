@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from 'vitest'
 import HttpsCertificateModal from './HttpsCertificateModal.vue'
 
 const answer = data => vi.fn(() => Promise.resolve({ data: { success: 200, data } }))
+// a call that got no answer at all: no response, as axios rejects on a network error or a timeout
+const lost = () => vi.fn(() => Promise.reject(new Error('Network Error')))
 const refuse = message => vi.fn(() => Promise.reject(Object.assign(new Error('400'), { response: { data: { message } } })))
 
 const imported = { names: ['nas.example.com', '192.168.1.10'], issuer: 'Home CA', not_after: '2027-03-01T00:00:00Z', expired: false }
@@ -158,12 +160,53 @@ describe('the HTTPS certificate settings', () => {
 		const getHttpsRedirect = vi.fn()
 			.mockResolvedValueOnce({ data: { success: 200, data: false } })
 			.mockResolvedValue({ data: { success: 200, data: true } })
-		const wrapper = await open({ getCertificate: answer(imported), getHttpsRedirect, setHttpsRedirect: refuse('Network Error') })
+		// the certificate no longer reads afterwards: the redirect read stands on its own
+		const getCertificate = vi.fn()
+			.mockResolvedValueOnce({ data: { success: 200, data: imported } })
+			.mockRejectedValue(new Error('Network Error'))
+		const wrapper = await open({ getCertificate, getHttpsRedirect, setHttpsRedirect: lost() })
 		await wrapper.find('[data-cert-redirect] input').setValue(true)
 		await flushPromises()
 
-		expect(wrapper.find('[data-cert-error]').text()).toContain('Network Error')
+		expect(wrapper.find('[data-cert-error]').text()).toContain('did not answer')
 		expect(wrapper.vm.redirect).toBe(true)
+	})
+
+	it('takes the key off the page when an import gets no answer, and keeps it after a refusal', async () => {
+		const importCertificate = vi.fn()
+			.mockRejectedValueOnce(Object.assign(new Error('400'), { response: { data: { message: 'the key does not match the certificate' } } }))
+			.mockRejectedValue(new Error('Network Error'))
+		const wrapper = await open({ importCertificate })
+		await wrapper.find('textarea[data-cert-chain]').setValue('chain')
+		await wrapper.find('textarea[data-cert-key]').setValue('key')
+		await wrapper.find('[data-cert-import]').trigger('click')
+		await flushPromises()
+		expect(wrapper.find('textarea[data-cert-key]').element.value).toBe('key')
+
+		await wrapper.find('[data-cert-import]').trigger('click')
+		await flushPromises()
+		expect(wrapper.find('[data-cert-error]').text()).toContain('did not answer')
+		expect(wrapper.find('textarea[data-cert-key]').element.value).toBe('')
+		expect(wrapper.find('textarea[data-cert-chain]').element.value).toBe('chain')
+	})
+
+	it('fills a field from the last file chosen, even when an earlier one reads slower', async () => {
+		let finishFirst
+		const wrapper = await open()
+		const input = wrapper.find('[data-cert-chain-file]')
+		const choose = (file) => {
+			Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+			return input.trigger('change')
+		}
+		await choose({ size: 10, text: () => new Promise((resolve) => {
+			finishFirst = resolve
+		}) })
+		await choose({ size: 10, text: () => Promise.resolve('second') })
+		await flushPromises()
+		finishFirst('first')
+		await flushPromises()
+
+		expect(wrapper.find('textarea[data-cert-chain]').element.value).toBe('second')
 	})
 
 	it('drops a key file still being read when the import starts', async () => {

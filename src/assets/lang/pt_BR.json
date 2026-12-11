@@ -4586,5 +4586,6 @@
   "The certificate was not imported: {error}": "O certificado não foi importado: {error}",
   "Remove this certificate? The HTTPS port serves the box's own again, browsers are no longer sent to HTTPS, and its private key is deleted from the box.": "Remover este certificado? A porta HTTPS volta a servir o certificado da máquina, os navegadores deixam de ser enviados para HTTPS e a sua chave privada é apagada da máquina.",
   "The certificate was not removed: {error}": "O certificado não foi removido: {error}",
-  "The setting could not be saved: {error}": "Não foi possível salvar a configuração: {error}"
+  "The setting could not be saved: {error}": "Não foi possível salvar a configuração: {error}",
+  "The gateway did not answer: it may have done it all the same. What it holds now is shown.": "O gateway não respondeu: talvez tenha feito assim mesmo. Aqui está o que ele tem agora."
 }
