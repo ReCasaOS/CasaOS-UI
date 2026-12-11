@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyLayout } from '../layout/schema'
-import { appMenu, deskMenu, folderMenu, sortMenu, viewMenu } from './menus'
+import { appMenu, appMoreMenu, appsMenu, deskMenu, folderMenu, powerMenu, sortMenu, viewMenu } from './menus'
 
 const jellyfin = { ref: 'jellyfin', title: 'Jellyfin', kind: 'app' }
 const files = { ref: 'tool:files', title: 'Files', kind: 'tool' }
@@ -79,10 +79,49 @@ describe('the menu of the desktop', () => {
 		expect(actions(appMenu(jellyfin, { ...emptyLayout(), startApp: 'jellyfin' }, { where: 'desktop' }))).toContain('noStartApp')
 	})
 
+	it('lets an owner choose who sees an app, and no one else', () => {
+		expect(actions(appMenu(jellyfin, emptyLayout(), { where: 'desktop', owner: true }))).toContain('visibility')
+		expect(actions(appMenu(jellyfin, emptyLayout(), { where: 'desktop', owner: false }))).not.toContain('visibility')
+		expect(actions(appMenu(files, emptyLayout(), { where: 'desktop', owner: true }))).not.toContain('visibility')
+	})
+
 	it('offers the This box panel only to an account that sees it', () => {
 		const rows = deskMenu(layout, catalog, { panel: false })
 		expect(actions(rows)).not.toContain('hidePanel')
 		expect(actions(rows)).not.toContain('showPanel')
+	})
+
+	it('lets an owner manage an app: stop and restart one that runs, start one that does not', () => {
+		const layout = emptyLayout()
+		const labels = app => appMenu(app, layout, { where: 'desktop', owner: true }).map(row => row.action).filter(action => action?.startsWith('manage:'))
+		expect(labels({ ref: 'jellyfin', title: 'Jellyfin', kind: 'app', status: 'running' })).toEqual(['manage:stop', 'manage:restart', 'manage:settings', 'manage:logs', 'manage:update', 'manage:uninstall'])
+		expect(appMenu({ ref: 'jellyfin', title: 'Jellyfin', kind: 'app', status: 'running' }, layout, { where: 'desktop', owner: true }).map(row => row.action)).toContain('more:app')
+		expect(labels({ ref: 'jellyfin', title: 'Jellyfin', kind: 'app', status: 'stopped' })).toEqual(['manage:start', 'manage:settings', 'manage:logs', 'manage:update', 'manage:uninstall'])
+	})
+
+	it('offers no managing to an account that may not, nor for a link or a tool', () => {
+		const layout = emptyLayout()
+		const manages = (app, owner) => appMenu(app, layout, { where: 'desktop', owner }).some(row => row.action?.startsWith('manage:'))
+		expect(manages({ ref: 'jellyfin', title: 'Jellyfin', kind: 'app', status: 'running' }, false)).toBe(false)
+		expect(manages({ ref: 'link:wiki', title: 'Wiki', kind: 'link', status: 'running' }, true)).toBe(false)
+		expect(manages({ ref: 'tool:files', title: 'Files', kind: 'tool', status: 'running' }, true)).toBe(false)
+	})
+
+	it('lets an owner change or remove a link, and nobody else', () => {
+		const layout = emptyLayout()
+		const link = { ref: 'link:wiki', title: 'Wiki', kind: 'link', status: 'running' }
+		const actions = owner => appMenu(link, layout, { where: 'desktop', owner }).map(row => row.action).filter(action => action?.startsWith('link:'))
+		expect(actions(true)).toEqual(['link:edit', 'link:remove'])
+		expect(actions(false)).toEqual([])
+	})
+
+	it('keeps the rarer things behind More and Apps, and the box\'s power behind its button', () => {
+		expect(appMoreMenu({ title: 'Jellyfin' }).map(row => row.action).filter(Boolean)).toEqual(['extra:containers', 'extra:backup', 'extra:security', 'extra:share'])
+		expect(appsMenu().map(row => row.action).filter(Boolean)).toEqual(['link:add', 'install:custom', 'install:git', 'install:updateAll', 'install:images'])
+		expect(powerMenu().map(row => row.action)).toEqual(['power:restart', 'power:off'])
+		const layout = emptyLayout()
+		expect(deskMenu(layout, [], { owner: true }).map(row => row.action)).toContain('more:apps')
+		expect(deskMenu(layout, [], { owner: false }).map(row => row.action)).not.toContain('more:apps')
 	})
 })
 

@@ -58,6 +58,12 @@ describe('the This box panel', () => {
 		expect(wrapper.emitted('parts')[0][0]).toEqual({ ...all, gpu: false })
 	})
 
+	it('opens the Task Manager', async () => {
+		const wrapper = panel()
+		await wrapper.find('button[aria-label="Open Task Manager"]').trigger('click')
+		expect(wrapper.emitted('openMonitor')).toHaveLength(1)
+	})
+
 	it('says how the box is, in words', () => {
 		expect(panel({ health: { level: 'ok', words: 'All good', params: {} } }).find('.dk-health').text()).toContain('All good')
 	})

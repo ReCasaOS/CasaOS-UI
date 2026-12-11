@@ -124,11 +124,12 @@ describe('windows on the desktop', () => {
 		const win = wm.list[0]
 		expect(win.x + win.w - BAR_BUTTONS).toBeGreaterThanOrEqual(120)
 	})
-	it('opens Files and a tool\'s page at their own sizes', () => {
+	it('opens the Task Manager, Files and a tool\'s page at their own sizes', () => {
 		const wm = createWindowManager({ width: 1440, height: 900 })
+		wm.open({ ref: 'tool:monitor', title: 'Task Manager', kind: 'monitor' })
 		wm.open({ ref: 'tool:files', title: 'Files', kind: 'files' })
 		wm.open({ ref: 'tool:terminal', title: 'Terminal', kind: 'page' })
-		expect(wm.list.map(w => [w.w, w.h])).toEqual([[900, 560], [1000, 640]])
+		expect(wm.list.map(w => [w.w, w.h])).toEqual([[1080, 680], [900, 560], [1000, 640]])
 	})
 	it('keeps a window opened on a phone when the screen grows, no longer forced to fill it', () => {
 		const wm = createWindowManager({ width: 390, height: 844 })

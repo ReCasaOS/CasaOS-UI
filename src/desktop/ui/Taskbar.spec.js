@@ -60,16 +60,18 @@ describe('the taskbar', () => {
 		expect(bar({ locale: 'fr' }).wrapper.find('.dk-task-clock').text()).toContain('20:25')
 		expect(bar({ locale: 'en-US' }).wrapper.find('.dk-task-clock').text()).toMatch(/08:25\sPM/)
 	})
-	it('shows CPU and RAM meters', () => {
+	it('shows CPU and RAM meters that open the System monitor', async () => {
 		const stats = { available: true, sample: { cpu: { percent: 14 }, mem: { percent: 45 } } }
 		const { wrapper } = bar({ stats })
-		const meters = wrapper.find('.dk-meters')
+		const meters = wrapper.find('button.dk-meters')
 		expect(meters.attributes('aria-label')).toBe('CPU 14%, RAM 45%')
 		expect(wrapper.findAll('.dk-meters .dk-meter-fill').map(m => m.attributes('style'))).toEqual(['width: 14%;', 'width: 45%;'])
+		await meters.trigger('click')
+		expect(wrapper.emitted('openMonitor')).toHaveLength(1)
 	})
 
 	it('has no meters for an account that may not read the box\'s figures', () => {
-		expect(bar({ stats: { available: false, sample: null } }).wrapper.find('.dk-meters').exists()).toBe(false)
+		expect(bar({ stats: { available: false, sample: null } }).wrapper.find('button.dk-meters').exists()).toBe(false)
 	})
 
 	it('shows the box\'s health in the tray', () => {
@@ -90,7 +92,7 @@ describe('the taskbar', () => {
 
 	it('greys its meters when the box stops answering', () => {
 		const stats = { available: true, stale: true, sample: { cpu: { percent: 14 }, mem: { percent: 45 } } }
-		expect(bar({ stats }).wrapper.find('.dk-meters').classes()).toContain('is-stale')
+		expect(bar({ stats }).wrapper.find('button.dk-meters').classes()).toContain('is-stale')
 	})
 
 	it('closes the calendar on Esc and on a click elsewhere', async () => {
