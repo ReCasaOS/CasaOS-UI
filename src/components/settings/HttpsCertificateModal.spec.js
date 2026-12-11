@@ -142,8 +142,45 @@ describe('the HTTPS certificate settings', () => {
 	})
 
 	it('says when the gateway cannot be asked, and offers no form', async () => {
-		const wrapper = await open({ getCertificate: refuse('not found') })
+		const wrapper = await open({ getCertificate: refuse('not found'), getHttpsRedirect: refuse('not found') })
 		expect(wrapper.find('[data-cert-error]').text()).toBe('The certificate could not be loaded: not found')
 		expect(wrapper.find('[data-cert-chain]').exists()).toBe(false)
+	})
+
+	it('still lets a redirect that is on be turned off when the certificate does not read', async () => {
+		const wrapper = await open({ getCertificate: refuse('the imported certificate does not read'), getHttpsRedirect: answer(true) })
+		expect(wrapper.find('[data-cert-error]').text()).toContain('does not read')
+		expect(wrapper.find('[data-cert-redirect] input').element.disabled).toBe(false)
+		expect(wrapper.find('textarea[data-cert-chain]').exists()).toBe(true)
+	})
+
+	it('shows what the gateway holds after a call whose answer was lost', async () => {
+		const getHttpsRedirect = vi.fn()
+			.mockResolvedValueOnce({ data: { success: 200, data: false } })
+			.mockResolvedValue({ data: { success: 200, data: true } })
+		const wrapper = await open({ getCertificate: answer(imported), getHttpsRedirect, setHttpsRedirect: refuse('Network Error') })
+		await wrapper.find('[data-cert-redirect] input').setValue(true)
+		await flushPromises()
+
+		expect(wrapper.find('[data-cert-error]').text()).toContain('Network Error')
+		expect(wrapper.vm.redirect).toBe(true)
+	})
+
+	it('drops a key file still being read when the import starts', async () => {
+		let finish
+		const wrapper = await open()
+		const input = wrapper.find('[data-cert-key-file]')
+		Object.defineProperty(input.element, 'files', { value: [{ size: 10, text: () => new Promise((resolve) => {
+			finish = resolve
+		}) }] })
+		await input.trigger('change')
+		await wrapper.find('textarea[data-cert-chain]').setValue('chain')
+		await wrapper.find('textarea[data-cert-key]').setValue('key')
+		await wrapper.find('[data-cert-import]').trigger('click')
+		await flushPromises()
+		finish('-----BEGIN PRIVATE KEY-----')
+		await flushPromises()
+
+		expect(wrapper.find('textarea[data-cert-key]').element.value).toBe('')
 	})
 })

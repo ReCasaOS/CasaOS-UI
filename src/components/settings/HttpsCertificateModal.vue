@@ -94,7 +94,8 @@ export default {
 	name: 'HttpsCertificateModal',
 	emits: ['close'],
 	data() {
-		return { loaded: false, certificate: null, redirect: false, httpsPort: null, chain: '', key: '', busy: false, error: '' }
+		// generation drops a file read still pending when an import starts: it must not refill a field the import emptied
+		return { loaded: false, certificate: null, redirect: false, httpsPort: null, chain: '', key: '', busy: false, error: '', generation: 0 }
 	},
 	computed: {
 		plainHttp() {
@@ -122,18 +123,34 @@ export default {
 	},
 	methods: {
 		async load() {
+			const [certificate, redirect, httpsPort] = await Promise.allSettled([
+				this.$api.sys.getCertificate(),
+				this.$api.sys.getHttpsRedirect(),
+				this.$api.sys.getHttpsPort(),
+			])
+			// a gateway that does not know the redirect has none of this: no form
+			if (redirect.status === 'rejected') {
+				this.error = this.$t('The certificate could not be loaded: {error}', { error: this.messageOf(redirect.reason) })
+				return
+			}
+			this.redirect = redirect.value.data.data === true
+			// a certificate that does not read still leaves a redirect to turn off and a new one to import
+			if (certificate.status === 'fulfilled')
+				this.certificate = certificate.value.data.data || null
+			else
+				this.error = this.$t('The certificate could not be loaded: {error}', { error: this.messageOf(certificate.reason) })
+			this.httpsPort = httpsPort.status === 'fulfilled' ? httpsPort.value.data.data || '443' : null
+			this.loaded = true
+		},
+		// what the gateway holds now, after a call that failed: it may have gone through all the same
+		async refresh() {
 			try {
-				const [certificate, redirect, httpsPort] = await Promise.all([
-					this.$api.sys.getCertificate(),
-					this.$api.sys.getHttpsRedirect(),
-					this.$api.sys.getHttpsPort().then(res => res.data.data || '443', () => null),
-				])
+				const [certificate, redirect] = await Promise.all([this.$api.sys.getCertificate(), this.$api.sys.getHttpsRedirect()])
 				this.certificate = certificate.data.data || null
 				this.redirect = redirect.data.data === true
-				this.httpsPort = httpsPort
-				this.loaded = true
-			} catch (error) {
-				this.error = this.$t('The certificate could not be loaded: {error}', { error: this.messageOf(error) })
+				return true
+			} catch {
+				return false
 			}
 		},
 		async readFile(event, field) {
@@ -145,14 +162,20 @@ export default {
 				this.error = this.$t('This file is too large to be a certificate or a key.')
 				return
 			}
+			const generation = this.generation
 			try {
-				this[field] = await file.text()
-				this.error = ''
+				const text = await file.text()
+				if (generation === this.generation) {
+					this[field] = text
+					this.error = ''
+				}
 			} catch {
-				this.error = this.$t('This file could not be read.')
+				if (generation === this.generation)
+					this.error = this.$t('This file could not be read.')
 			}
 		},
 		async importPair() {
+			this.generation++
 			await this.run(async () => {
 				const res = await this.$api.sys.importCertificate({ certificate: this.chain, key: this.key })
 				this.certificate = res.data.data
@@ -173,18 +196,21 @@ export default {
 			})
 		},
 		async setRedirect(enabled) {
-			await this.run(() => this.$api.sys.setHttpsRedirect(enabled), error => this.$t('The setting could not be saved: {error}', { error }))
-			if (this.error)
+			await this.run(() => this.$api.sys.setHttpsRedirect(enabled), error => this.$t('The setting could not be saved: {error}', { error }), () => {
 				this.redirect = !enabled
+			})
 		},
-		// failure turns the gateway's reason into the sentence shown
-		async run(call, failure) {
+		// failure turns the gateway's reason into the sentence shown; the state shown is then read back,
+		// and undo, when given, runs only when that read fails too
+		async run(call, failure, undo) {
 			this.busy = true
 			this.error = ''
 			try {
 				await call()
 			} catch (error) {
 				this.error = failure(this.messageOf(error))
+				if (!(await this.refresh()))
+					undo?.()
 			} finally {
 				this.busy = false
 			}
