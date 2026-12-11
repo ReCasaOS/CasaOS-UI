@@ -203,7 +203,7 @@
 							<!-- A git app's state, or its new commits: gitApps.js says which wins. Before
 								the image badge, since a failed build matters more than a newer image. -->
 							<CTooltip v-else-if="!compact && repoBadge" :content="repoBadge.label" :modal="repoBadge.type" :title="$t(repoBadge.label)"
-								class="__position __position-wide __position-git" data-git-badge />
+								class="__position __position-wide" data-git-badge />
 							<CTooltip v-else-if="!compact && vulnActionable" :title="vuln.exploited > 0 ? $t('Vulnerabilities that attackers already exploit, which an update of this app fixes. See Security in its menu.') : $t('Critical vulnerabilities that an update of this app fixes. See Security in its menu.')"
 								class="__position __position-wide" :content="vuln.exploited > 0 ? $t('{count} exploited', { count: vuln.exploited }) : $t('{count} critical', { count: vuln.critical })" modal="is-danger" data-vuln-badge />
 							<CTooltip v-else-if="!compact && item.update_available" class="__position __position-wide" content="Update available" />
@@ -2267,22 +2267,16 @@ export default {
   z-index: 31;
 }
 
-// `NEW` is three characters and sits beside the icon; a whole word has to start
-// further left or it runs past the card.
+// `NEW` is three characters and sits beside the icon; words are centred on it, where they have the tile's width.
 .__position-wide {
-  left: 1.25rem !important;
-  // the icon's box leaves a badge 44px: a second word went to a line below its colour, over the icon (CasaOS#300).
-  // The cap fits the narrowest tile (144px, on a 320px phone)
+  left: 50% !important;
+  transform: translateX(-50%);
+  // the icon's box leaves a badge no room for a second word: it went to a line below the badge's colour, over the
+  // icon (CasaOS#300). The cap fits the narrowest tile (144px, on a 320px phone)
   white-space: nowrap;
   max-width: 8.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-// a git app's words are the long ones ("Repository unreachable"): centred on the icon, they have the tile's width
-.__position-git {
-  left: 50% !important;
-  transform: translateX(-50%);
 }
 
 // 0.4.4
