@@ -1493,6 +1493,12 @@ export default {
 					font-size: 0.625rem;
 				}
 
+				// a third of a phone: the chip takes the tile's width
+				.update-chip {
+					right: 0.25rem;
+					max-width: calc(100% - 0.5rem);
+				}
+
 				.action-btn {
 					top: 0.25rem;
 					right: 0.125rem;

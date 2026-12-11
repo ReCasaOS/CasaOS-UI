@@ -235,6 +235,50 @@ describe('app card git badge', () => {
 	})
 })
 
+// CasaOS#300: the icon of a compact card is beside its name, so a badge of words there is drawn over it
+describe('app card git badge placement', () => {
+	const compactCard = async (item) => {
+		const wrapper = mount(AppCard, {
+			props: { compact: true, item: { name: 'syncthing', app_type: 'v2app', status: 'running', title: { en_us: 'Syncthing' }, ...item } },
+			global: { plugins: [Buefy, i18n], provide: { homeShowFiles: () => {}, openAppStore: () => {} }, mocks: { $baseIp: 'localhost', $store: { getters: { canWrite: true, canReadModule: () => true } } } },
+			attachTo: document.body,
+		})
+		await nextTick()
+		return wrapper
+	}
+	const chips = wrapper => wrapper.findAll('.update-chip').map(chip => [chip.text(), chip.classes('is-critical')])
+
+	it('carries it on the icon of a classic card, its words whole on hover, with no chip', async () => {
+		const wrapper = await card({ git: { state: 'unreachable', new_commits: false } })
+		expect(wrapper.find('[data-git-badge]').attributes('title')).toBe('Repository unreachable')
+		expect(wrapper.find('.update-chip').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('says it in the chip of a compact card, and puts nothing on the icon', async () => {
+		const wrapper = await compactCard({ git: { state: 'idle', new_commits: true } })
+		expect(chips(wrapper)).toEqual([['New commits', false]])
+		expect(badges(wrapper)).toEqual([])
+		wrapper.unmount()
+	})
+
+	it('gives the compact chip to a failed build, in red, before an update and its vulnerabilities', async () => {
+		vulnScan.ok = true
+		vulnScan.apps = { syncthing: { critical: 2, high: 5, actionable: true } }
+		const wrapper = await compactCard({ git: { state: 'build_failed', new_commits: true }, update_available: true })
+		expect(chips(wrapper)).toEqual([['Build failed', true]])
+		expect(badges(wrapper)).toEqual([])
+		wrapper.unmount()
+	})
+
+	it('gives a compact card with an idle git app and nothing new neither', async () => {
+		const wrapper = await compactCard({ git: { state: 'idle', new_commits: false } })
+		expect(chips(wrapper)).toEqual([])
+		expect(badges(wrapper)).toEqual([])
+		wrapper.unmount()
+	})
+})
+
 describe('app card update button', () => {
 	function offersUpdate() {
 		return [...document.body.querySelectorAll('button')]
