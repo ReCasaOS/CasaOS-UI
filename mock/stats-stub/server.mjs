@@ -14,6 +14,7 @@ import { Buffer } from 'node:buffer'
 import { createServer, request } from 'node:http'
 import { connect } from 'node:net'
 import process from 'node:process'
+import { handleFiles } from './files.js'
 import { handleGrid, newGridState } from './grid.js'
 import { handle } from './handlers.js'
 
@@ -77,7 +78,12 @@ const server = createServer((req, res) => {
 			}
 		}
 		const request = { method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body }
-		const { status, body: answer } = stats ? handle(request, options) : (handleGrid(request, grid) || { status: 404, body: { message: 'not_found' } })
+		const { status, body: answer, type } = stats ? handle(request, options) : (handleFiles(request) || handleGrid(request, grid) || { status: 404, body: { message: 'not_found' } })
+		// a file of the Files app goes as its bytes
+		if (type) {
+			res.writeHead(status, { 'Content-Type': type })
+			return res.end(answer)
+		}
 		send(res, status, answer)
 	})
 })
