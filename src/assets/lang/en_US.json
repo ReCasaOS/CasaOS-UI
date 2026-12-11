@@ -4364,6 +4364,7 @@
   "the last one": "the last one",
   "failed (last backup)": "failed",
   "{count} disk": "{count} disk",
+  "{count} drives": "{count} drives",
   "{count} disk failed": "{count} disk failed",
   "{count} disks failed": "{count} disks failed",
   "The curves come with the first minute of history.": "The curves come with the first minute of history.",
