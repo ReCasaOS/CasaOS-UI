@@ -16,12 +16,13 @@ const catalog = [
 
 function start(extra = {}) {
 	const push = vi.fn()
+	const commit = vi.fn()
 	const wrapper = mount(StartMenu, {
 		props: { catalog, pinned: ['jellyfin', 'tool:files'], username: 'anna', ...extra },
 		attachTo: document.body,
-		global: { plugins: [Buefy, i18n], mocks: { $router: { push } } },
+		global: { plugins: [Buefy, i18n], mocks: { $router: { push }, $store: { commit } } },
 	})
-	return { wrapper, push }
+	return { wrapper, push, commit }
 }
 
 describe('the Start menu', () => {
@@ -47,9 +48,10 @@ describe('the Start menu', () => {
 		wrapper.unmount()
 	})
 
-	it('signs out', async () => {
-		const { wrapper, push } = start()
+	it('signs out as the account panel does, the default wallpaper back for the login page', async () => {
+		const { wrapper, push, commit } = start()
 		await wrapper.find('button.dk-start-signout').trigger('click')
+		expect(commit).toHaveBeenCalledWith('SET_DEFAULT_WALLPAPER')
 		expect(push).toHaveBeenCalledWith('/logout')
 		wrapper.unmount()
 	})
@@ -143,6 +145,20 @@ describe('the Start menu', () => {
 	it('has its spoken note in place before anything is typed', () => {
 		const { wrapper } = start()
 		expect(wrapper.find('[aria-live="polite"]').exists()).toBe(true)
+		wrapper.unmount()
+	})
+})
+
+describe('start as a dialog', () => {
+	it('keeps the focus inside: Tab from the last control comes back to the first, Shift+Tab the other way', async () => {
+		const { wrapper } = start()
+		const stops = [...wrapper.element.querySelectorAll('button, input, select, [tabindex]:not([tabindex="-1"])')].filter(el => !el.disabled)
+		stops.at(-1).focus()
+		await wrapper.trigger('keydown', { key: 'Tab' })
+		expect(document.activeElement).toBe(stops[0])
+		await wrapper.trigger('keydown', { key: 'Tab', shiftKey: true })
+		expect(document.activeElement).toBe(stops.at(-1))
+		expect(wrapper.attributes('aria-modal')).toBe('true')
 		wrapper.unmount()
 	})
 })

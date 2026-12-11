@@ -1,5 +1,5 @@
 <template>
-	<Swiper v-bind="swiperOptions" @swiper="setSwiper" @slide-change-transition-start="$messageBus('youshouldknow_slide')">
+	<Swiper v-if="!noticesOnly || noticeLength !== 0" v-bind="swiperOptions" @swiper="setSwiper" @slide-change-transition-start="$messageBus('youshouldknow_slide')">
 		<SwiperSlide v-for="(noticeCard, key) in noticesData" :key="key" :class="{ _singleWidth: showFullCard }">
 			<NoticeBlock :notice-data="noticeCard" :notice-type="key" @delete-notice="refreshNotice" />
 		</SwiperSlide>
@@ -49,6 +49,11 @@ export default {
 	components: { SmartBlock, SyncBlock, NoticeBlock: noticeBlock, Swiper, SwiperSlide },
 	mixins: [mixin, Business_ShowNewAppTag],
 	inject: ['homeShowFiles'],
+	props: {
+		// Desktop mode: only the box's notices (installs, failures), none of the suggestions, and
+		// nothing at all while there are none
+		noticesOnly: { type: Boolean, default: false },
+	},
 	data() {
 		return {
 			notice: 'local-storage',
@@ -84,7 +89,7 @@ export default {
 	},
 	computed: {
 		recommendShow() {
-			return this.$store.state.recommendSwitch
+			return !this.noticesOnly && this.$store.state.recommendSwitch
 		},
 		noticeLength() {
 			return Object.keys(this.noticesData).length

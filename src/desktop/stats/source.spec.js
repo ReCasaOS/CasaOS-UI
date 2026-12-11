@@ -26,7 +26,8 @@ const fakeHistory = () => ({ start: vi.fn(), stop: vi.fn(), push: vi.fn(), curve
 
 function source({ canRead = true, canWrite = true, storage = false, clock } = {}) {
 	const getUtilization = vi.fn(async () => ({ data: { data: rest() } }))
-	const getDiskList = vi.fn(async () => ({ data: { data: [{ name: 'sda', model: 'WD Red', smart_status: 'passed', temperature: 34, size: 4e12 }] } }))
+	// the box's own shape: { disks, avail }
+	const getDiskList = vi.fn(async () => ({ data: { data: { disks: [{ name: 'sda', model: 'WD Red', smart_status: 'passed', temperature: 34, size: 4e12 }], avail: [] } } }))
 	const vm = {
 		$api: { sys: { getUtilization }, disks: { getDiskList } },
 		$store: { getters: { canWrite, canReadModule: m => (m === 'system' && canRead) || (m === 'storage' && storage) } },

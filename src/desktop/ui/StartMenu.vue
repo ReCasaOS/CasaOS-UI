@@ -1,5 +1,5 @@
 <template>
-	<div :aria-label="$t('Start')" class="dk-start dk-glass dk-pop" role="dialog" @keydown="onKey">
+	<div :aria-label="$t('Start')" class="dk-start dk-glass dk-pop" aria-modal="true" role="dialog" @keydown="onKey">
 		<div class="dk-start-search">
 			<label class="is-sr-only" for="dk-start-q">{{ $t('Search apps') }}</label>
 			<input id="dk-start-q" ref="query" v-model="query" autocomplete="off" :placeholder="$t('Search apps')" type="search">
@@ -84,7 +84,7 @@
 			<button class="dk-start-classic dk-hover" type="button" @click="$emit('leave')">
 				{{ $t('Back to Classic') }}
 			</button>
-			<button class="dk-start-signout dk-hover" type="button" @click="$router.push('/logout')">
+			<button class="dk-start-signout dk-hover" type="button" @click="signOut">
 				{{ $t('Sign out') }}
 			</button>
 		</div>
@@ -101,7 +101,7 @@ const DESK_ACTIONS = [
 	{ action: 'settings', label: 'Settings', glyph: 'cog-outline' },
 	{ action: 'wallpaper', label: 'Change wallpaper', glyph: 'image-outline' },
 	{ action: 'newFolder', label: 'New folder', glyph: 'folder-plus-outline' },
-	{ action: 'arrange', label: 'Arrange icons by name', glyph: 'sort-alphabetical-ascending' },
+	{ action: 'sort:name', label: 'Arrange icons by name', glyph: 'sort-alphabetical-ascending' },
 	{ action: 'togglePanel', label: 'Show or hide the This box panel', glyph: 'view-dashboard-outline' },
 ]
 
@@ -154,6 +154,12 @@ export default {
 		this.$refs.query.focus()
 	},
 	methods: {
+		// as the account panel signs out (AccountPanel.logout): the login page and the next account in
+		// this tab start from the default wallpaper
+		signOut() {
+			this.$store.commit('SET_DEFAULT_WALLPAPER')
+			this.$router.push('/logout')
+		},
 		setLook(key, value) {
 			this.$emit('look', { ...this.look, [key]: value })
 		},
@@ -165,6 +171,20 @@ export default {
 			return app.title
 		},
 		onKey(event) {
+			// a dialog keeps the focus: Tab and Shift+Tab go round inside Start
+			if (event.key === 'Tab') {
+				const stops = [...this.$el.querySelectorAll('button, input, select, [tabindex]:not([tabindex="-1"])')].filter(el => !el.disabled)
+				const first = stops[0]
+				const last = stops.at(-1)
+				if (event.shiftKey && document.activeElement === first) {
+					event.preventDefault()
+					last?.focus()
+				} else if (!event.shiftKey && document.activeElement === last) {
+					event.preventDefault()
+					first?.focus()
+				}
+				return
+			}
 			if (event.key === 'Escape') {
 				event.preventDefault()
 				this.$emit('close')

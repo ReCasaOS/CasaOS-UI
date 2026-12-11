@@ -1,6 +1,6 @@
 <template>
-	<!-- Desktop mode Switch: every account, its own choice (src/desktop) -->
 	<div class="is-flex is-align-items-center _row _box" :class="{ 'is-out': out }">
+		<!-- Desktop mode Switch: every account, its own choice (src/desktop) -->
 		<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 			<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="monitor-dashboard" size="is-20" />
 			{{ $t("Desktop mode") }}
@@ -22,7 +22,7 @@ export default {
 	name: 'DesktopModeRow',
 	props: {
 		barData: { type: Object, required: true },
-		out: { type: Boolean, default: false }, // hidden while the settings are searched (the row is not in their search list)
+		out: { type: Boolean, default: false }, // hidden while a search of the settings does not match it (settings/search.js: desktopMode)
 	},
 	emits: ['save'],
 	computed: {

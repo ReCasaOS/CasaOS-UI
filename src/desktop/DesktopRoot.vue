@@ -1,5 +1,5 @@
 <template>
-	<div ref="root" class="desktop-root" :class="{ 'is-dragging': wm.dragging, 'is-big-text': look.biggerText, 'is-high-contrast': look.highContrast, 'is-light': isLight, 'is-own-wall': layout.wallpaper === 'mine' }" :data-theme="layout.theme" :style="accentStyle" @click="onClick" @contextmenu.prevent="openDeskMenu" @keydown.esc="onEscape">
+	<div ref="root" class="desktop-root" :class="{ 'is-dragging': wm.dragging, 'is-big-text': look.biggerText, 'is-high-contrast': look.highContrast, 'is-light': isLight, 'is-own-wall': layout.wallpaper === 'mine' }" :data-theme="layout.theme" :style="accentStyle" @click="onClick" @contextmenu.prevent.stop="openDeskMenu" @pointerdown.capture="onPress" @keydown.esc="onEscape">
 		<NightScene v-if="layout.wallpaper === 'scene'" :theme="layout.theme" />
 
 		<PhoneHome v-if="isPhone" :badges="badges" :catalog="byRef" :layout="layout" :locale="dateLocale" :now="now" :running="running" :stats="stats" :total="appCount"
@@ -12,7 +12,12 @@
 
 		<DesktopWidgets v-if="!isPhone && $store.getters.isAdmin" @count="count => { widgetCount = count }" />
 
-		<DesktopGrid v-if="!isPhone && layout.view.icons" :badges="badges" :catalog="byRef" :folders="layout.folders" :items="shownItems" :rows="rows" :selected="selected" :tabs="tabs" @dragging="on => wm.setDragging(on)"
+		<!-- the box's notices as the Classic dashboard shows them (an install or an update under way, a failure), for an owner -->
+		<div v-if="$store.getters.canWrite" class="dk-core">
+			<CoreService notices-only />
+		</div>
+
+		<DesktopGrid v-if="!isPhone && layout.view.icons" :badges="badges" :catalog="byRef" :folders="layout.folders" :items="shownItems" :cols="columns()" :rows="rows" :selected="selected" :tabs="tabs" @dragging="on => wm.setDragging(on)"
 			@into="(folderRef, ref) => change(addToFolder(layout, folderRef, ref))" @menu="openItemMenu" @move="moveIcon"
 			@open="openItem" @select="id => { selected = id; closeMenus() }" />
 
@@ -100,6 +105,7 @@ export default {
 		PhoneHome: defineAsyncComponent(() => import('./ui/PhoneHome.vue')),
 		NoticeBell: defineAsyncComponent(() => import('./ui/NoticeBell.vue')),
 		DesktopWidgets: defineAsyncComponent(() => import('./ui/DesktopWidgets.vue')),
+		CoreService: defineAsyncComponent(() => import('@/components/CoreService.vue')),
 		StartMenu: defineAsyncComponent(() => import('./ui/StartMenu.vue')),
 		FilesWindowBody: defineAsyncComponent(() => import('./ui/FilesWindowBody.vue')),
 	},
@@ -189,9 +195,13 @@ export default {
 		appCount() {
 			return this.catalog.filter(app => app.kind === 'app').length
 		},
+		// the dashboard's app launching setting (Settings → App launching), as the Classic grid reads it
+		launchPreference() {
+			return { inIframe: this.$store.state.appLaunchInIframe !== false, exceptions: this.$store.state.appLaunchExceptions || [] }
+		},
 		// the apps whose icon says "opens in a new tab"
 		tabs() {
-			const preference = { exceptions: this.$store.state.appLaunchExceptions || [] }
+			const preference = this.launchPreference
 			const tabs = {}
 			for (const app of this.catalog) {
 				if (opensInTab(app, this.layout, preference))
@@ -864,7 +874,7 @@ export default {
 				emit: (event, payload) => this.$EventBus.$emit(event, payload),
 				openTool: id => openTool(id, { openFiles: this.openFiles, homeShowFiles: this.homeShowFiles, openPageWindow: this.openPageWindow, store: this.$store, buefy: this.$buefy, eventBus: this.$EventBus }),
 				canWrite: this.$store.getters.canWrite,
-				preference: { exceptions: this.$store.state.appLaunchExceptions || [] },
+				preference: this.launchPreference,
 			})
 			if (result.reason === 'stopped')
 				this.$buefy.toast.open({ message: this.$t('{app} is stopped', { app: escape(app.title) }) })
@@ -928,6 +938,12 @@ export default {
 			this.menu = { rows: appMenu(app, this.layout, { where }), x: pos.x, y: pos.y, target: { app, folderRef, item } }
 		},
 		// a click anywhere but on an icon lets go of the selected icon, as a desktop does
+		// a press outside every window leaves them: none takes the keys or a paste meant for the
+		// page (Files' paste into the folder it shows, its Backspace)
+		onPress(event) {
+			if (!event.target?.closest?.('.dk-win'))
+				this.wm.blur()
+		},
 		onClick(event) {
 			this.closeMenus()
 			if (!event.target?.closest?.('.dk-icon'))
@@ -1059,6 +1075,20 @@ export default {
 </script>
 
 <style scoped>
+/* the Classic dashboard's notice cards, centred at the top of the desktop, over the icons and under the windows */
+.dk-core {
+	position: absolute;
+	top: 16px;
+	left: 50%;
+	z-index: 5;
+	width: min(560px, calc(100% - 32px));
+	transform: translateX(-50%);
+}
+
+.dk-core:empty {
+	display: none;
+}
+
 .desktop-root {
 	position: fixed;
 	inset: 2.75rem 0 0;
@@ -1106,7 +1136,12 @@ export default {
 }
 
 /* high contrast: solid panels, white text, clear edges */
+/* light text on dark glass in every look, Daylight's dark ink included */
 .desktop-root.is-high-contrast {
+	--dk-ink: 255 255 255;
+	--dk-text: #ffffff;
+	--dk-on-wall: #ffffff;
+	--dk-label-bg: rgba(0, 0, 0, 0.72);
 	--dk-text-2: #ffffff;
 	--dk-secondary: #e3e9ef;
 	--dk-muted: #c9d3dd;
