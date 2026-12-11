@@ -84,6 +84,36 @@ describe('metric cards', () => {
 		expect(wrapper.findAll('[data-key="net"] svg path.sparkline-line')).toHaveLength(2)
 	})
 
+	// CasaOS#291: a card that is a button holds no control, so the title of this one is the button
+	it('offers the network cards on the Network card where there are two, and its title opens the page', async () => {
+		const wrapper = cards({ interfaces: ['eth0', 'wlan0'] })
+		const card = wrapper.find('[data-key="net"]')
+		expect(card.attributes('role')).toBeUndefined()
+		expect(card.attributes('tabindex')).toBeUndefined()
+		expect(card.find('.iface-picker').exists()).toBe(true)
+		await card.find('button.card-open').trigger('click')
+		expect(wrapper.emitted('open')).toEqual([['net']])
+		// a click in the menu is not a click on the card
+		await card.find('.card-pick').trigger('click')
+		expect(wrapper.emitted('open')).toHaveLength(1)
+		await card.trigger('click')
+		expect(wrapper.emitted('open')).toHaveLength(2)
+		expect(wrapper.find('[data-key="cpu"]').attributes('role')).toBe('button')
+	})
+
+	it('gives an account that opens no card the choice, and the title no button', () => {
+		const wrapper = cards({ interfaces: ['eth0', 'wlan0'], canWrite: false })
+		expect(wrapper.find('[data-key="net"] .iface-picker').exists()).toBe(true)
+		expect(wrapper.find('[data-key="net"] button.card-open').exists()).toBe(false)
+	})
+
+	it('has no menu with one network card, which stays a button', () => {
+		const wrapper = cards({ interfaces: ['eth0'] })
+		expect(wrapper.find('.iface-picker').exists()).toBe(false)
+		expect(wrapper.find('[data-key="net"]').attributes('role')).toBe('button')
+		expect(text(wrapper, 'net')).toContain('eth0')
+	})
+
 	it('heads each card with an icon tile and its name in clear', () => {
 		const wrapper = cards()
 		expect(wrapper.findAll('.card-tile')).toHaveLength(5)

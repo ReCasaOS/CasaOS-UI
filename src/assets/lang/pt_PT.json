@@ -550,5 +550,7 @@
   "Running": "Em execução",
   "Stopped": "Parada",
   "Unhealthy": "Com problemas",
-  "Starting up": "A iniciar"
+  "Starting up": "A iniciar",
+  "Automatic": "Automático",
+  "Network interface": "Interface de rede"
 }

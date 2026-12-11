@@ -551,5 +551,7 @@
   "Running": "Läuft",
   "Stopped": "Gestoppt",
   "Unhealthy": "Fehlerhaft",
-  "Starting up": "Startet"
+  "Starting up": "Startet",
+  "Automatic": "Automatisch",
+  "Network interface": "Netzwerkschnittstelle"
 }

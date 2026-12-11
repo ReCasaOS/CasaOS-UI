@@ -551,5 +551,7 @@
   "Running": "Actief",
   "Stopped": "Gestopt",
   "Unhealthy": "Niet gezond",
-  "Starting up": "Wordt gestart"
+  "Starting up": "Wordt gestart",
+  "Automatic": "Automatisch",
+  "Network interface": "Netwerkinterface"
 }

@@ -550,5 +550,7 @@
   "Running": "Працює",
   "Stopped": "Зупинено",
   "Unhealthy": "Несправно",
-  "Starting up": "Запускається"
+  "Starting up": "Запускається",
+  "Automatic": "Автоматично",
+  "Network interface": "Мережевий інтерфейс"
 }

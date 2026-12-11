@@ -550,5 +550,7 @@
   "Running": "Đang chạy",
   "Stopped": "Đã dừng",
   "Unhealthy": "Không ổn định",
-  "Starting up": "Đang khởi động"
+  "Starting up": "Đang khởi động",
+  "Automatic": "Tự động",
+  "Network interface": "Giao diện mạng"
 }

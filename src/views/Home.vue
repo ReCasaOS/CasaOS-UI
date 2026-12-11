@@ -71,6 +71,7 @@ import { nanoid } from 'nanoid'
 import { defineAsyncComponent } from 'vue'
 import AppSection from '@/components/Apps/AppSection.vue'
 import CoreService from '@/components/CoreService.vue'
+import { loadAccountNetInterface } from '@/components/dashboard/netInterface'
 import DashboardBeta from '@/components/DashboardBeta.vue'
 import DiscordInvite from '@/components/DiscordInvite.vue'
 import FilePanel from '@/components/filebrowser/FilePanel.vue'
@@ -193,6 +194,8 @@ export default {
 		 */
 		async getConfig() {
 			this.loadAppLaunch()
+			// the account's network card (CasaOS#291), not awaited either: the home does not wait for it
+			loadAccountNetInterface(this.$api, this.$store)
 			let systemConfig = await this.$api.users.getCustomStorage('system')
 			if (systemConfig.data.success != 200 || systemConfig.data.data == '') {
 				const barData = {

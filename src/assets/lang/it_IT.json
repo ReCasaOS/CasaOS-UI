@@ -1374,5 +1374,7 @@
   "Delete the copy before the update": "Elimina la copia prima dell'aggiornamento",
   "Update with a copy again": "Aggiorna di nuovo con una copia",
   "Update without a copy": "Aggiorna senza copia",
-  "Data and access": "Dati e accesso"
+  "Data and access": "Dati e accesso",
+  "Automatic": "Automatico",
+  "Network interface": "Interfaccia di rete"
 }

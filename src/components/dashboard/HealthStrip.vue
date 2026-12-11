@@ -43,7 +43,7 @@
 		</Teleport>
 		<!-- the five cards of the box and its backups; the compact tiles are the owner's option (SnapRAID stays a tile) -->
 		<!-- which of them, and in which order, is the account's choice (the layout) -->
-		<MetricCards v-if="!compact" :only="topKeys" v-bind="metricProps" @open="openCard" />
+		<MetricCards v-if="!compact" :only="topKeys" v-bind="metricProps" @open="openCard" @pick="pickInterface" />
 		<div v-if="tiles.length > 0" :class="{ 'is-beside-cards': !compact }" class="tiles">
 			<!-- a div that acts as a button: a real <button> is not stretched to the row by every browser, and the clickable tiles sat lower -->
 			<div v-for="tile in tiles"
@@ -58,7 +58,20 @@
 				@keydown.space.self.prevent="tile.onClick && tile.onClick()">
 				<div class="blur-background"></div>
 				<div class="widget-content">
-					<div class="tile-label">{{ tile.label }}</div>
+					<div class="tile-label">
+						{{ tile.label }}
+						<!-- this tile is no button, so a menu may sit in it; one card leaves nothing to choose -->
+						<b-dropdown v-if="tile.key === 'net' && net.length > 1" :mobile-modal="false" :model-value="netChosen" :trigger-tabindex="-1"
+							aria-role="list" class="iface-picker" position="is-bottom-left" @update:model-value="pickInterface">
+							<template #trigger>
+								<button :aria-label="`${$t('Network interface')}: ${iface}`" class="iface-trigger" type="button">
+									<span class="iface-name">{{ iface }}</span><b-icon icon="chevron-down" size="is-small" />
+								</button>
+							</template>
+							<b-dropdown-item aria-role="listitem" value="">{{ $t('Automatic') }}</b-dropdown-item>
+							<b-dropdown-item v-for="item in net" :key="item.name" :value="item.name" aria-role="listitem">{{ item.name }}</b-dropdown-item>
+						</b-dropdown>
+					</div>
 					<div class="tile-value">{{ tile.value }}</div>
 					<div v-if="tile.bar !== null" class="tile-bar">
 						<div :class="tile.level" :style="{ width: `${tile.bar}%` }"></div>
@@ -101,7 +114,7 @@
 						</section>
 
 						<!-- a measure that was moved here is drawn as its card, alone in its row -->
-						<MetricCards v-if="block.kind === 'measure'" :only="[block.key]" v-bind="metricProps" @open="openCard" />
+						<MetricCards v-if="block.kind === 'measure'" :only="[block.key]" v-bind="metricProps" @open="openCard" @pick="pickInterface" />
 
 						<!-- with the rich cards, the Storage and Backups cards say what these two did (one click away from the rest):
 					these two stand beside a top card that does not say it all, and the Storage one is a reader's view of the drives (`zoneBlocks`) -->
@@ -315,11 +328,12 @@ import escape from 'lodash/escape'
 import { defineAsyncComponent } from 'vue'
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
-import { attentionItems, backupTile, cpuFrequency, cpuWatts, diskRows, fleetPanel, followedInterface, monitorsPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
+import { attentionItems, backupTile, cpuFrequency, cpuWatts, createRates, diskRows, fleetPanel, followedInterface, monitorsPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
 import { cardRules, homeLayout, savedLayout } from '@/components/dashboard/homeLayout'
 import { createHostHistory } from '@/components/dashboard/hostHistory'
 import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
 import MetricCards from '@/components/dashboard/MetricCards.vue'
+import { migrateNetPick, pickNetInterface } from '@/components/dashboard/netInterface'
 import { openFleet } from '@/components/Fleet/entry'
 import { cardsMixin } from '@/components/moduleCards/cardsMixin'
 import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
@@ -357,13 +371,14 @@ export default {
 	emits: ['attention', 'searchBarChange'],
 	data() {
 		const info = this.$store.state.hardwareInfo || {}
+		migrateNetPick(this.$store, info.net)
 		return {
 			cpu: info.cpu || {},
 			mem: info.mem || {},
 			disk: info.sys_disk || {},
 			net: info.net || [],
-			// the interface the figures follow without a pick, kept while it exists: the one shown from the first read (#270)
-			followed: (info.net || [])[followedInterface(info.net, localStorage.getItem('networkId'))]?.name || '',
+			// the interface the figures and the curves follow, kept while it exists: the one shown from the first read (#270)
+			followed: (info.net || [])[followedInterface(info.net, this.$store.state.networkInterface)]?.name || '',
 			gpu: gpuList(info.gpu),
 			// the apps that were given the graphics card; null while unknown (not the owner, an older AM, no card)
 			gpuApps: null,
@@ -529,6 +544,8 @@ export default {
 				gpuApps: this.gpuApps,
 				historyAvailable: this.historyAvailable,
 				iface: this.iface,
+				interfaces: this.net.map(item => item.name),
+				pick: this.netChosen,
 				mem: this.mem,
 				nextBackup: this.nextBackup.text,
 				rebuildOpen: this.rebuildOpen,
@@ -589,7 +606,12 @@ export default {
 		},
 		// the interface the network speed follows
 		iface() {
-			return this.net[this.netIndex()]?.name || ''
+			return this.followed
+		},
+		// the card picked while it is listed, else '' (Automatic): what the menu shows as chosen
+		netChosen() {
+			const pick = this.$store.state.networkInterface
+			return this.net.some(item => item?.name === pick) ? pick : ''
 		},
 		// the helpers take t as a function: $t unbound would lose its instance
 		translate() {
@@ -871,6 +893,11 @@ export default {
 		},
 	},
 	watch: {
+		// a choice made in a picker, or the account's, read late
+		'$store.state.networkInterface': function () {
+			this.followed = ''
+			this.showInterface()
+		},
 		// a session without the message bus has the box's load read again into the store (Home.vue)
 		'$store.state.hardwareInfo': function (info) {
 			this.watts = cpuWatts(this.cpu.power, info.cpu?.power)
@@ -893,6 +920,11 @@ export default {
 				this.$emit('attention', count)
 			},
 		},
+	},
+	created() {
+		// not in data(): nothing draws them
+		this.rateWindow = createRates()
+		this.rates = this.rateWindow(this.net)
 	},
 	mounted() {
 		this.refreshSlow()
@@ -1217,25 +1249,33 @@ export default {
 			}
 		},
 
-		// the interface is the one the Network widget shows
-		netIndex(list = this.net) {
-			return followedInterface(list, localStorage.getItem('networkId'), this.followed)
+		follow(sample) {
+			migrateNetPick(this.$store, sample)
+			this.rates = this.rateWindow(sample)
+			this.previousNet = this.net
+			this.net = sample
+			const card = this.showInterface()
+			// the box's clock, in seconds like the series, not the browser's
+			// a read without a curve for the interface gets none made up from the samples
+			this.history?.push({ t: Number(card?.time) || Math.floor(Date.now() / 1000), cpu: Number(this.cpu.percent), mem: Number(this.mem.usedPercent), rx: this.curves.rx.length ? this.speed?.down : undefined, tx: this.curves.tx.length ? this.speed?.up : undefined, gpu: [0, 1].map(i => this.gpu.find(card => card.index === i && card.state === 'ok')?.load) })
 		},
 
-		follow(sample) {
-			const index = this.netIndex(sample)
-			// the previous sample of the same interface, by name: another one may have taken its place
-			this.speed = netSpeed(this.net.find(item => item?.name === sample[index]?.name), sample[index])
-			this.net = sample
-			this.followed = sample[index]?.name || ''
-			// an interface named only now, or another one chosen in the Network widget: its curve is another series of the same read
+		// the card followed and its figures, out of the last two reads: after a new read, and after a new choice (CasaOS#291)
+		showInterface() {
+			const card = this.net[followedInterface(this.net, this.$store.state.networkInterface, this.followed, this.rates)]
+			this.followed = card?.name || ''
+			// the previous read of the same card, by name: another one may have taken its place
+			this.speed = netSpeed(this.previousNet?.find(item => item?.name === card?.name), card)
+			// an interface named only now, or another one: its curve is another series of the same read of the history
 			if (this.history && this.iface !== this.historyIface) {
 				this.historyIface = this.iface
 				this.history.follow(this.iface)
 			}
-			// the box's clock, in seconds like the series, not the browser's
-			// a read without a curve for the interface gets none made up from the samples
-			this.history?.push({ t: Number(sample[index]?.time) || Math.floor(Date.now() / 1000), cpu: Number(this.cpu.percent), mem: Number(this.mem.usedPercent), rx: this.curves.rx.length ? this.speed?.down : undefined, tx: this.curves.tx.length ? this.speed?.up : undefined, gpu: [0, 1].map(i => this.gpu.find(card => card.index === i && card.state === 'ok')?.load) })
+			return card
+		},
+
+		pickInterface(name) {
+			pickNetInterface(this.$api, this.$store, name)
 		},
 
 		// The cards read the box's history while they are shown; the compact tiles need none.
@@ -1516,6 +1556,11 @@ export default {
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
 	opacity: 0.8;
+
+	// at the end of the line, so that its menu opens inwards from either column of a phone
+	.iface-picker {
+		float: right;
+	}
 }
 
 .tile-value {

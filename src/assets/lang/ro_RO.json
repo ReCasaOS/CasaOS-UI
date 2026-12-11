@@ -550,5 +550,7 @@
   "Running": "Rulează",
   "Stopped": "Oprită",
   "Unhealthy": "Defect",
-  "Starting up": "Pornește"
+  "Starting up": "Pornește",
+  "Automatic": "Automat",
+  "Network interface": "Interfață de rețea"
 }

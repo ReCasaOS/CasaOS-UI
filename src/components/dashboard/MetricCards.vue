@@ -5,8 +5,8 @@
 			:key="key"
 			:class="[`card-${key}`, { 'is-alert': alert[key], 'is-clickable': canWrite }]"
 			:data-key="key"
-			:role="canWrite ? 'button' : undefined"
-			:tabindex="canWrite ? 0 : undefined"
+			:role="canWrite && !hasPicker(key) ? 'button' : undefined"
+			:tabindex="canWrite && !hasPicker(key) ? 0 : undefined"
 			class="widget has-text-grey-100 metric-card"
 			@click="open(key)"
 			@keydown.enter.self.prevent="open(key)"
@@ -16,8 +16,24 @@
 				<!-- the anatomy of the side panels: an icon tile and the name, what it is about at the right, a word when it is bad news -->
 				<div class="card-head">
 					<span class="card-tile"><b-icon :icon="ICONS[key]" size="is-small" /></span>
-					<span class="card-title">{{ titles[key] }}</span>
-					<span v-if="subs[key]" :title="subs[key]" class="card-sub">{{ subs[key] }}</span>
+					<!-- a card with a menu is no button itself (a control goes in none): its title opens the page -->
+					<span class="card-title">
+						<button v-if="canWrite && hasPicker(key)" class="card-open" type="button" @click.stop="open(key)">{{ titles[key] }}</button>
+						<template v-else>{{ titles[key] }}</template>
+					</span>
+					<span v-if="hasPicker(key)" class="card-pick" @click.stop>
+						<b-dropdown :mobile-modal="false" :model-value="pick" :trigger-tabindex="-1" aria-role="list" class="iface-picker"
+							position="is-bottom-left" @update:model-value="$emit('pick', $event)">
+							<template #trigger>
+								<button :aria-label="`${$t('Network interface')}: ${iface}`" class="iface-trigger" type="button">
+									<span class="iface-name">{{ iface }}</span><b-icon icon="chevron-down" size="is-small" />
+								</button>
+							</template>
+							<b-dropdown-item aria-role="listitem" value="">{{ $t('Automatic') }}</b-dropdown-item>
+							<b-dropdown-item v-for="name in interfaces" :key="name" :value="name" aria-role="listitem">{{ name }}</b-dropdown-item>
+						</b-dropdown>
+					</span>
+					<span v-else-if="subs[key]" :title="subs[key]" class="card-sub">{{ subs[key] }}</span>
 					<span v-if="chips[key]" :class="`is-${chips[key].level}`" class="card-chip">{{ chips[key].text }}</span>
 				</div>
 
@@ -157,6 +173,9 @@ export default {
 		// bytes per second down and up, null before a second sample
 		speed: { type: Object, default: null },
 		iface: { type: String, default: '' },
+		// the box's network cards by name, and the one picked ('' for Automatic): two or more give the Network card its menu
+		interfaces: { type: Array, default: () => [] },
+		pick: { type: String, default: '' },
 		// the graphics cards as the core sends them (two at most); null or empty leaves the card out
 		gpu: { type: Array, default: null },
 		// the apps that were given the card, [{ id, title }]; null while unknown leaves the line out
@@ -177,7 +196,7 @@ export default {
 		// which of the cards, and in which order: the home's layout. null is all five, as they come.
 		only: { type: Array, default: null },
 	},
-	emits: ['open'],
+	emits: ['open', 'pick'],
 	data() {
 		return { ALERT, ICONS }
 	},
@@ -417,6 +436,9 @@ export default {
 		dayMark({ date }) {
 			return this.localDay(date).toLocaleDateString(this.locale, { weekday: 'narrow' })
 		},
+		hasPicker(key) {
+			return key === 'net' && this.interfaces.length > 1
+		},
 		open(key) {
 			if (this.canWrite) {
 				this.$emit('open', key)
@@ -590,6 +612,25 @@ $muted: rgba(249, 250, 251, 0.78);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+.card-open {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+
+	&:focus-visible {
+		outline: 2px solid #fff;
+		outline-offset: 2px;
+	}
+}
+
+.card-pick {
+	min-width: 0;
+	color: $muted;
 }
 
 // the look of the side panels' chips
@@ -854,6 +895,60 @@ $muted: rgba(249, 250, 251, 0.78);
 	&.is-unknown {
 		background: transparent;
 		border: 1px dashed rgba(255, 255, 255, 0.45);
+	}
+}
+</style>
+
+<!-- the menu of the network cards: this home's Network card here, and its compact tile in HealthStrip, which imports this file -->
+<style lang="scss">
+.iface-picker {
+	max-width: 100%;
+
+	.iface-trigger {
+		display: flex;
+		align-items: center;
+		gap: 0.125rem;
+		max-width: 100%;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.iface-name {
+		max-width: 8rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.dropdown-menu {
+		z-index: 40;
+		min-width: 9rem;
+	}
+
+	.dropdown-content {
+		border: 1px solid rgba(255, 255, 255, 0.08);
+		border-radius: 0.75rem;
+		background: rgba(11, 18, 32, 0.95);
+		backdrop-filter: blur(18px);
+	}
+
+	// Bulma 1 paints a.dropdown-item with the scheme's (white) surface
+	.dropdown-item {
+		// Bulma keeps 3rem free at the right of a link item: a 15-character name would widen the menu past a phone's tile
+		padding-right: 1rem;
+		background: transparent;
+		color: #f1f5f9;
+		font-size: 0.8125rem;
+		text-transform: none;
+
+		&:hover,
+		&.is-active {
+			background: rgba(255, 255, 255, 0.14);
+		}
 	}
 }
 </style>

@@ -550,5 +550,7 @@
   "Running": "Εκτελείται",
   "Stopped": "Σταματημένη",
   "Unhealthy": "Μη υγιές",
-  "Starting up": "Εκκινείται"
+  "Starting up": "Εκκινείται",
+  "Automatic": "Αυτόματα",
+  "Network interface": "Διεπαφή δικτύου"
 }

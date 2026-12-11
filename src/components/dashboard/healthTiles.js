@@ -15,22 +15,48 @@ export function percent(used, total) {
 	return Math.min(100, Math.floor(u * 100 / t))
 }
 
-// The interface the network figures follow: the one picked in the Network widget (an index, kept per browser),
-// else the one that carried the most bytes. Index 0 can be a port with no cable, which a browser that never picked
-// one (a phone) showed at 0 Bytes/s (#270). Without a pick, `kept` (the interface followed so far) stays while it
-// exists: two busy ports taking the lead in turn would otherwise switch the figures and the curves back and forth.
-export function followedInterface(list, saved, kept) {
+// how much more another card has to move before the figures leave the one they follow: twice as much, and this over it
+const CLEARLY = 10 * 1024
+
+// The card the network figures follow, as an index in the list. `pick` is the owner's choice, kept by name ('' is Automatic), and
+// counts while its card is listed. Automatic is the card of the box's default route (CasaOS#291). With none marked (an older core,
+// a route on a bridge), the card followed so far (`kept`) stays while it is listed, until another moves clearly more: two busy
+// ports taking the lead in turn would otherwise switch the figures and the curves back and forth (#270). `rates` is createRates'.
+export function followedInterface(list, pick, kept, rates) {
 	const items = Array.isArray(list) ? list : []
-	const wanted = saved === null || saved === undefined || saved === '' ? -1 : Number(saved)
-	if (Number.isInteger(wanted) && wanted >= 0 && wanted < items.length) {
-		return wanted
+	const named = name => (name ? items.findIndex(item => item?.name === name) : -1)
+	if (named(pick) >= 0) {
+		return named(pick)
 	}
-	const still = kept ? items.findIndex(item => item?.name === kept) : -1
-	if (still >= 0) {
-		return still
+	const marked = items.findIndex(item => item?.default)
+	if (marked >= 0) {
+		return marked
 	}
-	const carried = item => (Number(item?.bytesSent) || 0) + (Number(item?.bytesRecv) || 0)
-	return items.reduce((best, item, index) => (carried(item) > carried(items[best]) ? index : best), 0)
+	const rate = index => rates?.get(items[index]?.name) || 0
+	const carried = index => (Number(items[index]?.bytesSent) || 0) + (Number(items[index]?.bytesRecv) || 0)
+	// the busiest now, else since boot
+	const busiest = items.reduce((best, _, index) => ((rate(index) - rate(best) || carried(index) - carried(best)) > 0 ? index : best), 0)
+	const still = named(kept)
+	return still >= 0 && rate(busiest) <= rate(still) * 2 + CLEARLY ? still : busiest
+}
+
+// The bytes per second each card moved over its last reads, by name. A card that left starts afresh: no figure mixes two cards.
+export function createRates(size = 6) {
+	let reads = new Map()
+	return (list) => {
+		const next = new Map()
+		const rates = new Map()
+		for (const item of Array.isArray(list) ? list : []) {
+			const read = { time: Number(item?.time), bytes: (Number(item?.bytesSent) || 0) + (Number(item?.bytesRecv) || 0) }
+			// the same read again (the store, then the bus) takes the place of the first
+			const last = [...(reads.get(item?.name) || []).filter(one => one.time < read.time), read].slice(-size)
+			const gap = read.time - last[0].time
+			next.set(item?.name, last)
+			rates.set(item?.name, gap > 0 ? Math.max(0, read.bytes - last[0].bytes) / gap : 0)
+		}
+		reads = next
+		return rates
+	}
 }
 
 // bytes per second between two samples of one interface, null until there are two

@@ -9,14 +9,17 @@
 					{{ $t('Network Status') }}
 				</div>
 				<div class="is-flex-shrink-0">
-					<b-dropdown v-if="initNetwork.length > 0" :model-value="networkId" :mobile-modal="false" animation="fade1"
+					<b-dropdown v-if="initNetwork.length > 0" :model-value="chosen" :mobile-modal="false" animation="fade1"
 						aria-role="list" class="netowrk-dropdown" position="is-bottom-left" @update:model-value="pick">
 						<template #trigger="{ active }">
-							<b-button :icon-right="active ? 'up-outline' : 'down-outline'"
-								:label="initNetwork[networkId].name" icon-pack="casa" type="is-primary" />
+							<b-button :aria-label="`${$t('Network interface')}: ${initNetwork[networkId]?.name}`"
+								:icon-right="active ? 'up-outline' : 'down-outline'" :label="initNetwork[networkId]?.name" icon-pack="casa"
+								type="is-primary" />
 						</template>
-						<b-dropdown-item v-for="(item, index) in initNetwork" :key="`net${index}`" :value="index"
-							aria-role="listitem">
+						<b-dropdown-item aria-role="listitem" value="">
+							{{ $t('Automatic') }}
+						</b-dropdown-item>
+						<b-dropdown-item v-for="item in initNetwork" :key="item.name" :value="item.name" aria-role="listitem">
 							{{ item.name }}
 						</b-dropdown-item>
 					</b-dropdown>
@@ -51,7 +54,8 @@
 <script>
 import { defineAsyncComponent } from 'vue'
 // import VueApexCharts from 'vue3-apexcharts'
-import { followedInterface } from '@/components/dashboard/healthTiles'
+import { createRates, followedInterface } from '@/components/dashboard/healthTiles'
+import { migrateNetPick, pickNetInterface } from '@/components/dashboard/netInterface'
 import { mixin } from '@/mixins/mixin'
 
 export default {
@@ -67,11 +71,12 @@ export default {
 	},
 	data() {
 		const net = this.$store.state.hardwareInfo.net || []
-		const networkId = followedInterface(net, localStorage.getItem('networkId'))
+		migrateNetPick(this.$store, net)
+		const networkId = followedInterface(net, this.$store.state.networkInterface)
 		return {
 			initNetwork: net,
 			networkId,
-			// without a pick, the interface followed so far stays while it exists; none yet when the list was empty (#270)
+			// without a pick or a marked card, the one followed so far stays while it exists; none yet when the list was empty (#270)
 			followed: net[networkId]?.name || '',
 			networks: [],
 			currentUpSpeed: 0,
@@ -161,7 +166,19 @@ export default {
 			},
 		}
 	},
+	computed: {
+		// the card picked while it is listed, else '' (Automatic): what the menu shows as chosen
+		chosen() {
+			const pick = this.$store.state.networkInterface
+			return this.initNetwork.some(item => item.name === pick) ? pick : ''
+		},
+	},
 	watch: {
+		// a choice made in a picker, or the account's, read late
+		'$store.state.networkInterface': function () {
+			this.followed = ''
+			this.show(this.initNetwork)
+		},
 		// a session without the message bus has the box's load read again into the store (Home.vue)
 		'$store.state.hardwareInfo': function (info) {
 			this.initNetwork = info.net
@@ -169,18 +186,24 @@ export default {
 		},
 	},
 
+	created() {
+		// not in data(): nothing draws them
+		this.rateWindow = createRates()
+		this.rates = this.rateWindow(this.initNetwork)
+	},
 	methods: {
-		// only a pick is kept for this browser: the default follows the busiest interface (#270)
-		pick(index) {
-			this.networkId = index
-			localStorage.setItem('networkId', index)
+		// only a choice made here is kept: Automatic follows the box's default route (CasaOS#291)
+		pick(name) {
+			pickNetInterface(this.$api, this.$store, name)
 		},
 		buildDatas(data) {
+			this.rates = this.rateWindow(data)
 			if (data.length == 0) {
-				// no interface listed: the next sample picks the busiest again, as the health strip does
+				// no interface listed: the next sample chooses again, as the health strip does
 				this.followed = ''
 				return
 			}
+			migrateNetPick(this.$store, data)
 			data.forEach((el, index) => {
 				// a slot is one interface's: another one at this index starts a fresh curve, never from its counters
 				if (this.networks[index] === undefined || this.networks[index][0].iface !== el.name) {
@@ -223,16 +246,17 @@ export default {
 				this.networks[index][1].cacheData = el.bytesRecv
 				this.networks[index][1].cacheTime = el.time
 			})
-			this.networkId = followedInterface(data, localStorage.getItem('networkId'), this.followed)
-			this.followed = data[this.networkId]?.name || ''
 			// Vue 3 sees the pushes above; vue3-apexcharts watches the series prop deep
 			// and redraws, so the updateSeries() call Vue 2 needed is gone.
-			if (this.networks) {
-				const upSpeed = this.networks[this.networkId][0].data[this.networks[this.networkId][0].data.length - 1]
-				const downSpeed = this.networks[this.networkId][1].data[this.networks[this.networkId][1].data.length - 1]
-				this.currentUpSpeed = Number.isNaN(Number(upSpeed)) ? 0 : upSpeed
-				this.currentDownSpeed = Number.isNaN(Number(downSpeed)) ? 0 : downSpeed
-			}
+			this.show(data)
+		},
+		// the card shown, and its last rates: after a new read, and after a new choice
+		show(list) {
+			this.networkId = followedInterface(list, this.$store.state.networkInterface, this.followed, this.rates)
+			this.followed = list[this.networkId]?.name || ''
+			const last = series => (Number.isNaN(Number(series?.data.at(-1))) ? 0 : series.data.at(-1))
+			this.currentUpSpeed = last(this.networks[this.networkId]?.[0])
+			this.currentDownSpeed = last(this.networks[this.networkId]?.[1])
 		},
 		covertToKB(bytes) {
 			return (bytes / 1024).toFixed(0) > 0 ? (bytes / 1024).toFixed(0) : 0
@@ -330,7 +354,8 @@ export default {
 			min-width: 5rem;
 
 			.dropdown-content {
-				max-width: 7rem;
+				// wide enough for the longest interface name (15 characters, as a USB card's)
+				max-width: 9rem;
 				border-radius: 10px;
 				padding: 4px !important;
 				background: rgba(0, 0, 0, 0.8);

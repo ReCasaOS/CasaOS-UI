@@ -550,5 +550,7 @@
   "Running": "Körs",
   "Stopped": "Stoppad",
   "Unhealthy": "Felaktig",
-  "Starting up": "Startar"
+  "Starting up": "Startar",
+  "Automatic": "Automatiskt",
+  "Network interface": "Nätverksgränssnitt"
 }

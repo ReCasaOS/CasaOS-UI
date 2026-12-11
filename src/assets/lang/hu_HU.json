@@ -550,5 +550,7 @@
   "Running": "Fut",
   "Stopped": "Leállítva",
   "Unhealthy": "Hibás",
-  "Starting up": "Indul"
+  "Starting up": "Indul",
+  "Automatic": "Automatikus",
+  "Network interface": "Hálózati csatoló"
 }
