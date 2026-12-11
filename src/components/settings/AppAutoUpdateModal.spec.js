@@ -239,7 +239,7 @@ describe('a night with no room for the copy before an update', () => {
 	})
 
 	it('has the copy sentences in English, French and Portuguese', () => {
-		for (const key of ['Not updated: no room for the copy', 'not updated: no room for the copy', 'update without a copy', 'Go back to the version before', 'Delete the copy before the update', 'Update without a copy', 'Update with a copy again', 'Go back to {from}, as it was on {date}? Everything {app} wrote since the update is lost.', ' Not put back: {paths}.', 'Not enough room for the copy before the update ({size} needed). Update without a copy?', 'Delete the copy of {app} taken before its last update ({size})? Going back will no longer be possible.']) {
+		for (const key of ['Not updated: no room for the copy', 'not updated: no room for the copy', 'update without a copy', 'Go back to the version before', 'Delete the copy before the update', 'Update without a copy', 'Update with a copy again', 'Go back to {from}, as it was on {date}? Everything {app} wrote since the update is lost.', ' Not put back: {paths}.', 'No room for the copy before the update ({size} needed).', 'Not enough room on {disk} for the copy before the update: it needs {size}, {free} is free and {keep} must stay free.', 'The room for the copy before the update could not be measured: {reason}.', 'Update without a copy?', 'Delete the copy of {app} taken before its last update ({size})? Going back will no longer be possible.']) {
 			expect(en[key], key).toBe(key)
 			for (const lang of [fr, pt]) {
 				expect(lang[key], key).toBeTruthy()

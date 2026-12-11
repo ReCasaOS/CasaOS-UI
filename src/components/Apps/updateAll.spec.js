@@ -1,5 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { describeService, runSummary, STATE_LABELS } from './updateAll'
+import { copyRoomSentence, describeService, runSummary, STATE_LABELS } from './updateAll'
+
+// ReCasaOS/CasaOS#307: a 51.58 MB copy refused with 36 GB free said only "51.58 MB needed"
+describe('why the copy before an update has no room', () => {
+	it('names the disk, what is free and what must stay free', () => {
+		const why = copyRoomSentence({ fits: false, bytes: 54086123, disk: '/DATA', free: 36 * 1024 ** 3, keep: 100 * 1024 ** 3 }, 54086123)
+		expect(why.message).toBe('Not enough room on {disk} for the copy before the update: it needs {size}, {free} is free and {keep} must stay free.')
+		expect(why.params).toEqual({ disk: '/DATA', size: '51.58 MB', free: '36 GB', keep: '100 GB' })
+	})
+
+	it('says the room could not be measured, never that it is short', () => {
+		const why = copyRoomSentence({ fits: false, bytes: 0, error: 'statfs /DATA: permission denied' }, 0)
+		expect(why.message).toBe('The room for the copy before the update could not be measured: {reason}.')
+		expect(why.params).toEqual({ reason: 'statfs /DATA: permission denied' })
+	})
+
+	it('says only the size for an older box, which measures nothing more', () => {
+		expect(copyRoomSentence({ fits: false, bytes: 2 * 1024 ** 3 }, 2 * 1024 ** 3).params).toEqual({ size: '2 GB' })
+		expect(copyRoomSentence(undefined, 5 * 1024 ** 3).message).toBe('No room for the copy before the update ({size} needed).')
+	})
+})
 
 describe('what an update would do, said per service', () => {
 	it('names the image the catalogue moves to', () => {

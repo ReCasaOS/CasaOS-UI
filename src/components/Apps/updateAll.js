@@ -1,6 +1,8 @@
 // The words of the update-every-app dialog, kept out of the component so they can
 // be checked without mounting it.
 
+import { renderSize } from '@/mixins/file_utils'
+
 // One line per service of the plan: what the image moves to, or that a newer
 // build of the same tag is waiting.
 export function describeService(app, service) {
@@ -30,6 +32,23 @@ export function runSummary(run) {
 		message: 'Done: {updated} updated, {current} already current, {failed} failed, {blocked} blocked.',
 		params: { ...params, blocked: count('blocked') },
 	}
+}
+
+// Why the copy of an app's data before its update has no room, from the box's measure (room):
+// the room could not be measured, or its disk would keep too little free. An older box says
+// only the size (bytes).
+export function copyRoomSentence(room, bytes) {
+	if (room?.error) {
+		return { message: 'The room for the copy before the update could not be measured: {reason}.', params: { reason: room.error } }
+	}
+	if (room?.disk) {
+		return {
+			message: 'Not enough room on {disk} for the copy before the update: it needs {size}, {free} is free and {keep} must stay free.',
+			params: { disk: room.disk, size: renderSize(room.bytes || 0), free: renderSize(room.free || 0), keep: renderSize(room.keep || 0) },
+		}
+	}
+
+	return { message: 'No room for the copy before the update ({size} needed).', params: { size: renderSize(bytes || 0) } }
 }
 
 export const STATE_LABELS = {
