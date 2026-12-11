@@ -1,0 +1,644 @@
+// @vitest-environment happy-dom
+
+import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { reactive } from 'vue'
+import i18n from '@/plugins/i18n'
+import DesktopRoot from './DesktopRoot.vue'
+import { emptyLayout } from './layout/schema'
+import { accentFrom } from './ui/look'
+
+vi.mock('@/assets/lang', () => ({ default: { en_us: {} } }))
+// the box's statistics are not part of these tests: unmocked, every mount would ask a real
+// address over the network (whatever listens on this machine would answer)
+vi.mock('@/service/stats', () => ({ statsApi: { list: vi.fn(async () => ({ items: [] })), series: vi.fn(async () => null), alerts: vi.fn(async () => null) } }))
+vi.mock('@/service/apiWidgets', async importOriginal => ({ ...(await importOriginal()), listWidgets: vi.fn(async () => []), widgetCard: vi.fn(async () => null) }))
+// the dashboard's file browser draws on a canvas at import: a stand-in for the Files window
+vi.mock('@/components/filebrowser/FilePanel.vue', () => ({ default: { name: 'FilePanel', template: '<div class="file-panel-stub" />' } }))
+
+const jellyfin = { name: 'jellyfin', title: { en_us: 'Jellyfin' }, app_type: 'v2app', status: 'running', port: '8096', index: '/', hostname: '', icon: '/j.png' }
+const frigate = { name: 'frigate', title: { en_us: 'Frigate' }, app_type: 'v2app', status: 'running', port: '5000', index: '/', hostname: '', icon: '/f.png' }
+
+function mountDesktop({ grid = [jellyfin, frigate], saved, readFails = false, gridFails = false, read } = {}) {
+	const store = reactive({ state: { user: { username: 'anna' }, roleConfirmed: true, wallpaperObject: { path: '/img/wallpaper/1.jpg', from: 'Built-in' } }, getters: { canWrite: true, isAdmin: true, canReadModule: () => true } })
+	const bus = { $on: vi.fn(), $off: vi.fn(), $emit: vi.fn() }
+	// the box keeps what it is given, as the real one does
+	const setCustomStorage = vi.fn(async (_key, data) => {
+		saved = data
+		return { data: { success: 200, data } }
+	})
+	// readFails: true (always) or how many reads fail before the box answers
+	let failing = readFails === true ? Infinity : Number(readFails) || 0
+	// gridFails likewise, and changeable: setGridFails
+	let gridFailing = gridFails === true ? Infinity : Number(gridFails) || 0
+	const getCustomStorage = vi.fn(read || (async () => {
+		if (failing > 0) {
+			failing -= 1
+			throw new Error('offline')
+		}
+		return { data: { success: 200, data: saved ?? '' } }
+	}))
+	const toast = vi.fn()
+	const wrapper = mount(DesktopRoot, {
+		attachTo: document.body,
+		global: {
+			plugins: [Buefy, i18n],
+			provide: { homeShowFiles: vi.fn() },
+			mocks: {
+				$openAPI: { appGrid: { getAppGrid: vi.fn(async () => {
+					if (gridFailing > 0) {
+						gridFailing -= 1
+						throw new Error('app-management restarting')
+					}
+					return { data: { data: grid } }
+				}) } },
+				$api: { users: { getCustomStorage, setCustomStorage, getLinkAppDetail: vi.fn(async () => ({ data: { data: [] } })) } },
+				$store: store,
+				$baseIp: '10.0.0.2',
+				$EventBus: bus,
+				$buefy: { toast: { open: toast }, modal: { open: vi.fn() } },
+				$router: { push: vi.fn() },
+			},
+		},
+	})
+	const setGridFails = (value) => {
+		gridFailing = value === true ? Infinity : Number(value) || 0
+	}
+	return { wrapper, setCustomStorage, getCustomStorage, store, bus, toast, setGridFails }
+}
+
+// parts of the desktop loaded on demand (Start, the phone screen, menus) arrive a moment later
+async function settle() {
+	await flushPromises()
+	await vi.dynamicImportSettled()
+	await flushPromises()
+}
+
+const labels = wrapper => wrapper.findAll('.dk-icon-label').map(label => label.text())
+const desktopSaves = spy => spy.mock.calls.filter(([key]) => key === 'desktop')
+
+beforeEach(() => {
+	localStorage.clear()
+	vi.useFakeTimers({ shouldAdvanceTime: true })
+})
+afterEach(() => {
+	vi.useRealTimers()
+	document.body.innerHTML = ''
+})
+
+describe('the desktop', { timeout: 20000 }, () => {
+	it('starts an account with no layout on a desktop made for it, and keeps it', async () => {
+		const { wrapper, setCustomStorage } = mountDesktop()
+		await flushPromises()
+		expect(labels(wrapper)).toEqual(expect.arrayContaining(['Files', 'Admin tools', 'Frigate', 'Jellyfin']))
+		await vi.advanceTimersByTimeAsync(600)
+		expect(desktopSaves(setCustomStorage)).toHaveLength(1)
+	})
+
+	it('prunes apps that are gone', async () => {
+		const saved = {
+			...emptyLayout(),
+			desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }, { id: 'b', kind: 'folder', ref: 'f1', col: 0, row: 1 }] },
+			folders: { f1: { name: 'Media', items: ['jellyfin', 'frigate'] } },
+			taskbar: { pinned: ['jellyfin'] },
+		}
+		const { wrapper, setCustomStorage } = mountDesktop({ grid: [frigate], saved })
+		await flushPromises()
+		expect(labels(wrapper)).toEqual(['Media'])
+		expect(wrapper.findAll('.dk-task').map(task => task.attributes('aria-label'))).not.toContain('Jellyfin')
+		await vi.advanceTimersByTimeAsync(600)
+		const kept = desktopSaves(setCustomStorage).at(-1)[1]
+		expect(JSON.stringify(kept)).not.toContain('jellyfin')
+	})
+
+	it('saves nothing over the account\'s layout when the box could not be read', async () => {
+		const { wrapper, setCustomStorage } = mountDesktop({ readFails: true })
+		await flushPromises()
+		expect(labels(wrapper)).toContain('Files')
+		await vi.advanceTimersByTimeAsync(2000)
+		expect(desktopSaves(setCustomStorage)).toHaveLength(0)
+	})
+
+	it('opens an app set to open in a tab in a new tab', async () => {
+		const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+		const saved = { ...emptyLayout(), desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] }, openIn: { default: 'tab', apps: {} } }
+		const { wrapper } = mountDesktop({ saved })
+		await flushPromises()
+		await wrapper.find('.dk-icon').trigger('dblclick')
+		expect(open).toHaveBeenCalledWith('http://10.0.0.2:8096/', '_blank', 'noreferrer')
+		open.mockRestore()
+	})
+
+	it('opens an app in a window on the desktop', async () => {
+		const saved = { ...emptyLayout(), desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const { wrapper } = mountDesktop({ saved })
+		await flushPromises()
+		await wrapper.find('.dk-icon').trigger('dblclick')
+		expect(wrapper.find('iframe').attributes('src')).toBe('http://10.0.0.2:8096/')
+	})
+
+	it('goes back to Classic from the Start menu', async () => {
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		await wrapper.find('button[aria-label="Start"]').trigger('click')
+		await settle()
+		await wrapper.find('button.dk-start-classic').trigger('click')
+		expect(wrapper.emitted('leave')).toHaveLength(1)
+	})
+
+	it('keeps the account\'s apps when the app list could not be read', async () => {
+		const saved = {
+			...emptyLayout(),
+			desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] },
+			folders: {},
+			taskbar: { pinned: ['jellyfin'] },
+		}
+		const { setCustomStorage } = mountDesktop({ saved, gridFails: true })
+		await flushPromises()
+		await vi.advanceTimersByTimeAsync(2000)
+		expect(desktopSaves(setCustomStorage)).toHaveLength(0)
+	})
+
+	it('does not make a first desktop from an app list it could not read', async () => {
+		const { setCustomStorage } = mountDesktop({ gridFails: true })
+		await flushPromises()
+		await vi.advanceTimersByTimeAsync(2000)
+		expect(desktopSaves(setCustomStorage)).toHaveLength(0)
+	})
+
+	it('shows the phone home screen on a narrow screen, without the taskbar', async () => {
+		const width = window.innerWidth
+		window.innerWidth = 390
+		try {
+			const { wrapper } = mountDesktop()
+			await settle()
+			expect(wrapper.find('.dk-phone').exists()).toBe(true)
+			expect(wrapper.find('.dk-taskbar').exists()).toBe(false)
+		} finally {
+			window.innerWidth = width
+		}
+	})
+
+	it('opens Files once, in a desktop window', async () => {
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		const files = wrapper.vm.catalog.find(app => app.ref === 'tool:files')
+		wrapper.vm.openApp(files)
+		wrapper.vm.openApp(files)
+		expect(wrapper.vm.wm.list.filter(win => win.kind === 'files')).toHaveLength(1)
+	})
+
+	it('opens the dashboard\'s settings from Start', async () => {
+		const { wrapper, bus } = mountDesktop()
+		await flushPromises()
+		await wrapper.find('button[aria-label="Start"]').trigger('click')
+		await settle()
+		await wrapper.find('button.dk-start-settings').trigger('click')
+		expect(bus.$emit).toHaveBeenCalledWith('casaUI:openSettings')
+	})
+
+	it('reads the apps again every 10 seconds, so their states stay true', async () => {
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		const reads = wrapper.vm.$openAPI.appGrid.getAppGrid.mock.calls.length
+		await vi.advanceTimersByTimeAsync(10500)
+		expect(wrapper.vm.$openAPI.appGrid.getAppGrid.mock.calls.length).toBeGreaterThan(reads)
+	})
+
+	it('opens the desktop\'s menu only on the desktop itself, not on the taskbar', async () => {
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		await wrapper.find('.dk-taskbar').trigger('contextmenu')
+		expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+	})
+
+	it('keeps the night scene until a new wallpaper is actually chosen', async () => {
+		const { wrapper, store } = mountDesktop()
+		await flushPromises()
+		wrapper.vm.menu = { rows: [], x: 0, y: 0, target: {} }
+		wrapper.vm.pick('wallpaper')
+		expect(wrapper.vm.layout.wallpaper).toBe('scene')
+		store.state.wallpaperObject = { path: '/img/wallpaper/2.jpg', from: 'Built-in' }
+		await flushPromises()
+		expect(wrapper.vm.layout.wallpaper).toBe('mine')
+	})
+
+	it('closes a folder\'s window when the folder is removed', async () => {
+		const saved = { ...emptyLayout(), desktop: { items: [{ id: 'f', kind: 'folder', ref: 'f1', col: 0, row: 0 }] }, folders: { f1: { name: 'Media', items: ['jellyfin'] } } }
+		const { wrapper } = mountDesktop({ saved })
+		await flushPromises()
+		wrapper.vm.openItem(saved.desktop.items[0])
+		expect(wrapper.vm.wm.list).toHaveLength(1)
+		wrapper.vm.removeFolder(saved.desktop.items[0])
+		expect(wrapper.vm.wm.list).toHaveLength(0)
+	})
+
+	it('marks an app that is updating until its update ends', async () => {
+		const saved = { ...emptyLayout(), desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const { wrapper } = mountDesktop({ saved })
+		await flushPromises()
+		const sockets = wrapper.vm.$options.sockets
+		sockets['app:update-begin'].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin' } })
+		await flushPromises()
+		expect(wrapper.find('.dk-badge').classes()).toContain('is-busy')
+		sockets['app:update-end'].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin' } })
+		await flushPromises()
+		expect(wrapper.find('.dk-badge').exists()).toBe(false)
+	})
+
+	it('remembers where an app\'s window was left and opens it there next time', async () => {
+		const saved = { ...emptyLayout(), desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const { wrapper, setCustomStorage } = mountDesktop({ saved })
+		await flushPromises()
+		await wrapper.find('.dk-icon').trigger('dblclick')
+		const win = wrapper.vm.wm.list[0]
+		wrapper.vm.wm.move(win.id, 333, 144)
+		wrapper.vm.wm.close(win.id)
+		await vi.advanceTimersByTimeAsync(600)
+		const kept = desktopSaves(setCustomStorage).at(-1)[1]
+		expect(kept.windows.jellyfin).toMatchObject({ x: 333, y: 144 })
+		await wrapper.find('.dk-icon').trigger('dblclick')
+		expect(wrapper.vm.wm.list[0]).toMatchObject({ x: 333, y: 144 })
+	})
+
+	it('lets the pointer through every app page while something is dragged', async () => {
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		wrapper.vm.wm.setDragging(true)
+		await flushPromises()
+		expect(wrapper.find('.desktop-root').classes()).toContain('is-dragging')
+	})
+
+	it('opens Start with Ctrl+K', async () => {
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))
+		await settle()
+		expect(wrapper.find('.dk-start').exists()).toBe(true)
+	})
+
+	it('opens Start with a letter typed on the desktop, keeping the letter', async () => {
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }))
+		await settle()
+		expect(wrapper.find('.dk-start input').element.value).toBe('j')
+	})
+
+	it('rings the bell when an app stops between two readings', async () => {
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		wrapper.vm.$openAPI.appGrid.getAppGrid.mockResolvedValueOnce({ data: { data: [{ ...jellyfin, status: 'stopped' }, frigate] } })
+		await wrapper.vm.reloadCatalog()
+		expect(wrapper.vm.notices.list[0]).toMatchObject({ kind: 'app-stopped', subject: 'jellyfin' })
+	})
+
+	it('dresses the desktop as this device asks: bigger text, contrast, light mode', async () => {
+		localStorage.setItem('recasaos.desktop.look', JSON.stringify({ biggerText: true, highContrast: true, light: 'on' }))
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		const root = wrapper.find('.desktop-root').classes()
+		expect(root).toEqual(expect.arrayContaining(['is-big-text', 'is-high-contrast', 'is-light']))
+	})
+
+	it('opens the account\'s start app once when it signs in', async () => {
+		sessionStorage.clear()
+		const saved = { ...emptyLayout(), startApp: 'jellyfin', openIn: { default: 'window', apps: {} } }
+		const first = mountDesktop({ saved })
+		await flushPromises()
+		expect(first.wrapper.vm.wm.list.map(win => win.ref)).toEqual(['jellyfin'])
+		first.wrapper.unmount()
+		const again = mountDesktop({ saved })
+		await flushPromises()
+		expect(again.wrapper.vm.wm.list).toHaveLength(0)
+	})
+
+	it('fits icons to a small screen for display only, never saving the move', async () => {
+		const items = Array.from({ length: 6 }, (_, i) => ({ id: `i${i}`, kind: 'app', ref: i % 2 ? 'frigate' : 'jellyfin', col: 9, row: i }))
+		const saved = { ...emptyLayout(), desktop: { items: items.slice(0, 2) } }
+		const { wrapper, setCustomStorage } = mountDesktop({ saved })
+		await flushPromises()
+		await vi.advanceTimersByTimeAsync(600)
+		const before = desktopSaves(setCustomStorage).length
+		window.innerWidth = 900
+		window.dispatchEvent(new Event('resize'))
+		await vi.advanceTimersByTimeAsync(600)
+		expect(desktopSaves(setCustomStorage)).toHaveLength(before)
+		expect(wrapper.vm.layout.desktop.items.map(item => item.col)).toEqual([9, 9])
+		window.innerWidth = 1024
+	})
+
+	it('picks the box\'s readings up again when the page is shown again', async () => {
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		const spy = vi.spyOn(wrapper.vm.stats, 'visibilityChanged')
+		document.dispatchEvent(new Event('visibilitychange'))
+		expect(spy).toHaveBeenCalled()
+	})
+
+	it('rings the bell once for a failing disk, not at every reading', async () => {
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		const failing = [{ name: 'sdb', model: 'Old disk', status: 'failed', temperature: null }]
+		wrapper.vm.stats.disks = failing.map(d => ({ ...d }))
+		await flushPromises()
+		wrapper.vm.stats.disks = failing.map(d => ({ ...d }))
+		await flushPromises()
+		expect(wrapper.vm.notices.list.filter(n => n.kind === 'disk-failing')[0].count).toBe(1)
+	})
+
+	it('leaves Ctrl+K to an open settings window', async () => {
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		const modal = document.createElement('div')
+		modal.className = 'modal is-active'
+		document.body.appendChild(modal)
+		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))
+		await settle()
+		expect(wrapper.find('.dk-start').exists()).toBe(false)
+		modal.remove()
+	})
+
+	it('reads the account\'s layout again until the box answers, then keeps it', async () => {
+		const saved = { ...emptyLayout(), seeded: true, desktop: { items: [{ id: 'j', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const { wrapper, setCustomStorage, getCustomStorage } = mountDesktop({ saved, readFails: 1 })
+		await settle()
+		expect(getCustomStorage).toHaveBeenCalledTimes(1)
+		await vi.advanceTimersByTimeAsync(30000)
+		await settle()
+		expect(getCustomStorage).toHaveBeenCalledTimes(2)
+		expect(labels(wrapper)).toEqual(['Jellyfin'])
+		wrapper.vm.change({ ...wrapper.vm.layout, tooltips: false })
+		await vi.advanceTimersByTimeAsync(600)
+		expect(desktopSaves(setCustomStorage)).toHaveLength(1)
+	})
+
+	it('never saves over a layout a newer desktop saved, and says why', async () => {
+		const { wrapper, setCustomStorage, toast } = mountDesktop({ saved: { version: 99, desktop: { items: [] } } })
+		await settle()
+		wrapper.vm.change({ ...wrapper.vm.layout, tooltips: false })
+		await vi.advanceTimersByTimeAsync(600)
+		expect(desktopSaves(setCustomStorage)).toHaveLength(0)
+		expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Your desktop was saved by a newer Desktop mode: changes made here are not kept.' }))
+	})
+
+	it('reads the graphics card\'s apps only while the page is shown', async () => {
+		const { wrapper } = mountDesktop()
+		const gpu = vi.fn(async () => ({ data: { data: { apps: [] } } }))
+		wrapper.vm.$api.gpu = { get: gpu }
+		await settle()
+		Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+		document.dispatchEvent(new Event('visibilitychange'))
+		gpu.mockClear()
+		await vi.advanceTimersByTimeAsync(180000)
+		expect(gpu).not.toHaveBeenCalled()
+		delete document.hidden
+		document.dispatchEvent(new Event('visibilitychange'))
+		await flushPromises()
+		expect(gpu).toHaveBeenCalledTimes(1)
+	})
+
+	it('keeps the accent of the newest wallpaper when an older one is read slower', async () => {
+		const { wrapper } = mountDesktop()
+		await settle()
+		wrapper.vm.layout = { ...wrapper.vm.layout, wallpaper: 'mine' }
+		await settle()
+		let finishOld
+		wrapper.vm.readColour = vi.fn()
+			.mockImplementationOnce(() => new Promise((resolve) => { finishOld = resolve }))
+			.mockImplementationOnce(async () => '#336699')
+		const older = wrapper.vm.readAccent()
+		const newer = wrapper.vm.readAccent()
+		await newer
+		finishOld('#ff0000')
+		await older
+		expect(wrapper.vm.accent).toBe(accentFrom('#336699'))
+	})
+
+	it('closes Start with Esc from anywhere and gives the focus back', async () => {
+		const { wrapper } = mountDesktop()
+		await settle()
+		const before = wrapper.find('.dk-grid').element
+		before.focus()
+		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))
+		await settle()
+		expect(wrapper.vm.startOpen).toBe(true)
+		document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+		await settle()
+		expect(wrapper.vm.startOpen).toBe(false)
+		expect(document.activeElement).toBe(before)
+	})
+
+	it('never drops apps because one reading of the list failed', async () => {
+		const saved = { ...emptyLayout(), seeded: true, desktop: { items: [{ id: 'j', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const { wrapper, setGridFails } = mountDesktop({ saved, readFails: 1 })
+		await settle()
+		setGridFails(true)
+		await wrapper.vm.reloadCatalog()
+		await vi.advanceTimersByTimeAsync(30000)
+		await settle()
+		expect(wrapper.vm.layout.desktop.items.map(item => item.ref)).toEqual(['jellyfin'])
+	})
+
+	it('makes a new account\'s first desktop again from the whole list when the box comes back', async () => {
+		const { wrapper, setCustomStorage } = mountDesktop({ readFails: 1, gridFails: 1 })
+		await settle()
+		expect(labels(wrapper)).not.toContain('Jellyfin')
+		await wrapper.vm.reloadCatalog()
+		await vi.advanceTimersByTimeAsync(30000)
+		await settle()
+		await vi.advanceTimersByTimeAsync(600)
+		expect(labels(wrapper)).toContain('Jellyfin')
+		const saves = desktopSaves(setCustomStorage)
+		expect(saves).toHaveLength(1)
+		expect(JSON.stringify(saves[0][1])).toContain('jellyfin')
+	})
+
+	it('saves a new account\'s first desktop once the whole app list is read', async () => {
+		const { wrapper, setCustomStorage } = mountDesktop({ gridFails: 1 })
+		await settle()
+		await vi.advanceTimersByTimeAsync(600)
+		expect(desktopSaves(setCustomStorage)).toHaveLength(0)
+		await wrapper.vm.reloadCatalog()
+		await vi.advanceTimersByTimeAsync(600)
+		const saves = desktopSaves(setCustomStorage)
+		expect(saves).toHaveLength(1)
+		expect(JSON.stringify(saves[0][1])).toContain('jellyfin')
+	})
+
+	it('says when changes made while the box was out of reach are not kept', async () => {
+		const saved = { ...emptyLayout(), seeded: true, desktop: { items: [{ id: 'j', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const { wrapper, toast } = mountDesktop({ saved, readFails: 1 })
+		await settle()
+		wrapper.vm.change({ ...wrapper.vm.layout, tooltips: false })
+		await vi.advanceTimersByTimeAsync(30000)
+		await settle()
+		expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Your desktop was read from the box: changes made while it was out of reach were not kept.' }))
+	})
+
+	it('says export and import wait until the desktop is read', async () => {
+		const { wrapper, toast } = mountDesktop({ readFails: true })
+		wrapper.vm.exportDesktop()
+		expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Your desktop is still loading. Try again in a moment.' }))
+		await settle()
+		toast.mockClear()
+		wrapper.vm.importDesktop()
+		expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Your desktop is still loading. Try again in a moment.' }))
+	})
+
+	it('leaves the focus to a dialog a menu opened', async () => {
+		const { wrapper } = mountDesktop()
+		await settle()
+		wrapper.find('.dk-grid').element.focus()
+		wrapper.vm.menu = { rows: [{ kind: 'item', label: 'Rename', action: 'rename' }], x: 0, y: 0, target: {} }
+		await settle()
+		document.querySelector('.dk-menu button, .dk-menu [role="menuitem"]').focus()
+		const input = document.createElement('input')
+		wrapper.vm.menu = null
+		document.body.appendChild(input)
+		wrapper.vm.$nextTick(() => input.focus())
+		await settle()
+		expect(document.activeElement).toBe(input)
+	})
+
+	it('starts nothing when it is closed before the box answered', async () => {
+		const { wrapper, getCustomStorage, setCustomStorage } = mountDesktop({ readFails: true })
+		wrapper.unmount()
+		await settle()
+		await vi.advanceTimersByTimeAsync(60000)
+		expect(getCustomStorage).toHaveBeenCalledTimes(1)
+		expect(desktopSaves(setCustomStorage)).toHaveLength(0)
+	})
+
+	it('keeps the person\'s changes when the box keeps no layout and the app list stays incomplete', async () => {
+		const { wrapper, setCustomStorage } = mountDesktop({ gridFails: true })
+		await settle()
+		await vi.advanceTimersByTimeAsync(600)
+		expect(desktopSaves(setCustomStorage)).toHaveLength(0)
+		wrapper.vm.change({ ...wrapper.vm.layout, tooltips: false })
+		await vi.advanceTimersByTimeAsync(600)
+		expect(desktopSaves(setCustomStorage)).toHaveLength(1)
+	})
+
+	it('says when changes made before the box answered are not kept', async () => {
+		const saved = { ...emptyLayout(), seeded: true, desktop: { items: [{ id: 'j', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		localStorage.setItem('recasaos.desktop.layout.anna', JSON.stringify(saved))
+		let answer
+		const { wrapper, toast } = mountDesktop({ read: () => new Promise((resolve) => {
+			answer = resolve
+		}) })
+		await flushPromises()
+		wrapper.vm.change({ ...wrapper.vm.layout, tooltips: false })
+		answer({ data: { success: 200, data: saved } })
+		await settle()
+		expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Your desktop was read from the box: changes made while it was out of reach were not kept.' }))
+	})
+
+	it('does not say changes were lost when only gone apps were tidied away', async () => {
+		const saved = { ...emptyLayout(), seeded: true, desktop: { items: [{ id: 'j', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }, { id: 'f', kind: 'app', ref: 'frigate', col: 0, row: 1 }] } }
+		localStorage.setItem('recasaos.desktop.layout.anna', JSON.stringify(saved))
+		const grid = [jellyfin, frigate]
+		const { wrapper, toast } = mountDesktop({ grid, saved, readFails: 1 })
+		await settle()
+		grid.pop()
+		await wrapper.vm.reloadCatalog()
+		await vi.advanceTimersByTimeAsync(30000)
+		await settle()
+		expect(toast).not.toHaveBeenCalledWith(expect.objectContaining({ message: 'Your desktop was read from the box: changes made while it was out of reach were not kept.' }))
+	})
+
+	it('keeps the apps it knew last time on screen while a reading misses them', async () => {
+		localStorage.setItem('recasaos.desktop.apps.anna', JSON.stringify({ grid: [jellyfin, frigate], links: [] }))
+		const saved = { ...emptyLayout(), seeded: true, desktop: { items: [{ id: 'j', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const { wrapper } = mountDesktop({ saved, gridFails: true })
+		await settle()
+		expect(labels(wrapper)).toEqual(['Jellyfin'])
+	})
+
+	it('exports nothing from a layout of a newer desktop, and says why', async () => {
+		const { wrapper, toast } = mountDesktop({ saved: { version: 99, desktop: { items: [] } } })
+		await settle()
+		toast.mockClear()
+		wrapper.vm.exportDesktop()
+		expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Your desktop was saved by a newer Desktop mode: changes made here are not kept.' }))
+	})
+
+	it('shows the desktop saved on another device instead of saving over it', async () => {
+		const saved = { ...emptyLayout(), seeded: true, rev: 3, desktop: { items: [{ id: 'j', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }, { id: 'f', kind: 'app', ref: 'frigate', col: 0, row: 1 }] } }
+		const { wrapper, setCustomStorage, toast } = mountDesktop({ saved })
+		await settle()
+		// the phone removed Frigate meanwhile
+		const phone = { ...saved, rev: 4, desktop: { items: [saved.desktop.items[0]] } }
+		setCustomStorage.mockClear()
+		await setCustomStorage('desktop', phone)
+		setCustomStorage.mockClear()
+		wrapper.vm.change({ ...wrapper.vm.layout, tooltips: false })
+		await vi.advanceTimersByTimeAsync(600)
+		await settle()
+		expect(setCustomStorage).not.toHaveBeenCalled()
+		expect(labels(wrapper)).toEqual(['Jellyfin'])
+		expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Your desktop was changed on another device: that one is shown, and your last change here was not kept.' }))
+	})
+
+	it('does not strip the desktop for one reading that holds no app at all', async () => {
+		const saved = { ...emptyLayout(), seeded: true, desktop: { items: [{ id: 'j', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const grid = [jellyfin, frigate]
+		const { wrapper } = mountDesktop({ grid, saved })
+		await settle()
+		grid.length = 0
+		await wrapper.vm.reloadCatalog()
+		await settle()
+		expect(labels(wrapper)).toEqual(['Jellyfin'])
+		// the second reading in a row is believed
+		await wrapper.vm.reloadCatalog()
+		await settle()
+		expect(labels(wrapper)).toEqual([])
+	})
+
+	it('gives a phone, which has no Start, a menu for this device\'s look', async () => {
+		const { wrapper } = mountDesktop()
+		await settle()
+		wrapper.vm.width = 390
+		await settle()
+		wrapper.vm.openDeskMenu({ target: wrapper.vm.$refs.root, clientX: 10, clientY: 10 })
+		expect(wrapper.vm.menu.rows.map(row => row.label).filter(Boolean)).toEqual(['Look', 'Aurora', 'Dusk', 'Daylight', 'On this device', 'Bigger text', 'High contrast', 'Settings', 'Back to Classic'])
+		wrapper.vm.pick('theme:daylight')
+		await settle()
+		expect(wrapper.vm.layout.theme).toBe('daylight')
+		expect(wrapper.element.dataset.theme).toBe('daylight')
+		wrapper.vm.openDeskMenu({ target: wrapper.vm.$refs.root, clientX: 10, clientY: 10 })
+		wrapper.vm.pick('look:biggerText')
+		expect(wrapper.vm.look.biggerText).toBe(true)
+	})
+
+	it('turns a finger held still into the right-click the menus listen to', async () => {
+		const { wrapper } = mountDesktop()
+		await settle()
+		const icon = wrapper.find('.dk-icon').element
+		const seen = vi.fn()
+		icon.addEventListener('contextmenu', seen)
+		wrapper.vm.pressStart({ pointerType: 'touch', isPrimary: true, target: icon, clientX: 40, clientY: 60 })
+		await vi.advanceTimersByTimeAsync(300)
+		expect(seen).not.toHaveBeenCalled()
+		await vi.advanceTimersByTimeAsync(400)
+		expect(seen).toHaveBeenCalledTimes(1)
+		// a finger that moved is a swipe, not a press
+		wrapper.vm.pressStart({ pointerType: 'touch', isPrimary: true, target: icon, clientX: 40, clientY: 60 })
+		wrapper.vm.pressMove({ clientX: 40, clientY: 90 })
+		await vi.advanceTimersByTimeAsync(700)
+		expect(seen).toHaveBeenCalledTimes(1)
+	})
+
+	it('lets go of the selected icon at a click on the desktop or Escape, not at a click on an icon', async () => {
+		const { wrapper } = mountDesktop()
+		await settle()
+		await wrapper.find('.dk-grid .dk-icon').trigger('click')
+		expect(wrapper.vm.selected).toBeTruthy()
+		await wrapper.find('.desktop-root').trigger('click')
+		expect(wrapper.vm.selected).toBe(null)
+		wrapper.vm.selected = 'x'
+		await wrapper.find('.desktop-root').trigger('keydown', { key: 'Escape' })
+		expect(wrapper.vm.selected).toBe(null)
+	})
+})

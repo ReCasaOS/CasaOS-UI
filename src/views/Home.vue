@@ -10,7 +10,8 @@
 				<DiscordInvite v-if="!barData.discord_invite_closed" @close="closeDiscordInvite" />
 				<!-- the beta dashboard is opt-in (Settings); the classic one stays the default -->
 				<!-- keyed by the rights: what a part decided at its creation (its widgets, cards, timers) is decided again when they change -->
-				<DashboardBeta v-if="barData.dashboard_beta && readsAModule && !hardwareInfoLoading" :key="access" :compact-tiles="Boolean(barData.dashboard_compact_tiles)" @leave="setDashboardBeta(false)" @searchBarChange="handleSearchBarChange" />
+				<DesktopRoot v-if="isDesktop" :key="access" @leave="setDashboardStyle('classic')" />
+				<DashboardBeta v-else-if="barData.dashboard_beta && readsAModule && !hardwareInfoLoading" :key="access" :compact-tiles="Boolean(barData.dashboard_compact_tiles)" @leave="setDashboardBeta(false)" @searchBarChange="handleSearchBarChange" />
 				<div v-else class="columns is-variable is-2">
 					<div class="column is-one-quarter slider-content">
 						<!-- SideBar Start -->
@@ -80,6 +81,7 @@ import UpdateCompleteModal from '@/components/settings/UpdateCompleteModal.vue'
 import SideBar from '@/components/SideBar.vue'
 import { createPoller } from '@/components/Stats/poller'
 import TopBar from '@/components/TopBar.vue'
+import { desktopHome } from '@/desktop/home'
 import events from '@/events/events'
 import { builtinOpensInNewTab, FILES_LAUNCH_ID, loadAccountAppLaunch } from '@/mixins/app/appLaunchPreference'
 import { mixin } from '@/mixins/mixin'
@@ -104,7 +106,7 @@ export default {
 		CoreService,
 		FilePanel,
 	},
-	mixins: [mixin],
+	mixins: [mixin, desktopHome],
 	provide() {
 		return {
 			homeShowFiles: this.showFiles,

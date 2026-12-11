@@ -1,0 +1,148 @@
+// @vitest-environment happy-dom
+
+import { mount } from '@vue/test-utils'
+import Buefy from 'buefy'
+import { describe, expect, it, vi } from 'vitest'
+import i18n from '@/plugins/i18n'
+import StartMenu from './StartMenu.vue'
+
+vi.mock('@/assets/lang', () => ({ default: { en_us: { 'Files': 'Fichiers', 'Search the web for “{q}”': 'Search the web for “{q}”' } } }))
+
+const catalog = [
+	{ ref: 'jellyfin', title: 'Jellyfin', kind: 'app', icon: '/j.png' },
+	{ ref: 'frigate', title: 'Frigate', kind: 'app', icon: '/f.png' },
+	{ ref: 'tool:files', title: 'Files', kind: 'tool', icon: '/files.svg' },
+]
+
+function start(extra = {}) {
+	const push = vi.fn()
+	const wrapper = mount(StartMenu, {
+		props: { catalog, pinned: ['jellyfin', 'tool:files'], username: 'anna', ...extra },
+		attachTo: document.body,
+		global: { plugins: [Buefy, i18n], mocks: { $router: { push } } },
+	})
+	return { wrapper, push }
+}
+
+describe('the Start menu', () => {
+	it('shows the pinned apps first, and every app below', () => {
+		const { wrapper } = start()
+		expect(wrapper.findAll('.dk-start-pinned .dk-start-app-name').map(n => n.text())).toEqual(['Jellyfin', 'Fichiers'])
+		expect(wrapper.findAll('.dk-start-all .dk-start-app-name').map(n => n.text())).toEqual(['Fichiers', 'Frigate', 'Jellyfin'])
+		wrapper.unmount()
+	})
+
+	it('puts the focus in its search box', () => {
+		const { wrapper } = start()
+		expect(document.activeElement).toBe(wrapper.find('input').element)
+		wrapper.unmount()
+	})
+
+	it('narrows the list as one types, and opens the first result with Enter', async () => {
+		const { wrapper } = start()
+		await wrapper.find('input').setValue('fri')
+		expect(wrapper.findAll('.dk-start-results .dk-start-app-name').map(n => n.text())).toEqual(['Frigate'])
+		await wrapper.find('input').trigger('keydown', { key: 'Enter' })
+		expect(wrapper.emitted('open')[0][0].ref).toBe('frigate')
+		wrapper.unmount()
+	})
+
+	it('signs out', async () => {
+		const { wrapper, push } = start()
+		await wrapper.find('button.dk-start-signout').trigger('click')
+		expect(push).toHaveBeenCalledWith('/logout')
+		wrapper.unmount()
+	})
+
+	it('closes on Escape', async () => {
+		const { wrapper } = start()
+		await wrapper.find('.dk-start').trigger('keydown', { key: 'Escape' })
+		expect(wrapper.emitted('close')).toHaveLength(1)
+		wrapper.unmount()
+	})
+
+	it('goes back to the Classic dashboard', async () => {
+		const { wrapper } = start()
+		await wrapper.find('button.dk-start-classic').trigger('click')
+		expect(wrapper.emitted('leave')).toHaveLength(1)
+		wrapper.unmount()
+	})
+
+	it('opens the dashboard\'s settings', async () => {
+		const { wrapper } = start()
+		await wrapper.find('button.dk-start-settings').trigger('click')
+		expect(wrapper.emitted('settings')).toHaveLength(1)
+		wrapper.unmount()
+	})
+
+	it('finds a tool by its name in the account\'s language', async () => {
+		const { wrapper } = start()
+		await wrapper.find('input').setValue('fich')
+		expect(wrapper.findAll('.dk-start-results .dk-start-app-name').map(n => n.text())).toEqual(['Fichiers'])
+		wrapper.unmount()
+	})
+
+	it('finds the desktop\'s own actions too', async () => {
+		const { wrapper } = start()
+		await wrapper.find('input').setValue('wallp')
+		const action = wrapper.findAll('.dk-start-action').find(row => row.text().includes('Change wallpaper'))
+		await action.trigger('click')
+		expect(wrapper.emitted('action')[0]).toEqual(['wallpaper'])
+		wrapper.unmount()
+	})
+
+	it('offers a web search for what it cannot find, with the account\'s search engine', async () => {
+		const { wrapper } = start({ searchEngine: 'https://duckduckgo.com/?q=' })
+		await wrapper.find('input').setValue('weather paris')
+		await wrapper.find('input').trigger('keydown', { key: 'Enter' })
+		expect(wrapper.emitted('web')[0]).toEqual(['https://duckduckgo.com/?q=weather%20paris'])
+		wrapper.unmount()
+	})
+
+	it('starts with what was typed on the desktop', () => {
+		const { wrapper } = start({ initialQuery: 'j' })
+		expect(wrapper.find('input').element.value).toBe('j')
+		wrapper.unmount()
+	})
+
+	it('lets this device have bigger text, more contrast or a lighter desktop', async () => {
+		const { wrapper } = start({ look: { biggerText: false, highContrast: false, light: 'auto' } })
+		await wrapper.find('input[name="dk-bigger-text"]').setValue(true)
+		expect(wrapper.emitted('look')[0][0]).toMatchObject({ biggerText: true })
+		await wrapper.find('select[name="dk-light"]').setValue('on')
+		expect(wrapper.emitted('look')[1][0]).toMatchObject({ light: 'on' })
+		wrapper.unmount()
+	})
+
+	it('exports and imports the desktop', async () => {
+		const { wrapper } = start()
+		await wrapper.find('button.dk-start-export').trigger('click')
+		await wrapper.find('button.dk-start-import').trigger('click')
+		expect(wrapper.emitted('exportDesktop')).toHaveLength(1)
+		expect(wrapper.emitted('importDesktop')).toHaveLength(1)
+		wrapper.unmount()
+	})
+
+	it('says that Enter will search the web when nothing matches', async () => {
+		const { wrapper } = start()
+		await wrapper.find('input').setValue('zzzzzz')
+		expect(wrapper.find('.dk-start-nomatch').text()).not.toBe('')
+		wrapper.unmount()
+	})
+
+	it('keeps its spoken note in place so the change is announced', async () => {
+		const { wrapper } = start()
+		await wrapper.find('input').setValue('jel')
+		expect(wrapper.find('[aria-live="polite"]').exists()).toBe(true)
+		expect(wrapper.find('[aria-live="polite"]').text()).toBe('')
+		await wrapper.find('input').setValue('zzzzzz')
+		expect(wrapper.find('[aria-live="polite"]').text()).not.toBe('')
+		wrapper.unmount()
+	})
+
+	it('has its spoken note in place before anything is typed', () => {
+		const { wrapper } = start()
+		expect(wrapper.find('[aria-live="polite"]').exists()).toBe(true)
+		wrapper.unmount()
+	})
+})

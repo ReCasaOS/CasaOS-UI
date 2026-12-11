@@ -1,0 +1,211 @@
+// Desktop mode's look (docs/desktop-mode/2026-12-06-design.md, "Look and additions"): one set of
+// tokens on .desktop-root, imported by DesktopRoot only, so Classic mode never loads it.
+@font-face {
+	font-family: 'Onest';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 100 900;
+	src: url('./fonts/onest-latin-wght-normal.woff2') format('woff2-variations');
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Onest';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 100 900;
+	src: url('./fonts/onest-latin-ext-wght-normal.woff2') format('woff2-variations');
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+// The dashboard's top bar stays above the desktop (its settings live there). Over the night it
+// wears the night's colours; the menus it opens are the dashboard's own, drawn as the dashboard
+// draws them. (A browser without :has keeps the dashboard's bar as it is.)
+body:has(.desktop-root) .top-bar {
+	background: #060d1b;
+	border-bottom: 1px solid rgba(238, 241, 244, 0.08);
+
+	// its own buttons only: what a button opens is not inside its trigger
+	.navbar-brand > .navbar-item > .icon,
+	.navbar-brand .dropdown-trigger .icon,
+	.navbar-brand .tooltip-trigger .icon {
+		color: #dce3ea;
+	}
+}
+
+body:has(.desktop-root[data-theme='dusk']) .top-bar {
+	background: #0d1430;
+}
+
+body:has(.desktop-root[data-theme='daylight']) .top-bar {
+	background: #cfe6ff;
+	border-bottom-color: rgba(255, 255, 255, 0.7);
+
+	.navbar-brand > .navbar-item > .icon,
+	.navbar-brand .dropdown-trigger .icon,
+	.navbar-brand .tooltip-trigger .icon {
+		color: #16203a;
+	}
+}
+
+// Three looks, one per value of the account's `theme` (layout/schema.js). The colours of every
+// part come from here: a part names a role (panel, ink, well, accent), never a colour of its own.
+//   ink: what is drawn over a panel (text veils, hairlines, hovers), as "r g b" for rgb(… / alpha)
+//   panel: the glass of windows, menus and bars; well: a sunken area inside a panel
+.desktop-root {
+	// Aurora (the default): northern lights over near-black glass, a mint accent
+	--dk-ink: 238 241 244;
+	--dk-panel: 9 18 34;
+	--dk-well: 3 9 20;
+	--dk-ground: #06121f;
+	--dk-text: #f2f4f8;
+	--dk-text-2: #d5dbe8;
+	--dk-secondary: #aab3c7;
+	--dk-muted: #93a0b8;
+	--dk-on-wall: #f2f4f8;
+	--dk-accent: #4fe0c2;
+	--dk-accent-soft: rgba(79, 224, 194, 0.16);
+	--dk-ok: #4ac98c;
+	// a warning is amber in every look: the accent is the look's colour, not a meaning
+	--dk-warn: #f5b84f;
+	// the owner's widgets are the dashboard's own cards, written in white: their glass stays dark
+	--dk-widget: rgb(var(--dk-panel) / 0.62);
+	--dk-bad: #e5534b;
+	--dk-bad-text: #f3b4af;
+	--dk-glass: rgb(var(--dk-panel) / 0.78);
+	--dk-glass-deep: rgb(var(--dk-well) / 0.45);
+	--dk-edge: rgb(var(--dk-ink) / 0.14);
+	--dk-hover: rgb(var(--dk-ink) / 0.09);
+	--dk-shadow: 0 30px 70px rgba(2, 6, 16, 0.6), 0 2px 8px rgba(2, 6, 16, 0.4);
+	--dk-shadow-soft: 0 8px 18px rgba(2, 6, 16, 0.45);
+	--dk-blur: blur(30px) saturate(1.5);
+	--dk-text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 18px rgba(0, 0, 0, 0.3);
+	--dk-label-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+	--dk-label-bg: transparent;
+	// the taskbar: afloat with round corners here, docked edge to edge in the other two
+	--dk-bar-inset: 8px;
+	--dk-bar-bottom: 5px;
+	--dk-bar-height: 50px;
+	--dk-bar-radius: 16px;
+	--dk-bar-border: 1px;
+
+	&[data-theme='dusk'] {
+		// Dusk glass: a sunset over the hills, warm dark glass, the amber of the first desktop
+		--dk-panel: 24 27 46;
+		--dk-well: 10 10 26;
+		--dk-ground: #1b1a33;
+		--dk-accent: #f5b84f;
+		--dk-accent-soft: rgba(245, 184, 79, 0.18);
+		--dk-shadow: 0 30px 70px rgba(6, 4, 22, 0.6), 0 2px 8px rgba(6, 4, 22, 0.4);
+		--dk-shadow-soft: 0 8px 18px rgba(8, 6, 24, 0.45);
+		--dk-bar-inset: 0px;
+		--dk-bar-bottom: 0px;
+		--dk-bar-height: 60px;
+		--dk-bar-radius: 0px;
+		--dk-bar-border: 1px 0 0;
+	}
+
+	&[data-theme='daylight'] {
+		// Daylight: a morning sky, white frosted glass, dark text, a blue accent
+		--dk-ink: 22 32 58;
+		--dk-panel: 255 255 255;
+		--dk-well: 222 232 247;
+		--dk-ground: #ffffff;
+		--dk-text: #16203a;
+		--dk-text-2: #26324f;
+		--dk-secondary: #4a5670;
+		--dk-muted: #5b6780;
+		--dk-on-wall: #14254a;
+		--dk-accent: #1f5fd0;
+		--dk-accent-soft: rgba(31, 95, 208, 0.14);
+		--dk-ok: #1e9a58;
+		--dk-warn: #9a5b00;
+		--dk-widget: rgba(20, 37, 74, 0.8);
+		--dk-bad: #c9302c;
+		--dk-bad-text: #a3211c;
+		--dk-glass: rgb(var(--dk-panel) / 0.8);
+		--dk-glass-deep: rgb(var(--dk-well) / 0.7);
+		--dk-edge: rgb(255 255 255 / 0.9);
+		--dk-hover: rgb(var(--dk-ink) / 0.07);
+		--dk-shadow: 0 30px 70px rgba(30, 60, 120, 0.32), 0 2px 8px rgba(30, 60, 120, 0.16);
+		--dk-shadow-soft: 0 8px 18px rgba(30, 60, 120, 0.28);
+		--dk-blur: blur(30px) saturate(1.4);
+		--dk-text-shadow: none;
+		--dk-label-shadow: none;
+		--dk-label-bg: rgba(255, 255, 255, 0.62);
+		--dk-bar-inset: 0px;
+		--dk-bar-bottom: 0px;
+		--dk-bar-height: 60px;
+		--dk-bar-radius: 0px;
+		--dk-bar-border: 1px 0 0;
+	}
+
+	// over the account's own wallpaper, whatever it shows: light words with a shadow, in every look
+	&.is-own-wall {
+		--dk-on-wall: #f2f4f8;
+		--dk-text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 18px rgba(0, 0, 0, 0.4);
+		--dk-label-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+		--dk-label-bg: transparent;
+	}
+
+	// what stands on the wallpaper itself is written in the wallpaper's colour, not a panel's
+	.dk-grid .dk-icon-label,
+	.dk-phone-grid .dk-icon-label {
+		color: var(--dk-on-wall);
+	}
+
+	font-family: Onest, system-ui, sans-serif;
+	color: var(--dk-text);
+	font-size: 14px;
+
+	button,
+	input {
+		font: inherit;
+		color: inherit;
+	}
+
+	button {
+		cursor: pointer;
+	}
+
+	button:focus-visible,
+	input:focus-visible,
+	a:focus-visible,
+	[tabindex]:focus-visible {
+		outline: 2px solid var(--dk-accent);
+		outline-offset: 2px;
+	}
+
+	.dk-hover:hover {
+		background: var(--dk-hover);
+	}
+
+	.dk-glass {
+		background: var(--dk-glass);
+		backdrop-filter: var(--dk-blur);
+		border: 1px solid var(--dk-edge);
+		box-shadow: var(--dk-shadow);
+	}
+
+	.dk-pop {
+		animation: dk-pop 0.14s ease-out;
+	}
+}
+
+@keyframes dk-pop {
+	from {
+		opacity: 0;
+		transform: scale(0.97);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.desktop-root .dk-pop {
+		animation: none;
+	}
+}

@@ -1,0 +1,83 @@
+// @vitest-environment happy-dom
+
+import { mount } from '@vue/test-utils'
+import Buefy from 'buefy'
+import { describe, expect, it, vi } from 'vitest'
+import i18n from '@/plugins/i18n'
+import ThisBoxPanel from './ThisBoxPanel.vue'
+
+vi.mock('@/assets/lang', () => ({ default: { en_us: {
+	'{used} of {total}': '{used} of {total}',
+	'CPU, {t} °C': 'CPU, {t} °C',
+	'GPU, used by {apps}': 'GPU, used by {apps}',
+} } }))
+
+const sample = {
+	cpu: { percent: 14, temperature: 46, cores: 8 },
+	mem: { used: 5.1 * 1024 ** 3, total: 11.3 * 1024 ** 3, percent: 45 },
+	disk: { used: 56 * 1024 ** 3, size: 256 * 1024 ** 3 },
+	net: [],
+	gpus: [{ index: 0, name: 'Intel UHD 630', load: 23, temperature: 52 }],
+}
+const all = { cpu: true, gpu: true, ram: true, disks: true, drives: true, net: true, top: true }
+
+function panel(props = {}) {
+	return mount(ThisBoxPanel, {
+		props: { stats: { sample, speed: { up: 410 * 1024, down: 3.2 * 1024 ** 2 }, stale: false, curves: { cpu: [] } }, parts: all, topApps: [{ name: 'frigate', title: 'Frigate', memory: 2.1 * 1024 ** 3 }], gpuApps: ['Frigate'], ...props },
+		global: { plugins: [Buefy, i18n] },
+	})
+}
+
+describe('the This box panel', () => {
+	it('shows every part an account keeps on', () => {
+		const text = panel().text()
+		for (const bit of ['14%', 'GPU', '5.1 GB', '56 GB', '3.2 MB/s', 'Frigate'])
+			expect(text).toContain(bit)
+	})
+
+	it('hides the parts turned off', () => {
+		const text = panel({ parts: { ...all, gpu: false, top: false } }).text()
+		expect(text).not.toContain('GPU')
+		expect(text).not.toContain('Using the most memory')
+	})
+
+	it('has no GPU row on a box without a working graphics card, even with the part on', () => {
+		expect(panel({ stats: { sample: { ...sample, gpus: [] }, speed: null, stale: false, curves: {} } }).text()).not.toContain('GPU')
+	})
+
+	it('greys out figures that are old', () => {
+		expect(panel({ stats: { sample, speed: null, stale: true, curves: {} } }).find('.dk-box').classes()).toContain('is-stale')
+	})
+
+	it('lets the account pick its parts', async () => {
+		const wrapper = panel()
+		await wrapper.find('button[aria-label="Customise this panel"]').trigger('click')
+		const boxes = wrapper.findAll('input[type="checkbox"]')
+		expect(boxes).toHaveLength(7)
+		await boxes[1].setValue(false)
+		expect(wrapper.emitted('parts')[0][0]).toEqual({ ...all, gpu: false })
+	})
+
+	it('says how the box is, in words', () => {
+		expect(panel({ health: { level: 'ok', words: 'All good', params: {} } }).find('.dk-health').text()).toContain('All good')
+	})
+
+	it('says how each drive is, in words', () => {
+		const disks = [{ name: 'sda', model: 'WD Red', status: 'passed', temperature: 34 }, { name: 'sdb', model: 'Old disk', status: 'failed', temperature: null }]
+		const text = panel({ stats: { sample, speed: null, stale: false, curves: {}, disks }, parts: { ...all, drives: true } }).find('.dk-box-drives').text()
+		expect(text).toContain('WD Red')
+		expect(text).toContain('Healthy')
+		expect(text).toContain('34 °C')
+		expect(text).toContain('Replace soon')
+	})
+
+	it('moves the focus into the customise list, and closes it on Esc', async () => {
+		const wrapper = mount(ThisBoxPanel, { props: { stats: { sample, speed: null, stale: false, curves: {} }, parts: all }, attachTo: document.body, global: { plugins: [Buefy, i18n] } })
+		await wrapper.find('button[aria-label="Customise this panel"]').trigger('click')
+		await wrapper.vm.$nextTick()
+		expect(document.activeElement.type).toBe('checkbox')
+		await wrapper.find('.dk-box-custom').trigger('keydown', { key: 'Escape' })
+		expect(wrapper.find('.dk-box-custom').exists()).toBe(false)
+		wrapper.unmount()
+	})
+})

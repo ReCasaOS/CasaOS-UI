@@ -1,0 +1,1183 @@
+<template>
+	<div ref="root" class="desktop-root" :class="{ 'is-dragging': wm.dragging, 'is-big-text': look.biggerText, 'is-high-contrast': look.highContrast, 'is-light': isLight, 'is-own-wall': layout.wallpaper === 'mine' }" :data-theme="layout.theme" :style="accentStyle" @click="onClick" @contextmenu.prevent="openDeskMenu" @keydown.esc="onEscape">
+		<NightScene v-if="layout.wallpaper === 'scene'" :theme="layout.theme" />
+
+		<PhoneHome v-if="isPhone" :badges="badges" :catalog="byRef" :layout="layout" :locale="dateLocale" :now="now" :running="running" :stats="stats" :total="appCount"
+			@menu="(app, pos) => openAppMenu(app, pos, { where: 'phone' })" @open="openApp" />
+
+		<DeskClock v-if="!isPhone" class="dk-clock-place" :locale="dateLocale" :now="now" :running="running" :total="appCount" />
+
+		<ThisBoxPanel v-if="!isPhone && stats.available && layout.panels.thisBox.show" :gpu-apps="gpuApps" :health="boxHealth" :parts="layout.panels.thisBox.parts" :stats="stats"
+			:top-apps="topApps" @parts="parts => change({ ...layout, panels: { thisBox: { ...layout.panels.thisBox, parts } } })" />
+
+		<DesktopWidgets v-if="!isPhone && $store.getters.isAdmin" @count="count => { widgetCount = count }" />
+
+		<DesktopGrid v-if="!isPhone && layout.view.icons" :badges="badges" :catalog="byRef" :folders="layout.folders" :items="shownItems" :rows="rows" :selected="selected" :tabs="tabs" @dragging="on => wm.setDragging(on)"
+			@into="(folderRef, ref) => change(addToFolder(layout, folderRef, ref))" @menu="openItemMenu" @move="moveIcon"
+			@open="openItem" @select="id => { selected = id; closeMenus() }" />
+
+		<DesktopWindow v-for="win in wm.list" :key="win.id" :focused="wm.top() === win.id" :open-tab="openTab" :phone="isPhone" :win="titled(win)" :wm="wm">
+			<FilesWindowBody v-if="win.kind === 'files'" :active="wm.top() === win.id && !win.min" @close="wm.close(win.id)" />
+			<div v-else-if="win.kind === 'folder' && layout.folders[win.ref]" class="dk-folder-body">
+				<DesktopIcon v-for="app in folderApps(win.ref)" :key="app.ref" :app="app" :badge="badges[app.ref] || null" :size="52" :tab="Boolean(tabs[app.ref])"
+					@keydown.enter.prevent="openApp(app)" @menu="pos => openAppMenu(app, pos, { where: 'folder', folderRef: win.ref })" @open="openApp(app)" />
+				<p v-if="!folderApps(win.ref).length" class="dk-folder-empty">
+					{{ $t('Drag apps onto this folder\'s icon to add them.') }}
+				</p>
+			</div>
+		</DesktopWindow>
+
+		<StartMenu v-if="startOpen && !isPhone" :catalog="catalog" :initial-query="startQuery" :panel="stats.available" :pinned="layout.start.pinned" :search-engine="$store.state.searchEngine || ''" :username="username"
+			:look="look" :theme="layout.theme" @theme="theme => change({ ...layout, theme })" @account="openAccount" @action="startAction" @export-desktop="exportDesktop" @import-desktop="importDesktop" @look="setLook" @click.stop @settings="openSettings" @web="url => { startOpen = false; openTab(url) }"
+			@close="startOpen = false" @leave="$emit('leave')" @menu="(app, pos) => openAppMenu(app, pos, { where: 'start' })" @open="app => { startOpen = false; openApp(app) }" />
+
+		<Taskbar v-if="!isPhone" :catalog="byRef" :health-shown-elsewhere="stats.available && layout.panels.thisBox.show" :locale="dateLocale" :now="now" :pinned="pinnedApps" :start-open="startOpen" :health="boxHealth" :stats="stats" :wm="wm"
+			@menu="(app, pos) => openAppMenu(app, pos, { where: 'taskbar' })" @open="openApp" @search="openStart('')" @toggle-start="startOpen ? (startOpen = false) : openStart('')">
+			<template #tray>
+				<NoticeBell v-if="notices" :notices="notices" :owner="$store.getters.canWrite" @alert-settings="openAlertSettings" />
+			</template>
+		</Taskbar>
+
+		<ContextMenu v-if="menu" :rows="menu.rows" :x="menu.x" :y="menu.y" @close="menu = null" @pick="pick" />
+	</div>
+</template>
+
+<script>
+// Desktop mode: the account's desktop, read and saved through ./layout, apps through ./apps,
+// windows through ./windows. Loaded only by an account that uses Desktop mode.
+import escape from 'lodash/escape'
+import { defineAsyncComponent, markRaw } from 'vue'
+import { createPoller } from '@/components/Stats/poller'
+import { colourOf } from '@/components/wallpaper/wallpaperUtils'
+import events from '@/events/events'
+import { pageAddress } from '@/router/pageTabs'
+import { badgeFor } from './apps/badges'
+import { cachedCatalog, loadCatalog } from './apps/catalog'
+import { launch, opensInTab } from './apps/launch'
+import { forgetRefusal } from './apps/refusals'
+import { openTool } from './apps/tools'
+import { exportLayout, importLayout } from './layout/file'
+import { addToFolder, autoMove, fitToScreen, gridRows, makeFolder, moveItem, packItems, pin, placeItem, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './layout/ops'
+import { emptyLayout, pruneLayout } from './layout/schema'
+import { seedLayout } from './layout/seed'
+import { createSaver, flushLayout, loadLayout, newerLayout } from './layout/store'
+import { createAppUsage } from './stats/apps'
+import { health } from './stats/health'
+import { createNotices } from './stats/notices'
+import { createStatsSource } from './stats/source'
+import DeskClock from './ui/DeskClock.vue'
+import DesktopGrid, { CELL_H, CELL_W } from './ui/DesktopGrid.vue'
+import DesktopIcon from './ui/DesktopIcon.vue'
+import { accentFrom, averageColour, deviceEnv, lightMode, readLook, saveLook } from './ui/look'
+import { appMenu, deskMenu, folderMenu, phoneMenu, sortMenu, viewMenu } from './ui/menus'
+import NightScene from './ui/NightScene.vue'
+import Taskbar from './ui/Taskbar.vue'
+import ThisBoxPanel from './ui/ThisBoxPanel.vue'
+import DesktopWindow from './windows/DesktopWindow.vue'
+import { createWindowManager } from './windows/manager'
+import './desktop.scss'
+
+const LONG_PRESS_MS = 600 // a little after a browser's own long press (about 500 ms), which wins when it has one
+const MAX_IMPORT_BYTES = 1024 * 1024
+const DAY_MS = 24 * 60 * 60 * 1000 // a lasting condition (a failing disk, a full box) rings once a day
+const TOP_BAR = 44 // the dashboard's top bar stays above the desktop, for its settings
+const PHONE_WIDTH = 768
+
+const READ_AGAIN = 30000 // ms between reads of a layout the box did not give
+
+export default {
+	name: 'DesktopRoot',
+	components: {
+		DeskClock,
+		DesktopGrid,
+		DesktopIcon,
+		DesktopWindow,
+		NightScene,
+		Taskbar,
+		ThisBoxPanel,
+		// opened on demand: not in the first load
+		ContextMenu: defineAsyncComponent(() => import('./ui/ContextMenu.vue')),
+		PhoneHome: defineAsyncComponent(() => import('./ui/PhoneHome.vue')),
+		NoticeBell: defineAsyncComponent(() => import('./ui/NoticeBell.vue')),
+		DesktopWidgets: defineAsyncComponent(() => import('./ui/DesktopWidgets.vue')),
+		StartMenu: defineAsyncComponent(() => import('./ui/StartMenu.vue')),
+		FilesWindowBody: defineAsyncComponent(() => import('./ui/FilesWindowBody.vue')),
+	},
+	inject: { homeShowFiles: { default: null } },
+	emits: ['leave'],
+	data() {
+		const width = typeof window !== 'undefined' ? window.innerWidth : 1440
+		const height = typeof window !== 'undefined' ? window.innerHeight - TOP_BAR : 856
+		return {
+			catalog: [],
+			layout: emptyLayout(),
+			loaded: false,
+			catalogComplete: false, // the catalog shown is a whole reading of the account's apps
+			catalogCached: false, // the catalog shown is the one kept from last time, until a whole reading
+			boxRead: false, // the box gave the account's layout: changes are saved from now on
+			newer: false, // the box keeps a layout of a newer desktop: never saved over
+			emptyWaiting: false, // the box keeps no layout, and the whole app list is awaited to make one
+			partialSeed: null, // a first desktop made from an incomplete list, as it was made
+			selected: null,
+			startOpen: false,
+			startQuery: '', // a letter typed on the desktop, to search with
+			look: readLook(), // this device's text size, contrast and light mode (ui/look.js)
+			accent: null, // the accent taken from the account's own wallpaper, when it shows
+			menu: null,
+			now: new Date(),
+			rows: gridRows(height),
+			width,
+			wm: markRaw(createWindowManager({ width, height, onSettle: win => this.rememberWindow(win) })),
+			stats: createStatsSource({ vm: this }),
+			gpuApps: [], // titles of the apps given the graphics card (owners only)
+			appUsage: createAppUsage(this), // what each app uses, and Restart (owners only)
+			updating: new Set(), // names of the apps the box is updating (owners: the socket says)
+			notices: null, // what the desktop saw happen (stats/notices.js), per account
+			widgetCount: 0, // the owner's API widgets drawn on the desktop: their column is kept free of icons
+		}
+	},
+	// the box's figures, about every 5 s, for an account that follows the socket (an owner)
+	sockets: {
+		'casaos:system:utilization': function (res) {
+			this.stats.onSocket(res)
+		},
+		'app:update-begin': function (res) {
+			const name = res?.Properties?.['app:name']
+			if (name)
+				this.updating = new Set([...this.updating, name])
+		},
+		'app:update-end': function (res) {
+			const name = res?.Properties?.['app:name']
+			this.updateDone(name)
+			this.notice('app-updated', name, '{app} was updated', 'ok')
+		},
+		'app:update-error': function (res) {
+			const name = res?.Properties?.['app:name']
+			this.updateDone(name)
+			this.notice('app-update-failed', name, 'The update of {app} failed', 'bad')
+		},
+		'app:restart-end': function (res) {
+			const name = res?.Properties?.['app:name']
+			this.appUsage.onRestartEnd(name)
+			this.notice('app-restarted', name, '{app} restarted', 'ok')
+		},
+		'app:restart-error': function (res) {
+			const name = res?.Properties?.['app:name']
+			this.appUsage.onRestartError(name, res?.Properties?.message)
+			this.notice('app-restart-failed', name, '{app} could not restart', 'bad')
+		},
+		'resource:alert-firing': function (res) {
+			const what = res?.Properties?.message || res?.Properties?.name || ''
+			if (this.notices)
+				this.notices.add({ kind: 'resource-alert', subject: what, words: 'Alert: {what}', params: { what }, level: 'bad' })
+		},
+	},
+	computed: {
+		// a phone: the home screen in place of the desktop, every window filling the screen
+		isPhone() {
+			return this.width < PHONE_WIDTH
+		},
+		username() {
+			return this.$store.state.user?.username || ''
+		},
+		byRef() {
+			return Object.fromEntries(this.catalog.map(app => [app.ref, app]))
+		},
+		pinnedApps() {
+			return this.layout.taskbar.pinned.map(ref => this.byRef[ref]).filter(Boolean)
+		},
+		appCount() {
+			return this.catalog.filter(app => app.kind === 'app').length
+		},
+		// the apps whose icon says "opens in a new tab"
+		tabs() {
+			const preference = { exceptions: this.$store.state.appLaunchExceptions || [] }
+			const tabs = {}
+			for (const app of this.catalog) {
+				if (opensInTab(app, this.layout, preference))
+					tabs[app.ref] = true
+			}
+			return tabs
+		},
+		// the mark on each app's icon: busy, stopped, update ready (apps/badges.js)
+		badges() {
+			const context = { canWrite: this.$store.getters.canWrite, updating: this.updating, restarting: this.appUsage.restarting }
+			const badges = {}
+			for (const app of this.catalog) {
+				const badge = badgeFor(app, context)
+				if (badge)
+					badges[app.ref] = badge
+			}
+			return badges
+		},
+		isLight() {
+			return lightMode(this.look, deviceEnv())
+		},
+		// Dates in the language the dashboard speaks. The browser's own way of writing them is kept
+		// when it is that same language (en-GB under an English dashboard keeps its day before the month).
+		dateLocale() {
+			const browser = (typeof navigator !== 'undefined' && navigator.language) || 'en-GB'
+			const app = String(this.$i18n?.locale || '').replace('_', '-')
+			try {
+				if (!app || !Intl.DateTimeFormat.supportedLocalesOf([app]).length)
+					return browser
+			} catch {
+				return browser
+			}
+			return browser.split('-')[0].toLowerCase() === app.split('-')[0].toLowerCase() ? browser : app
+		},
+		accentStyle() {
+			// the accent read from a wallpaper is made to read on dark glass: Daylight keeps its own
+			return this.accent && this.layout.theme !== 'daylight' ? { '--dk-accent': this.accent, '--dk-accent-soft': `${this.accent}29` } : null
+		},
+		// icons a smaller screen would hide are shown on it: for display only, the account's layout keeps
+		// where the person put them
+		shownItems() {
+			if (this.isPhone)
+				return this.layout.desktop.items
+			// Auto arrange: packed down the columns, so a smaller window reflows them as Windows does
+			if (this.layout.view.autoArrange)
+				return packItems(this.layout.desktop.items, this.rows)
+			return fitToScreen(this.layout, this.rows, this.columns()).desktop.items
+		},
+		// the box's health in words: its figures and its disks
+		boxHealth() {
+			if (!this.stats.available)
+				return null
+			return health({ sample: this.stats.sample, disks: this.stats.disks, stale: this.stats.stale })
+		},
+		// the three apps using the most memory, by their titles
+		topApps() {
+			return this.appUsage.items.slice(0, 3).map(item => ({ ...item, title: this.byRef[item.name]?.title || item.name }))
+		},
+		running() {
+			return this.catalog.filter(app => app.kind === 'app' && app.status === 'running').length
+		},
+	},
+	watch: {
+		// over the account's own wallpaper the accent follows its colour; over the night scene it is amber
+		'layout.wallpaper': { handler: 'readAccent' },
+		menu(value) {
+			this.focusOpened(Boolean(value))
+		},
+		startOpen(value) {
+			this.focusOpened(value)
+		},
+		'$store.state.wallpaperObject.path': { handler: 'readAccent' },
+		// a disk failing its health check, and a box almost full, ring the bell once each
+		'stats.disks': function (disks, before) {
+			// once, when a disk starts failing: not at each reading of it
+			const was = Object.fromEntries((before || []).map(disk => [disk.name, disk.status]))
+			for (const disk of disks || []) {
+				if (disk.status === 'failed' && was[disk.name] !== 'failed' && this.notices)
+					this.notices.add({ kind: 'disk-failing', subject: disk.name, words: 'A disk needs replacing: {disk}', params: { disk: disk.model || disk.name }, level: 'bad' }, { quietFor: DAY_MS })
+			}
+		},
+		'boxHealth.words': function (words) {
+			if (words === 'Storage almost full' && this.notices)
+				this.notices.add({ kind: 'storage-full', subject: 'box', words, params: {}, level: 'warn' }, { quietFor: DAY_MS })
+		},
+		'$store.state.wallpaperObject': function () {
+			if (this.awaitingWallpaper) {
+				this.awaitingWallpaper = false
+				this.change({ ...this.layout, wallpaper: 'mine' })
+			}
+		},
+	},
+	async mounted() {
+		this.saver = createSaver(this.$api, this.username, {
+			onRefused: () => this.$buefy.toast.open({ message: this.$t('The box did not keep your last change to the desktop.'), type: 'is-warning' }),
+			onConflict: this.adoptNewer,
+		})
+		this.notices = createNotices(this.username)
+		window.addEventListener('resize', this.onResize)
+		document.addEventListener('keydown', this.onKeys)
+		document.addEventListener('visibilitychange', this.onVisibility)
+		window.addEventListener('blur', this.onBlur)
+		window.addEventListener('pagehide', this.onLeave)
+		for (const [name, handler] of this.pressListeners())
+			document.addEventListener(name, handler, { capture: true, passive: false })
+		this.$EventBus.$on(events.RELOAD_APP_LIST, this.reloadCatalog)
+		this.onResize()
+		this.stats.start()
+		// app states every 10 s while the page is shown, as the Classic dashboard reads them
+		this.appsPoller = createPoller({ run: this.reloadCatalog, intervalMs: 10000 })
+		this.appUsage.start(30000)
+		this.readGpuApps()
+		this.startClocks()
+
+		// the apps the desktop knew last time, drawn until the box answers
+		const quick = cachedCatalog(this, this.username)
+		if (quick.length) {
+			this.catalog = quick
+			this.catalogCached = true
+		}
+		const [{ apps, complete }, { layout, source }] = await Promise.all([
+			loadCatalog(this, this.username),
+			loadLayout(this.$api, this.username, { onCached: (cached) => {
+				if (!this.loaded)
+					this.layout = cached
+			} }),
+		])
+		// closed (back to Classic) before the box answered: nothing more to start
+		if (this.$.isUnmounted)
+			return
+		// a reading that missed part of the list leaves the apps known last time on screen
+		if (complete || !this.catalogCached) {
+			this.catalog = apps
+			this.catalogCached = false
+		}
+		this.catalogComplete = complete
+		let next = layout
+		const fresh = !layout.seeded && !layout.desktop.items.length && !Object.keys(layout.folders).length
+		if (fresh && (source === 'server-empty' || source === 'empty')) {
+			next = seedLayout(this.catalog, this.rows, { folderName: this.$t('Admin tools') })
+			// made again from the whole list later, if the person has not changed it meanwhile
+			if (!complete)
+				this.partialSeed = JSON.stringify(next)
+		}
+		// an incomplete list (a read failed, the rights not yet confirmed) drops nothing: what it lacks
+		// is only not drawn
+		if (complete)
+			next = this.pruned(next)
+		this.layout = next
+		this.loaded = true
+		this.openStartApp()
+		this.appsTimer = setTimeout(() => this.appsPoller.start(), 10000)
+		// the box could not be read: asked again until it answers
+		if (source === 'cache' || source === 'empty')
+			this.readTimer = setTimeout(this.readAgain, READ_AGAIN)
+		if (source === 'newer') {
+			this.newer = true
+			this.tellNewer()
+		}
+		// the box was read: what is shown may be saved over the account's layout from now on, but not
+		// a change made on the cached copy, nor a first desktop made from an incomplete list (that one
+		// waits for the whole list)
+		if (source === 'server' || source === 'server-empty') {
+			if (this.saver.discardHeld())
+				this.tellNotKept()
+			this.markRead()
+			// a first desktop made from an incomplete list is saved once the whole list is read;
+			// the person's own changes are saved from now on
+			if (source === 'server-empty' && !complete) {
+				this.emptyWaiting = true
+				return
+			}
+			if (JSON.stringify(next) !== JSON.stringify(layout))
+				this.saver.save(next)
+		}
+	},
+	beforeUnmount() {
+		clearInterval(this.clock)
+		this.notices?.stop()
+		this.stats.stop()
+		this.appsPoller?.stop()
+		clearTimeout(this.appsTimer)
+		clearTimeout(this.readTimer)
+		this.appUsage.stop()
+		clearInterval(this.gpuTimer)
+		window.removeEventListener('resize', this.onResize)
+		document.removeEventListener('keydown', this.onKeys)
+		document.removeEventListener('visibilitychange', this.onVisibility)
+		window.removeEventListener('blur', this.onBlur)
+		window.removeEventListener('pagehide', this.onLeave)
+		for (const [name, handler] of this.pressListeners())
+			document.removeEventListener(name, handler, { capture: true })
+		clearTimeout(this.press?.timer)
+		this.$EventBus.$off(events.RELOAD_APP_LIST, this.reloadCatalog)
+	},
+	methods: {
+		addToFolder,
+		moveItem,
+		pruned(layout) {
+			const refs = new Set(this.catalog.map(app => app.ref))
+			this.wm.keepOnly(new Set([...refs, ...Object.keys(layout.folders)]))
+			return pruneLayout(layout, refs)
+		},
+		tellLoading() {
+			this.$buefy.toast.open({ message: this.$t('Your desktop is still loading. Try again in a moment.'), type: 'is-warning' })
+		},
+		// a layout saved by a newer desktop: shown empty, never saved over
+		tellNewer() {
+			this.$buefy.toast.open({ message: this.$t('Your desktop was saved by a newer Desktop mode: changes made here are not kept.'), type: 'is-warning', duration: 8000 })
+		},
+		markRead() {
+			this.boxRead = true
+			this.saver.markRead()
+		},
+		// The desktop was saved from another tab or device since this one read it: that one is shown,
+		// and the change that found it out is not kept (told: the person just made it). A layout of a
+		// newer Desktop mode is not ours to read.
+		adoptNewer(layout, { quiet = false } = {}) {
+			if (this.$.isUnmounted)
+				return
+			if (!layout) {
+				this.newer = true
+				this.tellNewer()
+				return
+			}
+			this.layout = this.catalogComplete ? this.pruned(layout) : layout
+			if (!quiet)
+				this.$buefy.toast.open({ message: this.$t('Your desktop was changed on another device: that one is shown, and your last change here was not kept.'), type: 'is-warning', duration: 8000 })
+		},
+		// a tab shown again looks whether the desktop was changed elsewhere meanwhile
+		async lookForNewer() {
+			if (!this.boxRead || this.newer)
+				return
+			const layout = await newerLayout(this.$api, this.username)
+			if (layout)
+				this.adoptNewer(layout, { quiet: true })
+		},
+		// A finger held still is a right-click: Safari on an iPad or iPhone sends no contextmenu for a
+		// long press, so every menu of the desktop (an icon, the taskbar, Start, the desktop itself)
+		// would be out of reach by touch. The press is turned into the contextmenu event those menus
+		// already listen to. The phone's home screen icons keep their own long press (PhoneHome).
+		pressListeners() {
+			return [['pointerdown', this.pressStart], ['pointermove', this.pressMove], ['pointerup', this.pressEnd], ['pointercancel', this.pressEnd], ['contextmenu', this.pressNative], ['touchend', this.pressTouchEnd], ['click', this.pressClick]]
+		},
+		pressStart(event) {
+			clearTimeout(this.press?.timer)
+			this.press = null
+			const target = event.target
+			if (event.pointerType !== 'touch' || !event.isPrimary || !this.$refs.root?.contains(target))
+				return
+			if (target.closest?.('.dk-phone-grid, .dk-phone-sheet-grid, .dk-menu, .dk-win-body, input, select, textarea'))
+				return
+			const press = { x: event.clientX, y: event.clientY, target, fired: false }
+			press.timer = setTimeout(() => {
+				press.fired = true
+				target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: press.x, clientY: press.y, button: 2 }))
+			}, LONG_PRESS_MS)
+			this.press = press
+		},
+		pressMove(event) {
+			if (this.press && !this.press.fired && Math.hypot(event.clientX - this.press.x, event.clientY - this.press.y) > 8) {
+				clearTimeout(this.press.timer)
+				this.press = null
+			}
+		},
+		pressEnd() {
+			if (this.press && !this.press.fired) {
+				clearTimeout(this.press.timer)
+				this.press = null
+			}
+		},
+		// a browser that sends its own contextmenu for a long press (Android) needs none of ours
+		pressNative(event) {
+			if (event.isTrusted && this.press && !this.press.fired) {
+				clearTimeout(this.press.timer)
+				this.press = null
+			}
+		},
+		// the finger lifting after a long press is not a tap: no click, and none of the mouse events
+		// a browser makes up after a touch (they would close the menu just opened)
+		pressTouchEnd(event) {
+			if (this.press?.fired) {
+				if (event.cancelable)
+					event.preventDefault()
+				this.press.until = Date.now() + 700
+			}
+		},
+		pressClick(event) {
+			if (this.press?.fired && Date.now() < (this.press.until || 0) && !event.target?.closest?.('.dk-menu')) {
+				event.preventDefault()
+				event.stopPropagation()
+				this.press = null
+			}
+		},
+		// the page is closed or reloaded: a change still waiting to be saved is sent now
+		onLeave() {
+			if (this.boxRead && !this.newer)
+				flushLayout(this.username)
+		},
+		// the box did not answer the first read: the account's layout replaces what is shown when it
+		// does (not read while the page is hidden)
+		async readAgain() {
+			if (document.hidden) {
+				this.readTimer = setTimeout(this.readAgain, READ_AGAIN)
+				return
+			}
+			const { layout, source } = await loadLayout(this.$api, this.username)
+			if (this.$.isUnmounted)
+				return
+			if (source === 'cache' || source === 'empty') {
+				this.readTimer = setTimeout(this.readAgain, READ_AGAIN)
+				return
+			}
+			if (source === 'newer') {
+				this.newer = true
+				this.layout = layout
+				this.tellNewer()
+				return
+			}
+			if (source === 'server') {
+				if (this.saver.discardHeld())
+					this.tellNotKept()
+				this.layout = this.catalogComplete ? this.pruned(layout) : layout
+				this.partialSeed = null
+				this.markRead()
+				return
+			}
+			// the box keeps nothing yet: the desktop shown meanwhile becomes the account's (the whole
+			// app list awaited for a first desktop made without it)
+			this.saver.discardHeld()
+			this.markRead()
+			this.emptyWaiting = true
+			if (this.catalogComplete)
+				this.keepFirstDesktop()
+			else if (!this.partialSeed)
+				this.saver.save(this.layout)
+		},
+		// the box keeps no layout and the whole app list is read: what is shown becomes the account's
+		// (a first desktop made from an incomplete list, untouched, is made again from the whole one)
+		keepFirstDesktop() {
+			this.emptyWaiting = false
+			if (this.partialSeed && this.partialSeed === JSON.stringify(this.layout))
+				this.layout = seedLayout(this.catalog, this.rows, { folderName: this.$t('Admin tools') })
+			else
+				this.layout = this.pruned(this.layout)
+			this.partialSeed = null
+			this.saver.save(this.layout)
+		},
+		tellNotKept() {
+			this.$buefy.toast.open({ message: this.$t('Your desktop was read from the box: changes made while it was out of reach were not kept.'), type: 'is-warning', duration: 8000 })
+		},
+		// a folder's window is named as its folder is now (renamed while open)
+		titled(win) {
+			const name = win.kind === 'folder' ? this.layout.folders[win.ref]?.name : null
+			if (name && name !== win.title)
+				win.title = name
+			return win
+		},
+		async reloadCatalog() {
+			const before = Object.fromEntries(this.catalog.map(app => [app.ref, app.status]))
+			// several readings may be under way (the poller, an update that ended): only the one asked
+			// last counts, whichever answers last
+			const asked = (this.catalogAsked = (this.catalogAsked || 0) + 1)
+			let { apps, complete } = await loadCatalog(this, this.username)
+			if (this.$.isUnmounted || asked !== this.catalogAsked)
+				return
+			// A list that suddenly holds no app at all, where there were some, is more likely the box
+			// restarting its app service than every app uninstalled at once: it is believed the second
+			// time in a row, and until then drops nothing from the desktop.
+			const hadApps = this.catalog.some(app => app.kind === 'app' || app.kind === 'link')
+			const hasApps = apps.some(app => app.kind === 'app' || app.kind === 'link')
+			if (complete && hadApps && !hasApps && !this.emptyOnce) {
+				this.emptyOnce = true
+				complete = false
+			} else {
+				this.emptyOnce = false
+			}
+			// a reading that missed part of the list never replaces a whole one, nor the one known last time
+			if (!complete && (this.catalogComplete || this.catalogCached))
+				return
+			this.catalog = apps
+			this.catalogCached = false
+			this.catalogComplete = complete
+			// an app that stopped or started between two readings rings the bell
+			for (const app of apps) {
+				if (app.kind !== 'app' || !before[app.ref] || before[app.ref] === app.status)
+					continue
+				if (app.status === 'stopped')
+					this.notice('app-stopped', app.ref, '{app} stopped', 'warn')
+				else if (app.status === 'running')
+					this.notice('app-started', app.ref, '{app} started', 'ok')
+			}
+			if (!complete)
+				return
+			if (this.emptyWaiting) {
+				this.keepFirstDesktop()
+				return
+			}
+			const next = this.pruned(this.layout)
+			if (JSON.stringify(next) === JSON.stringify(this.layout))
+				return
+			// before the box has answered, tidying is only shown: the box's layout replaces it
+			if (this.boxRead)
+				this.change(next)
+			else
+				this.layout = next
+		},
+		change(next) {
+			// with Auto arrange on, what is saved is what is shown: no gaps, in order
+			if (next.view?.autoArrange && !this.isPhone)
+				next = { ...next, desktop: { ...next.desktop, items: packItems(next.desktop.items, this.rows) } }
+			this.layout = next
+			this.saver.save(next)
+		},
+		onResize() {
+			const box = this.$refs.root?.getBoundingClientRect()
+			const width = box?.width || window.innerWidth
+			const height = box?.height || window.innerHeight - TOP_BAR
+			this.rows = gridRows(height)
+			this.width = width
+			this.wm.viewport(width, height)
+		},
+		// the desktop's columns: what is left of the width once the This box panel (when shown) has its place
+		columns() {
+			const panel = this.stats.available && this.layout.panels.thisBox.show && this.width >= 1100 ? 420 : 0
+			// the owner's widgets stand left of the panel's place (shown from 1300 px, DesktopWidgets):
+			// an icon under a card could not be clicked nor dragged back
+			const widgets = this.widgetCount && this.width > 1300 ? Math.max(0, 440 + 320 + 16 - panel) : 0
+			return Math.max(1, Math.floor((this.width - 24 - panel - widgets) / 106))
+		},
+		// which apps the graphics card is given to: an owner's question (HealthStrip.readGpuApps)
+		async readGpuApps() {
+			if (!this.$store.getters.canWrite || !this.$api.gpu)
+				return
+			try {
+				const res = await this.$api.gpu.get()
+				this.gpuApps = (res?.data?.data?.apps || []).map(app => app.title || app.id).filter(Boolean)
+			} catch {
+				// no answer: the GPU row names no app
+			}
+		},
+		// the dashboard's settings menu, in the top bar (TopBar listens, as for the beta dashboard's phone tab bar)
+		openSettings() {
+			this.startOpen = false
+			this.$EventBus.$emit('casaUI:openSettings')
+		},
+		notice(kind, name, words, level) {
+			if (!this.notices || !name)
+				return
+			this.notices.add({ kind, subject: name, words, params: { app: this.byRef[name]?.title || name }, level })
+		},
+		async openAlertSettings() {
+			const { default: AlertsModal } = await import('@/components/settings/AlertsModal.vue')
+			this.$buefy.modal.open({ component: AlertsModal, hasModalCard: true, trapFocus: true, canCancel: ['escape'], scroll: 'keep', animation: 'zoom-in' })
+		},
+		updateDone(name) {
+			if (!name)
+				return
+			const next = new Set(this.updating)
+			next.delete(name)
+			this.updating = next
+			this.reloadCatalog()
+		},
+		// a window opens where it was last left (layout.windows)
+		openWindow(spec) {
+			return this.wm.open({ ...spec, box: this.layout.windows[spec.ref] })
+		},
+		rememberWindow(win) {
+			// a window filling a phone's screen says nothing of where it belongs on a desktop
+			if (win.forcedMax || !this.loaded)
+				return
+			const box = { x: win.snap && win.restore ? win.restore.x : win.x, y: win.snap && win.restore ? win.restore.y : win.y, w: win.snap && win.restore ? win.restore.w : win.w, h: win.snap && win.restore ? win.restore.h : win.h, max: Boolean(win.max) }
+			const old = this.layout.windows[win.ref]
+			if (old && ['x', 'y', 'w', 'h', 'max'].every(key => old[key] === box[key]))
+				return
+			this.change({ ...this.layout, windows: { ...this.layout.windows, [win.ref]: box } })
+		},
+		// Ctrl+K, or a letter typed on the desktop itself, opens Start to search
+		onKeys(event) {
+			// a browser filling a field in sends a keydown without a key
+			if (this.isPhone || typeof event.key !== 'string')
+				return
+			// Esc closes Start and the menus wherever the focus is
+			if (event.key === 'Escape' && (this.startOpen || this.menu)) {
+				this.closeMenus()
+				return
+			}
+			// an open settings window, or Files (which has its own Ctrl+K), keep their keys
+			if (document.querySelector('.modal.is-active') || event.target?.closest?.('.dk-win'))
+				return
+			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+				event.preventDefault()
+				this.openStart('')
+				return
+			}
+			const typing = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && event.key.trim()
+			const target = event.target
+			const onDesktop = target === document.body || target === this.$refs.root || target?.classList?.contains('dk-grid') || target?.classList?.contains('dk-icon')
+			if (typing && onDesktop && !this.startOpen && !document.querySelector('.modal.is-active')) {
+				event.preventDefault()
+				this.openStart(event.key)
+			}
+		},
+		// A click inside an app's page never reaches the desktop (the page is a frame of its own): the
+		// window losing the focus to one of our frames is the sign of it. Its window comes to the front
+		// and the menus close, as for a click anywhere else.
+		onBlur() {
+			setTimeout(() => {
+				if (this.$.isUnmounted)
+					return
+				const frame = document.activeElement
+				const id = frame?.tagName === 'IFRAME' ? frame.closest?.('.dk-win')?.dataset.win : null
+				if (!id)
+					return
+				this.wm.focus(id)
+				this.closeMenus()
+			})
+		},
+		// the pollers pause while the page is hidden: they ask again when it is shown
+		onVisibility() {
+			this.stats.visibilityChanged()
+			this.appUsage.visibilityChanged()
+			this.appsPoller?.visibilityChanged()
+			// the clock and the graphics card's apps rest too, and are read at once when shown
+			clearInterval(this.clock)
+			clearInterval(this.gpuTimer)
+			if (document.hidden)
+				return
+			this.now = new Date()
+			this.startClocks()
+			this.readGpuApps()
+			this.lookForNewer()
+		},
+		startClocks() {
+			this.clock = setInterval(() => {
+				this.now = new Date()
+			}, 15000)
+			this.gpuTimer = setInterval(this.readGpuApps, 60000)
+		},
+		openStart(query) {
+			this.menu = null
+			this.startQuery = query
+			this.startOpen = true
+		},
+		startAction(action) {
+			this.startOpen = false
+			if (action === 'settings')
+				return this.openSettings()
+			if (action === 'togglePanel')
+				return this.change({ ...this.layout, panels: { thisBox: { ...this.layout.panels.thisBox, show: !this.layout.panels.thisBox.show } } })
+			this.menu = { rows: [], x: 0, y: 0, target: {} }
+			this.pick(action)
+		},
+		// the account's start app, once per sign-in (this browser tab's session)
+		openStartApp() {
+			const ref = this.layout.startApp
+			const app = ref && this.byRef[ref]
+			const key = `recasaos.desktop.started.${this.username}`
+			try {
+				if (!app || sessionStorage.getItem(key))
+					return
+				sessionStorage.setItem(key, '1')
+			} catch {
+				return
+			}
+			this.openApp(app)
+		},
+		exportDesktop() {
+			this.startOpen = false
+			if (this.newer) {
+				this.tellNewer()
+				return
+			}
+			// the account's own desktop, not the empty one shown until it is read
+			if (!this.loaded) {
+				this.tellLoading()
+				return
+			}
+			const file = exportLayout(this.layout, this.username)
+			const link = document.createElement('a')
+			link.href = URL.createObjectURL(new Blob([file.text], { type: 'application/json' }))
+			link.download = file.name
+			link.click()
+			setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+		},
+		importDesktop() {
+			this.startOpen = false
+			// replacing it needs the account's own layout read (a change before would not be kept)
+			if (this.newer) {
+				this.tellNewer()
+				return
+			}
+			if (!this.loaded || !this.boxRead) {
+				this.tellLoading()
+				return
+			}
+			const input = document.createElement('input')
+			input.type = 'file'
+			input.accept = 'application/json,.json'
+			input.onchange = async () => {
+				const file = input.files?.[0]
+				if (!file)
+					return
+				// a desktop is a few kilobytes: anything far larger is another kind of file
+				const text = file.size > MAX_IMPORT_BYTES ? '' : await file.text().catch(() => '')
+				if (!text) {
+					this.$buefy.toast.open({ message: this.$t('This file is not a desktop.'), type: 'is-danger' })
+					return
+				}
+				// against an incomplete app list nothing is dropped: what it lacks is only not drawn
+				const result = importLayout(text, this.catalogComplete ? new Set(this.catalog.map(app => app.ref)) : null)
+				if (!result.ok) {
+					this.$buefy.toast.open({ message: this.$t('This file is not a desktop.'), type: 'is-danger' })
+					return
+				}
+				this.$buefy.dialog.confirm({
+					message: this.$t('Replace your desktop with the one in this file?'),
+					confirmText: this.$t('Replace'),
+					cancelText: this.$t('Cancel'),
+					onConfirm: () => {
+						this.change(result.layout)
+						// a window of a folder the new desktop does not have closes
+						this.wm.keepOnly(new Set([...this.catalog.map(app => app.ref), ...Object.keys(result.layout.folders)]))
+					},
+				})
+			}
+			input.click()
+		},
+		setLook(look) {
+			this.look = look
+			saveLook(look)
+		},
+		async readAccent() {
+			// a slower reading of an older wallpaper never replaces the newest one's
+			const reading = (this.accentReading = (this.accentReading || 0) + 1)
+			if (this.layout.wallpaper !== 'mine') {
+				this.accent = null
+				return
+			}
+			const colour = await this.readColour(this.$store.state.wallpaperObject?.path || '')
+			if (reading === this.accentReading)
+				this.accent = colour ? accentFrom(colour) : null
+		},
+		async readColour(path) {
+			const known = colourOf(path)
+			if (known || !path)
+				return known || null
+			// as CasaWallpaper.parseUrl: the box's own address, so a canvas may read it
+			return averageColour(path.replace('SERVER_URL', `${this.$protocol}//${this.$baseURL}`).replace('/ui', '').replace('/user/', '/users/'))
+		},
+		openFiles() {
+			this.openWindow({ ref: 'tool:files', title: this.$t('Files'), kind: 'files' })
+		},
+		// a tool's own page (App Store, Terminal, Logs…) in a desktop window
+		openPageWindow(page) {
+			const tool = this.byRef[`tool:${page}`]
+			this.openWindow({ ref: `tool:${page}`, title: tool ? this.$t(tool.title) : page, kind: 'page', url: pageAddress(page) })
+		},
+		moveIcon(id, cell) {
+			this.change(this.layout.view.autoArrange ? autoMove(this.layout, id, cell, this.rows) : moveItem(this.layout, id, cell))
+		},
+		openTab(url) {
+			window.open(url, '_blank', 'noreferrer')
+		},
+		openApp(app) {
+			const result = launch(app, this.layout, {
+				windows: { open: this.openWindow },
+				openTab: this.openTab,
+				goTo: url => window.location.assign(url),
+				emit: (event, payload) => this.$EventBus.$emit(event, payload),
+				openTool: id => openTool(id, { openFiles: this.openFiles, homeShowFiles: this.homeShowFiles, openPageWindow: this.openPageWindow, store: this.$store, buefy: this.$buefy, eventBus: this.$EventBus }),
+				canWrite: this.$store.getters.canWrite,
+				preference: { exceptions: this.$store.state.appLaunchExceptions || [] },
+			})
+			if (result.reason === 'stopped')
+				this.$buefy.toast.open({ message: this.$t('{app} is stopped', { app: escape(app.title) }) })
+			else if (result.reason === 'no-web-ui')
+				this.$buefy.toast.open({ message: this.$t('{app} has no web page to open', { app: escape(app.title) }) })
+		},
+		openItem(item) {
+			if (item.kind === 'folder') {
+				const folder = this.layout.folders[item.ref]
+				if (folder)
+					this.openWindow({ ref: item.ref, title: folder.name, kind: 'folder' })
+				return
+			}
+			const app = this.byRef[item.ref]
+			if (app)
+				this.openApp(app)
+		},
+		folderApps(folderRef) {
+			return this.layout.folders[folderRef].items.map(ref => this.byRef[ref]).filter(Boolean)
+		},
+		closeMenus() {
+			this.menu = null
+			this.startOpen = false
+		},
+		// a menu or Start gives the focus back to what had it when it opened
+		focusOpened(open) {
+			if (open) {
+				if (!this.focusBack)
+					this.focusBack = document.activeElement
+				return
+			}
+			if (this.menu || this.startOpen)
+				return
+			const back = this.focusBack
+			this.focusBack = null
+			// once the menu is gone: only a focus left nowhere (on the page) goes back, never one a
+			// dialog the menu opened has taken
+			this.$nextTick(() => {
+				const active = document.activeElement
+				if (back?.isConnected && (!active || active === document.body || !active.isConnected))
+					back.focus()
+			})
+		},
+		openItemMenu(item, pos) {
+			this.selected = item.id
+			if (item.kind === 'folder') {
+				this.menu = { rows: folderMenu(), x: pos.x, y: pos.y, target: { item } }
+				return
+			}
+			const app = this.byRef[item.ref]
+			if (app)
+				this.openAppMenu(app, pos, { where: 'desktop', item })
+		},
+		// the dashboard's own account panel lives in its top bar: opened there
+		openAccount() {
+			this.startOpen = false
+			document.querySelector('.top-bar .dropdown-trigger [class*="account"]')?.closest('.dropdown-trigger')?.click()
+		},
+		openAppMenu(app, pos, { where, folderRef, item } = {}) {
+			this.startOpen = false
+			this.menu = { rows: appMenu(app, this.layout, { where }), x: pos.x, y: pos.y, target: { app, folderRef, item } }
+		},
+		// a click anywhere but on an icon lets go of the selected icon, as a desktop does
+		onClick(event) {
+			this.closeMenus()
+			if (!event.target?.closest?.('.dk-icon'))
+				this.selected = null
+		},
+		onEscape() {
+			this.closeMenus()
+			this.selected = null
+		},
+		openDeskMenu(event) {
+			// only the desktop itself: not the taskbar, a window, Start, the panel or a menu
+			if (event.target?.closest?.('.dk-taskbar, .dk-win, .dk-start, .dk-box, .dk-menu, .dk-icon, .dk-phone-dock, .dk-phone-sheet, .dk-phone-scrim'))
+				return
+			// a phone has no Start: its home screen's own menu holds what Start keeps for this device
+			if (this.isPhone) {
+				this.menu = { rows: phoneMenu(this.look, this.layout), x: event.clientX, y: event.clientY, target: {} }
+				return
+			}
+			this.startOpen = false
+			this.selected = null
+			this.menu = { rows: deskMenu(this.layout, this.catalog, { panel: this.stats.available }), x: event.clientX, y: event.clientY, target: { cell: this.cellAt(event) } }
+		},
+		cellAt(event) {
+			const box = this.$refs.root.getBoundingClientRect()
+			return {
+				col: Math.max(0, Math.floor((event.clientX - box.left - 24) / CELL_W)),
+				row: Math.min(this.rows - 1, Math.max(0, Math.floor((event.clientY - box.top - 28) / CELL_H))),
+			}
+		},
+		pick(action) {
+			const { target, x, y } = this.menu
+			this.menu = null
+			const layout = this.layout
+			const [verb, arg] = action.split(/:(.*)/s)
+			switch (verb) {
+				case 'look':
+					return this.setLook({ ...this.look, [arg]: !this.look[arg] })
+				case 'theme':
+					return this.change({ ...layout, theme: arg })
+				case 'settings':
+					return this.openSettings()
+				case 'leave':
+					return this.$emit('leave')
+				case 'open':
+					return target.item ? this.openItem(target.item) : this.openApp(target.app)
+				case 'openIn':
+					// "in a window" again: what was found of the app is forgotten, the window asks anew
+					if (arg === 'window')
+						forgetRefusal(target.app.url)
+					return this.change(setOpenIn(layout, target.app.ref, arg))
+				case 'pin':
+					return this.change(pin(layout, 'taskbar', target.app.ref))
+				case 'unpin':
+					return this.change(unpin(layout, 'taskbar', target.app.ref))
+				case 'startApp':
+					return this.change({ ...layout, startApp: target.app.ref })
+				case 'noStartApp':
+					return this.change({ ...layout, startApp: null })
+				// a second menu in the place of the first
+				case 'more':
+					// once the click that chose it is over: that click, reaching the desktop, closes menus
+					setTimeout(() => {
+						this.menu = { rows: arg === 'sort' ? sortMenu() : viewMenu(layout), x, y, target }
+					})
+					return
+				case 'pinStart':
+					return this.change(pin(layout, 'start', target.app.ref))
+				case 'unpinStart':
+					return this.change(unpin(layout, 'start', target.app.ref))
+				case 'remove':
+					return this.change(removeItem(layout, target.item.id))
+				case 'takeOut':
+					return this.change(removeFromFolder(layout, target.folderRef, target.app.ref, undefined, this.rows))
+				case 'rename':
+					return this.renameFolder(target.item.ref)
+				case 'removeFolder':
+					return this.removeFolder(target.item)
+				case 'newFolder':
+					return this.change(makeFolder(layout, this.$t('New folder'), [], target.cell, this.rows).layout)
+				case 'view':
+					return this.change({ ...layout, view: { ...layout.view, [arg]: !layout.view[arg] } })
+				case 'sort':
+					return this.sortBy(arg)
+				case 'refresh':
+					return this.reloadCatalog()
+				case 'wallpaper':
+					// the night scene gives way only when a wallpaper is actually chosen (watch below)
+					this.awaitingWallpaper = true
+					this.$EventBus.$emit(events.SHOW_CHANGE_WALLPAPER_MODAL)
+					return
+				case 'scene':
+					return this.change({ ...layout, wallpaper: 'scene' })
+				case 'showPanel':
+				case 'hidePanel':
+					return this.change({ ...layout, panels: { thisBox: { ...layout.panels.thisBox, show: verb === 'showPanel' } } })
+				case 'add':
+					return this.change(placeItem(layout, { kind: 'app', ref: arg }, target.cell, this.rows))
+			}
+		},
+		renameFolder(folderRef) {
+			this.$buefy.dialog.prompt({
+				message: this.$t('Rename'),
+				inputAttrs: { value: this.layout.folders[folderRef].name, maxlength: 40 },
+				trapFocus: true,
+				onConfirm: name => this.change(renameFolder(this.layout, folderRef, name)),
+			})
+		},
+		removeFolder(item) {
+			let next = removeItem(this.layout, item.id)
+			for (const ref of this.layout.folders[item.ref].items)
+				next = placeItem(next, { kind: 'app', ref }, undefined, this.rows)
+			const { [item.ref]: _, ...folders } = next.folders
+			this.wm.keepOnly(new Set(this.wm.list.map(win => win.ref).filter(ref => ref !== item.ref)))
+			this.change({ ...next, folders })
+		},
+		// Sort by, as on Windows: by name, or by type (folders, then apps, then links, then tools) and name
+		sortBy(by) {
+			const types = { folder: 0, app: 1, link: 2, tool: 3 }
+			const describe = (item) => {
+				if (item.kind === 'folder')
+					return { name: this.layout.folders[item.ref]?.name || '', type: 0 }
+				const app = this.byRef[item.ref]
+				return { name: app ? (app.kind === 'tool' ? this.$t(app.title) : app.title) : '', type: types[app?.kind] ?? 4 }
+			}
+			this.change({ ...this.layout, desktop: { ...this.layout.desktop, items: sortItems(this.layout.desktop.items, by, describe, this.rows) } })
+		},
+	},
+}
+</script>
+
+<style scoped>
+.desktop-root {
+	position: fixed;
+	inset: 2.75rem 0 0;
+	z-index: 15;
+	overflow: hidden;
+	user-select: none;
+}
+
+.dk-clock-place {
+	position: absolute;
+	top: 28px;
+	right: 64px;
+}
+
+.dk-folder-body {
+	flex: 1;
+	padding: 6px 16px 16px;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, 100px);
+	align-content: start;
+	gap: 6px;
+	overflow: auto;
+}
+
+.dk-folder-empty {
+	grid-column: 1 / -1;
+	padding: 12px 14px;
+	border: 1px dashed rgb(var(--dk-ink) / 0.18);
+	border-radius: 10px;
+	color: var(--dk-muted);
+	font-size: 13px;
+}
+
+/* light mode: no blur, no animation (weak devices, or asked for) */
+.desktop-root.is-light :deep(*) {
+	backdrop-filter: none !important;
+	animation: none !important;
+	transition: none !important;
+}
+
+.desktop-root.is-light :deep(.dk-glass),
+.desktop-root.is-light :deep(.dk-taskbar),
+.desktop-root.is-light :deep(.dk-box) {
+	background: rgb(var(--dk-panel));
+}
+
+/* high contrast: solid panels, white text, clear edges */
+.desktop-root.is-high-contrast {
+	--dk-text-2: #ffffff;
+	--dk-secondary: #e3e9ef;
+	--dk-muted: #c9d3dd;
+	--dk-edge: rgba(255, 255, 255, 0.55);
+}
+
+.desktop-root.is-high-contrast :deep(.dk-glass),
+.desktop-root.is-high-contrast :deep(.dk-taskbar),
+.desktop-root.is-high-contrast :deep(.dk-box) {
+	background: #0e141d;
+	border-color: rgba(255, 255, 255, 0.55);
+}
+
+.desktop-root.is-high-contrast :deep(.dk-icon-label) {
+	background: rgba(0, 0, 0, 0.75);
+	border-radius: 4px;
+	padding: 0 4px;
+}
+
+/* bigger text: labels, menus, Start and the panel */
+.desktop-root.is-big-text {
+	font-size: 16px;
+}
+
+.desktop-root.is-big-text :deep(.dk-icon-label),
+.desktop-root.is-big-text :deep(.dk-menu),
+.desktop-root.is-big-text :deep(.dk-start),
+.desktop-root.is-big-text :deep(.dk-box-row),
+.desktop-root.is-big-text :deep(.dk-win-title),
+.desktop-root.is-big-text :deep(.dk-bell-list li),
+.desktop-root.is-big-text :deep(.dk-bell-empty),
+.desktop-root.is-big-text :deep(.dk-cal-grid),
+.desktop-root.is-big-text :deep(.dk-health),
+.desktop-root.is-big-text :deep(.dk-box-check),
+.desktop-root.is-big-text :deep(.dk-box-net),
+.desktop-root.is-big-text :deep(.dk-task-clock),
+.desktop-root.is-big-text :deep(.dk-search-pill),
+.desktop-root.is-big-text :deep(.desk-status),
+.desktop-root.is-big-text :deep(.dk-phone-status),
+.desktop-root.is-big-text :deep(.dk-start-search input),
+.desktop-root.is-big-text :deep(.dk-start-device) {
+	font-size: 15.5px;
+}
+
+/* what was small print stays the smaller of the two, and readable */
+.desktop-root.is-big-text :deep(.dk-menu-head),
+.desktop-root.is-big-text :deep(.dk-start-pin .dk-start-app-name),
+.desktop-root.is-big-text :deep(.dk-start-device-title),
+.desktop-root.is-big-text :deep(.dk-bell-settings),
+.desktop-root.is-big-text :deep(.dk-bell-times),
+.desktop-root.is-big-text :deep(.dk-cal-grid th),
+.desktop-root.is-big-text :deep(.dk-box-dim),
+.desktop-root.is-big-text :deep(.dk-box-bad),
+.desktop-root.is-big-text :deep(.dk-box-custom-title),
+.desktop-root.is-big-text :deep(.dk-meters),
+.desktop-root.is-big-text :deep(.dk-phone-stat-name) {
+	font-size: 14.5px;
+}
+
+.desktop-root.is-big-text :deep(.dk-phone-date) {
+	font-size: 19px;
+}
+
+/* while a window or an icon is dragged, no app page takes the pointer */
+.desktop-root.is-dragging :deep(iframe) {
+	pointer-events: none;
+}
+
+@media (max-width: 900px) {
+	.dk-clock-place {
+		right: 24px;
+	}
+}
+</style>
