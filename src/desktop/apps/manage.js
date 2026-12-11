@@ -1,0 +1,318 @@
+// Managing an app from the desktop, for an account that may (an owner): start, stop, restart,
+// its settings, its logs, an update, uninstalling it. Each goes through the same calls and the
+// same windows as the Classic dashboard's app card (components/Apps/AppCard.vue, AppSection.vue),
+// loaded when first used, so the desktop's first load carries none of it.
+import escape from 'lodash/escape'
+import events from '@/events/events'
+
+function failed(vm, error, fallback) {
+	return vm.$buefy.toast.open({
+		message: escape(error?.response?.data?.data || error?.response?.data?.message || error?.message || fallback || ''),
+		type: 'is-danger',
+		duration: 5000,
+	})
+}
+
+/**
+ * @param {object} vm the desktop (DesktopRoot)
+ * @param {object} app a DesktopApp of kind 'app'
+ * @param {'start'|'stop'|'restart'} status what to do
+ * @returns {Promise<boolean>} whether the box took it
+ */
+export async function setAppState(vm, app, status) {
+	try {
+		await vm.$openAPI.appManagement.compose.setComposeAppStatus(app.raw.name, status)
+		return true
+	} catch (error) {
+		failed(vm, error)
+		return false
+	}
+}
+
+/**
+ * The app's settings, in the dashboard's own window for them (AppSection.showConfigPanel).
+ * @param {object} vm the desktop
+ * @param {object} app a DesktopApp of kind 'app'
+ * @param {() => void} changed called when the window changed the app
+ * @param {string} [tab] the tab it opens on, when not its first ('containers')
+ */
+export async function openAppSettings(vm, app, changed, tab = '') {
+	const item = app.raw
+	try {
+		const [{ default: AppPanel }, { withoutContainer }, networks] = await Promise.all([
+			import('@/components/Apps/AppPanel.vue'),
+			import('@/components/Apps/gitApps'),
+			vm.$api.container.getNetworks(),
+		])
+		// a git app no deployment has given a container has no compose app to read
+		const repositoryOnly = withoutContainer(item)
+		const compose = repositoryOnly
+			? { data: '' }
+			: await vm.$openAPI.appManagement.compose.myComposeApp(item.name, { headers: { 'content-type': 'application/yaml', 'accept': 'application/yaml' } })
+		vm.$buefy.modal.open({
+			component: AppPanel,
+			hasModalCard: true,
+			customClass: 'app-panel',
+			trapFocus: true,
+			canCancel: [''],
+			scroll: 'keep',
+			animation: 'zoom-in',
+			events: { updateState: changed },
+			props: {
+				id: item.name,
+				state: 'update',
+				isCasa: true,
+				runningStatus: item.status,
+				configData: { networks: networks.data.data, memory: vm.$store.state.hardwareInfo?.mem },
+				settingComposeData: compose.data,
+				repositoryOnly,
+				newerTags: item.newer_tags || [],
+				initialTab: tab,
+			},
+		})
+	} catch (error) {
+		failed(vm, error, vm.$t('The settings of {app} could not be opened.', { app: app.title }))
+	}
+}
+
+/**
+ * @param {object} vm the desktop
+ * @param {object} app a DesktopApp of kind 'app'
+ */
+export async function openAppLogs(vm, app) {
+	try {
+		const { openLogs } = await import('@/components/Logs/entry')
+		openLogs(vm.$buefy, vm.$store.state, { app: app.raw.name })
+	} catch (error) {
+		failed(vm, error)
+	}
+}
+
+/**
+ * Asks the box to update the app if a newer version exists (AppCard.checkAppVersion): when the
+ * copy it keeps before an update has no room, the person chooses to update without one.
+ * @param {object} vm the desktop
+ * @param {object} app a DesktopApp of kind 'app'
+ * @param {() => void} changed called when the box answered
+ */
+export async function updateApp(vm, app, changed) {
+	const item = app.raw
+	const compose = vm.$openAPI.appManagement.compose
+	const run = async (withoutCopy) => {
+		try {
+			const res = await (withoutCopy ? compose.updateComposeApp(item.name, undefined, { params: { without_copy: true } }) : compose.updateComposeApp(item.name))
+			vm.$buefy.toast.open({
+				message: res.status === 200 ? escape(res.data.message) : vm.$t('No updates are currently available for the application.'),
+				type: 'is-success',
+			})
+			changed()
+		} catch {
+			vm.$buefy.toast.open({ message: vm.$t('Unable to update at the moment!'), type: 'is-danger' })
+		}
+	}
+	if (vm.$store.getters.isAdmin && !item.git && !item.update_without_copy) {
+		let room
+		try {
+			const [{ default: updates }, { renderSize }] = await Promise.all([import('@/service/updates'), import('@/mixins/file_utils')])
+			room = (await updates.getBeforeUpdate(item.name, true)).data.data?.room
+			if (room && room.fits === false) {
+				vm.$buefy.dialog.confirm({
+					title: vm.$t('Attention'),
+					message: escape(vm.$t('Not enough room for the copy before the update ({size} needed). Update without a copy?', { size: renderSize(room.bytes) })),
+					type: 'is-warning',
+					confirmText: vm.$t('Update without a copy'),
+					cancelText: vm.$t('Cancel'),
+					onConfirm: () => run(true),
+				})
+				return
+			}
+		} catch {
+			// an older box, or no measure: the box decides on its own
+		}
+	}
+	await run(false)
+}
+
+/**
+ * Asks first, as the Classic dashboard does, whether the app's data goes too.
+ * @param {object} vm the desktop
+ * @param {object} app a DesktopApp of kind 'app'
+ * @param {() => void} changed called when the box took the request
+ */
+export function uninstallApp(vm, app, changed) {
+	vm.$buefy.dialog.confirm({
+		title: vm.$t('Attention'),
+		// the dashboard's own sentence and its own checkbox (AppCard.uninstallConfirm): text of ours
+		message: vm.$t(`Data cannot be recovered after deletion! <br/>Continue on to uninstall this application?<br/>{divS}Delete userdata ( config folder ){divE}`, {
+			divS: `<div class="is-flex is-align-items-center mt-4"><input type="checkbox"  id="checkDelConfig">`,
+			divE: `</input></div>`,
+		}),
+		type: 'is-dark',
+		confirmText: vm.$t('Uninstall'),
+		cancelText: vm.$t('Cancel'),
+		onConfirm: async () => {
+			const withData = Boolean(document.getElementById('checkDelConfig')?.checked)
+			try {
+				await vm.$openAPI.appManagement.compose.uninstallComposeApp(app.raw.name, withData)
+				vm.$EventBus.$emit(events.UPDATE_SYNC_STATUS)
+				changed()
+			} catch (error) {
+				failed(vm, error)
+			}
+		},
+	})
+}
+
+// one of the dashboard's own windows, as the Classic dashboard opens it
+function openWindow(vm, component, props = {}, { events = {}, canCancel = ['escape'], customClass = '' } = {}) {
+	vm.$buefy.modal.open({ component, hasModalCard: true, customClass, trapFocus: true, canCancel, scroll: 'keep', animation: 'zoom-in', props, events })
+}
+
+/**
+ * The rarer things an app's card offers on the Classic dashboard: its containers, a backup,
+ * its security report, sharing it outside the home.
+ * @param {object} vm the desktop
+ * @param {object} app a DesktopApp of kind 'app'
+ * @param {'containers'|'backup'|'security'|'share'} what which one
+ * @param {() => void} changed called when the window changed the app
+ */
+export async function openAppExtra(vm, app, what, changed) {
+	const item = app.raw
+	try {
+		if (what === 'containers') {
+			await openAppSettings(vm, app, changed, 'containers')
+		} else if (what === 'backup') {
+			const { default: BackupAppModal } = await import('@/components/Apps/BackupAppModal.vue')
+			openWindow(vm, BackupAppModal, { appId: item.name, appName: app.title })
+		} else if (what === 'security') {
+			const { default: SecurityModal } = await import('@/components/Apps/SecurityModal.vue')
+			openWindow(vm, SecurityModal, { app: item.name }, { customClass: 'security-modal', canCancel: ['escape', 'x', 'outside', 'button'] })
+		} else if (what === 'share') {
+			const [{ default: ShareAppModal }, { publicShare, refresh }] = await Promise.all([import('@/components/PublicShare/ShareAppModal.vue'), import('@/service/publicShare')])
+			if (!publicShare.ok)
+				await refresh().catch(() => {})
+			if (!publicShare.ok) {
+				vm.$buefy.toast.open({ message: vm.$t('Sharing outside your home is not set up on this box.'), type: 'is-warning' })
+				return
+			}
+			openWindow(vm, ShareAppModal, { appName: item.name, appTitle: app.title })
+		}
+	} catch (error) {
+		failed(vm, error)
+	}
+}
+
+/**
+ * A link on the desktop (an address outside the box's apps): a new one, or one to change.
+ * @param {object} vm the desktop
+ * @param {object|null} app a DesktopApp of kind 'link', or null for a new link
+ * @param {() => void} changed called when the link was saved
+ */
+export async function openLink(vm, app, changed) {
+	try {
+		const { default: ExternalLinkPanel } = await import('@/components/Apps/ExternalLinkPanel')
+		const link = app?.raw || {}
+		openWindow(vm, ExternalLinkPanel, { linkName: link.name, linkHost: link.hostname ?? link.host, linkIcon: link.icon }, { events: { updateState: changed }, canCancel: [''] })
+	} catch (error) {
+		failed(vm, error)
+	}
+}
+
+/**
+ * @param {object} vm the desktop
+ * @param {object} app a DesktopApp of kind 'link'
+ * @param {() => void} changed called when the link is gone
+ */
+export function removeLink(vm, app, changed) {
+	vm.$buefy.dialog.confirm({
+		title: vm.$t('Attention'),
+		message: escape(vm.$t('Remove the link {name}?', { name: app.title })),
+		type: 'is-dark',
+		confirmText: vm.$t('Remove'),
+		cancelText: vm.$t('Cancel'),
+		onConfirm: async () => {
+			try {
+				// the account's links are one list, saved whole (mixins/app/Business_LinkApp.js)
+				const list = (await vm.$api.users.getLinkAppDetail()).data.data || []
+				await vm.$api.users.saveLinkAppDetail(JSON.stringify(list.filter(link => link.name !== app.raw.name)))
+				changed()
+			} catch (error) {
+				failed(vm, error)
+			}
+		},
+	})
+}
+
+/**
+ * Adding and updating apps, as the Classic dashboard's "+" menu does.
+ * @param {object} vm the desktop
+ * @param {'custom'|'git'|'updateAll'|'images'} what which one
+ * @param {() => void} changed called when the app list may have changed
+ */
+export async function openInstall(vm, what, changed) {
+	try {
+		if (what === 'custom') {
+			const [{ default: AppPanel }, networks] = await Promise.all([import('@/components/Apps/AppPanel.vue'), vm.$api.container.getNetworks()])
+			openWindow(vm, AppPanel, { id: '0', state: 'install', configData: { networks: networks.data.data, memory: vm.$store.state.hardwareInfo?.mem }, storeId: 0, settingData: {} }, { events: { updateState: changed }, canCancel: [''], customClass: 'app-panel' })
+		} else if (what === 'git') {
+			const { default: GitAppModal } = await import('@/components/Apps/GitAppModal.vue')
+			// only its own buttons close it: its Cancel deletes an app registered and never deployed
+			openWindow(vm, GitAppModal, {}, { canCancel: [] })
+		} else if (what === 'updateAll') {
+			const { default: UpdateAllModal } = await import('@/components/Apps/UpdateAllModal.vue')
+			openWindow(vm, UpdateAllModal)
+		} else if (what === 'images') {
+			vm.$buefy.toast.open({ message: vm.$t('Checking every app for a newer image…') })
+			const { imageUpdateSummary } = await import('@/components/Apps/imageUpdateSummary')
+			// one round trip per image: a long app list takes minutes
+			const result = (await vm.$openAPI.appManagement.app.checkImageUpdates({ timeout: 5 * 60 * 1000 })).data.data
+			changed()
+			for (const toast of imageUpdateSummary(result))
+				vm.$buefy.toast.open({ message: escape(vm.$t(toast.message, toast.params)), type: toast.type, duration: toast.duration || undefined })
+		}
+	} catch (error) {
+		failed(vm, error, what === 'images' ? vm.$t('Could not check for image updates.') : '')
+	}
+}
+
+/**
+ * Restarting or shutting down the box itself, after asking (TopBar.power).
+ * @param {object} vm the desktop
+ * @param {'restart'|'off'} what which one
+ */
+export function powerBox(vm, what) {
+	const restart = what === 'restart'
+	vm.$buefy.dialog.confirm({
+		title: vm.$t(restart ? 'Restart the box?' : 'Shut down the box?'),
+		message: escape(vm.$t(restart
+			? 'Every app stops for a minute or two, for everyone using the box.'
+			: 'Every app stops, for everyone using the box. It has to be switched on again by hand.')),
+		type: 'is-danger',
+		confirmText: vm.$t(restart ? 'Restart' : 'Shutdown'),
+		cancelText: vm.$t('Cancel'),
+		onConfirm: async () => {
+			try {
+				const res = await vm.$api.sys.power(restart ? 'restart' : 'off')
+				if (res.data.success !== 200)
+					throw new Error(res.data.message || vm.$t('Failed to perform power operation.'))
+				vm.$buefy.toast.open({
+					message: vm.$t(restart ? 'Restarting now. Please wait for about 90 seconds.' : 'Now shutting down. Please wait for about 30 seconds before cutting off the power.'),
+					duration: 90000,
+				})
+				if (restart) {
+					// the page comes back by itself once the box answers again
+					const timer = setInterval(() => {
+						vm.$api.users.getUserStatus().then((status) => {
+							if (status.data.data.initialized) {
+								clearInterval(timer)
+								location.reload()
+							}
+						}).catch(() => {})
+					}, 30000)
+				}
+			} catch (error) {
+				failed(vm, error, vm.$t('Failed to perform power operation.'))
+			}
+		},
+	})
+}

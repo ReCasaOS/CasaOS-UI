@@ -22,11 +22,11 @@
 			<div class="dk-tray">
 				<slot name="tray" />
 				<HealthDot v-if="health" :announce="!healthShownElsewhere" class="dk-tray-health" compact :health="health" />
-				<div v-if="stats && stats.available && stats.sample" :aria-label="$t('CPU {cpu}%, RAM {ram}%', { cpu, ram })"
-					class="dk-meters" :class="{ 'is-stale': stats.stale }" role="img">
+				<button v-if="stats && stats.available && stats.sample" :aria-label="$t('CPU {cpu}%, RAM {ram}%', { cpu, ram })"
+					class="dk-meters dk-hover" :class="{ 'is-stale': stats.stale }" type="button" @click.stop="$emit('openMonitor')">
 					<span class="dk-meter-row"><span class="dk-meter-name">{{ $t('CPU') }}</span><span class="dk-meter-track"><span class="dk-meter-fill is-accent" :style="{ width: `${cpu}%` }"></span></span></span>
 					<span class="dk-meter-row"><span class="dk-meter-name">{{ $t('RAM') }}</span><span class="dk-meter-track"><span class="dk-meter-fill" :style="{ width: `${ram}%` }"></span></span></span>
-				</div>
+				</button>
 				<button ref="clock" :aria-expanded="String(calendar)" class="dk-task-clock dk-hover" type="button" @click.stop="calendar = !calendar">
 					<span class="dk-clock-time">{{ time }}</span>
 					<span class="dk-clock-date">{{ date }}</span>
@@ -57,7 +57,7 @@ export default {
 		health: { type: Object, default: null }, // stats/health.js: the dot in the tray // the stats source: CPU and RAM meters when it is available
 		locale: { type: String, default: () => (typeof navigator !== 'undefined' && navigator.language) || 'en-GB' },
 	},
-	emits: ['toggleStart', 'search', 'open', 'menu'],
+	emits: ['toggleStart', 'search', 'open', 'menu', 'openMonitor'],
 	data() {
 		return { calendar: false }
 	},

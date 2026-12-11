@@ -18,8 +18,13 @@ describe('the tools an account may open', () => {
 
 	it('is all eight for the owner', () => {
 		expect(toolsFor(owner).map(tool => tool.ref).sort()).toEqual(
-			['tool:appstore', 'tool:files', 'tool:logs', 'tool:stats', 'tool:storage', 'tool:terminal', 'tool:vms'],
+			['tool:appstore', 'tool:files', 'tool:logs', 'tool:monitor', 'tool:stats', 'tool:storage', 'tool:terminal', 'tool:vms'],
 		)
+	})
+
+	it('has the System monitor for an account with the system right only', () => {
+		expect(toolsFor({ ...family, canReadModule: m => m === 'system' }).map(tool => tool.ref)).toContain('tool:monitor')
+		expect(toolsFor(family).map(tool => tool.ref)).not.toContain('tool:monitor')
 	})
 })
 

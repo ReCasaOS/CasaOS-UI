@@ -87,6 +87,9 @@
 			<button class="dk-start-signout dk-hover" type="button" @click="signOut">
 				{{ $t('Sign out') }}
 			</button>
+			<button v-if="owner" :aria-label="$t('Power')" class="dk-start-power dk-hover" :title="$t('Power')" type="button" @click.stop="$emit('power', { x: $event.clientX, y: $event.clientY })">
+				<svg aria-hidden="true" height="17" viewBox="0 0 24 24" width="17"><path d="M12 3v9M6.3 7.2a8 8 0 1011.4 0" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" /></svg>
+			</button>
 		</div>
 	</div>
 </template>
@@ -119,8 +122,9 @@ export default {
 		initialQuery: { type: String, default: '' }, // a letter typed on the desktop opened Start
 		look: { type: Object, default: () => ({ biggerText: false, highContrast: false, light: 'auto' }) }, // ui/look.js
 		theme: { type: String, default: 'aurora' }, // the account's look (layout.theme)
+		owner: { type: Boolean, default: false }, // may restart or shut down the box
 	},
-	emits: ['open', 'close', 'leave', 'menu', 'settings', 'action', 'web', 'look', 'theme', 'account', 'exportDesktop', 'importDesktop'],
+	emits: ['open', 'close', 'leave', 'menu', 'settings', 'action', 'web', 'look', 'theme', 'account', 'power', 'exportDesktop', 'importDesktop'],
 	data() {
 		return { query: this.initialQuery, themes: THEME_ROWS }
 	},
@@ -397,6 +401,12 @@ export default {
 	gap: 10px;
 	padding: 4px 8px 4px 4px;
 	text-align: left;
+}
+
+.dk-start-foot .dk-start-power {
+	display: flex;
+	align-items: center;
+	padding: 9px 10px;
 }
 
 .dk-start-foot button {

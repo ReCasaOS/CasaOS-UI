@@ -5,6 +5,9 @@
 			<button ref="customise" :aria-expanded="String(customizing)" :aria-label="$t('Customise this panel')" class="dk-box-btn dk-hover" type="button" @click="customizing = !customizing">
 				<svg aria-hidden="true" height="16" viewBox="0 0 24 24" width="16"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" /><circle cx="16" cy="7" fill="none" r="2" stroke="currentColor" stroke-width="1.8" /><circle cx="10" cy="17" fill="none" r="2" stroke="currentColor" stroke-width="1.8" /></svg>
 			</button>
+			<button :aria-label="$t('Open Task Manager')" class="dk-box-btn dk-hover" type="button" @click="$emit('openMonitor')">
+				<svg aria-hidden="true" height="16" viewBox="0 0 24 24" width="16"><path d="M14 4h6v6M20 4l-8 8M18 14v6H4V6h6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" /></svg>
+			</button>
 		</div>
 
 		<div v-if="customizing" ref="custom" :aria-label="$t('Customise this panel')" class="dk-box-custom dk-glass" role="dialog" @keydown.esc.stop="closeCustom">
@@ -106,7 +109,7 @@ export default {
 		gpuApps: { type: Array, default: () => [] },
 		health: { type: Object, default: null }, // stats/health.js // titles of the apps given the graphics card
 	},
-	emits: ['parts'],
+	emits: ['parts', 'openMonitor'],
 	data() {
 		return { customizing: false, partList: PARTS, DRIVE_WORDS }
 	},

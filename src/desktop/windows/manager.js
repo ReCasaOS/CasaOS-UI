@@ -41,7 +41,7 @@ export function snapZone(x, y, width, height) {
 	return null
 }
 
-const SIZES = { app: [760, 480], folder: [470, 330], files: [900, 560], page: [1000, 640] }
+const SIZES = { app: [760, 480], folder: [470, 330], monitor: [1080, 680], files: [900, 560], page: [1000, 640] }
 
 /**
  * @param {{ width: number, height: number }} viewport the desktop's size

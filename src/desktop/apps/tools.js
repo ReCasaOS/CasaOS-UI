@@ -9,6 +9,7 @@ const TOOLS = [
 	{ id: 'terminal', page: 'terminal', title: 'Terminal', glyph: 'console', may: g => g.canWrite },
 	{ id: 'logs', page: 'logs', title: 'Logs', icon: () => assetUrl('/img/app/logs.svg'), may: g => g.canWrite },
 	{ id: 'storage', title: 'Storage', glyph: 'harddisk', may: g => g.canReadModule('storage') },
+	{ id: 'monitor', title: 'Task Manager', glyph: 'chart-line', may: g => g.canReadModule('system') },
 	{ id: 'stats', page: 'stats', title: 'Statistics', icon: () => assetUrl('/img/app/stats.svg'), may: g => g.canReadModule('system') },
 	{ id: 'vms', page: 'vms', title: 'Virtual Machines', icon: () => assetUrl('/img/app/vms.svg'), may: g => g.canReadModule('vm') },
 ]
@@ -31,10 +32,10 @@ export function toolsFor(getters) {
 }
 
 /**
- * Opens a tool in the desktop: Files in a window of its own, a tool with a
+ * Opens a tool in the desktop: Files and the Task Manager in windows of their own, a tool with a
  * page of its own (App Store, Terminal, Logs…) as that page in a window, Storage as its dialog.
  * @param {string} id the tool's id (the part after `tool:`)
- * @param {{ openFiles?: Function, homeShowFiles?: Function, openPageWindow?: (page: string) => void, store: object, buefy: object, eventBus: object }} ctx what the desktop has at hand
+ * @param {{ openFiles?: Function, homeShowFiles?: Function, openMonitor?: Function, openPageWindow?: (page: string) => void, store: object, buefy: object, eventBus: object }} ctx what the desktop has at hand
  */
 export function openTool(id, ctx) {
 	switch (id) {
@@ -59,6 +60,9 @@ export function openTool(id, ctx) {
 			break
 		case 'storage':
 			ctx.eventBus.$emit('casaUI:openStorageManager')
+			break
+		case 'monitor':
+			ctx.openMonitor?.()
 			break
 	}
 }
