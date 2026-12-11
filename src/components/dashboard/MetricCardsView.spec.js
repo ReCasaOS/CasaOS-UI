@@ -71,7 +71,8 @@ describe('metric cards', () => {
 		expect(text(wrapper, 'mem')).toContain('1.5 GB free')
 		expect(text(wrapper, 'storage')).toContain('100 GB')
 		expect(wrapper.find('[data-key="storage"] .card-value').text()).toMatch(/^40 %\s*40 GB used$/)
-		expect(text(wrapper, 'storage')).toContain('60 GB free · 3 disks')
+		expect(text(wrapper, 'storage')).toContain('60 GB free')
+		expect(wrapper.find('[data-key="storage"] button.drives-toggle').text()).toBe('3 drives')
 		expect(text(wrapper, 'storage')).toContain('Read 1 MB/s')
 		expect(text(wrapper, 'storage')).toContain('Write 2 KB/s')
 		expect(text(wrapper, 'net')).toContain('eth0')
@@ -212,26 +213,59 @@ describe('metric cards', () => {
 		expect(pool.find('.card-reason').text()).toBe('tank Degraded')
 	})
 
-	it('counts one disk in the singular, and the ZFS pools as no disk', () => {
-		const one = cards({ drives: [drives[0], { key: 'zfs_tank', name: 'tank', role: 'zfs', health: 'passed' }] })
-		expect(text(one, 'storage')).toContain('60 GB free · 1 disk')
+	it('counts one disk in the singular, and a ZFS pool as no disk', () => {
+		expect(text(cards({ drives: [drives[0]] }), 'storage')).toContain('60 GB free · 1 disk')
+		expect(text(cards({ drives: [{ key: 'zfs_tank', name: 'tank', role: 'zfs', health: 'passed' }] }), 'storage')).not.toContain('disk')
 	})
 
-	it('lists each drive in the Storage card with what it holds, from two drives on, four at most', () => {
-		const rows = [
-			{ ...drives[0], percent: 19, detail: '174 GB / 876 GB' },
-			{ ...drives[1], percent: 10, detail: '204 MB / 1.93 GB' },
-		]
+	const rows = [
+		{ ...drives[0], percent: 19, detail: '174 GB / 876 GB' },
+		{ ...drives[1], percent: 10, detail: '204 MB / 1.93 GB' },
+	]
+	// v-show, read off the element: isVisible() needs a wrapper attached to a document
+	const listed = card => card.find('.drive-list').element.style.display !== 'none'
+
+	it('folds the drive list at first, behind a button that says how many drives there are', () => {
 		const two = cards({ drives: rows }).find('[data-key="storage"]')
+		const toggle = two.find('button.drives-toggle')
+		expect(toggle.text()).toBe('2 drives')
+		expect(toggle.attributes('type')).toBe('button')
+		expect(toggle.attributes('aria-expanded')).toBe('false')
+		// hidden, not absent: aria-controls keeps its target
+		expect(two.find(`#${toggle.attributes('aria-controls')}`).classes()).toContain('drive-list')
+		expect(listed(two)).toBe(false)
+		// the count is the button's: not said twice on the line
+		expect(two.text()).not.toContain('2 disks')
 		expect(two.findAll('.drive-list li').map(li => li.text())).toEqual(['System drive174 GB / 876 GB', 'Data 1 (sdb)204 MB / 1.93 GB'])
 		expect(two.find('.drive-list .card-bar span').attributes('style')).toContain('width: 19%')
+	})
 
-		// one drive is the card's own figure, said once
-		expect(cards({ drives: rows.slice(0, 1) }).find('.drive-list').exists()).toBe(false)
+	it.each([true, false])('unfolds to every drive and folds back without opening the card (canWrite %s)', async (canWrite) => {
+		const nine = Array.from({ length: 9 }, (_, i) => ({ key: `sd${i}`, name: `Data ${i}`, role: 'data', health: 'passed', percent: i }))
+		const wrapper = cards({ drives: nine, canWrite })
+		const storage = wrapper.find('[data-key="storage"]')
+		const toggle = storage.find('button.drives-toggle')
+		await toggle.trigger('click')
+		expect(toggle.attributes('aria-expanded')).toBe('true')
+		expect(listed(storage)).toBe(true)
+		// all of them, with no count of the rest
+		expect(storage.findAll('.drive-list li')).toHaveLength(9)
+		await toggle.trigger('click')
+		expect(toggle.attributes('aria-expanded')).toBe('false')
+		expect(listed(storage)).toBe(false)
+		expect(wrapper.emitted('open')).toBeUndefined()
+	})
 
-		const many = cards({ drives: [...rows, { ...drives[2], percent: 5 }, { key: 'sdd', name: 'D', percent: 1 }, { key: 'sde', name: 'E', percent: 1 }, { key: 'sdf', name: 'F', percent: 1 }] })
-		expect(many.findAll('.drive-list li')).toHaveLength(5)
-		expect(many.find('.drive-list li:last-child').text()).toBe('+2')
+	it('has neither list nor button for one drive, the card\u2019s own figure', () => {
+		const storage = cards({ drives: rows.slice(0, 1) }).find('[data-key="storage"]')
+		expect(storage.find('.drive-list').exists()).toBe(false)
+		expect(storage.find('button').exists()).toBe(false)
+	})
+
+	it('keeps the button beside the line of a drive that is full', () => {
+		const foot = cards({ drives: [drives[0], { ...drives[1], percent: 95 }] }).find('.storage-foot')
+		expect(foot.find('.card-reason').text()).toBe('Data 1 (sdb) 95 % full')
+		expect(foot.find('button.drives-toggle').text()).toBe('2 drives')
 	})
 
 	it('writes the CPU units the way the interface language does', () => {
@@ -381,6 +415,11 @@ describe('metric cards texts', () => {
 		expect(fr['{name} {percent} % full']).toBe('{name} plein à {percent} %')
 		expect(pt['{name} {percent} % full']).toBe('{name} {percent} % cheio')
 		expect(fr['{count} core']).toBe('{count} cœur')
+		expect(fr['{count} drives']).toBe('{count} disques')
+		expect(pt['{count} drives']).toBe('{count} unidades')
+		for (const [file, mod] of Object.entries(import.meta.glob('../../assets/lang/*.json', { eager: true }))) {
+			expect(mod.default['{count} drives'], file).toBeTruthy()
+		}
 		for (const lang of [en, fr, pt]) {
 			for (const key of ['High (load)', 'High (memory)', '{name} {percent} % full', '{count} core', 'Almost full', 'today (short)', 'load', 'the last one', 'failed (last backup)', '{count} disk', '{count} disk failed', '{count} disks failed', 'The curves come with the first minute of history.', 'Read {speed}', 'Write {speed}', 'no measure yet', '{free} free']) {
 				expect(lang[key], key).toBeTruthy()

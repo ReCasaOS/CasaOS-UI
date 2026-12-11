@@ -4348,6 +4348,7 @@
   "the last one": "o último",
   "failed (last backup)": "falhou",
   "{count} disk": "{count} disco",
+  "{count} drives": "{count} unidades",
   "{count} disk failed": "{count} disco com falha",
   "{count} disks failed": "{count} discos com falha",
   "The curves come with the first minute of history.": "As curvas chegam com o primeiro minuto de histórico.",
