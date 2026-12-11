@@ -1,0 +1,139 @@
+// Every app, link and tool an account may open, in one list of DesktopApps:
+//   { ref, title, icon, glyph, kind: 'app'|'link'|'tool', status, url: string|null, raw }
+// ref: an app's name, `link:<name>`, `tool:<id>`. The same apps as the Classic dashboard
+// (AppSection.getList): v2 apps of the app grid, the account's link apps, the built-in tools.
+import { webScheme } from '@/mixins/app/webScheme'
+import { toolsFor } from './tools'
+
+/**
+ * The address of an app's web page, built as Business_OpenThirdApp.openThirdApp builds it.
+ * @param {object} item an app grid item
+ * @param {string} baseIp the box's address
+ * @returns {string|null} null when the app has no web page (no port, page or host of its own)
+ */
+export function appUrl(item, baseIp) {
+	const port = item.port ? String(item.port) : ''
+	const index = item.index || ''
+	// a host of its own counts, the box's own address does not: that would be the dashboard
+	const ownHost = item.hostname && item.hostname !== baseIp
+	if (!port && !index && !ownHost)
+		return null
+	return `${webScheme(item.scheme)}://${item.hostname || baseIp}${port ? `:${port}` : ''}${index}`
+}
+
+function titleOf(title, lang, name) {
+	return title?.custom || title?.[lang] || title?.en_us || title?.en_US || name
+}
+
+const statusOf = status => (status === 'running' ? 'running' : status ? 'stopped' : 'unknown')
+
+// a link opens at an http(s) address, or one without a scheme ("//box:5000", as the link panel
+// suggests); javascript:, data:, file: and the like never
+function safeLink(url) {
+	// the browser drops tabs and line breaks anywhere in an address, and control characters and
+	// spaces at its ends: they are dropped first, so none can hide a scheme
+	// eslint-disable-next-line no-control-regex
+	const clean = String(url).replace(/[\t\n\r]/g, '').replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '')
+	const scheme = /^([a-z][a-z\d+.-]*):/i.exec(clean)
+	return !scheme || ['http', 'https'].includes(scheme[1].toLowerCase()) ? clean : ''
+}
+
+// link apps saved in the old shape (type, host, state), once per name (Business_LinkApp)
+function linkApps(links) {
+	const seen = new Set()
+	return (links || []).filter((link) => {
+		if (!link?.name || seen.has(link.name))
+			return false
+		seen.add(link.name)
+		return true
+	}).map((link) => {
+		const url = safeLink(link.hostname ?? link.host ?? '')
+		return {
+			ref: `link:${link.name}`,
+			title: link.name,
+			icon: link.icon || '',
+			glyph: '',
+			kind: 'link',
+			status: statusOf(link.status ?? link.state ?? 'running'),
+			url: url || null,
+			raw: link,
+		}
+	})
+}
+
+/**
+ * @param {{ grid: object[], links: object[], getters: object, lang: string, baseIp: string }} input
+ *   grid: the app grid (getAppGrid), links: the account's link apps, getters: the store's getters
+ * @returns {object[]} DesktopApps sorted by title
+ */
+export function buildCatalog({ grid, links, getters, lang, baseIp }) {
+	const apps = (grid || []).filter(item => item.app_type === 'v2app').map(item => ({
+		ref: item.name,
+		title: titleOf(item.title, lang, item.name),
+		icon: item.icon || '',
+		glyph: '',
+		kind: 'app',
+		status: statusOf(item.status),
+		url: appUrl(item, baseIp),
+		raw: item,
+	}))
+	return [...apps, ...linkApps(links), ...toolsFor(getters)]
+		.sort((a, b) => a.title.localeCompare(b.title))
+}
+
+const cacheKey = username => `recasaos.desktop.apps.${username}`
+
+function langOf() {
+	try {
+		return localStorage.getItem('lang') || 'en_us'
+	} catch {
+		return 'en_us'
+	}
+}
+
+/**
+ * The account's apps as the last complete reading found them, for the first paint only (until the
+ * box answers); empty when there is none.
+ * @param {object} vm the desktop
+ * @param {string} username the account
+ * @returns {object[]} DesktopApps
+ */
+export function cachedCatalog(vm, username) {
+	try {
+		const saved = JSON.parse(localStorage.getItem(cacheKey(username)) || 'null')
+		if (!saved || !Array.isArray(saved.grid) || !Array.isArray(saved.links))
+			return []
+		return buildCatalog({ grid: saved.grid, links: saved.links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp })
+	} catch {
+		return []
+	}
+}
+
+/**
+ * Reads the apps and links from the box; either read failing still gives the other and the tools.
+ * @param {object} vm a component with $openAPI, $api, $store and $baseIp
+ * @param {string} username the account (its list is kept for the next first paint)
+ * @returns {Promise<{ apps: object[], complete: boolean }>} the DesktopApps; complete only when both
+ *   reads answered and the account's rights are confirmed. An incomplete list must not be used to
+ *   drop anything from the account's layout (AppSection guards its app order the same way).
+ */
+export async function loadCatalog(vm, username) {
+	let complete = vm.$store.state?.roleConfirmed !== false
+	const failed = () => {
+		complete = false
+		return []
+	}
+	const [grid, links] = await Promise.all([
+		vm.$openAPI.appGrid.getAppGrid().then(res => res.data.data || []).catch(failed),
+		vm.$api.users.getLinkAppDetail().then(res => res.data.data || []).catch(failed),
+	])
+	// not for an account signed out meanwhile (its data was forgotten)
+	if (complete && username && vm.$store.state?.user?.username === username) {
+		try {
+			localStorage.setItem(cacheKey(username), JSON.stringify({ grid, links }))
+		} catch {
+			// a full or blocked storage only costs the quick first paint
+		}
+	}
+	return { apps: buildCatalog({ grid, links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp }), complete }
+}
