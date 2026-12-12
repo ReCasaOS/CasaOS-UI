@@ -498,7 +498,7 @@ describe('the Docker cleanup window', () => {
 	})
 
 	it('has every one of its sentences in English and in French', () => {
-		for (const key of ['Docker cleanup', 'Images of no installed app', 'Volumes of no installed app', 'Delete the ticked volumes ({count})', 'made by {app}', 'size unknown', 'Review', 'Keep', 'Kept images', 'Stop keeping', 'Leave this image out of the list and out of every cleanup']) {
+		for (const key of ['Docker cleanup', 'Images of no installed app', 'Volumes of no installed app', 'Delete the ticked volumes ({count})', 'made by {app}', 'size unknown', 'Review', 'Keep', 'Kept images', 'Stop keeping', 'Leave this image out of the list and out of every cleanup', 'Images you keep stay on the disk: they are left out of the list of images above, and no cleanup deletes them, the weekly one included. The tags shown are those it had when you kept it. A rebuilt image is a new image: it is listed again.']) {
 			expect(en[key], key).toBe(key)
 			expect(fr[key], key).toBeTruthy()
 			expect(fr[key], key).not.toBe(key)

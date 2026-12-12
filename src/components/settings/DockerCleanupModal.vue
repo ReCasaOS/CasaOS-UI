@@ -168,7 +168,7 @@
 						{{ $t('Kept images') }}
 					</div>
 					<div class="is-size-7 _has-text-gray mb-2">
-						{{ $t('Images you keep stay on the disk: they are left out of the list of images above, and no cleanup deletes them, the weekly one included. A rebuilt image is a new image: it is listed again.') }}
+						{{ $t('Images you keep stay on the disk: they are left out of the list of images above, and no cleanup deletes them, the weekly one included. The tags shown are those it had when you kept it. A rebuilt image is a new image: it is listed again.') }}
 					</div>
 					<div v-for="image in keptImages" :key="image.id" class="docker-cleanup__item is-flex is-align-items-center is-flex-wrap-wrap is-gap-1" data-kept-image>
 						<span class="docker-cleanup__mono is-flex-grow-1">

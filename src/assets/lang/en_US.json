@@ -3940,7 +3940,7 @@
   "Kept images": "Kept images",
   "Stop keeping": "Stop keeping",
   "Leave this image out of the list and out of every cleanup": "Leave this image out of the list and out of every cleanup",
-  "Images you keep stay on the disk: they are left out of the list of images above, and no cleanup deletes them, the weekly one included. A rebuilt image is a new image: it is listed again.": "Images you keep stay on the disk: they are left out of the list of images above, and no cleanup deletes them, the weekly one included. A rebuilt image is a new image: it is listed again.",
+  "Images you keep stay on the disk: they are left out of the list of images above, and no cleanup deletes them, the weekly one included. The tags shown are those it had when you kept it. A rebuilt image is a new image: it is listed again.": "Images you keep stay on the disk: they are left out of the list of images above, and no cleanup deletes them, the weekly one included. The tags shown are those it had when you kept it. A rebuilt image is a new image: it is listed again.",
   "Clean up every week": "Clean up every week",
   "On Sunday night, the box frees the old app versions and the build cache by itself. Images and volumes of no app stay your choice: they are only ever deleted here, after a list.": "On Sunday night, the box frees the old app versions and the build cache by itself. Images and volumes of no app stay your choice: they are only ever deleted here, after a list.",
   "Next run: {date}": "Next run: {date}",
