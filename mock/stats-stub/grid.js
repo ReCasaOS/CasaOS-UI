@@ -573,6 +573,7 @@ function cleanup(verb, path, body, state) {
 	if (verb === 'DELETE' && path === '/v2/app_management/cleanup/build-cache') {
 		const size = left.build_cache
 		left.build_cache = 0
+		left.build_cache_shared = 0
 		return { status: 200, body: { data: { removed: [], refused: {}, size } } }
 	}
 	if (verb === 'POST' && path === '/v2/app_management/cleanup/images') {
@@ -615,6 +616,8 @@ function newCleanup() {
 	return {
 		old: { count: 4, size: 2.1 * GIB },
 		build_cache: 0.85 * GIB,
+		// part of it shared with an image built from a repository (CasaOS#314)
+		build_cache_shared: 0.6 * GIB,
 		held: '',
 		autoUpdate: {
 			apps: ['jellyfin'],
