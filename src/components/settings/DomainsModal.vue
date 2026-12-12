@@ -391,7 +391,10 @@ export default {
 			// an older core, which says nothing of dns, is sent no check
 			const check = this.view.dns ? [this.method] : []
 			if (this.editing) {
-				return this.run(() => this.$api.domains.edit(this.editing, this.form.app, port, ...check), error => this.$t('The app was not changed: {error}', { error }), () => this.cancelEdit())
+				// the check the domain has is not sent again: changing its app needs no token, even after a restore
+				const had = this.view.domains.find(d => d.host === this.editing)?.challenge || 'http'
+				const changed = check.filter(c => c !== had)
+				return this.run(() => this.$api.domains.edit(this.editing, this.form.app, port, ...changed), error => this.$t('The app was not changed: {error}', { error }), () => this.cancelEdit())
 			}
 			return this.run(() => this.$api.domains.add(this.form.host.trim(), this.form.app, port, ...check), error => this.$t('The domain was not added: {error}', { error }), () => {
 				this.form.host = ''

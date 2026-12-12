@@ -402,7 +402,17 @@ describe('the check of a domain', () => {
 		expect(wrapper.find('[data-domain-method-dns] input').element.checked).toBe(true)
 		await wrapper.find('[data-domain-save]').trigger('click')
 		await flushPromises()
-		expect(edit).toHaveBeenCalledWith('jellyfin.example.com', 'jellyfin', '', 'dns')
+		expect(edit).toHaveBeenCalledWith('jellyfin.example.com', 'jellyfin', '')
+	})
+
+	it('keeps DNS when the app changes while the token is missing, after a restore', async () => {
+		const edit = answer(viewOf([{ ...served, challenge: 'dns' }], dnsOf()))
+		const wrapper = await open({ list: answer(viewOf([{ ...served, challenge: 'dns' }], dnsOf())), edit })
+		await wrapper.find('[data-domain="jellyfin.example.com"] [data-domain-edit]').trigger('click')
+		expect(wrapper.find('[data-domain-method-dns] input').element.checked).toBe(true)
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		expect(edit).toHaveBeenCalledWith('jellyfin.example.com', 'jellyfin', '')
 	})
 
 	it('is not asked of a core that says nothing of DNS', async () => {
