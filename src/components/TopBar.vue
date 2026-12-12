@@ -264,6 +264,8 @@
 											</div>
 											<!--  Show other Docker container app(s) Switch End  -->
 
+											<DesktopModeRow :bar-data="barData" :out="settingsRowOut('desktopMode')" @save="saveData" />
+
 											<!-- Beta dashboard Switch Start: the dashboard shows the modules, which an account without a right does not read -->
 											<div v-if="readsAModule"
 												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('betaDashboard') }">
@@ -1156,6 +1158,7 @@
 import escape from 'lodash/escape'
 import { defineAsyncComponent } from 'vue'
 import messages from '@/assets/lang'
+import DesktopModeRow from '@/desktop/DesktopModeRow.vue'
 import events from '@/events/events'
 import { readThemePreference, setThemePreference } from '@/mixins/app/themePreference'
 import { mixin } from '@/mixins/mixin'
@@ -1200,6 +1203,7 @@ export default {
 	name: 'TopBar',
 	components: {
 		AccountPanel,
+		DesktopModeRow,
 	},
 	mixins: [mixin],
 	props: {
