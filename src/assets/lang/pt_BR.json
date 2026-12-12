@@ -4625,6 +4625,7 @@
   "Local network and VPN only": "Rede local e VPN apenas",
   "Use this name for the dashboard": "Usar este nome para o painel",
   "It opens the dashboard, under the same rule: on your local network and through a VPN only, unless you keep the dashboard open to the internet.": "Ele abre o painel, com a mesma regra: na sua rede local e por uma VPN apenas, a menos que você mantenha o painel aberto à internet.",
+  "Pick a name no app has used: a browser that opened an app by that name may keep running part of it there.": "Escolha um nome que nenhum app usou: um navegador que abriu um app por esse nome pode continuar executando parte dele ali.",
   "You are connected from outside your network: turn this on from home or through your VPN, or it would cut you off.": "Você está conectado de fora da sua rede: ative isto de casa ou pela sua VPN, senão perderia o acesso.",
   "Cut off? From the box's console, set \"dashboard_public\": true in /var/lib/casaos/domains/domains.json, then restart casaos.": "Sem acesso? No console da máquina, coloque \"dashboard_public\": true em /var/lib/casaos/domains/domains.json e reinicie o casaos.",
   "{app}, port {port}": "{app}, porta {port}",

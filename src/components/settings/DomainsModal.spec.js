@@ -485,6 +485,7 @@ describe('local-only domains and the dashboard\'s own name', () => {
 		expect(wrapper.find('[data-domain-app]').exists()).toBe(false)
 		expect(wrapper.find('[data-domain-port]').exists()).toBe(false)
 		expect(wrapper.find('[data-domain-dashboard-passkeys]').text()).toContain('A passkey works only under the name it was made under.')
+		expect(wrapper.find('[data-domain-dashboard-hint]').text()).toContain('Pick a name no app has used')
 		await wrapper.find('[data-domain-save]').trigger('click')
 		await flushPromises()
 		expect(add).toHaveBeenCalledWith('box.other.org', '', '', 'http', { local_only: false, dashboard: true })
