@@ -124,6 +124,8 @@ export default {
 		alertBadge.load()
 	},
 	beforeUnmount() {
+		// a settlement still waiting for the box finds its round gone, and leaves the cards and toasts alone
+		this.settleRound = (this.settleRound || 0) + 1
 		alertBadge.stop()
 		this.destroyUIEventBus()
 		this.dropTelemetryNotice?.()
@@ -650,6 +652,9 @@ export default {
 					return [this.$t('Unpacking the image'), ...several].join(' · ')
 				case 'check':
 					return this.$t('Checking the new version for vulnerabilities')
+				// the app is stopped and its data copied, before an update
+				case 'copy':
+					return this.$t('Copying the app\'s data before the update')
 				case 'create':
 					return this.$t('Creating the containers')
 				case 'start':
@@ -671,8 +676,11 @@ export default {
 				return
 			}
 
-			const afterTheImages = step => step === 'check' || step === 'create' || step === 'start'
+			const afterTheImages = step => step === 'check' || step === 'copy' || step === 'create' || step === 'start'
+			// a backup's title comes already worded: "Installing" before it said the wrong thing
+			const isBackup = String(res.name).startsWith('backup:') || String(res.name).startsWith('restore:')
 
+			let opened = false
 			if (!this.noticesData[res.name]) {
 				// A step alone opens nothing. A restore that installs the app goes through
 				// the same steps with no install around them, so nothing would ever take
@@ -682,8 +690,6 @@ export default {
 					return
 				}
 
-				// a backup's title comes already worded: "Installing" before it said the wrong thing
-				const isBackup = String(res.name).startsWith('backup:') || String(res.name).startsWith('restore:')
 				const data = {
 					title: isBackup ? res.title : this.$t('Installing {title}', { title: res.title }),
 					icon: res.icon,
@@ -695,16 +701,23 @@ export default {
 					operate: false,
 				}
 				this.addNotice(data, res.name)
-
-				// The page can load half way through an install, and the first thing it
-				// hears is then a frame of the download: a figure, which went up as the
-				// bare number. It is worded below like any other frame.
-				if (res.type !== 'pull') {
-					return
-				}
+				opened = true
 			}
 
 			const card = this.noticesData[res.name]
+			// The app whose operation this card follows (see settleProgressCards), new card or one left up.
+			// An error follows none, also one that lands on the card of an app named "<app>error"; nor does
+			// a recreate the dashboard asked for, which no operation holds.
+			card.follows = res.success === false || res.recreate
+				? undefined
+				: isBackup ? String(res.name).replace(/^[^:]*:/, '') : res.name
+
+			// The page can load half way through an install, and the first thing it
+			// hears is then a frame of the download: a figure, which went up as the
+			// bare number. It is worded below like any other frame.
+			if (opened && res.type !== 'pull') {
+				return
+			}
 			if (res.message === '') {
 				return
 			}
@@ -747,11 +760,61 @@ export default {
 			}
 		},
 
+		// The bus keeps nothing for a page that is away: what it said while the socket was down
+		// is lost. A dashboard opened through a proxy that an update stops (CasaOS#307: Nginx
+		// Proxy Manager, updated with a copy of its data) hears neither the start nor the end
+		// of that update, and its card stayed on the last frame it heard until a reload. Once
+		// the socket is back, a card whose app nothing runs on any more is over.
+		// shortcut: a container's recreate (PATCH /container/{id}) holds no operation. The one AppCard
+		// asks for carries its tag and its card is left alone; one another client asks for is closed
+		// by a reconnect in the middle of it. List it in /operations, under the visibility of its
+		// container, if that matters.
+		async settleProgressCards() {
+			// only the last reconnect's answer counts: an older one can land after it
+			const round = this.settleRound = (this.settleRound || 0) + 1
+			// The answer is for the moment the box was asked: a card opened, replaced or moved on
+			// while it answered heard its operation since, and stays.
+			const asked = Object.entries(this.noticesData).map(([name, card]) => ({ name, card, content: card.content }))
+			// no envelope: the body is {operations, os_upgrade_open}
+			const ask = async () => (await this.$api.backup.getOperations()).data.operations
+			let operations
+			try {
+				// A proxy that has just come back can answer 502 once: one more try, a little later, unless
+				// the page has gone or reconnected since (the request would go out under another session).
+				operations = await ask().catch(() => new Promise(resolve => setTimeout(resolve, 3000))
+					.then(() => (round === this.settleRound ? ask() : undefined)))
+			} catch {
+				return // no answer: the cards wait for their events, as before
+			}
+			if (round !== this.settleRound || !Array.isArray(operations)) {
+				return
+			}
+
+			const running = new Set(operations.map(operation => operation.app))
+			const over = asked
+				.filter(({ name, card, content }) => this.noticesData[name] === card && card.content === content
+					&& card.follows !== undefined && !running.has(card.follows))
+			over.forEach(({ name, card }) => {
+				this.removeNotice(name)
+				// Its end, and any error, went out while the socket was down: how it ended is not known
+				// here. No "new" mark either, which a failed update would not have earned.
+				this.$buefy.toast.open({
+					message: escape(this.$t('"{title}" ended while the dashboard was disconnected: check that it went through.', { title: card.prelude.title })),
+					type: 'is-warning',
+					duration: 8000,
+				})
+			})
+			if (over.length > 0) {
+				this.$EventBus.$emit(events.RELOAD_APP_LIST)
+			}
+		},
+
 	},
 	sockets: {
 		// not `connect`: it also fires for the first connection, which mounted() already covers
 		reconnect() {
 			alertBadge.load()
+			this.settleProgressCards()
 		},
 		'resource:alert-firing': function (res) {
 			this.showResourceAlert('firing', res)
@@ -849,6 +912,8 @@ export default {
 			this.transformAppInstallationProgress({
 				finished: false,
 				name: res.Properties['app:name'],
+				// AppCard's recreate tag (RECREATE_TAG), on every event of the recreate it asked for
+				recreate: Boolean(res.Properties['recreate:container:id']),
 				title: this.appTitle(res),
 				id: res.Properties['app:name'],
 				icon: res.Properties['app:icon'] || '',
@@ -940,6 +1005,7 @@ export default {
 				id: res.Properties['app:name'],
 				success: true,
 				type: 'pull',
+				recreate: Boolean(res.Properties['recreate:container:id']),
 				message: res.Properties['app:progress'],
 				icon: res.Properties['app:icon'],
 				step: res.Properties['app:install:step'],
