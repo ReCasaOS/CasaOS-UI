@@ -174,7 +174,7 @@
 						<template v-if="form.dashboard">
 							<p class="is-size-7 mb-1" data-domain-dashboard-hint>
 								{{ $t('It opens the dashboard, under the same rule: on your local network and through a VPN only, unless you keep the dashboard open to the internet.') }}
-								{{ $t('Pick a name no app has used: a browser that opened an app by that name may keep running part of it there.') }}
+								{{ $t('Pick a name no app has used before.') }}
 							</p>
 							<p class="is-size-7 mb-2" data-domain-dashboard-passkeys>
 								{{ passkeysText }}
