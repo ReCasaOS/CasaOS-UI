@@ -52,6 +52,10 @@
 					<p v-if="view.dns.cloudflare.set" class="is-size-7 mb-2" data-cloudflare-zones>
 						{{ $t('Token saved. Zones it sees: {zones}', { zones: view.dns.cloudflare.zones.join(', ') }) }}
 					</p>
+					<!-- saving reads the zones only: Cloudflare offers no way to test DNS Edit without making a record -->
+					<p v-if="view.dns.cloudflare.set" class="is-size-7 mb-2" data-cloudflare-rights>
+						{{ $t('Its DNS Edit right is checked the first time the box writes a TXT record: a domain says so if it is missing.') }}
+					</p>
 					<template v-if="!view.dns.cloudflare.set || replacingToken">
 						<!-- the token goes over HTTPS only, and is never shown again: the box answers whether one is saved -->
 						<b-message v-if="plainHttp" class="mb-2" data-cloudflare-plain size="is-small" type="is-warning">
