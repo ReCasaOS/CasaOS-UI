@@ -111,11 +111,15 @@
 							</b-button>
 						</div>
 						<div v-if="open === 'images'" class="mt-2">
-							<div v-for="image in report.images" :key="image.id" class="docker-cleanup__item">
+							<div v-for="image in report.images" :key="image.id" class="docker-cleanup__item is-flex is-align-items-center is-flex-wrap-wrap is-gap-1">
 								<b-checkbox v-model="pickedImages" :native-value="image.id" size="is-small">
 									<span class="docker-cleanup__mono">{{ image.tags.join(', ') }}</span>
 									<span class="is-size-7 _has-text-gray"> · {{ sizeOf(image.size) }} · {{ dayOf(image.created * 1000) }}</span>
 								</b-checkbox>
+								<b-button v-if="canKeep" :data-id="image.id" :disabled="!!busy" :title="$t('Leave this image out of the list and out of every cleanup')" data-action="keep-image" rounded size="is-small"
+									@click="keep(image.id)">
+									{{ $t('Keep') }}
+								</b-button>
 							</div>
 							<b-button :disabled="!pickedImages.length || !!busy" :loading="busy === 'images'" class="mt-2" data-action="delete-images" rounded size="is-small"
 								type="is-danger" @click="deleteImages">
@@ -156,6 +160,27 @@
 						</div>
 					</div>
 				</template>
+
+				<!-- Images the owner keeps: out of the list above and out of every cleanup, shown
+					while an app is busy or cannot be read too, since only the box's own list is read -->
+				<div v-if="keptImages.length" class="settings-card" data-row="kept">
+					<div class="has-text-weight-semibold">
+						{{ $t('Kept images') }}
+					</div>
+					<div class="is-size-7 _has-text-gray mb-2">
+						{{ $t('Images you keep stay on the disk: they are left out of the list of images above, and no cleanup deletes them, the weekly one included. A rebuilt image is a new image: it is listed again.') }}
+					</div>
+					<div v-for="image in keptImages" :key="image.id" class="docker-cleanup__item is-flex is-align-items-center is-flex-wrap-wrap is-gap-1" data-kept-image>
+						<span class="docker-cleanup__mono is-flex-grow-1">
+							{{ image.tags.length ? image.tags.join(', ') : image.id }}
+							<!-- a build under the same tag is another image: the id tells them apart -->
+							<span v-if="image.tags.length" class="_has-text-gray"> · {{ shortId(image.id) }}</span>
+						</span>
+						<b-button :data-id="image.id" :disabled="!!busy" data-action="stop-keeping" rounded size="is-small" @click="stopKeeping(image.id)">
+							{{ $t('Stop keeping') }}
+						</b-button>
+					</div>
+				</div>
 			</template>
 
 			<!-- The weekly cleanup and what the last cleanups freed. A box older than the
@@ -227,12 +252,13 @@ export default {
 	emits: ['close'],
 	data() {
 		return {
-			// GET /cleanup: { build_cache, images, volumes, held }; null until it answered
+			// GET /cleanup: { build_cache, images, volumes, held, kept }; null until it answered
 			report: null,
 			// GET /images/dangling: { count, size }; null when that route did not answer
 			old: null,
 			isLoading: false,
-			// the row whose deletion runs: 'old', 'cache', 'images' or 'volumes'
+			// the row whose deletion runs: 'old', 'cache', 'images' or 'volumes'; 'keep' while
+			// a mark on an image is made or taken off
 			busy: '',
 			error: '',
 			done: '',
@@ -264,6 +290,15 @@ export default {
 		// the history is short on screen: the last five
 		lastRuns() {
 			return this.schedule.runs.slice(0, 5)
+		},
+
+		// a box older than the mark sends no list, and takes no mark
+		canKeep() {
+			return !!(this.report && Array.isArray(this.report.kept))
+		},
+
+		keptImages() {
+			return this.canKeep ? this.report.kept : []
 		},
 
 		heldText() {
@@ -300,6 +335,11 @@ export default {
 			} finally {
 				this.savingWeekly = false
 			}
+		},
+
+		// sha256:0123456789abcdef... as Docker shows it, twelve characters
+		shortId(id) {
+			return id.replace(/^sha256:/, '').slice(0, 12)
 		},
 
 		dayOf(when) {
@@ -339,6 +379,15 @@ export default {
 			} finally {
 				this.isLoading = false
 			}
+		},
+
+		// The box leaves a kept image out of the list and out of every deletion.
+		keep(id) {
+			return this.run('keep', () => this.$api.cleanup.keepImage(id))
+		},
+
+		stopKeeping(id) {
+			return this.run('keep', () => this.$api.cleanup.stopKeepingImage(id))
 		},
 
 		// Images come ticked: they are downloaded again when needed. Volumes do not: a

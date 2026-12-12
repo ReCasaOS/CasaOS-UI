@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import pt from '@/assets/lang/pt_BR.json'
 import DockerCleanupModal from './DockerCleanupModal.vue'
 
 const GIB = 1073741824
@@ -27,11 +28,15 @@ function report(fields = {}) {
 }
 const answer = data => vi.fn(() => Promise.resolve({ data: { data } }))
 const freed = (fields = {}) => answer({ removed: [], refused: {}, size: GIB, ...fields })
+// PUT and DELETE /cleanup/kept answer a bare OK
+const marked = () => vi.fn(() => Promise.resolve({ data: { message: 'OK' } }))
+// a kept image as the box lists it
+const keptImage = (fields = {}) => ({ id: 'sha256:9', tags: ['buildenv:latest'], kept_at: '2026-12-12T10:00:00Z', ...fields })
 
 // cleanup: the slice of $api.cleanup the test drives. The dialog confirms at once unless told not to.
 async function open(cleanup = {}, { confirms = true, old = { count: 4, size: 2 * GIB } } = {}) {
 	const confirm = vi.fn(options => confirms && options.onConfirm())
-	const api = { get: answer(report()), pruneBuildCache: freed(), removeImages: freed(), removeVolumes: freed(), removeOrphans: freed({ size: 0, removed: ['gone'] }), getSchedule: vi.fn(() => Promise.reject(new Error('404'))), setSchedule: answer({ weekly: true, next: '2026-11-22T04:00:00Z', runs: [] }), ...cleanup }
+	const api = { get: answer(report()), pruneBuildCache: freed(), removeImages: freed(), removeVolumes: freed(), removeOrphans: freed({ size: 0, removed: ['gone'] }), keepImage: marked(), stopKeepingImage: marked(), getSchedule: vi.fn(() => Promise.reject(new Error('404'))), setSchedule: answer({ weekly: true, next: '2026-11-22T04:00:00Z', runs: [] }), ...cleanup }
 	const image = {
 		danglingImages: old ? answer(old) : vi.fn(() => Promise.reject(new Error('404'))),
 		pruneDanglingImages: answer({ count: 4, size: 2 * GIB }),
@@ -300,11 +305,97 @@ describe('the Docker cleanup window', () => {
 		wrapper.unmount()
 	})
 
+	it('keeps an image out of the list on a click, and reads the lists again', async () => {
+		const { wrapper, api, confirm } = await open({ get: answer(report({ kept: [] })) })
+		await click(wrapper, 'review-images')
+
+		await wrapper.find('[data-action="keep-image"][data-id="sha256:2"]').trigger('click')
+		await flushPromises()
+
+		// nothing is deleted, so nothing is asked: the mark is taken off with one click
+		expect(api.keepImage).toHaveBeenCalledWith('sha256:2')
+		expect(confirm).not.toHaveBeenCalled()
+		expect(api.removeImages).not.toHaveBeenCalled()
+		expect(api.get).toHaveBeenCalledTimes(2)
+		wrapper.unmount()
+	})
+
+	it('has a Keep button on every image of the list, and none on a box that sends no kept list', async () => {
+		const { wrapper } = await open({ get: answer(report({ kept: [] })) })
+		await click(wrapper, 'review-images')
+		expect(wrapper.findAll('[data-action="keep-image"]').map(button => button.attributes('data-id'))).toEqual(['sha256:1', 'sha256:2'])
+		wrapper.unmount()
+
+		// a box older than the mark: no button that would answer 404, no card
+		const older = await open()
+		await click(older.wrapper, 'review-images')
+		expect(older.wrapper.find('[data-action="keep-image"]').exists()).toBe(false)
+		expect(older.wrapper.find('[data-row="kept"]').exists()).toBe(false)
+		older.wrapper.unmount()
+	})
+
+	it('lists the kept images with a way to stop keeping each, and reads the lists again after it', async () => {
+		const get = answer(report({ kept: [keptImage({ id: 'sha256:0123456789abcdef0123' }), keptImage({ id: 'sha256:8', tags: [] })] }))
+		const { wrapper, api } = await open({ get })
+
+		const row = wrapper.find('[data-row="kept"]')
+		expect(row.exists()).toBe(true)
+		const lines = row.findAll('[data-kept-image]').map(line => line.text())
+		expect(lines[0]).toContain('buildenv:latest')
+		// two builds under one tag are told apart by their id, twelve characters of it
+		expect(lines[0]).toContain('0123456789ab')
+		expect(lines[0]).not.toContain('0123456789abc')
+		// an image with no tag left shows its id
+		expect(lines[1]).toContain('sha256:8')
+
+		await row.find('[data-action="stop-keeping"][data-id="sha256:0123456789abcdef0123"]').trigger('click')
+		await flushPromises()
+
+		expect(api.stopKeepingImage).toHaveBeenCalledWith('sha256:0123456789abcdef0123')
+		expect(api.keepImage).not.toHaveBeenCalled()
+		expect(api.get).toHaveBeenCalledTimes(2)
+		wrapper.unmount()
+	})
+
+	it('shows no kept section while nothing is kept', async () => {
+		const { wrapper } = await open({ get: answer(report({ kept: [] })) })
+
+		expect(wrapper.find('[data-row="kept"]').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('still shows what is kept while an app is busy, and offers no image then', async () => {
+		const get = answer(report({ held: 'busy', images: [], volumes: [], kept: [keptImage()] }))
+		const { wrapper } = await open({ get })
+
+		expect(wrapper.find('[data-row="images"]').exists()).toBe(false)
+		expect(wrapper.find('[data-row="kept"]').text()).toContain('buildenv:latest')
+		wrapper.unmount()
+	})
+
+	it('says why an image could not be kept, and why one could not be released', async () => {
+		const keepImage = vi.fn(() => Promise.reject(Object.assign(new Error('404'), { response: { data: { message: 'no such image' } } })))
+		const stopKeepingImage = vi.fn(() => Promise.reject(Object.assign(new Error('500'), { response: { data: { message: 'cannot write' } } })))
+		const { wrapper } = await open({ get: answer(report({ kept: [keptImage()] })), keepImage, stopKeepingImage })
+		await click(wrapper, 'review-images')
+
+		await wrapper.find('[data-action="keep-image"]').trigger('click')
+		await flushPromises()
+		expect(wrapper.text()).toContain('no such image')
+
+		await wrapper.find('[data-action="stop-keeping"]').trigger('click')
+		await flushPromises()
+		expect(wrapper.text()).toContain('cannot write')
+		wrapper.unmount()
+	})
+
 	it('has every one of its sentences in English and in French', () => {
-		for (const key of ['Docker cleanup', 'Images of no installed app', 'Volumes of no installed app', 'Delete the ticked volumes ({count})', 'made by {app}', 'size unknown', 'Review']) {
+		for (const key of ['Docker cleanup', 'Images of no installed app', 'Volumes of no installed app', 'Delete the ticked volumes ({count})', 'made by {app}', 'size unknown', 'Review', 'Keep', 'Kept images', 'Stop keeping', 'Leave this image out of the list and out of every cleanup']) {
 			expect(en[key], key).toBe(key)
 			expect(fr[key], key).toBeTruthy()
 			expect(fr[key], key).not.toBe(key)
+			expect(pt[key], key).toBeTruthy()
+			expect(pt[key], key).not.toBe(key)
 		}
 	})
 })
