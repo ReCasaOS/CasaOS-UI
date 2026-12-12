@@ -524,6 +524,22 @@ describe('one certificate for every name under a parent', () => {
 		expect(confirm.mock.calls[1][0].message).toContain('deletes its certificate and private key')
 	})
 
+	it('says where an imported domain goes back to, and does not count it as served', async () => {
+		const imported = { ...under, cert: 'imported', issuer: 'My CA' }
+		const removeWildcard = answer(viewOf([imported], withWildcards()))
+		const wrapper = await open({ list: answer(viewOf([imported], withWildcards([wildcard]))), removeWildcard })
+		expect(wrapper.find('[data-domain="jellyfin.home.example.com"] [data-domain-wildcard-of]').text()).toBe('Back to Let\'s Encrypt, the certificate of *.home.example.com serves it again')
+		const card = wrapper.find('[data-wildcard="*.home.example.com"]')
+		expect(card.find('[data-wildcard-names]').text()).toContain('Serves no domain now')
+		await card.find('[data-wildcard-remove]').trigger('click')
+		await flushPromises()
+		expect(removeWildcard).toHaveBeenCalledWith('home.example.com')
+
+		const confirm = vi.spyOn(wrapper.vm.$buefy.dialog, 'confirm')
+		await wrapper.find('[data-domain="jellyfin.home.example.com"] [data-domain-remove]').trigger('click')
+		expect(confirm.mock.calls[0][0].message).toContain('deletes its certificate and private key')
+	})
+
 	it('asks no check when the app of a domain under a wildcard changes', async () => {
 		const edit = answer(viewOf([under], withWildcards([wildcard])))
 		const wrapper = await open({ list: answer(viewOf([under], withWildcards([wildcard]))), edit })

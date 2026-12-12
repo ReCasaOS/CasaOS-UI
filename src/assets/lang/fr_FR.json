@@ -4725,5 +4725,6 @@
   "One certificate for every name under {parent}": "Un seul certificat pour tous les noms sous {parent}",
   "Let's Encrypt issues *.{parent} once, and your names stay out of the public certificate logs. It covers one level: app.{parent}, not a.b.{parent} nor {parent} itself.": "Let's Encrypt délivre *.{parent} une seule fois, et vos noms n'apparaissent pas dans les journaux publics de certificats. Il couvre un seul niveau : app.{parent}, mais ni a.b.{parent} ni {parent} lui-même.",
   "Remove {host}? The box stops renewing it, and deletes it and its private key.": "Supprimer {host} ? La box cesse de le renouveler, et le supprime avec sa clé privée.",
-  "Remove {host}? The box stops serving it. The certificate of *.{parent} stays, renewed: remove it from its card once no domain uses it.": "Supprimer {host} ? La box cesse de le servir. Le certificat de *.{parent} reste, renouvelé : supprimez-le depuis sa carte quand plus aucun domaine ne l'utilise."
+  "Remove {host}? The box stops serving it. The certificate of *.{parent} stays, renewed: remove it from its card once no domain uses it.": "Supprimer {host} ? La box cesse de le servir. Le certificat de *.{parent} reste, renouvelé : supprimez-le depuis sa carte quand plus aucun domaine ne l'utilise.",
+  "Back to Let's Encrypt, the certificate of *.{parent} serves it again": "En revenant à Let's Encrypt, le certificat de *.{parent} le sert à nouveau"
 }

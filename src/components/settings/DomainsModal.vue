@@ -98,8 +98,11 @@
 					<p v-if="d.challenge === 'dns'" class="is-size-7" data-domain-dns>
 						{{ $t('Checked by DNS, through Cloudflare') }}
 					</p>
-					<p v-if="d.wildcard" class="is-size-7" data-domain-wildcard-of>
+					<p v-if="d.wildcard && d.cert !== 'imported'" class="is-size-7" data-domain-wildcard-of>
 						{{ $t('Served by the certificate of *.{parent}', { parent: d.wildcard }) }}
+					</p>
+					<p v-else-if="d.wildcard" class="is-size-7" data-domain-wildcard-of>
+						{{ $t('Back to Let\'s Encrypt, the certificate of *.{parent} serves it again', { parent: d.wildcard }) }}
 					</p>
 					<p v-if="certLine(d)" class="is-size-7" data-domain-cert>
 						{{ certLine(d) }}
@@ -508,7 +511,8 @@ export default {
 		},
 		// the domains a wildcard serves
 		namesUnder(w) {
-			return this.view.domains.filter(d => d.wildcard && `*.${d.wildcard}` === w.host).map(d => d.host)
+			// an imported domain keeps its wildcard for later, but is not served by it
+			return this.view.domains.filter(d => d.wildcard && d.cert !== 'imported' && `*.${d.wildcard}` === w.host).map(d => d.host)
 		},
 		removeWildcard(w) {
 			this.$buefy.dialog.confirm({
@@ -540,7 +544,7 @@ export default {
 		remove(d) {
 			this.$buefy.dialog.confirm({
 				// shown as HTML: a sentence of ours, and the name escaped
-				message: d.wildcard
+				message: d.wildcard && d.cert !== 'imported'
 					? this.$t('Remove {host}? The box stops serving it. The certificate of *.{parent} stays, renewed: remove it from its card once no domain uses it.', { host: escape(d.host), parent: escape(d.wildcard) })
 					: this.$t('Remove {host}? The box stops serving it, and deletes its certificate and private key.', { host: escape(d.host) }),
 				type: 'is-danger',
