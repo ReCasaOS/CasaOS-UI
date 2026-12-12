@@ -334,7 +334,7 @@ describe('the Docker cleanup window', () => {
 	})
 
 	it('has every one of its sentences in English and in French', () => {
-		for (const key of ['Docker cleanup', 'Images of no installed app', 'Volumes of no installed app', 'Delete the ticked volumes ({count})', 'made by {app}', 'size unknown', 'Review', 'Free up to {size}', 'Freed up to {size}', '{size} of it is shared with images: part of that can stay on the disk as long as the images do.']) {
+		for (const key of ['Docker cleanup', 'Images of no installed app', 'Volumes of no installed app', 'Delete the ticked volumes ({count})', 'made by {app}', 'size unknown', 'Review', 'Free up to {size}', 'Freed up to {size}', '{size} of it is shared with images, and they can keep that part on the disk after a clean.']) {
 			expect(en[key], key).toBe(key)
 			expect(fr[key], key).toBeTruthy()
 			expect(fr[key], key).not.toBe(key)

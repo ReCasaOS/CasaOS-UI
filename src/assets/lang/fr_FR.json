@@ -3920,7 +3920,7 @@
   "Nothing to free.": "Rien à libérer.",
   "Build cache": "Cache de build",
   "{size} kept to build faster. Without it, the next build of an app from a repository is slower.": "{size} gardés pour construire plus vite. Sans lui, le prochain build d'une app depuis un dépôt est plus lent.",
-  "{size} of it is shared with images: part of that can stay on the disk as long as the images do.": "{size} de ce cache sont partagés avec des images : une partie peut rester sur le disque tant que ces images sont là.",
+  "{size} of it is shared with images, and they can keep that part on the disk after a clean.": "{size} de ce cache sont partagés avec des images, qui peuvent garder cette part sur le disque après un nettoyage.",
   "Images of no installed app": "Images d'aucune app installée",
   "Images no container uses: {count} · {size}. An app that needs one again downloads it.": "Images qu'aucun conteneur n'utilise : {count} · {size}. Une app qui en a de nouveau besoin la retélécharge.",
   "Review": "Passer en revue",

@@ -88,7 +88,7 @@
 							{{ report.build_cache ? $t('{size} kept to build faster. Without it, the next build of an app from a repository is slower.', { size: sizeOf(report.build_cache) }) : $t('Nothing to free.') }}
 							<!-- the daemon counts what images share too, and a cleanup cannot take that from them (CasaOS#314) -->
 							<template v-if="cacheShared">
-								{{ $t('{size} of it is shared with images: part of that can stay on the disk as long as the images do.', { size: sizeOf(cacheShared) }) }}
+								{{ $t('{size} of it is shared with images, and they can keep that part on the disk after a clean.', { size: sizeOf(cacheShared) }) }}
 							</template>
 						</div>
 					</div>

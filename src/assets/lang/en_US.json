@@ -3918,7 +3918,7 @@
   "Nothing to free.": "Nothing to free.",
   "Build cache": "Build cache",
   "{size} kept to build faster. Without it, the next build of an app from a repository is slower.": "{size} kept to build faster. Without it, the next build of an app from a repository is slower.",
-  "{size} of it is shared with images: part of that can stay on the disk as long as the images do.": "{size} of it is shared with images: part of that can stay on the disk as long as the images do.",
+  "{size} of it is shared with images, and they can keep that part on the disk after a clean.": "{size} of it is shared with images, and they can keep that part on the disk after a clean.",
   "Images of no installed app": "Images of no installed app",
   "Images no container uses: {count} · {size}. An app that needs one again downloads it.": "Images no container uses: {count} · {size}. An app that needs one again downloads it.",
   "Review": "Review",
