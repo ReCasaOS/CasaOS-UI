@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest'
+import { exportLayout, importLayout } from './file'
+import { emptyLayout } from './schema'
+
+const layout = { ...emptyLayout(), desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }, { id: 'b', kind: 'app', ref: 'gone', col: 0, row: 1 }] } }
+
+describe('a desktop as a file', () => {
+	it('is saved under the account\'s name, as readable JSON', () => {
+		const file = exportLayout(layout, 'anna')
+		expect(file.name).toBe('desktop-anna.json')
+		expect(JSON.parse(file.text).desktop.items).toHaveLength(2)
+	})
+
+	it('is read back without the apps this account does not have', () => {
+		const result = importLayout(exportLayout(layout, 'anna').text, new Set(['jellyfin']))
+		expect(result.ok).toBe(true)
+		expect(result.layout.desktop.items.map(item => item.ref)).toEqual(['jellyfin'])
+	})
+
+	it('refuses a file that is not a desktop', () => {
+		expect(importLayout('not json', new Set())).toEqual({ ok: false, reason: 'This file is not a desktop.' })
+		expect(importLayout(JSON.stringify({ version: 99 }), new Set())).toEqual({ ok: false, reason: 'This file is not a desktop.' })
+	})
+
+	it('keeps everything when the account\'s app list is not complete', () => {
+		const result = importLayout(exportLayout(layout, 'anna').text, null)
+		expect(result.layout.desktop.items).toHaveLength(2)
+	})
+})
