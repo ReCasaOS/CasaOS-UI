@@ -178,6 +178,39 @@ describe('the Docker cleanup window', () => {
 		wrapper.unmount()
 	})
 
+	it('asks to free the whole build cache, and says so when the box does not tell what images share', async () => {
+		const { wrapper, confirm } = await open()
+
+		expect(wrapper.find('[data-row="cache"]').text()).not.toContain('shared with images')
+		await click(wrapper, 'free-cache')
+		expect(confirm.mock.calls[0][0].title).toBe('Free up 1 GB')
+		expect(wrapper.find('[data-done]').text()).toBe('Freed 1 GB')
+		wrapper.unmount()
+	})
+
+	// CasaOS#314: the daemon counts what images share in the cache and in what a prune
+	// freed, and what an image holds stays on the disk
+	it('says how much of the build cache images share, and frees up to the whole of it', async () => {
+		const { wrapper, confirm } = await open({ get: answer(report({ build_cache_shared: GIB / 2 })) })
+
+		expect(wrapper.find('[data-row="cache"]').text()).toContain('1 GB kept to build faster')
+		expect(wrapper.find('[data-row="cache"]').text()).toContain('512 MB of it is shared with images')
+		await click(wrapper, 'free-cache')
+		expect(confirm.mock.calls[0][0].title).toBe('Free up to 1 GB')
+		expect(wrapper.find('[data-done]').text()).toBe('Freed up to 1 GB')
+		wrapper.unmount()
+	})
+
+	it('offers a build cache that images share whole', async () => {
+		const { wrapper, api } = await open({ get: answer(report({ build_cache: 5 * GIB, build_cache_shared: 5 * GIB })) })
+
+		expect(wrapper.find('[data-row="cache"]').text()).toContain('5 GB kept to build faster')
+		expect(wrapper.find('[data-row="cache"]').text()).toContain('5 GB of it is shared with images')
+		await click(wrapper, 'free-cache')
+		expect(api.pruneBuildCache).toHaveBeenCalledTimes(1)
+		wrapper.unmount()
+	})
+
 	it('leaves the old versions row out when the box does not answer for it', async () => {
 		const { wrapper } = await open({}, { old: null })
 
@@ -301,7 +334,7 @@ describe('the Docker cleanup window', () => {
 	})
 
 	it('has every one of its sentences in English and in French', () => {
-		for (const key of ['Docker cleanup', 'Images of no installed app', 'Volumes of no installed app', 'Delete the ticked volumes ({count})', 'made by {app}', 'size unknown', 'Review']) {
+		for (const key of ['Docker cleanup', 'Images of no installed app', 'Volumes of no installed app', 'Delete the ticked volumes ({count})', 'made by {app}', 'size unknown', 'Review', 'Free up to {size}', 'Freed up to {size}', '{size} of it is shared with images, and they can keep that part on the disk after a clean.']) {
 			expect(en[key], key).toBe(key)
 			expect(fr[key], key).toBeTruthy()
 			expect(fr[key], key).not.toBe(key)
