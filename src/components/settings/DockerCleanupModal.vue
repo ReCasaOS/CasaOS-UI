@@ -86,6 +86,10 @@
 						</div>
 						<div class="is-size-7 _has-text-gray">
 							{{ report.build_cache ? $t('{size} kept to build faster. Without it, the next build of an app from a repository is slower.', { size: sizeOf(report.build_cache) }) : $t('Nothing to free.') }}
+							<!-- the daemon counts what images share too, and a cleanup cannot take that from them (CasaOS#314) -->
+							<template v-if="cacheShared">
+								{{ $t('{size} of it is shared with images: part of that can stay on the disk as long as the images do.', { size: sizeOf(cacheShared) }) }}
+							</template>
 						</div>
 					</div>
 					<!-- the cache holds the data of no app: only a build that runs keeps it, not an app that cannot be read -->
@@ -227,7 +231,7 @@ export default {
 	emits: ['close'],
 	data() {
 		return {
-			// GET /cleanup: { build_cache, images, volumes, held }; null until it answered
+			// GET /cleanup: { build_cache, build_cache_shared, images, volumes, held }; null until it answered
 			report: null,
 			// GET /images/dangling: { count, size }; null when that route did not answer
 			old: null,
@@ -268,6 +272,11 @@ export default {
 
 		heldText() {
 			return HELD[this.report.held] || HELD.unreadable
+		},
+
+		// bytes of the build cache that images share; a box older than the field sends none
+		cacheShared() {
+			return (this.report && this.report.build_cache_shared) || 0
 		},
 	},
 	mounted() {
@@ -353,7 +362,8 @@ export default {
 
 		// One deletion at a time; what it freed and what was kept are said, then the
 		// lists are read again.
-		async run(row, call, said) {
+		// upTo: the size is the most it freed, not what the disk got back
+		async run(row, call, said, upTo = false) {
 			this.busy = row
 			this.error = ''
 			this.done = ''
@@ -365,7 +375,7 @@ export default {
 				if (said && (result.removed || []).length)
 					this.done = said(result)
 				else if (result.size > 0 || (result.removed || []).length)
-					this.done = this.$t('Freed {size}', { size: renderSize(result.size || 0) })
+					this.done = upTo ? this.$t('Freed up to {size}', { size: renderSize(result.size || 0) }) : this.$t('Freed {size}', { size: renderSize(result.size || 0) })
 				this.kept = Object.entries(result.refused || {}).map(([name, why]) => `${name}: ${why}`)
 			} catch (error) {
 				failed = this.messageOf(error)
@@ -391,14 +401,17 @@ export default {
 			})
 		},
 
+		// What images share is in the daemon's figure, before and after: it is then the most
+		// the disk gets back.
 		freeCache() {
+			const upTo = this.cacheShared > 0
 			this.$buefy.dialog.confirm({
-				title: this.$t('Free up {size}', { size: escape(renderSize(this.report.build_cache)) }),
+				title: upTo ? this.$t('Free up to {size}', { size: escape(renderSize(this.report.build_cache)) }) : this.$t('Free up {size}', { size: escape(renderSize(this.report.build_cache)) }),
 				message: this.$t('The build cache holds no data of any app. Without it, the next build of an app from a repository is slower.'),
 				type: 'is-danger',
 				confirmText: this.$t('Delete'),
 				cancelText: this.$t('Cancel'),
-				onConfirm: () => this.run('cache', () => this.$api.cleanup.pruneBuildCache()),
+				onConfirm: () => this.run('cache', () => this.$api.cleanup.pruneBuildCache(), null, upTo),
 			})
 		},
 
