@@ -636,6 +636,7 @@ describe('local-only domains and the dashboard\'s own name', () => {
 		const wrapper = await open({ list, add })
 		await wrapper.find('input[data-domain-host]').setValue('nas.example.com')
 		await wrapper.find('[data-domain-dashboard] input').setValue(true)
+		await wrapper.find('[data-domain-form-local] input').setValue(false)
 		await wrapper.vm.load()
 		await flushPromises()
 		await wrapper.vm.load()
@@ -646,6 +647,9 @@ describe('local-only domains and the dashboard\'s own name', () => {
 		await wrapper.find('[data-domain-save]').trigger('click')
 		await flushPromises()
 		expect(add).not.toHaveBeenCalled()
+		// the access picked for the dashboard's draft is not the next app domain's
+		await wrapper.find('input[data-domain-host]').setValue('tv.example.com')
+		expect(wrapper.find('[data-domain-form-local] input').element.checked).toBe(true)
 	})
 
 	it('shows the dashboard\'s own name with no app to change, and where the dashboard answers', async () => {

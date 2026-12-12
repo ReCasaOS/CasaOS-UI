@@ -427,10 +427,11 @@ export default {
 		view() {
 			this.lockShown = !this.view?.dashboard_public
 			// a name made the dashboard's meanwhile, elsewhere: a draft for the dashboard never turns into an app's domain
-			// by itself, its name is typed again
+			// by itself, its name is typed again, and the next domain gets its own access default
 			if (this.form.dashboard && this.view?.dashboard_host) {
 				this.form.dashboard = false
 				this.form.host = ''
+				this.form.localOnly = null
 			}
 			this.schedule()
 		},
