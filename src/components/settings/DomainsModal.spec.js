@@ -504,6 +504,10 @@ describe('local-only domains and the dashboard\'s own name', () => {
 
 		const open_ = await open({ list: answer(lot3([home], { dashboard_host: 'box.example.com', dashboard_public: true, locked: false })) })
 		expect(open_.find('[data-domains-access-text]').text()).toContain('at the box\'s address and at box.example.com. Your other domains never serve it.')
+
+		// open at the box's address, the name local-only all the same
+		const kept = await open({ list: answer(lot3([{ ...home, local_only: true }], { dashboard_host: 'box.example.com', dashboard_public: true, locked: false })) })
+		expect(kept.find('[data-domains-access-text]').text()).toBe('The dashboard answers from the internet too at the box\'s address, and at box.example.com on your local network and through a VPN only. Your other domains never serve it.')
 	})
 
 	it('keeps the dashboard\'s own name open to a caller from outside, who may be using it', async () => {

@@ -311,6 +311,9 @@ export default {
 		accessText() {
 			const host = this.view.dashboard_host
 			if (this.view.dashboard_public) {
+				// the name keeps its own switch while the box's address is open
+				if (host && this.view.domains.find(d => d.dashboard)?.local_only)
+					return this.$t('The dashboard answers from the internet too at the box\'s address, and at {host} on your local network and through a VPN only. Your other domains never serve it.', { host })
 				return host
 					? this.$t('The dashboard answers from the internet too, at the box\'s address and at {host}. Your other domains never serve it.', { host })
 					: this.$t('The dashboard answers from the internet too, at the box\'s address. Your domains never serve it.')
