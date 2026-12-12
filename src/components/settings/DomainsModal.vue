@@ -28,9 +28,7 @@
 						</b-switch>
 					</b-field>
 					<p class="is-size-7" data-domains-access-text>
-						{{ view.dashboard_public
-							? $t('The dashboard answers from the internet too, at the box\'s address. Your domains never serve it.')
-							: $t('The dashboard answers on your local network and through a VPN only. Your domains serve their apps to everyone, never the dashboard.') }}
+						{{ accessText }}
 					</p>
 					<p v-if="view.dashboard_public && !view.caller_local" class="is-size-7 has-text-warning mt-1" data-domains-outside>
 						{{ $t('You are connected from outside your network: turn this on from home or through your VPN, or it would cut you off.') }}
@@ -97,7 +95,10 @@
 						</b-tag>
 					</div>
 					<p class="is-size-7">
-						{{ d.port ? $t('{app}, port {port}', { app: titleOf(d.app), port: d.port }) : $t('{app}, its web port', { app: titleOf(d.app) }) }}
+						{{ d.dashboard ? $t('The dashboard\'s own name') : d.port ? $t('{app}, port {port}', { app: titleOf(d.app), port: d.port }) : $t('{app}, its web port', { app: titleOf(d.app) }) }}
+					</p>
+					<p v-if="d.dashboard" class="is-size-7 has-text-grey" data-domain-passkeys>
+						{{ passkeysText }}
 					</p>
 					<p v-if="d.challenge === 'dns'" class="is-size-7" data-domain-dns>
 						{{ $t('Checked by DNS, through Cloudflare') }}
@@ -117,12 +118,19 @@
 					<p v-if="d.next_try" class="is-size-7" data-domain-next>
 						{{ $t('Let\'s Encrypt is asked again at {time}.', { time: timeOf(d.next_try) }) }}
 					</p>
+					<!-- a core without the switch says nothing of it: the switch would do nothing there -->
+					<b-field v-if="'local_only' in d" class="mt-2 mb-0">
+						<!-- keyed by the writes: after one, the switch shows what the box holds, done or not -->
+						<b-switch :key="`${d.host}:${switched}`" :disabled="busy || (d.dashboard && !d.local_only && !view.caller_local)" :model-value="d.local_only" data-domain-local size="is-small" @update:model-value="setLocalOnly(d, $event)">
+							{{ $t('Local network and VPN only') }}
+						</b-switch>
+					</b-field>
 
 					<div class="buttons mt-2 mb-0">
 						<b-button v-if="d.cert === 'letsencrypt' && (d.error || d.next_try)" :disabled="busy" data-domain-retry rounded size="is-small" @click="retry(d)">
 							{{ $t('Try again') }}
 						</b-button>
-						<b-button :disabled="busy" data-domain-edit rounded size="is-small" @click="startEdit(d)">
+						<b-button v-if="!d.dashboard" :disabled="busy" data-domain-edit rounded size="is-small" @click="startEdit(d)">
 							{{ $t('Change the app') }}
 						</b-button>
 						<b-button :disabled="busy" data-domain-import-open rounded size="is-small" @click="openImport(d)">
@@ -196,18 +204,35 @@
 					<b-field v-if="!editing" :label="$t('Domain')">
 						<b-input v-model="form.host" autocapitalize="off" autocomplete="off" data-domain-host placeholder="app.example.com" spellcheck="false" />
 					</b-field>
-					<p v-if="appsFailed" class="is-size-7 has-text-danger mb-2" data-domain-apps-failed>
+					<!-- the dashboard's own name, one at most: a core without it says no dashboard_host -->
+					<template v-if="!editing && view.dashboard_host === ''">
+						<b-field class="mb-1">
+							<b-checkbox v-model="form.dashboard" data-domain-dashboard size="is-small">
+								{{ $t('Use this name for the dashboard') }}
+							</b-checkbox>
+						</b-field>
+						<template v-if="form.dashboard">
+							<p class="is-size-7 mb-1" data-domain-dashboard-hint>
+								{{ $t('It opens the dashboard, under the same rule: on your local network and through a VPN only, unless you keep the dashboard open to the internet.') }}
+								{{ $t('Pick a name no app has used before.') }}
+							</p>
+							<p class="is-size-7 mb-2" data-domain-dashboard-passkeys>
+								{{ passkeysText }}
+							</p>
+						</template>
+					</template>
+					<p v-if="appsFailed && !forDashboard" class="is-size-7 has-text-danger mb-2" data-domain-apps-failed>
 						{{ $t('The list of apps could not be read.') }}
 						<a href="#" data-domain-apps-retry @click.prevent="loadApps">{{ $t('Try again') }}</a>
 					</p>
-					<b-field :label="$t('App')">
+					<b-field v-if="!forDashboard" :label="$t('App')">
 						<b-select v-model="form.app" data-domain-app expanded>
 							<option v-for="app in apps" :key="app.name" :value="app.name">
 								{{ app.title }}
 							</option>
 						</b-select>
 					</b-field>
-					<b-field :label="$t('Port of the app')" :message="$t('Leave it empty for the app\'s web port, or give another port the app publishes.')">
+					<b-field v-if="!forDashboard" :label="$t('Port of the app')" :message="$t('Leave it empty for the app\'s web port, or give another port the app publishes.')">
 						<b-input v-model="form.port" data-domain-port inputmode="numeric" maxlength="5" />
 					</b-field>
 					<b-field v-if="view.dns && !editingWildcard" :label="$t('How Let\'s Encrypt checks this name')" data-domain-method>
@@ -235,6 +260,11 @@
 							{{ $t('Let\'s Encrypt issues *.{parent} once, and your names stay out of the public certificate logs. It covers one level: app.{parent}, not a.b.{parent} nor {parent} itself.', { parent: wildcardParent }) }}
 						</p>
 					</template>
+					<b-field v-if="!editing && view.dashboard_host !== undefined" class="mb-2">
+						<b-switch v-model="localOnly" :disabled="forDashboard && !view.caller_local" data-domain-form-local size="is-small">
+							{{ $t('Local network and VPN only') }}
+						</b-switch>
+					</b-field>
 					<template v-if="!editing">
 						<p v-if="!view.domains.length" class="is-size-7 mb-2" data-domain-first>
 							{{ view.caller_local
@@ -247,7 +277,7 @@
 						</p>
 					</template>
 					<div class="buttons">
-						<b-button :disabled="busy || !form.app || (!editing && !form.host.trim())" :loading="busy" data-domain-save rounded size="is-small" type="is-primary" @click="save">
+						<b-button :disabled="busy || (!form.app && !forDashboard) || (!editing && !form.host.trim())" :loading="busy" data-domain-save rounded size="is-small" type="is-primary" @click="save">
 							{{ editing ? $t('Save') : $t('Add') }}
 						</b-button>
 						<b-button v-if="editing" rounded size="is-small" @click="cancelEdit">
@@ -286,7 +316,7 @@ export default {
 	name: 'DomainsModal',
 	emits: ['close'],
 	data() {
-		return { view: null, apps: [], ports: { plain: null, https: null }, form: { host: '', app: '', port: '', challenge: '', wildcard: null }, editing: '', importing: '', chain: '', key: '', token: '', replacingToken: false, busy: false, error: '', timer: null, gone: false, appsFailed: false, writes: 0, unsure: false, lockShown: false }
+		return { view: null, apps: [], ports: { plain: null, https: null }, form: { host: '', app: '', port: '', challenge: '', wildcard: null, localOnly: null, dashboard: false }, editing: '', importing: '', chain: '', key: '', token: '', replacingToken: false, busy: false, error: '', timer: null, gone: false, appsFailed: false, writes: 0, unsure: false, lockShown: false, switched: 0 }
 	},
 	computed: {
 		plainHttp() {
@@ -303,8 +333,9 @@ export default {
 		},
 		// the parent a wildcard for the new name would cover: a core that knows wildcards, a check by DNS, and a parent
 		// that is a zone of the token or under one (app.example.com, not example.com; example.co.uk gives no *.co.uk)
+		// the dashboard's own name takes a certificate of its own
 		wildcardParent() {
-			if (!this.view?.wildcards || this.editing || this.method !== 'dns')
+			if (!this.view?.wildcards || this.editing || this.forDashboard || this.method !== 'dns')
 				return ''
 			const labels = this.form.host.trim().toLowerCase().replace(/\.$/, '').split('.')
 			const parent = labels.slice(1).join('.')
@@ -338,6 +369,39 @@ export default {
 				this.form.challenge = value
 			},
 		},
+		// a new domain is local-only as picked, else when it is checked by DNS: its name may point home only. The
+		// dashboard's own name added from outside stays open: the core refuses to cut its caller off
+		localOnly: {
+			get() {
+				if (this.forDashboard && !this.view.caller_local)
+					return false
+				return this.form.localOnly ?? (this.method === 'dns')
+			},
+			set(value) {
+				this.form.localOnly = value
+			},
+		},
+		forDashboard() {
+			return !this.editing && this.form.dashboard && this.view?.dashboard_host === ''
+		},
+		accessText() {
+			const host = this.view.dashboard_host
+			if (this.view.dashboard_public) {
+				// the name keeps its own switch while the box's address is open
+				if (host && this.view.domains.find(d => d.dashboard)?.local_only)
+					return this.$t('The dashboard answers from the internet too at the box\'s address, and at {host} on your local network and through a VPN only. Your other domains never serve it.', { host })
+				return host
+					? this.$t('The dashboard answers from the internet too, at the box\'s address and at {host}. Your other domains never serve it.', { host })
+					: this.$t('The dashboard answers from the internet too, at the box\'s address. Your domains never serve it.')
+			}
+			return host
+				? this.$t('The dashboard answers on your local network and through a VPN only, at the box\'s address and at {host}. Your other domains serve their apps, never the dashboard.', { host })
+				: this.$t('The dashboard answers on your local network and through a VPN only. Your domains serve their apps, never the dashboard.')
+		},
+		// passkeys are bound to the name the dashboard is opened by (WebAuthn's RP ID): the new name starts without any
+		passkeysText() {
+			return this.$t('A passkey works only under the name it was made under. Under this one, sign in with your password and two-factor code, or a recovery code if your account has no password, then add a passkey here.')
+		},
 		// a domain needs Let's Encrypt to reach port 80, unless it is checked by DNS, and browsers to find HTTPS on 443
 		portsWarning() {
 			const { plain, https } = this.ports
@@ -362,6 +426,13 @@ export default {
 	watch: {
 		view() {
 			this.lockShown = !this.view?.dashboard_public
+			// a name made the dashboard's meanwhile, elsewhere: a draft for the dashboard never turns into an app's domain
+			// by itself, its name is typed again, and the next domain gets its own access default
+			if (this.form.dashboard && this.view?.dashboard_host) {
+				this.form.dashboard = false
+				this.form.host = ''
+				this.form.localOnly = null
+			}
 			this.schedule()
 		},
 	},
@@ -471,13 +542,23 @@ export default {
 				const changed = check.filter(c => c !== had)
 				return this.run(() => this.$api.domains.edit(this.editing, this.form.app, port, ...changed), error => this.$t('The app was not changed: {error}', { error }), () => this.cancelEdit())
 			}
-			const wildcard = this.wildcardParent && this.wildcardOn ? [true] : []
-			return this.run(() => this.$api.domains.add(this.form.host.trim(), this.form.app, port, ...check, ...wildcard), error => this.$t('The domain was not added: {error}', { error }), () => {
+			const added = () => {
 				this.form.host = ''
 				this.form.port = ''
 				this.form.challenge = ''
 				this.form.wildcard = null
-			})
+				this.form.localOnly = null
+				this.form.dashboard = false
+			}
+			const failure = error => this.$t('The domain was not added: {error}', { error })
+			const wildcard = this.wildcardParent && this.wildcardOn ? [{ wildcard: true }] : []
+			// a core with local-only domains is sent the switches, and the dashboard's own name no app
+			if (this.view.dashboard_host !== undefined) {
+				const dashboard = this.forDashboard
+				const switches = { ...wildcard[0], local_only: this.localOnly, dashboard }
+				return this.run(() => this.$api.domains.add(this.form.host.trim(), dashboard ? '' : this.form.app, dashboard ? '' : port, check[0], switches), failure, added)
+			}
+			return this.run(() => this.$api.domains.add(this.form.host.trim(), this.form.app, port, ...check, ...wildcard), failure, added)
 		},
 		startEdit(d) {
 			this.editing = d.host
@@ -556,6 +637,10 @@ export default {
 				cancelText: this.$t('Cancel'),
 				onConfirm: () => this.run(() => this.$api.domains.remove(d.host), error => this.$t('The domain was not removed: {error}', { error })),
 			})
+		},
+		async setLocalOnly(d, on) {
+			await this.run(() => this.$api.domains.setLocalOnly(d.host, on), error => this.$t('The setting could not be saved: {error}', { error }))
+			this.switched++
 		},
 		// the switch shows the click while the box works on it, then what the box holds, done or not
 		async setLocked(on) {

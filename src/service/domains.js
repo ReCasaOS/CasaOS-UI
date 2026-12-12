@@ -5,16 +5,23 @@ import { api } from './service.js'
 const one = host => `/domains/${encodeURIComponent(host)}`
 
 const domains = {
-	// { dashboard_public, locked, caller_local, tos_url, domains: [{ host, app, port, cert, challenge, state, not_after, issuer, error, next_try, wildcard }],
+	// { dashboard_public, locked, caller_local, tos_url, dashboard_host,
+	//   domains: [{ host, app, port, cert, challenge, state, not_after, issuer, error, next_try, wildcard, local_only, dashboard }],
 	//   dns: { cloudflare: { set, zones } }, wildcards: [{ host: '*.<parent>', state, not_after, issuer, error, next_try }] }
-	// dns, wildcards and wildcard are absent from an older core
+	// dns, wildcards and wildcard are absent from an older core; dashboard_host, local_only and dashboard too, from
+	// one without local-only domains
 	list() {
 		return api.get('/domains')
 	},
-	// port '' is the app's web port; challenge 'http' (port 80) or 'dns' (Cloudflare), left out for an older core;
-	// wildcard true serves it by one certificate for every name under its parent, checked by DNS
-	add(host, app, port, challenge, wildcard) {
-		return api.post('/domains', { host, app, port, challenge, ...(wildcard ? { wildcard } : {}) })
+	// port '' is the app's web port; challenge 'http' (port 80) or 'dns' (Cloudflare), left out for an older core.
+	// switches: { wildcard, local_only, dashboard }; wildcard true serves it by one certificate for every name under
+	// its parent, checked by DNS; dashboard true is the dashboard's own name, with no app
+	add(host, app, port, challenge, switches) {
+		return api.post('/domains', { host, app, port, challenge, ...switches })
+	},
+	// true: the domain answers on the local network and through a VPN only
+	setLocalOnly(host, on) {
+		return api.put(`${one(host)}/access`, { local_only: on })
 	},
 	// no challenge keeps the one the domain has
 	edit(host, app, port, challenge) {
