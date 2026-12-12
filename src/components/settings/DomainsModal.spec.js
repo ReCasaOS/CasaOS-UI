@@ -494,6 +494,26 @@ describe('local-only domains and the dashboard\'s own name', () => {
 		expect(wrapper.find('[data-domain-app]').exists()).toBe(true)
 	})
 
+	it('never turns a draft for the dashboard into an app\'s domain when the dashboard got a name elsewhere', async () => {
+		const list = vi.fn()
+			.mockResolvedValueOnce({ data: { data: lot3([local]) } })
+			.mockResolvedValue({ data: { data: lot3([local, home], { dashboard_host: 'box.example.com' }) } })
+		const add = answer(lot3([local]))
+		const wrapper = await open({ list, add })
+		await wrapper.find('input[data-domain-host]').setValue('nas.example.com')
+		await wrapper.find('[data-domain-dashboard] input').setValue(true)
+		await wrapper.vm.load()
+		await flushPromises()
+		await wrapper.vm.load()
+		await flushPromises()
+		expect(wrapper.find('[data-domain-dashboard]').exists()).toBe(false)
+		expect(wrapper.find('input[data-domain-host]').element.value).toBe('')
+		expect(wrapper.find('[data-domain-save]').element.disabled).toBe(true)
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		expect(add).not.toHaveBeenCalled()
+	})
+
 	it('shows the dashboard\'s own name with no app to change, and where the dashboard answers', async () => {
 		const wrapper = await open({ list: answer(lot3([local, home], { dashboard_host: 'box.example.com' })) })
 		const row = wrapper.find('[data-domain="box.example.com"]')

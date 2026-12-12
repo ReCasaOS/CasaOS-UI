@@ -350,6 +350,12 @@ export default {
 	watch: {
 		view() {
 			this.lockShown = !this.view?.dashboard_public
+			// a name made the dashboard's meanwhile, elsewhere: a draft for the dashboard never turns into an app's domain
+			// by itself, its name is typed again
+			if (this.form.dashboard && this.view?.dashboard_host) {
+				this.form.dashboard = false
+				this.form.host = ''
+			}
 			this.schedule()
 		},
 	},
