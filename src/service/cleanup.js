@@ -34,6 +34,16 @@ const cleanup = {
 	removeOrphans(names) {
 		return api.post(`${PREFIX}/orphans`, { names })
 	},
+
+	// an image the owner keeps out of the list and out of every deletion, by its id
+	keepImage(id) {
+		return api.put(`${PREFIX}/kept`, null, { params: { id } })
+	},
+
+	stopKeepingImage(id) {
+		// the id goes in the query: api.delete sends its second argument as a body
+		return api.delete(`${PREFIX}/kept?id=${encodeURIComponent(id)}`)
+	},
 }
 
 export default cleanup
