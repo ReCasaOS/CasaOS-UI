@@ -1578,7 +1578,7 @@ describe('the settings categories', () => {
 			expect(sectionText(category), id).toContain(binding)
 		}
 		// and no row of the panel is left out of the search
-		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(41)
+		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(42)
 	})
 
 	it('shows every category while searching, and no tab as the open one', () => {

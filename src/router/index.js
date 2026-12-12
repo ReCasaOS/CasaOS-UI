@@ -9,6 +9,7 @@
 
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { forgetKey, LOGIN_PORT_KEY, LOGIN_USER_KEY } from '@/components/logsAndTerminal/terminalLogin'
+import { forgetDesktop } from '@/desktop/forget'
 import api from '@/service/api'
 import store from '@/store'
 import { loginStyleOf } from '@/views/loginStyle'
@@ -82,6 +83,7 @@ router.beforeEach(async (to, from, next) => {
 		store.commit('CLEAR_USER')
 		localStorage.removeItem('wallpaper')
 		localStorage.removeItem('user')
+		forgetDesktop()
 		// the Terminal's last login is the signed-in person's, not the next one's
 		localStorage.removeItem(LOGIN_USER_KEY)
 		localStorage.removeItem(LOGIN_PORT_KEY)

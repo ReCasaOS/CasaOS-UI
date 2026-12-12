@@ -318,6 +318,11 @@ const SHOW_HIDDEN_FILES_STORAGE_KEY = 'casaos-filebrowser-show-hidden-files'
 export default {
 	name: 'file-panel',
 	mixins: [mixin, VueBreakpointMixin],
+	props: {
+		// whether the panel is the one in use: false while its window in Desktop mode is behind
+		// another one or minimised; always true in its own pop-up and on its own tab
+		active: { type: Boolean, default: true },
+	},
 	provide() {
 		return {
 			filePanel: this,
@@ -541,9 +546,7 @@ export default {
 
 		document.addEventListener('contextmenu', this.hideContextMenu)
 		document.addEventListener('keydown', this.onSearchKey)
-		this.$EventBus.$on(events.GOTO, (event) => {
-			this.getFileList(event.path)
-		})
+		this.$EventBus.$on(events.GOTO, this.onGoto)
 
 		this.$EventBus.$on(events.SELECT_SHARE, this.handleSelectShare)
 		this.$EventBus.$on(events.UN_SHARE, this.handleUnShare)
@@ -555,6 +558,9 @@ export default {
 	unmounted() {
 		document.removeEventListener('keydown', this.onSearchKey)
 		this.isUnmounted = true
+		this.$EventBus.$off(events.GOTO, this.onGoto)
+		this.$EventBus.$off(events.SELECT_SHARE, this.handleSelectShare)
+		this.$EventBus.$off(events.UN_SHARE, this.handleUnShare)
 		this.$EventBus.$off(events.SHOW_FILES_SIDEBAR, this.handleShowSideBar)
 		this.$EventBus.$off(events.HIDE_FILES_SIDEBAR, this.handleHideSideBar)
 		this.destroyedAction()
@@ -756,8 +762,14 @@ export default {
 			}
 		},
 
+		onGoto(event) {
+			this.getFileList(event.path)
+		},
 		// Ctrl+K (Cmd+K on a Mac) goes to the search while a folder is shown
 		onSearchKey(event) {
+			// a panel behind another window (Desktop mode) leaves the keys to that window
+			if (this.active === false)
+				return
 			if ((event.ctrlKey || event.metaKey) && event.key?.toLowerCase() === 'k' && this.pageType === 'file' && this.$refs.searchInput) {
 				event.preventDefault()
 				this.$refs.searchInput.focus()
