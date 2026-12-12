@@ -4665,7 +4665,7 @@
   "With an API token of your Cloudflare zone, Let's Encrypt checks a domain by a DNS record: the domain may point to a local address, and ports 80 and 443 stay closed on your router.": "With an API token of your Cloudflare zone, Let's Encrypt checks a domain by a DNS record: the domain may point to a local address, and ports 80 and 443 stay closed on your router.",
   "No Cloudflare token on this box: save it again, or the domains checked through it are not renewed.": "No Cloudflare token on this box: save it again, or the domains checked through it are not renewed.",
   "Token saved. Zones it sees: {zones}": "Token saved. Zones it sees: {zones}",
-  "Its DNS Edit right is checked when the first certificate is asked for: a domain says so if it is missing.": "Its DNS Edit right is checked when the first certificate is asked for: a domain says so if it is missing.",
+  "Its DNS Edit right is checked the first time the box writes a TXT record: a domain says so if it is missing.": "Its DNS Edit right is checked the first time the box writes a TXT record: a domain says so if it is missing.",
   "This page is open over plain HTTP: the token would cross the network unencrypted. Turn the HTTPS port on (Settings, Web UI port), then save it from there.": "This page is open over plain HTTP: the token would cross the network unencrypted. Turn the HTTPS port on (Settings, Web UI port), then save it from there.",
   "Cloudflare API token": "Cloudflare API token",
   "Make it in Cloudflare, My Profile, API Tokens: Zone Read and DNS Edit, on your zone only.": "Make it in Cloudflare, My Profile, API Tokens: Zone Read and DNS Edit, on your zone only.",

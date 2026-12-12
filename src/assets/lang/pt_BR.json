@@ -4598,7 +4598,7 @@
   "With an API token of your Cloudflare zone, Let's Encrypt checks a domain by a DNS record: the domain may point to a local address, and ports 80 and 443 stay closed on your router.": "Com um token de API da sua zona Cloudflare, o Let's Encrypt verifica um domínio por um registro DNS: o domínio pode apontar para um endereço local, e as portas 80 e 443 ficam fechadas no seu roteador.",
   "No Cloudflare token on this box: save it again, or the domains checked through it are not renewed.": "Nenhum token Cloudflare nesta máquina: salve-o de novo, senão os domínios verificados por ele não são renovados.",
   "Token saved. Zones it sees: {zones}": "Token salvo. Zonas que ele vê: {zones}",
-  "Its DNS Edit right is checked when the first certificate is asked for: a domain says so if it is missing.": "A permissão DNS Edit é verificada quando o primeiro certificado é pedido: um domínio avisa se ela faltar.",
+  "Its DNS Edit right is checked the first time the box writes a TXT record: a domain says so if it is missing.": "A permissão DNS Edit é verificada na primeira vez que a box grava um registro TXT: um domínio avisa se ela faltar.",
   "This page is open over plain HTTP: the token would cross the network unencrypted. Turn the HTTPS port on (Settings, Web UI port), then save it from there.": "Esta página está aberta em HTTP simples: o token atravessaria a rede sem criptografia. Ative a porta HTTPS (Configurações, Porta da interface web) e salve-o por ela.",
   "Cloudflare API token": "Token de API do Cloudflare",
   "Make it in Cloudflare, My Profile, API Tokens: Zone Read and DNS Edit, on your zone only.": "Crie-o no Cloudflare, My Profile, API Tokens: Zone Read e DNS Edit, apenas na sua zona.",

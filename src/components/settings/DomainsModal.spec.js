@@ -303,7 +303,7 @@ describe('the Cloudflare token', () => {
 		expect(setCloudflareToken).toHaveBeenCalledWith(secret)
 		expect(wrapper.find('[data-cloudflare-token]').exists()).toBe(false)
 		expect(wrapper.find('[data-cloudflare-zones]').text()).toBe('Token saved. Zones it sees: example.com, example.org')
-		// saving checks the zones only: the DNS Edit right is checked by the first certificate
+		// saving checks the zones only: the DNS Edit right is checked when a TXT record is first written
 		expect(wrapper.find('[data-cloudflare-rights]').exists()).toBe(true)
 		expect(wrapper.html()).not.toContain(secret)
 

@@ -56,7 +56,7 @@
 					</p>
 					<!-- saving reads the zones only: Cloudflare offers no way to test DNS Edit without making a record -->
 					<p v-if="view.dns.cloudflare.set" class="is-size-7 mb-2" data-cloudflare-rights>
-						{{ $t('Its DNS Edit right is checked when the first certificate is asked for: a domain says so if it is missing.') }}
+						{{ $t('Its DNS Edit right is checked the first time the box writes a TXT record: a domain says so if it is missing.') }}
 					</p>
 					<template v-if="!view.dns.cloudflare.set || replacingToken">
 						<!-- the token goes over HTTPS only, and is never shown again: the box answers whether one is saved -->
