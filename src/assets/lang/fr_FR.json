@@ -624,6 +624,7 @@
   "Creating the containers": "Création des conteneurs",
   "Starting, waiting for the app to answer": "Démarrage, en attente que l'app réponde",
   "Checking the new version for vulnerabilities": "Vérification des failles de la nouvelle version",
+  "Copying the app's data before the update": "Copie des données de l'app avant la mise à jour",
   "Update of {name} blocked": "Mise à jour de {name} bloquée",
   "The new version has {count} more critical vulnerabilities than the installed one.": "La nouvelle version porte {count} failles critiques de plus que celle installée.",
   "The new version has one more critical vulnerability than the installed one.": "La nouvelle version porte une faille critique de plus que celle installée.",

@@ -662,6 +662,7 @@
   "Creating the containers": "Criando os contêineres",
   "Starting, waiting for the app to answer": "Iniciando, aguardando o app responder",
   "Checking the new version for vulnerabilities": "Verificando as vulnerabilidades da nova versão",
+  "Copying the app's data before the update": "Copiando os dados do app antes da atualização",
   "Update of {name} blocked": "Atualização de {name} bloqueada",
   "The new version has {count} more critical vulnerabilities than the installed one.": "A nova versão tem {count} vulnerabilidades críticas a mais que a instalada.",
   "The new version has one more critical vulnerability than the installed one.": "A nova versão tem uma vulnerabilidade crítica a mais que a instalada.",

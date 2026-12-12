@@ -650,6 +650,9 @@ export default {
 					return [this.$t('Unpacking the image'), ...several].join(' · ')
 				case 'check':
 					return this.$t('Checking the new version for vulnerabilities')
+				// the app is stopped and its data copied, before an update
+				case 'copy':
+					return this.$t('Copying the app\'s data before the update')
 				case 'create':
 					return this.$t('Creating the containers')
 				case 'start':
@@ -671,7 +674,7 @@ export default {
 				return
 			}
 
-			const afterTheImages = step => step === 'check' || step === 'create' || step === 'start'
+			const afterTheImages = step => step === 'check' || step === 'copy' || step === 'create' || step === 'start'
 
 			if (!this.noticesData[res.name]) {
 				// A step alone opens nothing. A restore that installs the app goes through
@@ -695,6 +698,10 @@ export default {
 					operate: false,
 				}
 				this.addNotice(data, res.name)
+				// the app whose operation this card follows (see settleProgressCards); an error card follows none
+				if (res.success !== false) {
+					this.noticesData[res.name].follows = isBackup ? String(res.name).replace(/^[^:]*:/, '') : res.name
+				}
 
 				// The page can load half way through an install, and the first thing it
 				// hears is then a frame of the download: a figure, which went up as the
@@ -705,6 +712,10 @@ export default {
 			}
 
 			const card = this.noticesData[res.name]
+			// an error follows no operation, also one that lands on the card of an app named "<app>error"
+			if (res.success === false) {
+				delete card.follows
+			}
 			if (res.message === '') {
 				return
 			}
@@ -747,11 +758,47 @@ export default {
 			}
 		},
 
+		// The bus keeps nothing for a page that is away: what it said while the socket was down
+		// is lost. A dashboard opened through a proxy that an update stops (CasaOS#307: Nginx
+		// Proxy Manager, updated with a copy of its data) hears neither the start nor the end
+		// of that update, and its card stayed on the last frame it heard until a reload. Once
+		// the socket is back, a card whose app nothing runs on any more is over.
+		// shortcut: a legacy container's recreate (PATCH /container/{id}) holds no operation, so a
+		// reconnect in the middle of one closes its card early; list it in /operations if that matters.
+		async settleProgressCards() {
+			// only the last reconnect's answer counts: an older one can land after it
+			const round = this.settleRound = (this.settleRound || 0) + 1
+			// The answer is for the moment the box was asked: a card opened, replaced or moved on
+			// while it answered heard its operation since, and stays.
+			const asked = Object.entries(this.noticesData).map(([name, card]) => ({ name, card, content: card.content }))
+			let operations
+			try {
+				// no envelope: the body is {operations, os_upgrade_open}
+				operations = (await this.$api.backup.getOperations()).data.operations
+			} catch {
+				return // no answer: the cards wait for their events, as before
+			}
+			if (round !== this.settleRound || !Array.isArray(operations)) {
+				return
+			}
+
+			const running = new Set(operations.map(operation => operation.app))
+			const over = asked
+				.filter(({ name, card, content }) => this.noticesData[name] === card && card.content === content
+					&& card.follows !== undefined && !running.has(card.follows))
+				.map(({ name }) => name)
+			over.forEach(name => this.removeNotice(name))
+			if (over.length > 0) {
+				this.$EventBus.$emit(events.RELOAD_APP_LIST)
+			}
+		},
+
 	},
 	sockets: {
 		// not `connect`: it also fires for the first connection, which mounted() already covers
 		reconnect() {
 			alertBadge.load()
+			this.settleProgressCards()
 		},
 		'resource:alert-firing': function (res) {
 			this.showResourceAlert('firing', res)

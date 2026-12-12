@@ -160,6 +160,8 @@ describe('installing an app', () => {
 	it.each([
 		['create', 'Creating the containers'],
 		['start', 'Starting, waiting for the app to answer'],
+		// the app is stopped and its data copied before an update: it said "Unpacking the image" all along
+		['copy', 'Copying the app\'s data before the update'],
 	])('names the %s step, on a bar with no figure', (step, text) => {
 		const { vm, fire } = service()
 
@@ -195,6 +197,16 @@ describe('installing an app', () => {
 			detail: '',
 		})
 		expect(vm.noticesData.anythingllm.content.text).not.toBe('Installation completed')
+	})
+
+	it('does not go back to the download once the copy before an update has begun', () => {
+		const { vm, fire } = service()
+
+		fire('app:update-begin', llm)
+		fire('app:install-progress', { ...llm, 'app:progress': '100', 'app:install:step': 'copy' })
+		fire('app:install-progress', { ...pulling, 'app:install:step': 'extract' })
+
+		expect(vm.noticesData.anythingllm.content.text).toBe('Copying the app\'s data before the update')
 	})
 
 	it('ignores an image frame that arrives after the check step', () => {
@@ -661,12 +673,153 @@ describe('the count badge after a reconnection', () => {
 	beforeEach(() => vi.clearAllMocks())
 
 	it('is read again when the socket reconnects', () => {
-		CoreService.sockets.reconnect.call({})
+		CoreService.sockets.reconnect.call({ settleProgressCards: vi.fn() })
 		expect(alertBadge.load).toHaveBeenCalledTimes(1)
 	})
 
 	it('does not listen to connect, which also fires for the first connection', () => {
 		expect(CoreService.sockets.connect).toBeUndefined()
+	})
+})
+
+// CasaOS#307: a dashboard opened through Nginx Proxy Manager, updating Nginx Proxy Manager.
+// The copy before the update stops it, the socket drops with it, and the start and the end
+// of the update are published before the page is back: the bus keeps nothing for a page
+// that is away. The card stayed on its last frame, "Unpacking the image", until a reload.
+describe('a card the socket left behind', () => {
+	function reconnected(operations) {
+		const { vm, fire } = service()
+		vm.$api = { backup: { getOperations: vi.fn(operations) } }
+		vm.settleProgressCards = CoreService.methods.settleProgressCards.bind(vm)
+		const reconnect = async () => {
+			CoreService.sockets.reconnect.call(vm)
+			await flushPromises()
+		}
+		return { vm, fire, reconnect }
+	}
+	const npm = { 'app:name': 'nginxproxymanager', 'app:title': '{"en_us":"Nginx Proxy Manager"}' }
+	const unpacking = { ...npm, 'app:progress': '97', 'app:install:step': 'extract', 'docker:image:count': '1' }
+	const nothingRuns = () => Promise.resolve({ data: { operations: [], os_upgrade_open: false } })
+	// an answer the box gives when the test says so
+	function later() {
+		const answer = {}
+		answer.promise = new Promise((resolve) => {
+			answer.give = resolve
+		})
+		return answer
+	}
+
+	it('is taken away once the socket is back and nothing runs on the app', async () => {
+		const { vm, fire, reconnect } = reconnected(nothingRuns)
+
+		fire('app:update-begin', npm)
+		fire('app:install-progress', unpacking)
+		expect(vm.noticesData.nginxproxymanager.content.text).toBe('Unpacking the image')
+
+		await reconnect()
+
+		expect(vm.noticesData).toEqual({})
+		expect(vm.$EventBus.$emit).toHaveBeenCalledWith(events.RELOAD_APP_LIST)
+	})
+
+	it('stays while the update still runs: its end comes over the socket', async () => {
+		const { vm, fire, reconnect } = reconnected(() => Promise.resolve({ data: { operations: [{ app: 'nginxproxymanager', kind: 'update' }] } }))
+
+		fire('app:update-begin', npm)
+		fire('app:install-progress', unpacking)
+		await reconnect()
+
+		expect(vm.noticesData.nginxproxymanager.content.text).toBe('Unpacking the image')
+		expect(vm.$EventBus.$emit).not.toHaveBeenCalled()
+	})
+
+	it.each([
+		['the box cannot be asked', () => Promise.reject(new Error('down'))],
+		['the answer has no list', () => Promise.resolve({ data: {} })],
+	])('stays when %s', async (_, operations) => {
+		const { vm, fire, reconnect } = reconnected(operations)
+
+		fire('app:update-begin', npm)
+		fire('app:install-progress', unpacking)
+		await reconnect()
+
+		expect(Object.keys(vm.noticesData)).toEqual(['nginxproxymanager'])
+	})
+
+	// it says why an update failed: nothing runs behind it, and it is not a progress
+	it('leaves an error card alone', async () => {
+		const { vm, fire, reconnect } = reconnected(nothingRuns)
+
+		fire('app:update-error', { ...npm, message: 'no space left on device' })
+		await reconnect()
+
+		expect(Object.keys(vm.noticesData)).toEqual(['nginxproxymanagererror'])
+	})
+
+	// the box answers for the moment it was asked: a card that opened or moved on since then heard its operation
+	it('keeps a card that opened while the box was answering, and takes away one left as it was', async () => {
+		const answer = later()
+		const { vm, fire } = reconnected(() => answer.promise)
+
+		fire('app:update-begin', { 'app:name': 'sonarr' })
+		CoreService.sockets.reconnect.call(vm)
+		fire('app:update-begin', npm)
+		answer.give({ data: { operations: [] } })
+		await flushPromises()
+
+		expect(Object.keys(vm.noticesData)).toEqual(['nginxproxymanager'])
+	})
+
+	it('keeps a card that moved on while the box was answering', async () => {
+		const answer = later()
+		const { vm, fire } = reconnected(() => answer.promise)
+
+		fire('app:update-begin', npm)
+		CoreService.sockets.reconnect.call(vm)
+		fire('app:install-progress', unpacking)
+		answer.give({ data: { operations: [] } })
+		await flushPromises()
+
+		expect(vm.noticesData.nginxproxymanager.content.text).toBe('Unpacking the image')
+	})
+
+	it('goes by the last answer, not by an older one that lands after it', async () => {
+		const answers = [later(), later()]
+		let asked = 0
+		const { vm, fire } = reconnected(() => answers[asked++].promise)
+
+		fire('app:update-begin', npm)
+		fire('app:install-progress', unpacking)
+		CoreService.sockets.reconnect.call(vm)
+		CoreService.sockets.reconnect.call(vm)
+		answers[1].give({ data: { operations: [{ app: 'nginxproxymanager', kind: 'update' }] } })
+		await flushPromises()
+		answers[0].give({ data: { operations: [] } })
+		await flushPromises()
+
+		expect(Object.keys(vm.noticesData)).toEqual(['nginxproxymanager'])
+	})
+
+	// an error card's key is the app's name and "error": an app named so has its card there
+	it('leaves an error alone that landed on another app\'s card', async () => {
+		const { vm, fire, reconnect } = reconnected(nothingRuns)
+
+		fire('app:update-begin', { 'app:name': 'nginxproxymanagererror' })
+		fire('app:update-error', { ...npm, message: 'no space left on device' })
+		await reconnect()
+
+		expect(vm.noticesData.nginxproxymanagererror.content.text).toBe('no space left on device')
+	})
+
+	it('takes away a backup card by the app it backs up', async () => {
+		const backingUp = { 'app:name': 'immich', 'backup:kind': 'backup' }
+		const { vm, fire, reconnect } = reconnected(() => Promise.resolve({ data: { operations: [{ app: 'immich', kind: 'backup' }] } }))
+
+		fire('backup:begin', backingUp)
+		fire('backup:begin', { 'app:name': 'jellyfin', 'backup:kind': 'restore' })
+		await reconnect()
+
+		expect(Object.keys(vm.noticesData)).toEqual(['backup:immich'])
 	})
 })
 
