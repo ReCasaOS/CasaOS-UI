@@ -424,6 +424,136 @@ describe('the check of a domain', () => {
 	})
 })
 
+describe('local-only domains and the dashboard\'s own name', () => {
+	const lot3 = (domains, more = {}) => viewOf(domains, { dashboard_host: '', ...dnsOf(['example.com']), ...more })
+	const local = { ...served, local_only: false, dashboard: false }
+	const home = { host: 'box.example.com', app: '', port: '', cert: 'letsencrypt', state: 'valid', not_after: '2027-03-01T00:00:00Z', issuer: 'R11', error: '', next_try: null, local_only: false, dashboard: true }
+
+	it('are not offered by a core without them', async () => {
+		const wrapper = await open({ list: answer(viewOf([served], dnsOf(['example.com']))) })
+		expect(wrapper.find('[data-domain-local]').exists()).toBe(false)
+		expect(wrapper.find('[data-domain-form-local]').exists()).toBe(false)
+		expect(wrapper.find('[data-domain-dashboard]').exists()).toBe(false)
+		expect(wrapper.find('[data-domains-access-text]').text()).toBe('The dashboard answers on your local network and through a VPN only. Your domains serve their apps, never the dashboard.')
+	})
+
+	it('switches a domain to the local network and VPN only, and shows what the box holds', async () => {
+		const setLocalOnly = answer(lot3([{ ...local, local_only: true }]))
+		const wrapper = await open({ list: answer(lot3([local])), setLocalOnly })
+		const input = () => wrapper.find('[data-domain="jellyfin.example.com"] [data-domain-local] input')
+		expect(input().element.checked).toBe(false)
+		await input().setValue(true)
+		await flushPromises()
+		expect(setLocalOnly).toHaveBeenCalledWith('jellyfin.example.com', true)
+		expect(input().element.checked).toBe(true)
+
+		// refused: back to what the box holds
+		const refused = await open({ list: answer(lot3([local])), setLocalOnly: refuse('no') })
+		await refused.find('[data-domain-local] input').setValue(true)
+		await flushPromises()
+		expect(refused.find('[data-domains-error]').text()).toBe('The setting could not be saved: no')
+		expect(refused.find('[data-domain-local] input').element.checked).toBe(false)
+	})
+
+	it('adds a domain checked by DNS local-only, unless switched off, and one on port 80 as switched', async () => {
+		const add = answer(lot3([local]))
+		const wrapper = await open({ list: answer(lot3([local])), add })
+		const switchInput = () => wrapper.find('[data-domain-form-local] input')
+		await wrapper.find('input[data-domain-host]').setValue('tv.example.com')
+		expect(switchInput().element.checked).toBe(true)
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		expect(add).toHaveBeenLastCalledWith('tv.example.com', 'jellyfin', '', 'dns', { local_only: true, dashboard: false })
+
+		await wrapper.find('input[data-domain-host]').setValue('tv.example.com')
+		await switchInput().setValue(false)
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		expect(add).toHaveBeenLastCalledWith('tv.example.com', 'jellyfin', '', 'dns', { local_only: false, dashboard: false })
+
+		await wrapper.find('input[data-domain-host]').setValue('tv.other.org')
+		expect(switchInput().element.checked).toBe(false)
+		await switchInput().setValue(true)
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		expect(add).toHaveBeenLastCalledWith('tv.other.org', 'jellyfin', '', 'http', { local_only: true, dashboard: false })
+	})
+
+	it('adds the dashboard\'s own name with no app, and says what passkeys do under it', async () => {
+		const add = answer(lot3([local, home], { dashboard_host: 'box.example.com' }))
+		const wrapper = await open({ list: answer(lot3([local])), add })
+		await wrapper.find('input[data-domain-host]').setValue('box.other.org')
+		await wrapper.find('[data-domain-dashboard] input').setValue(true)
+		expect(wrapper.find('[data-domain-app]').exists()).toBe(false)
+		expect(wrapper.find('[data-domain-port]').exists()).toBe(false)
+		expect(wrapper.find('[data-domain-dashboard-passkeys]').text()).toContain('A passkey works only under the name it was made under.')
+		expect(wrapper.find('[data-domain-dashboard-hint]').text()).toContain('Pick a name no app has used')
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		expect(add).toHaveBeenCalledWith('box.other.org', '', '', 'http', { local_only: false, dashboard: true })
+		// one at most: once it has one, the choice is gone
+		expect(wrapper.find('[data-domain-dashboard]').exists()).toBe(false)
+		expect(wrapper.find('[data-domain-app]').exists()).toBe(true)
+	})
+
+	it('never turns a draft for the dashboard into an app\'s domain when the dashboard got a name elsewhere', async () => {
+		const list = vi.fn()
+			.mockResolvedValueOnce({ data: { data: lot3([local]) } })
+			.mockResolvedValue({ data: { data: lot3([local, home], { dashboard_host: 'box.example.com' }) } })
+		const add = answer(lot3([local]))
+		const wrapper = await open({ list, add })
+		await wrapper.find('input[data-domain-host]').setValue('nas.example.com')
+		await wrapper.find('[data-domain-dashboard] input').setValue(true)
+		await wrapper.vm.load()
+		await flushPromises()
+		await wrapper.vm.load()
+		await flushPromises()
+		expect(wrapper.find('[data-domain-dashboard]').exists()).toBe(false)
+		expect(wrapper.find('input[data-domain-host]').element.value).toBe('')
+		expect(wrapper.find('[data-domain-save]').element.disabled).toBe(true)
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		expect(add).not.toHaveBeenCalled()
+	})
+
+	it('shows the dashboard\'s own name with no app to change, and where the dashboard answers', async () => {
+		const wrapper = await open({ list: answer(lot3([local, home], { dashboard_host: 'box.example.com' })) })
+		const row = wrapper.find('[data-domain="box.example.com"]')
+		expect(row.text()).toContain('The dashboard\'s own name')
+		expect(row.find('[data-domain-passkeys]').exists()).toBe(true)
+		expect(row.find('[data-domain-edit]').exists()).toBe(false)
+		expect(wrapper.find('[data-domain="jellyfin.example.com"] [data-domain-edit]').exists()).toBe(true)
+		expect(wrapper.find('[data-domains-access-text]').text()).toBe('The dashboard answers on your local network and through a VPN only, at the box\'s address and at box.example.com. Your other domains serve their apps, never the dashboard.')
+
+		const open_ = await open({ list: answer(lot3([home], { dashboard_host: 'box.example.com', dashboard_public: true, locked: false })) })
+		expect(open_.find('[data-domains-access-text]').text()).toContain('at the box\'s address and at box.example.com. Your other domains never serve it.')
+
+		// open at the box's address, the name local-only all the same
+		const kept = await open({ list: answer(lot3([{ ...home, local_only: true }], { dashboard_host: 'box.example.com', dashboard_public: true, locked: false })) })
+		expect(kept.find('[data-domains-access-text]').text()).toBe('The dashboard answers from the internet too at the box\'s address, and at box.example.com on your local network and through a VPN only. Your other domains never serve it.')
+	})
+
+	it('keeps the dashboard\'s own name open to a caller from outside, who may be using it', async () => {
+		const wrapper = await open({ list: answer(lot3([local, home], { dashboard_host: 'box.example.com', dashboard_public: true, locked: false, caller_local: false })) })
+		expect(wrapper.find('[data-domain="box.example.com"] [data-domain-local] input').element.disabled).toBe(true)
+		expect(wrapper.find('[data-domain="jellyfin.example.com"] [data-domain-local] input').element.disabled).toBe(false)
+	})
+
+	it('adds the dashboard\'s own name open when the caller is outside, and an app\'s domain by DNS local-only', async () => {
+		const add = answer(lot3([local], { dashboard_public: true, locked: false, caller_local: false }))
+		const wrapper = await open({ list: answer(lot3([local], { dashboard_public: true, locked: false, caller_local: false })), add })
+		const switchInput = () => wrapper.find('[data-domain-form-local] input')
+		await wrapper.find('input[data-domain-host]').setValue('box.example.com')
+		expect(switchInput().element.checked).toBe(true)
+		await wrapper.find('[data-domain-dashboard] input').setValue(true)
+		expect(switchInput().element.checked).toBe(false)
+		expect(switchInput().element.disabled).toBe(true)
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		expect(add).toHaveBeenLastCalledWith('box.example.com', '', '', 'dns', { local_only: false, dashboard: true })
+	})
+})
+
 describe('the strings', () => {
 	it.each(['en_US', 'fr_FR', 'pt_BR'])('exist in %s', (lang) => {
 		const json = JSON.parse(readFileSync(`src/assets/lang/${lang}.json`, 'utf8'))
