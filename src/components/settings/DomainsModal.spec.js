@@ -180,6 +180,10 @@ describe('the domains settings', () => {
 		expect((await open({}, 'https:', { plain: '8080', https: '8443' })).find('[data-domains-ports]').text()).toContain('this box uses 8080 and 8443')
 		// no domain yet: nothing to warn about
 		expect((await open({ list: answer(viewOf([])) }, 'https:', { plain: '8080', https: '443' })).find('[data-domains-ports]').exists()).toBe(false)
+		// checked by DNS: Let's Encrypt never comes to port 80, browsers still go to 443
+		const byDNS = answer(viewOf([{ ...served, challenge: 'dns' }], dnsOf(['example.com'])))
+		expect((await open({ list: byDNS }, 'https:', { plain: '8080', https: '443' })).find('[data-domains-ports]').exists()).toBe(false)
+		expect((await open({ list: byDNS }, 'https:', { plain: '8080', https: '8443' })).find('[data-domains-ports]').text()).toBe('Browsers open a domain on port 443: this box uses 8443. Change it in Settings, Web UI port.')
 	})
 
 	it('reads the list again while a certificate is on its way, and stops once it is issued or closed', async () => {

@@ -4680,6 +4680,7 @@
   "The token was not saved: {error}": "The token was not saved: {error}",
   "The token was not removed: {error}": "The token was not removed: {error}",
   "Remove the Cloudflare token? To check a domain by DNS again, you will paste a token again.": "Remove the Cloudflare token? To check a domain by DNS again, you will paste a token again.",
+  "Browsers open a domain on port 443: this box uses {https}. Change it in Settings, Web UI port.": "Browsers open a domain on port 443: this box uses {https}. Change it in Settings, Web UI port.",
   "Dashboard on the local network and VPN only": "Dashboard on the local network and VPN only",
   "The dashboard answers from the internet too, at the box's address. Your domains never serve it.": "The dashboard answers from the internet too, at the box's address. Your domains never serve it.",
   "The dashboard answers on your local network and through a VPN only. Your domains serve their apps to everyone, never the dashboard.": "The dashboard answers on your local network and through a VPN only. Your domains serve their apps to everyone, never the dashboard.",

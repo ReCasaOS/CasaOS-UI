@@ -4682,6 +4682,7 @@
   "The token was not saved: {error}": "Le jeton n'a pas été enregistré : {error}",
   "The token was not removed: {error}": "Le jeton n'a pas été supprimé : {error}",
   "Remove the Cloudflare token? To check a domain by DNS again, you will paste a token again.": "Supprimer le jeton Cloudflare ? Pour vérifier à nouveau un domaine par DNS, vous collerez à nouveau un jeton.",
+  "Browsers open a domain on port 443: this box uses {https}. Change it in Settings, Web UI port.": "Les navigateurs ouvrent un domaine sur le port 443 : cette box utilise {https}. Changez-le dans Paramètres, Port de l'interface web.",
   "Dashboard on the local network and VPN only": "Tableau de bord sur le réseau local et le VPN seulement",
   "The dashboard answers from the internet too, at the box's address. Your domains never serve it.": "Le tableau de bord répond aussi depuis internet, à l'adresse de la box. Vos domaines ne le servent jamais.",
   "The dashboard answers on your local network and through a VPN only. Your domains serve their apps to everyone, never the dashboard.": "Le tableau de bord ne répond que sur votre réseau local et par un VPN. Vos domaines servent leurs apps à tous, jamais le tableau de bord.",

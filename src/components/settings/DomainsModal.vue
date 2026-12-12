@@ -263,15 +263,18 @@ export default {
 				this.form.challenge = value
 			},
 		},
-		// a domain needs Let's Encrypt to reach port 80, and browsers to find HTTPS on 443
+		// a domain needs Let's Encrypt to reach port 80, unless it is checked by DNS, and browsers to find HTTPS on 443
 		portsWarning() {
 			const { plain, https } = this.ports
 			if (!plain || !https || !this.view?.domains.length)
 				return ''
 			if (https === '0')
 				return this.$t('The HTTPS port is off, and a domain is served over HTTPS only: turn it on, on port 443 (Settings, Web UI port).')
-			if (plain !== '80' || https !== '443')
+			const byPort80 = this.view.domains.some(d => d.challenge !== 'dns')
+			if (byPort80 && (plain !== '80' || https !== '443'))
 				return this.$t('Let\'s Encrypt reaches the box on port 80, and browsers open a domain on port 443: this box uses {plain} and {https}. Change them in Settings, Web UI port.', { plain, https })
+			if (https !== '443')
+				return this.$t('Browsers open a domain on port 443: this box uses {https}. Change it in Settings, Web UI port.', { https })
 			return ''
 		},
 		// a certificate Let's Encrypt has not issued yet: the box works on it in the background. Or a write whose

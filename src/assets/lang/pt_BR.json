@@ -4613,6 +4613,7 @@
   "The token was not saved: {error}": "O token não foi salvo: {error}",
   "The token was not removed: {error}": "O token não foi removido: {error}",
   "Remove the Cloudflare token? To check a domain by DNS again, you will paste a token again.": "Remover o token Cloudflare? Para verificar um domínio por DNS de novo, você colará um token de novo.",
+  "Browsers open a domain on port 443: this box uses {https}. Change it in Settings, Web UI port.": "Os navegadores abrem um domínio na porta 443: esta máquina usa {https}. Altere-a em Configurações, Porta da interface web.",
   "Dashboard on the local network and VPN only": "Painel apenas na rede local e na VPN",
   "The dashboard answers from the internet too, at the box's address. Your domains never serve it.": "O painel também responde pela internet, no endereço da máquina. Seus domínios nunca o servem.",
   "The dashboard answers on your local network and through a VPN only. Your domains serve their apps to everyone, never the dashboard.": "O painel responde apenas na sua rede local e por uma VPN. Seus domínios servem seus apps a todos, nunca o painel.",
