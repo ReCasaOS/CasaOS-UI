@@ -868,6 +868,32 @@ describe('a card the socket left behind', () => {
 		expect(vm.$buefy.toast.open).not.toHaveBeenCalled()
 	})
 
+	it('leaves alone a card that a recreate the dashboard asked for took over', async () => {
+		const { vm, fire, reconnect } = reconnected(nothingRuns)
+		const recreate = { ...npm, 'recreate:container:id': 'nginxproxymanager' }
+
+		fire('app:update-begin', npm)
+		fire('app:install-progress', { ...unpacking, ...recreate })
+		await reconnect()
+
+		expect(vm.noticesData.nginxproxymanager.content.text).toBe('Unpacking the image')
+	})
+
+	// the request would go out under whoever signed in since
+	it('does not ask again once the page has gone', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout'] })
+		const getOperations = vi.fn(() => Promise.reject(new Error('502')))
+		const { vm, fire, reconnect } = reconnected(getOperations)
+		vm.destroyUIEventBus = vi.fn()
+
+		fire('app:update-begin', npm)
+		await reconnect()
+		CoreService.beforeUnmount.call(vm)
+		await vi.advanceTimersByTimeAsync(3000)
+
+		expect(getOperations).toHaveBeenCalledTimes(1)
+	})
+
 	it('takes away a backup card by the app it backs up', async () => {
 		const backingUp = { 'app:name': 'immich', 'backup:kind': 'backup' }
 		const { vm, fire, reconnect } = reconnected(() => Promise.resolve({ data: { operations: [{ app: 'immich', kind: 'backup' }] } }))

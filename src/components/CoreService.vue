@@ -715,8 +715,9 @@ export default {
 			}
 
 			const card = this.noticesData[res.name]
-			// an error follows no operation, also one that lands on the card of an app named "<app>error"
-			if (res.success === false) {
+			// an error follows no operation, also one that lands on the card of an app named "<app>error";
+			// nor does a recreate the dashboard asked for, also one that takes over a card left up
+			if (res.success === false || res.recreate) {
 				delete card.follows
 			}
 			if (res.message === '') {
@@ -780,8 +781,10 @@ export default {
 			const ask = async () => (await this.$api.backup.getOperations()).data.operations
 			let operations
 			try {
-				// a proxy that has just come back can answer 502 once: one more try, a little later
-				operations = await ask().catch(() => new Promise(resolve => setTimeout(resolve, 3000)).then(ask))
+				// A proxy that has just come back can answer 502 once: one more try, a little later, unless
+				// the page has gone or reconnected since (the request would go out under another session).
+				operations = await ask().catch(() => new Promise(resolve => setTimeout(resolve, 3000))
+					.then(() => (round === this.settleRound ? ask() : undefined)))
 			} catch {
 				return // no answer: the cards wait for their events, as before
 			}
