@@ -811,6 +811,22 @@ describe('a card the socket left behind', () => {
 		expect(vm.noticesData.nginxproxymanager.content.text).toBe('Unpacking the image')
 	})
 
+	// logged out while the box answered: no card to judge, no warning on the login page
+	it('does nothing once the page has gone', async () => {
+		const answer = later()
+		const { vm, fire } = reconnected(() => answer.promise)
+		vm.destroyUIEventBus = vi.fn()
+
+		fire('app:update-begin', npm)
+		CoreService.sockets.reconnect.call(vm)
+		CoreService.beforeUnmount.call(vm)
+		answer.give({ data: { operations: [] } })
+		await flushPromises()
+
+		expect(Object.keys(vm.noticesData)).toEqual(['nginxproxymanager'])
+		expect(vm.$buefy.toast.open).not.toHaveBeenCalled()
+	})
+
 	it('goes by the last answer, not by an older one that lands after it', async () => {
 		const answers = [later(), later()]
 		let asked = 0

@@ -124,6 +124,8 @@ export default {
 		alertBadge.load()
 	},
 	beforeUnmount() {
+		// a settlement still waiting for the box finds its round gone, and leaves the cards and toasts alone
+		this.settleRound = (this.settleRound || 0) + 1
 		alertBadge.stop()
 		this.destroyUIEventBus()
 		this.dropTelemetryNotice?.()
@@ -763,8 +765,10 @@ export default {
 		// Proxy Manager, updated with a copy of its data) hears neither the start nor the end
 		// of that update, and its card stayed on the last frame it heard until a reload. Once
 		// the socket is back, a card whose app nothing runs on any more is over.
-		// A legacy container's recreate (PATCH /container/{id}) is listed there too since
-		// CasaOS-AppManagement#150; an older app service did not list it, and closed its card early.
+		// shortcut: a legacy container's recreate (PATCH /container/{id}) holds no operation, so a
+		// reconnect in the middle of one closes its card. The dashboard never asks for one
+		// (apps.checkAppVersion has no caller); list it in /operations, under its container's
+		// visibility, if it ever does.
 		async settleProgressCards() {
 			// only the last reconnect's answer counts: an older one can land after it
 			const round = this.settleRound = (this.settleRound || 0) + 1
