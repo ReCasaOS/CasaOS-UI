@@ -879,6 +879,17 @@ describe('a card the socket left behind', () => {
 		expect(vm.noticesData.nginxproxymanager.content.text).toBe('Unpacking the image')
 	})
 
+	it('follows again an update that takes over the card a recreate left', async () => {
+		const { vm, fire, reconnect } = reconnected(nothingRuns)
+
+		fire('app:update-begin', { ...npm, 'recreate:container:id': 'nginxproxymanager' })
+		fire('app:update-begin', npm)
+		fire('app:install-progress', unpacking)
+		await reconnect()
+
+		expect(vm.noticesData).toEqual({})
+	})
+
 	// the request would go out under whoever signed in since
 	it('does not ask again once the page has gone', async () => {
 		vi.useFakeTimers({ toFake: ['setTimeout'] })

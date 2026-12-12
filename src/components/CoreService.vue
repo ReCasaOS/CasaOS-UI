@@ -677,7 +677,10 @@ export default {
 			}
 
 			const afterTheImages = step => step === 'check' || step === 'copy' || step === 'create' || step === 'start'
+			// a backup's title comes already worded: "Installing" before it said the wrong thing
+			const isBackup = String(res.name).startsWith('backup:') || String(res.name).startsWith('restore:')
 
+			let opened = false
 			if (!this.noticesData[res.name]) {
 				// A step alone opens nothing. A restore that installs the app goes through
 				// the same steps with no install around them, so nothing would ever take
@@ -687,8 +690,6 @@ export default {
 					return
 				}
 
-				// a backup's title comes already worded: "Installing" before it said the wrong thing
-				const isBackup = String(res.name).startsWith('backup:') || String(res.name).startsWith('restore:')
 				const data = {
 					title: isBackup ? res.title : this.$t('Installing {title}', { title: res.title }),
 					icon: res.icon,
@@ -700,25 +701,22 @@ export default {
 					operate: false,
 				}
 				this.addNotice(data, res.name)
-				// the app whose operation this card follows (see settleProgressCards); an error card follows
-				// none, nor a recreate the dashboard asked for: no operation holds it
-				if (res.success !== false && !res.recreate) {
-					this.noticesData[res.name].follows = isBackup ? String(res.name).replace(/^[^:]*:/, '') : res.name
-				}
-
-				// The page can load half way through an install, and the first thing it
-				// hears is then a frame of the download: a figure, which went up as the
-				// bare number. It is worded below like any other frame.
-				if (res.type !== 'pull') {
-					return
-				}
+				opened = true
 			}
 
 			const card = this.noticesData[res.name]
-			// an error follows no operation, also one that lands on the card of an app named "<app>error";
-			// nor does a recreate the dashboard asked for, also one that takes over a card left up
-			if (res.success === false || res.recreate) {
-				delete card.follows
+			// The app whose operation this card follows (see settleProgressCards), new card or one left up.
+			// An error follows none, also one that lands on the card of an app named "<app>error"; nor does
+			// a recreate the dashboard asked for, which no operation holds.
+			card.follows = res.success === false || res.recreate
+				? undefined
+				: isBackup ? String(res.name).replace(/^[^:]*:/, '') : res.name
+
+			// The page can load half way through an install, and the first thing it
+			// hears is then a frame of the download: a figure, which went up as the
+			// bare number. It is worded below like any other frame.
+			if (opened && res.type !== 'pull') {
+				return
 			}
 			if (res.message === '') {
 				return
