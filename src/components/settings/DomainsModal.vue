@@ -250,13 +250,14 @@ export default {
 		usesDNS() {
 			return !!this.view?.domains.some(d => d.challenge === 'dns')
 		},
-		// the check of the form: the one picked, else DNS when the saved token sees the name's zone
+		// the check of the form: the one picked, else DNS when the saved token sees the name's zone. A new domain
+		// is not sent by DNS once the token is gone; an edit keeps what the domain has.
 		method: {
 			get() {
-				if (this.form.challenge)
+				const cloudflare = this.view?.dns?.cloudflare
+				if (this.form.challenge && (this.form.challenge !== 'dns' || cloudflare?.set || this.editing))
 					return this.form.challenge
 				const host = this.form.host.trim().toLowerCase().replace(/\.$/, '')
-				const cloudflare = this.view?.dns?.cloudflare
 				return cloudflare?.set && cloudflare.zones.some(zone => host === zone || host.endsWith(`.${zone}`)) ? 'dns' : 'http'
 			},
 			set(value) {

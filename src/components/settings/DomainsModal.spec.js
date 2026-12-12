@@ -373,6 +373,20 @@ describe('the check of a domain', () => {
 		expect(add).toHaveBeenLastCalledWith('nas.example.com', 'jellyfin', '', 'http')
 	})
 
+	it('goes back to port 80 for a new domain once the token is removed', async () => {
+		const add = answer(viewOf([served], dnsOf()))
+		const wrapper = await open({ list: answer(viewOf([served], dnsOf(['example.com']))), add, removeCloudflareToken: answer(viewOf([served], dnsOf())) })
+		await wrapper.find('input[data-domain-host]').setValue('tv.example.com')
+		await wrapper.find('[data-domain-method-dns] input').setValue(true)
+		await wrapper.find('[data-cloudflare-remove]').trigger('click')
+		await flushPromises()
+		expect(wrapper.find('[data-domain-method-http] input').element.checked).toBe(true)
+		expect(wrapper.text()).toContain('Save a Cloudflare token first to check it by DNS.')
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		expect(add).toHaveBeenCalledWith('tv.example.com', 'jellyfin', '', 'http')
+	})
+
 	it('cannot be DNS before a token is saved', async () => {
 		const wrapper = await open({ list: answer(viewOf([served], dnsOf())) })
 		await wrapper.find('input[data-domain-host]').setValue('tv.example.com')
