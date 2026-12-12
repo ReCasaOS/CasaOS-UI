@@ -101,7 +101,7 @@
 					<p v-if="d.wildcard && d.cert !== 'imported'" class="is-size-7" data-domain-wildcard-of>
 						{{ $t('Served by the certificate of *.{parent}', { parent: d.wildcard }) }}
 					</p>
-					<p v-else-if="d.wildcard" class="is-size-7" data-domain-wildcard-of>
+					<p v-else-if="d.wildcard && view.wildcards?.some(w => w.host === `*.${d.wildcard}`)" class="is-size-7" data-domain-wildcard-of>
 						{{ $t('Back to Let\'s Encrypt, the certificate of *.{parent} serves it again', { parent: d.wildcard }) }}
 					</p>
 					<p v-if="certLine(d)" class="is-size-7" data-domain-cert>
