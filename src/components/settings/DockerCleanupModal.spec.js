@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import italian from '@/assets/lang/it_IT.json'
 import pt from '@/assets/lang/pt_BR.json'
 import DockerCleanupModal from './DockerCleanupModal.vue'
 
@@ -179,6 +180,39 @@ describe('the Docker cleanup window', () => {
 
 		expect(confirm).toHaveBeenCalledTimes(2)
 		expect(image.pruneDanglingImages).toHaveBeenCalledTimes(1)
+		expect(api.pruneBuildCache).toHaveBeenCalledTimes(1)
+		wrapper.unmount()
+	})
+
+	it('asks to free the whole build cache, and says so when the box does not tell what images share', async () => {
+		const { wrapper, confirm } = await open()
+
+		expect(wrapper.find('[data-row="cache"]').text()).not.toContain('shared with images')
+		await click(wrapper, 'free-cache')
+		expect(confirm.mock.calls[0][0].title).toBe('Free up 1 GB')
+		expect(wrapper.find('[data-done]').text()).toBe('Freed 1 GB')
+		wrapper.unmount()
+	})
+
+	// CasaOS#314: the daemon counts what images share in the cache and in what a prune
+	// freed, and what an image holds stays on the disk
+	it('says how much of the build cache images share, and frees up to the whole of it', async () => {
+		const { wrapper, confirm } = await open({ get: answer(report({ build_cache_shared: GIB / 2 })) })
+
+		expect(wrapper.find('[data-row="cache"]').text()).toContain('1 GB kept to build faster')
+		expect(wrapper.find('[data-row="cache"]').text()).toContain('512 MB of it is shared with images')
+		await click(wrapper, 'free-cache')
+		expect(confirm.mock.calls[0][0].title).toBe('Free up to 1 GB')
+		expect(wrapper.find('[data-done]').text()).toBe('Freed up to 1 GB')
+		wrapper.unmount()
+	})
+
+	it('offers a build cache that images share whole', async () => {
+		const { wrapper, api } = await open({ get: answer(report({ build_cache: 5 * GIB, build_cache_shared: 5 * GIB })) })
+
+		expect(wrapper.find('[data-row="cache"]').text()).toContain('5 GB kept to build faster')
+		expect(wrapper.find('[data-row="cache"]').text()).toContain('5 GB of it is shared with images')
+		await click(wrapper, 'free-cache')
 		expect(api.pruneBuildCache).toHaveBeenCalledTimes(1)
 		wrapper.unmount()
 	})
@@ -497,13 +531,21 @@ describe('the Docker cleanup window', () => {
 		wrapper.unmount()
 	})
 
-	it('has every one of its sentences in English and in French', () => {
-		for (const key of ['Docker cleanup', 'Images of no installed app', 'Volumes of no installed app', 'Delete the ticked volumes ({count})', 'made by {app}', 'size unknown', 'Review', 'Keep', 'Kept images', 'Stop keeping', 'Leave this image out of the list and out of every cleanup', 'Images you keep stay on the disk: they are left out of the list of images above, and no cleanup deletes them, the weekly one included. The tags shown are those it had when you kept it. A rebuilt image is a new image: it is listed again.']) {
+	it('has every one of its sentences in English, French and Portuguese', () => {
+		for (const key of ['Docker cleanup', 'Images of no installed app', 'Volumes of no installed app', 'Delete the ticked volumes ({count})', 'made by {app}', 'size unknown', 'Review', 'Free up to {size}', 'Freed up to {size}', '{size} of it is shared with images, and they can keep that part on the disk after a clean.', 'Keep', 'Kept images', 'Stop keeping', 'Leave this image out of the list and out of every cleanup', 'Images you keep stay on the disk: they are left out of the list of images above, and no cleanup deletes them, the weekly one included. The tags shown are those it had when you kept it. A rebuilt image is a new image: it is listed again.']) {
 			expect(en[key], key).toBe(key)
-			expect(fr[key], key).toBeTruthy()
-			expect(fr[key], key).not.toBe(key)
-			expect(pt[key], key).toBeTruthy()
-			expect(pt[key], key).not.toBe(key)
+			for (const [lang, words] of Object.entries({ fr, pt })) {
+				expect(words[key], `${lang}: ${key}`).toBeTruthy()
+				expect(words[key], `${lang}: ${key}`).not.toBe(key)
+			}
+		}
+	})
+
+	// Italian has the build cache's question and result only: the "up to" ones follow them
+	it('keeps the build cache in Italian where it was', () => {
+		for (const key of ['Free up {size}', 'Freed {size}', 'Free up to {size}', 'Freed up to {size}', '{size} of it is shared with images, and they can keep that part on the disk after a clean.']) {
+			expect(italian[key], key).toBeTruthy()
+			expect(italian[key], key).not.toBe(key)
 		}
 	})
 })
