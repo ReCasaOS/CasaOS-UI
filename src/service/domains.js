@@ -5,16 +5,19 @@ import { api } from './service.js'
 const one = host => `/domains/${encodeURIComponent(host)}`
 
 const domains = {
-	// { dashboard_public, locked, caller_local, tos_url, domains: [{ host, app, port, cert, state, not_after, issuer, error, next_try }] }
+	// { dashboard_public, locked, caller_local, tos_url, domains: [{ host, app, port, cert, challenge, state, not_after, issuer, error, next_try }],
+	//   dns: { cloudflare: { set, zones } } }
+	// dns is absent from an older core
 	list() {
 		return api.get('/domains')
 	},
-	// port '' is the app's web port
-	add(host, app, port) {
-		return api.post('/domains', { host, app, port })
+	// port '' is the app's web port; challenge 'http' (port 80) or 'dns' (Cloudflare), left out for an older core
+	add(host, app, port, challenge) {
+		return api.post('/domains', { host, app, port, challenge })
 	},
-	edit(host, app, port) {
-		return api.put(one(host), { app, port })
+	// no challenge keeps the one the domain has
+	edit(host, app, port, challenge) {
+		return api.put(one(host), { app, port, challenge })
 	},
 	remove(host) {
 		return api.delete(one(host))
@@ -28,6 +31,13 @@ const domains = {
 	},
 	retry(host) {
 		return api.post(`${one(host)}/retry`)
+	},
+	// the token goes in once and never comes back: the answer is the whole list, whose dns says set and the zones
+	setCloudflareToken(token) {
+		return api.put('/domains/dns/cloudflare', { token })
+	},
+	removeCloudflareToken() {
+		return api.delete('/domains/dns/cloudflare')
 	},
 	// false closes the dashboard to all but the local network and VPNs; refused to a caller from outside
 	setDashboardPublic(open) {

@@ -40,6 +40,51 @@
 					</p>
 				</div>
 
+				<!-- DNS-01 through the owner's Cloudflare zone (CasaOS#294): a core that says nothing of dns has none -->
+				<div v-if="view.dns" class="settings-card" data-domains-cloudflare>
+					<p class="has-text-weight-semibold mb-1">
+						{{ $t('Cloudflare') }}
+					</p>
+					<p class="is-size-7 mb-2">
+						{{ $t('With an API token of your Cloudflare zone, Let\'s Encrypt checks a domain by a DNS record: the domain may point to a local address, and ports 80 and 443 stay closed on your router.') }}
+					</p>
+					<b-message v-if="!view.dns.cloudflare.set && usesDNS" class="mb-2" data-cloudflare-missing size="is-small" type="is-warning">
+						{{ $t('No Cloudflare token on this box: save it again, or the domains checked through it are not renewed.') }}
+					</b-message>
+					<p v-if="view.dns.cloudflare.set" class="is-size-7 mb-2" data-cloudflare-zones>
+						{{ $t('Token saved. Zones it sees: {zones}', { zones: view.dns.cloudflare.zones.join(', ') }) }}
+					</p>
+					<template v-if="!view.dns.cloudflare.set || replacingToken">
+						<!-- the token goes over HTTPS only, and is never shown again: the box answers whether one is saved -->
+						<b-message v-if="plainHttp" class="mb-2" data-cloudflare-plain size="is-small" type="is-warning">
+							{{ $t('This page is open over plain HTTP: the token would cross the network unencrypted. Turn the HTTPS port on (Settings, Web UI port), then save it from there.') }}
+						</b-message>
+						<b-field :label="$t('Cloudflare API token')">
+							<b-input v-model="token" :disabled="locked" autocomplete="off" data-cloudflare-token data-gramm="false" spellcheck="false" type="password" />
+						</b-field>
+						<p class="is-size-7 mb-2">
+							{{ $t('Make it in Cloudflare, My Profile, API Tokens: Zone Read and DNS Edit, on your zone only.') }}
+							<a :href="docsDNS" rel="noopener" target="_blank">{{ $t('How') }}</a>
+						</p>
+						<div class="buttons mb-0">
+							<b-button :disabled="locked || !token.trim()" :loading="busy" data-cloudflare-save rounded size="is-small" type="is-primary" @click="saveToken">
+								{{ $t('Save') }}
+							</b-button>
+							<b-button v-if="view.dns.cloudflare.set" rounded size="is-small" @click="closeToken">
+								{{ $t('Cancel') }}
+							</b-button>
+						</div>
+					</template>
+					<div v-else class="buttons mb-0">
+						<b-button :disabled="busy" data-cloudflare-replace rounded size="is-small" @click="replacingToken = true">
+							{{ $t('Replace the token') }}
+						</b-button>
+						<b-button :disabled="busy" data-cloudflare-remove rounded size="is-small" type="is-danger" @click="removeToken">
+							{{ $t('Remove the token') }}
+						</b-button>
+					</div>
+				</div>
+
 				<div v-for="d in view.domains" :key="d.host" :data-domain="d.host" class="settings-card">
 					<div class="is-flex is-align-items-center">
 						<a :href="`https://${d.host}`" class="has-text-weight-semibold is-flex-grow-1" rel="noopener" target="_blank">{{ d.host }}</a>
@@ -49,6 +94,9 @@
 					</div>
 					<p class="is-size-7">
 						{{ d.port ? $t('{app}, port {port}', { app: titleOf(d.app), port: d.port }) : $t('{app}, its web port', { app: titleOf(d.app) }) }}
+					</p>
+					<p v-if="d.challenge === 'dns'" class="is-size-7" data-domain-dns>
+						{{ $t('Checked by DNS, through Cloudflare') }}
 					</p>
 					<p v-if="certLine(d)" class="is-size-7" data-domain-cert>
 						{{ certLine(d) }}
@@ -122,6 +170,20 @@
 					<b-field :label="$t('Port of the app')" :message="$t('Leave it empty for the app\'s web port, or give another port the app publishes.')">
 						<b-input v-model="form.port" data-domain-port inputmode="numeric" maxlength="5" />
 					</b-field>
+					<b-field v-if="view.dns" :label="$t('How Let\'s Encrypt checks this name')" data-domain-method>
+						<b-radio v-model="method" data-domain-method-http native-value="http" size="is-small">
+							{{ $t('Port 80') }}
+						</b-radio>
+						<b-radio v-model="method" :disabled="!view.dns.cloudflare.set" data-domain-method-dns native-value="dns" size="is-small">
+							{{ $t('DNS (Cloudflare)') }}
+						</b-radio>
+					</b-field>
+					<p v-if="view.dns && method === 'dns'" class="is-size-7 mb-2" data-domain-method-hint>
+						{{ $t('The domain may point to a local address: ports 80 and 443 stay closed on your router.') }}
+					</p>
+					<p v-else-if="view.dns && !view.dns.cloudflare.set" class="is-size-7 mb-2">
+						{{ $t('Save a Cloudflare token first to check it by DNS.') }}
+					</p>
 					<template v-if="!editing">
 						<p v-if="!view.domains.length" class="is-size-7 mb-2" data-domain-first>
 							{{ view.caller_local
@@ -173,7 +235,7 @@ export default {
 	name: 'DomainsModal',
 	emits: ['close'],
 	data() {
-		return { view: null, apps: [], ports: { plain: null, https: null }, form: { host: '', app: '', port: '' }, editing: '', importing: '', chain: '', key: '', busy: false, error: '', timer: null, gone: false, appsFailed: false, writes: 0, unsure: false, lockShown: false }
+		return { view: null, apps: [], ports: { plain: null, https: null }, form: { host: '', app: '', port: '', challenge: '' }, editing: '', importing: '', chain: '', key: '', token: '', replacingToken: false, busy: false, error: '', timer: null, gone: false, appsFailed: false, writes: 0, unsure: false, lockShown: false }
 	},
 	computed: {
 		plainHttp() {
@@ -181,6 +243,25 @@ export default {
 		},
 		locked() {
 			return this.busy || this.plainHttp
+		},
+		docsDNS() {
+			return 'https://docs.recasaos.org/security/https-and-domains#without-opening-ports-dns-through-cloudflare'
+		},
+		usesDNS() {
+			return !!this.view?.domains.some(d => d.challenge === 'dns')
+		},
+		// the check of the form: the one picked, else DNS when the saved token sees the name's zone
+		method: {
+			get() {
+				if (this.form.challenge)
+					return this.form.challenge
+				const host = this.form.host.trim().toLowerCase().replace(/\.$/, '')
+				const cloudflare = this.view?.dns?.cloudflare
+				return cloudflare?.set && cloudflare.zones.some(zone => host === zone || host.endsWith(`.${zone}`)) ? 'dns' : 'http'
+			},
+			set(value) {
+				this.form.challenge = value
+			},
 		},
 		// a domain needs Let's Encrypt to reach port 80, and browsers to find HTTPS on 443
 		portsWarning() {
@@ -303,23 +384,50 @@ export default {
 		},
 		save() {
 			const port = this.form.port.trim()
+			// an older core, which says nothing of dns, is sent no check
+			const check = this.view.dns ? [this.method] : []
 			if (this.editing) {
-				return this.run(() => this.$api.domains.edit(this.editing, this.form.app, port), error => this.$t('The app was not changed: {error}', { error }), () => this.cancelEdit())
+				return this.run(() => this.$api.domains.edit(this.editing, this.form.app, port, ...check), error => this.$t('The app was not changed: {error}', { error }), () => this.cancelEdit())
 			}
-			return this.run(() => this.$api.domains.add(this.form.host.trim(), this.form.app, port), error => this.$t('The domain was not added: {error}', { error }), () => {
+			return this.run(() => this.$api.domains.add(this.form.host.trim(), this.form.app, port, ...check), error => this.$t('The domain was not added: {error}', { error }), () => {
 				this.form.host = ''
 				this.form.port = ''
+				this.form.challenge = ''
 			})
 		},
 		startEdit(d) {
 			this.editing = d.host
 			this.form.app = d.app
 			this.form.port = d.port || ''
+			this.form.challenge = d.challenge || 'http'
 		},
 		cancelEdit() {
 			this.editing = ''
 			this.form.app = this.apps[0]?.name || ''
 			this.form.port = ''
+			this.form.challenge = ''
+		},
+		// a refusal keeps the token in the field to correct it; a call with no answer takes it off the page, as a save does
+		saveToken() {
+			const send = () => this.$api.domains.setCloudflareToken(this.token).catch((error) => {
+				if (!error?.response)
+					this.token = ''
+				throw error
+			})
+			return this.run(send, error => this.$t('The token was not saved: {error}', { error }), () => this.closeToken())
+		},
+		closeToken() {
+			this.replacingToken = false
+			this.token = ''
+		},
+		removeToken() {
+			this.$buefy.dialog.confirm({
+				message: this.$t('Remove the Cloudflare token? To check a domain by DNS again, you will paste a token again.'),
+				type: 'is-danger',
+				confirmText: this.$t('Remove'),
+				cancelText: this.$t('Cancel'),
+				onConfirm: () => this.run(() => this.$api.domains.removeCloudflareToken(), error => this.$t('The token was not removed: {error}', { error })),
+			})
 		},
 		retry(d) {
 			return this.run(() => this.$api.domains.retry(d.host), error => this.$t('The domain could not be tried again: {error}', { error }))

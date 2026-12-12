@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { readFileSync } from 'node:fs'
 import { flushPromises, mount } from '@vue/test-utils'
 import Buefy from 'buefy'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +12,7 @@ const refuse = (message, status = 400) => vi.fn(() => Promise.reject(Object.assi
 const served = { host: 'jellyfin.example.com', app: 'jellyfin', port: '', cert: 'letsencrypt', state: 'valid', not_after: '2027-03-01T00:00:00Z', issuer: 'R11', error: '', next_try: null }
 const waiting = { host: 'cloud.example.com', app: 'nextcloud', port: '8443', cert: 'letsencrypt', state: 'none', not_after: null, issuer: '', error: 'cloud.example.com has no address in DNS yet', next_try: '2026-12-11T09:00:00Z' }
 const viewOf = (domains, more = {}) => ({ dashboard_public: false, locked: domains.length > 0, caller_local: true, tos_url: 'https://letsencrypt.org/repository/', domains, ...more })
+const dnsOf = (zones = []) => ({ dns: { cloudflare: { set: zones.length > 0, zones } } })
 
 const grid = { data: { data: [
 	{ name: 'nextcloud', title: { en_us: 'Nextcloud' }, app_type: 'v2app' },
@@ -38,6 +40,8 @@ async function open(domains = {}, protocol = 'https:', ports = { plain: '80', ht
 						useLetsEncrypt: answer(viewOf([served, waiting])),
 						retry: answer(viewOf([served, waiting])),
 						setDashboardPublic: answer(viewOf([served, waiting], { dashboard_public: true, locked: false })),
+						setCloudflareToken: answer(viewOf([served, waiting], dnsOf(['example.com']))),
+						removeCloudflareToken: answer(viewOf([served, waiting], dnsOf())),
 						...domains,
 					},
 				},
@@ -275,5 +279,128 @@ describe('the domains settings', () => {
 		expect(second.find('[data-domains-lock] input').element.checked).toBe(true)
 		await vi.advanceTimersByTimeAsync(5000)
 		expect(list).toHaveBeenCalledTimes(2) // known again: no more reads
+	})
+})
+
+describe('the Cloudflare token', () => {
+	const secret = 'cf-secret-0123456789'
+
+	it('is saved once, and never shown again', async () => {
+		const setCloudflareToken = answer(viewOf([served], dnsOf(['example.com', 'example.org'])))
+		const wrapper = await open({ list: answer(viewOf([served], dnsOf())), setCloudflareToken })
+		expect(wrapper.find('[data-domains-cloudflare]').exists()).toBe(true)
+		expect(wrapper.find('[data-cloudflare-token]').attributes('type')).toBe('password')
+		expect(wrapper.find('[data-cloudflare-save]').attributes('disabled')).toBeDefined()
+
+		await wrapper.find('input[data-cloudflare-token]').setValue(secret)
+		await wrapper.find('[data-cloudflare-save]').trigger('click')
+		await flushPromises()
+
+		expect(setCloudflareToken).toHaveBeenCalledWith(secret)
+		expect(wrapper.find('[data-cloudflare-token]').exists()).toBe(false)
+		expect(wrapper.find('[data-cloudflare-zones]').text()).toBe('Token saved. Zones it sees: example.com, example.org')
+		expect(wrapper.html()).not.toContain(secret)
+
+		await wrapper.find('[data-cloudflare-replace]').trigger('click')
+		expect(wrapper.find('input[data-cloudflare-token]').element.value).toBe('')
+	})
+
+	it('stays in the field when Cloudflare refuses it, and leaves the page when the call gets no answer', async () => {
+		const list = answer(viewOf([served], dnsOf()))
+		const refused = await open({ list, setCloudflareToken: refuse('Cloudflare refused this token: Invalid API Token') })
+		await refused.find('input[data-cloudflare-token]').setValue(secret)
+		await refused.find('[data-cloudflare-save]').trigger('click')
+		await flushPromises()
+		expect(refused.find('[data-domains-error]').text()).toBe('The token was not saved: Cloudflare refused this token: Invalid API Token')
+		expect(refused.find('input[data-cloudflare-token]').element.value).toBe(secret)
+
+		const lost = await open({ list, setCloudflareToken: vi.fn(() => Promise.reject(new Error('Network Error'))) })
+		await lost.find('input[data-cloudflare-token]').setValue(secret)
+		await lost.find('[data-cloudflare-save]').trigger('click')
+		await flushPromises()
+		expect(lost.find('[data-domains-error]').exists()).toBe(true)
+		expect(lost.find('input[data-cloudflare-token]').element.value).toBe('')
+	})
+
+	it('is typed over HTTPS only', async () => {
+		const wrapper = await open({ list: answer(viewOf([served], dnsOf())) }, 'http:')
+		expect(wrapper.find('[data-cloudflare-plain]').exists()).toBe(true)
+		expect(wrapper.find('input[data-cloudflare-token]').element.disabled).toBe(true)
+	})
+
+	it('is removed once confirmed', async () => {
+		const removeCloudflareToken = answer(viewOf([served], dnsOf()))
+		const wrapper = await open({ list: answer(viewOf([served], dnsOf(['example.com']))), removeCloudflareToken })
+		await wrapper.find('[data-cloudflare-remove]').trigger('click')
+		await flushPromises()
+		expect(removeCloudflareToken).toHaveBeenCalled()
+		expect(wrapper.find('input[data-cloudflare-token]').exists()).toBe(true)
+	})
+
+	it('is said missing while a domain is checked through it, as after a restore', async () => {
+		const wrapper = await open({ list: answer(viewOf([{ ...served, challenge: 'dns' }], dnsOf())) })
+		expect(wrapper.find('[data-cloudflare-missing]').exists()).toBe(true)
+		expect(wrapper.find('[data-domain="jellyfin.example.com"] [data-domain-dns]').exists()).toBe(true)
+
+		const http = await open({ list: answer(viewOf([{ ...served, challenge: 'http' }], dnsOf())) })
+		expect(http.find('[data-cloudflare-missing]').exists()).toBe(false)
+		expect(http.find('[data-domain-dns]').exists()).toBe(false)
+	})
+})
+
+describe('the check of a domain', () => {
+	it('is DNS for a name in a zone the token sees, port 80 otherwise, and is sent as picked', async () => {
+		const add = answer(viewOf([served], dnsOf(['example.com'])))
+		const wrapper = await open({ list: answer(viewOf([served], dnsOf(['example.com']))), add })
+		await wrapper.find('input[data-domain-host]').setValue('tv.example.com')
+		expect(wrapper.find('[data-domain-method-dns] input').element.checked).toBe(true)
+		expect(wrapper.find('[data-domain-method-hint]').exists()).toBe(true)
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		expect(add).toHaveBeenLastCalledWith('tv.example.com', 'jellyfin', '', 'dns')
+
+		await wrapper.find('input[data-domain-host]').setValue('tv.other.org')
+		expect(wrapper.find('[data-domain-method-http] input').element.checked).toBe(true)
+
+		await wrapper.find('input[data-domain-host]').setValue('nas.example.com')
+		await wrapper.find('[data-domain-method-http] input').setValue(true)
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		expect(add).toHaveBeenLastCalledWith('nas.example.com', 'jellyfin', '', 'http')
+	})
+
+	it('cannot be DNS before a token is saved', async () => {
+		const wrapper = await open({ list: answer(viewOf([served], dnsOf())) })
+		await wrapper.find('input[data-domain-host]').setValue('tv.example.com')
+		expect(wrapper.find('[data-domain-method-dns] input').element.disabled).toBe(true)
+		expect(wrapper.find('[data-domain-method-http] input').element.checked).toBe(true)
+		expect(wrapper.text()).toContain('Save a Cloudflare token first to check it by DNS.')
+	})
+
+	it('stays as it is when the app of a domain changes', async () => {
+		const edit = answer(viewOf([served], dnsOf(['example.com'])))
+		const wrapper = await open({ list: answer(viewOf([{ ...served, challenge: 'dns' }], dnsOf(['example.com']))), edit })
+		await wrapper.find('[data-domain="jellyfin.example.com"] [data-domain-edit]').trigger('click')
+		expect(wrapper.find('[data-domain-method-dns] input').element.checked).toBe(true)
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		expect(edit).toHaveBeenCalledWith('jellyfin.example.com', 'jellyfin', '', 'dns')
+	})
+
+	it('is not asked of a core that says nothing of DNS', async () => {
+		const wrapper = await open()
+		expect(wrapper.find('[data-domains-cloudflare]').exists()).toBe(false)
+		expect(wrapper.find('[data-domain-method]').exists()).toBe(false)
+	})
+})
+
+describe('the strings', () => {
+	it.each(['en_US', 'fr_FR', 'pt_BR'])('exist in %s', (lang) => {
+		const json = JSON.parse(readFileSync(`src/assets/lang/${lang}.json`, 'utf8'))
+		const vue = readFileSync('src/components/settings/DomainsModal.vue', 'utf8')
+		const keys = [...vue.matchAll(/\$t\('((?:[^'\\]|\\.)*)'/g)].map(m => m[1].replace(/\\'/g, '\''))
+		expect(keys.length).toBeGreaterThan(50)
+		for (const key of keys)
+			expect(json[key], key).toBeTruthy()
 	})
 })
