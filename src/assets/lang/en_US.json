@@ -4722,5 +4722,6 @@
   "Serves no domain now: it is kept, and renewed, until you remove it.": "Serves no domain now: it is kept, and renewed, until you remove it.",
   "One certificate for every name under {parent}": "One certificate for every name under {parent}",
   "Let's Encrypt issues *.{parent} once, and your names stay out of the public certificate logs. It covers one level: app.{parent}, not a.b.{parent} nor {parent} itself.": "Let's Encrypt issues *.{parent} once, and your names stay out of the public certificate logs. It covers one level: app.{parent}, not a.b.{parent} nor {parent} itself.",
-  "Remove {host}? The box stops renewing it, and deletes it and its private key.": "Remove {host}? The box stops renewing it, and deletes it and its private key."
+  "Remove {host}? The box stops renewing it, and deletes it and its private key.": "Remove {host}? The box stops renewing it, and deletes it and its private key.",
+  "Remove {host}? The box stops serving it. The certificate of *.{parent} stays, renewed: remove it from its card once no domain uses it.": "Remove {host}? The box stops serving it. The certificate of *.{parent} stays, renewed: remove it from its card once no domain uses it."
 }

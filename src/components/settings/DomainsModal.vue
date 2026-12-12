@@ -294,21 +294,23 @@ export default {
 		usesDNS() {
 			return !!this.view?.domains.some(d => d.challenge === 'dns') || !!this.view?.wildcards?.length
 		},
-		// the parent a wildcard for the new name would cover: a core that knows wildcards, a check by DNS, and a name
-		// with a parent of its own (app.example.com, not example.com)
+		// the parent a wildcard for the new name would cover: a core that knows wildcards, a check by DNS, and a parent
+		// that is a zone of the token or under one (app.example.com, not example.com; example.co.uk gives no *.co.uk)
 		wildcardParent() {
 			if (!this.view?.wildcards || this.editing || this.method !== 'dns')
 				return ''
 			const labels = this.form.host.trim().toLowerCase().replace(/\.$/, '').split('.')
-			return labels.length > 2 && labels.every(Boolean) ? labels.slice(1).join('.') : ''
+			const parent = labels.slice(1).join('.')
+			return labels.every(Boolean) && this.view.dns?.cloudflare?.zones?.some(zone => parent === zone || parent.endsWith(`.${zone}`)) ? parent : ''
 		},
-		// picked, else on when that wildcard is there already
+		// picked for this parent, else on when that wildcard is there already
 		wildcardOn: {
 			get() {
-				return this.form.wildcard ?? this.view.wildcards.some(w => w.host === `*.${this.wildcardParent}`)
+				const picked = this.form.wildcard
+				return picked?.parent === this.wildcardParent ? picked.on : this.view.wildcards.some(w => w.host === `*.${this.wildcardParent}`)
 			},
-			set(value) {
-				this.form.wildcard = value
+			set(on) {
+				this.form.wildcard = { parent: this.wildcardParent, on }
 			},
 		},
 		// a domain served by a wildcard is checked as the wildcard is, by DNS: its own check is not asked
@@ -538,7 +540,9 @@ export default {
 		remove(d) {
 			this.$buefy.dialog.confirm({
 				// shown as HTML: a sentence of ours, and the name escaped
-				message: this.$t('Remove {host}? The box stops serving it, and deletes its certificate and private key.', { host: escape(d.host) }),
+				message: d.wildcard
+					? this.$t('Remove {host}? The box stops serving it. The certificate of *.{parent} stays, renewed: remove it from its card once no domain uses it.', { host: escape(d.host), parent: escape(d.wildcard) })
+					: this.$t('Remove {host}? The box stops serving it, and deletes its certificate and private key.', { host: escape(d.host) }),
 				type: 'is-danger',
 				confirmText: this.$t('Remove'),
 				cancelText: this.$t('Cancel'),

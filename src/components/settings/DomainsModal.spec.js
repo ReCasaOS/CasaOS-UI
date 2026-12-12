@@ -496,6 +496,34 @@ describe('one certificate for every name under a parent', () => {
 		expect(wrapper.find('[data-wildcard="*.lab.example.com"]').exists()).toBe(false)
 	})
 
+	it('is offered for a parent the token sees only, and the choice holds for the parent it was made for', async () => {
+		let wrapper = await open({ list: answer(viewOf([served], { ...dnsOf(['example.co.uk']), wildcards: [] })) })
+		await wrapper.find('input[data-domain-host]').setValue('example.co.uk')
+		expect(wrapper.find('[data-domain-method-dns] input').element.checked).toBe(true)
+		expect(wrapper.find('[data-domain-wildcard]').exists()).toBe(false)
+		await wrapper.find('input[data-domain-host]').setValue('app.example.co.uk')
+		expect(wrapper.find('[data-domain-wildcard]').text()).toBe('One certificate for every name under example.co.uk')
+
+		const add = answer(viewOf([served], withWildcards()))
+		wrapper = await open({ list: answer(viewOf([served], withWildcards())), add })
+		await wrapper.find('input[data-domain-host]').setValue('tv.home.example.com')
+		await wrapper.find('[data-domain-wildcard] input').setValue(true)
+		await wrapper.find('input[data-domain-host]').setValue('tv.lab.example.com')
+		expect(wrapper.find('[data-domain-wildcard] input').element.checked).toBe(false)
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		expect(add).toHaveBeenCalledWith('tv.lab.example.com', 'jellyfin', '', 'dns')
+	})
+
+	it('says the shared certificate stays when a domain under it is removed', async () => {
+		const wrapper = await open({ list: answer(viewOf([under, served], withWildcards([wildcard]))) })
+		const confirm = vi.spyOn(wrapper.vm.$buefy.dialog, 'confirm')
+		await wrapper.find('[data-domain="jellyfin.home.example.com"] [data-domain-remove]').trigger('click')
+		expect(confirm.mock.calls[0][0].message).toBe('Remove jellyfin.home.example.com? The box stops serving it. The certificate of *.home.example.com stays, renewed: remove it from its card once no domain uses it.')
+		await wrapper.find('[data-domain="jellyfin.example.com"] [data-domain-remove]').trigger('click')
+		expect(confirm.mock.calls[1][0].message).toContain('deletes its certificate and private key')
+	})
+
 	it('asks no check when the app of a domain under a wildcard changes', async () => {
 		const edit = answer(viewOf([under], withWildcards([wildcard])))
 		const wrapper = await open({ list: answer(viewOf([under], withWildcards([wildcard]))), edit })
