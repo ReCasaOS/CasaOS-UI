@@ -4650,5 +4650,13 @@
   "Port of the app": "Porta do app",
   "The HTTPS port is off, and a domain is served over HTTPS only: turn it on, on port 443 (Settings, Web UI port).": "A porta HTTPS está desativada, e um domínio só é servido em HTTPS: ative-a, na porta 443 (Configurações, Porta da interface web).",
   "Let's Encrypt reaches the box on port 80, and browsers open a domain on port 443: this box uses {plain} and {https}. Change them in Settings, Web UI port.": "O Let's Encrypt acessa a máquina pela porta 80, e os navegadores abrem um domínio na porta 443: esta máquina usa {plain} e {https}. Altere-as em Configurações, Porta da interface web.",
-  "The list of apps could not be read.": "A lista de apps não pôde ser lida."
+  "The list of apps could not be read.": "A lista de apps não pôde ser lida.",
+  "Served by the certificate of *.{parent}": "Servido pelo certificado de *.{parent}",
+  "Serves {names}": "Serve {names}",
+  "Serves no domain now: it is kept, and renewed, until you remove it.": "Não serve nenhum domínio agora: é mantido, e renovado, até que você o remova.",
+  "One certificate for every name under {parent}": "Um único certificado para todos os nomes sob {parent}",
+  "Let's Encrypt issues *.{parent} once, and your names stay out of the public certificate logs. It covers one level: app.{parent}, not a.b.{parent} nor {parent} itself.": "O Let's Encrypt emite *.{parent} uma única vez, e seus nomes ficam fora dos registros públicos de certificados. Ele cobre um nível: app.{parent}, mas não a.b.{parent} nem o próprio {parent}.",
+  "Remove {host}? The box stops renewing it, and deletes it and its private key.": "Remover {host}? A caixa deixa de renová-lo, e o apaga junto com sua chave privada.",
+  "Remove {host}? The box stops serving it. The certificate of *.{parent} stays, renewed: remove it from its card once no domain uses it.": "Remover {host}? A máquina deixa de servi-lo. O certificado de *.{parent} fica, renovado: remova-o pelo cartão dele quando nenhum domínio o usar mais.",
+  "Back to Let's Encrypt, the certificate of *.{parent} serves it again": "Ao voltar ao Let's Encrypt, o certificado de *.{parent} volta a servi-lo"
 }

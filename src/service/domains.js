@@ -5,15 +5,16 @@ import { api } from './service.js'
 const one = host => `/domains/${encodeURIComponent(host)}`
 
 const domains = {
-	// { dashboard_public, locked, caller_local, tos_url, domains: [{ host, app, port, cert, challenge, state, not_after, issuer, error, next_try }],
-	//   dns: { cloudflare: { set, zones } } }
-	// dns is absent from an older core
+	// { dashboard_public, locked, caller_local, tos_url, domains: [{ host, app, port, cert, challenge, state, not_after, issuer, error, next_try, wildcard }],
+	//   dns: { cloudflare: { set, zones } }, wildcards: [{ host: '*.<parent>', state, not_after, issuer, error, next_try }] }
+	// dns, wildcards and wildcard are absent from an older core
 	list() {
 		return api.get('/domains')
 	},
-	// port '' is the app's web port; challenge 'http' (port 80) or 'dns' (Cloudflare), left out for an older core
-	add(host, app, port, challenge) {
-		return api.post('/domains', { host, app, port, challenge })
+	// port '' is the app's web port; challenge 'http' (port 80) or 'dns' (Cloudflare), left out for an older core;
+	// wildcard true serves it by one certificate for every name under its parent, checked by DNS
+	add(host, app, port, challenge, wildcard) {
+		return api.post('/domains', { host, app, port, challenge, ...(wildcard ? { wildcard } : {}) })
 	},
 	// no challenge keeps the one the domain has
 	edit(host, app, port, challenge) {
@@ -29,8 +30,13 @@ const domains = {
 	useLetsEncrypt(host) {
 		return api.delete(`${one(host)}/certificate`)
 	},
+	// host may be a wildcard, *.<parent>
 	retry(host) {
 		return api.post(`${one(host)}/retry`)
+	},
+	// refused while a domain is served by it
+	removeWildcard(parent) {
+		return api.delete(`/domains/wildcards/${encodeURIComponent(parent)}`)
 	},
 	// the token goes in once and never comes back: the answer is the whole list, whose dns says set and the zones
 	setCloudflareToken(token) {

@@ -102,6 +102,12 @@
 					<p v-if="d.challenge === 'dns'" class="is-size-7" data-domain-dns>
 						{{ $t('Checked by DNS, through Cloudflare') }}
 					</p>
+					<p v-if="d.wildcard && d.cert !== 'imported'" class="is-size-7" data-domain-wildcard-of>
+						{{ $t('Served by the certificate of *.{parent}', { parent: d.wildcard }) }}
+					</p>
+					<p v-else-if="d.wildcard && view.wildcards?.some(w => w.host === `*.${d.wildcard}`)" class="is-size-7" data-domain-wildcard-of>
+						{{ $t('Back to Let\'s Encrypt, the certificate of *.{parent} serves it again', { parent: d.wildcard }) }}
+					</p>
 					<p v-if="certLine(d)" class="is-size-7" data-domain-cert>
 						{{ certLine(d) }}
 					</p>
@@ -153,6 +159,36 @@
 					</div>
 				</div>
 
+				<!-- one certificate for every name one label under a parent (CasaOS#294): kept with no domain until removed -->
+				<div v-for="w in view.wildcards || []" :key="w.host" :data-wildcard="w.host" class="settings-card">
+					<div class="is-flex is-align-items-center">
+						<span class="has-text-weight-semibold is-flex-grow-1">{{ w.host }}</span>
+						<b-tag :type="stateType(w)" data-domain-state rounded>
+							{{ stateText(w) }}
+						</b-tag>
+					</div>
+					<p class="is-size-7" data-wildcard-names>
+						{{ namesUnder(w).length ? $t('Serves {names}', { names: namesUnder(w).join(', ') }) : $t('Serves no domain now: it is kept, and renewed, until you remove it.') }}
+					</p>
+					<p v-if="certLine(w)" class="is-size-7">
+						{{ certLine(w) }}
+					</p>
+					<p v-if="w.error" class="is-size-7 has-text-danger" data-domain-error>
+						{{ w.error }}
+					</p>
+					<p v-if="w.next_try" class="is-size-7">
+						{{ $t('Let\'s Encrypt is asked again at {time}.', { time: timeOf(w.next_try) }) }}
+					</p>
+					<div class="buttons mt-2 mb-0">
+						<b-button v-if="w.error || w.next_try" :disabled="busy" data-domain-retry rounded size="is-small" @click="retry(w)">
+							{{ $t('Try again') }}
+						</b-button>
+						<b-button v-if="!namesUnder(w).length" :disabled="busy" data-wildcard-remove rounded size="is-small" type="is-danger" @click="removeWildcard(w)">
+							{{ $t('Remove') }}
+						</b-button>
+					</div>
+				</div>
+
 				<div class="settings-card" data-domain-form>
 					<p class="has-text-weight-semibold mb-2">
 						{{ editing ? $t('Change the app of {host}', { host: editing }) : $t('Add a domain') }}
@@ -174,7 +210,7 @@
 					<b-field :label="$t('Port of the app')" :message="$t('Leave it empty for the app\'s web port, or give another port the app publishes.')">
 						<b-input v-model="form.port" data-domain-port inputmode="numeric" maxlength="5" />
 					</b-field>
-					<b-field v-if="view.dns" :label="$t('How Let\'s Encrypt checks this name')" data-domain-method>
+					<b-field v-if="view.dns && !editingWildcard" :label="$t('How Let\'s Encrypt checks this name')" data-domain-method>
 						<b-radio v-model="method" data-domain-method-http native-value="http" size="is-small">
 							{{ $t('Port 80') }}
 						</b-radio>
@@ -188,6 +224,17 @@
 					<p v-else-if="view.dns && !view.dns.cloudflare.set" class="is-size-7 mb-2">
 						{{ $t('Save a Cloudflare token first to check it by DNS.') }}
 					</p>
+					<!-- a wildcard is checked by DNS only; a core that says nothing of wildcards has none -->
+					<template v-if="wildcardParent">
+						<b-field class="mb-1">
+							<b-checkbox v-model="wildcardOn" data-domain-wildcard size="is-small">
+								{{ $t('One certificate for every name under {parent}', { parent: wildcardParent }) }}
+							</b-checkbox>
+						</b-field>
+						<p class="is-size-7 mb-2" data-domain-wildcard-hint>
+							{{ $t('Let\'s Encrypt issues *.{parent} once, and your names stay out of the public certificate logs. It covers one level: app.{parent}, not a.b.{parent} nor {parent} itself.', { parent: wildcardParent }) }}
+						</p>
+					</template>
 					<template v-if="!editing">
 						<p v-if="!view.domains.length" class="is-size-7 mb-2" data-domain-first>
 							{{ view.caller_local
@@ -239,7 +286,7 @@ export default {
 	name: 'DomainsModal',
 	emits: ['close'],
 	data() {
-		return { view: null, apps: [], ports: { plain: null, https: null }, form: { host: '', app: '', port: '', challenge: '' }, editing: '', importing: '', chain: '', key: '', token: '', replacingToken: false, busy: false, error: '', timer: null, gone: false, appsFailed: false, writes: 0, unsure: false, lockShown: false }
+		return { view: null, apps: [], ports: { plain: null, https: null }, form: { host: '', app: '', port: '', challenge: '', wildcard: null }, editing: '', importing: '', chain: '', key: '', token: '', replacingToken: false, busy: false, error: '', timer: null, gone: false, appsFailed: false, writes: 0, unsure: false, lockShown: false }
 	},
 	computed: {
 		plainHttp() {
@@ -252,7 +299,30 @@ export default {
 			return 'https://docs.recasaos.org/security/https-and-domains#without-opening-ports-dns-through-cloudflare'
 		},
 		usesDNS() {
-			return !!this.view?.domains.some(d => d.challenge === 'dns')
+			return !!this.view?.domains.some(d => d.challenge === 'dns') || !!this.view?.wildcards?.length
+		},
+		// the parent a wildcard for the new name would cover: a core that knows wildcards, a check by DNS, and a parent
+		// that is a zone of the token or under one (app.example.com, not example.com; example.co.uk gives no *.co.uk)
+		wildcardParent() {
+			if (!this.view?.wildcards || this.editing || this.method !== 'dns')
+				return ''
+			const labels = this.form.host.trim().toLowerCase().replace(/\.$/, '').split('.')
+			const parent = labels.slice(1).join('.')
+			return labels.every(Boolean) && this.view.dns?.cloudflare?.zones?.some(zone => parent === zone || parent.endsWith(`.${zone}`)) ? parent : ''
+		},
+		// picked for this parent, else on when that wildcard is there already
+		wildcardOn: {
+			get() {
+				const picked = this.form.wildcard
+				return picked?.under === this.wildcardParent ? picked.on : this.view.wildcards.some(w => w.host === `*.${this.wildcardParent}`)
+			},
+			set(on) {
+				this.form.wildcard = { under: this.wildcardParent, on }
+			},
+		},
+		// a domain served by a wildcard is checked as the wildcard is, by DNS: its own check is not asked
+		editingWildcard() {
+			return !!this.view?.domains.find(d => d.host === this.editing)?.wildcard
 		},
 		// the check of the form: the one picked, else DNS when the saved token sees the name's zone. A new domain
 		// is not sent by DNS once the token is gone; an edit keeps what the domain has.
@@ -286,6 +356,7 @@ export default {
 		// outcome is not known yet: the list is read until it says.
 		waiting() {
 			return this.unsure || !!this.view?.domains.some(d => d.cert === 'letsencrypt' && d.state !== 'valid')
+				|| !!this.view?.wildcards?.some(w => w.state !== 'valid')
 		},
 	},
 	watch: {
@@ -400,10 +471,12 @@ export default {
 				const changed = check.filter(c => c !== had)
 				return this.run(() => this.$api.domains.edit(this.editing, this.form.app, port, ...changed), error => this.$t('The app was not changed: {error}', { error }), () => this.cancelEdit())
 			}
-			return this.run(() => this.$api.domains.add(this.form.host.trim(), this.form.app, port, ...check), error => this.$t('The domain was not added: {error}', { error }), () => {
+			const wildcard = this.wildcardParent && this.wildcardOn ? [true] : []
+			return this.run(() => this.$api.domains.add(this.form.host.trim(), this.form.app, port, ...check, ...wildcard), error => this.$t('The domain was not added: {error}', { error }), () => {
 				this.form.host = ''
 				this.form.port = ''
 				this.form.challenge = ''
+				this.form.wildcard = null
 			})
 		},
 		startEdit(d) {
@@ -440,6 +513,21 @@ export default {
 				onConfirm: () => this.run(() => this.$api.domains.removeCloudflareToken(), error => this.$t('The token was not removed: {error}', { error })),
 			})
 		},
+		// the domains a wildcard serves
+		namesUnder(w) {
+			// an imported domain keeps its wildcard for later, but is not served by it
+			return this.view.domains.filter(d => d.wildcard && d.cert !== 'imported' && `*.${d.wildcard}` === w.host).map(d => d.host)
+		},
+		removeWildcard(w) {
+			this.$buefy.dialog.confirm({
+				// shown as HTML: a sentence of ours, and the name escaped
+				message: this.$t('Remove {host}? The box stops renewing it, and deletes it and its private key.', { host: escape(w.host) }),
+				type: 'is-danger',
+				confirmText: this.$t('Remove'),
+				cancelText: this.$t('Cancel'),
+				onConfirm: () => this.run(() => this.$api.domains.removeWildcard(w.host.replace(/^\*\./, '')), error => this.$t('The certificate was not removed: {error}', { error })),
+			})
+		},
 		retry(d) {
 			return this.run(() => this.$api.domains.retry(d.host), error => this.$t('The domain could not be tried again: {error}', { error }))
 		},
@@ -460,7 +548,9 @@ export default {
 		remove(d) {
 			this.$buefy.dialog.confirm({
 				// shown as HTML: a sentence of ours, and the name escaped
-				message: this.$t('Remove {host}? The box stops serving it, and deletes its certificate and private key.', { host: escape(d.host) }),
+				message: d.wildcard && d.cert !== 'imported'
+					? this.$t('Remove {host}? The box stops serving it. The certificate of *.{parent} stays, renewed: remove it from its card once no domain uses it.', { host: escape(d.host), parent: escape(d.wildcard) })
+					: this.$t('Remove {host}? The box stops serving it, and deletes its certificate and private key.', { host: escape(d.host) }),
 				type: 'is-danger',
 				confirmText: this.$t('Remove'),
 				cancelText: this.$t('Cancel'),
