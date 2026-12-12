@@ -4718,5 +4718,11 @@
   "Port of the app": "Port de l'app",
   "The HTTPS port is off, and a domain is served over HTTPS only: turn it on, on port 443 (Settings, Web UI port).": "Le port HTTPS est désactivé, et un domaine n'est servi qu'en HTTPS : activez-le, sur le port 443 (Paramètres, Port de l'interface web).",
   "Let's Encrypt reaches the box on port 80, and browsers open a domain on port 443: this box uses {plain} and {https}. Change them in Settings, Web UI port.": "Let's Encrypt joint la box sur le port 80, et les navigateurs ouvrent un domaine sur le port 443 : cette box utilise {plain} et {https}. Changez-les dans Paramètres, Port de l'interface web.",
-  "The list of apps could not be read.": "La liste des apps n'a pas pu être lue."
+  "The list of apps could not be read.": "La liste des apps n'a pas pu être lue.",
+  "Served by the certificate of *.{parent}": "Servi par le certificat de *.{parent}",
+  "Serves {names}": "Sert {names}",
+  "Serves no domain now: it is kept, and renewed, until you remove it.": "Ne sert plus aucun domaine : il est gardé, et renouvelé, jusqu'à ce que vous le supprimiez.",
+  "One certificate for every name under {parent}": "Un seul certificat pour tous les noms sous {parent}",
+  "Let's Encrypt issues *.{parent} once, and your names stay out of the public certificate logs. It covers one level: app.{parent}, not a.b.{parent} nor {parent} itself.": "Let's Encrypt délivre *.{parent} une seule fois, et vos noms n'apparaissent pas dans les journaux publics de certificats. Il couvre un seul niveau : app.{parent}, mais ni a.b.{parent} ni {parent} lui-même.",
+  "Remove {host}? The box stops renewing it, and deletes it and its private key.": "Supprimer {host} ? La box cesse de le renouveler, et le supprime avec sa clé privée."
 }

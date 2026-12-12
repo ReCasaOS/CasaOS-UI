@@ -422,6 +422,93 @@ describe('the check of a domain', () => {
 	})
 })
 
+describe('one certificate for every name under a parent', () => {
+	const under = { ...served, host: 'jellyfin.home.example.com', challenge: 'dns', wildcard: 'home.example.com' }
+	const wildcard = { host: '*.home.example.com', app: '', port: '', cert: 'letsencrypt', challenge: 'dns', state: 'valid', not_after: '2027-03-01T00:00:00Z', issuer: 'R11', error: '', next_try: null, wildcard: '' }
+	const kept = { ...wildcard, host: '*.lab.example.com', state: 'none', not_after: null, error: 'the Cloudflare token sees no zone that holds lab.example.com', next_try: '2026-12-12T09:00:00Z' }
+	const withWildcards = (wildcards = []) => ({ ...dnsOf(['example.com']), wildcards })
+
+	it('is offered for a new name checked by DNS, and sent when picked', async () => {
+		const add = answer(viewOf([served], withWildcards()))
+		const wrapper = await open({ list: answer(viewOf([served], withWildcards())), add })
+		await wrapper.find('input[data-domain-host]').setValue('tv.home.example.com')
+		expect(wrapper.find('[data-domain-method-dns] input').element.checked).toBe(true)
+		expect(wrapper.find('[data-domain-wildcard]').text()).toBe('One certificate for every name under home.example.com')
+		expect(wrapper.find('[data-domain-wildcard-hint]').text()).toContain('app.home.example.com, not a.b.home.example.com nor home.example.com itself')
+		expect(wrapper.find('[data-domain-wildcard] input').element.checked).toBe(false)
+
+		await wrapper.find('[data-domain-wildcard] input').setValue(true)
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		expect(add).toHaveBeenCalledWith('tv.home.example.com', 'jellyfin', '', 'dns', true)
+		expect(wrapper.find('input[data-domain-host]').element.value).toBe('')
+	})
+
+	it('is not offered by port 80, for a name without a parent of its own, nor by an older core', async () => {
+		let wrapper = await open({ list: answer(viewOf([served], withWildcards())) })
+		await wrapper.find('input[data-domain-host]').setValue('example.com')
+		expect(wrapper.find('[data-domain-wildcard]').exists()).toBe(false)
+		await wrapper.find('input[data-domain-host]').setValue('tv.example.com')
+		expect(wrapper.find('[data-domain-wildcard]').exists()).toBe(true)
+		await wrapper.find('[data-domain-method-http] input').setValue(true)
+		expect(wrapper.find('[data-domain-wildcard]').exists()).toBe(false)
+
+		const add = answer(viewOf([served], dnsOf(['example.com'])))
+		wrapper = await open({ list: answer(viewOf([served], dnsOf(['example.com']))), add })
+		await wrapper.find('input[data-domain-host]').setValue('tv.home.example.com')
+		expect(wrapper.find('[data-domain-wildcard]').exists()).toBe(false)
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		expect(add).toHaveBeenCalledWith('tv.home.example.com', 'jellyfin', '', 'dns')
+	})
+
+	it('is picked for a name under a wildcard already there', async () => {
+		const add = answer(viewOf([under], withWildcards([wildcard])))
+		const wrapper = await open({ list: answer(viewOf([under], withWildcards([wildcard]))), add })
+		await wrapper.find('input[data-domain-host]').setValue('nas.home.example.com')
+		expect(wrapper.find('[data-domain-wildcard] input').element.checked).toBe(true)
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		expect(add).toHaveBeenCalledWith('nas.home.example.com', 'jellyfin', '', 'dns', true)
+	})
+
+	it('says which certificate serves each domain, and keeps a wildcard with no domain until it is removed', async () => {
+		const removeWildcard = answer(viewOf([under], withWildcards([wildcard])))
+		const retry = answer(viewOf([under], withWildcards([wildcard, kept])))
+		const wrapper = await open({ list: answer(viewOf([under, served], withWildcards([wildcard, kept]))), removeWildcard, retry })
+		expect(wrapper.find('[data-domain="jellyfin.home.example.com"] [data-domain-wildcard-of]').text()).toBe('Served by the certificate of *.home.example.com')
+		expect(wrapper.find('[data-domain="jellyfin.example.com"] [data-domain-wildcard-of]').exists()).toBe(false)
+
+		const used = wrapper.find('[data-wildcard="*.home.example.com"]')
+		expect(used.find('[data-wildcard-names]').text()).toBe('Serves jellyfin.home.example.com')
+		expect(used.find('[data-domain-state]').text()).toBe('Valid')
+		expect(used.find('[data-wildcard-remove]').exists()).toBe(false)
+
+		const alone = wrapper.find('[data-wildcard="*.lab.example.com"]')
+		expect(alone.find('[data-wildcard-names]').text()).toContain('Serves no domain now')
+		expect(alone.find('[data-domain-error]').text()).toContain('sees no zone')
+		await alone.find('[data-domain-retry]').trigger('click')
+		await flushPromises()
+		expect(retry).toHaveBeenCalledWith('*.lab.example.com')
+		await wrapper.find('[data-wildcard="*.lab.example.com"] [data-wildcard-remove]').trigger('click')
+		await flushPromises()
+		expect(removeWildcard).toHaveBeenCalledWith('lab.example.com')
+		expect(wrapper.find('[data-wildcard="*.lab.example.com"]').exists()).toBe(false)
+	})
+
+	it('asks no check when the app of a domain under a wildcard changes', async () => {
+		const edit = answer(viewOf([under], withWildcards([wildcard])))
+		const wrapper = await open({ list: answer(viewOf([under], withWildcards([wildcard]))), edit })
+		await wrapper.find('[data-domain="jellyfin.home.example.com"] [data-domain-edit]').trigger('click')
+		expect(wrapper.find('[data-domain-method]').exists()).toBe(false)
+		expect(wrapper.find('[data-domain-wildcard]').exists()).toBe(false)
+		await wrapper.find('select[data-domain-app]').setValue('nextcloud')
+		await wrapper.find('[data-domain-save]').trigger('click')
+		await flushPromises()
+		expect(edit).toHaveBeenCalledWith('jellyfin.home.example.com', 'nextcloud', '')
+	})
+})
+
 describe('the strings', () => {
 	it.each(['en_US', 'fr_FR', 'pt_BR'])('exist in %s', (lang) => {
 		const json = JSON.parse(readFileSync(`src/assets/lang/${lang}.json`, 'utf8'))
