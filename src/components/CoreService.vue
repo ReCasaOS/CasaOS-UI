@@ -712,6 +712,10 @@ export default {
 			}
 
 			const card = this.noticesData[res.name]
+			// an error follows no operation, also one that lands on the card of an app named "<app>error"
+			if (res.success === false) {
+				delete card.follows
+			}
 			if (res.message === '') {
 				return
 			}
@@ -762,6 +766,11 @@ export default {
 		// shortcut: a legacy container's recreate (PATCH /container/{id}) holds no operation, so a
 		// reconnect in the middle of one closes its card early; list it in /operations if that matters.
 		async settleProgressCards() {
+			// only the last reconnect's answer counts: an older one can land after it
+			const round = this.settleRound = (this.settleRound || 0) + 1
+			// The answer is for the moment the box was asked: a card opened, replaced or moved on
+			// while it answered heard its operation since, and stays.
+			const asked = Object.entries(this.noticesData).map(([name, card]) => ({ name, card, content: card.content }))
 			let operations
 			try {
 				// no envelope: the body is {operations, os_upgrade_open}
@@ -769,15 +778,15 @@ export default {
 			} catch {
 				return // no answer: the cards wait for their events, as before
 			}
-			if (!Array.isArray(operations)) {
+			if (round !== this.settleRound || !Array.isArray(operations)) {
 				return
 			}
 
 			const running = new Set(operations.map(operation => operation.app))
-			const over = Object.keys(this.noticesData).filter((name) => {
-				const follows = this.noticesData[name].follows
-				return follows !== undefined && !running.has(follows)
-			})
+			const over = asked
+				.filter(({ name, card, content }) => this.noticesData[name] === card && card.content === content
+					&& card.follows !== undefined && !running.has(card.follows))
+				.map(({ name }) => name)
 			over.forEach(name => this.removeNotice(name))
 			if (over.length > 0) {
 				this.$EventBus.$emit(events.RELOAD_APP_LIST)
