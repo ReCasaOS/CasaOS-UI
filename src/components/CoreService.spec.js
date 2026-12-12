@@ -855,6 +855,19 @@ describe('a card the socket left behind', () => {
 		expect(vm.noticesData.nginxproxymanagererror.content.text).toBe('no space left on device')
 	})
 
+	// "Recreate container" on an imported container: /operations does not list it, its end comes over the socket
+	it('leaves alone the card of a recreate the dashboard asked for', async () => {
+		const { vm, fire, reconnect } = reconnected(nothingRuns)
+		const recreate = { ...npm, 'recreate:container:id': 'nginxproxymanager' }
+
+		fire('app:update-begin', recreate)
+		fire('app:install-progress', { ...unpacking, ...recreate })
+		await reconnect()
+
+		expect(vm.noticesData.nginxproxymanager.content.text).toBe('Unpacking the image')
+		expect(vm.$buefy.toast.open).not.toHaveBeenCalled()
+	})
+
 	it('takes away a backup card by the app it backs up', async () => {
 		const backingUp = { 'app:name': 'immich', 'backup:kind': 'backup' }
 		const { vm, fire, reconnect } = reconnected(() => Promise.resolve({ data: { operations: [{ app: 'immich', kind: 'backup' }] } }))

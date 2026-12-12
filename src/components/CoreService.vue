@@ -700,8 +700,9 @@ export default {
 					operate: false,
 				}
 				this.addNotice(data, res.name)
-				// the app whose operation this card follows (see settleProgressCards); an error card follows none
-				if (res.success !== false) {
+				// the app whose operation this card follows (see settleProgressCards); an error card follows
+				// none, nor a recreate the dashboard asked for: no operation holds it
+				if (res.success !== false && !res.recreate) {
 					this.noticesData[res.name].follows = isBackup ? String(res.name).replace(/^[^:]*:/, '') : res.name
 				}
 
@@ -765,10 +766,10 @@ export default {
 		// Proxy Manager, updated with a copy of its data) hears neither the start nor the end
 		// of that update, and its card stayed on the last frame it heard until a reload. Once
 		// the socket is back, a card whose app nothing runs on any more is over.
-		// shortcut: a legacy container's recreate (PATCH /container/{id}) holds no operation, so a
-		// reconnect in the middle of one closes its card. The dashboard never asks for one
-		// (apps.checkAppVersion has no caller); list it in /operations, under its container's
-		// visibility, if it ever does.
+		// shortcut: a container's recreate (PATCH /container/{id}) holds no operation. The one AppCard
+		// asks for carries its tag and its card is left alone; one another client asks for is closed
+		// by a reconnect in the middle of it. List it in /operations, under the visibility of its
+		// container, if that matters.
 		async settleProgressCards() {
 			// only the last reconnect's answer counts: an older one can land after it
 			const round = this.settleRound = (this.settleRound || 0) + 1
@@ -910,6 +911,8 @@ export default {
 			this.transformAppInstallationProgress({
 				finished: false,
 				name: res.Properties['app:name'],
+				// AppCard's recreate tag (RECREATE_TAG), on every event of the recreate it asked for
+				recreate: Boolean(res.Properties['recreate:container:id']),
 				title: this.appTitle(res),
 				id: res.Properties['app:name'],
 				icon: res.Properties['app:icon'] || '',
@@ -1001,6 +1004,7 @@ export default {
 				id: res.Properties['app:name'],
 				success: true,
 				type: 'pull',
+				recreate: Boolean(res.Properties['recreate:container:id']),
 				message: res.Properties['app:progress'],
 				icon: res.Properties['app:icon'],
 				step: res.Properties['app:install:step'],
