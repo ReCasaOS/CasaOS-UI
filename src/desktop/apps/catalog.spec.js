@@ -1,0 +1,144 @@
+import { describe, expect, it, vi } from 'vitest'
+import { appUrl, buildCatalog, cachedCatalog, loadCatalog } from './catalog'
+import { toolsFor } from './tools'
+
+const owner = { canWrite: true, isAdmin: true, canReadModule: () => true }
+const family = { canWrite: false, isAdmin: false, canReadModule: m => m === 'files' }
+
+const jellyfin = { name: 'jellyfin', title: { en_us: 'Jellyfin', fr_fr: 'Jellyfin FR' }, icon: '/j.png', status: 'running', app_type: 'v2app', scheme: 'http', hostname: '', port: '8096', index: '/' }
+const legacy = { name: 'old', title: { en_us: 'Old' }, app_type: 'v1app', port: '80' }
+const container = { name: 'bare', title: { en_us: 'Bare' }, app_type: 'container', port: '81' }
+const noUi = { name: 'worker', title: {}, app_type: 'v2app', status: 'running', port: '', index: '', hostname: '' }
+const wiki = { name: 'wiki', type: 'LinkApp', host: 'https://wiki.example.org', state: 'running', icon: '/w.png' }
+
+describe('the tools an account may open', () => {
+	it('is only Files for a family account that reads files', () => {
+		expect(toolsFor(family).map(tool => tool.ref)).toEqual(['tool:files'])
+	})
+
+	it('is all eight for the owner', () => {
+		expect(toolsFor(owner).map(tool => tool.ref).sort()).toEqual(
+			['tool:appstore', 'tool:files', 'tool:logs', 'tool:stats', 'tool:storage', 'tool:terminal', 'tool:vms'],
+		)
+	})
+})
+
+describe('the address of an app', () => {
+	it('is the box with the app\'s port and page', () => {
+		expect(appUrl(jellyfin, '192.168.1.5')).toBe('http://192.168.1.5:8096/')
+	})
+
+	it('is the app\'s own host when it has one', () => {
+		expect(appUrl({ ...jellyfin, hostname: 'tv.example.org', port: '', index: '' }, '192.168.1.5')).toBe('http://tv.example.org')
+	})
+
+	it('is nothing for an app with no web page', () => {
+		expect(appUrl(noUi, '192.168.1.5')).toBeNull()
+	})
+
+	it('is nothing for an app whose only address is the box itself: that is the dashboard', () => {
+		expect(appUrl({ ...noUi, hostname: '192.168.1.5' }, '192.168.1.5')).toBeNull()
+	})
+})
+
+describe('the apps on the desktop', () => {
+	const catalog = buildCatalog({ grid: [jellyfin, legacy, container, noUi], links: [wiki], getters: owner, lang: 'fr_fr', baseIp: '10.0.0.2' })
+	const byRef = Object.fromEntries(catalog.map(app => [app.ref, app]))
+
+	it('leaves out the apps the classic dashboard leaves out', () => {
+		expect(byRef.old).toBeUndefined()
+		expect(byRef.bare).toBeUndefined()
+	})
+
+	it('names an app in the account\'s language, then English, then by its name', () => {
+		expect(byRef.jellyfin.title).toBe('Jellyfin FR')
+		expect(buildCatalog({ grid: [jellyfin], links: [], getters: family, lang: 'de_de', baseIp: 'x' }).find(app => app.ref === 'jellyfin').title).toBe('Jellyfin')
+		expect(byRef.worker.title).toBe('worker')
+	})
+
+	it('gives an app its address, kind and state', () => {
+		expect(byRef.jellyfin).toMatchObject({ kind: 'app', status: 'running', url: 'http://10.0.0.2:8096/', icon: '/j.png' })
+		expect(byRef.worker.url).toBeNull()
+	})
+
+	it('reads a link app saved in the old shape', () => {
+		expect(byRef['link:wiki']).toMatchObject({ kind: 'link', title: 'wiki', url: 'https://wiki.example.org', status: 'running' })
+	})
+
+	it('holds the tools and is sorted by title', () => {
+		expect(byRef['tool:files'].kind).toBe('tool')
+		const titles = catalog.map(app => app.title)
+		expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)))
+	})
+})
+
+describe('loading the apps', () => {
+	it('keeps the links and the tools when the app list cannot be read', async () => {
+		const vm = {
+			$openAPI: { appGrid: { getAppGrid: vi.fn(async () => { throw new Error('down') }) } },
+			$api: { users: { getLinkAppDetail: vi.fn(async () => ({ data: { data: [wiki] } })) } },
+			$store: { getters: family },
+			$i18n: { locale: 'en_us' },
+			$baseIp: '10.0.0.2',
+		}
+		const { apps, complete } = await loadCatalog(vm)
+		const refs = apps.map(app => app.ref)
+		expect(refs).toContain('link:wiki')
+		expect(refs).toContain('tool:files')
+		expect(complete).toBe(false)
+	})
+
+	it('says it is complete when every read answered and the account\'s rights are confirmed', async () => {
+		const vm = {
+			$openAPI: { appGrid: { getAppGrid: vi.fn(async () => ({ data: { data: [jellyfin] } })) } },
+			$api: { users: { getLinkAppDetail: vi.fn(async () => ({ data: { data: [] } })) } },
+			$store: { getters: family, state: { roleConfirmed: true } },
+			$baseIp: '10.0.0.2',
+		}
+		expect((await loadCatalog(vm)).complete).toBe(true)
+		vm.$store.state.roleConfirmed = false
+		expect((await loadCatalog(vm)).complete).toBe(false)
+	})
+
+	it('opens a link only at an http or https address', () => {
+		const bad = buildCatalog({ grid: [], links: [{ name: 'x', type: 'LinkApp', host: 'javascript:alert(1)' }, { name: 'y', type: 'LinkApp', host: 'https://ok.example' }], getters: family, lang: 'en_us', baseIp: 'b' })
+		expect(bad.find(app => app.ref === 'link:x').url).toBeNull()
+		expect(bad.find(app => app.ref === 'link:y').url).toBe('https://ok.example')
+	})
+
+	it('keeps an account\'s last complete list for the next first paint', async () => {
+		const kept = new Map()
+		vi.stubGlobal('localStorage', { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, String(value)) })
+		const vm = {
+			$openAPI: { appGrid: { getAppGrid: vi.fn(async () => ({ data: { data: [jellyfin] } })) } },
+			$api: { users: { getLinkAppDetail: vi.fn(async () => ({ data: { data: [] } })) } },
+			$store: { getters: family, state: { roleConfirmed: true, user: { username: 'anna' } } },
+			$baseIp: '10.0.0.2',
+		}
+		expect(cachedCatalog(vm, 'anna')).toEqual([])
+		await loadCatalog(vm, 'anna')
+		expect(cachedCatalog(vm, 'anna').map(app => app.ref)).toContain('jellyfin')
+		expect(cachedCatalog(vm, 'bob')).toEqual([])
+		vi.unstubAllGlobals()
+	})
+
+	it('never opens a script address hidden by tabs, line breaks or control characters', () => {
+		const hosts = ['java\tscript:alert(1)', 'jav\nascript:alert(1)', '\u0001javascript:alert(1)', 'javascript\t:x', ' JaVaScRiPt:x', 'data:text/html,x']
+		const apps = buildCatalog({ grid: [], links: hosts.map((host, i) => ({ name: `l${i}`, type: 'LinkApp', host })), getters: family, lang: 'en_us', baseIp: 'b' })
+		expect(apps.filter(app => app.kind === 'link').map(app => app.url)).toEqual(hosts.map(() => null))
+		const ok = buildCatalog({ grid: [], links: [{ name: 'p', type: 'LinkApp', host: '//10.0.0.2:5000' }], getters: family, lang: 'en_us', baseIp: 'b' })
+		expect(ok.find(app => app.ref === 'link:p').url).toBe('//10.0.0.2:5000')
+	})
+})
+
+describe('the older apps the Classic dashboard shows', () => {
+	const v1 = { name: 'oldapp', title: { en_us: 'Old app' }, app_type: 'v1app', status: 'running', port: '81', hostname: '' }
+	const loose = { name: 'portainer', title: { en_us: 'Portainer' }, app_type: 'container', status: 'running', port: '9000', hostname: '' }
+	const getters = { canWrite: false, canReadModule: () => false }
+
+	it('are on the desktop when its "existing apps" switch shows them, as on the Classic grid', () => {
+		const refs = legacy => buildCatalog({ grid: [v1, loose], links: [], getters, lang: 'en_us', baseIp: 'box', legacy }).map(app => app.ref)
+		expect(refs(true)).toEqual(['oldapp', 'portainer'])
+		expect(refs(false)).toEqual([])
+	})
+})

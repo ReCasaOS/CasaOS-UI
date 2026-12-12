@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest'
+import { badgeFor } from './badges'
+
+const app = (extra = {}) => ({ ref: 'jellyfin', title: 'Jellyfin', kind: 'app', status: 'running', raw: { name: 'jellyfin' }, ...extra })
+const none = { canWrite: true, updating: new Set(), restarting: new Set() }
+
+describe('the badge on an app\'s icon', () => {
+	it('is nothing for a running app that is up to date', () => {
+		expect(badgeFor(app(), none)).toBe(null)
+	})
+
+	it('says an app is stopped, to everyone', () => {
+		expect(badgeFor(app({ status: 'stopped' }), { ...none, canWrite: false })).toEqual({ kind: 'stopped', words: '{app} is stopped' })
+	})
+
+	it('says an update is ready, to an owner only, unless its checks are off', () => {
+		const ready = app({ raw: { name: 'jellyfin', update_available: true } })
+		expect(badgeFor(ready, none)).toEqual({ kind: 'update', words: 'An update is ready for {app}' })
+		expect(badgeFor(ready, { ...none, canWrite: false })).toBe(null)
+		expect(badgeFor(app({ raw: { name: 'jellyfin', update_available: true, update_checks_off: true } }), none)).toBe(null)
+	})
+
+	it('says an app is restarting or updating, before anything else', () => {
+		expect(badgeFor(app({ status: 'stopped' }), { ...none, restarting: new Set(['jellyfin']) })).toEqual({ kind: 'busy', words: '{app} is restarting' })
+		expect(badgeFor(app(), { ...none, updating: new Set(['jellyfin']) })).toEqual({ kind: 'busy', words: '{app} is updating' })
+	})
+
+	it('puts no badge on links and tools', () => {
+		expect(badgeFor({ ref: 'link:wiki', kind: 'link', status: 'stopped', raw: {} }, none)).toBe(null)
+		expect(badgeFor({ ref: 'tool:files', kind: 'tool', status: 'running', raw: {} }, none)).toBe(null)
+	})
+})
