@@ -41,7 +41,8 @@ const cleanup = {
 	},
 
 	stopKeepingImage(id) {
-		return api.delete(`${PREFIX}/kept`, { params: { id } })
+		// the id goes in the query: api.delete sends its second argument as a body
+		return api.delete(`${PREFIX}/kept?id=${encodeURIComponent(id)}`)
 	},
 }
 
