@@ -9,12 +9,12 @@ import i18n from '@/plugins/i18n'
 vi.mock('@/assets/lang', () => ({ default: { en_us: {} } }))
 
 describe('the brand bar', () => {
-	it('says who made it and whose work it stands on, on one small line', () => {
+	it('says who made it and whose work it stands on, in small type, each part kept whole', () => {
 		const wrapper = mount(BrandBar, { global: { plugins: [Buefy, i18n] } })
 		expect(wrapper.classes()).toContain('is-compact')
 		expect(wrapper.findAll('.brand-line')).toHaveLength(1)
 		const parts = wrapper.findAll('.brand-line > .brand-part').map(part => part.text())
-		expect(parts).toEqual(['Made with ❤️ by ReCasaOS', 'Built on CasaOS by IceWhale', 'Support ReCasaOS on Ko-fi'])
+		expect(parts).toEqual(['Made with ❤️ by ReCasaOS and YOU!', 'Built on CasaOS by IceWhale', 'Support ReCasaOS on Ko-fi'])
 		expect(wrapper.find('img').attributes('height')).toBe('16')
 		wrapper.unmount()
 	})
