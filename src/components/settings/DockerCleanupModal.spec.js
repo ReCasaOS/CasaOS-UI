@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
+import italian from '@/assets/lang/it_IT.json'
+import pt from '@/assets/lang/pt_BR.json'
 import DockerCleanupModal from './DockerCleanupModal.vue'
 
 const GIB = 1073741824
@@ -333,11 +335,21 @@ describe('the Docker cleanup window', () => {
 		wrapper.unmount()
 	})
 
-	it('has every one of its sentences in English and in French', () => {
+	it('has every one of its sentences in English, French and Portuguese', () => {
 		for (const key of ['Docker cleanup', 'Images of no installed app', 'Volumes of no installed app', 'Delete the ticked volumes ({count})', 'made by {app}', 'size unknown', 'Review', 'Free up to {size}', 'Freed up to {size}', '{size} of it is shared with images, and they can keep that part on the disk after a clean.']) {
 			expect(en[key], key).toBe(key)
-			expect(fr[key], key).toBeTruthy()
-			expect(fr[key], key).not.toBe(key)
+			for (const [lang, words] of Object.entries({ fr, pt })) {
+				expect(words[key], `${lang}: ${key}`).toBeTruthy()
+				expect(words[key], `${lang}: ${key}`).not.toBe(key)
+			}
+		}
+	})
+
+	// Italian has the build cache's question and result only: the "up to" ones follow them
+	it('keeps the build cache in Italian where it was', () => {
+		for (const key of ['Free up {size}', 'Freed {size}', 'Free up to {size}', 'Freed up to {size}', '{size} of it is shared with images, and they can keep that part on the disk after a clean.']) {
+			expect(italian[key], key).toBeTruthy()
+			expect(italian[key], key).not.toBe(key)
 		}
 	})
 })
