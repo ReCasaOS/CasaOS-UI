@@ -274,6 +274,10 @@ export default {
 			// false until the images were opened once: they come ticked then, and what
 			// the owner unticks stays unticked
 			imagesOpened: false,
+			// reads can overlap: the number of the latest one, the only one that is applied
+			reads: 0,
+			// the last read failed: what is on screen is the last report, not what the box holds now
+			stale: false,
 		}
 	},
 	computed: {
@@ -298,7 +302,8 @@ export default {
 		},
 
 		keptImages() {
-			return this.canKeep ? this.report.kept : []
+			// not assured while the box could not be read again
+			return this.canKeep && !this.stale ? this.report.kept : []
 		},
 
 		heldText() {
@@ -357,6 +362,7 @@ export default {
 		},
 
 		async load() {
+			const reading = ++this.reads
 			this.isLoading = true
 			this.error = ''
 			try {
@@ -367,6 +373,9 @@ export default {
 					// newer than this window on some boxes: without it the card is left out
 					this.$api.cleanup.getSchedule().then(res => res.data.data, () => null),
 				])
+				// an older read that ends after a newer one must not put its report back
+				if (reading !== this.reads)
+					return
 				this.old = old
 				this.report = report
 				this.schedule = schedule
@@ -374,10 +383,15 @@ export default {
 				this.pickedImages = this.pickedImages.filter(id => report.images.some(image => image.id === id))
 				this.pickedVolumes = this.pickedVolumes.filter(name => report.volumes.some(volume => volume.name === name))
 				this.pickedOrphans = this.pickedOrphans.filter(name => (report.orphans || []).includes(name))
+				this.stale = false
 			} catch (error) {
+				if (reading !== this.reads)
+					return
 				this.error = this.messageOf(error)
+				this.stale = true
 			} finally {
-				this.isLoading = false
+				if (reading === this.reads)
+					this.isLoading = false
 			}
 		},
 

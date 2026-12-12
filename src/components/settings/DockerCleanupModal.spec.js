@@ -373,6 +373,51 @@ describe('the Docker cleanup window', () => {
 		wrapper.unmount()
 	})
 
+	it('stops showing what is kept when the box cannot be read again after a release', async () => {
+		const get = vi.fn()
+			.mockResolvedValueOnce({ data: { data: report({ kept: [keptImage()] }) } })
+			.mockRejectedValueOnce(Object.assign(new Error('502'), { response: { data: { message: 'the box did not answer' } } }))
+			.mockResolvedValueOnce({ data: { data: report({ kept: [] }) } })
+		const { wrapper, api } = await open({ get })
+
+		await wrapper.find('[data-action="stop-keeping"]').trigger('click')
+		await flushPromises()
+		expect(api.stopKeepingImage).toHaveBeenCalledTimes(1)
+		// the release went through, the read after it did not: the old list must not stand as a promise
+		expect(wrapper.text()).toContain('the box did not answer')
+		expect(wrapper.find('[data-row="kept"]').exists()).toBe(false)
+
+		// a read that works puts the box's own word back
+		await click(wrapper, 'refresh')
+		expect(wrapper.find('[data-row="kept"]').exists()).toBe(false)
+		expect(wrapper.text()).not.toContain('the box did not answer')
+		wrapper.unmount()
+	})
+
+	it('does not let a slow read put back what a newer one took away', async () => {
+		let slow
+		const get = vi.fn()
+			.mockResolvedValueOnce({ data: { data: report({ kept: [keptImage()] }) } })
+			// the read after a first mark, still waiting for the schedule
+			.mockReturnValueOnce(new Promise((resolve) => { slow = resolve }))
+			// the read after the release
+			.mockResolvedValueOnce({ data: { data: report({ kept: [] }) } })
+		const { wrapper } = await open({ get })
+
+		await wrapper.find('[data-action="refresh"]').trigger('click')
+		await flushPromises()
+		await wrapper.find('[data-action="stop-keeping"]').trigger('click')
+		await flushPromises()
+		expect(wrapper.find('[data-row="kept"]').exists()).toBe(false)
+
+		// the slow read ends last, with what was true before the release
+		slow({ data: { data: report({ kept: [keptImage()] }) } })
+		await flushPromises()
+		expect(wrapper.find('[data-row="kept"]').exists()).toBe(false)
+		expect(wrapper.vm.isLoading).toBe(false)
+		wrapper.unmount()
+	})
+
 	it('says why an image could not be kept, and why one could not be released', async () => {
 		const keepImage = vi.fn(() => Promise.reject(Object.assign(new Error('404'), { response: { data: { message: 'no such image' } } })))
 		const stopKeepingImage = vi.fn(() => Promise.reject(Object.assign(new Error('500'), { response: { data: { message: 'cannot write' } } })))
