@@ -763,18 +763,20 @@ export default {
 		// Proxy Manager, updated with a copy of its data) hears neither the start nor the end
 		// of that update, and its card stayed on the last frame it heard until a reload. Once
 		// the socket is back, a card whose app nothing runs on any more is over.
-		// shortcut: a legacy container's recreate (PATCH /container/{id}) holds no operation, so a
-		// reconnect in the middle of one closes its card early; list it in /operations if that matters.
+		// A legacy container's recreate (PATCH /container/{id}) is listed there too since
+		// CasaOS-AppManagement#150; an older app service did not list it, and closed its card early.
 		async settleProgressCards() {
 			// only the last reconnect's answer counts: an older one can land after it
 			const round = this.settleRound = (this.settleRound || 0) + 1
 			// The answer is for the moment the box was asked: a card opened, replaced or moved on
 			// while it answered heard its operation since, and stays.
 			const asked = Object.entries(this.noticesData).map(([name, card]) => ({ name, card, content: card.content }))
+			// no envelope: the body is {operations, os_upgrade_open}
+			const ask = async () => (await this.$api.backup.getOperations()).data.operations
 			let operations
 			try {
-				// no envelope: the body is {operations, os_upgrade_open}
-				operations = (await this.$api.backup.getOperations()).data.operations
+				// a proxy that has just come back can answer 502 once: one more try, a little later
+				operations = await ask().catch(() => new Promise(resolve => setTimeout(resolve, 3000)).then(ask))
 			} catch {
 				return // no answer: the cards wait for their events, as before
 			}
@@ -786,8 +788,16 @@ export default {
 			const over = asked
 				.filter(({ name, card, content }) => this.noticesData[name] === card && card.content === content
 					&& card.follows !== undefined && !running.has(card.follows))
-				.map(({ name }) => name)
-			over.forEach(name => this.removeNotice(name))
+			over.forEach(({ name, card }) => {
+				this.removeNotice(name)
+				// Its end, and any error, went out while the socket was down: how it ended is not known
+				// here. No "new" mark either, which a failed update would not have earned.
+				this.$buefy.toast.open({
+					message: escape(this.$t('"{title}" ended while the dashboard was disconnected: check that it went through.', { title: card.prelude.title })),
+					type: 'is-warning',
+					duration: 8000,
+				})
+			})
 			if (over.length > 0) {
 				this.$EventBus.$emit(events.RELOAD_APP_LIST)
 			}

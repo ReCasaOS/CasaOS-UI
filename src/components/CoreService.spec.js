@@ -687,6 +687,9 @@ describe('the count badge after a reconnection', () => {
 // of the update are published before the page is back: the bus keeps nothing for a page
 // that is away. The card stayed on its last frame, "Unpacking the image", until a reload.
 describe('a card the socket left behind', () => {
+	afterEach(() => {
+		vi.useRealTimers()
+	})
 	function reconnected(operations) {
 		const { vm, fire } = service()
 		vm.$api = { backup: { getOperations: vi.fn(operations) } }
@@ -720,6 +723,11 @@ describe('a card the socket left behind', () => {
 
 		expect(vm.noticesData).toEqual({})
 		expect(vm.$EventBus.$emit).toHaveBeenCalledWith(events.RELOAD_APP_LIST)
+		// how it ended was said while the socket was down: an update that failed and went back included
+		expect(vm.$buefy.toast.open).toHaveBeenCalledWith(expect.objectContaining({
+			type: 'is-warning',
+			message: expect.stringContaining('Installing Nginx Proxy Manager'),
+		}))
 	})
 
 	it('stays while the update still runs: its end comes over the socket', async () => {
@@ -731,17 +739,37 @@ describe('a card the socket left behind', () => {
 
 		expect(vm.noticesData.nginxproxymanager.content.text).toBe('Unpacking the image')
 		expect(vm.$EventBus.$emit).not.toHaveBeenCalled()
+		expect(vm.$buefy.toast.open).not.toHaveBeenCalled()
+	})
+
+	// a proxy that has just come back can answer 502 once
+	it('asks once more a little later when the box does not answer at first', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout'] })
+		const getOperations = vi.fn()
+			.mockRejectedValueOnce(new Error('502'))
+			.mockResolvedValueOnce({ data: { operations: [] } })
+		const { vm, fire, reconnect } = reconnected(getOperations)
+
+		fire('app:update-begin', npm)
+		await reconnect()
+		expect(Object.keys(vm.noticesData)).toEqual(['nginxproxymanager'])
+		await vi.advanceTimersByTimeAsync(3000)
+
+		expect(getOperations).toHaveBeenCalledTimes(2)
+		expect(vm.noticesData).toEqual({})
 	})
 
 	it.each([
 		['the box cannot be asked', () => Promise.reject(new Error('down'))],
 		['the answer has no list', () => Promise.resolve({ data: {} })],
 	])('stays when %s', async (_, operations) => {
+		vi.useFakeTimers({ toFake: ['setTimeout'] })
 		const { vm, fire, reconnect } = reconnected(operations)
 
 		fire('app:update-begin', npm)
 		fire('app:install-progress', unpacking)
 		await reconnect()
+		await vi.advanceTimersByTimeAsync(3000)
 
 		expect(Object.keys(vm.noticesData)).toEqual(['nginxproxymanager'])
 	})
