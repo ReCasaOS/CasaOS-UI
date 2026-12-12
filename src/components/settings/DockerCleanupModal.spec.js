@@ -418,6 +418,29 @@ describe('the Docker cleanup window', () => {
 		wrapper.unmount()
 	})
 
+	it('says at once what the box answered, while the lists are read again', async () => {
+		const first = report({ kept: [keptImage()] })
+		const get = vi.fn()
+			.mockResolvedValueOnce({ data: { data: first } })
+			// the reads after each change: still measuring
+			.mockReturnValueOnce(new Promise(() => {}))
+			.mockReturnValueOnce(new Promise(() => {}))
+		const { wrapper } = await open({ get })
+		await click(wrapper, 'review-images')
+
+		await wrapper.find('[data-action="stop-keeping"]').trigger('click')
+		await flushPromises()
+		// released: no longer shown as protected, though the read is not over
+		expect(wrapper.find('[data-row="kept"]').exists()).toBe(false)
+
+		await wrapper.find('[data-action="keep-image"][data-id="sha256:1"]').trigger('click')
+		await flushPromises()
+		// kept: gone from the list of images, there under its tag, still before any read
+		expect(wrapper.find('[data-row="images"]').text()).not.toContain('immich-server:v1')
+		expect(wrapper.find('[data-row="kept"]').text()).toContain('immich-server:v1')
+		wrapper.unmount()
+	})
+
 	it('says why an image could not be kept, and why one could not be released', async () => {
 		const keepImage = vi.fn(() => Promise.reject(Object.assign(new Error('404'), { response: { data: { message: 'no such image' } } })))
 		const stopKeepingImage = vi.fn(() => Promise.reject(Object.assign(new Error('500'), { response: { data: { message: 'cannot write' } } })))

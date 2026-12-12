@@ -395,13 +395,28 @@ export default {
 			}
 		},
 
-		// The box leaves a kept image out of the list and out of every deletion.
+		// The box leaves a kept image out of the list and out of every deletion. Once it said
+		// so, the screen says so too: the read that follows can take a minute, and until it
+		// ends the old report would still show the image the way it was.
 		keep(id) {
-			return this.run('keep', () => this.$api.cleanup.keepImage(id))
+			return this.run('keep', async () => {
+				const answer = await this.$api.cleanup.keepImage(id)
+				const image = this.report.images.find(item => item.id === id)
+				this.report = {
+					...this.report,
+					images: this.report.images.filter(item => item.id !== id),
+					kept: [...this.report.kept, { id, tags: image ? image.tags : [], kept_at: new Date().toISOString() }],
+				}
+				return answer
+			})
 		},
 
 		stopKeeping(id) {
-			return this.run('keep', () => this.$api.cleanup.stopKeepingImage(id))
+			return this.run('keep', async () => {
+				const answer = await this.$api.cleanup.stopKeepingImage(id)
+				this.report = { ...this.report, kept: this.report.kept.filter(item => item.id !== id) }
+				return answer
+			})
 		},
 
 		// Images come ticked: they are downloaded again when needed. Volumes do not: a
