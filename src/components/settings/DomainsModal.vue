@@ -307,10 +307,10 @@ export default {
 		wildcardOn: {
 			get() {
 				const picked = this.form.wildcard
-				return picked?.parent === this.wildcardParent ? picked.on : this.view.wildcards.some(w => w.host === `*.${this.wildcardParent}`)
+				return picked?.under === this.wildcardParent ? picked.on : this.view.wildcards.some(w => w.host === `*.${this.wildcardParent}`)
 			},
 			set(on) {
-				this.form.wildcard = { parent: this.wildcardParent, on }
+				this.form.wildcard = { under: this.wildcardParent, on }
 			},
 		},
 		// a domain served by a wildcard is checked as the wildcard is, by DNS: its own check is not asked
