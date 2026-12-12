@@ -29,11 +29,15 @@ function report(fields = {}) {
 }
 const answer = data => vi.fn(() => Promise.resolve({ data: { data } }))
 const freed = (fields = {}) => answer({ removed: [], refused: {}, size: GIB, ...fields })
+// PUT and DELETE /cleanup/kept answer a bare OK
+const marked = () => vi.fn(() => Promise.resolve({ data: { message: 'OK' } }))
+// a kept image as the box lists it
+const keptImage = (fields = {}) => ({ id: 'sha256:9', tags: ['buildenv:latest'], kept_at: '2026-12-12T10:00:00Z', ...fields })
 
 // cleanup: the slice of $api.cleanup the test drives. The dialog confirms at once unless told not to.
 async function open(cleanup = {}, { confirms = true, old = { count: 4, size: 2 * GIB } } = {}) {
 	const confirm = vi.fn(options => confirms && options.onConfirm())
-	const api = { get: answer(report()), pruneBuildCache: freed(), removeImages: freed(), removeVolumes: freed(), removeOrphans: freed({ size: 0, removed: ['gone'] }), getSchedule: vi.fn(() => Promise.reject(new Error('404'))), setSchedule: answer({ weekly: true, next: '2026-11-22T04:00:00Z', runs: [] }), ...cleanup }
+	const api = { get: answer(report()), pruneBuildCache: freed(), removeImages: freed(), removeVolumes: freed(), removeOrphans: freed({ size: 0, removed: ['gone'] }), keepImage: marked(), stopKeepingImage: marked(), getSchedule: vi.fn(() => Promise.reject(new Error('404'))), setSchedule: answer({ weekly: true, next: '2026-11-22T04:00:00Z', runs: [] }), ...cleanup }
 	const image = {
 		danglingImages: old ? answer(old) : vi.fn(() => Promise.reject(new Error('404'))),
 		pruneDanglingImages: answer({ count: 4, size: 2 * GIB }),
@@ -335,8 +339,200 @@ describe('the Docker cleanup window', () => {
 		wrapper.unmount()
 	})
 
+	it('keeps an image out of the list on a click, and reads the lists again', async () => {
+		const { wrapper, api, confirm } = await open({ get: answer(report({ kept: [] })) })
+		await click(wrapper, 'review-images')
+
+		await wrapper.find('[data-action="keep-image"][data-id="sha256:2"]').trigger('click')
+		await flushPromises()
+
+		// nothing is deleted, so nothing is asked: the mark is taken off with one click
+		expect(api.keepImage).toHaveBeenCalledWith('sha256:2')
+		expect(confirm).not.toHaveBeenCalled()
+		expect(api.removeImages).not.toHaveBeenCalled()
+		expect(api.get).toHaveBeenCalledTimes(2)
+		wrapper.unmount()
+	})
+
+	it('has a Keep button on every image of the list, and none on a box that sends no kept list', async () => {
+		const { wrapper } = await open({ get: answer(report({ kept: [] })) })
+		await click(wrapper, 'review-images')
+		expect(wrapper.findAll('[data-action="keep-image"]').map(button => button.attributes('data-id'))).toEqual(['sha256:1', 'sha256:2'])
+		wrapper.unmount()
+
+		// a box older than the mark: no button that would answer 404, no card
+		const older = await open()
+		await click(older.wrapper, 'review-images')
+		expect(older.wrapper.find('[data-action="keep-image"]').exists()).toBe(false)
+		expect(older.wrapper.find('[data-row="kept"]').exists()).toBe(false)
+		older.wrapper.unmount()
+	})
+
+	it('lists the kept images with a way to stop keeping each, and reads the lists again after it', async () => {
+		const get = answer(report({ kept: [keptImage({ id: 'sha256:0123456789abcdef0123' }), keptImage({ id: 'sha256:8', tags: [] })] }))
+		const { wrapper, api } = await open({ get })
+
+		const row = wrapper.find('[data-row="kept"]')
+		expect(row.exists()).toBe(true)
+		const lines = row.findAll('[data-kept-image]').map(line => line.text())
+		expect(lines[0]).toContain('buildenv:latest')
+		// two builds under one tag are told apart by their id, twelve characters of it
+		expect(lines[0]).toContain('0123456789ab')
+		expect(lines[0]).not.toContain('0123456789abc')
+		// an image with no tag left shows its id
+		expect(lines[1]).toContain('sha256:8')
+
+		await row.find('[data-action="stop-keeping"][data-id="sha256:0123456789abcdef0123"]').trigger('click')
+		await flushPromises()
+
+		expect(api.stopKeepingImage).toHaveBeenCalledWith('sha256:0123456789abcdef0123')
+		expect(api.keepImage).not.toHaveBeenCalled()
+		expect(api.get).toHaveBeenCalledTimes(2)
+		wrapper.unmount()
+	})
+
+	it('shows no kept section while nothing is kept', async () => {
+		const { wrapper } = await open({ get: answer(report({ kept: [] })) })
+
+		expect(wrapper.find('[data-row="kept"]').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('still shows what is kept while an app is busy, and offers no image then', async () => {
+		const get = answer(report({ held: 'busy', images: [], volumes: [], kept: [keptImage()] }))
+		const { wrapper } = await open({ get })
+
+		expect(wrapper.find('[data-row="images"]').exists()).toBe(false)
+		expect(wrapper.find('[data-row="kept"]').text()).toContain('buildenv:latest')
+		wrapper.unmount()
+	})
+
+	it('stops showing what is kept when the box cannot be read again after a release', async () => {
+		const get = vi.fn()
+			.mockResolvedValueOnce({ data: { data: report({ kept: [keptImage()] }) } })
+			.mockRejectedValueOnce(Object.assign(new Error('502'), { response: { data: { message: 'the box did not answer' } } }))
+			.mockResolvedValueOnce({ data: { data: report({ kept: [] }) } })
+		const { wrapper, api } = await open({ get })
+
+		await wrapper.find('[data-action="stop-keeping"]').trigger('click')
+		await flushPromises()
+		expect(api.stopKeepingImage).toHaveBeenCalledTimes(1)
+		// the release went through, the read after it did not: the old list must not stand as a promise
+		expect(wrapper.text()).toContain('the box did not answer')
+		expect(wrapper.find('[data-row="kept"]').exists()).toBe(false)
+
+		// a read that works puts the box's own word back
+		await click(wrapper, 'refresh')
+		expect(wrapper.find('[data-row="kept"]').exists()).toBe(false)
+		expect(wrapper.text()).not.toContain('the box did not answer')
+		wrapper.unmount()
+	})
+
+	it('does not let a slow read put back what a newer one took away', async () => {
+		let slow
+		const get = vi.fn()
+			.mockResolvedValueOnce({ data: { data: report({ kept: [keptImage()] }) } })
+			// the read after a first mark, still waiting for the schedule
+			.mockReturnValueOnce(new Promise((resolve) => { slow = resolve }))
+			// the read after the release
+			.mockResolvedValueOnce({ data: { data: report({ kept: [] }) } })
+		const { wrapper } = await open({ get })
+
+		await wrapper.find('[data-action="refresh"]').trigger('click')
+		await flushPromises()
+		await wrapper.find('[data-action="stop-keeping"]').trigger('click')
+		await flushPromises()
+		expect(wrapper.find('[data-row="kept"]').exists()).toBe(false)
+
+		// the slow read ends last, with what was true before the release
+		slow({ data: { data: report({ kept: [keptImage()] }) } })
+		await flushPromises()
+		expect(wrapper.find('[data-row="kept"]').exists()).toBe(false)
+		expect(wrapper.vm.isLoading).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('says at once what the box answered, while the lists are read again', async () => {
+		const first = report({ kept: [keptImage()] })
+		const get = vi.fn()
+			.mockResolvedValueOnce({ data: { data: first } })
+			// the reads after each change: still measuring
+			.mockReturnValueOnce(new Promise(() => {}))
+			.mockReturnValueOnce(new Promise(() => {}))
+		const { wrapper } = await open({ get })
+		await click(wrapper, 'review-images')
+
+		await wrapper.find('[data-action="stop-keeping"]').trigger('click')
+		await flushPromises()
+		// released: no longer shown as protected, though the read is not over
+		expect(wrapper.find('[data-row="kept"]').exists()).toBe(false)
+
+		await wrapper.find('[data-action="keep-image"][data-id="sha256:1"]').trigger('click')
+		await flushPromises()
+		// kept: gone from the list of images, there under its tag, still before any read
+		expect(wrapper.find('[data-row="images"]').text()).not.toContain('immich-server:v1')
+		expect(wrapper.find('[data-row="kept"]').text()).toContain('immich-server:v1')
+		wrapper.unmount()
+	})
+
+	it('does not delete an image that was kept while it was ticked', async () => {
+		const get = vi.fn()
+			.mockResolvedValueOnce({ data: { data: report({ kept: [] }) } })
+			.mockReturnValueOnce(new Promise(() => {}))
+		const { wrapper, api } = await open({ get })
+		await click(wrapper, 'review-images')
+
+		await wrapper.find('[data-action="keep-image"][data-id="sha256:1"]').trigger('click')
+		await flushPromises()
+		// the other image stays ticked and is the only one the button counts
+		expect(wrapper.find('[data-action="delete-images"]').text()).toContain('(1)')
+		await wrapper.find('[data-action="delete-images"]').trigger('click')
+		await flushPromises()
+
+		expect(api.removeImages).toHaveBeenCalledWith(['sha256:2'])
+		wrapper.unmount()
+	})
+
+	it('shows what the box just kept even when the last read failed, and nothing older', async () => {
+		const get = vi.fn()
+			.mockResolvedValueOnce({ data: { data: report({ kept: [keptImage({ id: 'sha256:old', tags: ['older:1'] })] }) } })
+			.mockRejectedValueOnce(new Error('502'))
+			.mockRejectedValueOnce(new Error('502'))
+		const { wrapper } = await open({ get })
+		await click(wrapper, 'refresh')
+		// the read failed: what the old report says is kept is not said any more
+		expect(wrapper.find('[data-row="kept"]').exists()).toBe(false)
+		await click(wrapper, 'review-images')
+
+		await wrapper.find('[data-action="keep-image"][data-id="sha256:1"]').trigger('click')
+		await flushPromises()
+
+		// the box answered OK for this one: it is shown, and can be released
+		const lines = wrapper.findAll('[data-kept-image]').map(line => line.text())
+		expect(lines).toHaveLength(1)
+		expect(lines[0]).toContain('immich-server:v1')
+		expect(wrapper.find('[data-row="kept"]').text()).not.toContain('older:1')
+		wrapper.unmount()
+	})
+
+	it('says why an image could not be kept, and why one could not be released', async () => {
+		const keepImage = vi.fn(() => Promise.reject(Object.assign(new Error('404'), { response: { data: { message: 'no such image' } } })))
+		const stopKeepingImage = vi.fn(() => Promise.reject(Object.assign(new Error('500'), { response: { data: { message: 'cannot write' } } })))
+		const { wrapper } = await open({ get: answer(report({ kept: [keptImage()] })), keepImage, stopKeepingImage })
+		await click(wrapper, 'review-images')
+
+		await wrapper.find('[data-action="keep-image"]').trigger('click')
+		await flushPromises()
+		expect(wrapper.text()).toContain('no such image')
+
+		await wrapper.find('[data-action="stop-keeping"]').trigger('click')
+		await flushPromises()
+		expect(wrapper.text()).toContain('cannot write')
+		wrapper.unmount()
+	})
+
 	it('has every one of its sentences in English, French and Portuguese', () => {
-		for (const key of ['Docker cleanup', 'Images of no installed app', 'Volumes of no installed app', 'Delete the ticked volumes ({count})', 'made by {app}', 'size unknown', 'Review', 'Free up to {size}', 'Freed up to {size}', '{size} of it is shared with images, and they can keep that part on the disk after a clean.']) {
+		for (const key of ['Docker cleanup', 'Images of no installed app', 'Volumes of no installed app', 'Delete the ticked volumes ({count})', 'made by {app}', 'size unknown', 'Review', 'Free up to {size}', 'Freed up to {size}', '{size} of it is shared with images, and they can keep that part on the disk after a clean.', 'Keep', 'Kept images', 'Stop keeping', 'Leave this image out of the list and out of every cleanup', 'Images you keep stay on the disk: they are left out of the list of images above, and no cleanup deletes them, the weekly one included. The tags shown are those it had when you kept it. A rebuilt image is a new image: it is listed again.']) {
 			expect(en[key], key).toBe(key)
 			for (const [lang, words] of Object.entries({ fr, pt })) {
 				expect(words[key], `${lang}: ${key}`).toBeTruthy()
