@@ -278,6 +278,9 @@ export default {
 			reads: 0,
 			// the last read failed: what is on screen is the last report, not what the box holds now
 			stale: false,
+			// what the box acknowledged as kept since the last read that worked: the one thing a
+			// stale report is not hidden from
+			acknowledged: [],
 		}
 	},
 	computed: {
@@ -302,8 +305,10 @@ export default {
 		},
 
 		keptImages() {
-			// not assured while the box could not be read again
-			return this.canKeep && !this.stale ? this.report.kept : []
+			// not assured while the box could not be read again: only what it just acknowledged
+			if (!this.canKeep)
+				return []
+			return this.stale ? this.acknowledged : this.report.kept
 		},
 
 		heldText() {
@@ -384,6 +389,7 @@ export default {
 				this.pickedVolumes = this.pickedVolumes.filter(name => report.volumes.some(volume => volume.name === name))
 				this.pickedOrphans = this.pickedOrphans.filter(name => (report.orphans || []).includes(name))
 				this.stale = false
+				this.acknowledged = []
 			} catch (error) {
 				if (reading !== this.reads)
 					return
@@ -402,11 +408,15 @@ export default {
 			return this.run('keep', async () => {
 				const answer = await this.$api.cleanup.keepImage(id)
 				const image = this.report.images.find(item => item.id === id)
+				const record = { id, tags: image ? image.tags : [], kept_at: new Date().toISOString() }
 				this.report = {
 					...this.report,
 					images: this.report.images.filter(item => item.id !== id),
-					kept: [...this.report.kept, { id, tags: image ? image.tags : [], kept_at: new Date().toISOString() }],
+					kept: [...this.report.kept, record],
 				}
+				this.acknowledged = [...this.acknowledged, record]
+				// a kept image is no longer one to delete, whatever the read that follows says
+				this.pickedImages = this.pickedImages.filter(picked => picked !== id)
 				return answer
 			})
 		},
@@ -415,6 +425,7 @@ export default {
 			return this.run('keep', async () => {
 				const answer = await this.$api.cleanup.stopKeepingImage(id)
 				this.report = { ...this.report, kept: this.report.kept.filter(item => item.id !== id) }
+				this.acknowledged = this.acknowledged.filter(item => item.id !== id)
 				return answer
 			})
 		},

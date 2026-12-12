@@ -441,6 +441,46 @@ describe('the Docker cleanup window', () => {
 		wrapper.unmount()
 	})
 
+	it('does not delete an image that was kept while it was ticked', async () => {
+		const get = vi.fn()
+			.mockResolvedValueOnce({ data: { data: report({ kept: [] }) } })
+			.mockReturnValueOnce(new Promise(() => {}))
+		const { wrapper, api } = await open({ get })
+		await click(wrapper, 'review-images')
+
+		await wrapper.find('[data-action="keep-image"][data-id="sha256:1"]').trigger('click')
+		await flushPromises()
+		// the other image stays ticked and is the only one the button counts
+		expect(wrapper.find('[data-action="delete-images"]').text()).toContain('(1)')
+		await wrapper.find('[data-action="delete-images"]').trigger('click')
+		await flushPromises()
+
+		expect(api.removeImages).toHaveBeenCalledWith(['sha256:2'])
+		wrapper.unmount()
+	})
+
+	it('shows what the box just kept even when the last read failed, and nothing older', async () => {
+		const get = vi.fn()
+			.mockResolvedValueOnce({ data: { data: report({ kept: [keptImage({ id: 'sha256:old', tags: ['older:1'] })] }) } })
+			.mockRejectedValueOnce(new Error('502'))
+			.mockRejectedValueOnce(new Error('502'))
+		const { wrapper } = await open({ get })
+		await click(wrapper, 'refresh')
+		// the read failed: what the old report says is kept is not said any more
+		expect(wrapper.find('[data-row="kept"]').exists()).toBe(false)
+		await click(wrapper, 'review-images')
+
+		await wrapper.find('[data-action="keep-image"][data-id="sha256:1"]').trigger('click')
+		await flushPromises()
+
+		// the box answered OK for this one: it is shown, and can be released
+		const lines = wrapper.findAll('[data-kept-image]').map(line => line.text())
+		expect(lines).toHaveLength(1)
+		expect(lines[0]).toContain('immich-server:v1')
+		expect(wrapper.find('[data-row="kept"]').text()).not.toContain('older:1')
+		wrapper.unmount()
+	})
+
 	it('says why an image could not be kept, and why one could not be released', async () => {
 		const keepImage = vi.fn(() => Promise.reject(Object.assign(new Error('404'), { response: { data: { message: 'no such image' } } })))
 		const stopKeepingImage = vi.fn(() => Promise.reject(Object.assign(new Error('500'), { response: { data: { message: 'cannot write' } } })))
