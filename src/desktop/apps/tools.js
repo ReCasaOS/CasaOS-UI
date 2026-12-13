@@ -7,10 +7,10 @@ const TOOLS = [
 	{ id: 'files', page: 'files', title: 'Files', icon: () => assetUrl('/img/app/files.svg'), may: g => g.canReadModule('files') },
 	{ id: 'appstore', page: 'appstore', title: 'App Store', icon: () => assetUrl('/img/app/appstore.svg'), may: g => g.canWrite },
 	{ id: 'terminal', page: 'terminal', title: 'Terminal', glyph: 'console', may: g => g.canWrite },
-	{ id: 'logs', page: 'logs', title: 'Logs', icon: () => assetUrl('/img/app/logs.svg'), may: g => g.canWrite },
-	{ id: 'storage', title: 'Storage', glyph: 'harddisk', may: g => g.canReadModule('storage') },
+	{ id: 'logs', page: 'logs', title: 'Logs', icon: () => assetUrl('/img/app/logs.svg'), may: () => true }, // the page keeps its owner-only parts to itself
+	{ id: 'storage', title: 'Storage', glyph: 'harddisk', may: g => g.canWrite }, // the management panel, as in Settings
 	{ id: 'monitor', title: 'Task Manager', glyph: 'chart-line', may: g => g.canReadModule('system') },
-	{ id: 'stats', page: 'stats', title: 'Statistics', icon: () => assetUrl('/img/app/stats.svg'), may: g => g.canReadModule('system') },
+	{ id: 'stats', page: 'stats', title: 'Statistics', icon: () => assetUrl('/img/app/stats.svg'), may: () => true }, // the page reads each source by its own right
 	{ id: 'vms', page: 'vms', title: 'Virtual Machines', icon: () => assetUrl('/img/app/vms.svg'), may: g => g.canReadModule('vm') },
 ]
 
