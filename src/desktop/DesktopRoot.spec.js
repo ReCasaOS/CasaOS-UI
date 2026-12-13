@@ -12,6 +12,7 @@ import { accentFrom } from './ui/look'
 vi.mock('@/assets/lang', () => ({ default: { en_us: {} } }))
 // the box's statistics are not part of these tests: unmocked, every mount would ask a real
 // address over the network (whatever listens on this machine would answer)
+vi.mock('@/components/Logs/entry', async importOriginal => ({ ...(await importOriginal()), hasLogs: vi.fn(async () => true) }))
 vi.mock('@/service/stats', () => ({ statsApi: { list: vi.fn(async () => ({ items: [] })), series: vi.fn(async () => null), alerts: vi.fn(async () => null) } }))
 vi.mock('@/service/apiWidgets', async importOriginal => ({ ...(await importOriginal()), listWidgets: vi.fn(async () => []), widgetCard: vi.fn(async () => null) }))
 // the dashboard's file browser draws on a canvas at import: a stand-in for the Files window
