@@ -120,11 +120,13 @@ export default {
 	},
 	methods: {
 		// the row scrolls only once its tasks no longer fit: a scrolling row clips their hover cards
-		// (the last button's edge: the row's scroll width also counts the hover cards and marks)
+		// (measured from the buttons' own places, which scrolling does not move: the row's scroll width
+		// also counts the hover cards and marks)
 		measure() {
 			const row = this.$refs.tasks
+			const first = row?.firstElementChild
 			const last = row?.lastElementChild
-			const crowded = Boolean(last && last.getBoundingClientRect().right > row.getBoundingClientRect().right + 1)
+			const crowded = Boolean(last && last.offsetLeft + last.offsetWidth - first.offsetLeft > row.clientWidth + 1)
 			if (crowded !== this.crowded)
 				this.crowded = crowded
 		},
