@@ -290,17 +290,21 @@ export function createSaver(api, username, { onRefused, onConflict } = {}) {
 	let held = null
 	let told = false
 	// a save the box refuses is told once, until one goes through again
-	const send = layout => saveLayout(api, username, layout, { onConflict }).then((saved) => {
-		// a conflict is told by onConflict, in its own words
-		if (saved === 'conflict')
-			return
-		if (saved) {
-			told = false
-		} else if (!told) {
-			told = true
-			onRefused?.()
-		}
-	})
+	const send = (layout) => {
+		const asked = timesForgotten()
+		return saveLayout(api, username, layout, { onConflict }).then((saved) => {
+			// a conflict is told by onConflict, in its own words; a save dropped at sign-out was not
+			// refused, and there is nobody left to tell
+			if (saved === 'conflict' || asked !== timesForgotten())
+				return
+			if (saved) {
+				told = false
+			} else if (!told) {
+				told = true
+				onRefused?.()
+			}
+		})
+	}
 	return {
 		save(layout) {
 			if (read)

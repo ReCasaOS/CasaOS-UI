@@ -367,6 +367,20 @@ describe('what the review of part 1 found', () => {
 		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
 	})
 
+	it('does not call a save dropped at sign-out a refusal', async () => {
+		vi.useFakeTimers()
+		const api = box({ ...withTooltips(true), rev: 1 })
+		await loadLayout(api, 'anna')
+		const onRefused = vi.fn()
+		const saver = createSaver(api, 'anna', { onRefused })
+		saver.markRead()
+		saver.save(withTooltips(false))
+		forgetDesktop()
+		await vi.advanceTimersByTimeAsync(1000)
+		expect(onRefused).not.toHaveBeenCalled()
+		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
+	})
+
 	it('sends nothing for an account that signed out while the box was being asked', async () => {
 		vi.useFakeTimers()
 		const api = box({ ...withTooltips(true), rev: 1 })
