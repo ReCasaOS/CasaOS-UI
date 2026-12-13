@@ -12,8 +12,13 @@ const noUi = { name: 'worker', title: {}, app_type: 'v2app', status: 'running', 
 const wiki = { name: 'wiki', type: 'LinkApp', host: 'https://wiki.example.org', state: 'running', icon: '/w.png' }
 
 describe('the tools an account may open', () => {
-	it('is only Files for a family account that reads files', () => {
-		expect(toolsFor(family).map(tool => tool.ref)).toEqual(['tool:files'])
+	it('is Files, Logs and Statistics for a family account that reads files, as in Classic', () => {
+		expect(toolsFor(family).map(tool => tool.ref)).toEqual(['tool:files', 'tool:logs', 'tool:stats'])
+	})
+
+	it('keeps the storage management panel to an account that may write, as Settings does', () => {
+		const reader = { ...family, canReadModule: m => m === 'storage' || m === 'system' }
+		expect(toolsFor(reader).map(tool => tool.ref)).not.toContain('tool:storage')
 	})
 
 	it('is all eight for the owner', () => {
@@ -165,7 +170,7 @@ describe('the older apps the Classic dashboard shows', () => {
 	const getters = { canWrite: false, canReadModule: () => false }
 
 	it('are on the desktop when its "existing apps" switch shows them, as on the Classic grid', () => {
-		const refs = legacy => buildCatalog({ grid: [v1, loose], links: [], getters, lang: 'en_us', baseIp: 'box', legacy }).map(app => app.ref)
+		const refs = legacy => buildCatalog({ grid: [v1, loose], links: [], getters, lang: 'en_us', baseIp: 'box', legacy }).filter(app => app.kind !== 'tool').map(app => app.ref)
 		expect(refs(true)).toEqual(['oldapp', 'portainer'])
 		expect(refs(false)).toEqual([])
 	})
