@@ -1,7 +1,7 @@
 // Loading and saving an account's desktop layout: the box keeps it (the account's `desktop`
 // key), the browser keeps a copy only to paint the desktop before the box answers.
 import { onForget, timesForgotten } from '../forget'
-import { emptyLayout, LAYOUT_VERSION, migrateLayout } from './schema'
+import { emptyLayout, LAYOUT_VERSION, MAX_LAYOUT_CHARS, migrateLayout } from './schema'
 
 const STORAGE_KEY = 'desktop'
 const SAVE_DELAY = 500
@@ -89,6 +89,9 @@ export async function loadLayout(api, username, { onCached } = {}) {
 }
 
 function versionOf(raw) {
+	// not parsed at all when too long to be read (migrateLayout gives an empty layout for it)
+	if (typeof raw === 'string' && raw.length > MAX_LAYOUT_CHARS)
+		return 0
 	try {
 		const value = typeof raw === 'string' ? JSON.parse(raw) : raw
 		const version = Number(value?.version)
@@ -107,6 +110,9 @@ function writeCache(username, layout) {
 }
 
 const pending = new Map()
+// counted up by each flushLayout: a save already on its way, but not yet written, stands down
+// rather than write an older layout over the one the flush sent
+const flushes = new Map()
 // the save on its way to the box, per account: the next one waits for it, so the box never keeps
 // an older layout because its answer came last
 const sending = new Map()
@@ -120,7 +126,17 @@ onForget(() => {
 	}
 	pending.clear()
 	known.clear()
+	flushes.clear()
 })
+
+function dropPending(username, result) {
+	const entry = pending.get(username)
+	if (!entry)
+		return
+	clearTimeout(entry.timer)
+	pending.delete(username)
+	entry.resolve(result)
+}
 
 function tellConflict(onConflict, layout) {
 	try {
@@ -137,6 +153,7 @@ function tellConflict(onConflict, layout) {
 // the same instant can both write. The nonce in each save lets the next read tell them apart.
 async function sendNow(api, username, layout, { onConflict } = {}) {
 	const asked = timesForgotten()
+	const flushed = flushes.get(username)
 	if (known.get(username) === NEWER) {
 		tellConflict(onConflict, null)
 		return 'conflict'
@@ -149,6 +166,8 @@ async function sendNow(api, username, layout, { onConflict } = {}) {
 		// a box that keeps nothing (any more) has nothing to save over
 		if (box.stamp !== null && box.stamp !== known.get(username)) {
 			known.set(username, box.stamp)
+			// a change still waiting was made on the layout the box no longer keeps: it goes with this one
+			dropPending(username, 'conflict')
 			if (box.layout)
 				writeCache(username, box.layout)
 			tellConflict(onConflict, box.layout)
@@ -161,6 +180,9 @@ async function sendNow(api, username, layout, { onConflict } = {}) {
 		// signed out while the box was asked: the token is the next account's now
 		if (asked !== timesForgotten())
 			return false
+		// the page was left meanwhile and a newer change went out with it
+		if (flushed !== flushes.get(username))
+			return 'superseded'
 		const res = await api.users.setCustomStorage(STORAGE_KEY, kept)
 		if (res?.data?.success !== 200)
 			return false
@@ -184,7 +206,8 @@ async function sendNow(api, username, layout, { onConflict } = {}) {
  * @param {object} layout the layout to keep
  * @param {{ onConflict?: (layout: object|null) => void }} [options] onConflict: the box keeps a
  *   layout saved elsewhere meanwhile (given; null when it is not ours to read): nothing was sent
- * @returns {Promise<boolean|'conflict'>} settles when that save (or the one that replaced it) is done
+ * @returns {Promise<boolean|'conflict'|'superseded'>} settles when that save (or the one that replaced it) is
+ *   done; 'superseded' when the page was left meanwhile and flushLayout sent a newer change
  */
 export function saveLayout(api, username, layout, options = {}) {
 	const previous = pending.get(username)
@@ -201,8 +224,12 @@ export function saveLayout(api, username, layout, options = {}) {
 		clearTimeout(entry.timer)
 		pending.delete(username)
 		const before = sending.get(username)
+		const asked = timesForgotten()
 		const mine = (async () => {
 			await before
+			// signed out while the save before this one was on its way: this one is dropped too
+			if (asked !== timesForgotten())
+				return false
 			return sendNow(api, username, layout, options)
 		})()
 		sending.set(username, mine)
@@ -247,6 +274,7 @@ export function flushLayout(username, send = globalThis.fetch?.bind(globalThis))
 	const keepalive = body.length <= 60000
 	clearTimeout(entry.timer)
 	pending.delete(username)
+	flushes.set(username, (flushes.get(username) || 0) + 1)
 	// fetch settles on any answer: only a 2xx is a save
 	Promise.resolve(send(`/v1/users/current/custom/${STORAGE_KEY}`, { method: 'POST', keepalive, headers: { 'Authorization': token, 'Content-Type': 'application/json' }, body }))
 		.then(res => entry.resolve(Boolean(res?.ok)), () => entry.resolve(false))
@@ -295,7 +323,7 @@ export function createSaver(api, username, { onRefused, onConflict } = {}) {
 		return saveLayout(api, username, layout, { onConflict }).then((saved) => {
 			// a conflict is told by onConflict, in its own words; a save dropped at sign-out was not
 			// refused, and there is nobody left to tell
-			if (saved === 'conflict' || asked !== timesForgotten())
+			if (saved === 'conflict' || saved === 'superseded' || asked !== timesForgotten())
 				return
 			if (saved) {
 				told = false

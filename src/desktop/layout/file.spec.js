@@ -17,6 +17,11 @@ describe('a desktop as a file', () => {
 		expect(result.layout.desktop.items.map(item => item.ref)).toEqual(['jellyfin'])
 	})
 
+	it('refuses a file too long to be read, rather than call it an empty desktop', () => {
+		const text = JSON.stringify({ ...layout, version: 1, padding: 'x'.repeat(600 * 1024) })
+		expect(importLayout(text, null)).toEqual({ ok: false, reason: 'This file is not a desktop.' })
+	})
+
 	it('refuses a file that is not a desktop', () => {
 		expect(importLayout('not json', new Set())).toEqual({ ok: false, reason: 'This file is not a desktop.' })
 		expect(importLayout(JSON.stringify({ version: 99 }), new Set())).toEqual({ ok: false, reason: 'This file is not a desktop.' })

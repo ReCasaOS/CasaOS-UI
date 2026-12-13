@@ -1,6 +1,6 @@
 // A desktop as a file: an account saves its layout and another account (or this one on another
 // box) reads it back. What the reader cannot open is left out.
-import { migrateLayout, pruneLayout } from './schema'
+import { MAX_LAYOUT_CHARS, migrateLayout, pruneLayout } from './schema'
 
 /**
  * @param {object} layout the account's layout
@@ -17,6 +17,9 @@ export function exportLayout(layout, username) {
  * @returns {{ ok: true, layout: object }|{ ok: false, reason: string }} the layout to use, or why not
  */
 export function importLayout(text, knownRefs) {
+	// too long to be a desktop: refused here rather than read as an empty one
+	if (typeof text !== 'string' || text.length > MAX_LAYOUT_CHARS)
+		return { ok: false, reason: 'This file is not a desktop.' }
 	let value
 	try {
 		value = JSON.parse(text)

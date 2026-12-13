@@ -277,6 +277,25 @@ describe('leaving the page with a change not yet saved', () => {
 		expect(send.mock.calls[0][1].keepalive).toBe(false)
 	})
 
+	it('keeps a save already on its way from writing an older layout over the one sent at leaving', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const api = box({ ...withTooltips(true), rev: 1 })
+		await loadLayout(api, 'anna')
+		let answer
+		api.users.getCustomStorage.mockImplementationOnce(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		const older = saveLayout(api, 'anna', withTooltips(false))
+		await vi.advanceTimersByTimeAsync(500)
+		// the older save is asking the box; a newer change waits its half second when the page is left
+		saveLayout(api, 'anna', { ...withTooltips(false), theme: 'dusk' })
+		expect(flushLayout('anna', vi.fn(async () => ({ ok: true })))).toBe(true)
+		answer({ data: { success: 200, data: { ...withTooltips(true), rev: 1 } } })
+		await expect(older).resolves.toBe('superseded')
+		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
+	})
+
 	it('sends nothing when nothing waits', () => {
 		const send = vi.fn()
 		expect(flushLayout('anna', send)).toBe(false)
@@ -364,6 +383,46 @@ describe('what the review of part 1 found', () => {
 		forgetDesktop()
 		await vi.advanceTimersByTimeAsync(1000)
 		await expect(done).resolves.toBe(false)
+		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
+	})
+
+	it('drops a save waiting behind another when the account signs out meanwhile', async () => {
+		vi.useFakeTimers()
+		const api = box({ ...withTooltips(true), rev: 1 })
+		await loadLayout(api, 'anna')
+		let answer
+		api.users.setCustomStorage.mockImplementationOnce(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		const first = saveLayout(api, 'anna', withTooltips(false))
+		await vi.advanceTimersByTimeAsync(500)
+		// the second leaves its half second while the first is still being written
+		const second = saveLayout(api, 'anna', withTooltips(true))
+		await vi.advanceTimersByTimeAsync(500)
+		forgetDesktop()
+		answer({ data: { success: 200 } })
+		await first
+		await expect(second).resolves.toBe(false)
+		expect(api.users.setCustomStorage).toHaveBeenCalledTimes(1)
+	})
+
+	it('drops a change made on a layout the box no longer keeps, with the save that found out', async () => {
+		vi.useFakeTimers()
+		const api = box({ ...withTooltips(true), rev: 1 })
+		await loadLayout(api, 'anna')
+		api.put({ ...withTooltips(false), rev: 2, nonce: 'other' })
+		let answer
+		api.users.getCustomStorage.mockImplementationOnce(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		const first = saveLayout(api, 'anna', withTooltips(true))
+		await vi.advanceTimersByTimeAsync(500)
+		// a second change, made before the box's answer, on the same superseded layout
+		const second = saveLayout(api, 'anna', { ...withTooltips(true), theme: 'dusk' })
+		answer({ data: { success: 200, data: { ...withTooltips(false), rev: 2, nonce: 'other' } } })
+		await expect(first).resolves.toBe('conflict')
+		await expect(second).resolves.toBe('conflict')
+		await vi.advanceTimersByTimeAsync(1000)
 		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
 	})
 
