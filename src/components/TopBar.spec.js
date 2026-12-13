@@ -1364,6 +1364,14 @@ describe('the dashboard settings saved from the bar', () => {
 		expect(setCustomStorage).toHaveBeenLastCalledWith('system', expect.objectContaining({ dashboard_compact_tiles: true }))
 	})
 
+	it('writes the account\'s own dashboard choice when the beta switch moves', async () => {
+		expect(source).toMatch(/v-model="barData.dashboard_beta"[\s\S]*?@update:model-value="chooseDashboard"/)
+		const self = { barData: { lang: 'en_us', dashboard_beta: true }, saveData: vi.fn(async () => {}) }
+		await TopBar.methods.chooseDashboard.call(self, false)
+		expect(self.barData).toEqual({ lang: 'en_us', dashboard_beta: false, dashboard_style: 'classic' })
+		expect(self.saveData).toHaveBeenCalledOnce()
+	})
+
 	it('has the compact tiles switch under the beta one, and its words in en, fr and pt_BR', () => {
 		expect(source).toMatch(/v-if="readsAModule && barData.dashboard_beta"[\s\S]*?\{\{ \$t\("Compact tiles"\) \}\}[\s\S]*?v-model="barData.dashboard_compact_tiles"/)
 		expect(en['Compact tiles']).toBe('Compact tiles')

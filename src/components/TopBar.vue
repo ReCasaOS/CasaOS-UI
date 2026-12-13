@@ -276,7 +276,7 @@
 														<b-switch v-model="barData.dashboard_beta"
 															class="is-flex-direction-row-reverse mr-0 _small"
 															type="is-dark"
-															@update:model-value="saveData" />
+															@update:model-value="chooseDashboard" />
 													</b-field>
 												</div>
 											</div>
@@ -1166,6 +1166,7 @@ import { readsAModule } from '@/store/confirmRole'
 import AccountPanel from './account/AccountPanel.vue'
 import ApiWidgetEditor from './apiWidgets/ApiWidgetEditor.vue'
 import { exportWidget, readImport } from './apiWidgets/share'
+import { chooseNewDashboard } from './dashboard/dashboardChoice'
 import { opensFullScreen, setOpensFullScreen } from './logsAndTerminal/terminalLogin'
 import TerminalPanel from './logsAndTerminal/TerminalPanel.vue'
 import AlertsModal from './settings/AlertsModal.vue'
@@ -1509,6 +1510,11 @@ export default {
 			} finally {
 				this.loginBetaSaving = false
 			}
+		},
+		// the account's own choice from now on (dashboardChoice.js), then saved as the other settings
+		chooseDashboard(value) {
+			chooseNewDashboard(this.barData, value)
+			return this.saveData()
 		},
 		async saveData() {
 			const saveRes = await this.$api.users.setCustomStorage(systemConfigName, this.barData)
