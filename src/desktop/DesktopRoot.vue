@@ -1150,15 +1150,39 @@ export default {
 
 .desktop-root.is-high-contrast :deep(.dk-glass),
 .desktop-root.is-high-contrast :deep(.dk-taskbar),
-.desktop-root.is-high-contrast :deep(.dk-box) {
+.desktop-root.is-high-contrast :deep(.dk-box),
+.desktop-root.is-high-contrast :deep(.dk-phone-stat),
+.desktop-root.is-high-contrast :deep(.dk-phone-dock),
+.desktop-root.is-high-contrast :deep(.dk-phone-sheet) {
 	background: #0e141d;
 	border-color: rgba(255, 255, 255, 0.55);
 }
 
 .desktop-root.is-high-contrast :deep(.dk-icon-label) {
 	background: rgba(0, 0, 0, 0.75);
+	color: #ffffff;
 	border-radius: 4px;
 	padding: 0 4px;
+}
+
+/* Daylight's wall is a light sky: what sits straight on it (the clock, its date, on a phone too) stays dark */
+.desktop-root.is-high-contrast[data-theme='daylight'] {
+	--dk-on-wall: #0b1730;
+}
+
+.desktop-root.is-high-contrast[data-theme='daylight'] :deep(.desk-date),
+.desktop-root.is-high-contrast[data-theme='daylight'] :deep(.dk-phone-date) {
+	color: var(--dk-on-wall);
+}
+
+.desktop-root.is-high-contrast :deep(.dk-phone-stat) {
+	color: #ffffff;
+}
+
+.desktop-root.is-high-contrast :deep(.desk-status),
+.desktop-root.is-high-contrast :deep(.dk-phone-status) {
+	background: rgba(0, 0, 0, 0.75);
+	color: #ffffff;
 }
 
 /* bigger text: labels, menus, Start and the panel */

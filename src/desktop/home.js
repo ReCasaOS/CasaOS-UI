@@ -10,7 +10,9 @@ export const desktopHome = {
 	},
 	computed: {
 		isDesktop() {
-			return dashboardStyle(this.barData) === 'desktop'
+			// only for a signed-in account: at sign-out the user is cleared while this page is still
+			// up, and a desktop mounted then would read the box and keep a copy for nobody
+			return Boolean(this.$store.state.user?.username) && dashboardStyle(this.barData) === 'desktop'
 		},
 	},
 	watch: {
