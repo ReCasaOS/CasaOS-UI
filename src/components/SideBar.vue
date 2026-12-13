@@ -248,7 +248,10 @@ export default {
 			const ww = window.innerWidth
 			if (this.isLoading)
 				return false
-			const parentWidth = document.querySelector('.slider-content').offsetWidth
+			// the column is gone when the dashboard was switched (beta, Desktop mode) while the widgets loaded
+			const parentWidth = document.querySelector('.slider-content')?.offsetWidth
+			if (parentWidth === undefined)
+				return false
 			this.$nextTick(() => {
 				const padding = ww <= 480 ? 0 : -16
 				if (this.$refs.sidebar)
