@@ -145,6 +145,29 @@ export function fitToScreen(layout, rows, cols) {
 	return { ...layout, desktop: { items } }
 }
 
+/**
+ * A full screen leaves some icons past its edge. An app there is still found in Start, a folder only
+ * on the desktop: each folder past the edge is drawn in the cell of one of the last apps on screen,
+ * which takes the folder's place instead. For display only: what is stored does not move.
+ * @returns {object[]} the items as drawn
+ */
+export function foldersOnScreen(items, rows, cols) {
+	const on = item => item.row < rows && item.col < cols
+	const folders = items.filter(item => item.kind === 'folder' && !on(item))
+	if (!folders.length)
+		return items
+	const apps = inOrder(items.filter(item => item.kind !== 'folder' && on(item))).reverse()
+	const places = new Map()
+	folders.forEach((folder, i) => {
+		const app = apps[i]
+		if (!app)
+			return
+		places.set(folder.id, { col: app.col, row: app.row })
+		places.set(app.id, { col: folder.col, row: folder.row })
+	})
+	return items.map(item => places.has(item.id) ? { ...item, ...places.get(item.id) } : item)
+}
+
 // the icons in the order Windows reads a desktop: down each column, then the next column
 export function inOrder(items) {
 	return [...items].sort((a, b) => a.col - b.col || a.row - b.row)

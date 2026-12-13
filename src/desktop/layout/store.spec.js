@@ -16,6 +16,8 @@ const withTooltips = tooltips => ({ ...emptyLayout(), tooltips })
 
 beforeEach(() => {
 	localStorage.clear()
+	// the browser is signed in as the account the tests read and save for
+	localStorage.setItem('user', JSON.stringify({ username: 'anna' }))
 	forgetKnown()
 })
 afterEach(() => vi.useRealTimers())
@@ -226,6 +228,23 @@ describe('a desktop open in two places', () => {
 		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
 	})
 
+	it('keeps only the look asked last, whichever answers last', async () => {
+		const api = box({ ...withTooltips(true), rev: 4 })
+		await loadLayout(api, 'anna')
+		const answers = []
+		api.users.getCustomStorage.mockImplementation(() => new Promise((resolve) => {
+			answers.push(resolve)
+		}))
+		const first = newerLayout(api, 'anna')
+		const second = newerLayout(api, 'anna')
+		const rev6 = { ...withTooltips(false), rev: 6 }
+		answers[1]({ data: { success: 200, data: rev6 } })
+		await expect(second).resolves.toEqual(rev6)
+		answers[0]({ data: { success: 200, data: { ...withTooltips(true), rev: 5 } } })
+		await expect(first).resolves.toBe(null)
+		expect(JSON.parse(localStorage.getItem(cacheKey('anna'))).rev).toBe(6)
+	})
+
 	it('finds a desktop saved elsewhere when asked to look, and nothing when it is the same', async () => {
 		const api = box({ ...withTooltips(true), rev: 2 })
 		await loadLayout(api, 'anna')
@@ -275,6 +294,67 @@ describe('leaving the page with a change not yet saved', () => {
 		const send = vi.fn(async () => ({}))
 		expect(flushLayout('anna', send)).toBe(true)
 		expect(send.mock.calls[0][1].keepalive).toBe(false)
+	})
+
+	it('counts the bytes, not the characters, of a desktop sent at leaving', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const api = box({ ...withTooltips(true), rev: 1 })
+		await loadLayout(api, 'anna')
+		// 40 000 characters, 120 000 bytes
+		saveLayout(api, 'anna', { ...withTooltips(false), folders: { big: { name: '漢'.repeat(40000), items: [] } } })
+		const send = vi.fn(async () => ({}))
+		expect(flushLayout('anna', send)).toBe(true)
+		expect(send.mock.calls[0][1].keepalive).toBe(false)
+	})
+
+	it('sends nothing for an account the browser is no longer signed in as', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const api = box({ ...withTooltips(true), rev: 1 })
+		await loadLayout(api, 'anna')
+		saveLayout(api, 'anna', withTooltips(false))
+		// another tab signed in as bob
+		localStorage.setItem('user', JSON.stringify({ username: 'bob' }))
+		const send = vi.fn(async () => ({}))
+		expect(flushLayout('anna', send)).toBe(false)
+		await vi.advanceTimersByTimeAsync(1000)
+		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
+	})
+
+	it('sends nothing while no user is stored, as in a sign-in under way in another tab', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-2')
+		const api = box({ ...withTooltips(true), rev: 1 })
+		await loadLayout(api, 'anna')
+		saveLayout(api, 'anna', withTooltips(false))
+		// the other tab stored its token, not yet its user
+		localStorage.removeItem('user')
+		const send = vi.fn(async () => ({}))
+		expect(flushLayout('anna', send)).toBe(false)
+		expect(send).not.toHaveBeenCalled()
+		// nor does the half-second save
+		await vi.advanceTimersByTimeAsync(1000)
+		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
+	})
+
+	it('drops a look at the box that a save of this page finished under', async () => {
+		vi.useFakeTimers()
+		const api = box({ ...withTooltips(true), rev: 1 })
+		await loadLayout(api, 'anna')
+		let answer
+		api.users.getCustomStorage.mockImplementationOnce(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		// the page is shown again: a look starts, slow
+		const look = newerLayout(api, 'anna')
+		// meanwhile a change is saved (the save reads the box itself, then writes)
+		const saved = saveLayout(api, 'anna', withTooltips(false))
+		await vi.advanceTimersByTimeAsync(500)
+		await expect(saved).resolves.toBe(true)
+		// the look's answer predates that save: it must not bring the older layout back
+		answer({ data: { success: 200, data: { ...withTooltips(true), rev: 1, nonce: 'old' } } })
+		await expect(look).resolves.toBe(null)
 	})
 
 	it('keeps a save already on its way from writing an older layout over the one sent at leaving', async () => {
@@ -359,6 +439,28 @@ describe('what the review of part 1 found', () => {
 		await vi.advanceTimersByTimeAsync(500)
 		await expect(next).resolves.toBe(true)
 		expect(api.kept.rev).toBe(8)
+	})
+
+	it('knows a save sent on leaving as its own when the page is shown again', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const api = box({ ...withTooltips(true), rev: 7 })
+		await loadLayout(api, 'anna')
+		const left = saveLayout(api, 'anna', withTooltips(false))
+		// the box keeps what the page sent as it left
+		const send = vi.fn(async (_url, init) => {
+			api.put(JSON.parse(init.body))
+			return { ok: true }
+		})
+		flushLayout('anna', send)
+		await expect(left).resolves.toBe(true)
+		// the browser restores the page, and the person changes the desktop again
+		const onConflict = vi.fn()
+		const next = saveLayout(api, 'anna', withTooltips(true), { onConflict })
+		await vi.advanceTimersByTimeAsync(500)
+		await expect(next).resolves.toBe(true)
+		expect(onConflict).not.toHaveBeenCalled()
+		expect(api.kept.rev).toBe(9)
 	})
 
 	it('tells two saves with the same count apart', async () => {

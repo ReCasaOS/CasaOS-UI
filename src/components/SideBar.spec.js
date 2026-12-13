@@ -440,3 +440,13 @@ describe('the API widgets on the classic home', () => {
 		expect(getCard).not.toHaveBeenCalled()
 	})
 })
+
+describe('the widgets column sized after the dashboard was switched away', () => {
+	it('does nothing once the column is gone', () => {
+		const find = vi.spyOn(document, 'querySelector').mockReturnValue(null)
+		const vm = { isLoading: false, $nextTick: vi.fn() }
+		expect(() => SideBar.methods.handleResize.call(vm)).not.toThrow()
+		expect(vm.$nextTick).not.toHaveBeenCalled()
+		find.mockRestore()
+	})
+})
