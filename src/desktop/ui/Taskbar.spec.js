@@ -99,14 +99,16 @@ describe('the taskbar', () => {
 		const source = readFileSync(resolve(__dirname, 'Taskbar.vue'), 'utf8').replace(/\r\n/g, '\n')
 		expect(source).toMatch(/\.dk-tasks \{[^}]*min-width: 0;/)
 		expect(source).toMatch(/\.dk-tasks\.is-crowded \{[^}]*overflow-x: auto;/)
+		// the tray is never run over by the tasks
+		expect(source).toMatch(/\.dk-bar-side\.is-end \{[^}]*min-width: max-content;/)
 	})
 
 	it('scrolls its tasks only once they no longer fit, so their hover cards are not clipped', async () => {
 		const { wrapper } = bar()
 		const row = wrapper.find('.dk-tasks')
 		expect(row.classes()).not.toContain('is-crowded')
-		Object.defineProperty(row.element, 'scrollWidth', { configurable: true, value: 900 })
-		Object.defineProperty(row.element, 'clientWidth', { configurable: true, value: 300 })
+		row.element.getBoundingClientRect = () => ({ left: 0, right: 300 })
+		row.element.lastElementChild.getBoundingClientRect = () => ({ left: 860, right: 900 })
 		window.dispatchEvent(new Event('resize'))
 		await wrapper.vm.$nextTick()
 		expect(row.classes()).toContain('is-crowded')

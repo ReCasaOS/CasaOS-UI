@@ -120,9 +120,11 @@ export default {
 	},
 	methods: {
 		// the row scrolls only once its tasks no longer fit: a scrolling row clips their hover cards
+		// (the last button's edge: the row's scroll width also counts the hover cards and marks)
 		measure() {
 			const row = this.$refs.tasks
-			const crowded = Boolean(row && row.scrollWidth > row.clientWidth)
+			const last = row?.lastElementChild
+			const crowded = Boolean(last && last.getBoundingClientRect().right > row.getBoundingClientRect().right + 1)
 			if (crowded !== this.crowded)
 				this.crowded = crowded
 		},
@@ -198,6 +200,8 @@ export default {
 
 .dk-bar-side.is-end {
 	justify-content: flex-end;
+	/* the tray keeps its room: the tasks in the middle give way (and scroll) before it */
+	min-width: max-content;
 }
 
 .dk-bar-main {
