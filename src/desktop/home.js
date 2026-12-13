@@ -2,7 +2,8 @@
 // only a tag, a mixin and an import of ours: which dashboard the account sees, switching it, and the
 // desktop itself, loaded only by an account that uses it.
 import { defineAsyncComponent } from 'vue'
-import { dashboardStyle } from './mode'
+import { chooseDashboardStyle, dashboardStyle } from '@/components/dashboard/dashboardChoice'
+import { readsAModule } from '@/store/confirmRole'
 
 export const desktopHome = {
 	components: {
@@ -29,9 +30,13 @@ export const desktopHome = {
 		},
 	},
 	methods: {
-		// Classic or Desktop mode, saved with the account's other settings
+		// out of Desktop mode: to the new dashboard, or Classic for an account that reads no module
+		leaveDesktop() {
+			return this.setDashboardStyle(readsAModule(this.$store.getters) ? 'beta' : 'classic')
+		},
+		// the dashboard style, saved with the account's other settings
 		async setDashboardStyle(value) {
-			this.barData = { ...this.barData, dashboard_style: value }
+			this.barData = chooseDashboardStyle({ ...this.barData }, value)
 			try {
 				const saveRes = await this.$api.users.setCustomStorage('system', this.barData)
 				if (saveRes.data.success === 200)

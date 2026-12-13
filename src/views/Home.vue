@@ -10,7 +10,7 @@
 				<DiscordInvite v-if="!barData.discord_invite_closed" @close="closeDiscordInvite" />
 				<!-- the new dashboard is the default; Classic stays a choice in Settings (dashboardChoice.js) -->
 				<!-- keyed by the rights: what a part decided at its creation (its widgets, cards, timers) is decided again when they change -->
-				<DesktopRoot v-if="isDesktop" :key="access" @leave="setDashboardStyle('classic')" />
+				<DesktopRoot v-if="isDesktop" :key="access" @leave="leaveDesktop" />
 				<DashboardBeta v-else-if="barData.dashboard_beta && readsAModule && !hardwareInfoLoading" :key="access" :compact-tiles="Boolean(barData.dashboard_compact_tiles)" @leave="setDashboardBeta(false)" @searchBarChange="handleSearchBarChange" />
 				<div v-else class="columns is-variable is-2">
 					<div class="column is-one-quarter slider-content">

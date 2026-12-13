@@ -63,7 +63,7 @@ export function phoneMenu(look, layout) {
 		{ kind: 'radio', label: 'High contrast', action: 'look:highContrast', checked: Boolean(look.highContrast) },
 		{ kind: 'rule' },
 		{ kind: 'item', label: 'Settings', action: 'settings' },
-		{ kind: 'item', label: 'Back to Classic', action: 'leave' },
+		{ kind: 'item', label: 'Back to the dashboard', action: 'leave' },
 	]
 }
 

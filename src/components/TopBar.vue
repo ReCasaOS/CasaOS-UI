@@ -264,25 +264,7 @@
 											</div>
 											<!--  Show other Docker container app(s) Switch End  -->
 
-											<DesktopModeRow :bar-data="barData" :out="settingsRowOut('desktopMode')" @save="saveData" />
-
-											<!-- Beta dashboard Switch Start: the dashboard shows the modules, which an account without a right does not read -->
-											<div v-if="readsAModule"
-												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('betaDashboard') }">
-												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="flask-outline" size="is-20" />
-													{{ $t("New dashboard (beta)") }}
-												</div>
-												<div>
-													<b-field>
-														<b-switch v-model="barData.dashboard_beta"
-															class="is-flex-direction-row-reverse mr-0 _small"
-															type="is-dark"
-															@update:model-value="chooseDashboard" />
-													</b-field>
-												</div>
-											</div>
-											<!-- Beta dashboard Switch End -->
+											<DashboardStyleRow :bar-data="barData" :reads-a-module="readsAModule" :out="settingsRowOut('dashboardStyle')" @save="saveData" />
 
 											<!-- the compact tiles of before rather than the cards, on the beta dashboard -->
 											<div v-if="readsAModule && barData.dashboard_beta"
@@ -1158,7 +1140,6 @@
 import escape from 'lodash/escape'
 import { defineAsyncComponent } from 'vue'
 import messages from '@/assets/lang'
-import DesktopModeRow from '@/desktop/DesktopModeRow.vue'
 import events from '@/events/events'
 import { readThemePreference, setThemePreference } from '@/mixins/app/themePreference'
 import { mixin } from '@/mixins/mixin'
@@ -1169,7 +1150,7 @@ import { readsAModule } from '@/store/confirmRole'
 import AccountPanel from './account/AccountPanel.vue'
 import ApiWidgetEditor from './apiWidgets/ApiWidgetEditor.vue'
 import { exportWidget, readImport } from './apiWidgets/share'
-import { chooseNewDashboard } from './dashboard/dashboardChoice'
+import DashboardStyleRow from './dashboard/DashboardStyleRow.vue'
 import { opensFullScreen, setOpensFullScreen } from './logsAndTerminal/terminalLogin'
 import TerminalPanel from './logsAndTerminal/TerminalPanel.vue'
 import AlertsModal from './settings/AlertsModal.vue'
@@ -1204,7 +1185,7 @@ export default {
 	name: 'TopBar',
 	components: {
 		AccountPanel,
-		DesktopModeRow,
+		DashboardStyleRow,
 	},
 	mixins: [mixin],
 	props: {
@@ -1514,11 +1495,6 @@ export default {
 			} finally {
 				this.loginBetaSaving = false
 			}
-		},
-		// the account's own choice from now on (dashboardChoice.js), then saved as the other settings
-		chooseDashboard(value) {
-			chooseNewDashboard(this.barData, value)
-			return this.saveData()
 		},
 		async saveData() {
 			const saveRes = await this.$api.users.setCustomStorage(systemConfigName, this.barData)

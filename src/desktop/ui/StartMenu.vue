@@ -82,7 +82,7 @@
 				{{ $t('Settings') }}
 			</button>
 			<button class="dk-start-classic dk-hover" type="button" @click="$emit('leave')">
-				{{ $t('Back to Classic') }}
+				{{ $t('Back to the dashboard') }}
 			</button>
 			<button class="dk-start-signout dk-hover" type="button" @click="signOut">
 				{{ $t('Sign out') }}

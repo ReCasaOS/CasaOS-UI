@@ -604,7 +604,7 @@ describe('the desktop', { timeout: 20000 }, () => {
 		wrapper.vm.width = 390
 		await settle()
 		wrapper.vm.openDeskMenu({ target: wrapper.vm.$refs.root, clientX: 10, clientY: 10 })
-		expect(wrapper.vm.menu.rows.map(row => row.label).filter(Boolean)).toEqual(['Look', 'Aurora', 'Dusk', 'Daylight', 'On this device', 'Bigger text', 'High contrast', 'Settings', 'Back to Classic'])
+		expect(wrapper.vm.menu.rows.map(row => row.label).filter(Boolean)).toEqual(['Look', 'Aurora', 'Dusk', 'Daylight', 'On this device', 'Bigger text', 'High contrast', 'Settings', 'Back to the dashboard'])
 		wrapper.vm.pick('theme:daylight')
 		await settle()
 		expect(wrapper.vm.layout.theme).toBe('daylight')

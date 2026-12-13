@@ -1364,14 +1364,6 @@ describe('the dashboard settings saved from the bar', () => {
 		expect(setCustomStorage).toHaveBeenLastCalledWith('system', expect.objectContaining({ dashboard_compact_tiles: true }))
 	})
 
-	it('writes the account\'s own dashboard choice when the beta switch moves', async () => {
-		expect(source).toMatch(/v-model="barData.dashboard_beta"[\s\S]*?@update:model-value="chooseDashboard"/)
-		const self = { barData: { lang: 'en_us', dashboard_beta: true }, saveData: vi.fn(async () => {}) }
-		await TopBar.methods.chooseDashboard.call(self, false)
-		expect(self.barData).toEqual({ lang: 'en_us', dashboard_beta: false, dashboard_style: 'classic' })
-		expect(self.saveData).toHaveBeenCalledOnce()
-	})
-
 	it('has the compact tiles switch under the beta one, and its words in en, fr and pt_BR', () => {
 		expect(source).toMatch(/v-if="readsAModule && barData.dashboard_beta"[\s\S]*?\{\{ \$t\("Compact tiles"\) \}\}[\s\S]*?v-model="barData.dashboard_compact_tiles"/)
 		expect(en['Compact tiles']).toBe('Compact tiles')
@@ -1516,10 +1508,12 @@ describe('the settings categories', () => {
 	})
 
 	it('keeps all 41 rows, each in one category', () => {
+		// the dashboard style row draws its own (DashboardStyleRow.vue)
 		const rows = panel.match(/class="[^"]*\b_row\b[^"]*"/g)
-		expect(rows).toHaveLength(41)
+		expect(rows).toHaveLength(40)
+		expect(panel).toContain('<DashboardStyleRow')
 		const perCategory = Object.fromEntries(sections.map(({ id }) => [id, (sectionText(id).match(/class="[^"]*\b_row\b[^"]*"/g) ?? []).length]))
-		expect(perCategory).toEqual({ display: 14, system: 7, storage: 2, docker: 6, accounts: 4, monitoring: 3, updates: 5 })
+		expect(perCategory).toEqual({ display: 13, system: 7, storage: 2, docker: 6, accounts: 4, monitoring: 3, updates: 5 })
 	})
 
 	it('shows an account only its own rows of Display', () => {
@@ -1586,7 +1580,7 @@ describe('the settings categories', () => {
 			expect(sectionText(category), id).toContain(binding)
 		}
 		// and no row of the panel is left out of the search
-		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(42)
+		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(41)
 	})
 
 	it('shows every category while searching, and no tab as the open one', () => {
