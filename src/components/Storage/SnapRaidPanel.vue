@@ -41,6 +41,11 @@
 			<!-- set up -->
 			<template v-else>
 				<p v-if="missing" class="has-text-danger is-size-7">{{ $t('Not mounted where they were set up: {disks}. Nothing is synced until they are back.', { disks: missing }) }}</p>
+				<b-message v-if="unprotected" class="mb-0" size="is-small" type="is-danger">
+					{{ $t('Not protected: {disks}. These disks were merged after the protection was set up: files the merged storage puts on them have no parity.', { disks: unprotected }) }}
+					<b-button :loading="isWorking" class="mt-2" rounded size="is-small" type="is-danger" @click="extend">{{ $t('Protect them too') }}</b-button>
+				</b-message>
+				<p v-else-if="state.sync_needed && !state.job" class="_has-text-gray is-size-7">{{ $t('The protected disks changed: files on a new disk are protected after the next sync.') }}</p>
 				<div class="_facts is-size-7">
 					<div>
 						<span class="_has-text-gray">{{ $t('Last sync') }}</span>
@@ -108,6 +113,9 @@ export default {
 		missing() {
 			return (this.state.missing || []).join(', ')
 		},
+		unprotected() {
+			return (this.state.unprotected || []).join(', ')
+		},
 		// where the parity lives
 		parityDisks() {
 			return ((this.state.config && this.state.config.parity) || []).join(', ')
@@ -173,6 +181,18 @@ export default {
 			}
 		},
 
+		// adds the disks merged since the setup: the others keep their names, and the parity stays where it is
+		async extend() {
+			this.isWorking = true
+			try {
+				await this.$api.disks.protectDisks([...this.state.config.data.map(disk => disk.path), ...this.state.unprotected], this.state.config.parity)
+				await this.refresh()
+			} catch (e) {
+				this.fail(e)
+			} finally {
+				this.isWorking = false
+			}
+		},
 		async run(action, options = {}) {
 			try {
 				await this.$api.disks.runSnapraid(action, options)
