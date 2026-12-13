@@ -148,10 +148,14 @@ export function createWindowManager({ width, height, onSettle = () => {} }) {
 			Object.assign(win, win.restore, { snap: null, restore: null, max: false })
 			// the desktop may have shrunk since it was snapped
 			clamp(win)
+			focus(id)
 			return
 		}
 		win.max = !win.max
 		win.forcedMax = false
+		// the box kept while maximised fits the desktop as it is now
+		if (!win.max)
+			clamp(win)
 		focus(id)
 	}
 
@@ -224,9 +228,10 @@ export function createWindowManager({ width, height, onSettle = () => {} }) {
 			}
 			// a snapped window stays the half it was snapped to, at the new size, even under the
 			// least size of a window
+			// a maximised window keeps its own box for later, untouched
 			if (win.snap && !win.max)
 				Object.assign(win, snapBox(win.snap))
-			else
+			else if (!win.max)
 				clamp(win)
 		}
 	}

@@ -28,6 +28,26 @@ describe('windows on a desktop that changes size', () => {
 		expect(barReachable(wm.list[0], 1000, 600)).toBe(true)
 	})
 
+	it('raises a snapped window it restores', () => {
+		const wm = createWindowManager({ width: 1440, height: 900 })
+		const a = wm.open(app('a'))
+		wm.snap(a, 'right')
+		const b = wm.open(app('b'))
+		wm.toggleMax(a)
+		expect(wm.top()).toBe(a)
+		expect(b).not.toBe(a)
+	})
+
+	it('gives a maximised window its own box back after a trip through a phone width', () => {
+		const wm = createWindowManager({ width: 1440, height: 900 })
+		const id = wm.open(app('a'))
+		wm.toggleMax(id)
+		wm.viewport(390, 844)
+		wm.viewport(1440, 900)
+		wm.toggleMax(id)
+		expect(wm.list[0].w).toBe(760)
+	})
+
 	it('stays dragging while a second window is dragged', () => {
 		const wm = createWindowManager({ width: 1440, height: 900 })
 		wm.setDragging(true)
@@ -76,6 +96,9 @@ describe('windows on the desktop', () => {
 		wm.move(id, 5000, 5000)
 		expect(barReachable(win(), 1440, 900)).toBe(true)
 		wm.viewport(800, 600)
+		// maximised on a narrow desktop; restored, its bar is on screen
+		expect(win().max).toBe(true)
+		wm.toggleMax(id)
 		expect(barReachable(win(), 800, 600)).toBe(true)
 		wm.resize(id, 100, 100)
 		expect([win().w, win().h]).toEqual([360, 240])

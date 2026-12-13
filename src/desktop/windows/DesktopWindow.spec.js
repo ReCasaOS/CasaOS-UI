@@ -101,6 +101,13 @@ describe('a window on the desktop', () => {
 		expect([wm.list[0].x, wm.list[0].y]).toEqual([x, y])
 	})
 
+	it('names its size button Restore while snapped', async () => {
+		const { wm, id, wrapper } = setup()
+		wm.snap(id, 'left')
+		await flushPromises()
+		expect(wrapper.find('button[aria-label="Restore"]').exists()).toBe(true)
+	})
+
 	it('moves only with the finger that started the drag', async () => {
 		const { wm, wrapper } = setup()
 		const bar = wrapper.find('.dk-win-bar')
