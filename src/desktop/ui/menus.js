@@ -1,6 +1,13 @@
 // The rows of the desktop's right-click menus. A row: { kind: 'item'|'radio'|'head'|'rule',
 // label?, params?, action?, checked? }. Labels are i18n keys; DesktopRoot carries out the actions.
+import { withoutContainer } from '@/components/Apps/gitApps'
 import { openMode, toolMode } from '../apps/launch'
+
+// an app the box can start, stop and restart: a v2 app with a container (not a git app no deployment
+// gave one, nor an older app), as the Classic app card offers them
+export function managesState(app) {
+	return app?.kind === 'app' && !withoutContainer(app.raw || {}) && (app.raw?.app_type ?? 'v2app') === 'v2app'
+}
 
 const OPEN_IN_ROWS = [['window', 'A window here'], ['tab', 'A new browser tab'], ['self', 'This tab']]
 // the desktop's looks by name (layout/schema.js THEMES)
@@ -15,11 +22,11 @@ function themeRows(layout) {
 /**
  * @param {object} app a DesktopApp
  * @param {object} layout the account's layout
- * @param {{ where: 'desktop'|'folder'|'start'|'taskbar'|'phone' }} context where the menu
- *   was opened
+ * @param {{ where: 'desktop'|'folder'|'start'|'taskbar'|'phone', owner?: boolean }} context where the menu
+ *   was opened, and whether the account may choose who sees an app
  * @returns {object[]} menu rows
  */
-export function appMenu(app, layout, { where }) {
+export function appMenu(app, layout, { where, owner = false }) {
 	const rows = [{ kind: 'item', label: 'Open', action: 'open' }]
 	if (app.kind !== 'tool') {
 		const current = openMode(layout, app)
@@ -43,6 +50,44 @@ export function appMenu(app, layout, { where }) {
 	rows.push(layout.startApp === app.ref
 		? { kind: 'item', label: 'Do not open when I sign in', action: 'noStartApp' }
 		: { kind: 'item', label: 'Open when I sign in', action: 'startApp' })
+	if (owner && app.kind === 'app')
+		rows.push({ kind: 'item', label: 'Who can see this app…', action: 'visibility' })
+	// managing the app, as on the Classic dashboard's app card: for an account that may. A git app
+	// no deployment gave a container has only its settings and its own deletion there (AppCard,
+	// gitApps.withoutContainer); an older app (v1, or a container nothing here manages) none of these
+	if (owner && app.kind === 'app' && withoutContainer(app.raw || {})) {
+		rows.push(
+			{ kind: 'rule' },
+			{ kind: 'head', label: 'Manage {app}', params: { app: app.title } },
+			{ kind: 'item', label: 'Settings', action: 'manage:settings' },
+			{ kind: 'item', label: 'Delete…', action: 'manage:deleteGit' },
+			{ kind: 'rule' },
+		)
+	} else if (owner && managesState(app)) {
+		rows.push({ kind: 'rule' }, { kind: 'head', label: 'Manage {app}', params: { app: app.title } })
+		rows.push(app.status === 'running'
+			? { kind: 'item', label: 'Stop', action: 'manage:stop' }
+			: { kind: 'item', label: 'Start', action: 'manage:start' })
+		if (app.status === 'running')
+			rows.push({ kind: 'item', label: 'Restart', action: 'manage:restart' })
+		rows.push(
+			{ kind: 'item', label: 'Settings', action: 'manage:settings' },
+			{ kind: 'item', label: 'Logs', action: 'manage:logs' },
+			{ kind: 'item', label: 'Check for an update', action: 'manage:update' },
+			{ kind: 'item', label: 'More…', action: 'more:app' },
+			{ kind: 'item', label: 'Uninstall…', action: 'manage:uninstall' },
+			{ kind: 'rule' },
+		)
+	}
+	// a link is the account's own: changed or removed by whoever may manage apps
+	if (owner && app.kind === 'link') {
+		rows.push(
+			{ kind: 'rule' },
+			{ kind: 'item', label: 'Edit link…', action: 'link:edit' },
+			{ kind: 'item', label: 'Remove link…', action: 'link:remove' },
+			{ kind: 'rule' },
+		)
+	}
 	if (where === 'desktop')
 		rows.push({ kind: 'item', label: 'Remove from desktop', action: 'remove' })
 	if (where === 'folder')
@@ -67,6 +112,50 @@ export function phoneMenu(look, layout) {
 	]
 }
 
+/**
+ * The rarer things to do with an app, behind "More…" of its menu.
+ * @param {object} app a DesktopApp of kind 'app'
+ * @param {{ security?: boolean }} [found] whether the image scan has a report for it
+ * @returns {object[]} menu rows
+ */
+export function appMoreMenu(app, { security = false } = {}) {
+	return [
+		{ kind: 'head', label: 'Manage {app}', params: { app: app.title } },
+		{ kind: 'item', label: 'Containers', action: 'extra:containers' },
+		{ kind: 'item', label: 'Back up…', action: 'extra:backup' },
+		// as the Classic card: only when the scan module has something to show for the app
+		...(security ? [{ kind: 'item', label: 'Security', action: 'extra:security' }] : []),
+		{ kind: 'item', label: 'Share outside your home…', action: 'extra:share' },
+	]
+}
+
+/**
+ * Adding and updating apps, behind "Apps…" of the desktop's menu (the Classic dashboard's "+").
+ * @returns {object[]} menu rows
+ */
+export function appsMenu() {
+	return [
+		{ kind: 'head', label: 'Add' },
+		{ kind: 'item', label: 'Add a link…', action: 'link:add' },
+		{ kind: 'item', label: 'Install a custom app…', action: 'install:custom' },
+		{ kind: 'item', label: 'Install from a git repository…', action: 'install:git' },
+		{ kind: 'rule' },
+		{ kind: 'head', label: 'Update' },
+		{ kind: 'item', label: 'Update every app…', action: 'install:updateAll' },
+		{ kind: 'item', label: 'Check for image updates', action: 'install:images' },
+	]
+}
+
+/**
+ * @returns {object[]} the rows of Start's power button
+ */
+export function powerMenu() {
+	return [
+		{ kind: 'item', label: 'Restart the box…', action: 'power:restart' },
+		{ kind: 'item', label: 'Shut down the box…', action: 'power:off' },
+	]
+}
+
 export function folderMenu() {
 	return [
 		{ kind: 'item', label: 'Open', action: 'open' },
@@ -81,7 +170,7 @@ export function folderMenu() {
  * @param {object[]} catalog the account's DesktopApps
  * @returns {object[]} menu rows, ending with the apps that can be added to the desktop
  */
-export function deskMenu(layout, catalog, { panel = true } = {}) {
+export function deskMenu(layout, catalog, { panel = true, owner = false } = {}) {
 	const placed = new Set(layout.desktop.items.filter(item => item.kind === 'app').map(item => item.ref))
 	for (const folder of Object.values(layout.folders))
 		folder.items.forEach(ref => placed.add(ref))
@@ -94,6 +183,8 @@ export function deskMenu(layout, catalog, { panel = true } = {}) {
 		{ kind: 'item', label: 'Change wallpaper', action: 'wallpaper' },
 	]
 	rows.splice(5, 0, ...themeRows(layout), { kind: 'rule' })
+	if (owner)
+		rows.splice(4, 0, { kind: 'item', label: 'Apps…', action: 'more:apps' })
 	if (layout.wallpaper === 'mine')
 		rows.push({ kind: 'item', label: 'Use the night scene', action: 'scene' })
 	// the panel is offered only to an account that reads the box's figures

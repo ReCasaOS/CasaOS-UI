@@ -8,7 +8,7 @@
 		<DeskClock v-if="!isPhone" class="dk-clock-place" :locale="dateLocale" :now="now" :running="running" :total="appCount" />
 
 		<ThisBoxPanel v-if="!isPhone && stats.available && layout.panels.thisBox.show" :gpu-apps="gpuApps" :health="boxHealth" :parts="layout.panels.thisBox.parts" :stats="stats"
-			:top-apps="topApps" @parts="parts => change({ ...layout, panels: { thisBox: { ...layout.panels.thisBox, parts } } })" />
+			:top-apps="topApps" @open-monitor="openMonitor" @parts="parts => change({ ...layout, panels: { thisBox: { ...layout.panels.thisBox, parts } } })" />
 
 		<DesktopWidgets v-if="!isPhone && $store.getters.isAdmin" @count="count => { widgetCount = count }" />
 
@@ -23,6 +23,8 @@
 
 		<DesktopWindow v-for="win in wm.list" :key="win.id" :focused="wm.top() === win.id" :open-tab="openTab" :phone="isPhone" :win="titled(win)" :wm="wm">
 			<FilesWindowBody v-if="win.kind === 'files'" :active="wm.top() === win.id && !win.min" @close="wm.close(win.id)" />
+			<TaskManager v-else-if="win.kind === 'monitor'" :active="!win.min" :can-write="$store.getters.canWrite" :catalog="catalog" :stats="stats" :updating="updating" :usage="appUsage"
+				@install="openToolById('appstore')" @manage="manage" @menu="(app, pos) => openAppMenu(app, pos, { where: 'taskmanager' })" @open="openApp" @open-tool="openToolById" />
 			<div v-else-if="win.kind === 'folder' && layout.folders[win.ref]" class="dk-folder-body">
 				<DesktopIcon v-for="app in folderApps(win.ref)" :key="app.ref" :app="app" :badge="badges[app.ref] || null" :size="52" :tab="Boolean(tabs[app.ref])"
 					@keydown.enter.prevent="openApp(app)" @menu="pos => openAppMenu(app, pos, { where: 'folder', folderRef: win.ref })" @open="openApp(app)" />
@@ -33,10 +35,10 @@
 		</DesktopWindow>
 
 		<StartMenu v-if="startOpen && !isPhone" :catalog="catalog" :initial-query="startQuery" :panel="stats.available" :pinned="layout.start.pinned" :search-engine="$store.state.searchEngine || ''" :username="username"
-			:look="look" :theme="layout.theme" @theme="theme => change({ ...layout, theme })" @account="openAccount" @action="startAction" @export-desktop="exportDesktop" @import-desktop="importDesktop" @look="setLook" @click.stop @settings="openSettings" @web="url => { startOpen = false; openTab(url) }"
+			:look="look" :theme="layout.theme" :owner="$store.getters.canWrite" @theme="theme => change({ ...layout, theme })" @account="openAccount" @power="openPowerMenu" @action="startAction" @export-desktop="exportDesktop" @import-desktop="importDesktop" @look="setLook" @click.stop @settings="openSettings" @web="url => { startOpen = false; openTab(url) }"
 			@close="startOpen = false" @leave="$emit('leave')" @menu="(app, pos) => openAppMenu(app, pos, { where: 'start' })" @open="app => { startOpen = false; openApp(app) }" />
 
-		<Taskbar v-if="!isPhone" :catalog="byRef" :health-shown-elsewhere="stats.available && layout.panels.thisBox.show && width > 1100" :locale="dateLocale" :now="now" :pinned="pinnedApps" :start-open="startOpen" :health="boxHealth" :stats="stats" :wm="wm"
+		<Taskbar v-if="!isPhone" :catalog="byRef" :health-shown-elsewhere="stats.available && layout.panels.thisBox.show && width > 1100" :locale="dateLocale" :now="now" :pinned="pinnedApps" :start-open="startOpen" :health="boxHealth" :stats="stats" :wm="wm" @open-monitor="openMonitor"
 			@menu="(app, pos) => openAppMenu(app, pos, { where: 'taskbar' })" @open="openApp" @search="openStart('')" @toggle-start="startOpen ? (startOpen = false) : openStart('')">
 			<template #tray>
 				<NoticeBell v-if="notices" :notices="notices" :owner="$store.getters.canWrite" @alert-settings="openAlertSettings" />
@@ -74,7 +76,7 @@ import DeskClock from './ui/DeskClock.vue'
 import DesktopGrid, { CELL_H, CELL_W } from './ui/DesktopGrid.vue'
 import DesktopIcon from './ui/DesktopIcon.vue'
 import { accentFrom, averageColour, deviceEnv, lightMode, readLook, saveLook } from './ui/look'
-import { appMenu, deskMenu, folderMenu, phoneMenu, sortMenu, viewMenu } from './ui/menus'
+import { appMenu, appMoreMenu, appsMenu, deskMenu, folderMenu, phoneMenu, powerMenu, sortMenu, viewMenu } from './ui/menus'
 import NightScene from './ui/NightScene.vue'
 import Taskbar from './ui/Taskbar.vue'
 import ThisBoxPanel from './ui/ThisBoxPanel.vue'
@@ -91,6 +93,7 @@ const TOP_BAR = 44 // the dashboard's top bar, kept above a phone's desktop only
 const PHONE_WIDTH = 768
 
 const READ_AGAIN = 30000 // ms between reads of a layout the box did not give
+const ASK_BEGIN_WINDOW_MS = 5 * 60 * 1000 // how soon an update asked here begins (AppCard's)
 
 export default {
 	name: 'DesktopRoot',
@@ -103,6 +106,7 @@ export default {
 		Taskbar,
 		ThisBoxPanel,
 		// opened on demand: not in the first load
+		TaskManager: defineAsyncComponent(() => import('./taskmanager/TaskManager.vue')),
 		ContextMenu: defineAsyncComponent(() => import('./ui/ContextMenu.vue')),
 		PhoneHome: defineAsyncComponent(() => import('./ui/PhoneHome.vue')),
 		NoticeBell: defineAsyncComponent(() => import('./ui/NoticeBell.vue')),
@@ -155,16 +159,39 @@ export default {
 			const name = res?.Properties?.['app:name']
 			if (name)
 				this.updating = new Set([...this.updating, name])
+			// the begin of an update asked here, soon after; a later or a second one was started elsewhere
+			const ask = this.updateAsks.get(name)
+			if (ask && !ask.begun && Date.now() - ask.at < ASK_BEGIN_WINDOW_MS)
+				ask.begun = true
+			else
+				this.updateAsks.delete(name)
 		},
+		// the box ends every update so, done or not: only app:updated says it was (AppCard); a failure
+		// and a block come on their own events, a block maybe after this one
 		'app:update-end': function (res) {
 			const name = res?.Properties?.['app:name']
 			this.updateDone(name)
-			this.notice('app-updated', name, '{app} was updated', 'ok')
+			if (res?.Properties?.['app:updated'] === 'true') {
+				this.updateAsks.delete(name)
+				this.notice('app-updated', name, '{app} was updated', 'ok')
+			}
 		},
 		'app:update-error': function (res) {
 			const name = res?.Properties?.['app:name']
+			this.updateAsks.delete(name)
 			this.updateDone(name)
 			this.notice('app-update-failed', name, 'The update of {app} failed', 'bad')
+		},
+		'app:update-blocked': function (res) {
+			const name = res?.Properties?.['app:name']
+			const ask = this.updateAsks.get(name)
+			this.updateAsks.delete(name)
+			this.updateDone(name)
+			this.notice('app-update-blocked', name, 'The update of {app} was blocked', 'bad')
+			// the update asked here: its window, with the owner's choice to go on
+			const app = this.byRef[name]
+			if (app && ask && (ask.begun || Date.now() - ask.at < ASK_BEGIN_WINDOW_MS))
+				this.manageWith(m => m.openUpdateBlocked(this, app, res.Properties, ask.withoutCopy))
 		},
 		'app:restart-end': function (res) {
 			const name = res?.Properties?.['app:name']
@@ -277,6 +304,8 @@ export default {
 		// over the account's own wallpaper the accent follows its colour; over the night scene it is amber
 		'layout.wallpaper': { handler: 'readAccent' },
 		menu(value) {
+			// counts the menus opened and closed, so that a submenu read late does not replace a newer one
+			this.menuTurn = (this.menuTurn || 0) + 1
 			this.focusOpened(Boolean(value))
 		},
 		startOpen(value) {
@@ -297,6 +326,10 @@ export default {
 			if (full && this.notices)
 				this.notices.add({ kind: 'storage-full', subject: 'box', words: 'Storage almost full', params: {}, level: 'warn' }, { quietFor: DAY_MS })
 		},
+	},
+	created() {
+		// the updates asked from here, by app: { at, begun, withoutCopy } (apps/manage.js updateApp)
+		this.updateAsks = new Map()
 	},
 	async mounted() {
 		this.saver = createSaver(this.$api, this.username, {
@@ -811,6 +844,10 @@ export default {
 			}
 			this.openApp(app)
 		},
+		async openVisibility(app) {
+			const { default: VisibilityModal } = await import('./ui/VisibilityModal.vue')
+			this.$buefy.modal.open({ component: VisibilityModal, props: { appId: app.ref, title: app.title }, hasModalCard: true, trapFocus: true, canCancel: ['escape'] })
+		},
 		exportDesktop() {
 			this.startOpen = false
 			if (this.newer) {
@@ -898,10 +935,20 @@ export default {
 		openFiles() {
 			this.openWindow({ ref: 'tool:files', title: this.$t('Files'), kind: 'files' })
 		},
+		openMonitor() {
+			if (this.stats.available)
+				this.openWindow({ ref: 'tool:monitor', title: this.$t('Task Manager'), kind: 'monitor' })
+		},
 		// a tool's own page (App Store, Terminal, Logs…) in a desktop window
 		openPageWindow(page) {
 			const tool = this.byRef[`tool:${page}`]
 			this.openWindow({ ref: `tool:${page}`, title: tool ? this.$t(tool.title) : page, kind: 'page', url: pageAddress(page) })
+		},
+		// a tool by its id, opened as its icon would be (in a window, or on a tab when so chosen)
+		openToolById(id) {
+			const tool = this.byRef[`tool:${id}`]
+			if (tool)
+				this.openApp(tool)
 		},
 		moveIcon(id, cell) {
 			if (this.layout.view.autoArrange)
@@ -941,7 +988,7 @@ export default {
 				openTab: this.openTab,
 				goTo: url => window.location.assign(url),
 				emit: (event, payload) => this.$EventBus.$emit(event, payload),
-				openTool: id => openTool(id, { openFiles: this.openFiles, homeShowFiles: this.homeShowFiles, openPageWindow: this.openPageWindow, store: this.$store, buefy: this.$buefy, eventBus: this.$EventBus }),
+				openTool: id => openTool(id, { openFiles: this.openFiles, homeShowFiles: this.homeShowFiles, openMonitor: this.openMonitor, openPageWindow: this.openPageWindow, store: this.$store, buefy: this.$buefy, eventBus: this.$EventBus }),
 				canWrite: this.$store.getters.canWrite,
 				preference: this.launchPreference,
 			})
@@ -997,14 +1044,64 @@ export default {
 			if (app)
 				this.openAppMenu(app, pos, { where: 'desktop', item })
 		},
+		// Start, stop, restart, settings, logs, update, uninstall: the Classic dashboard's own calls and
+		// windows (apps/manage.js), loaded when first used
+		async manageWith(run) {
+			return run(await import('./apps/manage'))
+		},
+		// the image scan's findings (as the Classic cards read them), at most once in five minutes
+		async readScan() {
+			try {
+				this.scan = await import('@/service/vulnScan')
+				await this.scan.refresh()
+			} catch {
+				// no scan module: no Security
+			}
+		},
+		scanned(app) {
+			const scan = this.scan?.vulnScan
+			return Boolean(scan?.ok && app.raw?.app_type === 'v2app' && scan.apps[app.raw.name])
+		},
+		// Start's power button: its two choices open as a menu at the button
+		openPowerMenu(pos) {
+			this.startOpen = false
+			this.menu = { rows: powerMenu(), x: pos.x, y: pos.y, target: {} }
+		},
 		// the dashboard's own account panel lives in its top bar: opened there
 		openAccount() {
 			this.startOpen = false
 			document.querySelector('.top-bar .dropdown-trigger [class*="account"]')?.closest('.dropdown-trigger')?.click()
 		},
+		async manage(app, what) {
+			const m = await import('./apps/manage')
+			const changed = () => this.reloadCatalog()
+			if (what === 'start' || what === 'stop') {
+				if (await m.setAppState(this, app, what)) {
+					this.$buefy.toast.open({ message: this.$t(what === 'start' ? '{app} is starting' : '{app} is stopping', { app: escape(app.title) }) })
+					// the box takes a moment to say the app's new state
+					setTimeout(changed, 1500)
+				}
+			} else if (what === 'restart') {
+				// the Task Manager says a refused restart on its row; the desktop says it as Classic does
+				await this.appUsage.restart(app.raw.name)
+				const error = this.appUsage.error[app.raw.name]
+				if (error)
+					this.$buefy.toast.open({ message: escape(error), type: 'is-danger', duration: 5000 })
+			} else if (what === 'deleteGit') {
+				m.deleteGitApp(this, app, changed)
+			} else if (what === 'settings') {
+				m.openAppSettings(this, app, changed)
+			} else if (what === 'logs') {
+				m.openAppLogs(this, app)
+			} else if (what === 'update') {
+				m.updateApp(this, app, changed)
+			} else if (what === 'uninstall') {
+				m.uninstallApp(this, app, changed)
+			}
+		},
 		openAppMenu(app, pos, { where, folderRef, item } = {}) {
 			this.startOpen = false
-			this.menu = { rows: appMenu(app, this.layout, { where }), x: pos.x, y: pos.y, target: { app, folderRef, item } }
+			this.menu = { rows: appMenu(app, this.layout, { where, owner: this.$store.getters.canWrite }), x: pos.x, y: pos.y, target: { app, folderRef, item } }
 		},
 		// a click anywhere but on an icon lets go of the selected icon, as a desktop does
 		// a press outside every window leaves them: none takes the keys or a paste meant for the
@@ -1034,7 +1131,7 @@ export default {
 			}
 			this.startOpen = false
 			this.selected = null
-			this.menu = { rows: deskMenu(this.layout, this.catalog, { panel: this.stats.available }), x: event.clientX, y: event.clientY, target: { cell: this.cellAt(event) } }
+			this.menu = { rows: deskMenu(this.layout, this.catalog, { panel: this.stats.available, owner: this.$store.getters.canWrite }), x: event.clientX, y: event.clientY, target: { cell: this.cellAt(event) } }
 		},
 		cellAt(event) {
 			const box = this.$refs.root.getBoundingClientRect()
@@ -1074,13 +1171,32 @@ export default {
 					return this.change({ ...layout, startApp: target.app.ref })
 				case 'noStartApp':
 					return this.change({ ...layout, startApp: null })
-				// a second menu in the place of the first
+				case 'visibility':
+					return this.openVisibility(target.app)
+				case 'manage':
+					return this.manage(target.app, arg)
+				// a second menu in the place of the first: the rarer things
 				case 'more':
 					// once the click that chose it is over: that click, reaching the desktop, closes menus
-					setTimeout(() => {
-						this.menu = { rows: arg === 'sort' ? sortMenu() : viewMenu(layout), x, y, target }
+					setTimeout(async () => {
+						const sub = { app: () => appMoreMenu(target.app, { security: this.scanned(target.app) }), view: () => viewMenu(layout), sort: () => sortMenu() }[arg] || appsMenu
+						const asked = this.menuTurn
+						if (arg === 'app')
+							await this.readScan()
+						// another menu opened, or menus closed, while the scans were read: this one is late
+						if (asked !== this.menuTurn)
+							return
+						this.menu = { rows: sub(), x, y, target }
 					})
 					return
+				case 'extra':
+					return this.manageWith(m => m.openAppExtra(this, target.app, arg, this.reloadCatalog))
+				case 'link':
+					return this.manageWith(m => arg === 'remove' ? m.removeLink(this, target.app, this.reloadCatalog) : m.openLink(this, arg === 'edit' ? target.app : null, this.reloadCatalog))
+				case 'install':
+					return this.manageWith(m => m.openInstall(this, arg, this.reloadCatalog))
+				case 'power':
+					return this.manageWith(m => m.powerBox(this, arg))
 				case 'pinStart':
 					return this.change(pin(layout, 'start', target.app.ref))
 				case 'unpinStart':
@@ -1292,6 +1408,7 @@ export default {
 .desktop-root.is-big-text :deep(.dk-health),
 .desktop-root.is-big-text :deep(.dk-box-check),
 .desktop-root.is-big-text :deep(.dk-box-net),
+.desktop-root.is-big-text :deep(.tm-table),
 .desktop-root.is-big-text :deep(.dk-task-clock),
 .desktop-root.is-big-text :deep(.dk-search-pill),
 .desktop-root.is-big-text :deep(.desk-status),
@@ -1311,6 +1428,8 @@ export default {
 .desktop-root.is-big-text :deep(.dk-box-dim),
 .desktop-root.is-big-text :deep(.dk-box-bad),
 .desktop-root.is-big-text :deep(.dk-box-custom-title),
+.desktop-root.is-big-text :deep(.tm-th),
+.desktop-root.is-big-text :deep(.tm-error),
 .desktop-root.is-big-text :deep(.dk-meters),
 .desktop-root.is-big-text :deep(.dk-phone-stat-name) {
 	font-size: 14.5px;
