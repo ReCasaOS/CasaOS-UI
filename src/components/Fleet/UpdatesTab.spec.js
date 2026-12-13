@@ -72,6 +72,17 @@ describe('the Updates tab', () => {
 		expect(rowOf('Home').text()).toContain('Update the master from its own settings')
 	})
 
+	it('filters the boxes by name, and a box the search hides is no longer acted on', async () => {
+		await mountTab()
+		await check(rowOf('Shop'))
+		await wrapper.find('input.fleet-search').setValue('hom')
+		expect(rows().map(r => r.text())).toEqual([expect.stringContaining('Home')])
+		expect(toolbarButton('Update packages').text()).toContain('(0)')
+		await wrapper.find('input.fleet-search').setValue('')
+		expect(rows()).toHaveLength(2)
+		expect(toolbarButton('Update packages').text()).toContain('(0)')
+	})
+
 	it('excludes the master\'s own row from "Update ReCasaOS"', async () => {
 		await mountTab()
 		await check(rowOf('Home'))

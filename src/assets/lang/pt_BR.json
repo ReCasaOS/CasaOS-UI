@@ -4676,5 +4676,9 @@
   "Let's Encrypt issues *.{parent} once, and your names stay out of the public certificate logs. It covers one level: app.{parent}, not a.b.{parent} nor {parent} itself.": "O Let's Encrypt emite *.{parent} uma única vez, e seus nomes ficam fora dos registros públicos de certificados. Ele cobre um nível: app.{parent}, mas não a.b.{parent} nem o próprio {parent}.",
   "Remove {host}? The box stops renewing it, and deletes it and its private key.": "Remover {host}? A caixa deixa de renová-lo, e o apaga junto com sua chave privada.",
   "Remove {host}? The box stops serving it. The certificate of *.{parent} stays, renewed: remove it from its card once no domain uses it.": "Remover {host}? A máquina deixa de servi-lo. O certificado de *.{parent} fica, renovado: remova-o pelo cartão dele quando nenhum domínio o usar mais.",
-  "Back to Let's Encrypt, the certificate of *.{parent} serves it again": "Ao voltar ao Let's Encrypt, o certificado de *.{parent} volta a servi-lo"
+  "Back to Let's Encrypt, the certificate of *.{parent} serves it again": "Ao voltar ao Let's Encrypt, o certificado de *.{parent} volta a servi-lo",
+  "Shut down {name}?": "Desligar {name}?",
+  "Restart {name}?": "Reiniciar {name}?",
+  "The box switches off and cannot be switched on again from here: someone has to turn it on at the box.": "A máquina desliga e não pode ser ligada de novo daqui: alguém precisa ligá-la no local.",
+  "The box goes offline for a minute or two and comes back by itself.": "A máquina fica offline por um ou dois minutos e volta sozinha."
 }

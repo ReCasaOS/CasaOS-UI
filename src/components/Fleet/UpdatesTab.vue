@@ -13,6 +13,10 @@
 				<b-button :disabled="!withApps.length" rounded size="is-small" @click="confirmApps">{{ $t('Update apps') }} ({{ withApps.length }})</b-button>
 			</div>
 
+			<div class="fleet-filters">
+				<input v-model="search" :aria-label="$t('Search')" :placeholder="$t('Search')" class="input is-small fleet-search" type="search">
+			</div>
+
 			<b-table :checked-rows="checkedRows"
 				:custom-is-checked="sameRow"
 				:data="sorted"
@@ -85,6 +89,7 @@ export default {
 			sources: ['version', 'autoupdate', 'grid'],
 			intervalMs: 30000,
 			actions,
+			search: '',
 			// box id → the version it had when its update was launched: "Updating…" until it answers another
 			updating: {},
 			// box id → { checking } | { count } | { error } | the update's status { state, error }
@@ -95,7 +100,8 @@ export default {
 	},
 	computed: {
 		sorted() {
-			return [...this.rows].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }))
+			const text = this.search.trim().toLowerCase()
+			return this.rows.filter(r => !text || r.name.toLowerCase().includes(text)).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }))
 		},
 		// the master's own box is updated from its own settings; a box that is current has nothing to take
 		releases() {
@@ -106,6 +112,11 @@ export default {
 		},
 	},
 	watch: {
+		// a box the search hides is no longer checked: a grouped action never reaches a row that is not on screen
+		search() {
+			const shown = new Set(this.sorted.map(r => r.key))
+			this.checkedRows = this.checkedRows.filter(r => shown.has(r.key))
+		},
 		// a box back with another version is no longer updating
 		rows(rows) {
 			for (const row of rows) {
