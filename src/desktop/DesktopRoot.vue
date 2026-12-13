@@ -36,7 +36,7 @@
 			:look="look" :theme="layout.theme" @theme="theme => change({ ...layout, theme })" @account="openAccount" @action="startAction" @export-desktop="exportDesktop" @import-desktop="importDesktop" @look="setLook" @click.stop @settings="openSettings" @web="url => { startOpen = false; openTab(url) }"
 			@close="startOpen = false" @leave="$emit('leave')" @menu="(app, pos) => openAppMenu(app, pos, { where: 'start' })" @open="app => { startOpen = false; openApp(app) }" />
 
-		<Taskbar v-if="!isPhone" :catalog="byRef" :health-shown-elsewhere="stats.available && layout.panels.thisBox.show" :locale="dateLocale" :now="now" :pinned="pinnedApps" :start-open="startOpen" :health="boxHealth" :stats="stats" :wm="wm"
+		<Taskbar v-if="!isPhone" :catalog="byRef" :health-shown-elsewhere="stats.available && layout.panels.thisBox.show && width > 1100" :locale="dateLocale" :now="now" :pinned="pinnedApps" :start-open="startOpen" :health="boxHealth" :stats="stats" :wm="wm"
 			@menu="(app, pos) => openAppMenu(app, pos, { where: 'taskbar' })" @open="openApp" @search="openStart('')" @toggle-start="startOpen ? (startOpen = false) : openStart('')">
 			<template #tray>
 				<NoticeBell v-if="notices" :notices="notices" :owner="$store.getters.canWrite" @alert-settings="openAlertSettings" />
@@ -67,7 +67,7 @@ import { emptyLayout, pruneLayout } from './layout/schema'
 import { seedLayout } from './layout/seed'
 import { createSaver, flushLayout, loadLayout, newerLayout } from './layout/store'
 import { createAppUsage } from './stats/apps'
-import { health } from './stats/health'
+import { health, storageFull } from './stats/health'
 import { createNotices } from './stats/notices'
 import { createStatsSource } from './stats/source'
 import DeskClock from './ui/DeskClock.vue'
@@ -197,7 +197,7 @@ export default {
 		},
 		// the dashboard's app launching setting (Settings → App launching), as the Classic grid reads it
 		launchPreference() {
-			return { inIframe: this.$store.state.appLaunchInIframe !== false, exceptions: this.$store.state.appLaunchExceptions || [] }
+			return { inIframe: this.$store.state.appLaunchInIframe !== false, installedInNewTab: this.$store.state.appLaunchInstalledNewTab === true, exceptions: this.$store.state.appLaunchExceptions || [] }
 		},
 		// the apps whose icon says "opens in a new tab"
 		tabs() {
@@ -260,6 +260,9 @@ export default {
 		topApps() {
 			return this.appUsage.items.slice(0, 3).map(item => ({ ...item, title: this.byRef[item.name]?.title || item.name }))
 		},
+		storageFull() {
+			return storageFull(this.stats.sample)
+		},
 		running() {
 			return this.catalog.filter(app => app.kind === 'app' && app.status === 'running').length
 		},
@@ -283,9 +286,10 @@ export default {
 					this.notices.add({ kind: 'disk-failing', subject: disk.name, words: 'A disk needs replacing: {disk}', params: { disk: disk.model || disk.name }, level: 'bad' }, { quietFor: DAY_MS })
 			}
 		},
-		'boxHealth.words': function (words) {
-			if (words === 'Storage almost full' && this.notices)
-				this.notices.add({ kind: 'storage-full', subject: 'box', words, params: {}, level: 'warn' }, { quietFor: DAY_MS })
+		// read from the figures themselves: a failing disk speaks first in the summary
+		storageFull(full) {
+			if (full && this.notices)
+				this.notices.add({ kind: 'storage-full', subject: 'box', words: 'Storage almost full', params: {}, level: 'warn' }, { quietFor: DAY_MS })
 		},
 		'$store.state.wallpaperObject': function () {
 			if (this.awaitingWallpaper) {
@@ -317,12 +321,14 @@ export default {
 		this.startClocks()
 
 		// the apps the desktop knew last time, drawn until the box answers
+		// the first reading counts in the same order as the later ones (reloadCatalog)
+		const asked = (this.catalogAsked = (this.catalogAsked || 0) + 1)
 		const quick = cachedCatalog(this, this.username)
 		if (quick.length) {
 			this.catalog = quick
 			this.catalogCached = true
 		}
-		const [{ apps, complete }, { layout, source }] = await Promise.all([
+		const [{ apps, complete: read, present }, { layout, source }] = await Promise.all([
 			loadCatalog(this, this.username),
 			loadLayout(this.$api, this.username, { onCached: (cached) => {
 				if (!this.loaded)
@@ -332,12 +338,17 @@ export default {
 		// closed (back to Classic) before the box answered: nothing more to start
 		if (this.$.isUnmounted)
 			return
-		// a reading that missed part of the list leaves the apps known last time on screen
-		if (complete || !this.catalogCached) {
-			this.catalog = apps
-			this.catalogCached = false
+		// a later reading already answered: its list stands, this older one is not used
+		if (asked === this.catalogAsked) {
+			// a reading that missed part of the list leaves the apps known last time on screen
+			if (read || !this.catalogCached) {
+				this.catalog = apps
+				this.catalogCached = false
+				this.catalogPresent = present
+			}
+			this.catalogComplete = read
 		}
-		this.catalogComplete = complete
+		const complete = this.catalogComplete
 		let next = layout
 		const fresh = !layout.seeded && !layout.desktop.items.length && !Object.keys(layout.folders).length
 		if (fresh && (source === 'server-empty' || source === 'empty')) {
@@ -403,7 +414,8 @@ export default {
 		pruned(layout) {
 			const refs = new Set(this.catalog.map(app => app.ref))
 			this.wm.keepOnly(new Set([...refs, ...Object.keys(layout.folders)]))
-			return pruneLayout(layout, refs)
+			// only what is gone from the box loses its places: not what is hidden or out of reach now
+			return pruneLayout(layout, new Set([...refs, ...(this.catalogPresent || [])]))
 		},
 		tellLoading() {
 			this.$buefy.toast.open({ message: this.$t('Your desktop is still loading. Try again in a moment.'), type: 'is-warning' })
@@ -565,7 +577,7 @@ export default {
 			// several readings may be under way (the poller, an update that ended): only the one asked
 			// last counts, whichever answers last
 			const asked = (this.catalogAsked = (this.catalogAsked || 0) + 1)
-			let { apps, complete } = await loadCatalog(this, this.username)
+			let { apps, complete, present } = await loadCatalog(this, this.username)
 			if (this.$.isUnmounted || asked !== this.catalogAsked)
 				return
 			// A list that suddenly holds no app at all, where there were some, is more likely the box
@@ -585,6 +597,10 @@ export default {
 			this.catalog = apps
 			this.catalogCached = false
 			this.catalogComplete = complete
+			this.catalogPresent = complete ? present : null
+			// a start app missing from an earlier list opens once it is there (still once per sign-in)
+			if (this.loaded)
+				this.openStartApp()
 			// an app that stopped or started between two readings rings the bell
 			for (const app of apps) {
 				if (app.kind !== 'app' || !before[app.ref] || before[app.ref] === app.status)
@@ -940,8 +956,9 @@ export default {
 		// a click anywhere but on an icon lets go of the selected icon, as a desktop does
 		// a press outside every window leaves them: none takes the keys or a paste meant for the
 		// page (Files' paste into the folder it shows, its Backspace)
+		// a press outside the windows lets go of the focused one; a task button decides that itself
 		onPress(event) {
-			if (!event.target?.closest?.('.dk-win'))
+			if (!event.target?.closest?.('.dk-win, .dk-task'))
 				this.wm.blur()
 		},
 		onClick(event) {
@@ -1017,10 +1034,11 @@ export default {
 					return this.change(removeItem(layout, target.item.id))
 				case 'takeOut':
 					return this.change(removeFromFolder(layout, target.folderRef, target.app.ref, undefined, this.rows))
+				// the folder may have gone meanwhile (removed on another device)
 				case 'rename':
-					return this.renameFolder(target.item.ref)
+					return layout.folders[target.item?.ref] && this.renameFolder(target.item.ref)
 				case 'removeFolder':
-					return this.removeFolder(target.item)
+					return layout.folders[target.item?.ref] && this.removeFolder(target.item)
 				case 'newFolder':
 					return this.change(makeFolder(layout, this.$t('New folder'), [], target.cell, this.rows).layout)
 				case 'view':

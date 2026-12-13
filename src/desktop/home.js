@@ -36,10 +36,12 @@ export const desktopHome = {
 		},
 		// the dashboard style, saved with the account's other settings
 		async setDashboardStyle(value) {
-			this.barData = chooseDashboardStyle({ ...this.barData }, value)
+			const sent = chooseDashboardStyle({ ...this.barData }, value)
+			this.barData = sent
 			try {
-				const saveRes = await this.$api.users.setCustomStorage('system', this.barData)
-				if (saveRes.data.success === 200)
+				const saveRes = await this.$api.users.setCustomStorage('system', sent)
+				// a style chosen since (Settings changes these settings in place) is not undone by this answer
+				if (saveRes.data.success === 200 && this.barData === sent && dashboardStyle(sent) === value)
 					this.barData = saveRes.data.data
 			} catch {
 				// the box did not answer: the dashboard is shown as chosen, and asked again at the next change

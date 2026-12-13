@@ -21,8 +21,11 @@ vi.mock('@/components/filebrowser/FilePanel.vue', () => ({ default: { name: 'Fil
 const jellyfin = { name: 'jellyfin', title: { en_us: 'Jellyfin' }, app_type: 'v2app', status: 'running', port: '8096', index: '/', hostname: '', icon: '/j.png' }
 const frigate = { name: 'frigate', title: { en_us: 'Frigate' }, app_type: 'v2app', status: 'running', port: '5000', index: '/', hostname: '', icon: '/f.png' }
 
-function mountDesktop({ grid = [jellyfin, frigate], saved, readFails = false, gridFails = false, read } = {}) {
-	const store = reactive({ state: { user: { username: 'anna' }, roleConfirmed: true, wallpaperObject: { path: '/img/wallpaper/1.jpg', from: 'Built-in' } }, getters: { canWrite: true, isAdmin: true, canReadModule: () => true } })
+// each test's desktop is unmounted after it: its window and document listeners go with it
+const mounted = []
+
+function mountDesktop({ grid = [jellyfin, frigate], saved, readFails = false, gridFails = false, read, gridRead, state = {} } = {}) {
+	const store = reactive({ state: { user: { username: 'anna' }, roleConfirmed: true, wallpaperObject: { path: '/img/wallpaper/1.jpg', from: 'Built-in' }, ...state }, getters: { canWrite: true, isAdmin: true, canReadModule: () => true } })
 	const bus = { $on: vi.fn(), $off: vi.fn(), $emit: vi.fn() }
 	// the box keeps what it is given, as the real one does
 	const setCustomStorage = vi.fn(async (_key, data) => {
@@ -49,13 +52,13 @@ function mountDesktop({ grid = [jellyfin, frigate], saved, readFails = false, gr
 			// the dashboard's own notice cards are the Classic dashboard's to test
 			stubs: { CoreService: true },
 			mocks: {
-				$openAPI: { appGrid: { getAppGrid: vi.fn(async () => {
+				$openAPI: { appGrid: { getAppGrid: vi.fn(gridRead || (async () => {
 					if (gridFailing > 0) {
 						gridFailing -= 1
 						throw new Error('app-management restarting')
 					}
 					return { data: { data: grid } }
-				}) } },
+				})) } },
 				$api: { users: { getCustomStorage, setCustomStorage, getLinkAppDetail: vi.fn(async () => ({ data: { data: [] } })) } },
 				$store: store,
 				$baseIp: '10.0.0.2',
@@ -68,6 +71,7 @@ function mountDesktop({ grid = [jellyfin, frigate], saved, readFails = false, gr
 	const setGridFails = (value) => {
 		gridFailing = value === true ? Infinity : Number(value) || 0
 	}
+	mounted.push(wrapper)
 	return { wrapper, setCustomStorage, getCustomStorage, store, bus, toast, setGridFails }
 }
 
@@ -86,6 +90,10 @@ beforeEach(() => {
 	vi.useFakeTimers({ shouldAdvanceTime: true })
 })
 afterEach(() => {
+	for (const wrapper of mounted.splice(0)) {
+		if (!wrapper.vm.$.isUnmounted)
+			wrapper.unmount()
+	}
 	vi.useRealTimers()
 	document.body.innerHTML = ''
 })
@@ -113,6 +121,91 @@ describe('the desktop', { timeout: 20000 }, () => {
 		await vi.advanceTimersByTimeAsync(600)
 		const kept = desktopSaves(setCustomStorage).at(-1)[1]
 		expect(JSON.stringify(kept)).not.toContain('jellyfin')
+	})
+
+	it('keeps the places of an app the "existing apps" switch hides: it is not gone', async () => {
+		const portainer = { name: 'portainer', title: { en_us: 'Portainer' }, app_type: 'container', status: 'running', port: '9000', index: '/', hostname: '' }
+		const saved = { ...emptyLayout(), desktop: { items: [{ id: 'p', kind: 'app', ref: 'portainer', col: 0, row: 0 }] }, taskbar: { pinned: ['portainer'] } }
+		const { wrapper } = mountDesktop({ grid: [jellyfin, portainer], saved, state: { existingAppsSwitch: false } })
+		await flushPromises()
+		expect(wrapper.vm.layout.taskbar.pinned).toEqual(['portainer'])
+		expect(wrapper.vm.layout.desktop.items.map(item => item.ref)).toEqual(['portainer'])
+	})
+
+	it('lets an older first reading of the apps neither replace a newer one nor drop an app with it', async () => {
+		const answers = []
+		const gridRead = vi.fn(() => new Promise((resolve) => {
+			answers.push(resolve)
+		}))
+		let layoutAnswer
+		const saved = { ...emptyLayout(), desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const read = () => new Promise((resolve) => {
+			layoutAnswer = () => resolve({ data: { success: 200, data: saved } })
+		})
+		const { wrapper } = mountDesktop({ gridRead, read })
+		await flushPromises()
+		// an update ended: the list is read again, and that reading answers first, with Jellyfin
+		const reloading = wrapper.vm.reloadCatalog()
+		await flushPromises()
+		answers[1]({ data: { data: [jellyfin, frigate] } })
+		await reloading
+		// the first reading answers late, from before Jellyfin was there
+		answers[0]({ data: { data: [frigate] } })
+		layoutAnswer()
+		await flushPromises()
+		expect(wrapper.vm.catalog.map(app => app.ref)).toContain('jellyfin')
+		expect(wrapper.vm.layout.desktop.items.map(item => item.ref)).toEqual(['jellyfin'])
+	})
+
+	it('opens the start app once the list that lacked it has it', async () => {
+		sessionStorage.clear()
+		const saved = { ...emptyLayout(), startApp: 'jellyfin', openIn: { default: 'window', apps: {} } }
+		const { wrapper } = mountDesktop({ saved, gridFails: 1 })
+		await flushPromises()
+		expect(wrapper.vm.wm.list).toHaveLength(0)
+		await vi.advanceTimersByTimeAsync(10500)
+		await flushPromises()
+		expect(wrapper.vm.wm.list.map(win => win.ref)).toEqual(['jellyfin'])
+	})
+
+	it('does nothing with a folder menu whose folder was removed meanwhile', async () => {
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		wrapper.vm.menu = { rows: [], x: 0, y: 0, target: { item: { kind: 'folder', ref: 'gone' } } }
+		expect(() => wrapper.vm.pick('rename')).not.toThrow()
+		wrapper.vm.menu = { rows: [], x: 0, y: 0, target: { item: { kind: 'folder', ref: 'gone' } } }
+		expect(() => wrapper.vm.pick('removeFolder')).not.toThrow()
+	})
+
+	it('minimises the focused window from its taskbar button', async () => {
+		const saved = { ...emptyLayout(), openIn: { default: 'window', apps: {} } }
+		const { wrapper } = mountDesktop({ saved })
+		await flushPromises()
+		wrapper.vm.openApp(wrapper.vm.byRef.jellyfin)
+		await flushPromises()
+		const task = wrapper.findAll('.dk-task').find(button => button.attributes('data-label') === 'Jellyfin')
+		task.element.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+		await task.trigger('click')
+		expect(wrapper.vm.wm.list[0].min).toBe(true)
+	})
+
+	it('lets the taskbar speak the box\'s health when the panel is hidden by a narrow screen', async () => {
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		wrapper.vm.stats.available = true
+		const taskbar = () => wrapper.findComponent({ name: 'Taskbar' })
+		wrapper.vm.width = 1440
+		await flushPromises()
+		expect(taskbar().props('healthShownElsewhere')).toBe(true)
+		wrapper.vm.width = 1024
+		await flushPromises()
+		expect(taskbar().props('healthShownElsewhere')).toBe(false)
+	})
+
+	it('follows the dashboard\'s "open installed apps in a new tab" setting', async () => {
+		const { wrapper } = mountDesktop({ state: { appLaunchInstalledNewTab: true } })
+		await flushPromises()
+		expect(wrapper.vm.tabs.jellyfin).toBe(true)
 	})
 
 	it('saves nothing over the account\'s layout when the box could not be read', async () => {
@@ -213,6 +306,8 @@ describe('the desktop', { timeout: 20000 }, () => {
 		const { wrapper } = mountDesktop()
 		await flushPromises()
 		await wrapper.find('.dk-taskbar').trigger('contextmenu')
+		// the menu loads on its own: no menu asked is what says it will not open later
+		expect(wrapper.vm.menu).toBe(null)
 		expect(wrapper.find('[role="menu"]').exists()).toBe(false)
 	})
 

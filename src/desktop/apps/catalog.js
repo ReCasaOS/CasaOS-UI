@@ -4,7 +4,7 @@
 // (AppSection.getList): v2 apps of the app grid, the account's link apps, the built-in tools.
 import { webScheme } from '@/mixins/app/webScheme'
 import { timesForgotten } from '../forget'
-import { toolsFor } from './tools'
+import { TOOL_REFS, toolsFor } from './tools'
 
 /**
  * The address of an app's web page, built as Business_OpenThirdApp.openThirdApp builds it.
@@ -140,7 +140,7 @@ export function cachedCatalog(vm, username) {
  * Reads the apps and links from the box; either read failing still gives the other and the tools.
  * @param {object} vm a component with $openAPI, $api, $store and $baseIp
  * @param {string} username the account (its list is kept for the next first paint)
- * @returns {Promise<{ apps: object[], complete: boolean }>} the DesktopApps; complete only when both
+ * @returns {Promise<{ apps: object[], complete: boolean, present: Set<string> }>} the DesktopApps; complete only when both
  *   reads answered and the account's rights are confirmed. An incomplete list must not be used to
  *   drop anything from the account's layout (AppSection guards its app order the same way).
  */
@@ -171,5 +171,8 @@ export async function loadCatalog(vm, username) {
 		}
 	}
 	const apps = buildCatalog({ grid, links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp, legacy: vm.$store.state?.existingAppsSwitch !== false })
-	return { apps: withLogs(apps, logs), complete }
+	// what still exists, shown or not: an app the "existing apps" switch hides, or a tool the account
+	// may not open now, is not gone, and its places on the desktop stay
+	const present = new Set([...grid.map(item => item.name), ...links.map(link => `link:${link.name}`), ...TOOL_REFS.filter(ref => logs !== false || ref !== 'tool:logs')])
+	return { apps: withLogs(apps, logs), complete, present }
 }
