@@ -37,6 +37,12 @@ describe('what the tag says', () => {
 		expect(snapraidTag({ ...set, job: { action: 'sync', percent: 42 }, missing: ['d2'], last: {} }, t)).toEqual({ type: 'is-info', text: 'Syncing 42 %' })
 	})
 
+	it('never says Protected while a merged disk is outside the protection, or before the sync that takes it (CasaOS#329)', () => {
+		const synced = { configured: true, config, last: { sync: ok('2026-11-01T03:00:00Z') } }
+		expect(snapraidTag({ ...synced, unprotected: ['/media/c'] }, t)).toEqual({ type: 'is-danger', text: 'A disk is not protected' })
+		expect(snapraidTag({ ...synced, sync_needed: true }, t)).toEqual({ type: 'is-warning', text: 'Sync needed' })
+	})
+
 	it('knows a time Go never set', () => {
 		expect(snapraidWhen('0001-01-01T00:00:00Z')).toBe('')
 		expect(snapraidWhen(undefined)).toBe('')
@@ -118,6 +124,26 @@ describe('the panel', () => {
 		expect(prompt.message).toContain('every file it knew on d1 is gone')
 		await prompt.onConfirm(' d1 ')
 		expect(runSnapraid).toHaveBeenLastCalledWith('sync', { force_empty: true, confirm: 'd1' })
+	})
+
+	it('offers to add the disks merged since the setup, keeping the others and the parity (CasaOS#329)', async () => {
+		const protectDisks = vi.fn(() => Promise.resolve({}))
+		const state = { configured: true, config, unprotected: ['/media/c'], last: { sync: ok('2026-11-01T03:00:00Z') } }
+		const { wrapper, snapraid } = panel(state, { protectDisks })
+		await flushPromises()
+		expect(wrapper.text()).toContain('Not protected: /media/c.')
+		await wrapper.findAll('button').find(b => b.text() === 'Protect them too').trigger('click')
+		await flushPromises()
+		expect(protectDisks).toHaveBeenCalledWith(['/media/a', '/media/b', '/media/c'], ['/media/p'])
+		expect(snapraid).toHaveBeenCalledTimes(2)
+	})
+
+	it('says a sync is needed once the disks changed', async () => {
+		const { wrapper } = panel({ configured: true, config, sync_needed: true, last: { sync: ok('2026-11-01T03:00:00Z') } })
+		await flushPromises()
+		const text = wrapper.text().replace(/\s+/g, ' ')
+		expect(text).toContain('Sync needed')
+		expect(text).toContain('files on a new disk are protected after the next sync')
 	})
 
 	it('reads again while something is at work, and offers to stop it', async () => {

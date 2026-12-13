@@ -22,6 +22,10 @@ export function snapraidTag(state, t) {
 	if ((state.missing || []).length) {
 		return { type: 'is-danger', text: t('A disk is missing') }
 	}
+	// a disk merged after the setup: what the pool writes there has no parity (CasaOS#329)
+	if ((state.unprotected || []).length) {
+		return { type: 'is-danger', text: t('A disk is not protected') }
+	}
 	if (last.sync && !last.sync.ok) {
 		return last.sync.blocked ? { type: 'is-warning', text: t('Sync held back') } : { type: 'is-danger', text: t('The last sync failed') }
 	}
@@ -30,6 +34,10 @@ export function snapraidTag(state, t) {
 	}
 	if (!snapraidWhen(last.sync && last.sync.at)) {
 		return { type: 'is-warning', text: t('Not synced yet') }
+	}
+	// the data disks changed since the last sync that went well
+	if (state.sync_needed) {
+		return { type: 'is-warning', text: t('Sync needed') }
 	}
 	return { type: 'is-success', text: t('Protected') }
 }
