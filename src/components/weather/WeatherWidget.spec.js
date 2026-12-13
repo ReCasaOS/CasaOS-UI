@@ -72,6 +72,22 @@ describe('the weather in the top bar', () => {
 	})
 
 	// Bulma colours a menu item by the theme: under the light theme the text came out dark on the menu's dark glass (CasaOS#203)
+	it('schedules no next reading when it goes while one is on its way', async () => {
+		vi.useFakeTimers()
+		let reply
+		const getWeather = vi.fn(() => new Promise((resolve) => {
+			reply = resolve
+		}))
+		const wrapper = mount(WeatherWidget, {
+			global: { plugins: [Buefy], mocks: { $t: key => key, $i18n: { locale: 'en_us' }, $api: { sys: { getWeather } } } },
+		})
+		wrapper.unmount()
+		reply({ data: { success: 200, data: { enabled: true, place: VINHEDO, units: 'metric', forecast: FORECAST } } })
+		await flushPromises()
+		await vi.advanceTimersByTimeAsync(RELOAD_MS * 2)
+		expect(getWeather).toHaveBeenCalledOnce()
+	})
+
 	it('keeps the light text of its menu under either theme', () => {
 		const source = readFileSync('src/components/weather/WeatherWidget.vue', 'utf8')
 		expect(source).toMatch(/\.weather-widget \.weather-card \{[^}]*color: inherit;/)
