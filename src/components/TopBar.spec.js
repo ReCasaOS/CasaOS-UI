@@ -1355,6 +1355,7 @@ describe('the dashboard settings saved from the bar', () => {
 			},
 		})
 
+		localStorage.setItem('user', JSON.stringify({ username: 'tester' }))
 		wrapper.vm.barData.dashboard_beta = true
 		await wrapper.vm.saveData()
 		wrapper.vm.barData.dashboard_compact_tiles = true
@@ -1362,6 +1363,14 @@ describe('the dashboard settings saved from the bar', () => {
 
 		expect(shared.dashboard_compact_tiles).toBe(true)
 		expect(setCustomStorage).toHaveBeenLastCalledWith('system', expect.objectContaining({ dashboard_compact_tiles: true }))
+
+		// another tab signed in as someone else: this page's settings are not written as theirs
+		setCustomStorage.mockClear()
+		localStorage.setItem('user', JSON.stringify({ username: 'other' }))
+		wrapper.vm.barData.dashboard_style = 'desktop'
+		await wrapper.vm.saveData()
+		expect(setCustomStorage).not.toHaveBeenCalled()
+		localStorage.removeItem('user')
 	})
 
 	it('has the compact tiles switch under the beta one, and its words in en, fr and pt_BR', () => {

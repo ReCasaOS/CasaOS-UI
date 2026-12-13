@@ -190,6 +190,32 @@ describe('the desktop', { timeout: 20000 }, () => {
 		expect(wrapper.vm.wm.list.map(win => win.ref)).toEqual(['jellyfin'])
 	})
 
+	it('opens the start app when the account\'s layout only arrives on a later reading', async () => {
+		sessionStorage.clear()
+		const saved = { ...emptyLayout(), startApp: 'jellyfin', openIn: { default: 'window', apps: {} } }
+		const { wrapper } = mountDesktop({ saved, readFails: 1 })
+		await flushPromises()
+		expect(wrapper.vm.wm.list).toHaveLength(0)
+		await vi.advanceTimersByTimeAsync(30500)
+		await flushPromises()
+		expect(wrapper.vm.wm.list.map(win => win.ref)).toEqual(['jellyfin'])
+	})
+
+	it('opens no start app from the list drawn before the box answers', async () => {
+		sessionStorage.clear()
+		// the list the desktop kept last time, while the box's app service does not answer yet
+		localStorage.setItem('recasaos.desktop.apps.anna', JSON.stringify({ grid: [jellyfin], links: [], logs: true }))
+		const saved = { ...emptyLayout(), startApp: 'jellyfin', openIn: { default: 'window', apps: {} } }
+		const { wrapper } = mountDesktop({ saved, gridFails: 1 })
+		await flushPromises()
+		expect(wrapper.vm.catalogCached).toBe(true)
+		expect(wrapper.vm.wm.list).toHaveLength(0)
+		// the box answers with the whole list: now it opens
+		await wrapper.vm.reloadCatalog()
+		await flushPromises()
+		expect(wrapper.vm.wm.list.map(win => win.ref)).toEqual(['jellyfin'])
+	})
+
 	it('keeps a start app chosen during the session for the next sign-in', async () => {
 		sessionStorage.clear()
 		const saved = { ...emptyLayout(), openIn: { default: 'window', apps: {} } }

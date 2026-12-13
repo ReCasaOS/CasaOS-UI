@@ -1140,6 +1140,7 @@
 import escape from 'lodash/escape'
 import { defineAsyncComponent } from 'vue'
 import messages from '@/assets/lang'
+import { signedInAs } from '@/desktop/signedIn'
 import events from '@/events/events'
 import { readThemePreference, setThemePreference } from '@/mixins/app/themePreference'
 import { mixin } from '@/mixins/mixin'
@@ -1498,6 +1499,10 @@ export default {
 			}
 		},
 		async saveData() {
+			// written for the account the browser is signed in as: a page left open after a sign-in as
+			// someone else in another tab would make its settings (Desktop mode included) that account's
+			if (!signedInAs(this.$store.state.user?.username))
+				return
 			const saveRes = await this.$api.users.setCustomStorage(systemConfigName, this.barData)
 			if (saveRes.data.success === 200) {
 				// into the object the home shares, so that a later switch still reaches the dashboard
