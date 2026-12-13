@@ -7,14 +7,15 @@
 
 			<div class="base-bar is-flex"
 				style="background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, var(--casa-under-wallpaper) 100%);">
+				<!-- the footer bars give way to Desktop mode's taskbar, which shows them under About -->
 				<!-- BrandBar Start -->
-				<brand-bar v-if="!$store.state.isMobile && $route.path === '/'"
+				<brand-bar v-if="!$store.state.isMobile && $route.path === '/' && $store.state.dashboardStyle !== 'desktop'"
 					v-animate-css="brandAni"></brand-bar>
 				<!-- BrandBar End -->
 				<!-- the owner's footer headlines (CasaOS#180): no call at all in another account's session -->
-				<feed-ticker v-if="!$store.state.isMobile && $route.path === '/' && $store.getters.isAdmin" />
+				<feed-ticker v-if="!$store.state.isMobile && $route.path === '/' && $store.getters.isAdmin && $store.state.dashboardStyle !== 'desktop'" />
 				<!-- ContactBar Start -->
-				<contact-bar v-if="!$store.state.isMobile && $route.path === '/'"
+				<contact-bar v-if="!$store.state.isMobile && $route.path === '/' && $store.state.dashboardStyle !== 'desktop'"
 					v-animate-css="contactAni"></contact-bar>
 				<!-- ContactBar End -->
 			</div>
