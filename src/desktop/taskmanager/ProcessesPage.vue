@@ -22,6 +22,9 @@
 				</button>
 			</div>
 		</header>
+		<p v-if="failed" class="tm-failed" role="status">
+			{{ $t('The box did not answer: this list may be out of date. Asking again…') }}
+		</p>
 
 		<div class="tm-table-wrap">
 			<table class="tm-table">
@@ -88,7 +91,7 @@
 					</template>
 				</tbody>
 			</table>
-			<p v-if="!shown.length" class="tm-empty">
+			<p v-if="!shown.length && !failed" class="tm-empty">
 				{{ query ? $t('Nothing matches “{query}”.', { query }) : loaded ? $t('Nothing is running.') : $t('Loading…') }}
 			</p>
 		</div>
@@ -101,6 +104,7 @@
 // click a heading to sort, double-click to open, right-click for the rest, the busiest cells shaded.
 import { formatBytes } from '../stats/format'
 import AppTile from '../ui/AppTile.vue'
+import { managesState } from '../ui/menus'
 import { filterRows, heat, processGroups, sortRows } from './model'
 
 const STATE_WORDS = { running: 'Running', paused: 'Paused', crashed: 'Crashed', stopped: 'Stopped', unknown: 'Unknown' }
@@ -118,6 +122,7 @@ export default {
 		errors: { type: Object, default: () => ({}) }, // app name → what went wrong
 		canWrite: { type: Boolean, default: false },
 		loaded: { type: Boolean, default: false },
+		failed: { type: Boolean, default: false }, // the last reading of the list did not come whole
 	},
 	emits: ['manage', 'menu', 'open', 'openTool', 'install'],
 	data() {
@@ -140,8 +145,10 @@ export default {
 			}
 			return null
 		},
+		// Start, End task and Restart: only for an app the box can do them to, as its menu says
 		selectedApp() {
-			return this.selected?.app || null
+			const app = this.selected?.app
+			return managesState(app) ? app : null
 		},
 		columns() {
 			const s = this.sample
@@ -425,6 +432,14 @@ export default {
 .tm-figure {
 	min-width: 96px;
 	background-color: rgb(255 184 28 / calc(var(--tm-heat, 0) * 0.42));
+}
+
+.tm-failed {
+	margin: 0 16px 8px;
+	padding: 6px 10px;
+	border-radius: 6px;
+	background: rgb(var(--dk-warn, 220 150 40) / 0.16);
+	font-size: 0.85rem;
 }
 
 .tm-empty {

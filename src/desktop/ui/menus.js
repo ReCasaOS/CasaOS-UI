@@ -3,6 +3,12 @@
 import { withoutContainer } from '@/components/Apps/gitApps'
 import { openMode, toolMode } from '../apps/launch'
 
+// an app the box can start, stop and restart: a v2 app with a container (not a git app no deployment
+// gave one, nor an older app), as the Classic app card offers them
+export function managesState(app) {
+	return app?.kind === 'app' && !withoutContainer(app.raw || {}) && (app.raw?.app_type ?? 'v2app') === 'v2app'
+}
+
 const OPEN_IN_ROWS = [['window', 'A window here'], ['tab', 'A new browser tab'], ['self', 'This tab']]
 // the desktop's looks by name (layout/schema.js THEMES)
 export const THEME_ROWS = [['aurora', 'Aurora'], ['dusk', 'Dusk'], ['daylight', 'Daylight']]
@@ -57,7 +63,7 @@ export function appMenu(app, layout, { where, owner = false }) {
 			{ kind: 'item', label: 'Delete…', action: 'manage:deleteGit' },
 			{ kind: 'rule' },
 		)
-	} else if (owner && app.kind === 'app' && (app.raw?.app_type ?? 'v2app') === 'v2app') {
+	} else if (owner && managesState(app)) {
 		rows.push({ kind: 'rule' }, { kind: 'head', label: 'Manage {app}', params: { app: app.title } })
 		rows.push(app.status === 'running'
 			? { kind: 'item', label: 'Stop', action: 'manage:stop' }

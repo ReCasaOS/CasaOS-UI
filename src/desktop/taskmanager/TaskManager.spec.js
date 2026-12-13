@@ -20,6 +20,43 @@ function manager(props = {}) {
 }
 
 describe('the Task Manager\'s readings', () => {
+	it('says a list it could not read, rather than nothing running, and keeps the last one it read', async () => {
+		list.mockReset()
+		list.mockRejectedValueOnce(new Error('offline'))
+		const wrapper = manager()
+		await flushPromises()
+		expect(wrapper.vm.failed).toBe(true)
+		list.mockResolvedValueOnce({ items: [{ id: 'j1', kind: 'app-container', app: 'jellyfin', name: 'jellyfin / app', state: 'running' }] })
+		await wrapper.vm.read()
+		expect(wrapper.vm.failed).toBe(false)
+		expect(wrapper.vm.items).toHaveLength(1)
+		// the box fails again: the list stays, said to be old
+		list.mockRejectedValueOnce(new Error('offline'))
+		await wrapper.vm.read()
+		expect(wrapper.vm.items).toHaveLength(1)
+		expect(wrapper.vm.failed).toBe(true)
+		wrapper.unmount()
+		list.mockImplementation(async () => ({ items: [] }))
+	})
+
+	it('drops a reading that a later one overtook', async () => {
+		list.mockReset()
+		list.mockImplementation(async () => ({ items: [] }))
+		const wrapper = manager({ active: false })
+		await flushPromises()
+		let slow
+		list.mockImplementationOnce(() => new Promise((resolve) => {
+			slow = resolve
+		}))
+		const first = wrapper.vm.read()
+		list.mockResolvedValueOnce({ items: [{ id: 'j1', kind: 'app-container', app: 'jellyfin', name: 'jellyfin / app', state: 'running' }] })
+		await wrapper.vm.read()
+		slow({ items: [] })
+		await first
+		expect(wrapper.vm.items).toHaveLength(1)
+		wrapper.unmount()
+	})
+
 	it('asks the box only while its window is shown, not while it is minimised', async () => {
 		list.mockClear()
 		const wrapper = manager({ active: false })

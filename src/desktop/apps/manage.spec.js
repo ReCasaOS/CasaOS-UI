@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 
 import { describe, expect, it, vi } from 'vitest'
-import { deleteGitApp, openInstall, powerBox, removeLink, setAppState, uninstallApp } from './manage'
+import { deleteGitApp, openInstall, powerBox, removeLink, setAppState, uninstallApp, updateApp } from './manage'
+
+vi.mock('@/components/Apps/AppPanel.vue', () => ({ default: { name: 'AppPanel' } }))
 
 function desktop({ fails = false } = {}) {
 	const compose = {
@@ -93,6 +95,34 @@ describe('what the review of part 4 found', () => {
 		finish({})
 		await expect(first).resolves.toBe(true)
 		expect(compose.setComposeAppStatus).toHaveBeenCalledTimes(1)
+	})
+
+	it('reads the box\'s memory before it opens an app\'s window, when the desktop has none yet', async () => {
+		const { vm } = desktop()
+		const mem = { total: 8 * 2 ** 30 }
+		vm.$store = { state: { hardwareInfo: {} }, commit: vi.fn() }
+		vm.$api = { container: { getNetworks: vi.fn(async () => ({ data: { data: [] } })) }, sys: { getUtilization: vi.fn(async () => ({ data: { data: { mem } } })) } }
+		vm.$buefy.modal = { open: vi.fn() }
+		await openInstall(vm, 'custom', vi.fn())
+		expect(vm.$buefy.modal.open.mock.calls[0][0].props.configData.memory).toEqual(mem)
+		expect(vm.$store.commit).toHaveBeenCalledWith('SET_HARDWARE_INFO', { mem })
+		// the box does not say it: no window that cannot work, an error instead (the next click asks again)
+		vm.$buefy.modal.open.mockClear()
+		vm.$api.sys.getUtilization = vi.fn(async () => {
+			throw new Error('offline')
+		})
+		await openInstall(vm, 'custom', vi.fn())
+		expect(vm.$buefy.modal.open).not.toHaveBeenCalled()
+		expect(vm.$buefy.toast.open).toHaveBeenCalledWith(expect.objectContaining({ type: 'is-danger' }))
+	})
+
+	it('remembers an update asked here, and whether it goes without a copy', async () => {
+		const { vm } = desktop()
+		vm.$openAPI.appManagement.compose.updateComposeApp = vi.fn(async () => ({ status: 200, data: { message: 'ok' } }))
+		vm.$store = { getters: { isAdmin: false } }
+		vm.updateAsks = new Map()
+		await updateApp(vm, app, vi.fn())
+		expect(vm.updateAsks.get('jellyfin')).toMatchObject({ begun: false, withoutCopy: false })
 	})
 
 	it('checks for image updates once, whatever the clicks while it runs', async () => {

@@ -93,6 +93,7 @@ const TOP_BAR = 44 // the dashboard's top bar, kept above a phone's desktop only
 const PHONE_WIDTH = 768
 
 const READ_AGAIN = 30000 // ms between reads of a layout the box did not give
+const ASK_BEGIN_WINDOW_MS = 5 * 60 * 1000 // how soon an update asked here begins (AppCard's)
 
 export default {
 	name: 'DesktopRoot',
@@ -158,16 +159,39 @@ export default {
 			const name = res?.Properties?.['app:name']
 			if (name)
 				this.updating = new Set([...this.updating, name])
+			// the begin of an update asked here, soon after; a later or a second one was started elsewhere
+			const ask = this.updateAsks.get(name)
+			if (ask && !ask.begun && Date.now() - ask.at < ASK_BEGIN_WINDOW_MS)
+				ask.begun = true
+			else
+				this.updateAsks.delete(name)
 		},
+		// the box ends every update so, done or not: only app:updated says it was (AppCard); a failure
+		// and a block come on their own events, a block maybe after this one
 		'app:update-end': function (res) {
 			const name = res?.Properties?.['app:name']
 			this.updateDone(name)
-			this.notice('app-updated', name, '{app} was updated', 'ok')
+			if (res?.Properties?.['app:updated'] === 'true') {
+				this.updateAsks.delete(name)
+				this.notice('app-updated', name, '{app} was updated', 'ok')
+			}
 		},
 		'app:update-error': function (res) {
 			const name = res?.Properties?.['app:name']
+			this.updateAsks.delete(name)
 			this.updateDone(name)
 			this.notice('app-update-failed', name, 'The update of {app} failed', 'bad')
+		},
+		'app:update-blocked': function (res) {
+			const name = res?.Properties?.['app:name']
+			const ask = this.updateAsks.get(name)
+			this.updateAsks.delete(name)
+			this.updateDone(name)
+			this.notice('app-update-blocked', name, 'The update of {app} was blocked', 'bad')
+			// the update asked here: its window, with the owner's choice to go on
+			const app = this.byRef[name]
+			if (app && ask && (ask.begun || Date.now() - ask.at < ASK_BEGIN_WINDOW_MS))
+				this.manageWith(m => m.openUpdateBlocked(this, app, res.Properties, ask.withoutCopy))
 		},
 		'app:restart-end': function (res) {
 			const name = res?.Properties?.['app:name']
@@ -280,6 +304,8 @@ export default {
 		// over the account's own wallpaper the accent follows its colour; over the night scene it is amber
 		'layout.wallpaper': { handler: 'readAccent' },
 		menu(value) {
+			// counts the menus opened and closed, so that a submenu read late does not replace a newer one
+			this.menuTurn = (this.menuTurn || 0) + 1
 			this.focusOpened(Boolean(value))
 		},
 		startOpen(value) {
@@ -300,6 +326,10 @@ export default {
 			if (full && this.notices)
 				this.notices.add({ kind: 'storage-full', subject: 'box', words: 'Storage almost full', params: {}, level: 'warn' }, { quietFor: DAY_MS })
 		},
+	},
+	created() {
+		// the updates asked from here, by app: { at, begun, withoutCopy } (apps/manage.js updateApp)
+		this.updateAsks = new Map()
 	},
 	async mounted() {
 		this.saver = createSaver(this.$api, this.username, {
@@ -1150,8 +1180,12 @@ export default {
 					// once the click that chose it is over: that click, reaching the desktop, closes menus
 					setTimeout(async () => {
 						const sub = { app: () => appMoreMenu(target.app, { security: this.scanned(target.app) }), view: () => viewMenu(layout), sort: () => sortMenu() }[arg] || appsMenu
+						const asked = this.menuTurn
 						if (arg === 'app')
 							await this.readScan()
+						// another menu opened, or menus closed, while the scans were read: this one is late
+						if (asked !== this.menuTurn)
+							return
 						this.menu = { rows: sub(), x, y, target }
 					})
 					return

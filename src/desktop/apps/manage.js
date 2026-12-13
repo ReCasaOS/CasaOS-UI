@@ -46,6 +46,20 @@ export async function setAppState(vm, app, status) {
 	return done === true
 }
 
+// the box's memory, which AppPanel's limits need: read now when the desktop has none yet (its first
+// reading failed or is still on its way), as the App Store tab does; a failure is the caller's error
+async function boxMemory(vm) {
+	const known = vm.$store.state.hardwareInfo?.mem
+	if (Number.isFinite(known?.total))
+		return known
+	const res = await vm.$api.sys.getUtilization()
+	const mem = res?.data?.data?.mem
+	if (!Number.isFinite(mem?.total))
+		throw new TypeError('the box did not say its memory')
+	vm.$store.commit('SET_HARDWARE_INFO', res.data.data)
+	return mem
+}
+
 /**
  * The app's settings, in the dashboard's own window for them (AppSection.showConfigPanel).
  * @param {object} vm the desktop
@@ -56,10 +70,11 @@ export async function setAppState(vm, app, status) {
 export async function openAppSettings(vm, app, changed, tab = '') {
 	const item = app.raw
 	try {
-		const [{ default: AppPanel }, { withoutContainer }, networks] = await Promise.all([
+		const [{ default: AppPanel }, { withoutContainer }, networks, memory] = await Promise.all([
 			import('@/components/Apps/AppPanel.vue'),
 			import('@/components/Apps/gitApps'),
 			vm.$api.container.getNetworks(),
+			boxMemory(vm),
 		])
 		// a git app no deployment has given a container has no compose app to read
 		const repositoryOnly = withoutContainer(item)
@@ -80,7 +95,7 @@ export async function openAppSettings(vm, app, changed, tab = '') {
 				state: 'update',
 				isCasa: true,
 				runningStatus: item.status,
-				configData: { networks: networks.data.data, memory: vm.$store.state.hardwareInfo?.mem },
+				configData: { networks: networks.data.data, memory },
 				settingComposeData: compose.data,
 				repositoryOnly,
 				newerTags: item.newer_tags || [],
@@ -116,6 +131,8 @@ export async function updateApp(vm, app, changed) {
 	const item = app.raw
 	const compose = vm.$openAPI.appManagement.compose
 	const run = withoutCopy => once(`${item.name}:update`, async () => {
+		// asked from here: a block of this update opens the owner's choice here too, as on the app card
+		vm.updateAsks?.set(item.name, { at: Date.now(), begun: false, withoutCopy })
 		try {
 			const res = await (withoutCopy ? compose.updateComposeApp(item.name, undefined, { params: { without_copy: true } }) : compose.updateComposeApp(item.name))
 			vm.$buefy.toast.open({
@@ -148,6 +165,25 @@ export async function updateApp(vm, app, changed) {
 		}
 	}
 	await run(false)
+}
+
+/**
+ * The box put the installed version back (its new one carries more critical vulnerabilities): the
+ * window the app card opens, with the owner's choice to update anyway (AppCard 'app:update-blocked').
+ * @param {object} vm the desktop
+ * @param {object} app a DesktopApp of kind 'app'
+ * @param {object} properties the event's
+ * @param {boolean} withoutCopy the update went without a copy of the app's data, on the owner's word
+ */
+export async function openUpdateBlocked(vm, app, properties, withoutCopy) {
+	const [{ default: UpdateBlockedModal }, { parseBlockedImages }] = await Promise.all([import('@/components/Apps/UpdateBlockedModal.vue'), import('@/components/Apps/updateBlocked')])
+	openWindow(vm, UpdateBlockedModal, {
+		name: app.raw?.name || app.ref,
+		title: app.title,
+		images: parseBlockedImages(properties['app:update-blocked-images']),
+		canOverride: vm.$store.getters.isAdmin === true,
+		withoutCopy: Boolean(withoutCopy),
+	})
 }
 
 /**
@@ -294,8 +330,8 @@ export function removeLink(vm, app, changed) {
 export async function openInstall(vm, what, changed) {
 	try {
 		if (what === 'custom') {
-			const [{ default: AppPanel }, networks] = await Promise.all([import('@/components/Apps/AppPanel.vue'), vm.$api.container.getNetworks()])
-			openWindow(vm, AppPanel, { id: '0', state: 'install', configData: { networks: networks.data.data, memory: vm.$store.state.hardwareInfo?.mem }, storeId: 0, settingData: {} }, { events: { updateState: changed }, canCancel: [''], customClass: 'app-panel' })
+			const [{ default: AppPanel }, networks, memory] = await Promise.all([import('@/components/Apps/AppPanel.vue'), vm.$api.container.getNetworks(), boxMemory(vm)])
+			openWindow(vm, AppPanel, { id: '0', state: 'install', configData: { networks: networks.data.data, memory }, storeId: 0, settingData: {} }, { events: { updateState: changed }, canCancel: [''], customClass: 'app-panel' })
 		} else if (what === 'git') {
 			const { default: GitAppModal } = await import('@/components/Apps/GitAppModal.vue')
 			// only its own buttons close it: its Cancel deletes an app registered and never deployed

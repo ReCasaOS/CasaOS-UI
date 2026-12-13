@@ -114,6 +114,11 @@ export function createWindowManager({ width, height, onSettle = () => {} }) {
 			restore: null,
 		}
 		clamp(win)
+		// a new window, not one put back where it was, opens whole on the screen: its buttons in reach
+		if (!box) {
+			win.x = Math.max(0, Math.min(win.x, state.width - win.w))
+			win.y = Math.max(0, Math.min(win.y, state.height - TASKBAR - win.h))
+		}
 		state.list.push(win)
 		// through raise, as every window that comes forward: the layers are numbered again in time
 		raise(win)

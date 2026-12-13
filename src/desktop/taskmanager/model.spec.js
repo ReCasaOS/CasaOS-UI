@@ -25,6 +25,21 @@ describe('the Task Manager\'s processes', () => {
 		expect(immichRow.memory).toBe(700)
 	})
 
+	it('puts a container under the app of its name, not one whose title is that name, and under none when two titles share it', () => {
+		// "media" is one app's name and another's title: the container is the first one's
+		const media = { ref: 'media', title: 'Media', kind: 'app', status: 'running' }
+		const plex = { ref: 'plex', title: 'media', kind: 'app', status: 'running' }
+		const [apps] = processGroups({ items: [item({ name: 'media / app', app: 'media', cpu_percent: 8 })], apps: [plex, media], cores: 4, restarting: new Set() })
+		expect(apps.rows.find(row => row.name === 'media').children).toHaveLength(1)
+		expect(apps.rows.find(row => row.name === 'plex').children).toHaveLength(0)
+		// two apps titled alike, neither named so: the container stays out of both
+		const a = { ref: 'a1', title: 'Photos', kind: 'app', status: 'running' }
+		const b = { ref: 'b1', title: 'Photos', kind: 'app', status: 'running' }
+		const groups2 = processGroups({ items: [item({ name: 'Photos / app', app: 'Photos' })], apps: [a, b], cores: 4, restarting: new Set() })
+		expect(groups2.find(group => group.id === 'apps').rows.every(row => row.children.length === 0)).toBe(true)
+		expect(groups2.find(group => group.id === 'other').rows.map(row => row.name)).toEqual(['Photos / app'])
+	})
+
 	it('counts CPU as a share of the whole box, as Windows does', () => {
 		expect(groups[0].rows.find(row => row.name === 'immich').cpu).toBe(10)
 		expect(cpuShare(250, 2)).toBe(100)

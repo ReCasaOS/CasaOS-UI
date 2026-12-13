@@ -9,11 +9,11 @@
 			</button>
 		</nav>
 
-		<ProcessesPage v-if="page === 'processes'" :busy="busy" :can-write="canWrite" :catalog="catalog" :cores="cores" :errors="usage.error" :items="items" :loaded="loaded"
+		<ProcessesPage v-if="page === 'processes'" :busy="busy" :can-write="canWrite" :catalog="catalog" :cores="cores" :errors="usage.error" :failed="failed" :items="items" :loaded="loaded"
 			:mem-total="memTotal" :sample="stats.sample" @install="$emit('install')" @manage="(app, what) => $emit('manage', app, what)" @menu="(app, pos) => $emit('menu', app, pos)"
 			@open="app => $emit('open', app)" @open-tool="id => $emit('openTool', id)" />
-		<PerformancePage v-else-if="page === 'performance'" :disks="stats.disks" :history="history" :sample="stats.sample" :speed="stats.speed" />
-		<DetailsPage v-else :cores="cores" :items="items" :loaded="loaded" :now="now" />
+		<PerformancePage v-else-if="page === 'performance'" :disks="stats.disks" :history="history" :sample="stats.sample" :iface="stats.iface" :speed="stats.speed" />
+		<DetailsPage v-else :cores="cores" :failed="failed" :items="items" :loaded="loaded" :now="now" />
 	</div>
 </template>
 
@@ -52,6 +52,9 @@ export default {
 			page: 'processes',
 			tabs: TABS,
 			items: [],
+			bySource: {}, // each list as the box last gave it
+			failed: false, // the last reading did not come whole: what is shown may be old
+			readSeq: 0,
 			loaded: false,
 			now: Date.now(),
 			// the figures of the last minutes, one point per sample, for the Performance graphs
@@ -119,15 +122,20 @@ export default {
 			const sources = ['app_management']
 			if (this.$store?.getters?.canReadModule?.('vm'))
 				sources.push('virt_management')
+			const seq = ++this.readSeq
 			const answers = await Promise.allSettled(sources.map(source => statsApi.list(source)))
-			const items = []
+			// a reading that a later one overtook (the window minimised and shown again meanwhile)
+			if (seq !== this.readSeq)
+				return
+			// a list the box did not give keeps what it last gave, and the pages say it may be old
+			const kept = { ...this.bySource }
 			answers.forEach((answer, index) => {
 				if (answer.status === 'fulfilled')
-					items.push(...normalizeItems(answer.value, sources[index]))
+					kept[sources[index]] = normalizeItems(answer.value, sources[index])
 			})
-			// a box that answered nothing keeps what was shown
-			if (items.length || answers.some(answer => answer.status === 'fulfilled'))
-				this.items = items
+			this.bySource = kept
+			this.items = sources.flatMap(source => kept[source] || [])
+			this.failed = answers.some(answer => answer.status === 'rejected')
 			this.loaded = true
 			this.now = Date.now()
 		},

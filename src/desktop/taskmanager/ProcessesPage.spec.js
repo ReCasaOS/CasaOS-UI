@@ -32,6 +32,25 @@ describe('the Task Manager\'s Processes page', () => {
 		expect(wrapper.find('.tm-group').text()).toContain('Apps')
 	})
 
+	it('offers Start, End task and Restart only for an app the box can do them to', async () => {
+		const actions = wrapper => wrapper.findAll('.tm-act').slice(1).map(button => [button.text(), button.attributes('disabled') === undefined])
+		// a git app no deployment gave a container: as its menu, no Start
+		const gitOnly = { ...beszel, raw: { name: 'beszel', git: { deployed: false } } }
+		const wrapper = page({ catalog: [jellyfin, { ...gitOnly, status: '' }] })
+		await wrapper.findAll('.tm-row').find(row => row.text().includes('Beszel')).trigger('click')
+		expect(actions(wrapper)).toEqual([['Restart', false], ['End task', false]])
+		// a deployed v2 app keeps them
+		await wrapper.findAll('.tm-row').find(row => row.text().includes('Jellyfin')).trigger('click')
+		expect(actions(wrapper)).toEqual([['Restart', true], ['End task', true]])
+	})
+
+	it('says a list the box did not give, not that nothing runs', () => {
+		const wrapper = page({ items: [], catalog: [], failed: true })
+		expect(wrapper.find('.tm-failed').exists()).toBe(true)
+		expect(wrapper.find('.tm-empty').exists()).toBe(false)
+		expect(page({ items: [], catalog: [] }).find('.tm-empty').text()).toBe('Nothing is running.')
+	})
+
 	it('opens an app\'s containers under it', async () => {
 		const wrapper = page()
 		await wrapper.find('.tm-twist').trigger('click')

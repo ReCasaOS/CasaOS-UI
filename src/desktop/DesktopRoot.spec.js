@@ -405,6 +405,34 @@ describe('the desktop', { timeout: 20000 }, () => {
 		expect(wrapper.find('.dk-badge').exists()).toBe(false)
 	})
 
+	it('says an app was updated only when the box says so, and opens a blocked update\'s window for an update asked here', async () => {
+		const saved = { ...emptyLayout(), desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const { wrapper } = mountDesktop({ saved })
+		await flushPromises()
+		const sockets = wrapper.vm.$options.sockets
+		const add = vi.spyOn(wrapper.vm.notices, 'add')
+		const said = () => add.mock.calls.map(call => call[0].kind)
+		// an update that ended without a new version: no success said
+		sockets['app:update-begin'].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin' } })
+		sockets['app:update-end'].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin', 'app:updated': 'false' } })
+		expect(said()).not.toContain('app-updated')
+		sockets['app:update-end'].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin', 'app:updated': 'true' } })
+		expect(said()).toContain('app-updated')
+		// asked from here, without a copy, then blocked after its end: the owner's window, with that choice
+		const open = vi.fn()
+		wrapper.vm.manageWith = run => run({ openUpdateBlocked: open })
+		wrapper.vm.updateAsks.set('jellyfin', { at: Date.now(), begun: false, withoutCopy: true })
+		sockets['app:update-begin'].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin' } })
+		sockets['app:update-end'].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin', 'app:updated': 'false' } })
+		sockets['app:update-blocked'].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin', 'app:update-blocked-images': '[]' } })
+		expect(said()).toContain('app-update-blocked')
+		expect(open).toHaveBeenCalledWith(wrapper.vm, expect.objectContaining({ ref: 'jellyfin' }), expect.any(Object), true)
+		// one started elsewhere (Update every app, the night run): said, no window here
+		open.mockClear()
+		sockets['app:update-blocked'].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin' } })
+		expect(open).not.toHaveBeenCalled()
+	})
+
 	it('remembers where an app\'s window was left and opens it there next time', async () => {
 		const saved = { ...emptyLayout(), desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
 		const { wrapper, setCustomStorage } = mountDesktop({ saved })
@@ -712,6 +740,33 @@ describe('the desktop', { timeout: 20000 }, () => {
 		expect(download).not.toHaveBeenCalled()
 		expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Your desktop is still loading. Try again in a moment.' }))
 		download.mockRestore()
+	})
+
+	it('drops an app\'s More menu read late, when another menu opened meanwhile, and opens it otherwise', async () => {
+		const { wrapper } = mountDesktop()
+		await settle()
+		let finish
+		wrapper.vm.readScan = () => new Promise((resolve) => {
+			finish = resolve
+		})
+		const appA = { ref: 'jellyfin', title: 'Jellyfin', kind: 'app', raw: { name: 'jellyfin' } }
+		wrapper.vm.menu = { rows: [], x: 0, y: 0, target: { app: appA } }
+		wrapper.vm.pick('more:app')
+		await vi.advanceTimersByTimeAsync(10)
+		const other = { rows: [{ kind: 'item', label: 'Rename', action: 'rename' }], x: 5, y: 5, target: { app: { ...appA, ref: 'beszel' } } }
+		wrapper.vm.menu = other
+		await settle()
+		finish()
+		await settle()
+		expect(wrapper.vm.menu.target.app.ref).toBe('beszel')
+		// nothing else meanwhile: A's More menu opens
+		wrapper.vm.menu = { rows: [], x: 0, y: 0, target: { app: appA } }
+		await settle()
+		wrapper.vm.pick('more:app')
+		await vi.advanceTimersByTimeAsync(10)
+		finish()
+		await settle()
+		expect(wrapper.vm.menu.target.app.ref).toBe('jellyfin')
 	})
 
 	it('leaves the focus to a dialog a menu opened', async () => {

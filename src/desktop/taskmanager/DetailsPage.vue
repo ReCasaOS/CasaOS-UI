@@ -4,6 +4,9 @@
 			<h2>{{ $t('Details') }}</h2>
 			<input v-model="query" :aria-label="$t('Search')" class="tm-search" :placeholder="$t('Type a name to search')" type="search">
 		</header>
+		<p v-if="failed" class="tm-failed" role="status">
+			{{ $t('The box did not answer: this list may be out of date. Asking again…') }}
+		</p>
 		<div class="tm-table-wrap">
 			<table class="tm-table">
 				<thead>
@@ -38,7 +41,7 @@
 					</tr>
 				</tbody>
 			</table>
-			<p v-if="!rows.length" class="tm-empty">
+			<p v-if="!rows.length && !failed" class="tm-empty">
 				{{ query ? $t('Nothing matches “{query}”.', { query }) : loaded ? $t('Nothing is running.') : $t('Loading…') }}
 			</p>
 		</div>
@@ -71,6 +74,7 @@ export default {
 		cores: { type: Number, default: 0 },
 		now: { type: Number, required: true },
 		loaded: { type: Boolean, default: false },
+		failed: { type: Boolean, default: false }, // the last reading of the list did not come whole
 	},
 	data() {
 		return { query: '', sort: { key: 'name', dir: 1 }, columns: COLUMNS, STATE_WORDS, KIND_WORDS }
@@ -210,6 +214,14 @@ export default {
 .is-num {
 	text-align: right;
 	font-variant-numeric: tabular-nums;
+}
+
+.tm-failed {
+	margin: 0 16px 8px;
+	padding: 6px 10px;
+	border-radius: 6px;
+	background: rgb(var(--dk-warn, 220 150 40) / 0.16);
+	font-size: 0.85rem;
 }
 
 .tm-empty {

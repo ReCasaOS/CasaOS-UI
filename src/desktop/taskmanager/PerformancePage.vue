@@ -85,6 +85,7 @@ export default {
 	props: {
 		sample: { type: Object, default: null },
 		speed: { type: Object, default: null }, // { up, down } bytes per second
+		iface: { type: String, default: '' }, // the card the speed is measured on
 		disks: { type: Array, default: () => [] },
 		history: { type: Object, required: true }, // TaskManager's points: cpu, mem, down, up, gpu[]
 	},
@@ -141,7 +142,7 @@ export default {
 					],
 				})
 			}
-			const iface = this.iface()
+			const iface = this.iface
 			if (iface) {
 				const top = niceTop([...h.down, ...h.up])
 				parts.push({
@@ -184,15 +185,6 @@ export default {
 		},
 	},
 	methods: {
-		// the interface the dashboard reads the speed of (Settings → network shown)
-		iface() {
-			const net = this.sample?.net || []
-			let index = 0
-			try {
-				index = Number(localStorage.getItem('networkId')) || 0
-			} catch {}
-			return (net[index] || net[0])?.name || ''
-		},
 		bytes: formatBytes,
 	},
 }

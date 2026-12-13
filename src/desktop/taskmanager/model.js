@@ -34,16 +34,19 @@ export function processGroups({ items, apps, cores, restarting = new Set(), upda
 			continue
 		byApp.set(app.ref, { key: `app:${app.ref}`, kind: 'app', name: app.ref, title: app.title, app, state: app.status === 'running' ? 'running' : 'stopped', cpu: null, memory: null, children: [] })
 	}
-	// the box names an app's containers by the app's name; a box may write it as the app's title
+	// the box names an app's containers by the app's name; a box may write it as the app's title.
+	// The name wins over another app's title, and a title two apps share names neither: the row's
+	// buttons act on the app it is under, so a container is never put under an app it may not be
 	const appOf = (name) => {
 		if (!name)
 			return null
 		const key = name.toLocaleLowerCase()
-		for (const row of byApp.values()) {
-			if (row.name.toLocaleLowerCase() === key || row.title.toLocaleLowerCase() === key)
-				return row
-		}
-		return null
+		const rows = [...byApp.values()]
+		const byName = rows.find(row => row.name.toLocaleLowerCase() === key)
+		if (byName)
+			return byName
+		const byTitle = rows.filter(row => row.title.toLocaleLowerCase() === key)
+		return byTitle.length === 1 ? byTitle[0] : null
 	}
 	const vms = []
 	const others = []

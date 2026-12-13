@@ -8,6 +8,17 @@ function barReachable(win, width, height) {
 	return win.y >= 0 && win.y + 44 <= height - TASKBAR && visible >= 120
 }
 
+describe('a new window', () => {
+	it('opens whole on a small desktop, its buttons and its resize corner in reach', () => {
+		const wm = createWindowManager({ width: 1024, height: 768 })
+		wm.open({ ref: 'tool:taskmanager', title: 'Task Manager', kind: 'monitor' })
+		const win = wm.list[0]
+		expect(win.x).toBeGreaterThanOrEqual(0)
+		expect(win.x + win.w).toBeLessThanOrEqual(1024)
+		expect(win.y + win.h).toBeLessThanOrEqual(768 - TASKBAR)
+	})
+})
+
 describe('windows on a desktop that changes size', () => {
 	it('keeps a snapped quarter its size, under the least size of a window', () => {
 		const wm = createWindowManager({ width: 1000, height: 500 })
