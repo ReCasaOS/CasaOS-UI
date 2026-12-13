@@ -123,6 +123,12 @@ describe('what the review of part 4 found', () => {
 		vm.updateAsks = new Map()
 		await updateApp(vm, app, vi.fn())
 		expect(vm.updateAsks.get('jellyfin')).toMatchObject({ begun: false, withoutCopy: false })
+		// a refused request leaves nothing a later update's block could take as its own
+		vm.$openAPI.appManagement.compose.updateComposeApp = vi.fn(async () => {
+			throw new Error('busy')
+		})
+		await updateApp(vm, app, vi.fn())
+		expect(vm.updateAsks.has('jellyfin')).toBe(false)
 	})
 
 	it('checks for image updates once, whatever the clicks while it runs', async () => {

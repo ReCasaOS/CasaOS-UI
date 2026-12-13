@@ -132,7 +132,8 @@ export async function updateApp(vm, app, changed) {
 	const compose = vm.$openAPI.appManagement.compose
 	const run = withoutCopy => once(`${item.name}:update`, async () => {
 		// asked from here: a block of this update opens the owner's choice here too, as on the app card
-		vm.updateAsks?.set(item.name, { at: Date.now(), begun: false, withoutCopy })
+		const ask = { at: Date.now(), begun: false, withoutCopy }
+		vm.updateAsks?.set(item.name, ask)
 		try {
 			const res = await (withoutCopy ? compose.updateComposeApp(item.name, undefined, { params: { without_copy: true } }) : compose.updateComposeApp(item.name))
 			vm.$buefy.toast.open({
@@ -141,6 +142,9 @@ export async function updateApp(vm, app, changed) {
 			})
 			changed()
 		} catch {
+			// refused: no update of this ask will come, so a later block is not this one's
+			if (vm.updateAsks?.get(item.name) === ask)
+				vm.updateAsks.delete(item.name)
 			vm.$buefy.toast.open({ message: vm.$t('Unable to update at the moment!'), type: 'is-danger' })
 		}
 	})
