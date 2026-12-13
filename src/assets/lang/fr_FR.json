@@ -4788,5 +4788,8 @@
   "Backup verification cancelled": "Vérification de sauvegarde annulée",
   "Repository check of {target} started": "Contrôle du dépôt de {target} lancé",
   "Verification schedule changed": "Planification des vérifications changée",
-  "Sent, answer not seen": "Envoyée, réponse non vue"
+  "Sent, answer not seen": "Envoyée, réponse non vue",
+  "Restart asked": "Redémarrage demandé",
+  "Shutdown asked": "Arrêt demandé",
+  "{count} more backup changes": "{count} autres changements de sauvegarde"
 }

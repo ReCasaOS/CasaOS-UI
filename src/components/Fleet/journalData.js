@@ -16,6 +16,7 @@ const ICONS = {
 	relay_changed: ['swap-horizontal', ''],
 	backup_problem: ['backup-restore', 'danger'],
 	backup_resolved: ['backup-restore', 'success'],
+	backup_more: ['backup-restore', ''],
 }
 
 // "2 h 05 min", "3 d 4 h", "12 min", "less than a minute"; '' when either date is missing
@@ -40,7 +41,7 @@ export function durationText(fromIso, toIso, t) {
 // An action's result: what the box answered, or why it did not. tone: success, danger or ''.
 export function resultOf(e, t) {
 	if (e.result) {
-		return { text: t(JOURNAL_RESULT_WORDS[e.result] ?? JOURNAL_RESULT_WORDS.failed), tone: e.result === 'cancelled' ? '' : 'danger' }
+		return { text: t(JOURNAL_RESULT_WORDS[e.result] ?? JOURNAL_RESULT_WORDS.failed), tone: e.result === 'cancelled' || e.result === 'sent' ? '' : 'danger' }
 	}
 	if (e.status >= 200 && e.status < 300) {
 		return { text: t('Succeeded'), tone: 'success' }
@@ -60,7 +61,7 @@ export function lineOf(e, t) {
 		return { icon, tone, text: e.text || t(JOURNAL_WORDS[e.kind]), result: '' }
 	}
 	let key = JOURNAL_WORDS[e.kind] ?? JOURNAL_WORDS.unknown
-	const params = { old: e.old ?? '', relay: e.relay ?? '', duration: durationText(e.since, e.at, t) }
+	const params = { old: e.old ?? '', relay: e.relay ?? '', count: e.count ?? 0, duration: durationText(e.since, e.at, t) }
 	if (e.kind === 'box_online' && params.duration) {
 		key = 'Back online after {duration}'
 	}

@@ -26,6 +26,7 @@ describe('a journal line', () => {
 		expect(lineOf({ kind: 'action', route: 'POST /v1/sys/update', result: 'offline' }, t)).toMatchObject({ text: 'ReCasaOS update started', result: 'Box offline', tone: 'danger' })
 		expect(lineOf({ kind: 'action', route: 'POST /v1/sys/update', status: 409 }, t).result).toBe('Refused (409)')
 		expect(lineOf({ kind: 'action', route: 'POST /v1/sys/update', result: 'cancelled' }, t)).toMatchObject({ result: 'Sent, answer not seen', tone: '' })
+		expect(lineOf({ kind: 'action', route: 'PUT /v1/sys/state/restart', result: 'sent' }, t)).toMatchObject({ text: 'Restart asked', result: 'Sent', tone: '' })
 	})
 
 	it('has a sentence for a route, a result or a kind of a newer core', () => {
@@ -36,11 +37,12 @@ describe('a journal line', () => {
 	it('keeps the alert sentence of a backup line', () => {
 		expect(lineOf({ kind: 'backup_problem', text: 'Backup of jarvis on Maison to GDrive failed.' }, t)).toMatchObject({ text: 'Backup of jarvis on Maison to GDrive failed.', tone: 'danger' })
 		expect(lineOf({ kind: 'backup_resolved' }, t).text).toBe('A backup problem is resolved')
+		expect(lineOf({ kind: 'backup_more', count: 180 }, t).text).toBe('180 more backup changes')
 	})
 
 	it('words every row of the relay table that writes', () => {
 		// the table of pkg/fleet/allow.go, its writes; a new row falls back to the generic sentence
-		expect(Object.keys(ACTION_WORDS)).toHaveLength(15)
+		expect(Object.keys(ACTION_WORDS)).toHaveLength(17)
 		expect(Object.values(ACTION_WORDS).filter(w => w.includes('{target}'))).toHaveLength(7)
 	})
 })

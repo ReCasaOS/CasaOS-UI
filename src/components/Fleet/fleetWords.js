@@ -33,11 +33,13 @@ export const JOURNAL_WORDS = {
 	action: 'An action was sent to the box',
 	backup_problem: 'A backup has a problem',
 	backup_resolved: 'A backup problem is resolved',
+	backup_more: '{count} more backup changes',
 	unknown: 'Something happened',
 }
 
-// why a relayed action got no answer; `cancelled`: it reached the box, the page that sent it went away
-export const JOURNAL_RESULT_WORDS = { offline: 'Box offline', busy: 'Box busy', timeout: 'No answer in time', cancelled: 'Sent, answer not seen', failed: 'Failed' }
+// why a relayed action got no answer. It reached the box: `cancelled`, the page that sent it went away; `sent`, a
+// restart or a shutdown that may take the box down before it answers.
+export const JOURNAL_RESULT_WORDS = { offline: 'Box offline', busy: 'Box busy', timeout: 'No answer in time', cancelled: 'Sent, answer not seen', sent: 'Sent', failed: 'Failed' }
 
 // a relayed action, by the row of the master's relay table it went through; {target} is the row's {id}
 export const ACTION_WORDS = {
@@ -56,6 +58,8 @@ export const ACTION_WORDS = {
 	'POST /v2/app_management/backup/verifications/{id}/cancel': 'Backup verification cancelled',
 	'POST /v2/app_management/backup/destinations/{id}/restic/check': 'Repository check of {target} started',
 	'PUT /v2/app_management/backup/verification-schedule': 'Verification schedule changed',
+	'PUT /v1/sys/state/restart': 'Restart asked',
+	'PUT /v1/sys/state/off': 'Shutdown asked',
 }
 
 export const FLEET_WORDS = [
