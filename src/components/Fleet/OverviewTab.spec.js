@@ -42,8 +42,8 @@ describe('the Overview tab power actions', () => {
 
 	it('offers Restart and Shut down on another box, not on the master\'s own card', async () => {
 		await mountTab()
-		expect(menuItems(cardOf('Home'))).toEqual(['Rename', 'New code', 'Remove'])
-		expect(menuItems(cardOf('Shop'))).toEqual(['Restart', 'Shut down', 'Rename', 'New code', 'Remove'])
+		expect(menuItems(cardOf('Home'))).toEqual(['Statistics', 'Rename', 'New code', 'Remove'])
+		expect(menuItems(cardOf('Shop'))).toEqual(['Statistics', 'Restart', 'Shut down', 'Rename', 'New code', 'Remove'])
 		expect(itemOf(cardOf('Shop'), 'Restart').classes()).not.toContain('is-disabled')
 	})
 
@@ -51,6 +51,14 @@ describe('the Overview tab power actions', () => {
 		await mountTab()
 		expect(itemOf(cardOf('Cabin'), 'Restart').classes()).toContain('is-disabled')
 		expect(itemOf(cardOf('Cabin'), 'Shut down').classes()).toContain('is-disabled')
+	})
+
+	it('opens the box\'s statistics, unless it is offline', async () => {
+		await mountTab()
+		expect(itemOf(cardOf('Cabin'), 'Statistics').classes()).toContain('is-disabled')
+		const open = vi.spyOn(wrapper.vm.$buefy.modal, 'open').mockImplementation(() => {})
+		await itemOf(cardOf('Shop'), 'Statistics').trigger('click')
+		expect(open).toHaveBeenCalledWith(expect.objectContaining({ props: { box: { id: 'b', name: 'Shop' } } }))
 	})
 
 	it('restarts only after the confirmation', async () => {

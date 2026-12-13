@@ -4747,5 +4747,6 @@
   "Shut down {name}?": "Shut down {name}?",
   "Restart {name}?": "Restart {name}?",
   "The box switches off and cannot be switched on again from here: someone has to turn it on at the box.": "The box switches off and cannot be switched on again from here: someone has to turn it on at the box.",
-  "The box goes offline for a minute or two and comes back by itself.": "The box goes offline for a minute or two and comes back by itself."
+  "The box goes offline for a minute or two and comes back by itself.": "The box goes offline for a minute or two and comes back by itself.",
+  "Statistics of {name}": "Statistics of {name}"
 }
