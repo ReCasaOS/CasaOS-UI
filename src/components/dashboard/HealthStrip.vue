@@ -277,7 +277,7 @@
 						<ModuleCard v-if="block.kind === 'module'" :module="block.item" :source="block.item.source" variant="panel"
 							@gone="block.item.source ? apiWidgetGone($event) : cardGone($event)" @loaded="cardLoaded">
 							<template #default="{ card, state, busy, run, texts }">
-								<section class="widget has-text-grey-100 panel module-panel">
+								<section :class="{ 'api-panel': block.item.source }" class="widget has-text-grey-100 panel module-panel">
 									<div class="blur-background"></div>
 									<div class="widget-content">
 										<div class="panel-head">
@@ -994,7 +994,8 @@ export default {
 				try {
 					const res = await this.$api.users.getCustomStorage('widgets_config')
 					// a choice that was never saved is an empty one
-					const saved = res?.status === 200 && res.data === '' ? [] : res?.data?.data
+					const empty = res?.data === '' || (res?.data?.success === 200 && res.data.data === '')
+					const saved = res?.status === 200 && empty ? [] : res?.data?.data
 					if (!Array.isArray(saved))
 						throw new Error('not a list')
 					const full = withAbsent(listed, saved.filter(item => typeof item?.name === 'string'), listed.map(item => item.name))
@@ -1735,7 +1736,7 @@ export default {
 // the cards an account put under the apps: as many columns as the width gives, each card its own height
 .beta-below {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
 	gap: 0.75rem;
 	align-items: start;
 	min-width: 0;
@@ -2061,7 +2062,7 @@ export default {
 	}
 }
 
-// the value, large, over the dot and the label; two to a line whatever the width
+// The sidebar shows two figures per row. Wide cards can fit more.
 .panel-body.is-figures {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2094,6 +2095,26 @@ export default {
 
 	.module-bar {
 		grid-column: 1 / -1;
+	}
+}
+
+// Under the apps, give lists the full row and let their entries flow across it.
+.beta-below {
+	.monitors,
+	.api-panel {
+		grid-column: 1 / -1;
+	}
+
+	.monitors .panel-body,
+	.api-panel .panel-body {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+		gap: 0.375rem 1rem;
+	}
+
+	.api-panel .panel-body.is-figures {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+		gap: 0.75rem 0.625rem;
 	}
 }
 

@@ -1589,6 +1589,21 @@ describe('the layout of the new dashboard, and its window', () => {
 		wrapper.unmount()
 	})
 
+	it('saves two widgets below apps when the first read returns an empty success envelope', async () => {
+		saved = []
+		const { wrapper, window, toast } = home()
+		await ready()
+		const { props, events } = await window()
+		const names = ['custom:aaaaaaaa', 'custom:bbbbbbbb']
+		wrapper.vm.$api.users.getCustomStorage = () => Promise.resolve({ status: 200, data: { success: 200, data: '' } })
+		const layout = plain(props.cards).map(card => names.includes(card.name) ? { ...card, zone: 'below' } : card)
+		await events.save({ layout, searchBar: true })
+		await ready()
+		expect(toast).not.toHaveBeenCalled()
+		expect(written.filter(card => card.zone === 'below').map(card => card.name)).toEqual(names)
+		wrapper.unmount()
+	})
+
 	it('says that a layout could not be saved and keeps the saved one; writes nothing when the saved one cannot be read', async () => {
 		saved = [{ name: 'custom:aaaaaaaa', show: true }]
 		const set = vi.fn(() => Promise.resolve({ data: { success: 500 } }))
@@ -1674,6 +1689,15 @@ describe('the layout of the new dashboard, and its window', () => {
 		expect(before.wrapper.findAll('.metric-cards > .metric-card').map(card => card.attributes('data-key'))).toEqual(['cpu', 'mem', 'storage', 'net', 'backup'])
 		expect(before.wrapper.find('.metric-cards').classes()).not.toContain('is-chosen')
 		before.wrapper.unmount()
+	})
+
+	it('marks only API panels for the responsive layout below apps', async () => {
+		saved = ['custom:aaaaaaaa', 'module:m'].map(name => ({ name, show: true, zone: 'below' }))
+		const { wrapper } = home({ compactTiles: false })
+		await ready()
+		expect(wrapper.findAll('.beta-below .module-panel')).toHaveLength(2)
+		expect(wrapper.findAll('.beta-below .api-panel')).toHaveLength(1)
+		wrapper.unmount()
 	})
 
 	it('draws a card in the zone it was moved to, and the same card as on top: the storage and the backups in the left column, a measure under the apps', async () => {
