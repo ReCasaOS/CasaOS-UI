@@ -1140,7 +1140,7 @@
 import escape from 'lodash/escape'
 import { defineAsyncComponent } from 'vue'
 import messages from '@/assets/lang'
-import { signedInAs } from '@/desktop/signedIn'
+import { currentToken, keepUser, signedInAs } from '@/desktop/signedIn'
 import events from '@/events/events'
 import { readThemePreference, setThemePreference } from '@/mixins/app/themePreference'
 import { mixin } from '@/mixins/mixin'
@@ -2331,10 +2331,11 @@ export default {
 			this.$store.commit('SET_SIDEBAR_CLOSE')
 			// always asked: the stored role gets the first render right, the server has the last word
 			try {
+				const askedWith = currentToken()
 				const userRes = await this.$api.users.getUserInfo()
 				this.userInfo = userRes.data.data
 				this.$store.commit('SET_USER', this.userInfo)
-				localStorage.setItem('user', JSON.stringify(this.userInfo))
+				keepUser(this.userInfo, askedWith)
 			} catch (error) {
 				console.error(error)
 				// once more shortly after: a role that never arrives would leave the account's own controls guessing

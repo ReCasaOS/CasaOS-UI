@@ -9,3 +9,26 @@ export function signedInAs(username) {
 		return false
 	}
 }
+
+// The token the next request will carry (for keepUser).
+export function currentToken() {
+	try {
+		return localStorage.getItem('access_token') || ''
+	} catch {
+		return ''
+	}
+}
+
+// Stores the account a /current answer named, as the one this browser is signed in as: only if the
+// token it was asked with is still the browser's. A late answer for the account another tab has
+// since left does not bring it back over the new sign-in.
+export function keepUser(user, askedWith) {
+	if (!user?.username || currentToken() !== askedWith)
+		return false
+	try {
+		localStorage.setItem('user', JSON.stringify(user))
+		return true
+	} catch {
+		return false
+	}
+}
