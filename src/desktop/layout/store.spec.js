@@ -226,6 +226,23 @@ describe('a desktop open in two places', () => {
 		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
 	})
 
+	it('keeps only the look asked last, whichever answers last', async () => {
+		const api = box({ ...withTooltips(true), rev: 4 })
+		await loadLayout(api, 'anna')
+		const answers = []
+		api.users.getCustomStorage.mockImplementation(() => new Promise((resolve) => {
+			answers.push(resolve)
+		}))
+		const first = newerLayout(api, 'anna')
+		const second = newerLayout(api, 'anna')
+		const rev6 = { ...withTooltips(false), rev: 6 }
+		answers[1]({ data: { success: 200, data: rev6 } })
+		await expect(second).resolves.toEqual(rev6)
+		answers[0]({ data: { success: 200, data: { ...withTooltips(true), rev: 5 } } })
+		await expect(first).resolves.toBe(null)
+		expect(JSON.parse(localStorage.getItem(cacheKey('anna'))).rev).toBe(6)
+	})
+
 	it('finds a desktop saved elsewhere when asked to look, and nothing when it is the same', async () => {
 		const api = box({ ...withTooltips(true), rev: 2 })
 		await loadLayout(api, 'anna')
@@ -275,6 +292,33 @@ describe('leaving the page with a change not yet saved', () => {
 		const send = vi.fn(async () => ({}))
 		expect(flushLayout('anna', send)).toBe(true)
 		expect(send.mock.calls[0][1].keepalive).toBe(false)
+	})
+
+	it('counts the bytes, not the characters, of a desktop sent at leaving', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const api = box({ ...withTooltips(true), rev: 1 })
+		await loadLayout(api, 'anna')
+		// 40 000 characters, 120 000 bytes
+		saveLayout(api, 'anna', { ...withTooltips(false), folders: { big: { name: '漢'.repeat(40000), items: [] } } })
+		const send = vi.fn(async () => ({}))
+		expect(flushLayout('anna', send)).toBe(true)
+		expect(send.mock.calls[0][1].keepalive).toBe(false)
+	})
+
+	it('sends nothing for an account the browser is no longer signed in as', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const api = box({ ...withTooltips(true), rev: 1 })
+		await loadLayout(api, 'anna')
+		saveLayout(api, 'anna', withTooltips(false))
+		// another tab signed in as bob
+		localStorage.setItem('user', JSON.stringify({ username: 'bob' }))
+		const send = vi.fn(async () => ({}))
+		expect(flushLayout('anna', send)).toBe(false)
+		await vi.advanceTimersByTimeAsync(1000)
+		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
+		localStorage.removeItem('user')
 	})
 
 	it('keeps a save already on its way from writing an older layout over the one sent at leaving', async () => {

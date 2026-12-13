@@ -14,6 +14,19 @@ const known = new Map()
 const NEWER = 'newer'
 const stampOf = layout => (layout ? `${layout.rev}:${layout.nonce || ''}` : null)
 const newNonce = () => Math.random().toString(36).slice(2, 12)
+// the looks at the box under way per account: only the one asked last may be kept
+const looks = new Map()
+
+// The box answers for the account the browser is signed in as now: a sign-in as someone else in
+// another tab changes it under this page. Nothing is read into, nor written from, another account.
+function signedInAs(username) {
+	try {
+		const user = JSON.parse(localStorage.getItem('user') || 'null')
+		return !user?.username || user.username === username
+	} catch {
+		return true
+	}
+}
 
 /**
  * What the box keeps for the account, read for a save or a look: its layout's stamp and the layout.
@@ -65,7 +78,7 @@ export async function loadLayout(api, username, { onCached } = {}) {
 	const asked = timesForgotten()
 	try {
 		const res = await api.users.getCustomStorage(STORAGE_KEY)
-		if (res?.data?.success === 200) {
+		if (res?.data?.success === 200 && signedInAs(username)) {
 			if (res.data.data === '' || res.data.data == null) {
 				known.set(username, null)
 				return { layout: emptyLayout(), source: 'server-empty' }
@@ -165,7 +178,7 @@ async function sendNow(api, username, layout, { onConflict } = {}) {
 	let rev = 1
 	if (known.has(username)) {
 		const box = await readBox(api)
-		if (!box || asked !== timesForgotten())
+		if (!box || asked !== timesForgotten() || !signedInAs(username))
 			return false
 		// a box that keeps nothing (any more) has nothing to save over
 		if (box.stamp !== null && box.stamp !== known.get(username)) {
@@ -188,6 +201,8 @@ async function sendNow(api, username, layout, { onConflict } = {}) {
 		// the page was left meanwhile and a newer change went out with it
 		if (flushed !== flushes.get(username))
 			return 'superseded'
+		if (!signedInAs(username))
+			return false
 		const res = await api.users.setCustomStorage(STORAGE_KEY, kept)
 		if (res?.data?.success !== 200)
 			return false
@@ -276,11 +291,11 @@ export function flushLayout(username, send = globalThis.fetch?.bind(globalThis))
 	} catch {}
 	const rev = Number.parseInt(known.get(username), 10) + 1 || 1
 	const body = JSON.stringify({ ...entry.layout, rev, nonce: newNonce() })
-	if (!token)
+	if (!token || !signedInAs(username))
 		return false
-	// a request kept alive past the page carries 64 KB at most: a larger desktop is sent without
-	// that promise, which a browser still finishes more often than not
-	const keepalive = body.length <= 60000
+	// a request kept alive past the page carries 64 KB at most, counted in bytes: a larger desktop is
+	// sent without that promise, which a browser still finishes more often than not
+	const keepalive = new Blob([body]).size <= 60000
 	clearTimeout(entry.timer)
 	pending.delete(username)
 	flushes.set(username, (flushes.get(username) || 0) + 1)
@@ -301,8 +316,13 @@ export async function newerLayout(api, username) {
 	if (!known.has(username) || pending.has(username) || sending.has(username))
 		return null
 	const asked = timesForgotten()
+	const look = (looks.get(username) || 0) + 1
+	looks.set(username, look)
 	const box = await readBox(api)
-	if (!box || !box.layout || box.stamp === known.get(username) || pending.has(username) || sending.has(username) || asked !== timesForgotten())
+	// a later look answered first: this older answer is not kept
+	if (look !== looks.get(username))
+		return null
+	if (!box || !box.layout || box.stamp === known.get(username) || pending.has(username) || sending.has(username) || asked !== timesForgotten() || !signedInAs(username))
 		return null
 	known.set(username, box.stamp)
 	writeCache(username, box.layout)

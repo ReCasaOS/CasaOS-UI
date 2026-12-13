@@ -1,7 +1,23 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { chooseDashboardStyle } from '@/components/dashboard/dashboardChoice'
 import { desktopHome } from './home'
 
 const isDesktop = (username, barData) => desktopHome.computed.isDesktop.call({ $store: { state: { user: { username } } }, barData })
+
+describe('switching the dashboard', () => {
+	it('keeps a style chosen while the box was saving an earlier one', async () => {
+		let answer
+		const page = { barData: { dashboard_style: 'desktop' }, $api: { users: { setCustomStorage: vi.fn(() => new Promise((resolve) => {
+			answer = resolve
+		})) } } }
+		const saving = desktopHome.methods.setDashboardStyle.call(page, 'beta')
+		// Settings, meanwhile, chooses Desktop mode again on the same settings
+		chooseDashboardStyle(page.barData, 'desktop')
+		answer({ data: { success: 200, data: { dashboard_style: 'beta' } } })
+		await saving
+		expect(page.barData.dashboard_style).toBe('desktop')
+	})
+})
 
 describe('which dashboard the home page shows', () => {
 	it('shows the desktop to a signed-in account that chose it', () => {

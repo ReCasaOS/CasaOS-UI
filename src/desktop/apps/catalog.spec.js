@@ -124,6 +124,18 @@ describe('loading the apps', () => {
 		expect(bad.find(app => app.ref === 'link:y').url).toBe('https://ok.example')
 	})
 
+	it('says what still exists, shown or not: hidden older apps, links and every tool', async () => {
+		const vm = {
+			$openAPI: { appGrid: { getAppGrid: vi.fn(async () => ({ data: { data: [jellyfin, container] } })) } },
+			$api: { users: { getLinkAppDetail: vi.fn(async () => ({ data: { data: [wiki] } })) } },
+			$store: { getters: family, state: { roleConfirmed: true, existingAppsSwitch: false } },
+			$baseIp: '10.0.0.2',
+		}
+		const { apps, present } = await loadCatalog(vm)
+		expect(apps.map(app => app.ref)).not.toContain('bare')
+		expect([...present]).toEqual(expect.arrayContaining(['jellyfin', 'bare', 'link:wiki', 'tool:terminal', 'tool:logs']))
+	})
+
 	it('offers Logs only where the box keeps logs, as the Classic card', async () => {
 		const vm = {
 			$openAPI: { appGrid: { getAppGrid: vi.fn(async () => ({ data: { data: [] } })) } },

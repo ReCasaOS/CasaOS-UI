@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diskStatus, health } from './health'
+import { diskStatus, health, storageFull } from './health'
 
 const sample = (cpu = 10, ram = 40, used = 50, size = 100) => ({ cpu: { percent: cpu }, mem: { percent: ram }, disk: { used, size }, gpus: [] })
 
@@ -41,5 +41,17 @@ describe('a disk\'s health', () => {
 
 	it('says so when the box has stopped answering', () => {
 		expect(health({ sample: sample(), stale: true })).toMatchObject({ level: 'warn', words: 'No answer from the box' })
+	})
+
+	it('says it is reading the box before the first figures, not that all is good', () => {
+		expect(health({ sample: null }).words).toBe('Reading the box…')
+		expect(health({ sample: null, disks: [{ name: 'sda', status: 'failed' }] }).words).toBe('A disk needs replacing')
+	})
+
+	it('tells a box almost full even while a failing disk speaks first', () => {
+		const full = { cpu: { percent: 5 }, mem: { percent: 5 }, disk: { size: 100, used: 95 } }
+		expect(health({ sample: full, disks: [{ name: 'sda', status: 'failed' }] }).words).toBe('A disk needs replacing')
+		expect(storageFull(full)).toBe(true)
+		expect(storageFull({ disk: { size: 100, used: 50 } })).toBe(false)
 	})
 })

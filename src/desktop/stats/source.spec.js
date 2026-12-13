@@ -24,13 +24,13 @@ function socket(at = 100) {
 
 const fakeHistory = () => ({ start: vi.fn(), stop: vi.fn(), push: vi.fn(), curves: () => ({ cpu: [], mem: [] }), available: () => true })
 
-function source({ canRead = true, canWrite = true, storage = false, clock } = {}) {
+function source({ canRead = true, canWrite = true, storage = false, clock, pick = '' } = {}) {
 	const getUtilization = vi.fn(async () => ({ data: { data: rest() } }))
 	// the box's own shape: { disks, avail }
 	const getDiskList = vi.fn(async () => ({ data: { data: { disks: [{ name: 'sda', model: 'WD Red', smart_status: 'passed', temperature: 34, size: 4e12 }], avail: [] } } }))
 	const vm = {
 		$api: { sys: { getUtilization }, disks: { getDiskList } },
-		$store: { getters: { canWrite, canReadModule: m => (m === 'system' && canRead) || (m === 'storage' && storage) } },
+		$store: { state: { networkInterface: pick }, getters: { canWrite, canReadModule: m => (m === 'system' && canRead) || (m === 'storage' && storage) } },
 	}
 	const stats = createStatsSource({ vm, createHistory: fakeHistory, now: clock })
 	return { stats, getUtilization, getDiskList }
@@ -92,6 +92,41 @@ describe('the figures as they come', () => {
 		stats.onSocket({ Properties: socket(100) })
 		stats.onSocket({ Properties: socket(105) })
 		expect(stats.speed.down).toBe(200000)
+	})
+
+	const two = at => [
+		{ name: 'eth0', bytesSent: 0, bytesRecv: 0, time: at },
+		{ name: 'eth1', bytesSent: 0, bytesRecv: (at - 100) * 1000, time: at, default: true },
+	]
+	const two_ = at => ({ sys_net: JSON.stringify(two(at)) })
+
+	it('follows the card of the default route, not the first of the list', () => {
+		const { stats } = source()
+		stats.onSocket({ Properties: two_(100) })
+		stats.onSocket({ Properties: two_(105) })
+		expect(stats.speed.down).toBe(1000)
+	})
+
+	it('follows the card the account chose over the default route', () => {
+		const { stats } = source({ pick: 'eth0' })
+		stats.onSocket({ Properties: two_(100) })
+		stats.onSocket({ Properties: two_(105) })
+		expect(stats.speed.down).toBe(0)
+		const other = source({ pick: 'eth1' })
+		const swapped = at => ({ sys_net: JSON.stringify(two(at).map(card => ({ ...card, default: card.name === 'eth0' }))) })
+		other.stats.onSocket({ Properties: swapped(100) })
+		other.stats.onSocket({ Properties: swapped(105) })
+		expect(other.stats.speed.down).toBe(1000)
+	})
+
+	it('forgets the speed of a card that is no longer followed, but keeps it across a repeated sample', () => {
+		const { stats } = source()
+		stats.onSocket({ Properties: socket(100) })
+		stats.onSocket({ Properties: socket(105) })
+		stats.onSocket({ Properties: socket(105) })
+		expect(stats.speed.down).toBe(200000)
+		stats.onSocket({ Properties: two_(110) })
+		expect(stats.speed).toBe(null)
 	})
 
 	it('says the figures are old after 30 seconds without a sample, and new again with one', async () => {

@@ -93,6 +93,15 @@ describe('the Start menu', () => {
 		wrapper.unmount()
 	})
 
+	it('does not search while an input method is composing', async () => {
+		const { wrapper } = start()
+		await wrapper.find('input').setValue('fri')
+		await wrapper.find('input').trigger('keydown', { key: 'Enter', isComposing: true })
+		await wrapper.find('input').trigger('keydown', { key: 'Enter', keyCode: 229 })
+		expect(wrapper.emitted('open')).toBeUndefined()
+		wrapper.unmount()
+	})
+
 	it('offers a web search for what it cannot find, with the account\'s search engine', async () => {
 		const { wrapper } = start({ searchEngine: 'https://duckduckgo.com/?q=' })
 		await wrapper.find('input').setValue('weather paris')

@@ -6,17 +6,19 @@
 				type="button" @click.stop="$emit('toggleStart')">
 				<svg aria-hidden="true" height="22" viewBox="0 0 24 24" width="22"><path d="M3 11.2 12 4l9 7.2V20H3z" fill="var(--dk-accent, #F2B54A)" /><rect fill="var(--dk-ground)" height="3.4" rx=".6" width="3.6" x="7.5" y="12.5" /><rect fill="var(--dk-ground)" height="3.4" rx=".6" width="3.6" x="12.9" y="12.5" /></svg>
 			</button>
-			<button class="dk-search-pill" type="button" @click.stop="$emit('search')">
+			<button :aria-label="$t('Search')" class="dk-search-pill" type="button" @click.stop="$emit('search')">
 				<svg aria-hidden="true" height="15" viewBox="0 0 24 24" width="15"><circle cx="11" cy="11" fill="none" r="6.5" stroke="currentColor" stroke-width="2" /><path d="M16 16l4 4" stroke="currentColor" stroke-linecap="round" stroke-width="2" /></svg>
 				<span>{{ $t('Search') }}</span>
 			</button>
-			<button v-for="task in tasks" :key="task.key" :aria-current="task.win && task.win.id === front ? 'true' : null" :aria-label="task.title" :aria-pressed="String(Boolean(task.win))"
-				class="dk-task dk-hover" :data-label="task.title" :class="{ 'is-open': Boolean(task.win), 'is-front': task.win && task.win.id === front }" type="button"
-				@click.stop="press(task)" @contextmenu.prevent.stop="task.app && $emit('menu', task.app, { x: $event.clientX, y: $event.clientY })">
-				<AppTile v-if="task.app" :app="task.app" :size="28" />
-				<span v-else aria-hidden="true" class="dk-task-folder"></span>
-				<span aria-hidden="true" class="dk-task-mark"></span>
-			</button>
+			<div ref="tasks" class="dk-tasks" :class="{ 'is-crowded': crowded }">
+				<button v-for="task in tasks" :key="task.key" :aria-current="task.win && task.win.id === front ? 'true' : null" :aria-label="task.title" :aria-pressed="String(Boolean(task.win))"
+					class="dk-task dk-hover" :data-label="task.title" :class="{ 'is-open': Boolean(task.win), 'is-front': task.win && task.win.id === front }" type="button"
+					@click.stop="press(task)" @contextmenu.prevent.stop="task.app && $emit('menu', task.app, { x: $event.clientX, y: $event.clientY })">
+					<AppTile v-if="task.app" :app="task.app" :size="28" />
+					<span v-else aria-hidden="true" class="dk-task-folder"></span>
+					<span aria-hidden="true" class="dk-task-mark"></span>
+				</button>
+			</div>
 		</div>
 		<div class="dk-bar-side is-end">
 			<div class="dk-tray">
@@ -59,7 +61,7 @@ export default {
 	},
 	emits: ['toggleStart', 'search', 'open', 'menu', 'openMonitor'],
 	data() {
-		return { calendar: false }
+		return { calendar: false, crowded: false }
 	},
 	computed: {
 		front() {
@@ -105,10 +107,25 @@ export default {
 			}
 		},
 	},
+	mounted() {
+		window.addEventListener('resize', this.measure)
+		this.measure()
+	},
+	updated() {
+		this.measure()
+	},
 	beforeUnmount() {
 		this.unlistenCalendar()
+		window.removeEventListener('resize', this.measure)
 	},
 	methods: {
+		// the row scrolls only once its tasks no longer fit: a scrolling row clips their hover cards
+		measure() {
+			const row = this.$refs.tasks
+			const crowded = Boolean(row && row.scrollWidth > row.clientWidth)
+			if (crowded !== this.crowded)
+				this.crowded = crowded
+		},
 		unlistenCalendar() {
 			document.removeEventListener('mousedown', this.outsideCalendar)
 			document.removeEventListener('keydown', this.escCalendar)
@@ -219,6 +236,25 @@ export default {
 	border: 0;
 	border-radius: 9px;
 	background: transparent;
+}
+
+/* the row of tasks scrolls sideways inside its room once full (Start and the tray stay put); until
+   then it does not, so the hover card above each task is not clipped */
+.dk-tasks {
+	flex: 0 1 auto;
+	min-width: 0;
+	display: flex;
+	gap: 4px;
+}
+
+.dk-tasks.is-crowded {
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: none;
+}
+
+.dk-tasks::-webkit-scrollbar {
+	display: none;
 }
 
 /* many pins and windows on a narrow desktop: the tasks give way, the bell and the clock stay */

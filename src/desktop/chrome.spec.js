@@ -23,6 +23,12 @@ describe('the dashboard\'s top bar beside the desktop', () => {
 	})
 })
 
+describe('daylight in high contrast', () => {
+	it('writes problems in the light red the dark panels need', () => {
+		expect(read('desktop.scss')).toMatch(/&\[data-theme='daylight'\]\.is-high-contrast \{\s*--dk-bad-text: #f3b4af;/)
+	})
+})
+
 describe('the owner\'s widgets beside the clock', () => {
 	it('start no higher than the This box panel, below the clock\'s digits', () => {
 		const top = file => Number(read(file).match(/\{\s*position: absolute;[\s\S]*?top: (\d+)px;/)[1])

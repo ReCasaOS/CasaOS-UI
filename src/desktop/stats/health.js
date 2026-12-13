@@ -15,6 +15,15 @@ export function diskStatus(disk) {
 }
 
 /**
+ * @param {object|null} sample the latest sample
+ * @returns {boolean} whether the box's storage is almost full, whatever else is wrong
+ */
+export function storageFull(sample) {
+	const disk = sample?.disk
+	return Boolean(disk?.size && disk.used / disk.size * 100 >= FULL)
+}
+
+/**
  * @param {{ sample: object|null, disks?: object[], stale?: boolean }} input the latest sample and the
  *   disks (with a status). A stopped app is no trouble of the box's: its icon says it is stopped.
  * @returns {{ level: 'ok'|'warn'|'bad', words: string, params: object }} what to say
@@ -26,12 +35,14 @@ export function health({ sample, disks = [], stale = false }) {
 	// old figures say nothing of now
 	if (stale)
 		return { level: 'warn', words: 'No answer from the box', params: {} }
+	// no figure yet: nothing to say of the box's load
+	if (!sample)
+		return { level: 'ok', words: 'Reading the box…', params: {} }
 	const cpu = sample?.cpu?.percent ?? 0
 	const ram = sample?.mem?.percent ?? 0
 	if (cpu >= HARD || ram >= HARD)
 		return { level: 'bad', words: 'The box is working very hard', params: {} }
-	const disk = sample?.disk
-	if (disk?.size && disk.used / disk.size * 100 >= FULL)
+	if (storageFull(sample))
 		return { level: 'warn', words: 'Storage almost full', params: {} }
 	if (cpu >= BUSY || ram >= BUSY)
 		return { level: 'warn', words: 'The box is busy', params: {} }

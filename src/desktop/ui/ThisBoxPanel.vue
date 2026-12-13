@@ -44,12 +44,17 @@
 				</div>
 			</div>
 
-			<div v-for="gpu in shownGpus" :key="gpu.index" class="dk-box-bar">
+			<div v-for="(gpu, at) in shownGpus" :key="gpu.index" class="dk-box-bar">
 				<div class="dk-box-row">
-					<span>{{ gpuApps.length ? $t('GPU, used by {apps}', { apps: gpuApps.join(', ') }) : $t('GPU') }}</span>
+					<span>{{ gpuName(gpu, at) }}</span>
 					<span class="dk-box-dim">{{ Math.round(gpu.load) }}%<template v-if="gpu.temperature != null">, {{ Math.round(gpu.temperature) }} °C</template></span>
 				</div>
 				<div class="dk-meter"><span class="is-accent" :style="{ width: `${clamp(gpu.load)}%` }"></span></div>
+			</div>
+
+			<!-- the apps given the graphics card are the box's, not one card's -->
+			<div v-if="shownGpus.length && gpuApps.length" class="dk-box-dim">
+				{{ $t('GPU, used by {apps}', { apps: gpuApps.join(', ') }) }}
 			</div>
 
 			<div v-if="parts.drives && stats.disks && stats.disks.length" class="dk-box-drives">
@@ -150,6 +155,10 @@ export default {
 		closeCustom() {
 			this.customizing = false
 			this.$refs.customise?.focus()
+		},
+		// each card by its name; one without a name by its place, when there are several
+		gpuName(gpu, at) {
+			return gpu.name || (this.shownGpus.length > 1 ? `${this.$t('GPU')} ${at + 1}` : this.$t('GPU'))
 		},
 		bytes: formatBytes,
 		speed: formatSpeed,

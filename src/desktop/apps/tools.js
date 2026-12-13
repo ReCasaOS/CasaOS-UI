@@ -18,6 +18,9 @@ const TOOLS = [
  * @param {{ canWrite: boolean, canReadModule: (module: string) => boolean }} getters the store's getters
  * @returns {object[]} the tools this account may open, as DesktopApps of kind 'tool'
  */
+// every tool's ref, whoever may open it
+export const TOOL_REFS = TOOLS.map(tool => `tool:${tool.id}`)
+
 export function toolsFor(getters) {
 	return TOOLS.filter(tool => tool.may(getters)).map(tool => ({
 		ref: `tool:${tool.id}`,

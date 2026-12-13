@@ -1,6 +1,6 @@
 <template>
 	<div v-if="apiWidgets.length" :aria-label="$t('Widgets')" class="dk-widgets" role="region" @click.stop @contextmenu.stop>
-		<ModuleCard v-for="widget in apiWidgets" :key="widget.name" :module="{ name: widget.name, title: widget.title }" :source="widget.source" />
+		<ModuleCard v-for="widget in apiWidgets" :key="widget.name" :module="{ name: widget.name, title: widget.title }" :source="widget.source" @gone="apiWidgetGone($event)" />
 	</div>
 </template>
 

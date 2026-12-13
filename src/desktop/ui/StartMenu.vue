@@ -192,7 +192,7 @@ export default {
 			if (event.key === 'Escape') {
 				event.preventDefault()
 				this.$emit('close')
-			} else if (event.key === 'Enter' && event.target === this.$refs.query && this.query.trim()) {
+			} else if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229 && event.target === this.$refs.query && this.query.trim()) {
 				event.preventDefault()
 				if (this.results.length)
 					this.$emit('open', this.results[0])
