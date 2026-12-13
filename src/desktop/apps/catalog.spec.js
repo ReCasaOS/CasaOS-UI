@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { appUrl, buildCatalog, cachedCatalog, loadCatalog } from './catalog'
 import { toolsFor } from './tools'
 
+const logsThere = vi.hoisted(() => ({ value: true }))
+vi.mock('@/components/Logs/entry', () => ({ hasLogs: async () => logsThere.value }))
+
 const owner = { canWrite: true, isAdmin: true, canReadModule: () => true }
 const family = { canWrite: false, isAdmin: false, canReadModule: m => m === 'files' }
 
@@ -109,6 +112,19 @@ describe('loading the apps', () => {
 		const bad = buildCatalog({ grid: [], links: [{ name: 'x', type: 'LinkApp', host: 'javascript:alert(1)' }, { name: 'y', type: 'LinkApp', host: 'https://ok.example' }], getters: family, lang: 'en_us', baseIp: 'b' })
 		expect(bad.find(app => app.ref === 'link:x').url).toBeNull()
 		expect(bad.find(app => app.ref === 'link:y').url).toBe('https://ok.example')
+	})
+
+	it('offers Logs only where the box keeps logs, as the Classic card', async () => {
+		const vm = {
+			$openAPI: { appGrid: { getAppGrid: vi.fn(async () => ({ data: { data: [] } })) } },
+			$api: { users: { getLinkAppDetail: vi.fn(async () => ({ data: { data: [] } })) } },
+			$store: { getters: family, state: { roleConfirmed: true } },
+			$baseIp: '10.0.0.2',
+		}
+		expect((await loadCatalog(vm)).apps.map(app => app.ref)).toContain('tool:logs')
+		logsThere.value = false
+		expect((await loadCatalog(vm)).apps.map(app => app.ref)).not.toContain('tool:logs')
+		logsThere.value = true
 	})
 
 	it('keeps an account\'s last complete list for the next first paint', async () => {

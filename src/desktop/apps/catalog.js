@@ -2,6 +2,7 @@
 //   { ref, title, icon, glyph, kind: 'app'|'link'|'tool', status, url: string|null, raw }
 // ref: an app's name, `link:<name>`, `tool:<id>`. The same apps as the Classic dashboard
 // (AppSection.getList): v2 apps of the app grid, the account's link apps, the built-in tools.
+import { hasLogs } from '@/components/Logs/entry'
 import { webScheme } from '@/mixins/app/webScheme'
 import { timesForgotten } from '../forget'
 import { toolsFor } from './tools'
@@ -128,9 +129,11 @@ export async function loadCatalog(vm, username) {
 		complete = false
 		return []
 	}
-	const [grid, links] = await Promise.all([
+	// Logs only where AppManagement keeps them, as the Classic card
+	const [grid, links, logs] = await Promise.all([
 		vm.$openAPI.appGrid.getAppGrid().then(res => res.data.data || []).catch(failed),
 		vm.$api.users.getLinkAppDetail().then(res => res.data.data || []).catch(failed),
+		hasLogs().catch(() => false),
 	])
 	// rights withdrawn while reading (a sign-out) make the list incomplete too
 	complete = complete && vm.$store.state?.roleConfirmed !== false
@@ -142,5 +145,6 @@ export async function loadCatalog(vm, username) {
 			// a full or blocked storage only costs the quick first paint
 		}
 	}
-	return { apps: buildCatalog({ grid, links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp, legacy: vm.$store.state?.existingAppsSwitch !== false }), complete }
+	const apps = buildCatalog({ grid, links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp, legacy: vm.$store.state?.existingAppsSwitch !== false })
+	return { apps: logs ? apps : apps.filter(app => app.ref !== 'tool:logs'), complete }
 }
