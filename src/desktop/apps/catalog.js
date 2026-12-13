@@ -3,6 +3,7 @@
 // ref: an app's name, `link:<name>`, `tool:<id>`. The same apps as the Classic dashboard
 // (AppSection.getList): v2 apps of the app grid, the account's link apps, the built-in tools.
 import { webScheme } from '@/mixins/app/webScheme'
+import { timesForgotten } from '../forget'
 import { toolsFor } from './tools'
 
 /**
@@ -122,6 +123,7 @@ export function cachedCatalog(vm, username) {
  */
 export async function loadCatalog(vm, username) {
 	let complete = vm.$store.state?.roleConfirmed !== false
+	const forgotten = timesForgotten()
 	const failed = () => {
 		complete = false
 		return []
@@ -130,8 +132,10 @@ export async function loadCatalog(vm, username) {
 		vm.$openAPI.appGrid.getAppGrid().then(res => res.data.data || []).catch(failed),
 		vm.$api.users.getLinkAppDetail().then(res => res.data.data || []).catch(failed),
 	])
-	// not for an account signed out meanwhile (its data was forgotten)
-	if (complete && username && vm.$store.state?.user?.username === username) {
+	// rights withdrawn while reading (a sign-out) make the list incomplete too
+	complete = complete && vm.$store.state?.roleConfirmed !== false
+	// not for an account signed out meanwhile (its data was forgotten), even if it signed in again
+	if (complete && username && vm.$store.state?.user?.username === username && timesForgotten() === forgotten) {
 		try {
 			localStorage.setItem(cacheKey(username), JSON.stringify({ grid, links }))
 		} catch {
