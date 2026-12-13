@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { mount } from '@vue/test-utils'
 import Buefy from 'buefy'
 import { describe, expect, it, vi } from 'vitest'
@@ -81,6 +83,31 @@ describe('the taskbar', () => {
 		const { wrapper } = bar()
 		await wrapper.find('button.dk-task-clock').trigger('click')
 		expect(wrapper.find('.dk-cal').exists()).toBe(true)
+	})
+
+	it('names the search button even when its words are hidden on a narrow screen', () => {
+		expect(bar().wrapper.find('.dk-search-pill').attributes('aria-label')).toBe('Search')
+	})
+
+	it('keeps the tasks in a row of their own that scrolls, apart from Start, the search and the tray', () => {
+		const { wrapper } = bar()
+		const row = wrapper.find('.dk-tasks')
+		expect(row.findAll('.dk-task')).toHaveLength(3)
+		expect(row.find('.dk-start-btn, .dk-search-pill, .dk-tray').exists()).toBe(false)
+		const source = readFileSync(resolve(__dirname, 'Taskbar.vue'), 'utf8').replace(/\r\n/g, '\n')
+		expect(source).toMatch(/\.dk-tasks \{[^}]*min-width: 0;/)
+		expect(source).toMatch(/\.dk-tasks\.is-crowded \{[^}]*overflow-x: auto;/)
+	})
+
+	it('scrolls its tasks only once they no longer fit, so their hover cards are not clipped', async () => {
+		const { wrapper } = bar()
+		const row = wrapper.find('.dk-tasks')
+		expect(row.classes()).not.toContain('is-crowded')
+		Object.defineProperty(row.element, 'scrollWidth', { configurable: true, value: 900 })
+		Object.defineProperty(row.element, 'clientWidth', { configurable: true, value: 300 })
+		window.dispatchEvent(new Event('resize'))
+		await wrapper.vm.$nextTick()
+		expect(row.classes()).toContain('is-crowded')
 	})
 
 	it('labels each button with its window\'s whole title for the hover card', () => {

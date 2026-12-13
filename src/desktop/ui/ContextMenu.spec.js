@@ -25,6 +25,13 @@ describe('a right-click menu', () => {
 		wrapper.unmount()
 	})
 
+	it('closes when the window is resized', () => {
+		const wrapper = menu()
+		window.dispatchEvent(new Event('resize'))
+		expect(wrapper.emitted('close')).toHaveLength(1)
+		wrapper.unmount()
+	})
+
 	it('picks the row clicked', async () => {
 		const wrapper = menu()
 		await wrapper.findAll('[role="menuitemradio"]')[1].trigger('click')

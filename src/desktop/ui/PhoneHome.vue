@@ -39,8 +39,8 @@
 			</button>
 		</nav>
 
-		<div v-if="sheet" class="dk-phone-scrim" @click="sheet = null" @keydown.esc.stop="sheet = null">
-			<div :aria-label="sheet.name" aria-modal="true" class="dk-phone-sheet" role="dialog" @click.stop>
+		<div v-if="sheet" class="dk-phone-scrim" @click="sheet = null" @keydown.esc.stop="sheet = null" @keydown.tab="trapTab">
+			<div ref="sheetEl" :aria-label="sheet.name" aria-modal="true" class="dk-phone-sheet" role="dialog" tabindex="-1" @click.stop>
 				<div aria-hidden="true" class="dk-phone-grip"></div>
 				<div class="dk-phone-sheet-head">
 					<span>{{ sheet.name }}</span>
@@ -49,7 +49,9 @@
 					</button>
 				</div>
 				<div class="dk-phone-sheet-grid">
-					<DesktopIcon v-for="app in sheet.apps" :key="app.ref" :app="app" :size="58" @select="openFromSheet(app)" />
+					<div v-for="app in sheet.apps" :key="app.ref" @pointercancel="cancelPress" @pointerdown="startPress($event, { id: app.ref, kind: 'app', ref: app.ref })" @pointermove="movePress" @pointerup="endPress">
+						<DesktopIcon :app="app" :size="58" @select="tapSheet(app)" />
+					</div>
 				</div>
 			</div>
 		</div>
@@ -110,10 +112,38 @@ export default {
 			return new Intl.DateTimeFormat(this.locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(this.now)
 		},
 	},
+	watch: {
+		// the sheet takes the focus when it opens and gives it back to the folder on close
+		sheet(now, before) {
+			if (now && !before) {
+				this.opener = document.activeElement
+				this.$nextTick(() => this.$refs.sheetEl?.focus())
+			} else if (!now && before) {
+				this.opener?.focus?.()
+				this.opener = null
+			}
+		},
+	},
 	beforeUnmount() {
 		this.cancelPress()
 	},
 	methods: {
+		// Tab stays in the sheet: the page behind it is out of reach
+		trapTab(event) {
+			const items = [...this.$refs.sheetEl.querySelectorAll('button')]
+			const edge = event.shiftKey ? [this.$refs.sheetEl, items[0]] : [items.at(-1)]
+			if (items.length && edge.includes(document.activeElement)) {
+				event.preventDefault()
+				items[event.shiftKey ? items.length - 1 : 0].focus()
+			}
+		},
+		// the click that ends a long press does not open the app
+		tapSheet(app) {
+			const long = this.press?.long
+			this.press = null
+			if (!long)
+				this.openFromSheet(app)
+		},
 		titleOf(app) {
 			return app.kind === 'tool' ? this.$t(app.title) : app.title
 		},

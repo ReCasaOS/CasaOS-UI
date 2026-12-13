@@ -3,6 +3,8 @@
 // `casaos:system:utilization` socket (about every 5 s); an account with the `system` right asks
 // every 10 s; any other account asks nothing.
 import { reactive } from 'vue'
+import { followedInterface } from '@/components/dashboard/healthTiles'
+import { readNetInterface } from '@/components/dashboard/netInterface'
 import { createPoller } from '@/components/Stats/poller'
 import { diskStatus } from './health'
 
@@ -62,12 +64,9 @@ export function parseSample(raw) {
 	}
 }
 
-function chosenInterface(net) {
-	let index = 0
-	try {
-		index = Number(localStorage.getItem('networkId')) || 0
-	} catch {}
-	return net[index] || net[0] || null
+// the card the account chose (the store's copy, else this browser's), else the default route's, as the dashboard follows it
+function chosenInterface(net, pick, kept) {
+	return net[followedInterface(net, pick, kept)] || null
 }
 
 /**
@@ -111,10 +110,11 @@ export function createStatsSource({ vm, createHistory, now = Date.now }) {
 	}
 
 	function apply(sample) {
-		const iface = chosenInterface(sample.net)
+		const iface = chosenInterface(sample.net, vm.$store.state?.networkInterface ?? readNetInterface(), prevNet?.name)
 		// another interface's counters are not this one's: no speed across a change of interface
 		const speed = prevNet && iface && prevNet.name !== iface.name ? null : netSpeed(prevNet, iface)
-		if (speed)
+		// the same interface sampled twice keeps its last speed; another one, or none, starts without
+		if (speed || !prevNet || !iface || prevNet.name !== iface.name)
 			state.speed = speed
 		prevNet = iface
 		state.sample = sample

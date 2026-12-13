@@ -33,6 +33,15 @@ describe('the bell', () => {
 		wrapper.unmount()
 	})
 
+	it('still shows a notice whose time was saved wrong, without its time', async () => {
+		const { wrapper, notices } = bell()
+		notices.list.push({ id: '2', kind: 'x', subject: 'y', words: '{app} stopped', params: { app: 'Frigate' }, level: 'warn', at: 'not a time', count: 1 })
+		await wrapper.find('button.dk-bell-btn').trigger('click')
+		expect(wrapper.find('.dk-bell-list').text()).toContain('Frigate stopped')
+		expect(wrapper.findAll('.dk-bell-list time')).toHaveLength(1)
+		wrapper.unmount()
+	})
+
 	it('leads an owner to the alert settings, where Telegram is set up', async () => {
 		const { wrapper } = bell()
 		await wrapper.find('button.dk-bell-btn').trigger('click')

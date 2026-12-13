@@ -46,10 +46,13 @@ export function createNotices(username, now = Date.now) {
 	// what another tab wrote since this one last looked, taken in before this one writes
 	const catchUp = () => {
 		const other = read(username)
-		const mine = new Set(state.list.map(notice => notice.id))
-		const missed = other.list.filter(notice => !mine.has(notice.id))
-		if (missed.length)
-			state.list = [...state.list, ...missed].sort((a, b) => b.at - a.at).slice(0, MAX_NOTICES)
+		// a notice both tabs have is the newer one: the other tab may have counted it again
+		const mine = new Map(state.list.map(notice => [notice.id, notice]))
+		const newer = other.list.filter(notice => !mine.has(notice.id) || notice.at > mine.get(notice.id).at)
+		if (newer.length) {
+			newer.forEach(notice => mine.set(notice.id, notice))
+			state.list = [...mine.values()].sort((a, b) => b.at - a.at).slice(0, MAX_NOTICES)
+		}
 		state.seen = Math.max(state.seen, other.seen)
 	}
 	return Object.assign(state, {

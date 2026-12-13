@@ -45,9 +45,12 @@ export default {
 		this.height = this.$refs.menu.offsetHeight
 		this.buttons()[0]?.focus()
 		document.addEventListener('mousedown', this.outside, true)
+		// the place was worked out for the window as it was: a resized one closes the menu
+		window.addEventListener('resize', this.close)
 	},
 	beforeUnmount() {
 		document.removeEventListener('mousedown', this.outside, true)
+		window.removeEventListener('resize', this.close)
 	},
 	methods: {
 		marked(row) {
@@ -58,6 +61,9 @@ export default {
 		},
 		buttons() {
 			return [...this.$refs.menu.querySelectorAll('button')]
+		},
+		close() {
+			this.$emit('close')
 		},
 		outside(event) {
 			if (!this.$refs.menu.contains(event.target))

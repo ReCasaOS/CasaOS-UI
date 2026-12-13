@@ -162,6 +162,11 @@ body:has(.desktop-root.is-phone[data-theme='daylight']) .top-bar {
 		--dk-bar-border: 1px 0 0;
 	}
 
+	// high contrast puts Daylight's panels on dark (#0e141d): its dark red would be 2.5:1 there
+	&[data-theme='daylight'].is-high-contrast {
+		--dk-bad-text: #f3b4af;
+	}
+
 	// over the account's own wallpaper, whatever it shows: light words with a shadow, in every look
 	&.is-own-wall {
 		--dk-on-wall: #f2f4f8;

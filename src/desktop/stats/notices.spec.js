@@ -26,6 +26,18 @@ describe('the notices of an account', () => {
 		expect(notices.list[0]).toMatchObject({ count: 2, at: 2000 })
 	})
 
+	it('takes in the newer version of a notice another tab counted again, and does not write the old one back', () => {
+		const first = createNotices('anna', () => 1000)
+		first.add({ kind: 'x', subject: 'a', words: 'x', params: {} })
+		const second = createNotices('anna', () => 2000)
+		second.add({ kind: 'x', subject: 'a', words: 'x', params: {} })
+		first.markRead()
+		expect(first.list[0]).toMatchObject({ count: 2, at: 2000 })
+		expect(JSON.parse(localStorage.getItem('recasaos.desktop.notices.anna')).list[0].count).toBe(2)
+		first.stop()
+		second.stop()
+	})
+
 	it('keeps at most a hundred', () => {
 		const notices = createNotices('anna', () => 1)
 		for (let i = 0; i < MAX_NOTICES + 20; i++)

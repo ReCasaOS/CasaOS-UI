@@ -45,6 +45,14 @@ describe('the This box panel', () => {
 		expect(panel({ stats: { sample: { ...sample, gpus: [] }, speed: null, stale: false, curves: {} } }).text()).not.toContain('GPU')
 	})
 
+	it('names each graphics card, and says once which apps use a card', () => {
+		const gpus = [...sample.gpus, { index: 1, name: 'NVIDIA T400', load: 5, temperature: null }]
+		const text = panel({ stats: { sample: { ...sample, gpus }, speed: null, stale: false, curves: {} } }).text()
+		expect(text).toContain('Intel UHD 630')
+		expect(text).toContain('NVIDIA T400')
+		expect(text.split('GPU, used by Frigate')).toHaveLength(2)
+	})
+
 	it('greys out figures that are old', () => {
 		expect(panel({ stats: { sample, speed: null, stale: true, curves: {} } }).find('.dk-box').classes()).toContain('is-stale')
 	})
