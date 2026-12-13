@@ -5,10 +5,18 @@ import { emptyLayout } from './schema'
 const layout = { ...emptyLayout(), desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }, { id: 'b', kind: 'app', ref: 'gone', col: 0, row: 1 }] } }
 
 describe('a desktop as a file', () => {
-	it('is saved under the account\'s name, as readable JSON', () => {
+	it('is saved under the account\'s name, as compact JSON: as long as the box counts it', () => {
 		const file = exportLayout(layout, 'anna')
 		expect(file.name).toBe('desktop-anna.json')
-		expect(JSON.parse(file.text).desktop.items).toHaveLength(2)
+		expect(file.text).toBe(JSON.stringify(layout))
+	})
+
+	it('is read back when it also holds a value too deep to be written out again', () => {
+		const deep = `${'['.repeat(20000)}${']'.repeat(20000)}`
+		const text = `${JSON.stringify(layout).slice(0, -1)},"junk":${deep}}`
+		const result = importLayout(text, null)
+		expect(result.ok).toBe(true)
+		expect(result.layout.desktop.items).toHaveLength(2)
 	})
 
 	it('is read back without the apps this account does not have', () => {

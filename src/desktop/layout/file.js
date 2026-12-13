@@ -5,10 +5,10 @@ import { MAX_LAYOUT_CHARS, migrateLayout, pruneLayout } from './schema'
 /**
  * @param {object} layout the account's layout
  * @param {string} username the account
- * @returns {{ name: string, text: string }} the file's name and its JSON
+ * @returns {{ name: string, text: string }} the file's name and its JSON, compact: measured as the box measures it
  */
 export function exportLayout(layout, username) {
-	return { name: `desktop-${username || 'account'}.json`, text: JSON.stringify(layout, null, '\t') }
+	return { name: `desktop-${username || 'account'}.json`, text: JSON.stringify(layout) }
 }
 
 /**
@@ -29,6 +29,8 @@ export function importLayout(text, knownRefs) {
 	}
 	if (!value || typeof value !== 'object' || value.version !== 1)
 		return { ok: false, reason: 'This file is not a desktop.' }
-	const layout = migrateLayout(value)
+	// the text, not the value: its length was checked, and a value too deep to be written back
+	// out would be read as an empty desktop
+	const layout = migrateLayout(text)
 	return { ok: true, layout: knownRefs ? pruneLayout(layout, knownRefs) : layout }
 }

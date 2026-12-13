@@ -89,9 +89,9 @@ export async function loadLayout(api, username, { onCached } = {}) {
 }
 
 function versionOf(raw) {
-	// not parsed at all when too long to be read (migrateLayout gives an empty layout for it)
+	// not parsed at all when too long to be read: not ours to read, nor to save over
 	if (typeof raw === 'string' && raw.length > MAX_LAYOUT_CHARS)
-		return 0
+		return Number.POSITIVE_INFINITY
 	try {
 		const value = typeof raw === 'string' ? JSON.parse(raw) : raw
 		const version = Number(value?.version)
@@ -116,6 +116,9 @@ const flushes = new Map()
 // the save on its way to the box, per account: the next one waits for it, so the box never keeps
 // an older layout because its answer came last
 const sending = new Map()
+// counted up by each conflict: a save that left its half second before it was made on the layout
+// the box no longer keeps, and stands down
+const conflicts = new Map()
 
 // A sign-out forgets what is known of the box and every save still waiting: none of them may
 // reach the box under the next account's token.
@@ -127,6 +130,7 @@ onForget(() => {
 	pending.clear()
 	known.clear()
 	flushes.clear()
+	conflicts.clear()
 })
 
 function dropPending(username, result) {
@@ -166,6 +170,7 @@ async function sendNow(api, username, layout, { onConflict } = {}) {
 		// a box that keeps nothing (any more) has nothing to save over
 		if (box.stamp !== null && box.stamp !== known.get(username)) {
 			known.set(username, box.stamp)
+			conflicts.set(username, (conflicts.get(username) || 0) + 1)
 			// a change still waiting was made on the layout the box no longer keeps: it goes with this one
 			dropPending(username, 'conflict')
 			if (box.layout)
@@ -225,11 +230,15 @@ export function saveLayout(api, username, layout, options = {}) {
 		pending.delete(username)
 		const before = sending.get(username)
 		const asked = timesForgotten()
+		const conflicted = conflicts.get(username)
 		const mine = (async () => {
 			await before
 			// signed out while the save before this one was on its way: this one is dropped too
 			if (asked !== timesForgotten())
 				return false
+			// the save before this one found the box changed: this change was made on the old layout
+			if (conflicted !== conflicts.get(username))
+				return 'conflict'
 			return sendNow(api, username, layout, options)
 		})()
 		sending.set(username, mine)

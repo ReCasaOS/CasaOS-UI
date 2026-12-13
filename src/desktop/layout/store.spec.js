@@ -471,3 +471,47 @@ describe('what the review of part 1 found', () => {
 		await expect(second).resolves.toBe(true)
 	})
 })
+
+describe('what the second review of part 1 found', () => {
+	it('neither reads nor saves over a value too long to be a desktop', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const huge = JSON.stringify({ version: 2, rev: 7, padding: 'x'.repeat(600 * 1024) })
+		const api = box(huge)
+		await expect(loadLayout(api, 'anna')).resolves.toMatchObject({ source: 'newer' })
+		const done = saveLayout(api, 'anna', withTooltips(false))
+		await vi.advanceTimersByTimeAsync(500)
+		await expect(done).resolves.toBe('conflict')
+		saveLayout(api, 'anna', withTooltips(true))
+		expect(flushLayout('anna', vi.fn())).toBe(false)
+		await vi.advanceTimersByTimeAsync(500)
+		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
+		expect(api.kept).toBe(huge)
+	})
+
+	it('drops a change already waiting behind the save that finds the box changed', async () => {
+		vi.useFakeTimers()
+		const api = box({ ...withTooltips(true), rev: 1 })
+		await loadLayout(api, 'anna')
+		const remote = { ...withTooltips(false), rev: 2, nonce: 'other' }
+		api.put(remote)
+		let answer
+		api.users.getCustomStorage.mockImplementationOnce(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		const first = saveLayout(api, 'anna', withTooltips(true))
+		await vi.advanceTimersByTimeAsync(500)
+		// the second leaves its half second too, and waits for the first
+		const second = saveLayout(api, 'anna', { ...withTooltips(true), theme: 'dusk' })
+		await vi.advanceTimersByTimeAsync(500)
+		answer({ data: { success: 200, data: remote } })
+		await expect(first).resolves.toBe('conflict')
+		await expect(second).resolves.toBe('conflict')
+		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
+		expect(api.kept).toEqual(remote)
+		// a change made on the layout handed over saves
+		const third = saveLayout(api, 'anna', { ...remote, tooltips: true })
+		await vi.advanceTimersByTimeAsync(500)
+		await expect(third).resolves.toBe(true)
+	})
+})
