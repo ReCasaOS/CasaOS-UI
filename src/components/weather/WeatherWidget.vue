@@ -73,6 +73,8 @@ export default {
 	beforeUnmount() {
 		this.$EventBus?.$off('casaUI:weatherChanged', this.load)
 		clearTimeout(this.timer)
+		// a reading still on its way schedules no next one
+		this.gone = true
 	},
 	methods: {
 		async load() {
@@ -87,7 +89,8 @@ export default {
 				// an older core (404), or no answer: the bar stays as it was
 				this.forecast = null
 			}
-			this.timer = setTimeout(this.load, RELOAD_MS)
+			if (!this.gone)
+				this.timer = setTimeout(this.load, RELOAD_MS)
 		},
 		degrees(value) {
 			return `${Math.round(value)}°`

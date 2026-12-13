@@ -8,7 +8,7 @@
 		<div class="contents  pt-55 contextmenu-canvas" @contextmenu.prevent="openHomeContaxtMenu">
 			<div class="container">
 				<DiscordInvite v-if="!barData.discord_invite_closed" @close="closeDiscordInvite" />
-				<!-- the beta dashboard is opt-in (Settings); the classic one stays the default -->
+				<!-- the new dashboard is the default; Classic stays a choice in Settings (dashboardChoice.js) -->
 				<!-- keyed by the rights: what a part decided at its creation (its widgets, cards, timers) is decided again when they change -->
 				<DashboardBeta v-if="barData.dashboard_beta && readsAModule && !hardwareInfoLoading" :key="access" :compact-tiles="Boolean(barData.dashboard_compact_tiles)" @leave="setDashboardBeta(false)" @searchBarChange="handleSearchBarChange" />
 				<div v-else class="columns is-variable is-2">
@@ -71,6 +71,7 @@ import { nanoid } from 'nanoid'
 import { defineAsyncComponent } from 'vue'
 import AppSection from '@/components/Apps/AppSection.vue'
 import CoreService from '@/components/CoreService.vue'
+import { chooseNewDashboard, showsNewDashboard } from '@/components/dashboard/dashboardChoice'
 import { loadAccountNetInterface } from '@/components/dashboard/netInterface'
 import DashboardBeta from '@/components/DashboardBeta.vue'
 import DiscordInvite from '@/components/DiscordInvite.vue'
@@ -206,7 +207,7 @@ export default {
 					shortcuts_switch: true,
 					widgets_switch: true,
 					existing_apps_switch: true,
-					dashboard_beta: false,
+					dashboard_beta: true,
 					dashboard_compact_tiles: false,
 				}
 				// save
@@ -224,6 +225,8 @@ export default {
 			if (config.lang) {
 				config.lang = knownLanguage(config.lang)
 			}
+			// what the dashboard shows follows the account's choice, else the new dashboard
+			config.dashboard_beta = showsNewDashboard(config)
 			this.barData = config
 			this.isLoading = false
 		},
@@ -276,10 +279,7 @@ export default {
 		 * @return {*} void
 		 */
 		async setDashboardBeta(value) {
-			this.barData = {
-				...this.barData,
-				dashboard_beta: Boolean(value),
-			}
+			this.barData = chooseNewDashboard({ ...this.barData }, value)
 
 			const saveRes = await this.$api.users.setCustomStorage('system', this.barData)
 			if (saveRes.data.success === 200) {

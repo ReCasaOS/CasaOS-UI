@@ -38,7 +38,8 @@ function allowed(rights = []) {
 		.map(([method, path]) => new RegExp(`^${method} ${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/immich|vm1/g, '[^/]+')}$`))
 }
 
-// the account has chosen the new dashboard, whose health strip reads the modules
+// the account has chosen the new dashboard, whose health strip reads the modules (false: it chose Classic;
+// null: it never chose, and sees the new one)
 let beta = false
 // the rights the server answers, when they are not those stored at sign-in
 let serverRights = null
@@ -48,7 +49,7 @@ let cpuPercent = 0
 const reply = (data = {}) => ({ success: 200, message: 'ok', data })
 function answerFor(method, path) {
 	if (path === '/v1/users/current/custom/system')
-		return reply({ lang: 'en_us', search_engine: 'https://duckduckgo.com/?q=', search_switch: true, recommend_switch: true, existing_apps_switch: true, dashboard_beta: beta })
+		return reply({ lang: 'en_us', search_engine: 'https://duckduckgo.com/?q=', search_switch: true, recommend_switch: true, existing_apps_switch: true, dashboard_beta: Boolean(beta), ...(beta === null ? {} : { dashboard_style: beta ? 'beta' : 'classic' }) })
 	if (path === '/v2/app_management/web/appgrid')
 		return reply([{ name: 'immich', app_type: 'v2app', status: 'running', title: { en_us: 'Immich' }, icon: '', port: '2283', hostname: '' }])
 	if (path === '/v1/users/current/custom/widgets_config')
@@ -297,6 +298,20 @@ describe('the dashboard in the session of an account of role user', () => {
 		expect(wrapper.text()).toContain('System status')
 		expect(wrapper.findComponent({ name: 'CoreService' }).exists()).toBe(true)
 		expect(wrapper.text()).toContain('App Store')
+	}, 60000)
+
+	it('shows the new dashboard to an account that never chose one, and Classic to one that chose it', async () => {
+		signedInAs('admin')
+		beta = null
+		await boot()
+		expect(wrapper.findComponent({ name: 'DashboardBeta' }).exists()).toBe(true)
+		expect(wrapper.findComponent({ name: 'SideBar' }).exists()).toBe(false)
+		wrapper.unmount()
+
+		beta = false
+		await boot()
+		expect(wrapper.findComponent({ name: 'DashboardBeta' }).exists()).toBe(false)
+		expect(wrapper.text()).toContain('System status')
 	}, 60000)
 
 	it('does not open the message bus or post an event', async () => {
