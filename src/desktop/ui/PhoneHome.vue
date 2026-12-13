@@ -39,12 +39,12 @@
 			</button>
 		</nav>
 
-		<div v-if="sheet" class="dk-phone-scrim" @click="sheet = null" @keydown.esc.stop="sheet = null" @keydown.tab="trapTab">
+		<div v-if="sheet" class="dk-phone-scrim" @click="closeSheet" @keydown.esc.stop="closeSheet" @keydown.tab="trapTab">
 			<div ref="sheetEl" :aria-label="sheet.name" aria-modal="true" class="dk-phone-sheet" role="dialog" tabindex="-1" @click.stop>
 				<div aria-hidden="true" class="dk-phone-grip"></div>
 				<div class="dk-phone-sheet-head">
 					<span>{{ sheet.name }}</span>
-					<button type="button" @click="sheet = null">
+					<button type="button" @click="closeSheet">
 						{{ $t('Done') }}
 					</button>
 				</div>
@@ -83,9 +83,13 @@ export default {
 	},
 	emits: ['open', 'menu'],
 	data() {
-		return { sheet: null, press: null }
+		// sheetRef: the folder open, kept by reference so its apps follow the catalogue
+		return { sheetRef: null, press: null }
 	},
 	computed: {
+		sheet() {
+			return this.sheetRef ? this.folderOf({ kind: 'folder', ref: this.sheetRef }) : null
+		},
 		// the desktop's order: column by column, top to bottom
 		items() {
 			return [...this.layout.desktop.items]
@@ -128,6 +132,10 @@ export default {
 		this.cancelPress()
 	},
 	methods: {
+		// closes the sheet as the Done button does (the focus goes back to the folder)
+		closeSheet() {
+			this.sheetRef = null
+		},
 		// Tab stays in the sheet: the page behind it is out of reach
 		trapTab(event) {
 			const items = [...this.$refs.sheetEl.querySelectorAll('button')]
@@ -151,6 +159,8 @@ export default {
 			if (item.kind !== 'folder')
 				return null
 			const folder = this.layout.folders[item.ref]
+			if (!folder)
+				return null
 			return { name: folder.name, apps: folder.items.map(ref => this.catalog[ref]).filter(Boolean) }
 		},
 		startPress(event, item) {
@@ -179,8 +189,11 @@ export default {
 		},
 		// the sheet closes as its app opens: a window would open behind it
 		openFromSheet(app) {
-			this.sheet = null
-			this.$emit('open', app)
+			// the catalogue may have been polled since the sheet opened: launch the current app
+			const current = this.catalog[app.ref]
+			this.sheetRef = null
+			if (current)
+				this.$emit('open', current)
 		},
 		// a tap opens; the click that ends a long press does not, nor the second tap of a double tap
 		tap(item) {
@@ -193,7 +206,7 @@ export default {
 				return
 			this.lastTap = { id: item.id, at: now }
 			if (item.kind === 'folder') {
-				this.sheet = this.folderOf(item)
+				this.sheetRef = item.ref
 				return
 			}
 			const app = this.catalog[item.ref]

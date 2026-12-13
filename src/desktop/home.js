@@ -4,6 +4,7 @@
 import { defineAsyncComponent } from 'vue'
 import { chooseDashboardStyle, dashboardStyle } from '@/components/dashboard/dashboardChoice'
 import { readsAModule } from '@/store/confirmRole'
+import { signedInAs } from './signedIn'
 
 export const desktopHome = {
 	components: {
@@ -38,6 +39,10 @@ export const desktopHome = {
 		async setDashboardStyle(value) {
 			const sent = chooseDashboardStyle({ ...this.barData }, value)
 			this.barData = sent
+			// the settings are written for the account the browser is signed in as: another tab's sign-in
+			// as someone else would make them that account's (the page shows the change all the same)
+			if (!signedInAs(this.$store?.state?.user?.username))
+				return
 			try {
 				const saveRes = await this.$api.users.setCustomStorage('system', sent)
 				// a style chosen since (Settings changes these settings in place) is not undone by this answer

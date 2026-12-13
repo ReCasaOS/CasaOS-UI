@@ -424,7 +424,10 @@ export default {
 	font-size: 12px;
 	opacity: .75;
 }
+/* empty, it takes no room, but stays in the tree so a screen reader hears the next words */
 .dk-start-nomatch:empty {
-	display: none;
+	height: 0;
+	padding: 0;
+	overflow: hidden;
 }
 </style>

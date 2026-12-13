@@ -33,6 +33,14 @@ describe('daylight in high contrast', () => {
 	})
 })
 
+describe('daylight in high contrast over the account\'s own wallpaper', () => {
+	it('keeps the light clock and date the wallpaper needs', () => {
+		const root = read('DesktopRoot.vue')
+		expect(root).toContain('.desktop-root.is-high-contrast[data-theme=\'daylight\']:not(.is-own-wall) {')
+		expect(root).not.toMatch(/\.desktop-root\.is-high-contrast\[data-theme='daylight'\] (\{|:deep)/)
+	})
+})
+
 describe('fewer effects', () => {
 	it('takes the blur off the scene\'s lights too', () => {
 		expect(read('DesktopRoot.vue')).toMatch(/\.desktop-root\.is-light :deep\(\.dk-scene \[filter\]\) \{\s*filter: none !important;/)

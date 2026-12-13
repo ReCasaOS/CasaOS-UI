@@ -3,7 +3,7 @@
 // `casaos:system:utilization` socket (about every 5 s); an account with the `system` right asks
 // every 10 s; any other account asks nothing.
 import { reactive } from 'vue'
-import { followedInterface } from '@/components/dashboard/healthTiles'
+import { createRates, followedInterface } from '@/components/dashboard/healthTiles'
 import { readNetInterface } from '@/components/dashboard/netInterface'
 import { createPoller } from '@/components/Stats/poller'
 import { diskStatus } from './health'
@@ -65,8 +65,8 @@ export function parseSample(raw) {
 }
 
 // the card the account chose (the store's copy, else this browser's), else the default route's, as the dashboard follows it
-function chosenInterface(net, pick, kept) {
-	return net[followedInterface(net, pick, kept)] || null
+function chosenInterface(net, pick, kept, rates) {
+	return net[followedInterface(net, pick, kept, rates)] || null
 }
 
 /**
@@ -94,6 +94,10 @@ export function createStatsSource({ vm, createHistory, now = Date.now }) {
 	const isStale = () => now() - (last ?? began ?? now()) > STALE_MS
 	let hiddenAt = null // when the page was hidden
 	let prevNet = null
+	// the Classic dashboard's rate window: with no default route, the busiest card leads, not the first one seen
+	const rateWindow = createRates()
+	// counts the samples applied, so a slow reply can tell a newer one came meanwhile
+	let generation = 0
 	let poller = null
 	let staleTimer = null
 	let history = null
@@ -110,13 +114,14 @@ export function createStatsSource({ vm, createHistory, now = Date.now }) {
 	}
 
 	function apply(sample) {
-		const iface = chosenInterface(sample.net, vm.$store.state?.networkInterface ?? readNetInterface(), prevNet?.name)
+		const iface = chosenInterface(sample.net, vm.$store.state?.networkInterface ?? readNetInterface(), prevNet?.name, rateWindow(sample.net))
 		// another interface's counters are not this one's: no speed across a change of interface
 		const speed = prevNet && iface && prevNet.name !== iface.name ? null : netSpeed(prevNet, iface)
 		// the same interface sampled twice keeps its last speed; another one, or none, starts without
 		if (speed || !prevNet || !iface || prevNet.name !== iface.name)
 			state.speed = speed
 		prevNet = iface
+		generation++
 		state.sample = sample
 		state.stale = false
 		last = now()
@@ -147,9 +152,11 @@ export function createStatsSource({ vm, createHistory, now = Date.now }) {
 		if (reading)
 			return
 		reading = true
+		const before = generation
 		try {
 			const res = await vm.$api.sys.getUtilization()
-			if (res?.data?.data)
+			// a socket sample that came while this asked is newer than the reply
+			if (res?.data?.data && before === generation)
 				apply(parseSample(res.data.data))
 		} catch {
 			// the box did not answer: the last figures stay, and turn stale

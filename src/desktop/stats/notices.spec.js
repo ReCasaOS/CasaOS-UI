@@ -65,6 +65,18 @@ describe('the notices of an account', () => {
 		there.stop()
 	})
 
+	it('counts a notice taken in from another tab even when the same one is then kept quiet', () => {
+		const here = createNotices('anna', () => 3000)
+		const there = createNotices('anna', () => 2000)
+		there.add({ kind: 'storage-full', subject: 'box', words: 'Storage full' })
+		// no storage event reached this tab yet
+		here.add({ kind: 'storage-full', subject: 'box', words: 'Storage full' }, { quietFor: 60000 })
+		expect(here.list).toHaveLength(1)
+		expect(here.unread).toBe(1)
+		here.stop()
+		there.stop()
+	})
+
 	it('does not write over a notice another tab added meanwhile', () => {
 		const here = createNotices('anna', () => 1000)
 		const there = createNotices('anna', () => 2000)

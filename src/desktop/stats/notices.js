@@ -54,6 +54,8 @@ export function createNotices(username, now = Date.now) {
 			state.list = [...mine.values()].sort((a, b) => b.at - a.at).slice(0, MAX_NOTICES)
 		}
 		state.seen = Math.max(state.seen, other.seen)
+		// what came in may be unread, even when add() then returns quietly
+		recount()
 	}
 	return Object.assign(state, {
 		stop() {

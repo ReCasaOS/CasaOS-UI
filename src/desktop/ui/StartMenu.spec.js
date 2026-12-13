@@ -181,3 +181,13 @@ describe('a short screen', () => {
 		expect(source).toMatch(/\.dk-start-pinned \{[^}]*flex: 0 1 auto;[^}]*min-height: 0;/)
 	})
 })
+
+describe('the no-match message', () => {
+	it('stays rendered when empty, collapsed without display: none', () => {
+		const source = readFileSync(resolve(__dirname, 'StartMenu.vue'), 'utf8').replace(/\r\n/g, '\n')
+		const empty = source.match(/\.dk-start-nomatch:empty \{([^}]*)\}/)
+		expect(empty).not.toBeNull()
+		expect(empty[1]).not.toMatch(/display:\s*none/)
+		expect(source).toMatch(/<p aria-live="polite" class="dk-start-nomatch">/)
+	})
+})

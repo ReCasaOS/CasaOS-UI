@@ -87,6 +87,8 @@ const desktopSaves = spy => spy.mock.calls.filter(([key]) => key === 'desktop')
 
 beforeEach(() => {
 	localStorage.clear()
+	// the browser is signed in as the desktop's account, as the dashboard's sign-in leaves it
+	localStorage.setItem('user', JSON.stringify({ username: 'anna' }))
 	vi.useFakeTimers({ shouldAdvanceTime: true })
 })
 afterEach(() => {
@@ -157,6 +159,26 @@ describe('the desktop', { timeout: 20000 }, () => {
 		expect(wrapper.vm.layout.desktop.items.map(item => item.ref)).toEqual(['jellyfin'])
 	})
 
+	it('keeps for the next first paint the reading it uses, not an older one that answered last', async () => {
+		const { wrapper } = mountDesktop({ grid: [jellyfin, frigate] })
+		await settle()
+		const answers = []
+		wrapper.vm.$openAPI.appGrid.getAppGrid.mockImplementation(() => new Promise((resolve) => {
+			answers.push(resolve)
+		}))
+		const older = wrapper.vm.reloadCatalog()
+		await flushPromises()
+		const newer = wrapper.vm.reloadCatalog()
+		await flushPromises()
+		// Frigate was removed: the newer reading says so first
+		answers[1]({ data: { data: [jellyfin] } })
+		await newer
+		answers[0]({ data: { data: [jellyfin, frigate] } })
+		await older
+		const kept = JSON.parse(localStorage.getItem('recasaos.desktop.apps.anna'))
+		expect(kept.grid.map(app => app.name)).toEqual(['jellyfin'])
+	})
+
 	it('opens the start app once the list that lacked it has it', async () => {
 		sessionStorage.clear()
 		const saved = { ...emptyLayout(), startApp: 'jellyfin', openIn: { default: 'window', apps: {} } }
@@ -166,6 +188,29 @@ describe('the desktop', { timeout: 20000 }, () => {
 		await vi.advanceTimersByTimeAsync(10500)
 		await flushPromises()
 		expect(wrapper.vm.wm.list.map(win => win.ref)).toEqual(['jellyfin'])
+	})
+
+	it('keeps a start app chosen during the session for the next sign-in', async () => {
+		sessionStorage.clear()
+		const saved = { ...emptyLayout(), openIn: { default: 'window', apps: {} } }
+		const { wrapper } = mountDesktop({ saved })
+		await flushPromises()
+		// "Open when I sign in" on an app, then the list is read again
+		wrapper.vm.layout = { ...wrapper.vm.layout, startApp: 'jellyfin' }
+		await wrapper.vm.reloadCatalog()
+		await flushPromises()
+		expect(wrapper.vm.wm.list).toHaveLength(0)
+	})
+
+	it('closes a phone folder\'s sheet when its menu opens an app', async () => {
+		const { wrapper } = mountDesktop()
+		await settle()
+		wrapper.vm.width = 390
+		await settle()
+		const closeSheet = vi.spyOn(wrapper.vm.$refs.phone, 'closeSheet')
+		wrapper.vm.openAppMenu(wrapper.vm.byRef.jellyfin, { x: 10, y: 10 }, { where: 'phone' })
+		wrapper.vm.pick('open')
+		expect(closeSheet).toHaveBeenCalled()
 	})
 
 	it('does nothing with a folder menu whose folder was removed meanwhile', async () => {
@@ -418,6 +463,27 @@ describe('the desktop', { timeout: 20000 }, () => {
 		expect(new Set(shown.map(item => `${item.col}:${item.row}`)).size).toBe(2)
 		expect(shown.every(item => item.col < wrapper.vm.columns() && item.row < wrapper.vm.rows)).toBe(true)
 		window.innerWidth = 1024
+	})
+
+	it('never stores two icons in one cell when a folder drawn on a full screen is moved', async () => {
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		// every cell the window shows taken by an app, the folder past its edge
+		const cols = wrapper.vm.columns()
+		const rows = wrapper.vm.rows
+		const apps = []
+		for (let col = 0; col < cols; col++) {
+			for (let row = 0; row < rows; row++)
+				apps.push({ id: `a${col}-${row}`, kind: 'app', ref: (col + row) % 2 ? 'frigate' : 'jellyfin', col, row })
+		}
+		wrapper.vm.layout = { ...wrapper.vm.layout, view: { ...wrapper.vm.layout.view, autoArrange: false }, desktop: { items: [...apps, { id: 'f', kind: 'folder', ref: 'f1', col: cols + 3, row: 0 }] }, folders: { f1: { name: 'Media', items: [] } } }
+		const shownFolder = wrapper.vm.shownItems.find(item => item.id === 'f')
+		expect(shownFolder.col).toBeLessThan(wrapper.vm.columns())
+		// the folder is dropped on the first icon
+		wrapper.vm.moveIcon('f', { col: 0, row: 0 })
+		const cells = wrapper.vm.layout.desktop.items.map(item => `${item.col}:${item.row}`)
+		expect(new Set(cells).size).toBe(cells.length)
+		expect(wrapper.vm.layout.desktop.items.find(item => item.id === 'f')).toMatchObject({ col: 0, row: 0 })
 	})
 
 	it('swaps two icons in the cells they are seen in, not the ones stored for a wider window', async () => {
