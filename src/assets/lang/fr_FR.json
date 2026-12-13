@@ -3257,7 +3257,6 @@
   "RAM": "RAM",
   "Pin to Start": "Épingler au menu Démarrer",
   "Unpin from Start": "Détacher du menu Démarrer",
-  "{app} does not let itself be shown inside the dashboard.": "{app} ne se laisse pas afficher dans le tableau de bord.",
   "Admin tools": "Outils d’administration",
   "Drag apps onto this folder's icon to add them.": "Glissez des applications sur l’icône de ce dossier pour les y ajouter.",
   "{app} is stopped": "{app} est arrêtée",
