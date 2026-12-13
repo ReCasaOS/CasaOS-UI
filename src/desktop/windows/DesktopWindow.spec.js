@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { readFileSync } from 'node:fs'
 import { flushPromises, mount } from '@vue/test-utils'
 import Buefy from 'buefy'
 import { describe, expect, it, vi } from 'vitest'
@@ -100,6 +101,38 @@ describe('a window on the desktop', () => {
 		expect([wm.list[0].x, wm.list[0].y]).toEqual([x, y])
 	})
 
+	it('moves only with the finger that started the drag', async () => {
+		const { wm, wrapper } = setup()
+		const bar = wrapper.find('.dk-win-bar')
+		bar.element.setPointerCapture = vi.fn()
+		await bar.trigger('pointerdown', { button: 0, pointerId: 1, clientX: 300, clientY: 100 })
+		const { x, y } = wm.list[0]
+		window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 2, clientX: 600, clientY: 300 }))
+		expect([wm.list[0].x, wm.list[0].y]).toEqual([x, y])
+		window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 350, clientY: 150 }))
+		expect([wm.list[0].x, wm.list[0].y]).toEqual([x + 50, y + 50])
+		window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }))
+	})
+
+	it('keeps nothing of an answer that comes after the account signed out', async () => {
+		const { forgetDesktop } = await import('../forget')
+		const { refusesFrame } = await import('../apps/refusals')
+		let answer
+		const check = vi.fn(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		setup('app', { check })
+		forgetDesktop()
+		answer({ data: { data: { embeddable: false, reason: 'x-frame-options' } } })
+		await flushPromises()
+		expect(refusesFrame('http://box:8096/')).toBe(false)
+	})
+
+	it('lets a click in the page of a window behind raise it', () => {
+		const style = readFileSync('src/desktop/windows/DesktopWindow.vue', 'utf8').replace(/\r\n/g, '\n')
+		expect(style).toMatch(/\.dk-win:not\(\.is-focused\) \.dk-win-body iframe \{\n\tpointer-events: none;/)
+	})
+
 	it('a right-click on the bar starts nothing: a later resize does not snap', async () => {
 		const { wrapper } = setup()
 		await wrapper.find('.dk-win-bar').trigger('pointerdown', { button: 2, pointerId: 1 })
@@ -112,7 +145,7 @@ describe('a window on the desktop', () => {
 		const bar = wrapper.find('.dk-win-bar')
 		bar.element.setPointerCapture = vi.fn()
 		await bar.trigger('pointerdown', { button: 0, pointerId: 1, clientX: 500, clientY: 100 })
-		window.dispatchEvent(new PointerEvent('pointermove', { clientX: 2, clientY: 400 }))
+		window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 2, clientY: 400 }))
 		await flushPromises()
 		expect(wrapper.find('.dk-snap-preview').exists()).toBe(false)
 		vi.advanceTimersByTime(450)

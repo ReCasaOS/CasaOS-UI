@@ -35,7 +35,7 @@ export function toolMode(layout, app) {
  *
  * @param {object} app a DesktopApp with a url
  * @param {object} layout the account's layout
- * @param {{ inIframe?: boolean, exceptions: string[] }} [preference] the dashboard's app launching setting ("open installed apps in a new tab" and its exceptions)
+ * @param {{ inIframe?: boolean, installedInNewTab?: boolean, exceptions: string[] }} [preference] the dashboard's app launching setting ("open installed apps in a new tab" and its exceptions)
  * @returns {'window'|'tab'|'self'} where it opens
  */
 export function opensIn(app, layout, preference) {
@@ -43,14 +43,14 @@ export function opensIn(app, layout, preference) {
 	if (mode !== 'window')
 		return mode
 	const kept = preference && !layout.openIn.apps[app.ref]
-		&& shouldOpenInNewWindow(app.raw, { inIframe: preference.inIframe !== false, exceptions: preference.exceptions })
+		&& shouldOpenInNewWindow(app.raw, { ...preference, inIframe: preference.inIframe !== false })
 	return kept || refusesFrame(app.url) ? 'tab' : 'window'
 }
 
 /**
  * @param {object} app a DesktopApp
  * @param {object} layout the account's layout
- * @param {{ inIframe?: boolean, exceptions: string[] }} [preference] the dashboard's app launching setting ("open installed apps in a new tab" and its exceptions)
+ * @param {{ inIframe?: boolean, installedInNewTab?: boolean, exceptions: string[] }} [preference] the dashboard's app launching setting ("open installed apps in a new tab" and its exceptions)
  * @returns {boolean} whether its icon should say that it opens in a new tab
  */
 export function opensInTab(app, layout, preference) {
@@ -80,8 +80,11 @@ export function launch(app, layout, ctx) {
 		return { opened: 'tool' }
 	}
 	if (app.kind === 'app' && app.status === 'stopped') {
-		if (!ctx.canWrite)
+		// the launcher starts a compose app: a bare container is started from its Classic card
+		if (!ctx.canWrite || app.raw?.app_type === 'container')
 			return { opened: 'none', reason: 'stopped' }
+		if (!app.url)
+			return { opened: 'none', reason: 'no-web-ui' }
 		ctx.emit(events.OPEN_APP_LAUNCHER, app.raw)
 		return { opened: 'launcher' }
 	}

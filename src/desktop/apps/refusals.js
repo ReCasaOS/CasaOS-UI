@@ -31,8 +31,10 @@ function write() {
 	}
 }
 
+// a page left open past a month counts the month too
 export function refusesFrame(url) {
-	return Boolean(url && known[url])
+	const at = url && known[url]
+	return Boolean(at && Date.now() - at < KEEP)
 }
 
 export function rememberRefusal(url) {

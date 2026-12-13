@@ -8,6 +8,37 @@ function barReachable(win, width, height) {
 	return win.y >= 0 && win.y + 44 <= height - TASKBAR && visible >= 120
 }
 
+describe('windows on a desktop that changes size', () => {
+	it('keeps a snapped quarter its size, under the least size of a window', () => {
+		const wm = createWindowManager({ width: 1000, height: 500 })
+		const id = wm.open(app('a'))
+		wm.snap(id, 'bottom-right')
+		wm.viewport(1000, 500)
+		const win = wm.list[0]
+		expect([win.x, win.y, win.w, win.h]).toEqual([500, 220, 500, 220])
+	})
+
+	it('gives a snapped window back a place on screen when the desktop shrank meanwhile', () => {
+		const wm = createWindowManager({ width: 1920, height: 1080 })
+		const id = wm.open(app('a'))
+		wm.move(id, 1500, 700)
+		wm.snap(id, 'left')
+		wm.viewport(1000, 600)
+		wm.toggleMax(id)
+		expect(barReachable(wm.list[0], 1000, 600)).toBe(true)
+	})
+
+	it('stays dragging while a second window is dragged', () => {
+		const wm = createWindowManager({ width: 1440, height: 900 })
+		wm.setDragging(true)
+		wm.setDragging(true)
+		wm.setDragging(false)
+		expect(wm.dragging).toBe(true)
+		wm.setDragging(false)
+		expect(wm.dragging).toBe(false)
+	})
+})
+
 describe('windows on the desktop', () => {
 	it('opens an app once: a second open focuses the window it has', () => {
 		const wm = createWindowManager({ width: 1440, height: 900 })

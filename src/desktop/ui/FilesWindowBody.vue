@@ -32,7 +32,9 @@ export default {
 		this.guards = []
 		for (const [where, name] of GUARDED) {
 			const target = targetOf(where)
-			let owner = Object.getPrototypeOf(target)
+			// window's handler properties are its own, document's come from its prototype
+			const own = Object.getOwnPropertyDescriptor(target, name)
+			let owner = target
 			while (owner && !Object.getOwnPropertyDescriptor(owner, name))
 				owner = Object.getPrototypeOf(owner)
 			const native = owner && Object.getOwnPropertyDescriptor(owner, name)
@@ -45,7 +47,7 @@ export default {
 					native?.set?.call(target, guarded)
 				},
 			})
-			this.guards.push({ target, name, native })
+			this.guards.push({ target, name, native, own })
 		}
 		// where the last press was: a paste or a key aimed at the page itself counts as Files' only
 		// when the person was last in Files
@@ -64,9 +66,12 @@ export default {
 	},
 	beforeUnmount() {
 		document.removeEventListener('pointerdown', this.onPress, true)
-		for (const { target, name, native } of this.guards) {
+		for (const { target, name, native, own } of this.guards) {
 			native?.set?.call(target, null)
-			delete target[name]
+			if (own)
+				Object.defineProperty(target, name, own)
+			else
+				delete target[name]
 		}
 	},
 	methods: {

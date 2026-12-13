@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
-import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import events from '@/events/events'
 import FilesWindowBody from './FilesWindowBody.vue'
 
@@ -18,7 +18,26 @@ function body(props = {}) {
 	return { wrapper, $emit }
 }
 
+// one Files window at a time, as on the desktop (a second open focuses the first)
+enableAutoUnmount(afterEach)
+
 describe('files in a window', () => {
+	it('hands a viewer\'s window.onkeyup to the browser, and gives the page its own property back', () => {
+		const before = Object.getOwnPropertyDescriptor(window, 'onkeyup')
+		const set = vi.fn()
+		const native = { configurable: true, enumerable: true, get: () => null, set }
+		Object.defineProperty(window, 'onkeyup', native)
+		const { wrapper } = body()
+		window.onkeyup = () => {}
+		expect(set).toHaveBeenLastCalledWith(expect.any(Function))
+		wrapper.unmount()
+		expect(Object.getOwnPropertyDescriptor(window, 'onkeyup').set).toBe(set)
+		if (before)
+			Object.defineProperty(window, 'onkeyup', before)
+		else
+			delete window.onkeyup
+	})
+
 	it('holds the dashboard\'s file browser and tells it it is shown', async () => {
 		const { wrapper, $emit } = body()
 		await flushPromises()
