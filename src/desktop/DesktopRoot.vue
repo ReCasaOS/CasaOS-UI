@@ -127,6 +127,7 @@ export default {
 			emptyWaiting: false, // the box keeps no layout, and the whole app list is awaited to make one
 			partialSeed: null, // a first desktop made from an incomplete list, as it was made
 			signInApp: null, // the app to open at this sign-in, as the layout first read said: one chosen later waits for the next
+			signInAppTaken: false,
 			selected: null,
 			startOpen: false,
 			startQuery: '', // a letter typed on the desktop, to search with
@@ -368,7 +369,10 @@ export default {
 			next = this.pruned(next)
 		this.layout = next
 		this.loaded = true
-		this.signInApp = next.startApp || null
+		// the sign-in's app, from the account's own layout (its cached copy too), not from the stand-in
+		// drawn while the box cannot be read: that one waits for readAgain
+		if (source !== 'empty')
+			this.takeSignInApp(next)
 		this.openStartApp()
 		this.appsTimer = setTimeout(() => this.appsPoller.start(), 10000)
 		// the box could not be read: asked again until it answers
@@ -536,6 +540,7 @@ export default {
 			if (source === 'newer') {
 				this.newer = true
 				this.layout = layout
+				this.takeSignInApp(layout)
 				this.tellNewer()
 				return
 			}
@@ -545,6 +550,8 @@ export default {
 				this.layout = this.catalogComplete ? this.pruned(layout) : layout
 				this.partialSeed = null
 				this.markRead()
+				this.takeSignInApp(layout)
+				this.openStartApp()
 				return
 			}
 			// the box keeps nothing yet: the desktop shown meanwhile becomes the account's (the whole
@@ -780,8 +787,18 @@ export default {
 			this.pick(action)
 		},
 		// the account's start app, once per sign-in (this browser tab's session)
+		// once per sign-in, from the first layout of the account's own: a choice made later waits
+		takeSignInApp(layout) {
+			if (this.signInAppTaken)
+				return
+			this.signInAppTaken = true
+			this.signInApp = layout.startApp || null
+		},
 		openStartApp() {
-			// the sign-in's own app, still chosen: not one picked during this session
+			// the sign-in's own app, still chosen: not one picked during this session; and only from a
+			// whole list the box just gave, never from the copy drawn until it answers
+			if (!this.catalogComplete || this.catalogCached)
+				return
 			const ref = this.signInApp
 			const app = ref && ref === this.layout.startApp && this.byRef[ref]
 			const key = `recasaos.desktop.started.${this.username}`

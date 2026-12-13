@@ -149,6 +149,8 @@ export function cachedCatalog(vm, username) {
 export async function loadCatalog(vm, username) {
 	let complete = vm.$store.state?.roleConfirmed !== false
 	const forgotten = timesForgotten()
+	// when this reading was asked: the account's tabs share the kept list, the latest asked stays
+	const askedAt = Date.now()
 	const failed = () => {
 		complete = false
 		return []
@@ -169,7 +171,10 @@ export async function loadCatalog(vm, username) {
 		if (!complete || !username || vm.$store.state?.user?.username !== username || timesForgotten() !== forgotten)
 			return
 		try {
-			localStorage.setItem(cacheKey(username), JSON.stringify({ grid, links, logs }))
+			const kept = JSON.parse(localStorage.getItem(cacheKey(username)) || 'null')
+			if (kept?.askedAt > askedAt)
+				return
+			localStorage.setItem(cacheKey(username), JSON.stringify({ grid, links, logs, askedAt }))
 		} catch {
 			// a full or blocked storage only costs the quick first paint
 		}
