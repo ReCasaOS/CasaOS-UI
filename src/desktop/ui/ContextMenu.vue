@@ -41,6 +41,14 @@ export default {
 			return { left: `${left}px`, top: `${top}px`, width: `${WIDTH}px` }
 		},
 	},
+	watch: {
+		// a menu opened over another (touch) keeps this component: measure the new rows, not the old
+		rows() {
+			this.$nextTick(() => {
+				this.height = this.$refs.menu?.offsetHeight ?? 0
+			})
+		},
+	},
 	mounted() {
 		this.height = this.$refs.menu.offsetHeight
 		this.buttons()[0]?.focus()

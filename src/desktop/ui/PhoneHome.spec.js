@@ -103,6 +103,35 @@ describe('the phone home screen', () => {
 		wrapper.unmount()
 	})
 
+	it('keeps an open folder sheet in step with the catalogue, and opens the current app', async () => {
+		const wrapper = phone()
+		await wrapper.findAll('.dk-phone-grid .dk-icon')[0].trigger('click')
+		const fresh = { ...catalog, jellyfin: { ...catalog.jellyfin, title: 'JELLYFIN 2' } }
+		await wrapper.setProps({ catalog: fresh })
+		expect(wrapper.findAll('.dk-phone-sheet .dk-icon-label').map(l => l.text())).toEqual(['JELLYFIN 2', 'STREMIO'])
+		await wrapper.findAll('.dk-phone-sheet .dk-icon')[0].trigger('click')
+		expect(wrapper.emitted('open')[0][0]).toMatchObject({ ref: 'jellyfin', title: 'JELLYFIN 2' })
+	})
+
+	it('closes the folder sheet on request, as Done does, and gives the focus back', async () => {
+		const wrapper = mount(PhoneHome, {
+			attachTo: document.body,
+			props: { layout, catalog, stats: { available: false }, now: new Date(2026, 11, 8, 9, 30) },
+			global: { plugins: [Buefy, i18n] },
+		})
+		const folder = wrapper.findAll('.dk-phone-grid .dk-icon')[0].element
+		folder.focus()
+		folder.click()
+		await wrapper.vm.$nextTick()
+		await wrapper.vm.$nextTick()
+		expect(wrapper.find('.dk-phone-sheet').exists()).toBe(true)
+		wrapper.vm.closeSheet()
+		await wrapper.vm.$nextTick()
+		expect(wrapper.find('.dk-phone-sheet').exists()).toBe(false)
+		expect(document.activeElement).toBe(folder)
+		wrapper.unmount()
+	})
+
 	it('shows the box\'s figures only to an account that may read them', () => {
 		expect(phone().find('.dk-phone-stats').exists()).toBe(false)
 		const stats = { available: true, sample: { cpu: { percent: 14 }, mem: { percent: 45 }, disk: { used: 1, size: 4 }, gpus: [] } }

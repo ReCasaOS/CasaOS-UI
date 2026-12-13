@@ -32,6 +32,20 @@ describe('a right-click menu', () => {
 		wrapper.unmount()
 	})
 
+	it('measures again when its rows change, so a longer menu stays on the screen', async () => {
+		let tall = 100
+		const spy = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => tall)
+		const wrapper = mount(ContextMenu, { props: { rows, x: 10, y: window.innerHeight - 150 }, attachTo: document.body, global: { plugins: [i18n] } })
+		expect(wrapper.find('[role="menu"]').element.style.top).toBe(`${window.innerHeight - 150}px`)
+		tall = 400
+		await wrapper.setProps({ rows: [...rows] })
+		await wrapper.vm.$nextTick()
+		await wrapper.vm.$nextTick()
+		expect(wrapper.find('[role="menu"]').element.style.top).toBe(`${window.innerHeight - 8 - 400}px`)
+		wrapper.unmount()
+		spy.mockRestore()
+	})
+
 	it('picks the row clicked', async () => {
 		const wrapper = menu()
 		await wrapper.findAll('[role="menuitemradio"]')[1].trigger('click')

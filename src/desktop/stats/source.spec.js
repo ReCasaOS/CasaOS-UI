@@ -129,6 +129,27 @@ describe('the figures as they come', () => {
 		expect(stats.speed).toBe(null)
 	})
 
+	it('moves to the busier card when no card is marked as the default route', () => {
+		const { stats } = source()
+		// eth0 is idle, eth1 moves 100000 B/s: eth1 is the one followed once it clearly leads
+		const none = at => ({ sys_net: JSON.stringify(two(at).map(card => ({ ...card, default: false, bytesRecv: card.name === 'eth1' ? (at - 100) * 100000 : 0 }))) })
+		for (const at of [100, 105, 110, 115])
+			stats.onSocket({ Properties: none(at) })
+		expect(stats.speed.down).toBe(100000)
+	})
+
+	it('drops a reply that a newer socket sample overtook', async () => {
+		const { stats, getUtilization } = source()
+		let answer
+		getUtilization.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
+		stats.start()
+		stats.onSocket({ Properties: socket(150) })
+		answer({ data: { data: { ...rest(100), cpu: { ...cpu, percent: 99 } } } })
+		await vi.advanceTimersByTimeAsync(0)
+		expect(stats.sample.cpu.percent).toBe(14)
+		stats.stop()
+	})
+
 	it('says the figures are old after 30 seconds without a sample, and new again with one', async () => {
 		let t = 0
 		const { stats, getUtilization } = source({ clock: () => t })
