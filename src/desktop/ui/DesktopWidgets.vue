@@ -31,11 +31,13 @@ export default {
 <style scoped>
 .dk-widgets {
 	position: absolute;
-	top: 28px;
+	/* under the clock, beside the This box panel (ThisBoxPanel: top 298px): higher, the clock's digits reach it */
+	top: 298px;
 	right: 440px;
 	z-index: 4;
 	width: 320px;
-	max-height: calc(100% - 110px);
+	/* above the taskbar */
+	max-height: calc(100% - 298px - 80px);
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
