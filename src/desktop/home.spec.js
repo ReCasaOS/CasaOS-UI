@@ -1,13 +1,29 @@
-import { describe, expect, it, vi } from 'vitest'
+// @vitest-environment happy-dom
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { chooseDashboardStyle } from '@/components/dashboard/dashboardChoice'
 import { desktopHome } from './home'
 
 const isDesktop = (username, barData) => desktopHome.computed.isDesktop.call({ $store: { state: { user: { username } } }, barData })
 
 describe('switching the dashboard', () => {
+	beforeEach(() => {
+		localStorage.setItem('user', JSON.stringify({ username: 'anna' }))
+	})
+	const $store = { state: { user: { username: 'anna' } } }
+
+	it('writes nothing for an account the browser is no longer signed in as', async () => {
+		const page = { $store, barData: { dashboard_style: 'desktop' }, $api: { users: { setCustomStorage: vi.fn() } } }
+		// another tab signed in as bob
+		localStorage.setItem('user', JSON.stringify({ username: 'bob' }))
+		await desktopHome.methods.setDashboardStyle.call(page, 'beta')
+		expect(page.$api.users.setCustomStorage).not.toHaveBeenCalled()
+		expect(page.barData.dashboard_style).toBe('beta')
+	})
+
 	it('keeps a style chosen while the box was saving an earlier one', async () => {
 		let answer
-		const page = { barData: { dashboard_style: 'desktop' }, $api: { users: { setCustomStorage: vi.fn(() => new Promise((resolve) => {
+		const page = { $store, barData: { dashboard_style: 'desktop' }, $api: { users: { setCustomStorage: vi.fn(() => new Promise((resolve) => {
 			answer = resolve
 		})) } } }
 		const saving = desktopHome.methods.setDashboardStyle.call(page, 'beta')

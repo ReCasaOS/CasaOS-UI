@@ -170,7 +170,10 @@ describe('loading the apps', () => {
 			$baseIp: '10.0.0.2',
 		}
 		expect(cachedCatalog(vm, 'anna')).toEqual([])
-		await loadCatalog(vm, 'anna')
+		const reading = await loadCatalog(vm, 'anna')
+		// kept only once the desktop takes this reading as the one it uses
+		expect(cachedCatalog(vm, 'anna')).toEqual([])
+		reading.keep()
 		expect(cachedCatalog(vm, 'anna').map(app => app.ref)).toContain('jellyfin')
 		expect(cachedCatalog(vm, 'bob')).toEqual([])
 		vi.unstubAllGlobals()
@@ -193,13 +196,16 @@ describe('loading the apps', () => {
 		let reading = loadCatalog(vm, 'anna')
 		vm.$store.state.roleConfirmed = false
 		answer({ data: { data: [jellyfin] } })
-		expect((await reading).complete).toBe(false)
+		const first = await reading
+		expect(first.complete).toBe(false)
+		first.keep()
+		expect(cachedCatalog(vm, 'anna')).toEqual([])
 		// signed out and in again before the answer: the old reading writes nothing back
 		vm.$store.state.roleConfirmed = true
 		reading = loadCatalog(vm, 'anna')
 		forgetDesktop()
 		answer({ data: { data: [jellyfin] } })
-		await reading
+		;(await reading).keep()
 		expect(cachedCatalog(vm, 'anna')).toEqual([])
 		vi.unstubAllGlobals()
 	})

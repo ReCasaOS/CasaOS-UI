@@ -2,7 +2,7 @@
 	<div ref="root" class="desktop-root" :class="{ 'is-phone': isPhone, 'is-dragging': wm.dragging, 'is-big-text': look.biggerText, 'is-high-contrast': look.highContrast, 'is-light': isLight, 'is-own-wall': layout.wallpaper === 'mine' }" :data-theme="layout.theme" :style="accentStyle" @click="onClick" @contextmenu.prevent.stop="openDeskMenu" @pointerdown.capture="onPress" @keydown.esc="onEscape">
 		<NightScene v-if="layout.wallpaper === 'scene'" :theme="layout.theme" />
 
-		<PhoneHome v-if="isPhone" :badges="badges" :catalog="byRef" :layout="layout" :locale="dateLocale" :now="now" :running="running" :stats="stats" :total="appCount"
+		<PhoneHome v-if="isPhone" ref="phone" :badges="badges" :catalog="byRef" :layout="layout" :locale="dateLocale" :now="now" :running="running" :stats="stats" :total="appCount"
 			@menu="(app, pos) => openAppMenu(app, pos, { where: 'phone' })" @open="openApp" />
 
 		<DeskClock v-if="!isPhone" class="dk-clock-place" :locale="dateLocale" :now="now" :running="running" :total="appCount" />
@@ -126,6 +126,7 @@ export default {
 			newer: false, // the box keeps a layout of a newer desktop: never saved over
 			emptyWaiting: false, // the box keeps no layout, and the whole app list is awaited to make one
 			partialSeed: null, // a first desktop made from an incomplete list, as it was made
+			signInApp: null, // the app to open at this sign-in, as the layout first read said: one chosen later waits for the next
 			selected: null,
 			startOpen: false,
 			startQuery: '', // a letter typed on the desktop, to search with
@@ -326,7 +327,7 @@ export default {
 			this.catalog = quick
 			this.catalogCached = true
 		}
-		const [{ apps, complete: read, present }, { layout, source }] = await Promise.all([
+		const [{ apps, complete: read, present, keep }, { layout, source }] = await Promise.all([
 			loadCatalog(this, this.username),
 			loadLayout(this.$api, this.username, { onCached: (cached) => {
 				if (!this.loaded)
@@ -344,6 +345,7 @@ export default {
 				this.catalogCached = false
 				this.catalogPresent = present
 			}
+			keep?.()
 			this.catalogComplete = read
 		}
 		const complete = this.catalogComplete
@@ -366,6 +368,7 @@ export default {
 			next = this.pruned(next)
 		this.layout = next
 		this.loaded = true
+		this.signInApp = next.startApp || null
 		this.openStartApp()
 		this.appsTimer = setTimeout(() => this.appsPoller.start(), 10000)
 		// the box could not be read: asked again until it answers
@@ -580,9 +583,11 @@ export default {
 			// several readings may be under way (the poller, an update that ended): only the one asked
 			// last counts, whichever answers last
 			const asked = (this.catalogAsked = (this.catalogAsked || 0) + 1)
-			let { apps, complete, present } = await loadCatalog(this, this.username)
+			let { apps, complete, present, keep } = await loadCatalog(this, this.username)
 			if (this.$.isUnmounted || asked !== this.catalogAsked)
 				return
+			// the reading used is the one kept for the next first paint: not an older one answering last
+			keep?.()
 			// A list that suddenly holds no app at all, where there were some, is more likely the box
 			// restarting its app service than every app uninstalled at once: it is believed the second
 			// time in a row, and until then drops nothing from the desktop.
@@ -776,8 +781,9 @@ export default {
 		},
 		// the account's start app, once per sign-in (this browser tab's session)
 		openStartApp() {
-			const ref = this.layout.startApp
-			const app = ref && this.byRef[ref]
+			// the sign-in's own app, still chosen: not one picked during this session
+			const ref = this.signInApp
+			const app = ref && ref === this.layout.startApp && this.byRef[ref]
 			const key = `recasaos.desktop.started.${this.username}`
 			try {
 				if (!app || sessionStorage.getItem(key))
@@ -890,11 +896,21 @@ export default {
 			const there = shown.find(item => item.id !== id && item.col === cell.col && item.row === cell.row)
 			if (!from)
 				return
-			const items = this.layout.desktop.items.map((item) => {
+			const key = c => `${c.col}:${c.row}`
+			const stored = this.layout.desktop.items
+			const moving = stored.find(item => item.id === id)
+			const other = there && stored.find(item => item.id === there.id)
+			// the cells now given out, and those the two icons leave: an icon drawn elsewhere (a folder
+			// past the edge of a full screen) may be stored in a cell given out, and takes a freed one
+			const given = new Set([key(cell), ...(there ? [key(from)] : [])])
+			const freed = [moving, other].filter(item => item && !given.has(key(item))).map(item => ({ col: item.col, row: item.row }))
+			const items = stored.map((item) => {
 				if (item.id === id)
 					return { ...item, col: cell.col, row: cell.row }
 				if (item.id === there?.id)
 					return { ...item, col: from.col, row: from.row }
+				if (given.has(key(item)) && freed.length)
+					return { ...item, ...freed.shift() }
 				return item
 			})
 			this.change({ ...this.layout, desktop: { items } })
@@ -1025,6 +1041,8 @@ export default {
 				case 'leave':
 					return this.$emit('leave')
 				case 'open':
+					// an app opened from a phone folder's menu is not left under that folder's sheet
+					this.$refs.phone?.closeSheet?.()
 					return target.item ? this.openItem(target.item) : this.openApp(target.app)
 				case 'openIn':
 					// "in a window" again: what was found of the app is forgotten, the window asks anew
@@ -1220,13 +1238,14 @@ export default {
 	padding: 0 4px;
 }
 
-/* Daylight's wall is a light sky: what sits straight on it (the clock, its date, on a phone too) stays dark */
-.desktop-root.is-high-contrast[data-theme='daylight'] {
+/* Daylight's wall is a light sky: what sits straight on it (the clock, its date, on a phone too) stays
+   dark. Over the account's own wallpaper the light words stay (desktop.scss, is-own-wall) */
+.desktop-root.is-high-contrast[data-theme='daylight']:not(.is-own-wall) {
 	--dk-on-wall: #0b1730;
 }
 
-.desktop-root.is-high-contrast[data-theme='daylight'] :deep(.desk-date),
-.desktop-root.is-high-contrast[data-theme='daylight'] :deep(.dk-phone-date) {
+.desktop-root.is-high-contrast[data-theme='daylight']:not(.is-own-wall) :deep(.desk-date),
+.desktop-root.is-high-contrast[data-theme='daylight']:not(.is-own-wall) :deep(.dk-phone-date) {
 	color: var(--dk-on-wall);
 }
 

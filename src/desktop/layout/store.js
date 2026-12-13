@@ -1,6 +1,7 @@
 // Loading and saving an account's desktop layout: the box keeps it (the account's `desktop`
 // key), the browser keeps a copy only to paint the desktop before the box answers.
 import { onForget, timesForgotten } from '../forget'
+import { signedInAs } from '../signedIn'
 import { emptyLayout, LAYOUT_VERSION, MAX_LAYOUT_CHARS, migrateLayout } from './schema'
 
 const STORAGE_KEY = 'desktop'
@@ -16,17 +17,6 @@ const stampOf = layout => (layout ? `${layout.rev}:${layout.nonce || ''}` : null
 const newNonce = () => Math.random().toString(36).slice(2, 12)
 // the looks at the box under way per account: only the one asked last may be kept
 const looks = new Map()
-
-// The box answers for the account the browser is signed in as now: a sign-in as someone else in
-// another tab changes it under this page. Nothing is read into, nor written from, another account.
-function signedInAs(username) {
-	try {
-		const user = JSON.parse(localStorage.getItem('user') || 'null')
-		return !user?.username || user.username === username
-	} catch {
-		return true
-	}
-}
 
 /**
  * What the box keeps for the account, read for a save or a look: its layout's stamp and the layout.
@@ -332,9 +322,11 @@ export async function newerLayout(api, username) {
 	const asked = timesForgotten()
 	const look = (looks.get(username) || 0) + 1
 	looks.set(username, look)
+	// a save this page finished meanwhile moves what it knows: this look may predate it
+	const before = known.get(username)
 	const box = await readBox(api)
 	// a later look answered first: this older answer is not kept
-	if (look !== looks.get(username))
+	if (look !== looks.get(username) || known.get(username) !== before)
 		return null
 	if (!box || !box.layout || box.stamp === known.get(username) || pending.has(username) || sending.has(username) || asked !== timesForgotten() || !signedInAs(username))
 		return null

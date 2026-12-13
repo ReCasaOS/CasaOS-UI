@@ -16,6 +16,8 @@ const withTooltips = tooltips => ({ ...emptyLayout(), tooltips })
 
 beforeEach(() => {
 	localStorage.clear()
+	// the browser is signed in as the account the tests read and save for
+	localStorage.setItem('user', JSON.stringify({ username: 'anna' }))
 	forgetKnown()
 })
 afterEach(() => vi.useRealTimers())
@@ -318,7 +320,41 @@ describe('leaving the page with a change not yet saved', () => {
 		expect(flushLayout('anna', send)).toBe(false)
 		await vi.advanceTimersByTimeAsync(1000)
 		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
+	})
+
+	it('sends nothing while no user is stored, as in a sign-in under way in another tab', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-2')
+		const api = box({ ...withTooltips(true), rev: 1 })
+		await loadLayout(api, 'anna')
+		saveLayout(api, 'anna', withTooltips(false))
+		// the other tab stored its token, not yet its user
 		localStorage.removeItem('user')
+		const send = vi.fn(async () => ({}))
+		expect(flushLayout('anna', send)).toBe(false)
+		expect(send).not.toHaveBeenCalled()
+		// nor does the half-second save
+		await vi.advanceTimersByTimeAsync(1000)
+		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
+	})
+
+	it('drops a look at the box that a save of this page finished under', async () => {
+		vi.useFakeTimers()
+		const api = box({ ...withTooltips(true), rev: 1 })
+		await loadLayout(api, 'anna')
+		let answer
+		api.users.getCustomStorage.mockImplementationOnce(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		// the page is shown again: a look starts, slow
+		const look = newerLayout(api, 'anna')
+		// meanwhile a change is saved (the save reads the box itself, then writes)
+		const saved = saveLayout(api, 'anna', withTooltips(false))
+		await vi.advanceTimersByTimeAsync(500)
+		await expect(saved).resolves.toBe(true)
+		// the look's answer predates that save: it must not bring the older layout back
+		answer({ data: { success: 200, data: { ...withTooltips(true), rev: 1, nonce: 'old' } } })
+		await expect(look).resolves.toBe(null)
 	})
 
 	it('keeps a save already on its way from writing an older layout over the one sent at leaving', async () => {
