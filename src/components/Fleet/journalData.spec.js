@@ -25,6 +25,7 @@ describe('a journal line', () => {
 		expect(line).toMatchObject({ text: 'Virtual machine win11 restarted', result: 'Succeeded', tone: 'success' })
 		expect(lineOf({ kind: 'action', route: 'POST /v1/sys/update', result: 'offline' }, t)).toMatchObject({ text: 'ReCasaOS update started', result: 'Box offline', tone: 'danger' })
 		expect(lineOf({ kind: 'action', route: 'POST /v1/sys/update', status: 409 }, t).result).toBe('Refused (409)')
+		expect(lineOf({ kind: 'action', route: 'POST /v1/sys/update', result: 'cancelled' }, t)).toMatchObject({ result: 'Sent, answer not seen', tone: '' })
 	})
 
 	it('has a sentence for a route, a result or a kind of a newer core', () => {

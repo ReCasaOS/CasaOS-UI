@@ -40,7 +40,7 @@ export function durationText(fromIso, toIso, t) {
 // An action's result: what the box answered, or why it did not. tone: success, danger or ''.
 export function resultOf(e, t) {
 	if (e.result) {
-		return { text: t(JOURNAL_RESULT_WORDS[e.result] ?? JOURNAL_RESULT_WORDS.failed), tone: 'danger' }
+		return { text: t(JOURNAL_RESULT_WORDS[e.result] ?? JOURNAL_RESULT_WORDS.failed), tone: e.result === 'cancelled' ? '' : 'danger' }
 	}
 	if (e.status >= 200 && e.status < 300) {
 		return { text: t('Succeeded'), tone: 'success' }

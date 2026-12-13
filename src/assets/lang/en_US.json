@@ -4785,5 +4785,6 @@
   "Backup verification started": "Backup verification started",
   "Backup verification cancelled": "Backup verification cancelled",
   "Repository check of {target} started": "Repository check of {target} started",
-  "Verification schedule changed": "Verification schedule changed"
+  "Verification schedule changed": "Verification schedule changed",
+  "Sent, answer not seen": "Sent, answer not seen"
 }

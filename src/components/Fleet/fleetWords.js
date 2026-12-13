@@ -36,8 +36,8 @@ export const JOURNAL_WORDS = {
 	unknown: 'Something happened',
 }
 
-// why a relayed action got no answer
-export const JOURNAL_RESULT_WORDS = { offline: 'Box offline', busy: 'Box busy', timeout: 'No answer in time', failed: 'Failed' }
+// why a relayed action got no answer; `cancelled`: it reached the box, the page that sent it went away
+export const JOURNAL_RESULT_WORDS = { offline: 'Box offline', busy: 'Box busy', timeout: 'No answer in time', cancelled: 'Sent, answer not seen', failed: 'Failed' }
 
 // a relayed action, by the row of the master's relay table it went through; {target} is the row's {id}
 export const ACTION_WORDS = {
