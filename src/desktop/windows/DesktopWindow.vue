@@ -48,6 +48,7 @@
 // resize. An app's page goes in a frame (or, when the app refuses frames, a way to a tab); a
 // folder's content in the slot.
 import { rememberRefusal } from '../apps/refusals'
+import { timesForgotten } from '../forget'
 import { snapZone, TASKBAR } from './manager'
 
 // What the person is told, by the reason the box gives (AppManagement /web/frame-check), in the
@@ -98,6 +99,7 @@ export default {
 		async check(url) {
 			if (this.$store?.getters?.canWrite === false || !this.$api?.webFrame)
 				return
+			const forgotten = timesForgotten()
 			try {
 				const res = await this.$api.webFrame.check(url, window.location.origin)
 				const answer = res.data?.data
@@ -105,7 +107,7 @@ export default {
 					this.refused = answer.reason || 'x-frame-options'
 					// only the app's own refusal is kept: a certificate or plain HTTP under an HTTPS
 					// dashboard depends on how the dashboard was opened this time
-					if (KEPT_REFUSALS.includes(this.refused))
+					if (KEPT_REFUSALS.includes(this.refused) && timesForgotten() === forgotten)
 						rememberRefusal(url)
 				}
 			} catch {
@@ -154,6 +156,8 @@ export default {
 			this.busy = true
 			this.wm.setDragging(true)
 			this.onMove = (e) => {
+				if (e.pointerId !== this.pointerId)
+					return
 				apply(start, e.clientX - start.x, e.clientY - start.y)
 				if (this.moving)
 					this.watchZone(e)
@@ -304,6 +308,11 @@ export default {
 }
 
 .dk-win-body.is-busy iframe {
+	pointer-events: none;
+}
+
+/* a click in a window behind lands on its frame, which raises it: a page's frame would keep it */
+.dk-win:not(.is-focused) .dk-win-body iframe {
 	pointer-events: none;
 }
 

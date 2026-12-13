@@ -24,6 +24,22 @@ function context(over = {}) {
 
 beforeEach(() => forgetRefusals())
 
+describe('what the launch setting and the app say', () => {
+	it('opens every installed app in a tab when the setting says so', () => {
+		const preference = { inIframe: true, installedInNewTab: true, exceptions: [] }
+		expect(launch(jellyfin, emptyLayout(), context({ preference }))).toEqual({ opened: 'tab' })
+		expect(opensInTab(jellyfin, emptyLayout(), preference)).toBe(true)
+	})
+
+	it('starts no launcher for a stopped app without a web page, nor for a bare container', () => {
+		const ctx = context()
+		expect(launch({ ...jellyfin, status: 'stopped', url: null }, emptyLayout(), ctx)).toEqual({ opened: 'none', reason: 'no-web-ui' })
+		expect(launch({ ...jellyfin, status: 'stopped', raw: { name: 'bare', app_type: 'container' } }, emptyLayout(), ctx)).toEqual({ opened: 'none', reason: 'stopped' })
+		expect(ctx.emit).not.toHaveBeenCalled()
+		expect(launch({ ...jellyfin, status: 'stopped' }, emptyLayout(), ctx)).toEqual({ opened: 'launcher' })
+	})
+})
+
 describe('how an app opens', () => {
 	it('follows the account\'s choice for the app, else its default', () => {
 		const layout = { ...emptyLayout(), openIn: { default: 'self', apps: { jellyfin: 'tab' } } }

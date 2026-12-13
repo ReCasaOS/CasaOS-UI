@@ -50,7 +50,7 @@ const SIZES = { app: [760, 480], folder: [470, 330], monitor: [1080, 680], files
  */
 export function createWindowManager({ width, height, onSettle = () => {} }) {
 	// active: the window the person is working in; none after it is minimised or closed
-	const state = reactive({ list: [], width, height, z: 10, seq: 0, active: null, dragging: false })
+	const state = reactive({ list: [], width, height, z: 10, seq: 0, active: null, dragging: false, drags: 0 })
 
 	const find = id => state.list.find(win => win.id === id)
 
@@ -146,6 +146,8 @@ export function createWindowManager({ width, height, onSettle = () => {} }) {
 			return
 		if (win.snap) {
 			Object.assign(win, win.restore, { snap: null, restore: null, max: false })
+			// the desktop may have shrunk since it was snapped
+			clamp(win)
 			return
 		}
 		win.max = !win.max
@@ -220,10 +222,12 @@ export function createWindowManager({ width, height, onSettle = () => {} }) {
 				if (win.want)
 					Object.assign(win, win.want)
 			}
-			// a snapped window stays the half it was snapped to, at the new size
+			// a snapped window stays the half it was snapped to, at the new size, even under the
+			// least size of a window
 			if (win.snap && !win.max)
 				Object.assign(win, snapBox(win.snap))
-			clamp(win)
+			else
+				clamp(win)
 		}
 	}
 
@@ -234,8 +238,10 @@ export function createWindowManager({ width, height, onSettle = () => {} }) {
 			onSettle(win)
 	}
 
+	// counted: two fingers drag two windows, one lifting leaves the other dragging
 	function setDragging(on) {
-		state.dragging = Boolean(on)
+		state.drags = Math.max(0, state.drags + (on ? 1 : -1))
+		state.dragging = state.drags > 0
 	}
 
 	function top() {

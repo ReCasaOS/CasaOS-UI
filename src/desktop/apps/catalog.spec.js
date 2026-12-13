@@ -127,6 +127,34 @@ describe('loading the apps', () => {
 		vi.unstubAllGlobals()
 	})
 
+	it('is incomplete, and kept nowhere, when the account signs out while it is read', async () => {
+		const { forgetDesktop } = await import('../forget')
+		const kept = new Map()
+		vi.stubGlobal('localStorage', { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, String(value)), removeItem: key => kept.delete(key), key: () => null, length: 0 })
+		let answer
+		const vm = {
+			$openAPI: { appGrid: { getAppGrid: vi.fn(() => new Promise((resolve) => {
+				answer = resolve
+			})) } },
+			$api: { users: { getLinkAppDetail: vi.fn(async () => ({ data: { data: [] } })) } },
+			$store: { getters: family, state: { roleConfirmed: true, user: { username: 'anna' } } },
+			$baseIp: '10.0.0.2',
+		}
+		// signed out, rights withdrawn
+		let reading = loadCatalog(vm, 'anna')
+		vm.$store.state.roleConfirmed = false
+		answer({ data: { data: [jellyfin] } })
+		expect((await reading).complete).toBe(false)
+		// signed out and in again before the answer: the old reading writes nothing back
+		vm.$store.state.roleConfirmed = true
+		reading = loadCatalog(vm, 'anna')
+		forgetDesktop()
+		answer({ data: { data: [jellyfin] } })
+		await reading
+		expect(cachedCatalog(vm, 'anna')).toEqual([])
+		vi.unstubAllGlobals()
+	})
+
 	it('never opens a script address hidden by tabs, line breaks or control characters', () => {
 		const hosts = ['java\tscript:alert(1)', 'jav\nascript:alert(1)', '\u0001javascript:alert(1)', 'javascript\t:x', ' JaVaScRiPt:x', 'data:text/html,x']
 		const apps = buildCatalog({ grid: [], links: hosts.map((host, i) => ({ name: `l${i}`, type: 'LinkApp', host })), getters: family, lang: 'en_us', baseIp: 'b' })
