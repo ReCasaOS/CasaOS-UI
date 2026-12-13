@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest'
+import { journalPage } from '../../../mock/stats-stub/journal.js'
+import { ACTION_WORDS } from './fleetWords'
+import { byDay, dayKey, dayLabel, durationText, lineOf, merge, resultOf } from './journalData'
+
+// the key with its parameters filled in, as vue-i18n would in English
+const t = (key, params = {}) => key.replace(/\{(\w+)\}/g, (_, name) => params[name])
+
+describe('a journal line', () => {
+	it('says a box back with how long it was away, or without when nobody saw it leave', () => {
+		expect(lineOf({ kind: 'box_online', since: '2026-12-13T10:00:00Z', at: '2026-12-13T12:05:00Z' }, t)).toMatchObject({ icon: 'lan-connect', tone: 'success', text: 'Back online after 2 h 05 min' })
+		expect(lineOf({ kind: 'box_online', at: '2026-12-13T12:05:00Z' }, t).text).toBe('Back online')
+		expect(lineOf({ kind: 'box_offline', at: '2026-12-13T12:05:00Z' }, t)).toMatchObject({ text: 'Went offline', tone: 'danger' })
+	})
+
+	it('words the box events with their names', () => {
+		expect(lineOf({ kind: 'box_renamed', old: 'Office' }, t).text).toBe('Renamed from Office')
+		expect(lineOf({ kind: 'master_on', relay: 'https://r' }, t).text).toBe('Master role turned on over https://r')
+		expect(lineOf({ kind: 'master_on' }, t).text).toBe('Master role turned on')
+		expect(lineOf({ kind: 'relay_changed', relay: 'https://r' }, t).text).toBe('Relay changed to https://r')
+	})
+
+	it('words an action by its route, with its target and the box answer', () => {
+		const line = lineOf({ kind: 'action', route: 'POST /v2/virt_management/vms/{id}/reboot', target: 'win11', status: 200 }, t)
+		expect(line).toMatchObject({ text: 'Virtual machine win11 restarted', result: 'Succeeded', tone: 'success' })
+		expect(lineOf({ kind: 'action', route: 'POST /v1/sys/update', result: 'offline' }, t)).toMatchObject({ text: 'ReCasaOS update started', result: 'Box offline', tone: 'danger' })
+		expect(lineOf({ kind: 'action', route: 'POST /v1/sys/update', status: 409 }, t).result).toBe('Refused (409)')
+	})
+
+	it('has a sentence for a route, a result or a kind of a newer core', () => {
+		expect(lineOf({ kind: 'action', route: 'POST /v1/sys/power/off', result: 'lost' }, t)).toMatchObject({ text: 'An action was sent to the box', result: 'Failed' })
+		expect(lineOf({ kind: 'action_queued' }, t)).toMatchObject({ text: 'Something happened', icon: 'information-outline' })
+	})
+
+	it('keeps the alert sentence of a backup line', () => {
+		expect(lineOf({ kind: 'backup_problem', text: 'Backup of jarvis on Maison to GDrive failed.' }, t)).toMatchObject({ text: 'Backup of jarvis on Maison to GDrive failed.', tone: 'danger' })
+		expect(lineOf({ kind: 'backup_resolved' }, t).text).toBe('A backup problem is resolved')
+	})
+
+	it('words every row of the relay table that writes', () => {
+		// the table of pkg/fleet/allow.go, its writes; a new row falls back to the generic sentence
+		expect(Object.keys(ACTION_WORDS)).toHaveLength(15)
+		expect(Object.values(ACTION_WORDS).filter(w => w.includes('{target}'))).toHaveLength(7)
+	})
+})
+
+describe('the journal helpers', () => {
+	it('says durations', () => {
+		expect(durationText('2026-12-13T12:00:00Z', '2026-12-13T12:00:30Z', t)).toBe('less than a minute')
+		expect(durationText('2026-12-13T12:00:00Z', '2026-12-13T12:40:00Z', t)).toBe('40 min')
+		expect(durationText('2026-12-10T12:00:00Z', '2026-12-13T15:00:00Z', t)).toBe('3 d 3 h')
+		expect(durationText('', '2026-12-13T15:00:00Z', t)).toBe('')
+	})
+
+	it('says no result for an action with neither', () => {
+		expect(resultOf({}, t)).toEqual({ text: '', tone: '' })
+	})
+
+	it('groups by local day, newest first, and names today and yesterday', () => {
+		const now = new Date(2026, 11, 13, 15, 0)
+		const at = (d, h) => new Date(2026, 11, d, h).toISOString()
+		const days = byDay([{ id: 3, at: at(13, 9) }, { id: 2, at: at(12, 23) }, { id: 1, at: at(10, 1) }])
+		expect(days.map(d => [d.key, d.entries.length])).toEqual([['2026-12-13', 1], ['2026-12-12', 1], ['2026-12-10', 1]])
+		expect(days.map(d => dayLabel(d.key, now, t, 'en-US'))).toEqual(['Today', 'Yesterday', 'Thursday, December 10'])
+		expect(dayLabel(dayKey(new Date(2025, 0, 2).toISOString()), now, t, 'en-US')).toBe('Thursday, January 2, 2025')
+	})
+
+	it('merges pages by id, newest first', () => {
+		expect(merge([{ id: 5 }, { id: 4 }], [{ id: 6 }, { id: 4 }, { id: 3 }]).map(e => e.id)).toEqual([6, 5, 4, 3])
+	})
+})
+
+describe('the stub journal', () => {
+	it('pages like the core: before, limit, box', () => {
+		const now = new Date('2026-12-13T12:00:00Z')
+		const first = journalPage({}, now)
+		expect(first.entries).toHaveLength(50)
+		expect(first.more).toBe(true)
+		expect(first.entries[0].id).toBeGreaterThan(first.entries[1].id)
+		const next = journalPage({ before: first.entries.at(-1).id }, now)
+		expect(next.more).toBe(false)
+		expect(next.entries.at(-1).kind).toBe('master_on')
+		expect(journalPage({ box: 'b2', limit: 200 }, now).entries.every(e => e.box === 'b2')).toBe(true)
+	})
+})
