@@ -80,8 +80,12 @@ export default {
 			const dy = this.drag && this.drag.id === item.id ? this.drag.dy : 0
 			return { transform: `translate(${item.col * CELL_W + dx}px, ${item.row * CELL_H + dy}px)` }
 		},
+		// a second finger on a touchscreen neither starts another drag nor moves or ends this one
+		otherPointer(event) {
+			return event?.pointerId !== undefined && event.pointerId !== this.drag?.pointerId
+		},
 		down(event, item) {
-			if (event.button !== 0)
+			if (event.button !== 0 || this.drag)
 				return
 			// The pointer is captured only once the icon really moves (moveDrag): captured from the
 			// press, Chrome sends the click and the double-click to the cell, never to the icon's button.
@@ -91,6 +95,8 @@ export default {
 			window.addEventListener('pointercancel', this.cancelDrag)
 		},
 		moveDrag(event) {
+			if (!this.drag || this.otherPointer(event))
+				return
 			const dx = event.clientX - this.drag.x
 			const dy = event.clientY - this.drag.y
 			if (!this.drag.moved && Math.hypot(dx, dy) < DRAG_START)
@@ -105,7 +111,9 @@ export default {
 			}
 			this.drag = { ...this.drag, dx, dy, moved: true }
 		},
-		endDrag() {
+		endDrag(event) {
+			if (this.otherPointer(event))
+				return
 			const drag = this.drag
 			this.stopListening()
 			this.drag = null
@@ -128,7 +136,9 @@ export default {
 				this.$emit('move', item.id, target.cell)
 		},
 		// the browser took the pointer (a scroll, a call on a phone): the icon goes back, nothing moves
-		cancelDrag() {
+		cancelDrag(event) {
+			if (this.otherPointer(event))
+				return
 			const drag = this.drag
 			this.stopListening()
 			this.drag = null

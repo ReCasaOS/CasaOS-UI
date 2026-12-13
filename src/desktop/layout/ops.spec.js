@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addToFolder, autoMove, fitToScreen, gridRows, inOrder, makeFolder, moveItem, packItems, pin, placeItem, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './ops'
+import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, inOrder, makeFolder, moveItem, packItems, pin, placeItem, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './ops'
 import { emptyLayout } from './schema'
 
 const app = ref => ({ kind: 'app', ref })
@@ -104,6 +104,17 @@ describe('pins and how apps open', () => {
 			expect(item.row < 3 && item.col < 4).toBe(true)
 		expect(fitted.desktop.items.find(item => item.ref === 'a')).toMatchObject({ col: 0, row: 0 })
 		expect(fitToScreen(fitted, 3, 4)).toBe(fitted)
+	})
+
+	it('draws a folder left past the edge of a full screen in the last app\'s cell, Start finding that app', () => {
+		const at = (id, kind, col, row) => ({ id, kind, ref: id, col, row })
+		const items = [at('a', 'app', 0, 0), at('b', 'app', 0, 1), at('c', 'app', 1, 0), at('d', 'app', 1, 1), at('f', 'folder', 9, 0), at('g', 'app', 9, 1)]
+		const shown = Object.fromEntries(foldersOnScreen(items, 2, 2).map(item => [item.id, [item.col, item.row]]))
+		expect(shown.f).toEqual([1, 1])
+		expect(shown.d).toEqual([9, 0])
+		expect(shown.a).toEqual([0, 0])
+		// nothing to do when every folder is on screen
+		expect(foldersOnScreen(items.slice(0, 4), 2, 2)).toEqual(items.slice(0, 4))
 	})
 })
 

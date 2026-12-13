@@ -64,7 +64,7 @@ import { launch, opensInTab } from './apps/launch'
 import { forgetRefusal } from './apps/refusals'
 import { openTool } from './apps/tools'
 import { exportLayout, importLayout } from './layout/file'
-import { addToFolder, autoMove, fitToScreen, gridRows, makeFolder, moveItem, packItems, pin, placeItem, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './layout/ops'
+import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, makeFolder, moveItem, packItems, pin, placeItem, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './layout/ops'
 import { emptyLayout, pruneLayout } from './layout/schema'
 import { seedLayout } from './layout/seed'
 import { createSaver, flushLayout, loadLayout, newerLayout } from './layout/store'
@@ -83,6 +83,8 @@ import ThisBoxPanel from './ui/ThisBoxPanel.vue'
 import DesktopWindow from './windows/DesktopWindow.vue'
 import { createWindowManager } from './windows/manager'
 import './desktop.scss'
+// the dashboard's own wallpaper picker, loaded when it is first opened
+const WallpaperModal = defineAsyncComponent(() => import('@/components/wallpaper/WallpaperModal.vue'))
 
 const LONG_PRESS_MS = 600 // a little after a browser's own long press (about 500 ms), which wins when it has one
 const MAX_IMPORT_BYTES = 1024 * 1024
@@ -249,9 +251,11 @@ export default {
 			if (this.isPhone)
 				return this.layout.desktop.items
 			// Auto arrange: packed down the columns, so a smaller window reflows them as Windows does
-			if (this.layout.view.autoArrange)
-				return packItems(this.layout.desktop.items, this.rows)
-			return fitToScreen(this.layout, this.rows, this.columns()).desktop.items
+			const shown = this.layout.view.autoArrange
+				? packItems(this.layout.desktop.items, this.rows)
+				: fitToScreen(this.layout, this.rows, this.columns()).desktop.items
+			// a folder left past the edge of a full screen could not be reached: it is drawn on it
+			return foldersOnScreen(shown, this.rows, this.columns())
 		},
 		// the box's health in words: its figures and its disks
 		boxHealth() {
@@ -293,12 +297,6 @@ export default {
 		storageFull(full) {
 			if (full && this.notices)
 				this.notices.add({ kind: 'storage-full', subject: 'box', words: 'Storage almost full', params: {}, level: 'warn' }, { quietFor: DAY_MS })
-		},
-		'$store.state.wallpaperObject': function () {
-			if (this.awaitingWallpaper) {
-				this.awaitingWallpaper = false
-				this.change({ ...this.layout, wallpaper: 'mine' })
-			}
 		},
 	},
 	async mounted() {
@@ -361,8 +359,13 @@ export default {
 				this.partialSeed = JSON.stringify(next)
 		}
 		// an incomplete list (a read failed, the rights not yet confirmed) drops nothing: what it lacks
-		// is only not drawn
-		if (complete)
+		// is only not drawn. A first list holding no app at all is more likely the app service still
+		// starting than every app gone: it drops nothing either, and the next one confirms it
+		// (reloadCatalog believes an empty list the second time in a row)
+		const noApps = !this.catalog.some(app => app.kind === 'app' || app.kind === 'link')
+		if (complete && noApps)
+			this.emptyOnce = true
+		else if (complete)
 			next = this.pruned(next)
 		this.layout = next
 		this.loaded = true
@@ -798,8 +801,9 @@ export default {
 				this.tellNewer()
 				return
 			}
-			// the account's own desktop, not the empty one shown until it is read
-			if (!this.loaded) {
+			// the account's own desktop as the box keeps it: not the empty one shown until it is read, nor
+			// the stand-in drawn while the box cannot be read
+			if (!this.loaded || !this.boxRead) {
 				this.tellLoading()
 				return
 			}
@@ -894,7 +898,23 @@ export default {
 				this.openApp(tool)
 		},
 		moveIcon(id, cell) {
-			this.change(this.layout.view.autoArrange ? autoMove(this.layout, id, cell, this.rows) : moveItem(this.layout, id, cell))
+			if (this.layout.view.autoArrange)
+				return this.change(autoMove(this.layout, id, cell, this.rows))
+			// swapped as drawn: an icon a narrow window shows away from its stored cell trades the cell it is
+			// seen in; the other icons keep their stored cells
+			const shown = this.shownItems
+			const from = shown.find(item => item.id === id)
+			const there = shown.find(item => item.id !== id && item.col === cell.col && item.row === cell.row)
+			if (!from)
+				return
+			const items = this.layout.desktop.items.map((item) => {
+				if (item.id === id)
+					return { ...item, col: cell.col, row: cell.row }
+				if (item.id === there?.id)
+					return { ...item, col: from.col, row: from.row }
+				return item
+			})
+			this.change({ ...this.layout, desktop: { items } })
 		},
 		openTab(url) {
 			window.open(url, '_blank', 'noreferrer')
@@ -1130,9 +1150,16 @@ export default {
 				case 'refresh':
 					return this.reloadCatalog()
 				case 'wallpaper':
-					// the night scene gives way only when a wallpaper is actually chosen (watch below)
-					this.awaitingWallpaper = true
-					this.$EventBus.$emit(events.SHOW_CHANGE_WALLPAPER_MODAL)
+					// the night scene gives way only when the picker saves a wallpaper, not on Cancel
+					this.$buefy.modal.open({
+						component: WallpaperModal,
+						hasModalCard: true,
+						trapFocus: true,
+						canCancel: ['escape'],
+						scroll: 'keep',
+						animation: 'zoom-in',
+						events: { saved: () => this.change({ ...this.layout, wallpaper: 'mine' }) },
+					})
 					return
 				case 'scene':
 					return this.change({ ...layout, wallpaper: 'scene' })
@@ -1232,6 +1259,11 @@ export default {
 	backdrop-filter: none !important;
 	animation: none !important;
 	transition: none !important;
+}
+
+/* the scene's lights unblurred: Fewer effects means no blur at all */
+.desktop-root.is-light :deep(.dk-scene [filter]) {
+	filter: none !important;
 }
 
 .desktop-root.is-light :deep(.dk-glass),

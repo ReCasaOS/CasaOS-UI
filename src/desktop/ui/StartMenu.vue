@@ -218,7 +218,10 @@ export default {
 	max-height: calc(100% - var(--dk-bar-bottom) - var(--dk-bar-height) - 24px);
 	display: flex;
 	flex-direction: column;
-	overflow: hidden;
+	/* on a very short screen, once the lists have given all their room, the menu itself scrolls:
+	Settings and Sign out stay within reach */
+	overflow-x: hidden;
+	overflow-y: auto;
 	border-radius: 18px;
 	background: rgb(var(--dk-panel) / 0.88);
 }
@@ -253,8 +256,9 @@ export default {
 	display: grid;
 	grid-template-columns: repeat(6, minmax(0, 1fr));
 	gap: 4px;
-	/* two rows show; more pins scroll, so Settings and Sign out below are never pushed out */
-	flex: none;
+	/* two rows show; more pins scroll, and a short screen shrinks them before the footer */
+	flex: 0 1 auto;
+	min-height: 0;
 	max-height: 200px;
 	overflow-y: auto;
 }

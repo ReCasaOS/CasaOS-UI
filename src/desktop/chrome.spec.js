@@ -27,6 +27,16 @@ describe('daylight in high contrast', () => {
 	it('writes problems in the light red the dark panels need', () => {
 		expect(read('desktop.scss')).toMatch(/&\[data-theme='daylight'\]\.is-high-contrast \{\s*--dk-bad-text: #f3b4af;/)
 	})
+
+	it('gives the search and selects a dark well for their white words', () => {
+		expect(read('desktop.scss')).toMatch(/&\[data-theme='daylight'\]\.is-high-contrast \{[^}]*--dk-well: 3 9 20;/)
+	})
+})
+
+describe('fewer effects', () => {
+	it('takes the blur off the scene\'s lights too', () => {
+		expect(read('DesktopRoot.vue')).toMatch(/\.desktop-root\.is-light :deep\(\.dk-scene \[filter\]\) \{\s*filter: none !important;/)
+	})
 })
 
 describe('the owner\'s widgets beside the clock', () => {

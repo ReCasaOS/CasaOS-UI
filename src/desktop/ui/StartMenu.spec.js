@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { mount } from '@vue/test-utils'
 import Buefy from 'buefy'
 import { describe, expect, it, vi } from 'vitest'
@@ -169,5 +171,13 @@ describe('start as a dialog', () => {
 		expect(document.activeElement).toBe(stops.at(-1))
 		expect(wrapper.attributes('aria-modal')).toBe('true')
 		wrapper.unmount()
+	})
+})
+
+describe('a short screen', () => {
+	it('shrinks the pins before the footer, then scrolls the whole menu', () => {
+		const source = readFileSync(resolve(__dirname, 'StartMenu.vue'), 'utf8').replace(/\r\n/g, '\n')
+		expect(source).toMatch(/\.dk-start \{[^}]*overflow-y: auto;/)
+		expect(source).toMatch(/\.dk-start-pinned \{[^}]*flex: 0 1 auto;[^}]*min-height: 0;/)
 	})
 })

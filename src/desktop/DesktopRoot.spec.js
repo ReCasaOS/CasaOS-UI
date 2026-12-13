@@ -311,17 +311,6 @@ describe('the desktop', { timeout: 20000 }, () => {
 		expect(wrapper.find('[role="menu"]').exists()).toBe(false)
 	})
 
-	it('keeps the night scene until a new wallpaper is actually chosen', async () => {
-		const { wrapper, store } = mountDesktop()
-		await flushPromises()
-		wrapper.vm.menu = { rows: [], x: 0, y: 0, target: {} }
-		wrapper.vm.pick('wallpaper')
-		expect(wrapper.vm.layout.wallpaper).toBe('scene')
-		store.state.wallpaperObject = { path: '/img/wallpaper/2.jpg', from: 'Built-in' }
-		await flushPromises()
-		expect(wrapper.vm.layout.wallpaper).toBe('mine')
-	})
-
 	it('closes a folder\'s window when the folder is removed', async () => {
 		const saved = { ...emptyLayout(), desktop: { items: [{ id: 'f', kind: 'folder', ref: 'f1', col: 0, row: 0 }] }, folders: { f1: { name: 'Media', items: ['jellyfin'] } } }
 		const { wrapper } = mountDesktop({ saved })
@@ -424,6 +413,27 @@ describe('the desktop', { timeout: 20000 }, () => {
 		await vi.advanceTimersByTimeAsync(600)
 		expect(desktopSaves(setCustomStorage)).toHaveLength(before)
 		expect(wrapper.vm.layout.desktop.items.map(item => item.col)).toEqual([9, 9])
+		// and drawn in two distinct cells the window shows
+		const shown = wrapper.vm.shownItems
+		expect(new Set(shown.map(item => `${item.col}:${item.row}`)).size).toBe(2)
+		expect(shown.every(item => item.col < wrapper.vm.columns() && item.row < wrapper.vm.rows)).toBe(true)
+		window.innerWidth = 1024
+	})
+
+	it('swaps two icons in the cells they are seen in, not the ones stored for a wider window', async () => {
+		const saved = { ...emptyLayout(), desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }, { id: 'b', kind: 'app', ref: 'frigate', col: 9, row: 0 }] } }
+		const { wrapper } = mountDesktop({ saved })
+		await flushPromises()
+		window.innerWidth = 900
+		window.dispatchEvent(new Event('resize'))
+		await vi.advanceTimersByTimeAsync(600)
+		const b = wrapper.vm.shownItems.find(item => item.id === 'b')
+		expect(b.col).toBeLessThan(9)
+		// b is dropped on a: a takes the cell b was seen in, which the window shows
+		wrapper.vm.moveIcon('b', { col: 0, row: 0 })
+		const byId = Object.fromEntries(wrapper.vm.layout.desktop.items.map(item => [item.id, item]))
+		expect(byId.b).toMatchObject({ col: 0, row: 0 })
+		expect(byId.a).toMatchObject({ col: b.col, row: b.row })
 		window.innerWidth = 1024
 	})
 
@@ -495,6 +505,26 @@ describe('the desktop', { timeout: 20000 }, () => {
 		document.dispatchEvent(new Event('visibilitychange'))
 		await flushPromises()
 		expect(gpu).toHaveBeenCalledTimes(1)
+	})
+
+	it('leaves the scene for a wallpaper only when the picker saves one', async () => {
+		const { wrapper, store } = mountDesktop()
+		await settle()
+		wrapper.vm.layout = { ...wrapper.vm.layout, wallpaper: 'scene' }
+		wrapper.vm.openDeskMenu({ target: wrapper.vm.$refs.root, clientX: 10, clientY: 10 })
+		wrapper.vm.pick('wallpaper')
+		const open = wrapper.vm.$buefy.modal.open
+		expect(open).toHaveBeenCalledTimes(1)
+		// cancelled, then the dashboard's own wallpaper read lands: the scene stays
+		store.state.wallpaperObject = { path: '/img/wallpaper/2.jpg', from: 'Built-in' }
+		await settle()
+		expect(wrapper.vm.layout.wallpaper).toBe('scene')
+		// opened again and a wallpaper saved
+		wrapper.vm.openDeskMenu({ target: wrapper.vm.$refs.root, clientX: 10, clientY: 10 })
+		wrapper.vm.pick('wallpaper')
+		open.mock.calls[1][0].events.saved()
+		await settle()
+		expect(wrapper.vm.layout.wallpaper).toBe('mine')
 	})
 
 	it('keeps the accent of the newest wallpaper when an older one is read slower', async () => {
@@ -583,6 +613,13 @@ describe('the desktop', { timeout: 20000 }, () => {
 		toast.mockClear()
 		wrapper.vm.importDesktop()
 		expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Your desktop is still loading. Try again in a moment.' }))
+		// the stand-in drawn while the box cannot be read is not the account's backup either
+		toast.mockClear()
+		const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+		wrapper.vm.exportDesktop()
+		expect(download).not.toHaveBeenCalled()
+		expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Your desktop is still loading. Try again in a moment.' }))
+		download.mockRestore()
 	})
 
 	it('leaves the focus to a dialog a menu opened', async () => {
@@ -692,6 +729,30 @@ describe('the desktop', { timeout: 20000 }, () => {
 		await wrapper.vm.reloadCatalog()
 		await settle()
 		expect(labels(wrapper)).toEqual([])
+	})
+
+	it('does not strip the desktop for a first reading that holds no app at all', async () => {
+		const saved = { ...emptyLayout(), seeded: true, desktop: { items: [{ id: 'j', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] }, taskbar: { pinned: ['jellyfin'] } }
+		const grid = []
+		const { wrapper, setCustomStorage } = mountDesktop({ grid, saved })
+		await settle()
+		expect(wrapper.vm.layout.desktop.items.map(item => item.ref)).toEqual(['jellyfin'])
+		expect(wrapper.vm.layout.taskbar.pinned).toEqual(['jellyfin'])
+		expect(setCustomStorage).not.toHaveBeenCalled()
+		// the app service answers again: nothing was lost
+		grid.push(jellyfin)
+		await wrapper.vm.reloadCatalog()
+		await settle()
+		expect(labels(wrapper)).toEqual(['Jellyfin'])
+	})
+
+	it('believes a first empty reading once the next one is empty too', async () => {
+		const saved = { ...emptyLayout(), seeded: true, desktop: { items: [{ id: 'j', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const { wrapper } = mountDesktop({ grid: [], saved })
+		await settle()
+		await wrapper.vm.reloadCatalog()
+		await settle()
+		expect(wrapper.vm.layout.desktop.items).toEqual([])
 	})
 
 	it('gives a phone, which has no Start, a menu for this device\'s look', async () => {

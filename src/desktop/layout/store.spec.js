@@ -405,6 +405,28 @@ describe('what the review of part 1 found', () => {
 		expect(api.kept.rev).toBe(8)
 	})
 
+	it('knows a save sent on leaving as its own when the page is shown again', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const api = box({ ...withTooltips(true), rev: 7 })
+		await loadLayout(api, 'anna')
+		const left = saveLayout(api, 'anna', withTooltips(false))
+		// the box keeps what the page sent as it left
+		const send = vi.fn(async (_url, init) => {
+			api.put(JSON.parse(init.body))
+			return { ok: true }
+		})
+		flushLayout('anna', send)
+		await expect(left).resolves.toBe(true)
+		// the browser restores the page, and the person changes the desktop again
+		const onConflict = vi.fn()
+		const next = saveLayout(api, 'anna', withTooltips(true), { onConflict })
+		await vi.advanceTimersByTimeAsync(500)
+		await expect(next).resolves.toBe(true)
+		expect(onConflict).not.toHaveBeenCalled()
+		expect(api.kept.rev).toBe(9)
+	})
+
 	it('tells two saves with the same count apart', async () => {
 		vi.useFakeTimers()
 		const api = box({ ...withTooltips(true), rev: 4, nonce: 'aaa' })

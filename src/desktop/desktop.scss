@@ -162,9 +162,11 @@ body:has(.desktop-root.is-phone[data-theme='daylight']) .top-bar {
 		--dk-bar-border: 1px 0 0;
 	}
 
-	// high contrast puts Daylight's panels on dark (#0e141d): its dark red would be 2.5:1 there
+	// high contrast puts Daylight's panels on dark (#0e141d): its dark red would be 2.5:1 there, and
+	// its pale wells (search, selects) would hold white words at 3.5:1
 	&[data-theme='daylight'].is-high-contrast {
 		--dk-bad-text: #f3b4af;
+		--dk-well: 3 9 20;
 	}
 
 	// over the account's own wallpaper, whatever it shows: light words with a shadow, in every look

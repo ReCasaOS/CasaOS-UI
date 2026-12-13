@@ -247,6 +247,8 @@ export default {
 				this.isLoading = false
 				if (res.data.success === 200) {
 					this.$messageBus('dashboardsetting_wallpaper', res.data.data.path.toString())
+					// the desktop switches to the wallpaper only once one is saved
+					this.$emit('saved')
 					this.$emit('close')
 					setTimeout(() => {
 						this.$store.commit('SET_WALLPAPER', {

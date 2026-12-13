@@ -144,6 +144,22 @@ describe('what the review of part 3 found in a drag', () => {
 		expect(wrapper.emitted('dragging').at(-1)).toEqual([false])
 	})
 
+	it('keeps a drag to the finger that started it when a second one touches', () => {
+		const wrapper = grid()
+		press(wrapper, items[0])
+		wrapper.vm.moveDrag({ clientX: 300, clientY: 10, pointerId: 1 })
+		// a second finger: no new drag, and its moves and lifts are not this drag's
+		wrapper.vm.down({ button: 0, clientX: 50, clientY: 50, pointerId: 2, currentTarget: wrapper.find('.dk-cell').element }, items[1])
+		wrapper.vm.moveDrag({ clientX: 500, clientY: 500, pointerId: 2 })
+		wrapper.vm.endDrag({ pointerId: 2 })
+		expect(wrapper.vm.drag).toMatchObject({ id: items[0].id, dx: 290, pointerId: 1 })
+		expect(wrapper.emitted('dragging')).toEqual([[true]])
+		// the first finger lifts: the drag ends, and says so
+		wrapper.vm.endDrag({ pointerId: 1 })
+		expect(wrapper.vm.drag).toBe(null)
+		expect(wrapper.emitted('dragging').at(-1)).toEqual([false])
+	})
+
 	it('says the drag is over when the grid goes in the middle of one', () => {
 		const wrapper = grid()
 		press(wrapper, items[0])
