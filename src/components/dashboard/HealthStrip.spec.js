@@ -1589,6 +1589,21 @@ describe('the layout of the new dashboard, and its window', () => {
 		wrapper.unmount()
 	})
 
+	it('saves two widgets below apps when the first read returns an empty success envelope', async () => {
+		saved = []
+		const { wrapper, window, toast } = home()
+		await ready()
+		const { props, events } = await window()
+		const names = ['custom:aaaaaaaa', 'custom:bbbbbbbb']
+		wrapper.vm.$api.users.getCustomStorage = () => Promise.resolve({ status: 200, data: { success: 200, data: '' } })
+		const layout = plain(props.cards).map(card => names.includes(card.name) ? { ...card, zone: 'below' } : card)
+		await events.save({ layout, searchBar: true })
+		await ready()
+		expect(toast).not.toHaveBeenCalled()
+		expect(written.filter(card => card.zone === 'below').map(card => card.name)).toEqual(names)
+		wrapper.unmount()
+	})
+
 	it('says that a layout could not be saved and keeps the saved one; writes nothing when the saved one cannot be read', async () => {
 		saved = [{ name: 'custom:aaaaaaaa', show: true }]
 		const set = vi.fn(() => Promise.resolve({ data: { success: 500 } }))
@@ -1596,8 +1611,10 @@ describe('the layout of the new dashboard, and its window', () => {
 		await ready()
 		const { props, events } = await window()
 		const before = placed(props.cards)
-		events.save({ layout: [...plain(props.cards)].reverse(), searchBar: true })
+		const previous = wrapper.vm.assignments
+		events.save({ layout: [...plain(props.cards)].reverse(), searchBar: true, targets: { 'custom:aaaaaaaa': 'photos' } })
 		await ready()
+		expect(wrapper.vm.assignments).toBe(previous)
 		expect(set).toHaveBeenCalledTimes(1)
 		expect(toast).toHaveBeenCalledTimes(1)
 		expect(placed(wrapper.vm.layoutCards)).toEqual(before)
@@ -1879,6 +1896,20 @@ describe('the chips of the new dashboard', () => {
 		written = null
 		for (const mock of [listWidgets, widgetCard, getCards, getCard])
 			mock.mockReset()
+	})
+
+	it('replaces an assigned chip and restores it when the app disappears', async () => {
+		saved = [compact('aaaaaaaa')]
+		const wrapper = home(['aaaaaaaa'])
+		await ready()
+		await wrapper.setProps({ composeApps: [{ name: 'photos' }] })
+		await wrapper.setData({ assignments: { 'custom:aaaaaaaa': 'photos' } })
+		expect(wrapper.vm.appWidgets.map(widget => widget.appName)).toEqual(['photos'])
+		expect(wrapper.vm.chipCards).toHaveLength(0)
+		await wrapper.setProps({ composeApps: [] })
+		expect(wrapper.vm.appWidgets).toHaveLength(0)
+		expect(wrapper.vm.chipCards).toHaveLength(1)
+		wrapper.unmount()
 	})
 
 	it('draws a compact API widget as a chip with its first value, its level and its link, and no panel; a card without a row says its status, one that cannot be read a dash', async () => {

@@ -48,11 +48,11 @@ describe('the stub of the global variables', () => {
 })
 
 describe('the stub of the app grid', () => {
-	it('lists four compose apps in the grid shape', () => {
+	it('lists five compose apps in the grid shape', () => {
 		const { status, body } = ask('GET', '/v2/app_management/web/appgrid')
 
 		expect(status).toBe(200)
-		expect(body.data.map(app => app.title.en_us)).toEqual(['Jellyfin', 'Nextcloud', 'Immich', 'Plex'])
+		expect(body.data.map(app => app.title.en_us)).toEqual(['Jellyfin', 'Nextcloud', 'Immich', 'Plex', 'MySpeed'])
 		for (const app of body.data) {
 			expect(app).toMatchObject({ app_type: 'v2app', status: 'running', name: expect.any(String), hostname: '', port: expect.any(String) })
 		}

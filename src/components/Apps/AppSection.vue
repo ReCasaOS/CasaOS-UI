@@ -39,7 +39,7 @@
 				@update:model-value="reorderFavorites">
 				<template #item="{ element: item }">
 					<div :id="`favorite-${item.name}`" class="handle">
-						<app-card :favorite="true"
+						<app-card :api-widgets="widgetsForApp(item)" :favorite="true"
 							:item="item"
 							:containers="containers[item.name] || 0"
 							:memory="memory[item.name] || 0"
@@ -137,7 +137,7 @@
 			<template #item="{ element: item }">
 				<div :id="`app-${item.name}`" :class="[item.vmTile ? 'vm-tile-item' : 'handle', { 'is-dashboard-hidden': isHiddenApp(item) }]">
 					<vm-tile v-if="item.vmTile" :vm="item.vm"></vm-tile>
-					<app-card v-else :compact="compact" :containers="containers[item.name] || 0" :favorite="isFavorite(item)" :item="item" :memory="memory[item.name] || 0"
+					<app-card v-else :api-widgets="widgetsForApp(item)" :compact="compact" :containers="containers[item.name] || 0" :favorite="isFavorite(item)" :item="item" :memory="memory[item.name] || 0"
 						@toggleFavorite="toggleFavorite"
 						@configApp="showConfigPanel"
 						@importApp="showContainerPanel"
@@ -357,6 +357,7 @@ export default {
 		}
 	},
 	props: {
+		appWidgets: { type: Array, default: () => [] },
 		// beta dashboard: Files and the App Store in their own row above the grid
 		systemFirst: {
 			type: Boolean,
@@ -510,6 +511,12 @@ export default {
 		},
 	},
 	watch: {
+		appList(list) {
+			if (this.compact) {
+				const apps = list.filter(app => app.app_type === 'v2app' && !isHiddenApp(app))
+				this.$emit('composeApps', apps.map(app => ({ name: app.name, title: ice_i18n(app.title) || app.name })))
+			}
+		},
 		sort(value) {
 			saveSort(value)
 		},
@@ -582,6 +589,9 @@ export default {
 		this.getSkCount()
 	},
 	methods: {
+		widgetsForApp(item) {
+			return item.app_type === 'v2app' ? this.appWidgets.filter(widget => widget.appName === item.name) : []
+		},
 		isHiddenApp,
 		// a method, not an arrow, so the grid that goes takes its listener with it (Home and DashboardBeta key it by the access)
 		reloadList() {

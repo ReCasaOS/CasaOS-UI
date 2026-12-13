@@ -4249,6 +4249,7 @@
   "by {owner}": "by {owner}",
   "Confirm": "Confirm",
   "The module did not answer. Try again.": "The module did not answer. Try again.",
+  "App tiles": "App tiles",
   "API widgets": "API widgets",
   "Cards of the dashboard that the box fills by reading an address you choose.": "Cards of the dashboard that the box fills by reading an address you choose.",
   "This box does not know the API widgets yet: update it.": "This box does not know the API widgets yet: update it.",

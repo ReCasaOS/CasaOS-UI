@@ -22,7 +22,7 @@
 		</div>
 
 		<!-- The health strip and the side panels (what needs a person, storage, backups); the apps go in its main column -->
-		<HealthStrip ref="strip" :compact-tiles="compactTiles" chips-to="#beta-chips" @attention="attentionCount = $event" @searchBarChange="$emit('searchBarChange', $event)">
+		<HealthStrip v-slot="{ appWidgets }" ref="strip" :compose-apps="composeApps" :compact-tiles="compactTiles" chips-to="#beta-chips" @attention="attentionCount = $event" @searchBarChange="$emit('searchBarChange', $event)">
 			<section>
 				<transition name="fade">
 					<SearchBar v-if="searchbarShow" />
@@ -32,7 +32,7 @@
 				<CoreService v-if="$store.getters.canWrite" />
 			</section>
 			<section>
-				<AppSection compact system-first />
+				<AppSection :app-widgets="appWidgets" compact system-first @compose-apps="composeApps = $event" />
 			</section>
 		</HealthStrip>
 
@@ -64,7 +64,7 @@ export default {
 	},
 	emits: ['leave', 'searchBarChange'],
 	data() {
-		return { attentionCount: 0 }
+		return { attentionCount: 0, composeApps: [] }
 	},
 	computed: {
 		bellLabel() {

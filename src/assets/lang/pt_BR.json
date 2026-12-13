@@ -4233,6 +4233,7 @@
   "by {owner}": "por {owner}",
   "Confirm": "Confirmar",
   "The module did not answer. Try again.": "O módulo não respondeu. Tente novamente.",
+  "App tiles": "Blocos de aplicativos",
   "API widgets": "Widgets de API",
   "Cards of the dashboard that the box fills by reading an address you choose.": "Cartões do painel que a box preenche lendo um endereço que você escolhe.",
   "This box does not know the API widgets yet: update it.": "Esta box ainda não conhece os widgets de API: atualize-a.",

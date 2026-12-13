@@ -95,7 +95,7 @@ export const apiWidgetsMixin = {
 					// the language is the one of the page when the card is read
 					load: async () => widgetView(await widgetCard(id), this.$i18n?.locale ?? 'en_us', key => this.$t(key)),
 				}
-				entries.push({ name: widgetKey(id), id, title: typeof widget.recipe?.name === 'string' ? widget.recipe.name : '', source })
+				entries.push({ name: widgetKey(id), id, appName: widget.app_name, title: typeof widget.recipe?.name === 'string' ? widget.recipe.name : '', source })
 			}
 			this.apiWidgets = entries
 			this.apiWidgetsRead?.()

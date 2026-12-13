@@ -28,6 +28,20 @@ const row = (wrapper, name) => wrapper.find(`[data-card="${name}"]`)
 const saved = wrapper => wrapper.emitted('save').at(-1)[0]
 
 describe('the window of the home layout', () => {
+	it('places an API widget on a Compose app and restores standalone placement', async () => {
+		const name = 'custom:ab12cd34'
+		const wrapper = open([], { apps: [{ name: 'photos', title: 'Immich' }] })
+		await row(wrapper, name).get('select').setValue('app:photos')
+		expect(rows(wrapper, 'apps')).toEqual([name])
+		expect(rows(wrapper, 'side')).not.toContain(name)
+		await row(wrapper, name).get('select').setValue('below')
+		expect(rows(wrapper, 'apps')).toEqual([])
+		expect(rows(wrapper, 'below')).toContain(name)
+		await wrapper.get('[data-save]').trigger('click')
+		expect(saved(wrapper).targets[name]).toBe('')
+		wrapper.unmount()
+	})
+
 	it('lists the cards by zone, in their order, with the hidden ones apart', () => {
 		const wrapper = open([{ name: 'home:mem', show: false }, { name: 'custom:ab12cd34', show: true, size: 'compact' }, { name: 'module:scan', show: true, zone: 'below' }])
 		expect(rows(wrapper, 'bar')).toEqual(['custom:ab12cd34'])
@@ -150,7 +164,7 @@ describe('the window of the home layout', () => {
 	})
 
 	it('has every text of its own in the three languages', () => {
-		const keys = ['Customize the dashboard', 'Choose where each card goes, in which order, and the ones you do not want. Nothing changes before you save.', 'The dashboard\'s settings could not be read: the layout cannot be saved for now.', 'Top bar', 'Top row', 'Left column', 'Under the apps', 'Hidden cards', 'Chips beside the bell: API widgets only.', 'The measures of the box and of its backups.', 'As many columns as the width gives.', 'No card here', 'Where {name} goes', 'Move {name} up', 'Move {name} down', 'Hide {name}', 'Show {name}', 'This card cannot be hidden', 'Reset to the default layout', 'Show Search Bar', 'Show', 'Cancel', 'Save']
+		const keys = ['App tiles', 'Customize the dashboard', 'Choose where each card goes, in which order, and the ones you do not want. Nothing changes before you save.', 'The dashboard\'s settings could not be read: the layout cannot be saved for now.', 'Top bar', 'Top row', 'Left column', 'Under the apps', 'Hidden cards', 'Chips beside the bell: API widgets only.', 'The measures of the box and of its backups.', 'As many columns as the width gives.', 'No card here', 'Where {name} goes', 'Move {name} up', 'Move {name} down', 'Hide {name}', 'Show {name}', 'This card cannot be hidden', 'Reset to the default layout', 'Show Search Bar', 'Show', 'Cancel', 'Save']
 		for (const lang of [en, fr, pt])
 			expect(keys.filter(key => !lang[key])).toEqual([])
 		// a name keeps its place in a sentence

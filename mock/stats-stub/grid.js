@@ -94,6 +94,7 @@ const APPS = [
 	{ ...anApp('immich', 'Immich', '2283', 'ghcr.io/immich-app/immich-server:release'), health: 'unhealthy' },
 	// pinned to a version, and the registry holds newer ones
 	{ ...anApp('plex', 'Plex', '32400', 'plexinc/pms-docker:1.40.2'), newer_tags: [{ service: 'plex', image: 'plexinc/pms-docker:1.40.2', current: '1.40.2', patch: '1.40.5', minor: '1.41.3' }], version: '1.40.2' },
+	anApp('myspeed', 'MySpeed', '5216', 'germannewsmaker/myspeed:latest'),
 ]
 
 // The scan module (ReCasaOS-VulnScan): one app with something to do, one with high

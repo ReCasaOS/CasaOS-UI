@@ -12,10 +12,10 @@ const change = {
 }
 
 describe('the stub of the API widgets', () => {
-	it('lists two widgets, with their recipe and no secret: one of figures, one that is a list', () => {
+	it('lists three widgets with their recipes and no secrets', () => {
 		const { status, body } = ask('GET', WIDGETS)
 		expect(status).toBe(200)
-		expect(body.data.widgets.map(widget => widget.recipe.layout)).toEqual(['figures', 'rows'])
+		expect(body.data.widgets.map(widget => widget.recipe.layout)).toEqual(['figures', 'rows', 'figures'])
 		for (const widget of body.data.widgets) {
 			expect(widget).toMatchObject({ id: expect.stringMatching(/^[a-z0-9]{8}$/), base: expect.stringMatching(/^http/), insecure_tls: false, error: '' })
 			expect(widget.secrets).toBeUndefined()
@@ -39,7 +39,7 @@ describe('the stub of the API widgets', () => {
 		const created = ask('POST', WIDGETS, change, state).body.data
 		expect(created).toMatchObject({ id: expect.stringMatching(/^[a-z0-9]{8}$/), base: change.base, recipe: change.recipe, inputs_set: { api_key: true }, error: '' })
 		expect(JSON.stringify(state.widgets)).not.toContain('k-secret')
-		expect(ask('GET', WIDGETS, null, state).body.data.widgets).toHaveLength(3)
+		expect(ask('GET', WIDGETS, null, state).body.data.widgets).toHaveLength(4)
 		expect(ask('GET', `${WIDGETS}/${created.id}/card`, null, state).body.data).toMatchObject({ title: 'Mine', rows: [{ label: 'Up' }] })
 
 		const renamed = { ...change, recipe: { ...change.recipe, name: 'Renamed' }, secrets: {} }
@@ -48,7 +48,7 @@ describe('the stub of the API widgets', () => {
 
 		expect(ask('DELETE', `${WIDGETS}/${created.id}`, null, state).status).toBe(200)
 		expect(ask('DELETE', `${WIDGETS}/${created.id}`, null, state).status).toBe(404)
-		expect(ask('GET', WIDGETS, null, state).body.data.widgets).toHaveLength(2)
+		expect(ask('GET', WIDGETS, null, state).body.data.widgets).toHaveLength(3)
 	})
 
 	it('refuses a widget without a name or without a secret, and asks for the secrets again when the address changes', () => {

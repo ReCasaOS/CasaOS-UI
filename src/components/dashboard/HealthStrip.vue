@@ -88,7 +88,7 @@
 		<div :class="{ 'has-side': zoneBlocks.side.length > 0, 'has-below': zoneBlocks.below.length > 0 }" class="beta-body">
 			<template v-for="zone in ['side', 'below']" :key="zone">
 				<div v-if="zone === 'below'" class="beta-main">
-					<slot></slot>
+					<slot v-bind="{ appWidgets }"></slot>
 				</div>
 				<component :is="zone === 'side' ? 'aside' : 'div'" v-if="zoneBlocks[zone].length > 0" :class="zone === 'side' ? 'beta-aside' : 'beta-below'">
 					<template v-for="block in zoneBlocks[zone]" :key="block.name">
@@ -363,6 +363,7 @@ export default {
 	components: { MetricCards, ModuleCard },
 	mixins: [mixin, cardsMixin, apiWidgetsMixin, breakpoint],
 	props: {
+		composeApps: { type: Array, default: () => [] },
 		// where the chips go: a selector of the home that holds the strip; without one they stay at the top of the strip
 		chipsTo: { type: String, default: '' },
 		// the compact tiles of before rather than the cards (a setting of the dashboard)
@@ -371,8 +372,17 @@ export default {
 	emits: ['attention', 'searchBarChange'],
 	data() {
 		const info = this.$store.state.hardwareInfo || {}
+		const assignmentKey = `dashboard-app-widgets:${localStorage.getItem('user_id')}`
+		let assignments = {}
+		try {
+			assignments = JSON.parse(localStorage.getItem(assignmentKey)) || {}
+		} catch {
+			// Ignore an unreadable browser preference.
+		}
 		migrateNetPick(this.$store, info.net)
 		return {
+			assignmentKey,
+			assignments,
 			cpu: info.cpu || {},
 			mem: info.mem || {},
 			disk: info.sys_disk || {},
@@ -448,10 +458,10 @@ export default {
 			return Array.isArray(this.savedWidgets) ? this.savedWidgets.filter(isCompact).map(item => item.name) : []
 		},
 		chipCards() {
-			return this.shownCards.filter(item => item.source && this.compactNames.includes(item.name))
+			return this.standaloneCards.filter(item => item.source && this.compactNames.includes(item.name))
 		},
 		panelCards() {
-			return this.shownCards.filter(item => !this.chipCards.includes(item))
+			return this.standaloneCards.filter(item => !this.chipCards.includes(item))
 		},
 		// What the settings can order and hide here: the cards and the API widgets. A hidden card is never read, so it is not in
 		// `moduleCards`: it is known by the choice that was saved for it, as long as the core still lists its module. So is one that
@@ -573,6 +583,20 @@ export default {
 		},
 		// the cards and the API widgets that are not hidden in the widgets settings, in the order that was saved there (one not named there
 		// goes last, the cards before the API widgets). A hidden one is not drawn, so its card is never asked for.
+		appWidgets() {
+			return this.shownCards.filter(widget => this.targets[widget.name])
+				.map(widget => ({ ...widget, appName: this.targets[widget.name] }))
+		},
+		targets() {
+			const available = new Set(this.composeApps.map(app => app.name))
+			return Object.fromEntries(this.apiWidgets.map((widget) => {
+				const name = this.assignments[widget.name] ?? widget.appName
+				return [widget.name, available.has(name) ? name : '']
+			}))
+		},
+		standaloneCards() {
+			return this.shownCards.filter(widget => !this.targets[widget.name])
+		},
 		shownCards() {
 			if (!Array.isArray(this.savedWidgets))
 				return []
@@ -994,7 +1018,8 @@ export default {
 				try {
 					const res = await this.$api.users.getCustomStorage('widgets_config')
 					// a choice that was never saved is an empty one
-					const saved = res?.status === 200 && res.data === '' ? [] : res?.data?.data
+					const empty = res?.data === '' || (res?.data?.success === 200 && res.data.data === '')
+					const saved = res?.status === 200 && empty ? [] : res?.data?.data
 					if (!Array.isArray(saved))
 						throw new Error('not a list')
 					const full = withAbsent(listed, saved.filter(item => typeof item?.name === 'string'), listed.map(item => item.name))
@@ -1006,6 +1031,7 @@ export default {
 					this.savedWidgets = full
 					// a card that was hidden until now has never been read
 					this.loadCards()
+					return true
 				} catch {
 					if (serial !== this.widgetsSerial)
 						return
@@ -1123,12 +1149,21 @@ export default {
 					canCancel: ['escape'],
 					scroll: 'keep',
 					animation: 'zoom-in',
-					props: { cards: this.layoutCards, order: this.available, searchBar: Boolean(this.$store.state.searchEngineSwitch), unread: !Array.isArray(this.savedWidgets) },
+					props: { apps: this.composeApps, targets: this.targets, cards: this.layoutCards, order: this.available, searchBar: Boolean(this.$store.state.searchEngineSwitch), unread: !Array.isArray(this.savedWidgets) },
 					events: {
-						save: ({ layout, searchBar }) => {
-							this.widgetsChanged(savedLayout(layout))
+						save: async ({ layout, searchBar, targets }) => {
 							if (searchBar !== Boolean(this.$store.state.searchEngineSwitch))
 								this.$emit('searchBarChange', searchBar)
+							if (!await this.widgetsChanged(savedLayout(layout)))
+								return
+							if (targets) {
+								this.assignments = targets
+								try {
+									localStorage.setItem(this.assignmentKey, JSON.stringify(targets))
+								} catch {
+									// The choice still applies for this session.
+								}
+							}
 						},
 					},
 				})
