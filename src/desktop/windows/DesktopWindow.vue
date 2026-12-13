@@ -17,7 +17,7 @@
 				<button v-if="!phone" :aria-label="$t('Snap to half')" class="dk-win-btn dk-hover" type="button" @click.stop="snapToggle" @pointerdown.stop>
 					<svg aria-hidden="true" height="12" viewBox="0 0 12 12" width="12"><rect fill="none" height="9" rx="1.5" stroke="currentColor" stroke-width="1.3" width="9" x="1.5" y="1.5" /><path d="M6 1.5v9" stroke="currentColor" stroke-width="1.3" /></svg>
 				</button>
-				<button v-if="!phone" :aria-label="win.max ? $t('Restore') : $t('Maximise')" class="dk-win-btn dk-hover" type="button" @click.stop="wm.toggleMax(win.id)" @pointerdown.stop>
+				<button v-if="!phone" :aria-label="win.max || win.snap ? $t('Restore') : $t('Maximise')" class="dk-win-btn dk-hover" type="button" @click.stop="wm.toggleMax(win.id)" @pointerdown.stop>
 					<svg aria-hidden="true" height="12" viewBox="0 0 12 12" width="12"><rect fill="none" height="8" rx="1.5" stroke="currentColor" stroke-width="1.3" width="8" x="2" y="2" /></svg>
 				</button>
 				<button :aria-label="$t('Close')" class="dk-win-btn dk-hover is-close" type="button" @click.stop="wm.close(win.id)" @pointerdown.stop>
