@@ -1,9 +1,14 @@
-import { describe, expect, it, vi } from 'vitest'
-import { appUrl, buildCatalog, cachedCatalog, loadCatalog } from './catalog'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { appUrl, buildCatalog, cachedCatalog, forgetLogsAnswer, loadCatalog } from './catalog'
 import { toolsFor } from './tools'
 
-const logsThere = vi.hoisted(() => ({ value: true }))
-vi.mock('@/components/Logs/entry', () => ({ hasLogs: async () => logsThere.value }))
+// what the box answers about its logs: kept (200), none (404), or no answer (500)
+const logsAnswer = vi.hoisted(() => ({ status: 200 }))
+vi.mock('@/service/logs', () => ({ logsApi: { settings: async () => ({ ok: logsAnswer.status === 200, status: logsAnswer.status }) } }))
+beforeEach(() => {
+	logsAnswer.status = 200
+	forgetLogsAnswer()
+})
 
 const owner = { canWrite: true, isAdmin: true, canReadModule: () => true }
 const family = { canWrite: false, isAdmin: false, canReadModule: m => m === 'files' }
@@ -121,10 +126,26 @@ describe('loading the apps', () => {
 			$store: { getters: family, state: { roleConfirmed: true } },
 			$baseIp: '10.0.0.2',
 		}
-		expect((await loadCatalog(vm)).apps.map(app => app.ref)).toContain('tool:logs')
-		logsThere.value = false
-		expect((await loadCatalog(vm)).apps.map(app => app.ref)).not.toContain('tool:logs')
-		logsThere.value = true
+		const kept = new Map()
+		vi.stubGlobal('localStorage', { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, String(value)) })
+		vm.$store.state.user = { username: 'anna' }
+		const refs = async () => {
+			const { apps, complete } = await loadCatalog(vm, 'anna')
+			return { logs: apps.some(app => app.ref === 'tool:logs'), complete }
+		}
+		// no answer: Logs stays, and the list cannot drop it from the layout
+		logsAnswer.status = 500
+		expect(await refs()).toEqual({ logs: true, complete: false })
+		// an older box (404): no Logs, a complete list, and the next first paint knows it too
+		logsAnswer.status = 404
+		expect(await refs()).toEqual({ logs: false, complete: true })
+		expect(cachedCatalog(vm, 'anna').some(app => app.ref === 'tool:logs')).toBe(false)
+		// asked once: the box's answer holds
+		logsAnswer.status = 200
+		expect((await refs()).logs).toBe(false)
+		forgetLogsAnswer()
+		expect(await refs()).toEqual({ logs: true, complete: true })
+		vi.unstubAllGlobals()
 	})
 
 	it('keeps an account\'s last complete list for the next first paint', async () => {
