@@ -2,7 +2,6 @@
 //   { ref, title, icon, glyph, kind: 'app'|'link'|'tool', status, url: string|null, raw }
 // ref: an app's name, `link:<name>`, `tool:<id>`. The same apps as the Classic dashboard
 // (AppSection.getList): v2 apps of the app grid, the account's link apps, the built-in tools.
-import { hasLogs } from '@/components/Logs/entry'
 import { webScheme } from '@/mixins/app/webScheme'
 import { timesForgotten } from '../forget'
 import { toolsFor } from './tools'
@@ -96,6 +95,29 @@ function langOf() {
 	}
 }
 
+// whether AppManagement keeps logs, once the box said it (a 404 is "no"); no answer is asked again
+let logsKnown = null
+
+/**
+ * @returns {Promise<boolean|null>} true or false as the box said, null when it did not answer
+ */
+function logsKept() {
+	if (logsKnown !== null)
+		return Promise.resolve(logsKnown)
+	return import('@/service/logs').then(({ logsApi }) => logsApi.settings()).then((res) => {
+		if (res.ok || res.status === 404)
+			logsKnown = Boolean(res.ok)
+		return res.ok ? true : res.status === 404 ? false : null
+	}, () => null)
+}
+
+// for tests
+export function forgetLogsAnswer() {
+	logsKnown = null
+}
+
+const withLogs = (apps, logs) => (logs === false ? apps.filter(app => app.ref !== 'tool:logs') : apps)
+
 /**
  * The account's apps as the last complete reading found them, for the first paint only (until the
  * box answers); empty when there is none.
@@ -108,7 +130,7 @@ export function cachedCatalog(vm, username) {
 		const saved = JSON.parse(localStorage.getItem(cacheKey(username)) || 'null')
 		if (!saved || !Array.isArray(saved.grid) || !Array.isArray(saved.links))
 			return []
-		return buildCatalog({ grid: saved.grid, links: saved.links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp, legacy: vm.$store.state?.existingAppsSwitch !== false })
+		return withLogs(buildCatalog({ grid: saved.grid, links: saved.links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp, legacy: vm.$store.state?.existingAppsSwitch !== false }), saved.logs)
 	} catch {
 		return []
 	}
@@ -133,18 +155,21 @@ export async function loadCatalog(vm, username) {
 	const [grid, links, logs] = await Promise.all([
 		vm.$openAPI.appGrid.getAppGrid().then(res => res.data.data || []).catch(failed),
 		vm.$api.users.getLinkAppDetail().then(res => res.data.data || []).catch(failed),
-		hasLogs().catch(() => false),
+		logsKept(),
 	])
+	// Logs unanswered: the list may not be used to drop the account's Logs from its layout
+	if (logs === null)
+		complete = false
 	// rights withdrawn while reading (a sign-out) make the list incomplete too
 	complete = complete && vm.$store.state?.roleConfirmed !== false
 	// not for an account signed out meanwhile (its data was forgotten), even if it signed in again
 	if (complete && username && vm.$store.state?.user?.username === username && timesForgotten() === forgotten) {
 		try {
-			localStorage.setItem(cacheKey(username), JSON.stringify({ grid, links }))
+			localStorage.setItem(cacheKey(username), JSON.stringify({ grid, links, logs }))
 		} catch {
 			// a full or blocked storage only costs the quick first paint
 		}
 	}
 	const apps = buildCatalog({ grid, links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp, legacy: vm.$store.state?.existingAppsSwitch !== false })
-	return { apps: logs ? apps : apps.filter(app => app.ref !== 'tool:logs'), complete }
+	return { apps: withLogs(apps, logs), complete }
 }
