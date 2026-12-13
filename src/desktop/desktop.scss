@@ -18,10 +18,32 @@
 	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-// The dashboard's top bar stays above the desktop (its settings live there). Over the night it
-// wears the night's colours; the menus it opens are the dashboard's own, drawn as the dashboard
-// draws them. (A browser without :has keeps the dashboard's bar as it is.)
-body:has(.desktop-root) .top-bar {
+// The dashboard's top bar gives way to the taskbar and Start, which open its account and settings
+// menus (DesktopRoot openAccount, openSettings): the bar is kept, unseen and let through by the
+// pointer, so those menus still open from it, over the desktop. The system support badge, a
+// warning with nowhere else to show, stays at the top. (A browser without :has keeps the bar.)
+body:has(.desktop-root:not(.is-phone)) .top-bar {
+	visibility: hidden;
+	pointer-events: none;
+
+	.dropdown-menu {
+		visibility: visible;
+		pointer-events: auto;
+	}
+
+	.os-support-badge {
+		position: fixed;
+		top: 0.5rem;
+		left: 50%;
+		transform: translateX(-50%);
+		visibility: visible;
+		pointer-events: auto;
+	}
+}
+
+// A phone has no taskbar nor Start: the bar stays, in the night's colours; the menus it opens are
+// the dashboard's own, drawn as the dashboard draws them.
+body:has(.desktop-root.is-phone) .top-bar {
 	background: #060d1b;
 	border-bottom: 1px solid rgba(238, 241, 244, 0.08);
 
@@ -33,11 +55,11 @@ body:has(.desktop-root) .top-bar {
 	}
 }
 
-body:has(.desktop-root[data-theme='dusk']) .top-bar {
+body:has(.desktop-root.is-phone[data-theme='dusk']) .top-bar {
 	background: #0d1430;
 }
 
-body:has(.desktop-root[data-theme='daylight']) .top-bar {
+body:has(.desktop-root.is-phone[data-theme='daylight']) .top-bar {
 	background: #cfe6ff;
 	border-bottom-color: rgba(255, 255, 255, 0.7);
 

@@ -1,5 +1,5 @@
 <template>
-	<div ref="root" class="desktop-root" :class="{ 'is-dragging': wm.dragging, 'is-big-text': look.biggerText, 'is-high-contrast': look.highContrast, 'is-light': isLight, 'is-own-wall': layout.wallpaper === 'mine' }" :data-theme="layout.theme" :style="accentStyle" @click="onClick" @contextmenu.prevent.stop="openDeskMenu" @pointerdown.capture="onPress" @keydown.esc="onEscape">
+	<div ref="root" class="desktop-root" :class="{ 'is-phone': isPhone, 'is-dragging': wm.dragging, 'is-big-text': look.biggerText, 'is-high-contrast': look.highContrast, 'is-light': isLight, 'is-own-wall': layout.wallpaper === 'mine' }" :data-theme="layout.theme" :style="accentStyle" @click="onClick" @contextmenu.prevent.stop="openDeskMenu" @pointerdown.capture="onPress" @keydown.esc="onEscape">
 		<NightScene v-if="layout.wallpaper === 'scene'" :theme="layout.theme" />
 
 		<PhoneHome v-if="isPhone" :badges="badges" :catalog="byRef" :layout="layout" :locale="dateLocale" :now="now" :running="running" :stats="stats" :total="appCount"
@@ -85,7 +85,7 @@ import './desktop.scss'
 const LONG_PRESS_MS = 600 // a little after a browser's own long press (about 500 ms), which wins when it has one
 const MAX_IMPORT_BYTES = 1024 * 1024
 const DAY_MS = 24 * 60 * 60 * 1000 // a lasting condition (a failing disk, a full box) rings once a day
-const TOP_BAR = 44 // the dashboard's top bar stays above the desktop, for its settings
+const TOP_BAR = 44 // the dashboard's top bar, kept above a phone's desktop only (desktop.scss)
 const PHONE_WIDTH = 768
 
 const READ_AGAIN = 30000 // ms between reads of a layout the box did not give
@@ -113,7 +113,7 @@ export default {
 	emits: ['leave'],
 	data() {
 		const width = typeof window !== 'undefined' ? window.innerWidth : 1440
-		const height = typeof window !== 'undefined' ? window.innerHeight - TOP_BAR : 856
+		const height = typeof window !== 'undefined' ? window.innerHeight - (width < PHONE_WIDTH ? TOP_BAR : 0) : 900
 		return {
 			catalog: [],
 			layout: emptyLayout(),
@@ -619,7 +619,7 @@ export default {
 		onResize() {
 			const box = this.$refs.root?.getBoundingClientRect()
 			const width = box?.width || window.innerWidth
-			const height = box?.height || window.innerHeight - TOP_BAR
+			const height = box?.height || window.innerHeight - (width < PHONE_WIDTH ? TOP_BAR : 0)
 			this.rows = gridRows(height)
 			this.width = width
 			this.wm.viewport(width, height)
@@ -1091,10 +1091,15 @@ export default {
 
 .desktop-root {
 	position: fixed;
-	inset: 2.75rem 0 0;
+	inset: 0;
 	z-index: 15;
 	overflow: hidden;
 	user-select: none;
+}
+
+/* a phone has no taskbar nor Start: the dashboard's bar stays above it (desktop.scss) */
+.desktop-root.is-phone {
+	inset: 2.75rem 0 0;
 }
 
 .dk-clock-place {

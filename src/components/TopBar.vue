@@ -1325,7 +1325,8 @@ export default {
 		},
 		// the classic dashboard's sidebar exists; the beta one has none (CasaOS#277)
 		hasSidebar() {
-			return !(this.readsAModule && this.barData.dashboard_beta)
+			// nor does Desktop mode, whose bar shows on a phone only
+			return this.$store.state.dashboardStyle !== 'desktop' && !(this.readsAModule && this.barData.dashboard_beta)
 		},
 		readsAModule() {
 			return readsAModule(this.$store.getters)

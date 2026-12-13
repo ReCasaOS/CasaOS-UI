@@ -1374,7 +1374,7 @@ describe('the dashboard settings saved from the bar', () => {
 	// CasaOS#277: the beta dashboard has no sidebar, so a phone's three-lines button there toggled nothing
 	it('shows the sidebar button with the classic dashboard only', async () => {
 		const commit = vi.fn()
-		const mountWith = (dashboard_beta, sidebarOpen = false) => shallowMount(TopBar, {
+		const mountWith = (dashboard_beta, sidebarOpen = false, dashboardStyle = 'classic') => shallowMount(TopBar, {
 			props: { initBarData: { lang: 'en_us', search_engine: 'https://duckduckgo.com/?q=', search_switch: true, recommend_switch: true, existing_apps_switch: true, dashboard_beta } },
 			global: {
 				plugins: [Buefy],
@@ -1387,7 +1387,7 @@ describe('the dashboard settings saved from the bar', () => {
 					$messageBus: () => {},
 					$buefy: { modal: { open: vi.fn() }, toast: { open: vi.fn() } },
 					$store: {
-						state: { isMobile: true, sidebarOpen, notImportList: [], appLaunchInIframe: false, user: { username: 'tester' } },
+						state: { isMobile: true, sidebarOpen, notImportList: [], appLaunchInIframe: false, user: { username: 'tester' }, dashboardStyle },
 						commit,
 						getters: { isAdmin: true, canWrite: true, canReadModule: () => true },
 					},
@@ -1396,6 +1396,8 @@ describe('the dashboard settings saved from the bar', () => {
 		})
 
 		expect(mountWith(false).find('#sidebar-btn').exists()).toBe(true)
+		// Desktop mode has none either: on a phone the bar is shown above it
+		expect(mountWith(false, false, 'desktop').find('#sidebar-btn').exists()).toBe(false)
 		const beta = mountWith(true)
 		expect(beta.find('#sidebar-btn').exists()).toBe(false)
 		// leaving the beta dashboard brings the button back
