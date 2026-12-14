@@ -37,6 +37,10 @@ describe('findSyncthing', () => {
 		expect(findSyncthing([container]).startable).toBe(false)
 	})
 
+	it('brackets an IPv6 hostname', () => {
+		expect(findSyncthing([{ ...syncthing, hostname: 'fd00::5' }], '10.0.0.2').url).toBe('http://[fd00::5]:8384/')
+	})
+
 	it('has nothing to open without a port, unless it has a hostname of its own', () => {
 		expect(findSyncthing([container], '10.0.0.2').url).toBe('')
 		expect(findSyncthing([{ ...syncthing, port: '' }], '10.0.0.2').url).toBe('')

@@ -2,6 +2,7 @@
 //   { ref, title, icon, glyph, kind: 'app'|'link'|'tool', status, url: string|null, raw }
 // ref: an app's name, `link:<name>`, `tool:<id>`. The same apps as the Classic dashboard
 // (AppSection.getList): v2 apps of the app grid, the account's link apps, the built-in tools.
+import { hostForUrl } from '@/mixins/app/hostForUrl'
 import { webScheme } from '@/mixins/app/webScheme'
 import { timesForgotten } from '../forget'
 import { TOOL_REFS, toolsFor } from './tools'
@@ -19,7 +20,7 @@ export function appUrl(item, baseIp) {
 	const ownHost = item.hostname && item.hostname !== baseIp
 	if (!port && !index && !ownHost)
 		return null
-	return `${webScheme(item.scheme)}://${item.hostname || baseIp}${port ? `:${port}` : ''}${index}`
+	return `${webScheme(item.scheme)}://${hostForUrl(item.hostname || baseIp)}${port ? `:${port}` : ''}${index}`
 }
 
 function titleOf(title, lang, name) {

@@ -46,6 +46,10 @@ describe('the address of an app', () => {
 		expect(appUrl(jellyfin, '192.168.1.5')).toBe('http://192.168.1.5:8096/')
 	})
 
+	it('brackets an IPv6 host', () => {
+		expect(appUrl({ ...jellyfin, hostname: 'fd00::5', port: '8080', index: '' }, '192.168.1.5')).toBe('http://[fd00::5]:8080')
+	})
+
 	it('is the app\'s own host when it has one', () => {
 		expect(appUrl({ ...jellyfin, hostname: 'tv.example.org', port: '', index: '' }, '192.168.1.5')).toBe('http://tv.example.org')
 	})
