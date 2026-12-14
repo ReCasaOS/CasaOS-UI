@@ -4910,5 +4910,7 @@
   "Remove {host}? The box stops serving it. The certificate of *.{parent} stays, renewed: remove it from its card once no domain uses it.": "Remove {host}? The box stops serving it. The certificate of *.{parent} stays, renewed: remove it from its card once no domain uses it.",
   "Back to Let's Encrypt, the certificate of *.{parent} serves it again": "Back to Let's Encrypt, the certificate of *.{parent} serves it again",
   "The box did not answer: this list may be out of date. Asking again…": "The box did not answer: this list may be out of date. Asking again…",
-  "The update of {app} was blocked": "The update of {app} was blocked"
+  "The update of {app} was blocked": "The update of {app} was blocked",
+  "Show as a chip": "Show as a chip",
+  "Show as a card": "Show as a card"
 }

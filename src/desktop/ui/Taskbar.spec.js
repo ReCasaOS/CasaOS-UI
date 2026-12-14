@@ -14,7 +14,7 @@ vi.mock('@/assets/lang', () => ({ default: { en_us: { 'CPU {cpu}%, RAM {ram}%': 
 const jellyfin = { ref: 'jellyfin', title: 'Jellyfin', kind: 'app', icon: '/j.png' }
 const frigate = { ref: 'frigate', title: 'Frigate', kind: 'app', icon: '/f.png' }
 
-function bar(extra = {}, attachTo) {
+function bar(extra = {}, attachTo, slots) {
 	const wm = createWindowManager({ width: 1440, height: 900 })
 	const a = wm.open({ ref: 'jellyfin', title: 'Jellyfin', kind: 'app', url: 'http://x' })
 	const b = wm.open({ ref: 'stremio', title: 'Stremio', kind: 'app', url: 'http://y' })
@@ -22,6 +22,7 @@ function bar(extra = {}, attachTo) {
 		props: { pinned: [jellyfin, frigate], wm, catalog: { jellyfin, frigate }, startOpen: false, now: new Date(2026, 11, 6, 20, 25), ...extra },
 		global: { plugins: [Buefy, i18n] },
 		attachTo,
+		slots,
 	})
 	return { wm, a, b, wrapper }
 }
@@ -160,5 +161,35 @@ describe('the taskbar', () => {
 		expect(document.activeElement).toBe(field)
 		field.remove()
 		wrapper.unmount()
+	})
+
+	it('puts what it is given on its free side, before Start (the headlines)', () => {
+		const { wrapper } = bar({}, undefined, { lead: '<span class="lead-stub">news</span>' })
+		const sides = wrapper.findAll('.dk-taskbar > *')
+		expect(sides[0].classes()).toContain('is-lead')
+		expect(sides[0].find('.lead-stub').exists()).toBe(true)
+		expect(sides[1].find('.dk-start-btn').exists()).toBe(true)
+	})
+
+	it('hides the headline, out of reach, when the free side is too narrow to read it', async () => {
+		const { wrapper } = bar({}, undefined, { lead: '<a class="lead-stub" href="#">news</a>' })
+		const lead = wrapper.find('.is-lead')
+		Object.defineProperty(lead.element, 'clientWidth', { configurable: true, value: 60 })
+		wrapper.vm.measure()
+		await wrapper.vm.$nextTick()
+		expect(lead.classes()).toContain('is-squeezed')
+		Object.defineProperty(lead.element, 'clientWidth', { configurable: true, value: 400 })
+		wrapper.vm.measure()
+		await wrapper.vm.$nextTick()
+		expect(lead.classes()).not.toContain('is-squeezed')
+	})
+
+	it('marks a narrow free side before any headline is there', async () => {
+		const { wrapper } = bar()
+		const lead = wrapper.find('.is-lead')
+		Object.defineProperty(lead.element, 'clientWidth', { configurable: true, value: 60 })
+		wrapper.vm.measure()
+		await wrapper.vm.$nextTick()
+		expect(lead.classes()).toContain('is-squeezed')
 	})
 })

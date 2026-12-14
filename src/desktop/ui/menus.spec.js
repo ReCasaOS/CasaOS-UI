@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyLayout } from '../layout/schema'
-import { appMenu, appMoreMenu, appsMenu, deskMenu, folderMenu, powerMenu, sortMenu, viewMenu } from './menus'
+import { appMenu, appMoreMenu, appsMenu, deskMenu, folderMenu, powerMenu, sortMenu, viewMenu, widgetMenu } from './menus'
 
 const jellyfin = { ref: 'jellyfin', title: 'Jellyfin', kind: 'app' }
 const files = { ref: 'tool:files', title: 'Files', kind: 'tool' }
@@ -157,5 +157,12 @@ describe('the apps the Classic card manages in its own way', () => {
 	it('offers Security only when the scan has a report for the app', () => {
 		expect(actions(appMoreMenu({ title: 'Jellyfin' }))).not.toContain('extra:security')
 		expect(actions(appMoreMenu({ title: 'Jellyfin' }, { security: true }))).toContain('extra:security')
+	})
+})
+
+describe('the menu of an API widget on the desktop', () => {
+	it('makes a chip a card, and a card a chip', () => {
+		expect(widgetMenu(true)).toEqual([{ kind: 'item', label: 'Show as a card', action: 'widgetSize:card' }])
+		expect(widgetMenu(false)).toEqual([{ kind: 'item', label: 'Show as a chip', action: 'widgetSize:chip' }])
 	})
 })
