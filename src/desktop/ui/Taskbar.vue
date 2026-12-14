@@ -362,10 +362,13 @@ export default {
 	padding: 0 6px;
 }
 
+/* one column for the names, as wide as the longest in the account's language: « Processeur » ran
+over its bar and hid a low fill */
 .dk-meters {
-	display: flex;
-	flex-direction: column;
-	gap: 5px;
+	display: grid;
+	grid-template-columns: auto auto;
+	align-items: center;
+	gap: 5px 8px;
 	padding: 6px 10px;
 	border: 0;
 	border-radius: 8px;
@@ -379,13 +382,10 @@ export default {
 }
 
 .dk-meter-row {
-	display: flex;
-	align-items: center;
-	gap: 8px;
+	display: contents;
 }
 
 .dk-meter-name {
-	width: 30px;
 	text-align: left;
 }
 

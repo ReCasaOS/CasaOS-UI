@@ -78,6 +78,10 @@
 			<button class="dk-start-import dk-hover" :title="$t('Import a desktop')" type="button" @click="$emit('importDesktop')">
 				<b-icon icon="upload-outline" size="is-small" /><span class="is-sr-only">{{ $t('Import a desktop') }}</span>
 			</button>
+			<button v-if="owner" :aria-label="$t('Power')" class="dk-start-power dk-hover" :title="$t('Power')" type="button" @click.stop="$emit('power', { x: $event.clientX, y: $event.clientY })">
+				<svg aria-hidden="true" height="17" viewBox="0 0 24 24" width="17"><path d="M12 3v9M6.3 7.2a8 8 0 1011.4 0" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" /></svg>
+			</button>
+			<span aria-hidden="true" class="dk-start-foot-break"></span>
 			<button class="dk-start-settings dk-hover" type="button" @click="$emit('settings')">
 				{{ $t('Settings') }}
 			</button>
@@ -86,9 +90,6 @@
 			</button>
 			<button class="dk-start-signout dk-hover" type="button" @click="signOut">
 				{{ $t('Sign out') }}
-			</button>
-			<button v-if="owner" :aria-label="$t('Power')" class="dk-start-power dk-hover" :title="$t('Power')" type="button" @click.stop="$emit('power', { x: $event.clientX, y: $event.clientY })">
-				<svg aria-hidden="true" height="17" viewBox="0 0 24 24" width="17"><path d="M12 3v9M6.3 7.2a8 8 0 1011.4 0" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" /></svg>
 			</button>
 		</div>
 	</div>
@@ -256,10 +257,12 @@ export default {
 	display: grid;
 	grid-template-columns: repeat(6, minmax(0, 1fr));
 	gap: 4px;
-	/* two rows show; more pins scroll, and a short screen shrinks them before the footer */
+	/* two rows show, their names on two lines; more pins scroll, and a short screen shrinks them
+	before the footer */
 	flex: 0 1 auto;
 	min-height: 0;
-	max-height: 200px;
+	/* in em: « Bigger text » makes the two rows taller */
+	max-height: 16.2em;
 	overflow-y: auto;
 }
 
@@ -286,6 +289,9 @@ export default {
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	align-content: start;
 	column-gap: 4px;
+	/* this list gives way first, down to one row: the pins above keep their names whole */
+	flex-shrink: 100;
+	min-height: 48px;
 }
 
 .dk-start-list {
@@ -366,10 +372,12 @@ export default {
 	font: inherit;
 }
 
+/* two lines: who is signed in and the icons, then the worded actions, which stay whole */
 .dk-start-foot {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px;
+	gap: 4px 8px;
 	padding: 12px 16px;
 	background: rgb(var(--dk-well) / 0.4);
 	border-top: 1px solid rgb(var(--dk-ink) / 0.07);
@@ -397,6 +405,14 @@ export default {
 }
 
 /* the account: its picture and name open the dashboard's own account panel */
+.dk-start-foot-break {
+	flex-basis: 100%;
+}
+
+.dk-start-foot .dk-start-signout {
+	margin-left: auto;
+}
+
 .dk-start-foot .dk-start-account {
 	flex: 1;
 	min-width: 0;
@@ -418,6 +434,7 @@ export default {
 	border: 0;
 	border-radius: 8px;
 	background: transparent;
+	white-space: nowrap;
 }
 .dk-start-nomatch {
 	padding: 6px 10px 2px;
