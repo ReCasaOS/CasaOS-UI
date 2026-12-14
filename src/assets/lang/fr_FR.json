@@ -4962,5 +4962,8 @@
   "Sent, answer not seen": "Envoyée, réponse non vue",
   "Restart asked": "Redémarrage demandé",
   "Shutdown asked": "Arrêt demandé",
-  "{count} more backup changes": "{count} autres changements de sauvegarde"
+  "{count} more backup changes": "{count} autres changements de sauvegarde",
+  "Whole disk": "Disque entier",
+  "Choose a folder inside {name}": "Choisir un dossier dedans : {name}",
+  "Choose a folder inside": "Choisir un dossier dedans"
 }

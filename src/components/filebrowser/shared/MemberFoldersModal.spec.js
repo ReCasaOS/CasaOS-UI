@@ -6,7 +6,7 @@ vi.mock('@/components/VirtualMachines/PathPicker.vue', () => ({ default: {} }))
 const ok = data => Promise.resolve({ data: { success: 200, data } })
 
 // the dialog of the account anna, on a box with these shares and folders
-function dialog({ setUserShares = vi.fn(() => ok('anna')), createShare = vi.fn(() => ok([])), preset = [] } = {}) {
+function dialog({ setUserShares = vi.fn(() => ok('anna')), createShare = vi.fn(() => ok([])), preset = [], disks = [] } = {}) {
 	const vm = {
 		username: 'anna',
 		preset,
@@ -24,9 +24,10 @@ function dialog({ setUserShares = vi.fn(() => ok('anna')), createShare = vi.fn((
 			folder: {
 				getList: () => ok({ content: ['AppData', 'Media', 'Private', 'Public', 'Documents', '.hidden'].map(name => ({ name, path: `/DATA/${name}`, is_dir: true })) }),
 			},
-			storage: { list: () => ok([]) },
+			storage: { list: () => ok(disks) },
 		},
 		$emit: vi.fn(),
+		$buefy: { modal: { open: vi.fn(() => ({ close: vi.fn() })) } },
 		$t: s => s,
 	}
 	for (const [name, fn] of Object.entries(MemberFoldersModal.computed))
@@ -108,5 +109,36 @@ describe('the folders of a share account', () => {
 		// the shares there, the account kept in Media and added to Private; Kids shared with it alone
 		expect(setUserShares).toHaveBeenCalledWith('anna', [{ id: 1, read_only: true }, { id: 2, read_only: false }])
 		expect(createShare).toHaveBeenCalledWith([{ path: '/DATA/Kids', anonymous: false, username: 'anna', members: [{ username: 'anna', read_only: true }], time_machine: false }])
+	})
+})
+
+// CasaOS#341
+describe('choosing a folder for a share account', () => {
+	const disks = [
+		{ disk_name: 'System', children: [{ mount_point: '/', label: 'System' }] },
+		{ disk_name: 'RAID', children: [{ mount_point: '/mnt/raid', label: 'raid' }] },
+		{ disk_name: 'Vault', children: [{ mount_point: '/home/vault', label: 'vault' }] },
+	]
+
+	it('offers the places a share may live', async () => {
+		const vm = await opened()
+		vm.addFolder()
+		expect(vm.$buefy.modal.open.mock.calls[0][0].props).toEqual({ folderOnly: true, start: '/DATA', roots: ['/DATA', '/media', '/mnt', '/srv'] })
+	})
+
+	// the core refuses a share outside its roots, so such a disk has no way inside
+	it('goes inside a disk mounted where a share may live, and no other', async () => {
+		const vm = await opened({ disks })
+		const inside = Object.fromEntries(vm.rows.map(r => [r.path, r.inside]))
+		expect(inside['/mnt/raid']).toBe(true)
+		expect(inside['/home/vault']).toBe(false)
+		expect(inside['/DATA/Documents']).toBe(false)
+
+		vm.addFolder('/mnt/raid')
+		const { props, events } = vm.$buefy.modal.open.mock.calls[0][0]
+		expect(props.start).toBe('/mnt/raid')
+		events.select('/mnt/raid/Photos')
+		expect(vm.selected['/mnt/raid/Photos']).toBe(true)
+		expect(vm.selected['/mnt/raid']).toBeFalsy()
 	})
 })

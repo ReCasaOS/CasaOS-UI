@@ -8,12 +8,12 @@
 		</header>
 
 		<section class="modal-card-body">
-			<!-- the data folder, and the drives mounted under /media -->
-			<b-field v-if="roots.length > 1" class="mb-2">
-				<b-radio-button v-for="r in roots" :key="r" :model-value="root" :native-value="r" size="is-small"
+			<!-- the roots: the data folder and the drives under /media, or the caller's -->
+			<b-field v-if="choices.length > 1" class="mb-2 roots">
+				<b-radio-button v-for="r in choices" :key="r" :model-value="root" :native-value="r" size="is-small"
 					@update:model-value="switchRoot">{{ r }}</b-radio-button>
 			</b-field>
-			<nav class="is-flex is-align-items-center is-flex-wrap-wrap mb-3 is-size-7">
+			<nav v-if="choices.length" class="is-flex is-align-items-center is-flex-wrap-wrap mb-3 is-size-7">
 				<template v-for="(crumb, i) in crumbs" :key="crumb.path">
 					<span v-if="i > 0" class="mx-1 has-text-full-03">/</span>
 					<a class="crumb" @click="open(crumb.path)">{{ crumb.name }}</a>
@@ -45,7 +45,7 @@
 
 		<footer class="modal-card-foot is-flex is-justify-content-flex-end">
 			<b-button class="mr-2" rounded @click="$emit('close')">{{ $t('Cancel') }}</b-button>
-			<b-button :disabled="!folderOnly && !selected" rounded type="is-primary"
+			<b-button :disabled="unusable" rounded type="is-primary"
 				@click="$emit('select', folderOnly ? path : selected)">
 				{{ folderOnly ? $t('Use this folder') : $t('Select') }}
 			</b-button>
@@ -69,12 +69,16 @@ export default {
 		isoOnly: { type: Boolean, default: false },
 		// a folder, not a file: where VM disks go
 		folderOnly: { type: Boolean, default: false },
+		// the folder roots to offer instead of the VM disks' two: those the box lists
+		roots: { type: Array, default: null },
 	},
 	emits: ['close', 'select'],
 	data() {
 		return {
 			root: ROOT,
 			path: ROOT,
+			// of the roots given, those that could be listed
+			listable: [],
 			entries: [],
 			selected: '',
 			loading: false,
@@ -82,8 +86,15 @@ export default {
 		}
 	},
 	computed: {
-		roots() {
-			return this.folderOnly ? FOLDER_ROOTS : [ROOT]
+		choices() {
+			if (!this.folderOnly) {
+				return [ROOT]
+			}
+			return this.roots ? this.listable : FOLDER_ROOTS
+		},
+		// nothing to answer with: no file picked, or no root to take a folder from
+		unusable() {
+			return this.folderOnly ? !this.choices.length : !this.selected
 		},
 		parent() {
 			const i = this.path.lastIndexOf('/')
@@ -100,9 +111,19 @@ export default {
 			return crumbs
 		},
 	},
-	mounted() {
+	async mounted() {
+		// a root the box does not have, or does not let this account list, is not offered
+		if (this.roots) {
+			this.loading = true
+			const listed = await Promise.allSettled(this.roots.map(r => this.$api.folder.probe(r)))
+			this.listable = this.roots.filter((r, i) => listed[i].status === 'fulfilled')
+			if (!this.listable.length) {
+				this.loading = false
+				return
+			}
+		}
 		const start = this.start || ''
-		this.root = this.roots.find(r => start === r || start.startsWith(`${r}/`)) || ROOT
+		this.root = this.choices.find(r => start === r || start.startsWith(`${r}/`)) || this.choices[0]
 		this.open(start.startsWith(this.root) ? start : this.root, true)
 	},
 	methods: {
@@ -151,6 +172,11 @@ export default {
 	.modal-card-body {
 		position: relative;
 		min-height: 18rem;
+	}
+
+	// a caller's roots can be more than one line holds
+	.roots :deep(.field.has-addons) {
+		flex-wrap: wrap;
 	}
 
 	// the rows carry their own padding

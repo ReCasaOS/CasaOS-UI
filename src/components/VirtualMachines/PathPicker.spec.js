@@ -1,0 +1,65 @@
+import { describe, expect, it, vi } from 'vitest'
+import PathPicker from './PathPicker.vue'
+
+// the picker on a box that lists these roots and no other
+async function opened(props, listable = ['/DATA', '/media', '/mnt']) {
+	const getList = vi.fn(path => listable.some(r => path === r || path.startsWith(`${r}/`))
+		? Promise.resolve({ data: { data: { content: [] } } })
+		: Promise.reject(new Error(`open ${path}: no such file or directory`)))
+	const probe = vi.fn(path => listable.includes(path) ? Promise.resolve() : Promise.reject(new Error(`403 ${path}`)))
+	const vm = {
+		start: '/DATA/VM/iso',
+		isoOnly: false,
+		folderOnly: false,
+		roots: null,
+		...props,
+		...PathPicker.data.call({}),
+		$api: { folder: { getList, probe } },
+	}
+	for (const [name, fn] of Object.entries(PathPicker.computed))
+		Object.defineProperty(vm, name, { get: () => fn.call(vm) })
+	for (const name of Object.keys(PathPicker.methods))
+		vm[name] = PathPicker.methods[name].bind(vm)
+	await PathPicker.mounted.call(vm)
+	await vi.waitFor(() => expect(vm.loading).toBe(false))
+	return { vm, listed: getList.mock.calls.map(c => c[0]), probed: probe.mock.calls.map(c => c[0]) }
+}
+
+describe('the roots of the folder picker', () => {
+	// the virtual machine windows pass none
+	it('keeps the data folder and /media for a disk, with no probing', async () => {
+		const { vm, listed, probed } = await opened({ folderOnly: true, start: '/DATA/VM' })
+		expect(probed).toEqual([])
+		expect(vm.choices).toEqual(['/DATA', '/media'])
+		expect(listed).toEqual(['/DATA/VM'])
+	})
+
+	it('keeps the data folder alone for an image', async () => {
+		const { vm, listed } = await opened({})
+		expect(vm.choices).toEqual(['/DATA'])
+		expect(listed).toEqual(['/DATA/VM/iso'])
+	})
+
+	it('offers, of the roots given, those that list, and starts under its own', async () => {
+		const { vm } = await opened({ folderOnly: true, start: '/mnt/raid', roots: ['/DATA', '/media', '/mnt', '/srv'] })
+		expect(vm.choices).toEqual(['/DATA', '/media', '/mnt'])
+		expect(vm.root).toBe('/mnt')
+		expect(vm.path).toBe('/mnt/raid')
+		expect(vm.error).toBe('')
+	})
+
+	it('starts at the first root that lists when its start is under none', async () => {
+		const { vm } = await opened({ folderOnly: true, start: '/DATA', roots: ['/DATA', '/home/raid'] }, ['/home/raid'])
+		expect(vm.path).toBe('/home/raid')
+	})
+
+	it('shows nothing, not an error, when none lists', async () => {
+		const { vm, listed, probed } = await opened({ folderOnly: true, start: '/DATA', roots: ['/DATA', '/srv'] }, [])
+		expect(vm.choices).toEqual([])
+		expect(vm.entries).toEqual([])
+		expect(vm.error).toBe('')
+		expect(vm.unusable).toBe(true)
+		expect(probed).toEqual(['/DATA', '/srv'])
+		expect(listed).toEqual([])
+	})
+})

@@ -8,7 +8,7 @@
  *
  * Copyright (c) 2022 by IceWhale, All Rights Reserved.
  */
-import { api } from './service.js'
+import { api, instance } from './service.js'
 
 const PREFIX = '/folder'
 
@@ -18,6 +18,10 @@ const folder = {
 		return api.get(`${PREFIX}`, {
 			path,
 		})
+	},
+	// whether the box lists a folder, told by the promise alone: a root tried this way raises no toast
+	probe(path) {
+		return instance.get('/v1/folder', { params: { path }, quiet: true })
 	},
 	// create folder
 	create(path) {
