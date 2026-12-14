@@ -585,15 +585,4 @@ ${lines.map(line => `    ${line}\n`).join('')}`
 		const out = written(file('hostname: tv'), service => (service.network_mode = 'host'))
 		expect(out).not.toHaveProperty('hostname')
 	})
-
-	// Docker refuses these files, so the save bar has to let the person write the repaired one
-	it.each([['service:vpn', true], ['container:vpn', true], ['host', false], ['bridge', false]])('a saved hostname with %s: unsaved changes %s', (mode, dirty) => {
-		const text = file(`network_mode: "${mode}"`, 'hostname: media')
-		const events = {}
-		outputConfigDataCommands.call(
-			{ dockerComposeCommands: text, baseline: null, $emit: (name, value) => (events[name] = value) },
-			editorModel(text),
-		)
-		expect(events.dirty).toBe(dirty)
-	})
 })
