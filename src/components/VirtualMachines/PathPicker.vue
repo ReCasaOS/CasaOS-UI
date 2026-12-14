@@ -134,12 +134,17 @@ export default {
 	methods: {
 		formatBytes,
 		async open(path, fallBackToRoot) {
+			// an answer that another folder was asked after is dropped
+			const ticket = (this.ticket = (this.ticket || 0) + 1)
 			this.loading = true
 			this.error = ''
 			this.failed = false
 			this.selected = ''
 			try {
 				const res = await this.$api.folder.getList(path)
+				if (ticket !== this.ticket) {
+					return
+				}
 				const content = res.data.data?.content || []
 				this.path = path
 				this.entries = content
@@ -148,6 +153,9 @@ export default {
 					.filter(e => e.is_dir || (!this.folderOnly && (this.isoOnly ? e.kind === 'iso' : e.kind)))
 					.sort((a, b) => (b.is_dir - a.is_dir) || a.name.localeCompare(b.name))
 			} catch (e) {
+				if (ticket !== this.ticket) {
+					return
+				}
 				// a caller's start is what was asked for: its failure is shown, not swapped for the root
 				if (fallBackToRoot && !this.roots && path !== this.root) {
 					return this.open(this.root)
@@ -159,7 +167,9 @@ export default {
 					this.entries = []
 				}
 			} finally {
-				this.loading = false
+				if (ticket === this.ticket) {
+					this.loading = false
+				}
 			}
 		},
 		switchRoot(root) {
