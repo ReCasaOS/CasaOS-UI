@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { flushPromises, mount } from '@vue/test-utils'
 import Buefy from 'buefy'
 import { describe, expect, it, vi } from 'vitest'
+import { createRouter, createWebHashHistory } from 'vue-router'
 import i18n from '@/plugins/i18n'
 import DesktopWindow from './DesktopWindow.vue'
 import { createWindowManager } from './manager'
@@ -198,6 +199,7 @@ describe('a tool\'s own page in a window', () => {
 		expect(frame.attributes('src')).toBe('/#/terminal')
 		const listeners = {}
 		const view = {
+			history: { pushState() {}, replaceState() {} },
 			location: { hash: '#/terminal' },
 			addEventListener: (name, fn) => {
 				listeners[name] = fn
@@ -208,5 +210,26 @@ describe('a tool\'s own page in a window', () => {
 		view.location.hash = '#/'
 		listeners.hashchange()
 		expect(wm.list).toHaveLength(0)
+	})
+
+	// The X of a built-in page is a router.push('/'), which goes through history.pushState: that
+	// fires no hashchange, so this drives a real router rather than the listener by hand
+	it('closes when the page\'s own close button sends its router home', async () => {
+		window.location.hash = '#/stats'
+		const page = { render: () => null }
+		const router = createRouter({ history: createWebHashHistory(), routes: [{ path: '/', component: page }, { path: '/stats', component: page }] })
+		await router.push('/stats')
+		const wm = createWindowManager({ width: 1440, height: 900 })
+		wm.open({ ref: 'tool:stats', title: 'Statistics', kind: 'page', url: '/#/stats' })
+		const wrapper = mount(DesktopWindow, {
+			props: { win: wm.list[0], wm, focused: true, openTab: vi.fn() },
+			global: { plugins: [Buefy, i18n], mocks: { $store: { getters: { canWrite: true } } } },
+		})
+		wrapper.vm.watchPage({ target: { contentWindow: window } })
+		expect(wm.list).toHaveLength(1)
+		await router.push('/')
+		expect(wm.list).toHaveLength(0)
+		delete window.history.pushState
+		delete window.history.replaceState
 	})
 })
