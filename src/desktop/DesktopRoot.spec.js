@@ -850,6 +850,21 @@ describe('the desktop', { timeout: 20000 }, () => {
 		expect(toast).not.toHaveBeenCalled()
 	})
 
+	it('tidies a gone app out of a change made on the first paint before the box gets it', async () => {
+		const saved = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', taskbar: { pinned: ['frigate'] } }
+		localStorage.setItem('recasaos.desktop.layout.anna', JSON.stringify(saved))
+		let answer
+		const { wrapper, setCustomStorage } = mountDesktop({ saved, gridRead: () => new Promise((resolve) => {
+			answer = resolve
+		}) })
+		await flushPromises()
+		wrapper.vm.change({ ...wrapper.vm.layout, taskbar: { pinned: ['frigate', 'gone'] } })
+		answer({ data: { data: [jellyfin, frigate] } })
+		await settle()
+		await vi.advanceTimersByTimeAsync(600)
+		expect(desktopSaves(setCustomStorage).map(([, data]) => data.taskbar.pinned)).not.toContainEqual(['frigate', 'gone'])
+	})
+
 	it('does not put that change over a desktop saved elsewhere meanwhile', async () => {
 		const cached = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', taskbar: { pinned: ['jellyfin', 'frigate'] } }
 		localStorage.setItem('recasaos.desktop.layout.anna', JSON.stringify(cached))

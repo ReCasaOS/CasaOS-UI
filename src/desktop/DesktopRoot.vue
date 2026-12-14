@@ -443,7 +443,8 @@ export default {
 		// a change made on the cached copy, nor a first desktop made from an incomplete list (that one
 		// waits for the whole list)
 		if (source === 'server' || source === 'server-empty') {
-			if (!onBoxCopy && this.saver.discardHeld())
+			// what was held is not sent as it was: on the box's copy, the tidied layout is saved below
+			if (this.saver.discardHeld() && !onBoxCopy)
 				this.tellNotKept()
 			this.markRead()
 			// a first desktop made from an incomplete list is saved once the whole list is read;

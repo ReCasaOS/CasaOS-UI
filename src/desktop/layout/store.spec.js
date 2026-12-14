@@ -309,6 +309,26 @@ describe('leaving the page with a change not yet saved', () => {
 		await vi.advanceTimersByTimeAsync(0)
 	})
 
+	it('does not send a change queued behind another once leaving the page sent it', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const api = box({ ...withTooltips(true), rev: 7 })
+		await loadLayout(api, 'anna')
+		let answer
+		api.users.setCustomStorage.mockImplementationOnce(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		saveLayout(api, 'anna', withTooltips(false))
+		await vi.advanceTimersByTimeAsync(600)
+		const queued = saveLayout(api, 'anna', withTooltips(true))
+		await vi.advanceTimersByTimeAsync(600)
+		expect(flushLayout('anna', vi.fn(async () => ({ ok: true })))).toBe(true)
+		answer({ data: { success: 200 } })
+		await vi.advanceTimersByTimeAsync(0)
+		expect(await queued).toBe('superseded')
+		expect(api.users.setCustomStorage).toHaveBeenCalledTimes(1)
+	})
+
 	it('still sends a desktop too large for a request that outlives the page, without that promise', async () => {
 		vi.useFakeTimers()
 		localStorage.setItem('access_token', 'token-1')

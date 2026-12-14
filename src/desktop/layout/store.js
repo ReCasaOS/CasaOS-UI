@@ -246,8 +246,12 @@ export function saveLayout(api, username, layout, options = {}) {
 		const asked = timesForgotten()
 		const conflicted = conflicts.get(username)
 		const carried = { layout }
+		const flushed = flushes.get(username)
 		const mine = (async () => {
 			await before
+			// the page was left while this one waited its turn: it went out with it
+			if (flushed !== flushes.get(username))
+				return 'superseded'
 			// signed out while the save before this one was on its way: this one is dropped too
 			if (asked !== timesForgotten())
 				return false
