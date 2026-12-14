@@ -19,6 +19,14 @@ const MANY = Array.from({ length: 60 }, (_, i) => ({
 	size: 1234 * i,
 }))
 
+// the disks of grid.js's /v1/storage, seen from the folder picker; the box has no /srv
+const FOLDERS = {
+	'/mnt': ['raid'],
+	'/mnt/raid': ['Movies', 'Photos'],
+	'/media': ['Backup'],
+	'/media/Backup': ['Archives'],
+}
+
 const ok = data => ({ status: 200, body: { success: 200, message: 'ok', data } })
 
 export function handleFiles({ method, path, query }) {
@@ -26,6 +34,12 @@ export function handleFiles({ method, path, query }) {
 		return null
 	}
 	if (path === '/v1/folder') {
+		if (query.path === '/srv') {
+			return { status: 500, body: { success: 500, message: 'open /srv: no such file or directory' } }
+		}
+		if (Object.hasOwn(FOLDERS, query.path ?? '')) {
+			return ok({ content: FOLDERS[query.path].map(name => ({ name, is_dir: true, size: 0, path: `${query.path}/${name}`, date: '2026-12-01T10:00:00Z', write: true })) })
+		}
 		return ok({
 			content: (query.path?.endsWith('/Many')
 				? MANY

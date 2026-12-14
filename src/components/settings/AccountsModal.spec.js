@@ -27,6 +27,8 @@ let wrapper
 let store
 // the folder the picker answers, null for a picker closed without one
 let picked = null
+let pickerProps = null
+const storage = { list: vi.fn(() => ok([])) }
 function open(role, roleConfirmed = true) {
 	const state = reactive({ user: { role }, roleConfirmed })
 	store = state
@@ -36,8 +38,9 @@ function open(role, roleConfirmed = true) {
 			plugins: [Buefy, i18n],
 			mocks: {
 				$store: { state, getters: { get isAdmin() { return getters.isAdmin(state) } } },
-				$api: { samba },
+				$api: { samba, storage },
 				$buefy: { dialog: { confirm: opts => opts.onConfirm(), prompt: opts => opts.onConfirm(prompted) }, modal: { open: (opts) => {
+					pickerProps = opts.props
 					if (picked !== null)
 						Promise.resolve().then(() => opts.events.select(picked))
 					return { close() {} }
@@ -384,6 +387,59 @@ describe('the account getters', () => {
 			await wrapper.find('[data-folders="2"] button.add-folder').trigger('click')
 			await flushPromises()
 			expect(api.setFolders).toHaveBeenCalledWith(2, [{ path: '/DATA/Kids', write: false }])
+		})
+
+		// CasaOS#341: the four places a share may live, and each disk mounted elsewhere (never the system disk)
+		it('offers the share roots and the disks mounted outside them', async () => {
+			storage.list.mockImplementationOnce(() => ok([
+				{ disk_name: 'System', children: [{ mount_point: '/' }, { mount_point: '/boot' }] },
+				{ disk_name: 'RAID', children: [{ mount_point: '/mnt/raid' }] },
+				{ disk_name: 'Vault', children: [{ mount_point: '/home/vault' }, { mount_point: '' }] },
+			]))
+			await open('admin')
+			await wrapper.find('[data-folders="2"] button.add-folder').trigger('click')
+			await flushPromises()
+
+			expect(pickerProps).toEqual({ folderOnly: true, start: '/DATA', roots: ['/DATA', '/media', '/mnt', '/srv', '/home/vault'] })
+		})
+
+		it('offers the share roots alone when the disks cannot be listed', async () => {
+			storage.list.mockImplementationOnce(() => Promise.reject(new Error('down')))
+			await open('admin')
+			await wrapper.find('[data-folders="2"] button.add-folder').trigger('click')
+			await flushPromises()
+
+			expect(pickerProps.roots).toEqual(['/DATA', '/media', '/mnt', '/srv'])
+		})
+
+		it('adds to the folders the account has when the picker answers, not when it was asked', async () => {
+			let disks
+			storage.list.mockImplementationOnce(() => new Promise(resolve => (disks = resolve)))
+			await open('admin')
+			await wrapper.find('[data-folders="2"] button.add-folder').trigger('click')
+
+			// the list is read again while the disks are
+			api.listAccounts.mockImplementation(() => ok(withFolders([{ path: '/DATA/Media', write: true }])))
+			await wrapper.vm.refresh()
+			picked = '/DATA/Kids'
+			disks({ data: { data: [] } })
+			await flushPromises()
+
+			expect(api.setFolders).toHaveBeenCalledWith(2, [{ path: '/DATA/Media', write: true }, { path: '/DATA/Kids', write: false }])
+		})
+
+		it('opens no picker once the screen is closed', async () => {
+			let disks
+			storage.list.mockImplementationOnce(() => new Promise(resolve => (disks = resolve)))
+			await open('admin')
+			await wrapper.find('[data-folders="2"] button.add-folder').trigger('click')
+
+			pickerProps = null
+			wrapper.unmount()
+			disks({ data: { data: [] } })
+			await flushPromises()
+
+			expect(pickerProps).toBe(null)
 		})
 
 		it('lets a folder be written, and takes one away', async () => {

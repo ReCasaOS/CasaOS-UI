@@ -4961,5 +4961,8 @@
   "Sent, answer not seen": "Sent, answer not seen",
   "Restart asked": "Restart asked",
   "Shutdown asked": "Shutdown asked",
-  "{count} more backup changes": "{count} more backup changes"
+  "{count} more backup changes": "{count} more backup changes",
+  "Whole disk": "Whole disk",
+  "Choose a folder inside {name}": "Choose a folder inside {name}",
+  "Choose a folder inside": "Choose a folder inside"
 }

@@ -4894,5 +4894,8 @@
   "Verification schedule changed": "Agendamento de verificação alterado",
   "Restart asked": "Reinício solicitado",
   "Shutdown asked": "Desligamento solicitado",
-  "{count} more backup changes": "Mais {count} mudanças de backup"
+  "{count} more backup changes": "Mais {count} mudanças de backup",
+  "Whole disk": "Disco inteiro",
+  "Choose a folder inside {name}": "Escolher uma pasta dentro de {name}",
+  "Choose a folder inside": "Escolher uma pasta dentro"
 }
