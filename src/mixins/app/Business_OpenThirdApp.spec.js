@@ -153,3 +153,11 @@ describe('opening an app whose scheme is not http or https', () => {
 		expect(calls.launcher[0][1].url).toBe('https://apps.example.org/web')
 	})
 })
+
+describe('the box\'s own IPv6 address', () => {
+	it('is no web interface, bracketed or not', () => {
+		const { ctx } = harness({ $baseIp: '[fd00::5]' })
+		expect(ctx.hasWebUI({ hostname: 'fd00::5' })).toBe(false)
+		expect(ctx.hasWebUI({ hostname: 'fd00::6' })).toBe(true)
+	})
+})

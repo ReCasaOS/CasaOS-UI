@@ -37,7 +37,7 @@ export default {
 		// leaves the port empty. The box's own address does not, because the grid fills
 		// it in for every app that names none.
 		hasWebUI(appInfo) {
-			const ownHostname = appInfo.hostname && appInfo.hostname !== this.$baseIp
+			const ownHostname = appInfo.hostname && hostForUrl(appInfo.hostname) !== hostForUrl(this.$baseIp)
 			return Boolean(appInfo.port || appInfo.index || ownHostname)
 		},
 		warnNothingToOpen(appInfo) {

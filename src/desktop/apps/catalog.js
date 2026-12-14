@@ -17,7 +17,7 @@ export function appUrl(item, baseIp) {
 	const port = item.port ? String(item.port) : ''
 	const index = item.index || ''
 	// a host of its own counts, the box's own address does not: that would be the dashboard
-	const ownHost = item.hostname && item.hostname !== baseIp
+	const ownHost = item.hostname && hostForUrl(item.hostname) !== hostForUrl(baseIp)
 	if (!port && !index && !ownHost)
 		return null
 	return `${webScheme(item.scheme)}://${hostForUrl(item.hostname || baseIp)}${port ? `:${port}` : ''}${index}`

@@ -14,6 +14,10 @@ describe('hostForUrl', () => {
 		expect(hostForUrl('::1')).toBe('[::1]')
 	})
 
+	it('reads a number as text', () => {
+		expect(hostForUrl(1234)).toBe('1234')
+	})
+
 	it('leaves a bracketed IPv6 address as it is', () => {
 		expect(hostForUrl('[fd00::5]')).toBe('[fd00::5]')
 	})
