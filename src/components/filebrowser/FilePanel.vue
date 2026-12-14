@@ -271,6 +271,7 @@
 <script>
 import dropRight from 'lodash/dropRight'
 import escape from 'lodash/escape'
+import { nanoid } from 'nanoid'
 import { defineAsyncComponent } from 'vue'
 
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
@@ -436,7 +437,10 @@ export default {
 					path: file.targetPath,
 				}
 			},
-			// generateUniqueIdentifier: nanoid(),
+			// one name per upload, not the default size and file name: the box keeps an upload's
+			// chunks under it, so a file sent again (or a second one of that name and size) never
+			// counts chunks of another
+			generateUniqueIdentifier: () => nanoid(),
 			// chunkSize: 1024 * 1024 * 1024 * 1024 * 1024,
 			// forceChunkSize: true,
 		}
