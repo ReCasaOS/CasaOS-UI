@@ -428,6 +428,21 @@ describe('the account getters', () => {
 			expect(api.setFolders).toHaveBeenCalledWith(2, [{ path: '/DATA/Media', write: true }, { path: '/DATA/Kids', write: false }])
 		})
 
+		// an edit begun now would still be on its way when the picker answers
+		it('holds the account folder controls while the disks are read', async () => {
+			let disks
+			storage.list.mockImplementationOnce(() => new Promise(resolve => (disks = resolve)))
+			api.listAccounts.mockImplementation(() => ok(withFolders([{ path: '/DATA/Media', write: false }])))
+			await open('admin')
+			const controls = () => ['button.add-folder', 'button.remove-folder', 'select'].map(c => wrapper.find(`[data-folders="2"] ${c}`).element.disabled)
+			await wrapper.find('[data-folders="2"] button.add-folder').trigger('click')
+			expect(controls()).toEqual([true, true, true])
+
+			disks({ data: { data: [] } })
+			await flushPromises()
+			expect(controls()).toEqual([false, false, false])
+		})
+
 		it('opens no picker once the screen is closed', async () => {
 			let disks
 			storage.list.mockImplementationOnce(() => new Promise(resolve => (disks = resolve)))
