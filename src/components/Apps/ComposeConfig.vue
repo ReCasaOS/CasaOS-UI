@@ -1216,7 +1216,6 @@ export default {
 
 			// container_name
 			composeServicesItem.container_name = composeServicesItemInput?.container_name || ''
-			composeServicesItem.hostname = composeServicesItemInput?.container_name || ''
 
 			if (
 				composeServicesItemInput.cpu_shares === 0
@@ -1375,6 +1374,9 @@ export default {
 					// the form holds the labels now: the file's would come back through the merge
 					if (Array.isArray(val.services[key]?.labels))
 						delete yaml.services[key].labels
+					// Docker refuses a hostname with another container's network (not with the host's)
+					if (/^(?:container|service):/.test(val.services[key]?.network_mode))
+						delete yaml.services[key].hostname
 					delete yaml.services[key]?.network_mode
 					delete yaml.services[key]?.networks
 					// the merge cannot delete: take the intent out here, ON comes back from ConfigData

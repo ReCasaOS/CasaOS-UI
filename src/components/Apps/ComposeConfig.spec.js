@@ -472,7 +472,6 @@ describe('gpu intent', () => {
 			'    privileged: false',
 			'    restart: unless-stopped',
 			'    container_name: ""',
-			'    hostname: ""',
 		].join('\n').concat('\n'))
 	})
 
@@ -547,5 +546,48 @@ services:
 		const out = emitYaml(editorModel(text), text).services.jellyfin
 		expect(out.ports).toHaveLength(1)
 		expect(out.ports[0]).toMatchObject({ 'target': 8582, 'published': ref, 'x-casaos-target': { shown: 8582, written: ref } })
+	})
+})
+
+describe('composeConfig hostname', () => {
+	const file = (...lines) => `name: jellyfin
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: media
+${lines.map(line => `    ${line}\n`).join('')}`
+
+	const written = (text, edit = () => {}) => {
+		const model = editorModel(text)
+		edit(model.services.jellyfin)
+		return emitYaml(model, text).services.jellyfin
+	}
+
+	it('keeps the hostname of the file', () => {
+		expect(written(file('hostname: tv')).hostname).toBe('tv')
+	})
+
+	it('invents none from the container name', () => {
+		expect(written(file())).not.toHaveProperty('hostname')
+	})
+
+	const shared = ['container:vpn', 'service:vpn']
+
+	it.each(shared)('writes none with network_mode %s', (mode) => {
+		expect(written(file(`network_mode: "${mode}"`))).not.toHaveProperty('hostname')
+	})
+
+	it.each(shared)('drops the saved one with network_mode %s', (mode) => {
+		expect(written(file(`network_mode: "${mode}"`, 'hostname: media'))).not.toHaveProperty('hostname')
+	})
+
+	it('drops it when the network is switched to another container', () => {
+		const out = written(file('hostname: tv'), service => (service.network_mode = 'container:vpn'))
+		expect(out).not.toHaveProperty('hostname')
+	})
+
+	it('keeps it with the network of the host, and invents none there', () => {
+		expect(written(file('network_mode: host', 'hostname: tv')).hostname).toBe('tv')
+		expect(written(file('network_mode: host'))).not.toHaveProperty('hostname')
 	})
 })
