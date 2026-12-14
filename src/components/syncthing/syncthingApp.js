@@ -35,7 +35,9 @@ export function findSyncthing(apps, baseIp) {
 // port: the dashboard itself, whatever the index says. An empty URL says there is
 // nothing to open.
 function webUIURL(app, baseIp) {
-	if (!app.port && !app.hostname) {
+	// the box's own address, bracketed or not, is no host of its own
+	const ownHost = app.hostname && hostForUrl(app.hostname) !== hostForUrl(baseIp)
+	if (!app.port && !ownHost) {
 		return ''
 	}
 	const port = app.port ? `:${app.port}` : ''
