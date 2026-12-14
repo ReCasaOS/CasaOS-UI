@@ -84,6 +84,11 @@
 									<b-icon icon="dots-vertical-outline" pack="casa" />
 								</button>
 							</template>
+							<!-- not the master's own card: it would cut the session that asks -->
+							<template v-if="!row.self">
+								<b-dropdown-item :disabled="!row.online" aria-role="listitem" @click="confirmPower(row, 'restart')">{{ $t('Restart') }}</b-dropdown-item>
+								<b-dropdown-item :disabled="!row.online" aria-role="listitem" @click="confirmPower(row, 'shutdown')">{{ $t('Shut down') }}</b-dropdown-item>
+							</template>
 							<b-dropdown-item aria-role="listitem" @click="rename(row)">{{ $t('Rename') }}</b-dropdown-item>
 							<b-dropdown-item :class="{ 'has-text-warning': row.needsRecode }" aria-role="listitem" @click="newCode(row)">{{ $t('New code') }}</b-dropdown-item>
 							<b-dropdown-item aria-role="listitem" class="has-text-danger" @click="confirmRemove(row)">{{ $t('Remove') }}</b-dropdown-item>
@@ -271,6 +276,27 @@ export default {
 					if (done?.state === 'done') {
 						this.updating[row.id] = row.version?.current ?? ''
 					} else {
+						this.failed(new Error(done?.message || done?.state || ''))
+					}
+				},
+			})
+		},
+		// asked first; shutting down cannot be undone from here, and the text says so
+		confirmPower(row, kind) {
+			const off = kind === 'shutdown'
+			this.$buefy.dialog.confirm({
+				title: off ? this.$t('Shut down {name}?', { name: row.name }) : this.$t('Restart {name}?', { name: row.name }),
+				message: off
+					? this.$t('The box switches off and cannot be switched on again from here: someone has to turn it on at the box.')
+					: this.$t('The box goes offline for a minute or two and comes back by itself.'),
+				type: off ? 'is-danger' : 'is-warning',
+				hasIcon: true,
+				confirmText: off ? this.$t('Shut down') : this.$t('Restart'),
+				cancelText: this.$t('Cancel'),
+				focusOn: 'cancel',
+				onConfirm: async () => {
+					const done = (await this.act(actions.box[kind], [row])).get(row.key)
+					if (done?.state !== 'done') {
 						this.failed(new Error(done?.message || done?.state || ''))
 					}
 				},
