@@ -163,7 +163,7 @@ function tellConflict(onConflict, layout) {
 // newer layout is given to onConflict instead (null when it is not ours to read).
 // The check is a read then a write, from the browser: two devices that read the same layout in
 // the same instant can both write. The nonce in each save lets the next read tell them apart.
-async function sendNow(api, username, layout, { onConflict } = {}) {
+async function sendNow(api, username, layout, { onConflict, onWrite } = {}) {
 	const asked = timesForgotten()
 	const flushed = flushes.get(username)
 	if (known.get(username) === NEWER) {
@@ -201,6 +201,7 @@ async function sendNow(api, username, layout, { onConflict } = {}) {
 			return 'superseded'
 		if (!signedInAs(username))
 			return false
+		onWrite?.(kept)
 		const res = await api.users.setCustomStorage(STORAGE_KEY, kept)
 		if (res?.data?.success !== 200)
 			return false
@@ -244,6 +245,7 @@ export function saveLayout(api, username, layout, options = {}) {
 		const before = sending.get(username)
 		const asked = timesForgotten()
 		const conflicted = conflicts.get(username)
+		const carried = { layout }
 		const mine = (async () => {
 			await before
 			// signed out while the save before this one was on its way: this one is dropped too
@@ -252,10 +254,12 @@ export function saveLayout(api, username, layout, options = {}) {
 			// the save before this one found the box changed: this change was made on the old layout
 			if (conflicted !== conflicts.get(username))
 				return 'conflict'
-			return sendNow(api, username, layout, options)
+			return sendNow(api, username, layout, { ...options, onWrite: (kept) => {
+				carried.kept = kept
+			} })
 		})()
 		sending.set(username, mine)
-		unanswered.set(username, layout)
+		unanswered.set(username, carried)
 		let saved = false
 		try {
 			saved = await mine
@@ -284,7 +288,8 @@ export function saveLayout(api, username, layout, options = {}) {
  */
 export function flushLayout(username, send = globalThis.fetch?.bind(globalThis)) {
 	const entry = pending.get(username)
-	const layout = entry?.layout ?? unanswered.get(username)
+	const carried = entry ? null : unanswered.get(username)
+	const layout = entry?.layout ?? carried?.layout
 	if (!layout || !send || known.get(username) === NEWER)
 		return false
 	let token = ''
@@ -292,7 +297,8 @@ export function flushLayout(username, send = globalThis.fetch?.bind(globalThis))
 		token = localStorage.getItem('access_token') || ''
 	} catch {}
 	const rev = Number.parseInt(known.get(username), 10) + 1 || 1
-	const kept = { ...layout, rev, nonce: newNonce() }
+	// a write already asked for goes again as it was: the box keeps one stamp, whichever lands last
+	const kept = carried?.kept ?? { ...layout, rev, nonce: newNonce() }
 	const body = JSON.stringify(kept)
 	const asked = timesForgotten()
 	const before = known.get(username)
@@ -310,7 +316,8 @@ export function flushLayout(username, send = globalThis.fetch?.bind(globalThis))
 		.then((res) => {
 			// kept: a page the browser restores knows this save as its own, not another device's.
 			// Only a 2xx counts, and only if nothing else was learnt of the box meanwhile
-			if (res?.ok && asked === timesForgotten() && known.has(username) && known.get(username) === before) {
+			// nor for an account another tab has signed out meanwhile
+			if (res?.ok && asked === timesForgotten() && signedInAs(username) && known.has(username) && known.get(username) === before) {
 				known.set(username, stampOf(kept))
 				writeCache(username, kept)
 			}

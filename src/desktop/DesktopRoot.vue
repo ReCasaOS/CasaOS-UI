@@ -428,7 +428,8 @@ export default {
 		// the sign-in's app, from the account's own layout (its cached copy too), not from the stand-in
 		// drawn while the box cannot be read: that one waits for readAgain
 		if (source !== 'empty')
-			this.takeSignInApp(next)
+			// the box's choice, not one made on the first paint: that one is for the next sign-in
+			this.takeSignInApp(onBoxCopy ? layout : next)
 		this.openStartApp()
 		this.appsTimer = setTimeout(() => this.appsPoller.start(), 10000)
 		// the box could not be read: asked again until it answers

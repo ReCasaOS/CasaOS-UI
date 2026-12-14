@@ -839,10 +839,12 @@ describe('the desktop', { timeout: 20000 }, () => {
 			answer = resolve
 		}) })
 		await flushPromises()
-		wrapper.vm.change(unpin(wrapper.vm.layout, 'taskbar', 'jellyfin'))
+		// chosen for the next sign-in: it does not open now
+		wrapper.vm.change({ ...unpin(wrapper.vm.layout, 'taskbar', 'jellyfin'), startApp: 'frigate' })
 		answer({ data: { data: [jellyfin, frigate] } })
 		await settle()
 		await vi.advanceTimersByTimeAsync(600)
+		expect(wrapper.vm.wm.list).toEqual([])
 		expect(wrapper.vm.layout.taskbar.pinned).toEqual(['frigate'])
 		expect(desktopSaves(setCustomStorage).at(-1)[1].taskbar.pinned).toEqual(['frigate'])
 		expect(toast).not.toHaveBeenCalled()

@@ -301,6 +301,9 @@ describe('leaving the page with a change not yet saved', () => {
 		const send = vi.fn(async () => ({ ok: true }))
 		expect(flushLayout('anna', send)).toBe(true)
 		expect(JSON.parse(send.mock.calls[0][1].body)).toMatchObject({ tooltips: false, rev: 8 })
+		// a write already asked for is asked again as it was, so the box keeps one stamp whichever lands last
+		if (call === 'setCustomStorage')
+			expect(JSON.parse(send.mock.calls[0][1].body)).toEqual(api.users.setCustomStorage.mock.calls[0][1])
 		// let the save left behind end, so it does not hold the next test's
 		answer({ data: { success: 500 } })
 		await vi.advanceTimersByTimeAsync(0)
