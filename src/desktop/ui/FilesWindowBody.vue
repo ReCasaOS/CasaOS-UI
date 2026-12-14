@@ -100,6 +100,13 @@ export default {
 	border-radius: 0 0 12px 12px;
 }
 
+/* FilePanel's root is a flex item here: without this it is only as wide as what it lists (a list view
+   then stops half way across a large window) */
+.dk-files > div {
+	flex: 1;
+	min-width: 0;
+}
+
 /* FilePanel is built as a modal card: here it fills the window instead */
 .dk-files :deep(.modal-card) {
 	width: 100%;

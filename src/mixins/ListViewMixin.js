@@ -27,6 +27,12 @@ export default {
 		window.addEventListener('resize', this.onResize)
 		this.$EventBus.$on(events.AFTER_FILES_ENTER, this.onResize)
 
+		// a desktop window resized, maximised or snapped changes the view's width and not the page's
+		if (this.isGird && typeof ResizeObserver !== 'undefined') {
+			this.observer = new ResizeObserver(() => this.onResize())
+			this.observer.observe(this.parentBox)
+		}
+
 		this.hitboxCheck()
 		window.addEventListener('keydown', this.onKeydown)
 		window.addEventListener('keyup', this.onKeyup)
@@ -46,7 +52,7 @@ export default {
 		onResize() {
 			if (this.isGird) {
 				const cw = document.getElementById(this.CARD_CONTAINER).clientWidth
-				this.cols = Math.floor(cw / this.CARD_WIDTH)
+				this.cols = Math.max(1, Math.floor(cw / this.CARD_WIDTH))
 				this.colStyle.width = `${(100 / this.cols).toString()}%`
 			}
 		},
@@ -281,6 +287,7 @@ export default {
 	},
 
 	beforeUnmount() {
+		this.observer?.disconnect()
 		document.body.removeEventListener('mousemove', this.onDragSelection)
 		document.body.removeEventListener('mouseup', this.onDragSelectionStop)
 		this.parentBox.removeEventListener('scroll', this.onScroll)
