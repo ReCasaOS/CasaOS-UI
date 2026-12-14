@@ -127,6 +127,14 @@ export default {
 				}
 				left()
 				view.addEventListener('hashchange', left)
+				// the page's router moves with pushState and replaceState, which fire no event
+				for (const name of ['pushState', 'replaceState']) {
+					const move = view.history[name]
+					view.history[name] = (...args) => {
+						move.apply(view.history, args)
+						left()
+					}
+				}
 			} catch {
 				// not the dashboard's own origin after all: nothing to watch
 			}
