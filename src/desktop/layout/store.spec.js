@@ -322,11 +322,24 @@ describe('leaving the page with a change not yet saved', () => {
 		await vi.advanceTimersByTimeAsync(600)
 		const queued = saveLayout(api, 'anna', withTooltips(true))
 		await vi.advanceTimersByTimeAsync(600)
-		expect(flushLayout('anna', vi.fn(async () => ({ ok: true })))).toBe(true)
+		let left
+		const send = vi.fn((url, init) => {
+			api.put(JSON.parse(init.body))
+			return new Promise((resolve) => {
+				left = resolve
+			})
+		})
+		expect(flushLayout('anna', send)).toBe(true)
 		answer({ data: { success: 200 } })
 		await vi.advanceTimersByTimeAsync(0)
 		expect(await queued).toBe('superseded')
 		expect(api.users.setCustomStorage).toHaveBeenCalledTimes(1)
+		// the older save answered first: a page restored after that still saves on the newer one
+		left({ ok: true })
+		await vi.advanceTimersByTimeAsync(0)
+		const next = saveLayout(api, 'anna', withTooltips(false))
+		await vi.advanceTimersByTimeAsync(600)
+		expect(await next).toBe(true)
 	})
 
 	it('still sends a desktop too large for a request that outlives the page, without that promise', async () => {

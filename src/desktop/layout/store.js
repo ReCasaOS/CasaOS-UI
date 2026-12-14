@@ -205,7 +205,8 @@ async function sendNow(api, username, layout, { onConflict, onWrite } = {}) {
 		const res = await api.users.setCustomStorage(STORAGE_KEY, kept)
 		if (res?.data?.success !== 200)
 			return false
-		if (asked !== timesForgotten())
+		// the page was left meanwhile with something newer: its own answer says what the box keeps
+		if (asked !== timesForgotten() || flushed !== flushes.get(username))
 			return true
 		if (known.has(username))
 			known.set(username, stampOf(kept))
