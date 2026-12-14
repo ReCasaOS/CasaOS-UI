@@ -10,8 +10,8 @@
 			<ModuleCard v-for="widget in widgets" :key="widget.name" :module="widget" :source="widget.source" variant="panel">
 				<template #default="{ card, state, texts }">
 					<p v-if="state === 'unavailable'" role="status">{{ $t(texts.unavailable) }}</p>
-					<p v-else-if="card?.status && !card.rows.length" :class="card.status.level">{{ card.status.text }}</p>
-					<dl v-else-if="card?.rows.length" :aria-label="card.title">
+					<p v-else-if="card?.status" :class="card.status.level">{{ card.status.text }}</p>
+					<dl v-if="state !== 'unavailable' && card?.rows.length" :aria-label="card.title">
 						<div v-for="(row, index) in card.rows" :key="index" :class="row.level">
 							<dt>{{ row.label }}</dt>
 							<dd>{{ row.value }}</dd>
@@ -30,6 +30,7 @@ import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
 import { modes } from './appReadingModes'
 
 const props = defineProps({
+	accountId: { type: [Number, String], required: true },
 	app: { type: String, required: true },
 	widgets: { type: Array, required: true },
 })
@@ -39,7 +40,7 @@ const choices = [
 	{ id: 'compact', icon: 'format-list-bulleted', label: 'Compact tiles' },
 	{ id: 'off', icon: 'eye-off-outline', label: 'Hide' },
 ]
-const key = `app-readings:${localStorage.getItem('user_id')}:${props.app}`
+const key = `app-readings:${props.accountId}:${props.app}`
 const saved = localStorage.getItem(key)
 if (!modes.has(key))
 	modes.set(key, choices.some(choice => choice.id === saved) ? saved : 'detail')

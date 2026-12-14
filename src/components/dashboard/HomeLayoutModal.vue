@@ -33,6 +33,9 @@
 							<b-select :aria-label="$t('Where {name} goes', { name: card.title })" :model-value="selected[card.name] ? `app:${selected[card.name]}` : card.zone" data-zone-select size="is-small"
 								@update:model-value="place(card.name, $event)">
 								<option v-for="zone in card.zones" :key="zone" :value="zone">{{ zoneTitles[zone] }}</option>
+								<option v-if="selected[card.name] && !apps.some(app => app.name === selected[card.name])" :value="`app:${selected[card.name]}`" disabled>
+									{{ selected[card.name] }} ({{ $t('Unavailable') }})
+								</option>
 								<optgroup v-if="apps.length && card.name.startsWith('custom:')" :label="$t('App tiles')">
 									<option v-for="app in apps" :key="app.name" :value="`app:${app.name}`">{{ app.title }} ({{ app.name }})</option>
 								</optgroup>
@@ -168,7 +171,7 @@ export default {
 			})
 		},
 		move(name, offset) {
-			this.layout = moveInZone(this.layout, name, offset)
+			this.layout = moveInZone(this.layout, name, offset, this.selected)
 			this.follow(name, `[data-move="${offset < 0 ? 'up' : 'down'}"]`, '[data-move]')
 		},
 		place(name, zone) {

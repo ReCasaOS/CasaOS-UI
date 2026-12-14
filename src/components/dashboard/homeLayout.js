@@ -67,10 +67,10 @@ export function savedLayout(layout) {
 }
 
 /** The layout with the card one place up (-1) or down (1) among the shown cards of its zone; the layout itself when it cannot move. */
-export function moveInZone(layout, name, offset) {
+export function moveInZone(layout, name, offset, assigned = {}) {
 	const card = layout.find(item => item.name === name)
-	const peers = layout.filter(item => item.show && item.zone === card?.zone)
-	const target = card?.show ? peers[peers.indexOf(card) + offset] : undefined
+	const peers = layout.filter(item => item.show && !assigned[item.name] && item.zone === card?.zone)
+	const target = card?.show && !assigned[name] ? peers[peers.indexOf(card) + offset] : undefined
 	if (!target)
 		return layout
 	const moved = layout.filter(item => item !== card)

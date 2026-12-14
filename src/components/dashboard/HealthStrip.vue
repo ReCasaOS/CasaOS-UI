@@ -372,7 +372,7 @@ export default {
 	emits: ['attention', 'searchBarChange'],
 	data() {
 		const info = this.$store.state.hardwareInfo || {}
-		const assignmentKey = `dashboard-app-widgets:${localStorage.getItem('user_id')}`
+		const assignmentKey = `dashboard-app-widgets:${this.$store.state.user?.id}`
 		let assignments = {}
 		try {
 			assignments = JSON.parse(localStorage.getItem(assignmentKey)) || {}
@@ -587,10 +587,13 @@ export default {
 			return this.shownCards.filter(widget => this.targets[widget.name])
 				.map(widget => ({ ...widget, appName: this.targets[widget.name] }))
 		},
+		configuredTargets() {
+			return Object.fromEntries(this.apiWidgets.map(widget => [widget.name, this.assignments[widget.name] ?? widget.appName ?? '']))
+		},
 		targets() {
 			const available = new Set(this.composeApps.map(app => app.name))
 			return Object.fromEntries(this.apiWidgets.map((widget) => {
-				const name = this.assignments[widget.name] ?? widget.appName
+				const name = this.configuredTargets[widget.name]
 				return [widget.name, available.has(name) ? name : '']
 			}))
 		},
@@ -1149,7 +1152,7 @@ export default {
 					canCancel: ['escape'],
 					scroll: 'keep',
 					animation: 'zoom-in',
-					props: { apps: this.composeApps, targets: this.targets, cards: this.layoutCards, order: this.available, searchBar: Boolean(this.$store.state.searchEngineSwitch), unread: !Array.isArray(this.savedWidgets) },
+					props: { apps: this.composeApps, targets: this.configuredTargets, cards: this.layoutCards, order: this.available, searchBar: Boolean(this.$store.state.searchEngineSwitch), unread: !Array.isArray(this.savedWidgets) },
 					events: {
 						save: async ({ layout, searchBar, targets }) => {
 							if (searchBar !== Boolean(this.$store.state.searchEngineSwitch))

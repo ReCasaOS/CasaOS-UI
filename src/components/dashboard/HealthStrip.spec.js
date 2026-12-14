@@ -1589,6 +1589,22 @@ describe('the layout of the new dashboard, and its window', () => {
 		wrapper.unmount()
 	})
 
+	it('retains the configured target while an app is unavailable', async () => {
+		saved = []
+		const { wrapper, window } = home({ state: { user: { id: 44 } } })
+		await ready()
+		expect(wrapper.vm.assignmentKey).toBe('dashboard-app-widgets:44')
+		await wrapper.setData({ assignments: { 'custom:aaaaaaaa': 'photos' } })
+		const { props, events } = await window()
+		expect(props.targets['custom:aaaaaaaa']).toBe('photos')
+		expect(wrapper.vm.appWidgets).toHaveLength(0)
+		await events.save({ layout: plain(props.cards), targets: props.targets, searchBar: true })
+		await wrapper.setProps({ composeApps: [{ name: 'photos' }] })
+		expect(wrapper.vm.appWidgets.map(widget => widget.appName)).toContain('photos')
+		localStorage.removeItem(wrapper.vm.assignmentKey)
+		wrapper.unmount()
+	})
+
 	it('saves two widgets below apps when the first read returns an empty success envelope', async () => {
 		saved = []
 		const { wrapper, window, toast } = home()

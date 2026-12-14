@@ -276,7 +276,7 @@
 					</div>
 				</div>
 			</b-tooltip>
-			<AppReadings v-if="apiWidgets.length" :key="item.name" :app="item.name" :widgets="apiWidgets" />
+			<AppReadings v-if="apiWidgets.length" :key="[$store.state.user?.id, item.name].join(':')" :account-id="$store.state.user?.id" :app="item.name" :widgets="apiWidgets" />
 			<!-- Card Content End -->
 		</div>
 	</div>

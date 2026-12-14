@@ -28,6 +28,16 @@ const row = (wrapper, name) => wrapper.find(`[data-card="${name}"]`)
 const saved = wrapper => wrapper.emitted('save').at(-1)[0]
 
 describe('the window of the home layout', () => {
+	it('skips assigned widgets when moving one visible card up', async () => {
+		const order = ['home:attention', 'custom:ab12cd34', 'home:fleet'].map(name => ({ name, show: true }))
+		const wrapper = open(order, { targets: { 'custom:ab12cd34': 'photos' } })
+		await row(wrapper, 'home:fleet').get('[data-move="up"]').trigger('click')
+		expect(rows(wrapper, 'side').slice(0, 2)).toEqual(['home:fleet', 'home:attention'])
+		await wrapper.get('[data-save]').trigger('click')
+		expect(saved(wrapper).targets['custom:ab12cd34']).toBe('photos')
+		wrapper.unmount()
+	})
+
 	it('places an API widget on a Compose app and restores standalone placement', async () => {
 		const name = 'custom:ab12cd34'
 		const wrapper = open([], { apps: [{ name: 'photos', title: 'Immich' }] })
