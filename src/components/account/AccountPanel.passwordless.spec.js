@@ -34,6 +34,17 @@ const stubs = {
 	</div>`, { data: () => ({ tok: token }), created() { mounts.panel++ } }),
 }
 
+describe('a renamed account', () => {
+	it('stays the one this browser is signed in as, so its settings still save', async () => {
+		localStorage.setItem('access_token', 't1')
+		localStorage.setItem('user', JSON.stringify({ username: 'anna' }))
+		const { wrapper } = mountPanel({ username: 'anna', role: 'admin' }, { getUserInfo: () => Promise.resolve({ data: { data: { username: 'anna2', role: 'admin' } } }) })
+		await wrapper.vm.refreshUser()
+		expect(JSON.parse(localStorage.getItem('user')).username).toBe('anna2')
+		localStorage.clear()
+	})
+})
+
 function mountPanel(user, { getUserInfo = () => Promise.resolve({ data: { data: user } }) } = {}) {
 	const state = reactive({ user })
 	const commits = []

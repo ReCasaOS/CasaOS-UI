@@ -170,6 +170,7 @@
 <script>
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import { Cropper, Preview } from 'vue-advanced-cropper'
+import { currentToken, keepUser } from '@/desktop/signedIn'
 import ConfirmIdentity from './ConfirmIdentity.vue'
 import PasskeyPanel from './PasskeyPanel.vue'
 import PasswordlessPanel from './PasswordlessPanel.vue'
@@ -368,8 +369,11 @@ export default {
 
 		async refreshUser() {
 			try {
+				const askedWith = currentToken()
 				const userRes = await this.$api.users.getUserInfo()
 				this.$store.commit('SET_USER', userRes.data.data)
+				// a renamed account stays the one this browser is signed in as: its settings still save
+				keepUser(userRes.data.data, askedWith)
 				return true
 			} catch (error) {
 				console.error(error.response?.message || error.message)

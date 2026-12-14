@@ -11,6 +11,7 @@ import escape from 'lodash/escape'
 import events from '@/events/events'
 import { shouldOpenInNewWindow } from '@/mixins/app/appLaunchPreference'
 import { frameRefused } from '@/mixins/app/frameCheck'
+import { hostForUrl } from '@/mixins/app/hostForUrl'
 import { webScheme } from '@/mixins/app/webScheme'
 
 export default {
@@ -36,7 +37,7 @@ export default {
 		// leaves the port empty. The box's own address does not, because the grid fills
 		// it in for every app that names none.
 		hasWebUI(appInfo) {
-			const ownHostname = appInfo.hostname && appInfo.hostname !== this.$baseIp
+			const ownHostname = appInfo.hostname && hostForUrl(appInfo.hostname) !== hostForUrl(this.$baseIp)
 			return Boolean(appInfo.port || appInfo.index || ownHostname)
 		},
 		warnNothingToOpen(appInfo) {
@@ -58,7 +59,7 @@ export default {
 		openThirdApp(appInfo) {
 			this.$messageBus('apps_open', appInfo.name)
 			if (appInfo.hostname !== '' || appInfo.port !== '' || appInfo.index !== '') {
-				const hostIp = appInfo.hostname || this.$baseIp
+				const hostIp = hostForUrl(appInfo.hostname || this.$baseIp)
 				const scheme = webScheme(appInfo.scheme)
 				const port = appInfo.port ? `:${appInfo.port}` : ''
 				const index = appInfo.index || ''

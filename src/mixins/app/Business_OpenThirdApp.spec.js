@@ -75,6 +75,14 @@ describe('opening an app that has no web interface', () => {
 		expect(calls.launcher).toHaveLength(1)
 	})
 
+	it('brackets an IPv6 hostname in the address', () => {
+		const { ctx, calls } = harness()
+
+		ctx.openAppToNewWindow({ name: 'syncthing', status: 'running', hostname: 'fd00::5', port: '8080', index: '/x' })
+
+		expect(calls.launcher[0][1].url).toBe('http://[fd00::5]:8080/x')
+	})
+
 	it('still opens an app that publishes a port', () => {
 		const { ctx, calls } = harness()
 		const open = vi.spyOn(window, 'open').mockImplementation(() => null)
@@ -143,5 +151,13 @@ describe('opening an app whose scheme is not http or https', () => {
 		ctx.openAppToNewWindow({ name: 'proxied', status: 'running', hostname: 'apps.example.org', scheme: 'HTTPS', port: '', index: '/web' })
 
 		expect(calls.launcher[0][1].url).toBe('https://apps.example.org/web')
+	})
+})
+
+describe('the box\'s own IPv6 address', () => {
+	it('is no web interface, bracketed or not', () => {
+		const { ctx } = harness({ $baseIp: '[fd00::5]' })
+		expect(ctx.hasWebUI({ hostname: 'fd00::5' })).toBe(false)
+		expect(ctx.hasWebUI({ hostname: 'fd00::6' })).toBe(true)
 	})
 })

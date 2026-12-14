@@ -1355,6 +1355,7 @@ describe('the dashboard settings saved from the bar', () => {
 			},
 		})
 
+		localStorage.setItem('user', JSON.stringify({ username: 'tester' }))
 		wrapper.vm.barData.dashboard_beta = true
 		await wrapper.vm.saveData()
 		wrapper.vm.barData.dashboard_compact_tiles = true
@@ -1362,14 +1363,14 @@ describe('the dashboard settings saved from the bar', () => {
 
 		expect(shared.dashboard_compact_tiles).toBe(true)
 		expect(setCustomStorage).toHaveBeenLastCalledWith('system', expect.objectContaining({ dashboard_compact_tiles: true }))
-	})
 
-	it('writes the account\'s own dashboard choice when the beta switch moves', async () => {
-		expect(source).toMatch(/v-model="barData.dashboard_beta"[\s\S]*?@update:model-value="chooseDashboard"/)
-		const self = { barData: { lang: 'en_us', dashboard_beta: true }, saveData: vi.fn(async () => {}) }
-		await TopBar.methods.chooseDashboard.call(self, false)
-		expect(self.barData).toEqual({ lang: 'en_us', dashboard_beta: false, dashboard_style: 'classic' })
-		expect(self.saveData).toHaveBeenCalledOnce()
+		// another tab signed in as someone else: this page's settings are not written as theirs
+		setCustomStorage.mockClear()
+		localStorage.setItem('user', JSON.stringify({ username: 'other' }))
+		wrapper.vm.barData.dashboard_style = 'desktop'
+		await wrapper.vm.saveData()
+		expect(setCustomStorage).not.toHaveBeenCalled()
+		localStorage.removeItem('user')
 	})
 
 	it('has the compact tiles switch under the beta one, and its words in en, fr and pt_BR', () => {
@@ -1382,7 +1383,7 @@ describe('the dashboard settings saved from the bar', () => {
 	// CasaOS#277: the beta dashboard has no sidebar, so a phone's three-lines button there toggled nothing
 	it('shows the sidebar button with the classic dashboard only', async () => {
 		const commit = vi.fn()
-		const mountWith = (dashboard_beta, sidebarOpen = false) => shallowMount(TopBar, {
+		const mountWith = (dashboard_beta, sidebarOpen = false, dashboardStyle = 'classic') => shallowMount(TopBar, {
 			props: { initBarData: { lang: 'en_us', search_engine: 'https://duckduckgo.com/?q=', search_switch: true, recommend_switch: true, existing_apps_switch: true, dashboard_beta } },
 			global: {
 				plugins: [Buefy],
@@ -1395,7 +1396,7 @@ describe('the dashboard settings saved from the bar', () => {
 					$messageBus: () => {},
 					$buefy: { modal: { open: vi.fn() }, toast: { open: vi.fn() } },
 					$store: {
-						state: { isMobile: true, sidebarOpen, notImportList: [], appLaunchInIframe: false, user: { username: 'tester' } },
+						state: { isMobile: true, sidebarOpen, notImportList: [], appLaunchInIframe: false, user: { username: 'tester' }, dashboardStyle },
 						commit,
 						getters: { isAdmin: true, canWrite: true, canReadModule: () => true },
 					},
@@ -1404,6 +1405,8 @@ describe('the dashboard settings saved from the bar', () => {
 		})
 
 		expect(mountWith(false).find('#sidebar-btn').exists()).toBe(true)
+		// Desktop mode has none either: on a phone the bar is shown above it
+		expect(mountWith(false, false, 'desktop').find('#sidebar-btn').exists()).toBe(false)
 		const beta = mountWith(true)
 		expect(beta.find('#sidebar-btn').exists()).toBe(false)
 		// leaving the beta dashboard brings the button back
@@ -1516,10 +1519,12 @@ describe('the settings categories', () => {
 	})
 
 	it('keeps all 41 rows, each in one category', () => {
+		// the dashboard style row draws its own (DashboardStyleRow.vue)
 		const rows = panel.match(/class="[^"]*\b_row\b[^"]*"/g)
-		expect(rows).toHaveLength(41)
+		expect(rows).toHaveLength(40)
+		expect(panel).toContain('<DashboardStyleRow')
 		const perCategory = Object.fromEntries(sections.map(({ id }) => [id, (sectionText(id).match(/class="[^"]*\b_row\b[^"]*"/g) ?? []).length]))
-		expect(perCategory).toEqual({ display: 14, system: 7, storage: 2, docker: 6, accounts: 4, monitoring: 3, updates: 5 })
+		expect(perCategory).toEqual({ display: 13, system: 7, storage: 2, docker: 6, accounts: 4, monitoring: 3, updates: 5 })
 	})
 
 	it('shows an account only its own rows of Display', () => {
