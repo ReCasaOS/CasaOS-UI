@@ -1,3 +1,4 @@
+import { hostForUrl } from '@/mixins/app/hostForUrl'
 import { webScheme } from '@/mixins/app/webScheme'
 
 // Finds Syncthing among the apps of the app grid (GET /v2/app_management/web/appgrid).
@@ -38,5 +39,5 @@ function webUIURL(app, baseIp) {
 		return ''
 	}
 	const port = app.port ? `:${app.port}` : ''
-	return `${webScheme(app.scheme)}://${app.hostname || baseIp}${port}${app.index || ''}`
+	return `${webScheme(app.scheme)}://${hostForUrl(app.hostname || baseIp)}${port}${app.index || ''}`
 }

@@ -309,6 +309,7 @@ import { nanoid } from 'nanoid'
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import YAML from 'yaml'
 import VolumesInputGroup from '@/components/forms/VolumesInputGroup.vue'
+import { hostForUrl } from '@/mixins/app/hostForUrl'
 import { ice_i18n } from '@/mixins/base/common-i18n'
 import appInfo from '@/service/appInfo'
 import CommandsInput from '../forms/CommandsInput.vue'
@@ -693,7 +694,7 @@ export default {
 
 	created() {
 		// Set Front-end base url
-		this.baseUrl = `${document.domain}`
+		this.baseUrl = this.$baseIp
 		// update Service Name.
 		this.$emit('updateDockerComposeServiceName', this.firstAppName)
 		// Ask whether this AppManagement checks labels. The form was parsed without them by
@@ -841,7 +842,7 @@ export default {
 				case 'general':
 					parts = [
 						ice_i18n(casaos.title),
-						key === this.firstAppName && casaos.port_map ? `${casaos.scheme || 'http'}://${casaos.hostname || this.baseUrl}:${casaos.port_map}${casaos.index || ''}` : '',
+						key === this.firstAppName && casaos.port_map ? `${casaos.scheme || 'http'}://${hostForUrl(casaos.hostname || this.baseUrl)}:${casaos.port_map}${casaos.index || ''}` : '',
 					]
 					break
 				case 'network':
