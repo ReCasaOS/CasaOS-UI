@@ -13,6 +13,7 @@
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { imageKind } from '../../src/components/VirtualMachines/vms.js'
+import { journalPage } from './journal.js'
 import { handleSync, newSyncState } from './sync.js'
 import { handleWidgets, newWidgets } from './widgets.js'
 
@@ -1041,6 +1042,9 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 	if (scanned) {
 		const images = VULN_DETAIL[decodeURIComponent(scanned[1])]
 		return images ? { status: 200, body: { data: { app: decodeURIComponent(scanned[1]), images } } } : { status: 404, body: { message: 'no app of that name on this box' } }
+	}
+	if (path === '/v1/fleet/journal') {
+		return core(journalPage(query))
 	}
 	if (CORE_GETS[path]) {
 		return CORE_GETS[path]()

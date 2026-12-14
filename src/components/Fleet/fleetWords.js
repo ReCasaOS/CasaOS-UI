@@ -18,6 +18,50 @@ export const BACKUP_WORDS = { ok: 'Backed up', failed: 'Failed', late: 'Late', n
 // the verification of a couple (restore test)
 export const VERIFY_WORDS = { none: 'Not verified', passed: 'Verified', failed: 'Verification failed', not_verifiable: 'Not verifiable', running: 'Verifying…', unknown: 'Unknown' }
 
+// GET /v1/fleet/journal: a line's kind, said without its box (the tab shows the box's name beside it). `unknown` is
+// what a kind of a newer core is said with.
+export const JOURNAL_WORDS = {
+	box_offline: 'Went offline',
+	box_online: 'Back online',
+	box_added: 'Added to the fleet',
+	box_renamed: 'Renamed from {old}',
+	box_removed: 'Removed from the fleet',
+	box_code: 'Given a new code',
+	master_on: 'Master role turned on over {relay}',
+	master_off: 'Master role turned off',
+	relay_changed: 'Relay changed to {relay}',
+	action: 'An action was sent to the box',
+	backup_problem: 'A backup has a problem',
+	backup_resolved: 'A backup problem is resolved',
+	backup_more: '{count} more backup changes',
+	unknown: 'Something happened',
+}
+
+// why a relayed action got no answer. It reached the box: `cancelled`, the page that sent it went away; `sent`, a
+// restart or a shutdown that may take the box down before it answers.
+export const JOURNAL_RESULT_WORDS = { offline: 'Box offline', busy: 'Box busy', timeout: 'No answer in time', cancelled: 'Sent, answer not seen', sent: 'Sent', failed: 'Failed' }
+
+// a relayed action, by the row of the master's relay table it went through; {target} is the row's {id}
+export const ACTION_WORDS = {
+	'POST /v1/sys/update': 'ReCasaOS update started',
+	'POST /v1/sys/packages/update': 'System packages update started',
+	'PUT /v2/app_management/compose/{id}/status': '{target} started or stopped',
+	'PATCH /v2/app_management/compose/{id}': 'Update of {target} started',
+	'POST /v2/app_management/compose/updates': 'App updates started',
+	'POST /v2/app_management/image-updates': 'Image updates checked',
+	'POST /v2/virt_management/vms/{id}/start': 'Virtual machine {target} started',
+	'POST /v2/virt_management/vms/{id}/shutdown': 'Virtual machine {target} shut down',
+	'POST /v2/virt_management/vms/{id}/reboot': 'Virtual machine {target} restarted',
+	'POST /v2/virt_management/vms/{id}/force-off': 'Virtual machine {target} forced off',
+	'POST /v2/app_management/backup/schedules/run': 'Backup started',
+	'POST /v2/app_management/backup/verifications': 'Backup verification started',
+	'POST /v2/app_management/backup/verifications/{id}/cancel': 'Backup verification cancelled',
+	'POST /v2/app_management/backup/destinations/{id}/restic/check': 'Repository check of {target} started',
+	'PUT /v2/app_management/backup/verification-schedule': 'Verification schedule changed',
+	'PUT /v1/sys/state/restart': 'Restart asked',
+	'PUT /v1/sys/state/off': 'Shutdown asked',
+}
+
 export const FLEET_WORDS = [
 	...Object.values(STATE_WORDS),
 	...Object.values(VM_STATE_WORDS),
@@ -25,4 +69,7 @@ export const FLEET_WORDS = [
 	...Object.values(BACKUP_WORDS),
 	...Object.values(VERIFY_WORDS),
 	...Object.values(SUPPORT_WORDS).map(([word]) => word),
+	...Object.values(JOURNAL_WORDS),
+	...Object.values(JOURNAL_RESULT_WORDS),
+	...Object.values(ACTION_WORDS),
 ]
