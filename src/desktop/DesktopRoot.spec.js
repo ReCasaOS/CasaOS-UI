@@ -25,7 +25,7 @@ const frigate = { name: 'frigate', title: { en_us: 'Frigate' }, app_type: 'v2app
 const mounted = []
 
 function mountDesktop({ grid = [jellyfin, frigate], saved, readFails = false, gridFails = false, read, gridRead, state = {} } = {}) {
-	const store = reactive({ state: { user: { username: 'anna' }, roleConfirmed: true, wallpaperObject: { path: '/img/wallpaper/1.jpg', from: 'Built-in' }, ...state }, getters: { canWrite: true, isAdmin: true, canReadModule: () => true } })
+	const store = reactive({ state: { user: { username: 'anna' }, roleConfirmed: true, wallpaperObject: { path: '/img/wallpaper/1.jpg', from: 'Built-in' }, ...state }, getters: { canWrite: true, isAdmin: true, canReadModule: () => true }, commit: vi.fn() })
 	const bus = { $on: vi.fn(), $off: vi.fn(), $emit: vi.fn() }
 	// the box keeps what it is given, as the real one does
 	const setCustomStorage = vi.fn(async (_key, data) => {
@@ -107,6 +107,17 @@ describe('the desktop', { timeout: 20000 }, () => {
 		expect(labels(wrapper)).toEqual(expect.arrayContaining(['Files', 'Admin tools', 'Frigate', 'Jellyfin']))
 		await vi.advanceTimersByTimeAsync(600)
 		expect(desktopSaves(setCustomStorage)).toHaveLength(1)
+	})
+
+	// CasaOS#342: what the next load leaves out of the dashboard's wallpaper
+	it('says whether its drawn scene covers the dashboard\'s wallpaper', async () => {
+		const scene = mountDesktop()
+		await flushPromises()
+		expect(scene.store.commit).toHaveBeenCalledWith('SET_DESKTOP_SCENE', true)
+		const own = mountDesktop({ saved: { ...emptyLayout(), wallpaper: 'mine' } })
+		await flushPromises()
+		expect(own.store.commit).toHaveBeenCalledWith('SET_DESKTOP_SCENE', false)
+		expect(own.store.commit).not.toHaveBeenCalledWith('SET_DESKTOP_SCENE', true)
 	})
 
 	it('prunes apps that are gone', async () => {

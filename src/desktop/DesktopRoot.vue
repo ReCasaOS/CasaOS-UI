@@ -76,6 +76,7 @@ import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, makeFold
 import { emptyLayout, pruneLayout } from './layout/schema'
 import { seedLayout } from './layout/seed'
 import { createSaver, flushLayout, loadLayout, newerLayout } from './layout/store'
+import { signedInAs } from './signedIn'
 import { createAppUsage } from './stats/apps'
 import { health, storageFull } from './stats/health'
 import { createNotices } from './stats/notices'
@@ -223,6 +224,10 @@ export default {
 		isPhone() {
 			return this.width < PHONE_WIDTH
 		},
+		// whether the drawn scene covers the dashboard's wallpaper; null until the layout is read
+		onScene() {
+			return this.loaded ? this.layout.wallpaper === 'scene' : null
+		},
 		username() {
 			return this.$store.state.user?.username || ''
 		},
@@ -312,6 +317,11 @@ export default {
 	watch: {
 		// over the account's own wallpaper the accent follows its colour; over the night scene it is amber
 		'layout.wallpaper': { handler: 'readAccent' },
+		onScene(on) {
+			// not from a tab left open after its account signed out: nothing would forget it again
+			if (on !== null && signedInAs(this.username))
+				this.$store.commit('SET_DESKTOP_SCENE', on)
+		},
 		menu(value) {
 			// counts the menus opened and closed, so that a submenu read late does not replace a newer one
 			this.menuTurn = (this.menuTurn || 0) + 1

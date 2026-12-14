@@ -1,5 +1,6 @@
 import { readNetInterface } from '@/components/dashboard/netInterface'
 import { getDefaultWallpaperPath } from '@/components/wallpaper/wallpaperUtils'
+import { desktopSceneKey } from '@/desktop/forget'
 import { readAppLaunchPreference } from '@/mixins/app/appLaunchPreference'
 import { cachedLoginStyle } from '@/views/loginStyle'
 
@@ -13,6 +14,12 @@ function storedUser() {
 	} catch {
 		return {}
 	}
+}
+
+// The username, when this browser last saw that account on Desktop mode's scene (SET_DESKTOP_SCENE)
+function storedDesktopScene() {
+	const { username } = storedUser()
+	return username && localStorage.getItem(desktopSceneKey(username)) ? username : ''
 }
 
 export const FILE_SORT_STORAGE_KEY = 'casaos-filebrowser-sort'
@@ -46,6 +53,7 @@ const state = {
 	access_token: '',
 	refresh_token: '',
 	user: { ...emptyUser(), ...storedUser() },
+	desktopScene: storedDesktopScene(),
 	// true once the server has said who this is (GET /v1/users/current or the sign-in): the stored role alone is not enough for the Accounts screen
 	roleConfirmed: false,
 	// true once the server could not be asked who this is, twice (TopBar): the Accounts screen says so rather than wait
