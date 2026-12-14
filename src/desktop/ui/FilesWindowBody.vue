@@ -107,6 +107,13 @@ export default {
 	min-width: 0;
 }
 
+/* the window's title bar closes: the pop-up's own cross (Files, Shared, Trash, FilesDrop) would be a
+   second one under it. Dialogs and viewers keep theirs */
+.dk-files :deep(.modal-close-container > div.close-button),
+.dk-files :deep(.modal-card-head > span.close-button) {
+	display: none;
+}
+
 /* FilePanel is built as a modal card: here it fills the window instead */
 .dk-files :deep(.modal-card) {
 	width: 100%;
