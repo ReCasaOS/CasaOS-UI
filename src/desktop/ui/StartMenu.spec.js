@@ -35,6 +35,15 @@ describe('the Start menu', () => {
 		wrapper.unmount()
 	})
 
+	// the account, the desktop's file and the power button on one line, the three worded actions under
+	// them: on a single line the account was squeezed under its own picture and the words wrapped
+	it('lays the footer out on two lines, in the order Tab goes', () => {
+		const { wrapper } = start({ owner: true })
+		const parts = wrapper.findAll('.dk-start-foot > *').map(el => el.classes()[0])
+		expect(parts).toEqual(['dk-start-account', 'dk-start-export', 'dk-start-import', 'dk-start-power', 'dk-start-foot-break', 'dk-start-settings', 'dk-start-classic', 'dk-start-signout'])
+		wrapper.unmount()
+	})
+
 	it('puts the focus in its search box', () => {
 		const { wrapper } = start()
 		expect(document.activeElement).toBe(wrapper.find('input').element)
