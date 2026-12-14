@@ -100,6 +100,20 @@ export default {
 	border-radius: 0 0 12px 12px;
 }
 
+/* FilePanel's root is a flex item here: without this it is only as wide as what it lists (a list view
+   then stops half way across a large window) */
+.dk-files > div {
+	flex: 1;
+	min-width: 0;
+}
+
+/* the window's title bar closes: the pop-up's own cross (Files, Shared, Trash, FilesDrop) would be a
+   second one under it. Dialogs and viewers keep theirs */
+.dk-files :deep(.modal-close-container > div.close-button),
+.dk-files :deep(.modal-card-head > span.close-button) {
+	display: none;
+}
+
 /* FilePanel is built as a modal card: here it fills the window instead */
 .dk-files :deep(.modal-card) {
 	width: 100%;
