@@ -4918,6 +4918,7 @@
   "Restart {name}?": "Redémarrer {name} ?",
   "The box switches off and cannot be switched on again from here: someone has to turn it on at the box.": "La box s’éteint et ne peut pas être rallumée d’ici : il faut quelqu’un pour l’allumer sur place.",
   "The box goes offline for a minute or two and comes back by itself.": "La box est hors ligne une minute ou deux, puis revient toute seule.",
+  "Statistics of {name}": "Statistiques de {name}",
   "Journal": "Journal",
   "The journal could not be read.": "Le journal n'a pas pu être lu.",
   "Nothing in the journal yet: boxes going offline or coming back, and the actions launched from here, will be listed here.": "Rien dans le journal pour l'instant : les box qui tombent ou reviennent, et les actions lancées d'ici, seront listées ici.",

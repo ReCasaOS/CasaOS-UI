@@ -10,11 +10,13 @@
 // It also answers /v1/share and /v1/share/guard (a box sharing jellyfin and nextcloud, protection on), state in memory.
 //
 //   GET /__stub/alerts?on=1   puts 2 active alerts on one container (on=0 takes them off)
+//   GET /__stub/fleet?on=1    makes this box a master of three (fleet.js); without ?on, lists the power calls it took
 import { Buffer } from 'node:buffer'
 import { createServer, request } from 'node:http'
 import { connect } from 'node:net'
 import process from 'node:process'
 import { handleFiles } from './files.js'
+import { handleFleet } from './fleet.js'
 import { handleGrid, newGridState } from './grid.js'
 import { handle } from './handlers.js'
 
@@ -33,7 +35,7 @@ if (!['real', 'bare'].includes(envelope) || !Number.isInteger(port)) {
 }
 const [upstreamHost, upstreamPort = '80'] = upstream.split(':')
 
-const options = { envelope, alerts: false, down: [], rules: new Map() }
+const options = { envelope, alerts: false, down: [], rules: new Map(), fleet: false, fleetCalls: [] }
 const grid = newGridState(true)
 const UPLOAD = '/v2/virt_management/images/upload'
 const STATS = /^\/v[12]\/(?:sys|app_management|virt_management)\/stats(?:\/|$)/
@@ -58,6 +60,12 @@ const server = createServer((req, res) => {
 		options.alerts = url.searchParams.get('on') === '1'
 		return send(res, 200, { alerts: options.alerts })
 	}
+	if (url.pathname === '/__stub/fleet') {
+		if (url.searchParams.has('on')) {
+			options.fleet = url.searchParams.get('on') === '1'
+		}
+		return send(res, 200, { fleet: options.fleet, calls: options.fleetCalls })
+	}
 	const stats = STATS.test(url.pathname)
 	if (!stats && upstream) {
 		return proxy(req, res)
@@ -78,7 +86,8 @@ const server = createServer((req, res) => {
 			}
 		}
 		const request = { method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body }
-		const { status, body: answer, type } = stats ? handle(request, options) : (handleFiles(request) || handleGrid(request, grid) || { status: 404, body: { message: 'not_found' } })
+		const fleet = options.fleet ? handleFleet(request, options, { stats: r => handle(r, options), grid: r => handleGrid(r, grid) || { status: 404, body: { message: 'not_found' } } }) : null
+		const { status, body: answer, type } = stats ? handle(request, options) : (fleet || handleFiles(request) || handleGrid(request, grid) || { status: 404, body: { message: 'not_found' } })
 		// a file of the Files app goes as its bytes
 		if (type) {
 			res.writeHead(status, { 'Content-Type': type })
