@@ -1374,8 +1374,8 @@ export default {
 					// the form holds the labels now: the file's would come back through the merge
 					if (Array.isArray(val.services[key]?.labels))
 						delete yaml.services[key].labels
-					// a shared network has its owner's hostname: none is written
-					if (/^(?:host$|container:|service:)/.test(val.services[key]?.network_mode))
+					// Docker refuses a hostname with another container's network (not with the host's)
+					if (/^(?:container|service):/.test(val.services[key]?.network_mode))
 						delete yaml.services[key].hostname
 					delete yaml.services[key]?.network_mode
 					delete yaml.services[key]?.networks

@@ -571,7 +571,7 @@ ${lines.map(line => `    ${line}\n`).join('')}`
 		expect(written(file())).not.toHaveProperty('hostname')
 	})
 
-	const shared = ['host', 'container:vpn', 'service:vpn']
+	const shared = ['container:vpn', 'service:vpn']
 
 	it.each(shared)('writes none with network_mode %s', (mode) => {
 		expect(written(file(`network_mode: "${mode}"`))).not.toHaveProperty('hostname')
@@ -581,8 +581,13 @@ ${lines.map(line => `    ${line}\n`).join('')}`
 		expect(written(file(`network_mode: "${mode}"`, 'hostname: media'))).not.toHaveProperty('hostname')
 	})
 
-	it('drops it when the network is switched to the host', () => {
-		const out = written(file('hostname: tv'), service => (service.network_mode = 'host'))
+	it('drops it when the network is switched to another container', () => {
+		const out = written(file('hostname: tv'), service => (service.network_mode = 'container:vpn'))
 		expect(out).not.toHaveProperty('hostname')
+	})
+
+	it('keeps it with the network of the host, and invents none there', () => {
+		expect(written(file('network_mode: host', 'hostname: tv')).hostname).toBe('tv')
+		expect(written(file('network_mode: host'))).not.toHaveProperty('hostname')
 	})
 })
