@@ -43,6 +43,15 @@ describe('the wallpaper under an account on Desktop mode', () => {
 		expect((await newStore()).getters.ownGround).toBe(false)
 	})
 
+	it('is not kept in memory past a sign-out, for the same account signing in again', async () => {
+		const store = await newStore()
+		store.commit('SET_DESKTOP_SCENE', true)
+		forgetDesktop()
+		store.commit('CLEAR_USER')
+		store.commit('SET_USER', { username: 'alice' })
+		expect(store.getters.ownGround).toBe(false)
+	})
+
 	it('is left out of a page in a desktop window, whatever the account\'s wallpaper', async () => {
 		const { default: App } = await import('@/App.vue')
 		const page = (name, inDesktopWindow, scene) => App.computed.ownGround.call({ inDesktopWindow, $store: { getters: { ownGround: scene } }, $route: { name } })

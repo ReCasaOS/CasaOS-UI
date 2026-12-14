@@ -73,6 +73,8 @@ const mutations = {
 		state.roleFailed = false
 		// the next account on this tab starts on Classic until its own style is read
 		state.dashboardStyle = 'classic'
+		// forgotten in the browser by forgetDesktop, and here for a sign-in without a reload
+		state.desktopScene = ''
 	},
 
 	SET_INIT_KEY(state, key) {
