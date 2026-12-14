@@ -1,3 +1,4 @@
+import { hostForUrl } from '@/mixins/app/hostForUrl'
 import { webScheme } from '@/mixins/app/webScheme'
 
 // Finds Syncthing among the apps of the app grid (GET /v2/app_management/web/appgrid).
@@ -34,9 +35,11 @@ export function findSyncthing(apps, baseIp) {
 // port: the dashboard itself, whatever the index says. An empty URL says there is
 // nothing to open.
 function webUIURL(app, baseIp) {
-	if (!app.port && !app.hostname) {
+	// the box's own address, bracketed or not, is no host of its own
+	const ownHost = app.hostname && hostForUrl(app.hostname) !== hostForUrl(baseIp)
+	if (!app.port && !ownHost) {
 		return ''
 	}
 	const port = app.port ? `:${app.port}` : ''
-	return `${webScheme(app.scheme)}://${app.hostname || baseIp}${port}${app.index || ''}`
+	return `${webScheme(app.scheme)}://${hostForUrl(app.hostname || baseIp)}${port}${app.index || ''}`
 }
