@@ -94,6 +94,16 @@ import WeatherWidget from '@/components/weather/WeatherWidget.vue'
 import { signedInAs } from '../signedIn'
 import { deskWidgets, fitChips, withSize } from '../widgets'
 
+// The choice as the box answers it, for the reading and the writing alike: a choice never saved is an empty one (an empty body, or no
+// list in an answer that says success); any other answer is a failure (false)
+function savedChoice(res) {
+	if (res?.status === 200 && res.data === '')
+		return []
+	if (res?.data?.success !== 200)
+		return false
+	return Array.isArray(res.data.data) ? res.data.data : []
+}
+
 // what a chip's ModuleCard read, handed up for the "+N" list (that list reads nothing itself)
 const CardSeen = {
 	name: 'CardSeen',
@@ -182,10 +192,7 @@ export default {
 		async apiWidgetsBefore() {
 			const serial = ++this.savedSerial
 			try {
-				const res = await this.$api.users.getCustomStorage('widgets_config')
-				// a choice never saved is an empty one (an empty body, or no list in an answer that says success); any other answer is a failure
-				const empty = res?.status === 200 && res.data === ''
-				const saved = empty ? [] : res?.data?.success === 200 ? (Array.isArray(res.data.data) ? res.data.data : []) : false
+				const saved = savedChoice(await this.$api.users.getCustomStorage('widgets_config'))
 				if (serial === this.savedSerial)
 					this.saved = saved
 			} catch {
@@ -234,9 +241,7 @@ export default {
 			try {
 				if (this.gone || !signedInAs(who))
 					return
-				const res = await this.$api.users.getCustomStorage('widgets_config')
-				// a choice that was never saved is an empty one
-				const saved = res?.status === 200 && res.data === '' ? [] : res?.data?.data
+				const saved = savedChoice(await this.$api.users.getCustomStorage('widgets_config'))
 				if (!Array.isArray(saved))
 					throw new Error('not a list')
 				if (this.gone || !signedInAs(who))

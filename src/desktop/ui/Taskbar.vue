@@ -136,7 +136,8 @@ export default {
 			if (crowded !== this.crowded)
 				this.crowded = crowded
 			const lead = this.$refs.lead
-			const squeezed = Boolean(lead?.firstElementChild) && lead.clientWidth < LEAD_MIN
+			// measured whether or not a headline is there yet: one that comes later finds the side already marked
+			const squeezed = Boolean(lead) && lead.clientWidth < LEAD_MIN
 			if (squeezed !== this.squeezed)
 				this.squeezed = squeezed
 		},

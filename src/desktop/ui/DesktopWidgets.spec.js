@@ -207,4 +207,12 @@ describe('the API widgets on the desktop', () => {
 		expect(toast).not.toHaveBeenCalled()
 		wrapper.unmount()
 	})
+
+	it('makes the first chip of an account that never saved a choice', async () => {
+		const { wrapper, setCustomStorage, toast } = await widgets({ read: async () => ({ status: 200, data: { success: 200, data: '' } }) })
+		await wrapper.vm.setSize(name('a'), true)
+		expect(setCustomStorage).toHaveBeenCalledWith('widgets_config', [{ name: name('a'), show: true, size: 'compact' }])
+		expect(toast).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
 })

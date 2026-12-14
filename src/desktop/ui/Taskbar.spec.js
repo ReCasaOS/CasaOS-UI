@@ -183,4 +183,13 @@ describe('the taskbar', () => {
 		await wrapper.vm.$nextTick()
 		expect(lead.classes()).not.toContain('is-squeezed')
 	})
+
+	it('marks a narrow free side before any headline is there', async () => {
+		const { wrapper } = bar()
+		const lead = wrapper.find('.is-lead')
+		Object.defineProperty(lead.element, 'clientWidth', { configurable: true, value: 60 })
+		wrapper.vm.measure()
+		await wrapper.vm.$nextTick()
+		expect(lead.classes()).toContain('is-squeezed')
+	})
 })
