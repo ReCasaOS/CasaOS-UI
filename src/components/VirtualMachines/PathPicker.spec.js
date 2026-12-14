@@ -68,6 +68,25 @@ describe('the roots of the folder picker', () => {
 		expect(vm.unusable).toBe(false)
 	})
 
+	it('answers for the folder asked last, whatever order the listings come back in', async () => {
+		const pending = {}
+		const getList = path => path === '/DATA'
+			? Promise.resolve({ data: { data: { content: [] } } })
+			: new Promise((resolve, reject) => (pending[path] = { resolve, reject }))
+		const { vm } = await opened({ folderOnly: true, start: '/DATA', roots: ['/DATA', '/media', '/mnt'] }, undefined, getList)
+
+		const mnt = vm.open('/mnt')
+		const media = vm.open('/media')
+		pending['/media'].resolve({ data: { data: { content: [] } } })
+		await media
+		pending['/mnt'].reject(new Error('too late'))
+		await mnt
+
+		expect(vm.path).toBe('/media')
+		expect(vm.error).toBe('')
+		expect(vm.unusable).toBe(false)
+	})
+
 	it('shows nothing, not an error, when none lists', async () => {
 		const { vm, listed, probed } = await opened({ folderOnly: true, start: '/DATA', roots: ['/DATA', '/srv'] }, [])
 		expect(vm.choices).toEqual([])

@@ -50,7 +50,7 @@
 						<div class="folders" :data-folders="a.id">
 							<div class="_section-head">
 								<p class="_group">{{ $t('Folders in Files') }}</p>
-								<b-button :disabled="!!savingFolders[a.id]" :loading="openingPicker === a.id" class="add-folder" icon-left="folder-plus-outline" rounded size="is-small" @click="addFolder(a)">
+								<b-button :disabled="!!savingFolders[a.id] || openingPicker === a.id" :loading="openingPicker === a.id" class="add-folder" icon-left="folder-plus-outline" rounded size="is-small" @click="addFolder(a)">
 									{{ $t('Add a folder') }}
 								</b-button>
 							</div>
@@ -59,12 +59,12 @@
 								<div v-for="f in foldersOf(a)" :key="f.path" class="_row" :data-folder="f.path">
 									<b-icon class="_has-text-gray" icon="folder-outline" size="is-small" aria-hidden="true" />
 									<span class="is-size-7 _grow _mono folder-path">{{ f.path }}</span>
-									<b-select :disabled="!!savingFolders[a.id]" :model-value="f.write ? 'write' : 'read'" size="is-small"
+									<b-select :disabled="!!savingFolders[a.id] || openingPicker === a.id" :model-value="f.write ? 'write' : 'read'" size="is-small"
 										:aria-label="$t('Access to {path}', { path: f.path })" @update:model-value="setFolderWrite(a, f.path, $event === 'write')">
 										<option value="read">{{ $t('Read') }}</option>
 										<option value="write">{{ $t('Read and write') }}</option>
 									</b-select>
-									<b-button :disabled="!!savingFolders[a.id]" class="remove-folder" icon-left="close" rounded size="is-small" type="is-text"
+									<b-button :disabled="!!savingFolders[a.id] || openingPicker === a.id" class="remove-folder" icon-left="close" rounded size="is-small" type="is-text"
 										:aria-label="$t('Remove {path}', { path: f.path })" @click="removeFolder(a, f.path)" />
 								</div>
 							</div>
