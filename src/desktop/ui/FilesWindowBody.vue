@@ -96,7 +96,7 @@ export default {
 	overflow: hidden;
 	background: var(--casa-surface, #fff);
 	/* the dashboard's own text colour: the desktop's light ink is for its dark glass */
-	color: rgb(74 74 74);
+	color: var(--casa-text-body, #2c3e50);
 	border-radius: 0 0 12px 12px;
 }
 
