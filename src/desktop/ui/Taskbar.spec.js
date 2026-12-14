@@ -14,7 +14,7 @@ vi.mock('@/assets/lang', () => ({ default: { en_us: { 'CPU {cpu}%, RAM {ram}%': 
 const jellyfin = { ref: 'jellyfin', title: 'Jellyfin', kind: 'app', icon: '/j.png' }
 const frigate = { ref: 'frigate', title: 'Frigate', kind: 'app', icon: '/f.png' }
 
-function bar(extra = {}, attachTo) {
+function bar(extra = {}, attachTo, slots) {
 	const wm = createWindowManager({ width: 1440, height: 900 })
 	const a = wm.open({ ref: 'jellyfin', title: 'Jellyfin', kind: 'app', url: 'http://x' })
 	const b = wm.open({ ref: 'stremio', title: 'Stremio', kind: 'app', url: 'http://y' })
@@ -22,6 +22,7 @@ function bar(extra = {}, attachTo) {
 		props: { pinned: [jellyfin, frigate], wm, catalog: { jellyfin, frigate }, startOpen: false, now: new Date(2026, 11, 6, 20, 25), ...extra },
 		global: { plugins: [Buefy, i18n] },
 		attachTo,
+		slots,
 	})
 	return { wm, a, b, wrapper }
 }
@@ -160,5 +161,13 @@ describe('the taskbar', () => {
 		expect(document.activeElement).toBe(field)
 		field.remove()
 		wrapper.unmount()
+	})
+
+	it('puts what it is given on its free side, before Start (the headlines)', () => {
+		const { wrapper } = bar({}, undefined, { lead: '<span class="lead-stub">news</span>' })
+		const sides = wrapper.findAll('.dk-taskbar > *')
+		expect(sides[0].classes()).toContain('is-lead')
+		expect(sides[0].find('.lead-stub').exists()).toBe(true)
+		expect(sides[1].find('.dk-start-btn').exists()).toBe(true)
 	})
 })

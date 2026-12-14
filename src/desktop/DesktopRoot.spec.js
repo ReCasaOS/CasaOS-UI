@@ -49,8 +49,8 @@ function mountDesktop({ grid = [jellyfin, frigate], saved, readFails = false, gr
 		global: {
 			plugins: [Buefy, i18n],
 			provide: { homeShowFiles: vi.fn() },
-			// the dashboard's own notice cards are the Classic dashboard's to test
-			stubs: { CoreService: true },
+			// the dashboard's own notice cards are the Classic dashboard's to test; the widgets and the headlines read the box on their own (their specs)
+			stubs: { CoreService: true, DesktopWidgets: true, FeedTicker: true },
 			mocks: {
 				$openAPI: { appGrid: { getAppGrid: vi.fn(gridRead || (async () => {
 					if (gridFailing > 0) {

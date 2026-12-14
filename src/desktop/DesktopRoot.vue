@@ -5,12 +5,16 @@
 		<PhoneHome v-if="isPhone" ref="phone" :badges="badges" :catalog="byRef" :layout="layout" :locale="dateLocale" :now="now" :running="running" :stats="stats" :total="appCount"
 			@menu="(app, pos) => openAppMenu(app, pos, { where: 'phone' })" @open="openApp" />
 
-		<DeskClock v-if="!isPhone" class="dk-clock-place" :locale="dateLocale" :now="now" :running="running" :total="appCount" />
+		<div v-if="!isPhone" class="dk-clock-place">
+			<DeskClock :locale="dateLocale" :now="now" :running="running" :total="appCount" />
+			<!-- the weather and the API widgets made chips (DesktopWidgets draws them here) -->
+			<div id="dk-chips"></div>
+		</div>
 
 		<ThisBoxPanel v-if="!isPhone && stats.available && layout.panels.thisBox.show" :gpu-apps="gpuApps" :health="boxHealth" :parts="layout.panels.thisBox.parts" :stats="stats"
 			:top-apps="topApps" @open-monitor="openMonitor" @parts="parts => change({ ...layout, panels: { thisBox: { ...layout.panels.thisBox, parts } } })" />
 
-		<DesktopWidgets v-if="!isPhone && $store.getters.isAdmin" @count="count => { widgetCount = count }" />
+		<DesktopWidgets v-if="!isPhone && $store.getters.isAdmin" ref="widgets" @count="count => { widgetCount = count }" @menu="openWidgetMenu" />
 
 		<!-- the box's notices as the Classic dashboard shows them (an install or an update under way, a failure), for an owner -->
 		<div v-if="$store.getters.canWrite" class="dk-core">
@@ -40,6 +44,10 @@
 
 		<Taskbar v-if="!isPhone" :catalog="byRef" :health-shown-elsewhere="stats.available && layout.panels.thisBox.show && width > 1100" :locale="dateLocale" :now="now" :pinned="pinnedApps" :start-open="startOpen" :health="boxHealth" :stats="stats" :wm="wm" @open-monitor="openMonitor"
 			@menu="(app, pos) => openAppMenu(app, pos, { where: 'taskbar' })" @open="openApp" @search="openStart('')" @toggle-start="startOpen ? (startOpen = false) : openStart('')">
+			<!-- the footer's headlines (CasaOS#180), when the owner turned them on: the bar's free side -->
+			<template v-if="$store.getters.isAdmin" #lead>
+				<FeedTicker inline />
+			</template>
 			<template #tray>
 				<NoticeBell v-if="notices" :notices="notices" :owner="$store.getters.canWrite" @alert-settings="openAlertSettings" />
 			</template>
@@ -76,7 +84,7 @@ import DeskClock from './ui/DeskClock.vue'
 import DesktopGrid, { CELL_H, CELL_W } from './ui/DesktopGrid.vue'
 import DesktopIcon from './ui/DesktopIcon.vue'
 import { accentFrom, averageColour, deviceEnv, lightMode, readLook, saveLook } from './ui/look'
-import { appMenu, appMoreMenu, appsMenu, deskMenu, folderMenu, phoneMenu, powerMenu, sortMenu, viewMenu } from './ui/menus'
+import { appMenu, appMoreMenu, appsMenu, deskMenu, folderMenu, phoneMenu, powerMenu, sortMenu, viewMenu, widgetMenu } from './ui/menus'
 import NightScene from './ui/NightScene.vue'
 import Taskbar from './ui/Taskbar.vue'
 import ThisBoxPanel from './ui/ThisBoxPanel.vue'
@@ -111,6 +119,7 @@ export default {
 		PhoneHome: defineAsyncComponent(() => import('./ui/PhoneHome.vue')),
 		NoticeBell: defineAsyncComponent(() => import('./ui/NoticeBell.vue')),
 		DesktopWidgets: defineAsyncComponent(() => import('./ui/DesktopWidgets.vue')),
+		FeedTicker: defineAsyncComponent(() => import('@/components/FeedTicker.vue')),
 		CoreService: defineAsyncComponent(() => import('@/components/CoreService.vue')),
 		StartMenu: defineAsyncComponent(() => import('./ui/StartMenu.vue')),
 		FilesWindowBody: defineAsyncComponent(() => import('./ui/FilesWindowBody.vue')),
@@ -1133,6 +1142,11 @@ export default {
 			this.selected = null
 			this.menu = { rows: deskMenu(this.layout, this.catalog, { panel: this.stats.available, owner: this.$store.getters.canWrite }), x: event.clientX, y: event.clientY, target: { cell: this.cellAt(event) } }
 		},
+		// a chip or a card of the owner's widgets: shown as the other
+		openWidgetMenu(widget, { x, y }) {
+			this.startOpen = false
+			this.menu = { rows: widgetMenu(widget.compact), x, y, target: { widget: widget.name } }
+		},
 		cellAt(event) {
 			const box = this.$refs.root.getBoundingClientRect()
 			return {
@@ -1163,6 +1177,8 @@ export default {
 					if (arg === 'window')
 						forgetRefusal(target.app.url)
 					return this.change(setOpenIn(layout, target.app.ref, arg))
+				case 'widgetSize':
+					return this.$refs.widgets?.setSize(target.widget, arg === 'chip')
 				case 'pin':
 					return this.change(pin(layout, 'taskbar', target.app.ref))
 				case 'unpin':

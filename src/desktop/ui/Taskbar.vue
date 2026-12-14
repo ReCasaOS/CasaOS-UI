@@ -1,6 +1,8 @@
 <template>
 	<nav :aria-label="$t('Taskbar')" class="dk-taskbar">
-		<div class="dk-bar-side"></div>
+		<div class="dk-bar-side is-lead">
+			<slot name="lead" />
+		</div>
 		<div class="dk-bar-main">
 			<button :aria-expanded="String(startOpen)" :aria-label="$t('Start')" class="dk-start-btn dk-hover" :class="{ 'is-on': startOpen }"
 				type="button" @click.stop="$emit('toggleStart')">
@@ -200,6 +202,19 @@ export default {
 	display: flex;
 }
 
+/* what DesktopRoot puts on the free side (the headlines): it gives way first, Start stays in the middle */
+.dk-bar-side.is-lead {
+	overflow: hidden;
+}
+/* a margin inside: a padding of the side would move the middle off centre */
+.dk-bar-side.is-lead > * {
+	margin-right: 12px;
+}
+@media (max-width: 900px) {
+	.dk-bar-side.is-lead > * {
+		display: none;
+	}
+}
 .dk-bar-side.is-end {
 	justify-content: flex-end;
 	/* the tray keeps its room: the tasks in the middle give way (and scroll) before it */

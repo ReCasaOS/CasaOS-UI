@@ -9,13 +9,13 @@ const items = [
 ]
 const answer = data => vi.fn(() => Promise.resolve({ data: { success: 200, data } }))
 
-async function ticker(getFeeds) {
+async function ticker(getFeeds, props = {}) {
 	const bus = {
 		handlers: {},
 		$on(name, fn) { this.handlers[name] = fn },
 		$off(name) { delete this.handlers[name] },
 	}
-	const wrapper = mount(FeedTicker, { global: { mocks: { $api: { sys: { getFeeds } }, $EventBus: bus } } })
+	const wrapper = mount(FeedTicker, { props, global: { mocks: { $api: { sys: { getFeeds } }, $EventBus: bus } } })
 	await flushPromises()
 	return { wrapper, bus }
 }
@@ -94,5 +94,15 @@ describe('the footer headlines', () => {
 		expect(bus.handlers['casaUI:feedsChanged']).toBeUndefined()
 		vi.advanceTimersByTime(RELOAD_MS * 2)
 		expect(getFeeds).toHaveBeenCalledTimes(3)
+	})
+
+	it('sits in its holder\'s bar when inline (the desktop\'s taskbar), and is not there while off', async () => {
+		const { wrapper } = await ticker(answer({ enabled: true, feeds: ['f'], items }), { inline: true })
+		expect(wrapper.find('[data-feed-ticker]').classes()).toContain('is-inline')
+		expect(wrapper.find('a').attributes('target')).toBe('_blank')
+		wrapper.unmount()
+		const off = await ticker(answer({ enabled: false, feeds: ['f'], items }), { inline: true })
+		expect(off.wrapper.find('[data-feed-ticker]').exists()).toBe(false)
+		off.wrapper.unmount()
 	})
 })

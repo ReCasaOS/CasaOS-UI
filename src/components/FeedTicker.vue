@@ -1,7 +1,7 @@
 <template>
 	<!-- The footer's headlines (CasaOS#180): one at a time, the next every few seconds, paused while
 		pointed at or focused. Nothing at all while off, with no headline, or when the core cannot say. -->
-	<div v-if="current" class="feed-ticker" data-feed-ticker @focusin="paused = true" @focusout="paused = false"
+	<div v-if="current" :class="{ 'is-inline': inline }" class="feed-ticker" data-feed-ticker @focusin="paused = true" @focusout="paused = false"
 		@mouseenter="paused = true" @mouseleave="paused = false">
 		<transition mode="out-in" name="feed-fade">
 			<a :key="index" :href="current.link" :title="`${current.source}: ${current.title}`" class="feed-item"
@@ -22,6 +22,10 @@ export const RETRY_MS = 15 * 1000
 
 export default {
 	name: 'feed-ticker',
+	props: {
+		// in a bar of its holder (the desktop's taskbar): in its place, in its colours
+		inline: { type: Boolean, default: false },
+	},
 	data() {
 		return { items: [], index: 0, paused: false, rotateTimer: null, loadTimer: null }
 	},
@@ -83,6 +87,21 @@ export default {
 	line-height: 1.25rem;
 }
 
+.feed-ticker.is-inline {
+	position: static;
+	justify-content: flex-start;
+	margin: 0;
+	color: var(--dk-text-2);
+
+	.feed-item {
+		color: inherit;
+	}
+
+	.feed-item:focus-visible {
+		outline: 2px solid var(--dk-accent);
+	}
+}
+
 .feed-item {
 	display: flex;
 	gap: 0.5rem;
@@ -135,7 +154,7 @@ export default {
 
 // no room between the two bars
 @media screen and (max-width: 1100px) {
-	.feed-ticker {
+	.feed-ticker:not(.is-inline) {
 		display: none;
 	}
 }

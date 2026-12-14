@@ -225,3 +225,14 @@ export function sortMenu() {
 		{ kind: 'item', label: 'Item type', action: 'sort:type' },
 	]
 }
+
+/**
+ * The menu of an API widget on the desktop: a chip (`compact`) can become a card, and a card a chip.
+ * @param {boolean} compact whether the widget is a chip now
+ * @returns {object[]} menu rows
+ */
+export function widgetMenu(compact) {
+	return [compact
+		? { kind: 'item', label: 'Show as a card', action: 'widgetSize:card' }
+		: { kind: 'item', label: 'Show as a chip', action: 'widgetSize:chip' }]
+}
