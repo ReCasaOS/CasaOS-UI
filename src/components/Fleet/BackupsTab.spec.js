@@ -55,6 +55,18 @@ describe('the Backups tab', () => {
 		expect(summary().classes()).toContain('is-ok')
 	})
 
+	it('filters the boxes by name, and only the boxes in view are ticked or acted on', async () => {
+		fleetApi.backups.mockResolvedValue(answer([box(), box({ box_id: 'b', name: 'Shop' })]))
+		await mountTab()
+		await check(rowOf('Shop'))
+		await wrapper.find('input.fleet-search').setValue('hom')
+		expect(rows()).toHaveLength(1)
+		expect(bar().text()).toContain('0 selected')
+		await wrapper.find('input.fleet-search').setValue('')
+		expect(rows()).toHaveLength(2)
+		expect(bar().text()).toContain('1 selected')
+	})
+
 	it('counts the problems and the offline boxes in red, not green', async () => {
 		fleetApi.backups.mockResolvedValue(answer([
 			box(),

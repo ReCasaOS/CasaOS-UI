@@ -88,6 +88,16 @@ describe('a grouped action', () => {
 	})
 })
 
+describe('the power actions of a box', () => {
+	it('call the box\'s own power routes', () => {
+		fleetApi.relay.mockClear()
+		fleetApi.relay.mockReturnValue(answer({}))
+		actions.box.restart({ key: 'b', id: 'b' })
+		actions.box.shutdown({ key: 'b', id: 'b' })
+		expect(fleetApi.relay.mock.calls).toEqual([['b', 'put', '/v1/sys/state/restart'], ['b', 'put', '/v1/sys/state/off']])
+	})
+})
+
 describe('following a box action', () => {
 	beforeEach(() => {
 		vi.clearAllMocks()

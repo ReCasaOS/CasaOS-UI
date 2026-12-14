@@ -4913,5 +4913,9 @@
   "The box did not answer: this list may be out of date. Asking again…": "La box n'a pas répondu : cette liste n'est peut-être plus à jour. Nouvelle demande…",
   "The update of {app} was blocked": "La mise à jour de {app} a été bloquée",
   "Show as a chip": "Afficher en pastille",
-  "Show as a card": "Afficher en carte"
+  "Show as a card": "Afficher en carte",
+  "Shut down {name}?": "Éteindre {name} ?",
+  "Restart {name}?": "Redémarrer {name} ?",
+  "The box switches off and cannot be switched on again from here: someone has to turn it on at the box.": "La box s’éteint et ne peut pas être rallumée d’ici : il faut quelqu’un pour l’allumer sur place.",
+  "The box goes offline for a minute or two and comes back by itself.": "La box est hors ligne une minute ou deux, puis revient toute seule."
 }

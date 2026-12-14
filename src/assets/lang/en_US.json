@@ -4912,5 +4912,9 @@
   "The box did not answer: this list may be out of date. Asking again…": "The box did not answer: this list may be out of date. Asking again…",
   "The update of {app} was blocked": "The update of {app} was blocked",
   "Show as a chip": "Show as a chip",
-  "Show as a card": "Show as a card"
+  "Show as a card": "Show as a card",
+  "Shut down {name}?": "Shut down {name}?",
+  "Restart {name}?": "Restart {name}?",
+  "The box switches off and cannot be switched on again from here: someone has to turn it on at the box.": "The box switches off and cannot be switched on again from here: someone has to turn it on at the box.",
+  "The box goes offline for a minute or two and comes back by itself.": "The box goes offline for a minute or two and comes back by itself."
 }
