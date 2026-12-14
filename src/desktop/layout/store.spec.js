@@ -285,6 +285,27 @@ describe('leaving the page with a change not yet saved', () => {
 		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
 	})
 
+	// the half second is over and the save is asking the box, or writing to it: a reload ends that
+	// request, so the change goes out again with the page
+	it.each(['getCustomStorage', 'setCustomStorage'])('sends a change whose save is still waiting on %s', async (call) => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const api = box({ ...withTooltips(true), rev: 7 })
+		await loadLayout(api, 'anna')
+		let answer
+		api.users[call].mockImplementation(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		saveLayout(api, 'anna', withTooltips(false))
+		await vi.advanceTimersByTimeAsync(600)
+		const send = vi.fn(async () => ({ ok: true }))
+		expect(flushLayout('anna', send)).toBe(true)
+		expect(JSON.parse(send.mock.calls[0][1].body)).toMatchObject({ tooltips: false, rev: 8 })
+		// let the save left behind end, so it does not hold the next test's
+		answer({ data: { success: 500 } })
+		await vi.advanceTimersByTimeAsync(0)
+	})
+
 	it('still sends a desktop too large for a request that outlives the page, without that promise', async () => {
 		vi.useFakeTimers()
 		localStorage.setItem('access_token', 'token-1')

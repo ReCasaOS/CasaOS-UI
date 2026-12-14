@@ -75,7 +75,7 @@ import { exportLayout, importLayout } from './layout/file'
 import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, makeFolder, moveItem, packItems, pin, placeItem, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './layout/ops'
 import { emptyLayout, pruneLayout } from './layout/schema'
 import { seedLayout } from './layout/seed'
-import { createSaver, flushLayout, loadLayout, newerLayout } from './layout/store'
+import { createSaver, flushLayout, loadLayout, newerLayout, sameSave } from './layout/store'
 import { signedInAs } from './signedIn'
 import { createAppUsage } from './stats/apps'
 import { health, storageFull } from './stats/health'
@@ -380,11 +380,12 @@ export default {
 			this.catalog = quick
 			this.catalogCached = true
 		}
+		let painted = null
 		const [{ apps, complete: read, present, keep }, { layout, source }] = await Promise.all([
 			loadCatalog(this, this.username),
 			loadLayout(this.$api, this.username, { onCached: (cached) => {
 				if (!this.loaded)
-					this.layout = cached
+					this.layout = painted = cached
 			} }),
 		])
 		// closed (back to Classic) before the box answered: nothing more to start
@@ -402,7 +403,10 @@ export default {
 			this.catalogComplete = read
 		}
 		const complete = this.catalogComplete
-		let next = layout
+		// the box holds the very copy painted first: what was changed on it while the app list was
+		// read is a change of the box's layout, and stands
+		const onBoxCopy = source === 'server' && sameSave(painted, layout)
+		let next = onBoxCopy ? this.layout : layout
 		const fresh = !layout.seeded && !layout.desktop.items.length && !Object.keys(layout.folders).length
 		if (fresh && (source === 'server-empty' || source === 'empty')) {
 			next = seedLayout(this.catalog, this.rows, { folderName: this.$t('Admin tools') })
@@ -438,7 +442,7 @@ export default {
 		// a change made on the cached copy, nor a first desktop made from an incomplete list (that one
 		// waits for the whole list)
 		if (source === 'server' || source === 'server-empty') {
-			if (this.saver.discardHeld())
+			if (!onBoxCopy && this.saver.discardHeld())
 				this.tellNotKept()
 			this.markRead()
 			// a first desktop made from an incomplete list is saved once the whole list is read;
