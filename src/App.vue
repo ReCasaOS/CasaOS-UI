@@ -2,10 +2,10 @@
 	<div id="app" :class="{ 'is-dark-bg': $route.meta.showBackground }" class="is-flex is-flex-direction-column" :style="{ '--vh': vh }">
 		<template v-if="$route.meta.showBackground">
 			<!-- Background Layer Start -->
-			<casa-wallpaper :animate="isWelcome ? initAni : noneAni"></casa-wallpaper>
+			<casa-wallpaper v-show="!ownGround" :animate="isWelcome ? initAni : noneAni"></casa-wallpaper>
 			<!-- Background Layer End -->
 
-			<div class="base-bar is-flex"
+			<div v-if="!ownGround" class="base-bar is-flex"
 				style="background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, var(--casa-under-wallpaper) 100%);">
 				<!-- the footer bars give way to Desktop mode's taskbar, which shows them under About -->
 				<!-- BrandBar Start -->
@@ -117,6 +117,11 @@ export default {
 	computed: {
 		isLoading() {
 			return this.$store.state.siteLoading
+		},
+		// an account on Desktop mode's scene: the dashboard's wallpaper and footer would only flash before
+		// the desktop, or before a page in one of its windows (CasaOS#342). The sign-in pages keep theirs.
+		ownGround() {
+			return this.$store.getters.ownGround && !['Login', 'Welcome'].includes(this.$route.name)
 		},
 		isWelcome() {
 			return this.$store.state.needInitialization

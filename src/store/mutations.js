@@ -1,5 +1,6 @@
 import { NET_INTERFACE_KEY } from '@/components/dashboard/netInterface'
 import { getDefaultWallpaperPath, normalizeWallpaperPath } from '@/components/wallpaper/wallpaperUtils'
+import { desktopSceneKey } from '@/desktop/forget'
 import {
 	APP_LAUNCH_EXCEPTIONS_KEY,
 	APP_LAUNCH_IFRAME_KEY,
@@ -139,6 +140,19 @@ const mutations = {
 
 	SET_DASHBOARD_STYLE(state, val) {
 		state.dashboardStyle = val
+	},
+
+	// Desktop mode's scene is on screen (true), or the account left it: remembered for the next load,
+	// where the dashboard's wallpaper would show before the desktop (CasaOS#342)
+	SET_DESKTOP_SCENE(state, on) {
+		const { username } = state.user
+		if (!username)
+			return
+		state.desktopScene = on ? username : ''
+		if (on)
+			localStorage.setItem(desktopSceneKey(username), '1')
+		else
+			localStorage.removeItem(desktopSceneKey(username))
 	},
 
 	SET_HARDWARE_INFO(state, val) {

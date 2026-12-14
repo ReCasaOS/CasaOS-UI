@@ -16,8 +16,17 @@ export const desktopHome = {
 			// up, and a desktop mounted then would read the box and keep a copy for nobody
 			return Boolean(this.$store.state.user?.username) && dashboardStyle(this.barData) === 'desktop'
 		},
+		// the settings are read and say another dashboard: barData is empty until then
+		leftDesktop() {
+			return Object.keys(this.barData).length > 0 && dashboardStyle(this.barData) !== 'desktop'
+		},
 	},
 	watch: {
+		// its wallpaper comes back from the next load too (DesktopRoot says when the scene shows)
+		leftDesktop(left) {
+			if (left)
+				this.$store.commit('SET_DESKTOP_SCENE', false)
+		},
 		// the footer bars of App.vue give way to the desktop's taskbar
 		isDesktop: {
 			immediate: true,
