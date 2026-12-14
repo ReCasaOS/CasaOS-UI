@@ -218,6 +218,9 @@ export default {
 			return this.refresh()
 		}
 	},
+	beforeUnmount() {
+		this.closed = true
+	},
 	methods: {
 		// the server's message, in the language of the screen when it has the sentence; a plain sentence when the box could not be reached
 		reason(e, fallback) {
@@ -407,6 +410,10 @@ export default {
 			this.openingPicker = account.id
 			const roots = await this.folderRoots()
 			this.openingPicker = null
+			// the screen was closed while the disks were read
+			if (this.closed) {
+				return
+			}
 			const modal = this.$buefy.modal.open({
 				component: PathPicker,
 				hasModalCard: true,
@@ -415,11 +422,13 @@ export default {
 				events: {
 					select: (path) => {
 						modal.close()
-						if (this.nested(account, path)) {
+						// the list may have been read again since the click: the account as it is now
+						const current = this.accounts.find(a => a.id === account.id) || account
+						if (this.nested(current, path)) {
 							this.error = this.$t('This folder is already given, or is inside or around a folder given to this account.')
 							return
 						}
-						this.saveFolders(account, [...this.foldersOf(account), { path, write: false }])
+						this.saveFolders(current, [...this.foldersOf(current), { path, write: false }])
 					},
 				},
 			})

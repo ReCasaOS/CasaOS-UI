@@ -37,7 +37,7 @@ export function handleFiles({ method, path, query }) {
 		if (query.path === '/srv') {
 			return { status: 500, body: { success: 500, message: 'open /srv: no such file or directory' } }
 		}
-		if (FOLDERS[query.path]) {
+		if (Object.hasOwn(FOLDERS, query.path ?? '')) {
 			return ok({ content: FOLDERS[query.path].map(name => ({ name, is_dir: true, size: 0, path: `${query.path}/${name}`, date: '2026-12-01T10:00:00Z', write: true })) })
 		}
 		return ok({

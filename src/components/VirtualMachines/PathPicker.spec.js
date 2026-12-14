@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import PathPicker from './PathPicker.vue'
 
 // the picker on a box that lists these roots and no other
-async function opened(props, listable = ['/DATA', '/media', '/mnt']) {
-	const getList = vi.fn(path => listable.some(r => path === r || path.startsWith(`${r}/`))
-		? Promise.resolve({ data: { data: { content: [] } } })
-		: Promise.reject(new Error(`open ${path}: no such file or directory`)))
+async function opened(props, listable = ['/DATA', '/media', '/mnt'], list = path => listable.some(r => path === r || path.startsWith(`${r}/`))
+	? Promise.resolve({ data: { data: { content: [] } } })
+	: Promise.reject(new Error(`open ${path}: no such file or directory`))) {
+	const getList = vi.fn(list)
 	const probe = vi.fn(path => listable.includes(path) ? Promise.resolve() : Promise.reject(new Error(`403 ${path}`)))
 	const vm = {
 		start: '/DATA/VM/iso',
@@ -51,6 +51,21 @@ describe('the roots of the folder picker', () => {
 	it('starts at the first root that lists when its start is under none', async () => {
 		const { vm } = await opened({ folderOnly: true, start: '/DATA', roots: ['/DATA', '/home/raid'] }, ['/home/raid'])
 		expect(vm.path).toBe('/home/raid')
+	})
+
+	// a disk that cannot be read must not turn into its parent, or the folder shown before
+	it('stays on a start it cannot list, with nothing to confirm, until another lists', async () => {
+		const getList = path => path === '/mnt/raid'
+			? Promise.reject(new Error('input/output error'))
+			: Promise.resolve({ data: { data: { content: [] } } })
+		const { vm } = await opened({ folderOnly: true, start: '/mnt/raid', roots: ['/DATA', '/mnt'] }, ['/DATA', '/mnt'], getList)
+		expect(vm.path).toBe('/mnt/raid')
+		expect(vm.error).toBe('input/output error')
+		expect(vm.unusable).toBe(true)
+
+		await vm.open(vm.parent)
+		expect(vm.path).toBe('/mnt')
+		expect(vm.unusable).toBe(false)
 	})
 
 	it('shows nothing, not an error, when none lists', async () => {

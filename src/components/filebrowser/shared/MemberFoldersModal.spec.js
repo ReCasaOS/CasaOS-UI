@@ -120,6 +120,13 @@ describe('choosing a folder for a share account', () => {
 		{ disk_name: 'Vault', children: [{ mount_point: '/home/vault', label: 'vault' }] },
 	]
 
+	// one refused folder fails the whole save, after the shares already there were changed
+	it('does not tick a folder of Files the core would not share', async () => {
+		const vm = await opened({ disks, preset: [{ path: '/home/vault', write: true }, { path: '/mnt/raid', write: true }] })
+		expect(vm.selected['/home/vault']).toBeFalsy()
+		expect(vm.selected['/mnt/raid']).toBe(true)
+	})
+
 	it('offers the places a share may live', async () => {
 		const vm = await opened()
 		vm.addFolder()

@@ -202,6 +202,10 @@ export default {
 		// differs from what was there, so Save is ready once something is to change.
 		applyPreset() {
 			this.preset.forEach((folder) => {
+				// Files opens folders the core does not share: ticking one would fail the save
+				if (!underShareRoot(folder.path) && !this.shares.some(s => s.path === folder.path)) {
+					return
+				}
 				if (!this.rows.some(r => r.path === folder.path)) {
 					this.extra.push(folder.path)
 				}

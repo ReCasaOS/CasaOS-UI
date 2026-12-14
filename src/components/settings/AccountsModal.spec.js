@@ -412,6 +412,36 @@ describe('the account getters', () => {
 			expect(pickerProps.roots).toEqual(['/DATA', '/media', '/mnt', '/srv'])
 		})
 
+		it('adds to the folders the account has when the picker answers, not when it was asked', async () => {
+			let disks
+			storage.list.mockImplementationOnce(() => new Promise(resolve => (disks = resolve)))
+			await open('admin')
+			await wrapper.find('[data-folders="2"] button.add-folder').trigger('click')
+
+			// the list is read again while the disks are
+			api.listAccounts.mockImplementation(() => ok(withFolders([{ path: '/DATA/Media', write: true }])))
+			await wrapper.vm.refresh()
+			picked = '/DATA/Kids'
+			disks({ data: { data: [] } })
+			await flushPromises()
+
+			expect(api.setFolders).toHaveBeenCalledWith(2, [{ path: '/DATA/Media', write: true }, { path: '/DATA/Kids', write: false }])
+		})
+
+		it('opens no picker once the screen is closed', async () => {
+			let disks
+			storage.list.mockImplementationOnce(() => new Promise(resolve => (disks = resolve)))
+			await open('admin')
+			await wrapper.find('[data-folders="2"] button.add-folder').trigger('click')
+
+			pickerProps = null
+			wrapper.unmount()
+			disks({ data: { data: [] } })
+			await flushPromises()
+
+			expect(pickerProps).toBe(null)
+		})
+
 		it('lets a folder be written, and takes one away', async () => {
 			api.listAccounts.mockImplementation(() => ok(withFolders([{ path: '/DATA/Kids', write: false }, { path: '/DATA/Media', write: false }])))
 			await open('admin')

@@ -79,6 +79,8 @@ export default {
 			path: ROOT,
 			// of the roots given, those that could be listed
 			listable: [],
+			// the folder shown could not be listed: with a caller's roots it is not an answer
+			failed: false,
 			entries: [],
 			selected: '',
 			loading: false,
@@ -94,7 +96,10 @@ export default {
 		},
 		// nothing to answer with: no file picked, or no root to take a folder from
 		unusable() {
-			return this.folderOnly ? !this.choices.length : !this.selected
+			if (!this.folderOnly) {
+				return !this.selected
+			}
+			return !this.choices.length || (!!this.roots && (this.loading || this.failed))
 		},
 		parent() {
 			const i = this.path.lastIndexOf('/')
@@ -131,6 +136,7 @@ export default {
 		async open(path, fallBackToRoot) {
 			this.loading = true
 			this.error = ''
+			this.failed = false
 			this.selected = ''
 			try {
 				const res = await this.$api.folder.getList(path)
@@ -142,10 +148,16 @@ export default {
 					.filter(e => e.is_dir || (!this.folderOnly && (this.isoOnly ? e.kind === 'iso' : e.kind)))
 					.sort((a, b) => (b.is_dir - a.is_dir) || a.name.localeCompare(b.name))
 			} catch (e) {
-				if (fallBackToRoot && path !== this.root) {
+				// a caller's start is what was asked for: its failure is shown, not swapped for the root
+				if (fallBackToRoot && !this.roots && path !== this.root) {
 					return this.open(this.root)
 				}
 				this.error = e.response?.data?.message || e.message
+				if (this.roots) {
+					this.failed = true
+					this.path = path
+					this.entries = []
+				}
 			} finally {
 				this.loading = false
 			}
