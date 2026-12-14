@@ -94,14 +94,18 @@ import WeatherWidget from '@/components/weather/WeatherWidget.vue'
 import { signedInAs } from '../signedIn'
 import { deskWidgets, fitChips, withSize } from '../widgets'
 
-// The choice as the box answers it, for the reading and the writing alike: a choice never saved is an empty one (an empty body, or no
-// list in an answer that says success); any other answer is a failure (false)
+// The choice as the box answers it, for the reading and the writing alike: a choice never saved is an empty one (an empty body, or an
+// answer that says success with nothing in it); any other answer, a value that is not a list included, is a failure (false): a size
+// written over it would drop the entries it may hold.
 function savedChoice(res) {
 	if (res?.status === 200 && res.data === '')
 		return []
 	if (res?.data?.success !== 200)
 		return false
-	return Array.isArray(res.data.data) ? res.data.data : []
+	const data = res.data.data
+	if (Array.isArray(data))
+		return data
+	return data === '' || data == null ? [] : false
 }
 
 // what a chip's ModuleCard read, handed up for the "+N" list (that list reads nothing itself)

@@ -215,4 +215,12 @@ describe('the API widgets on the desktop', () => {
 		expect(toast).not.toHaveBeenCalled()
 		wrapper.unmount()
 	})
+
+	it('writes nothing over a choice that answers with something else than a list', async () => {
+		const { wrapper, setCustomStorage } = await widgets({ read: async () => ({ status: 200, data: { success: 200, data: { name: 'x' } } }) })
+		expect(cardNames(wrapper)).toEqual([])
+		await wrapper.vm.setSize(name('a'), true)
+		expect(setCustomStorage).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
 })
