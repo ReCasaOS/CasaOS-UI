@@ -4,6 +4,9 @@ import { forgetDesktop } from './forget'
 import { desktopHome } from './home'
 
 // CasaOS#342: an account on Desktop mode's scene gets no dashboard wallpaper before the desktop is up
+// the store is imported afresh in each test: slow when the whole suite runs
+vi.setConfig({ testTimeout: 30000 })
+
 describe('the wallpaper under an account on Desktop mode', () => {
 	beforeEach(() => {
 		localStorage.clear()
