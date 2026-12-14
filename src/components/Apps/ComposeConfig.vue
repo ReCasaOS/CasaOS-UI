@@ -1216,7 +1216,6 @@ export default {
 
 			// container_name
 			composeServicesItem.container_name = composeServicesItemInput?.container_name || ''
-			composeServicesItem.hostname = composeServicesItemInput?.container_name || ''
 
 			if (
 				composeServicesItemInput.cpu_shares === 0
@@ -1364,6 +1363,8 @@ export default {
 					delete outputService.hiddenLabels
 				}
 			}
+			// a file Docker refuses as saved: the form drops the hostname, and that has to count as a change
+			let refused = false
 			if (this.dockerComposeCommands) {
 				const yaml = YAML.parse(this.dockerComposeCommands, { merge: true })
 				Object.keys(yaml.services).forEach((key) => {
@@ -1375,6 +1376,12 @@ export default {
 					// the form holds the labels now: the file's would come back through the merge
 					if (Array.isArray(val.services[key]?.labels))
 						delete yaml.services[key].labels
+					const { hostname, network_mode } = yaml.services[key]
+					// Docker takes a hostname with the host's network, not with another container's
+					refused ||= Boolean(hostname) && /^(?:container|service):/.test(network_mode)
+					// a shared network has its owner's hostname: none is written
+					if (/^(?:host$|container:|service:)/.test(val.services[key]?.network_mode))
+						delete yaml.services[key].hostname
 					delete yaml.services[key]?.network_mode
 					delete yaml.services[key]?.networks
 					// the merge cannot delete: take the intent out here, ON comes back from ConfigData
@@ -1395,7 +1402,7 @@ export default {
 			const text = YAML.stringify(ConfigData)
 			if (this.baseline === null)
 				this.baseline = text
-			this.$emit('dirty', text !== this.baseline)
+			this.$emit('dirty', refused || text !== this.baseline)
 			this.$emit('updateDockerComposeCommands', text)
 		},
 

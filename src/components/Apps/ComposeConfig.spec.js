@@ -472,7 +472,6 @@ describe('gpu intent', () => {
 			'    privileged: false',
 			'    restart: unless-stopped',
 			'    container_name: ""',
-			'    hostname: ""',
 		].join('\n').concat('\n'))
 	})
 
@@ -547,5 +546,54 @@ services:
 		const out = emitYaml(editorModel(text), text).services.jellyfin
 		expect(out.ports).toHaveLength(1)
 		expect(out.ports[0]).toMatchObject({ 'target': 8582, 'published': ref, 'x-casaos-target': { shown: 8582, written: ref } })
+	})
+})
+
+describe('composeConfig hostname', () => {
+	const file = (...lines) => `name: jellyfin
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: media
+${lines.map(line => `    ${line}\n`).join('')}`
+
+	const written = (text, edit = () => {}) => {
+		const model = editorModel(text)
+		edit(model.services.jellyfin)
+		return emitYaml(model, text).services.jellyfin
+	}
+
+	it('keeps the hostname of the file', () => {
+		expect(written(file('hostname: tv')).hostname).toBe('tv')
+	})
+
+	it('invents none from the container name', () => {
+		expect(written(file())).not.toHaveProperty('hostname')
+	})
+
+	const shared = ['host', 'container:vpn', 'service:vpn']
+
+	it.each(shared)('writes none with network_mode %s', (mode) => {
+		expect(written(file(`network_mode: "${mode}"`))).not.toHaveProperty('hostname')
+	})
+
+	it.each(shared)('drops the saved one with network_mode %s', (mode) => {
+		expect(written(file(`network_mode: "${mode}"`, 'hostname: media'))).not.toHaveProperty('hostname')
+	})
+
+	it('drops it when the network is switched to the host', () => {
+		const out = written(file('hostname: tv'), service => (service.network_mode = 'host'))
+		expect(out).not.toHaveProperty('hostname')
+	})
+
+	// Docker refuses these files, so the save bar has to let the person write the repaired one
+	it.each([['service:vpn', true], ['container:vpn', true], ['host', false], ['bridge', false]])('a saved hostname with %s: unsaved changes %s', (mode, dirty) => {
+		const text = file(`network_mode: "${mode}"`, 'hostname: media')
+		const events = {}
+		outputConfigDataCommands.call(
+			{ dockerComposeCommands: text, baseline: null, $emit: (name, value) => (events[name] = value) },
+			editorModel(text),
+		)
+		expect(events.dirty).toBe(dirty)
 	})
 })
