@@ -45,6 +45,8 @@ describe('findSyncthing', () => {
 		expect(findSyncthing([container], '10.0.0.2').url).toBe('')
 		expect(findSyncthing([{ ...syncthing, port: '' }], '10.0.0.2').url).toBe('')
 		expect(findSyncthing([{ ...syncthing, port: '', scheme: 'https', hostname: 'sync.example.org' }], '10.0.0.2').url).toBe('https://sync.example.org/')
+		expect(findSyncthing([{ ...syncthing, port: '', hostname: 'fd00::5' }], '[fd00::5]').url).toBe('')
+		expect(findSyncthing([{ ...syncthing, port: '', hostname: '10.0.0.2' }], '10.0.0.2').url).toBe('')
 	})
 
 	it('opens the Web UI set for the app, like the app card', () => {
