@@ -109,6 +109,8 @@ export default {
 				duration: 700,
 			},
 			vh: '0px',
+			// this page runs in a frame of a desktop window (never in a tab, nor in another site's frame)
+			inDesktopWindow: Boolean(window.frameElement?.closest('.dk-win')),
 			appIframe: null,
 			appLauncher: null,
 		}
@@ -118,10 +120,10 @@ export default {
 		isLoading() {
 			return this.$store.state.siteLoading
 		},
-		// an account on Desktop mode's scene: the dashboard's wallpaper and footer would only flash before
-		// the desktop, or before a page in one of its windows (CasaOS#342). The sign-in pages keep theirs.
+		// where the dashboard's wallpaper and footer would only flash (CasaOS#342): a page in a desktop
+		// window, and an account on Desktop mode's scene before the desktop is up. Sign-in pages keep theirs.
 		ownGround() {
-			return this.$store.getters.ownGround && !['Login', 'Welcome'].includes(this.$route.name)
+			return (this.inDesktopWindow || this.$store.getters.ownGround) && !['Login', 'Welcome'].includes(this.$route.name)
 		},
 		isWelcome() {
 			return this.$store.state.needInitialization

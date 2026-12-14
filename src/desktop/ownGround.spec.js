@@ -40,6 +40,15 @@ describe('the wallpaper under an account on Desktop mode', () => {
 		expect((await newStore()).getters.ownGround).toBe(false)
 	})
 
+	it('is left out of a page in a desktop window, whatever the account\'s wallpaper', async () => {
+		const { default: App } = await import('@/App.vue')
+		const page = (name, inDesktopWindow, scene) => App.computed.ownGround.call({ inDesktopWindow, $store: { getters: { ownGround: scene } }, $route: { name } })
+		expect(page('AppStore', true, false)).toBe(true)
+		expect(page('AppStore', false, false)).toBe(false)
+		expect(page('Home', false, true)).toBe(true)
+		expect(page('Login', false, true)).toBe(false)
+	})
+
 	it('is decided by the home page only once the settings are read', () => {
 		const left = barData => desktopHome.computed.leftDesktop.call({ barData })
 		expect(left({})).toBe(false)
