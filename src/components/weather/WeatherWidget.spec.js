@@ -88,6 +88,22 @@ describe('the weather in the top bar', () => {
 		expect(getWeather).toHaveBeenCalledOnce()
 	})
 
+	it('lets only the newest reading say what is shown', async () => {
+		const answers = []
+		const getWeather = vi.fn(() => new Promise((resolve) => {
+			answers.push(resolve)
+		}))
+		const wrapper = await open(getWeather)
+		// the weather is turned off while the first reading is on its way
+		wrapper.vm.load()
+		answers[1]({ data: { success: 200, data: { enabled: false, place: VINHEDO, units: 'metric', forecast: FORECAST } } })
+		await flushPromises()
+		answers[0]({ data: { success: 200, data: { enabled: true, place: VINHEDO, units: 'metric', forecast: FORECAST } } })
+		await flushPromises()
+		expect(wrapper.find('[data-weather]').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
 	it('keeps the light text of its menu under either theme', () => {
 		const source = readFileSync('src/components/weather/WeatherWidget.vue', 'utf8')
 		expect(source).toMatch(/\.weather-widget \.weather-card \{[^}]*color: inherit;/)

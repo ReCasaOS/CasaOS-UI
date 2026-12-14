@@ -97,6 +97,15 @@ describe('the API widgets on the desktop', () => {
 		wrapper.unmount()
 	})
 
+	it('takes an answer that does not say success for a failure, and an empty body for a choice never saved', async () => {
+		const refused = await widgets({ read: async () => ({ status: 200, data: { success: 500, data: null } }) })
+		expect(cardNames(refused.wrapper)).toEqual([])
+		refused.wrapper.unmount()
+		const never = await widgets({ read: async () => ({ status: 200, data: '' }) })
+		expect(cardNames(never.wrapper)).toEqual(['W-a', 'W-b', 'W-c', 'W-d'])
+		never.wrapper.unmount()
+	})
+
 	it('folds the chips that do not fit behind "+N"', async () => {
 		const saved = ['a', 'b', 'c', 'd'].map(id => ({ name: name(id), show: true, size: 'compact' }))
 		const { wrapper } = await widgets({ saved })

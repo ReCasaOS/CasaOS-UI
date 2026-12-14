@@ -182,9 +182,12 @@ export default {
 		async apiWidgetsBefore() {
 			const serial = ++this.savedSerial
 			try {
-				const saved = (await this.$api.users.getCustomStorage('widgets_config'))?.data?.data
+				const res = await this.$api.users.getCustomStorage('widgets_config')
+				// a choice never saved is an empty one (an empty body, or no list in an answer that says success); any other answer is a failure
+				const empty = res?.status === 200 && res.data === ''
+				const saved = empty ? [] : res?.data?.success === 200 ? (Array.isArray(res.data.data) ? res.data.data : []) : false
 				if (serial === this.savedSerial)
-					this.saved = Array.isArray(saved) ? saved : []
+					this.saved = saved
 			} catch {
 				// not knowing which are hidden, none is shown
 				if (serial === this.savedSerial)

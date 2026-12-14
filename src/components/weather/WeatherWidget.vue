@@ -47,7 +47,8 @@ export const RELOAD_MS = 10 * 60 * 1000
 export default {
 	name: 'weather-widget',
 	data() {
-		return { forecast: null, place: null, units: 'metric', error: '', timer: null }
+		// `reads` counts the reads: only the newest one says what is shown
+		return { forecast: null, place: null, units: 'metric', error: '', timer: null, reads: 0 }
 	},
 	computed: {
 		now() {
@@ -79,13 +80,18 @@ export default {
 	methods: {
 		async load() {
 			clearTimeout(this.timer)
+			const read = ++this.reads
 			try {
 				const { enabled, place, units, forecast, error } = (await this.$api.sys.getWeather()).data.data
+				if (read !== this.reads)
+					return
 				this.place = place
 				this.units = units
 				this.error = error || ''
 				this.forecast = enabled && place ? forecast : null
 			} catch {
+				if (read !== this.reads)
+					return
 				// an older core (404), or no answer: the bar stays as it was
 				this.forecast = null
 			}
