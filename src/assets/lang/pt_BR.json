@@ -4849,5 +4849,6 @@
   "Shut down {name}?": "Desligar {name}?",
   "Restart {name}?": "Reiniciar {name}?",
   "The box switches off and cannot be switched on again from here: someone has to turn it on at the box.": "A máquina desliga e não pode ser ligada de novo daqui: alguém precisa ligá-la no local.",
-  "The box goes offline for a minute or two and comes back by itself.": "A máquina fica offline por um ou dois minutos e volta sozinha."
+  "The box goes offline for a minute or two and comes back by itself.": "A máquina fica offline por um ou dois minutos e volta sozinha.",
+  "Statistics of {name}": "Estatísticas de {name}"
 }

@@ -84,6 +84,7 @@
 									<b-icon icon="dots-vertical-outline" pack="casa" />
 								</button>
 							</template>
+							<b-dropdown-item :disabled="!row.online" aria-role="listitem" @click="openStats(row)">{{ $t('Statistics') }}</b-dropdown-item>
 							<!-- not the master's own card: it would cut the session that asks -->
 							<template v-if="!row.self">
 								<b-dropdown-item :disabled="!row.online" aria-role="listitem" @click="confirmPower(row, 'restart')">{{ $t('Restart') }}</b-dropdown-item>
@@ -181,6 +182,7 @@ import { cpuFrequency } from '@/components/dashboard/healthTiles'
 import { renderSize } from '@/mixins/file_utils'
 import { fleetApi } from '@/service/fleet'
 import AddBoxDialog from './AddBoxDialog.vue'
+import BoxStatsDialog from './BoxStatsDialog.vue'
 import { actions } from './bulk'
 import { BOX_FILTERS, filterBoxes, fleetSummary, overviewRow, sortBoxes } from './fleetData'
 import { SUPPORT_WORDS } from './fleetWords'
@@ -279,6 +281,15 @@ export default {
 						this.failed(new Error(done?.message || done?.state || ''))
 					}
 				},
+			})
+		},
+		// the box's own curves, read from it through the relay
+		openStats(row) {
+			this.$buefy.modal.open({
+				component: BoxStatsDialog,
+				hasModalCard: true,
+				trapFocus: true,
+				props: { box: { id: row.id, name: row.name } },
 			})
 		},
 		// asked first; shutting down cannot be undone from here, and the text says so

@@ -4917,5 +4917,6 @@
   "Shut down {name}?": "Éteindre {name} ?",
   "Restart {name}?": "Redémarrer {name} ?",
   "The box switches off and cannot be switched on again from here: someone has to turn it on at the box.": "La box s’éteint et ne peut pas être rallumée d’ici : il faut quelqu’un pour l’allumer sur place.",
-  "The box goes offline for a minute or two and comes back by itself.": "La box est hors ligne une minute ou deux, puis revient toute seule."
+  "The box goes offline for a minute or two and comes back by itself.": "La box est hors ligne une minute ou deux, puis revient toute seule.",
+  "Statistics of {name}": "Statistiques de {name}"
 }
