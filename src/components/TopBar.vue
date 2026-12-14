@@ -264,23 +264,7 @@
 											</div>
 											<!--  Show other Docker container app(s) Switch End  -->
 
-											<!-- Beta dashboard Switch Start: the dashboard shows the modules, which an account without a right does not read -->
-											<div v-if="readsAModule"
-												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('betaDashboard') }">
-												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
-													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="flask-outline" size="is-20" />
-													{{ $t("New dashboard (beta)") }}
-												</div>
-												<div>
-													<b-field>
-														<b-switch v-model="barData.dashboard_beta"
-															class="is-flex-direction-row-reverse mr-0 _small"
-															type="is-dark"
-															@update:model-value="chooseDashboard" />
-													</b-field>
-												</div>
-											</div>
-											<!-- Beta dashboard Switch End -->
+											<DashboardStyleRow :bar-data="barData" :reads-a-module="readsAModule" :out="settingsRowOut('dashboardStyle')" @save="saveData" />
 
 											<!-- the compact tiles of before rather than the cards, on the beta dashboard -->
 											<div v-if="readsAModule && barData.dashboard_beta"
@@ -1156,6 +1140,7 @@
 import escape from 'lodash/escape'
 import { defineAsyncComponent } from 'vue'
 import messages from '@/assets/lang'
+import { currentToken, keepUser, signedInAs } from '@/desktop/signedIn'
 import events from '@/events/events'
 import { readThemePreference, setThemePreference } from '@/mixins/app/themePreference'
 import { mixin } from '@/mixins/mixin'
@@ -1166,7 +1151,7 @@ import { readsAModule } from '@/store/confirmRole'
 import AccountPanel from './account/AccountPanel.vue'
 import ApiWidgetEditor from './apiWidgets/ApiWidgetEditor.vue'
 import { exportWidget, readImport } from './apiWidgets/share'
-import { chooseNewDashboard } from './dashboard/dashboardChoice'
+import DashboardStyleRow from './dashboard/DashboardStyleRow.vue'
 import { opensFullScreen, setOpensFullScreen } from './logsAndTerminal/terminalLogin'
 import TerminalPanel from './logsAndTerminal/TerminalPanel.vue'
 import AlertsModal from './settings/AlertsModal.vue'
@@ -1201,6 +1186,7 @@ export default {
 	name: 'TopBar',
 	components: {
 		AccountPanel,
+		DashboardStyleRow,
 	},
 	mixins: [mixin],
 	props: {
@@ -1340,7 +1326,8 @@ export default {
 		},
 		// the classic dashboard's sidebar exists; the beta one has none (CasaOS#277)
 		hasSidebar() {
-			return !(this.readsAModule && this.barData.dashboard_beta)
+			// nor does Desktop mode, whose bar shows on a phone only
+			return this.$store.state.dashboardStyle !== 'desktop' && !(this.readsAModule && this.barData.dashboard_beta)
 		},
 		readsAModule() {
 			return readsAModule(this.$store.getters)
@@ -1511,12 +1498,11 @@ export default {
 				this.loginBetaSaving = false
 			}
 		},
-		// the account's own choice from now on (dashboardChoice.js), then saved as the other settings
-		chooseDashboard(value) {
-			chooseNewDashboard(this.barData, value)
-			return this.saveData()
-		},
 		async saveData() {
+			// written for the account the browser is signed in as: a page left open after a sign-in as
+			// someone else in another tab would make its settings (Desktop mode included) that account's
+			if (!signedInAs(this.$store.state.user?.username))
+				return
 			const saveRes = await this.$api.users.setCustomStorage(systemConfigName, this.barData)
 			if (saveRes.data.success === 200) {
 				// into the object the home shares, so that a later switch still reaches the dashboard
@@ -2345,10 +2331,11 @@ export default {
 			this.$store.commit('SET_SIDEBAR_CLOSE')
 			// always asked: the stored role gets the first render right, the server has the last word
 			try {
+				const askedWith = currentToken()
 				const userRes = await this.$api.users.getUserInfo()
 				this.userInfo = userRes.data.data
 				this.$store.commit('SET_USER', this.userInfo)
-				localStorage.setItem('user', JSON.stringify(this.userInfo))
+				keepUser(this.userInfo, askedWith)
 			} catch (error) {
 				console.error(error)
 				// once more shortly after: a role that never arrives would leave the account's own controls guessing

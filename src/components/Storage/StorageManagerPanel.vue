@@ -75,7 +75,7 @@
 									<cToolTip is-block></cToolTip>
 								</div>
 							</div>
-							<snap-raid-panel v-if="mergeConbinationsStorageData.length" :candidates="parityCandidates" :pool="mergeMountPoint"></snap-raid-panel>
+							<snap-raid-panel v-if="mergeConbinationsStorageData.length" ref="snapraid" :candidates="parityCandidates" :pool="mergeMountPoint"></snap-raid-panel>
 						</b-tab-item>
 						<b-tab-item :label="$t('Drive')" class="scrollbars-light-auto tab-item">
 							<p class="settings-intro mb-3">{{ $t('The physical drives of this box, their SMART health and temperature, and what they carry.') }}</p>
@@ -393,6 +393,8 @@ export default {
 
 			// the storages SnapRAID holds: not offered for format or removal (not set up, or not answering: none)
 			const held = snapraidHeld(await this.$api.disks.snapraid().then(res => res.data.data?.config, () => undefined))
+			// a disk merged or taken out changes what SnapRAID covers: the panel reads it again (CasaOS#329)
+			this.$refs.snapraid?.refresh()
 
 			// get storage list
 			// TODO: the part is repetition

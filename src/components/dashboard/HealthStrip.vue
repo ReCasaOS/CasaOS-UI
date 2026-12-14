@@ -327,6 +327,7 @@
 import escape from 'lodash/escape'
 import { defineAsyncComponent } from 'vue'
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
+import { chipLevel, chipTitle, chipValue } from '@/components/apiWidgets/chip'
 import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
 import { attentionItems, backupTile, cpuFrequency, cpuWatts, createRates, diskRows, fleetPanel, followedInterface, monitorsPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
 import { cardRules, homeLayout, savedLayout } from '@/components/dashboard/homeLayout'
@@ -965,18 +966,10 @@ export default {
 		apiWidgetsBefore(changed) {
 			return changed ? this.cardsBefore() : undefined
 		},
-		// A chip says one thing: the first value of the card, or its status when it has no row. A card that cannot be read says so with a dash.
-		chipValue(card) {
-			return card ? (card.rows[0]?.value || card.status?.text || '') : '—'
-		},
-		chipLevel(card) {
-			return (card?.rows[0]?.value ? card.rows[0].level : card?.status?.level) || 'none'
-		},
-		chipTitle(card, item) {
-			const title = card?.title || item.title || item.id
-			const label = card?.rows[0]?.value ? card.rows[0].label : ''
-			return label && label !== title ? `${title}: ${label}` : title
-		},
+		// what a chip says (apiWidgets/chip.js, shared with the desktop)
+		chipValue,
+		chipLevel,
+		chipTitle,
 		cardLoaded({ name, icon }) {
 			if (this.cardIcons[name] !== icon)
 				this.cardIcons = { ...this.cardIcons, [name]: icon }

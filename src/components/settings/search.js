@@ -9,7 +9,7 @@ export const SETTINGS_ROWS = [
 	{ id: 'searchEngine', category: 'display', label: 'Search Engine', keywords: 'google bing duckduckgo brave' },
 	{ id: 'recommended', category: 'display', label: 'Show Recommended Apps', keywords: '' },
 	{ id: 'otherDocker', category: 'display', label: 'Show other Docker container app(s)', keywords: '' },
-	{ id: 'betaDashboard', category: 'display', label: 'New dashboard (beta)', keywords: '' },
+	{ id: 'dashboardStyle', category: 'display', label: 'Dashboard style', keywords: 'new beta classic desktop mode windows taskbar start' },
 	{ id: 'compactTiles', category: 'display', label: 'Compact tiles', keywords: '' },
 	{ id: 'appLaunch', category: 'display', label: 'App launching', keywords: '' },
 	{ id: 'terminal', category: 'display', label: 'Open the Terminal full screen', keywords: 'ssh' },
