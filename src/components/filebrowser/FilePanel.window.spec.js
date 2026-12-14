@@ -29,3 +29,15 @@ describe('files mounted more than once (a window in Desktop mode)', () => {
 		expect(focus).toHaveBeenCalledTimes(1)
 	})
 })
+
+describe('uploads', () => {
+	it('names every upload apart, even two of one file', async () => {
+		const vm = { ...FilePanel.methods, token: 't', $protocol: 'http:', $baseURL: 'box', $store: { getters: { canWrite: false } } }
+		await FilePanel.created.call(vm)
+		const file = { size: 6, name: 'a.txt', relativePath: 'a.txt' }
+		const first = vm.options.generateUniqueIdentifier(file)
+		const second = vm.options.generateUniqueIdentifier(file)
+		expect(first).toBeTruthy()
+		expect(first).not.toBe(second)
+	})
+})
