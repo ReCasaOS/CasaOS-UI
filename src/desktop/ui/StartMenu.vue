@@ -261,7 +261,8 @@ export default {
 	before the footer */
 	flex: 0 1 auto;
 	min-height: 0;
-	max-height: 216px;
+	/* in em: « Bigger text » makes the two rows taller */
+	max-height: 16.2em;
 	overflow-y: auto;
 }
 
