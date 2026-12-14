@@ -27,7 +27,8 @@ export default {
 		inline: { type: Boolean, default: false },
 	},
 	data() {
-		return { items: [], index: 0, paused: false, rotateTimer: null, loadTimer: null }
+		// `reads` counts the reads: only the newest one says what is shown; `gone` once unmounted, when a read on its way schedules nothing
+		return { items: [], index: 0, paused: false, rotateTimer: null, loadTimer: null, reads: 0, gone: false }
 	},
 	computed: {
 		current() {
@@ -43,6 +44,7 @@ export default {
 		}, ROTATE_MS)
 	},
 	beforeUnmount() {
+		this.gone = true
 		this.$EventBus?.$off('casaUI:feedsChanged', this.reload)
 		clearInterval(this.rotateTimer)
 		clearTimeout(this.loadTimer)
@@ -54,13 +56,18 @@ export default {
 			this.load(RETRY_MS)
 		},
 		async load(soon = RELOAD_MS) {
+			const read = ++this.reads
 			let next = soon
 			try {
 				const { enabled, feeds, items } = (await this.$api.sys.getFeeds()).data.data
+				if (read !== this.reads || this.gone)
+					return
 				this.items = enabled ? (items || []) : []
 				if (enabled && feeds?.length && !this.items.length)
 					next = RETRY_MS
 			} catch {
+				if (read !== this.reads || this.gone)
+					return
 				// an older core (404), or no answer: the footer stays as it was
 				this.items = []
 			}

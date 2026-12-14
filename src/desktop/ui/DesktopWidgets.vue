@@ -6,11 +6,15 @@
 			<span ref="weather" class="dk-chips-weather">
 				<WeatherWidget />
 			</span>
+			<!-- Every chip is drawn here, the folded ones hidden but measured: each widget is read once, and its width is known before it
+				is folded or comes back. The "+N" list shows the folded ones from what their chip read. -->
 			<span ref="chipsBox" class="dk-chips-box">
-				<ModuleCard v-for="item in rowChips" :key="item.name" :module="{ name: item.name, title: item.title }" :source="item.source" variant="panel"
+				<ModuleCard v-for="(item, index) in split.chips" :key="item.name" :module="{ name: item.name, title: item.title }" :source="item.source" variant="panel"
 					@gone="apiWidgetGone($event)" @loaded="chipLoaded">
 					<template #default="{ card }">
-						<b-dropdown :data-chip="item.name" :mobile-modal="false" :trigger-tabindex="-1" aria-role="dialog" class="dk-chip-drop" position="is-bottom-left">
+						<CardSeen :card="card" @seen="seen = { ...seen, [item.name]: $event }" />
+						<b-dropdown :aria-hidden="index >= shownChips ? 'true' : undefined" :class="{ 'is-folded': index >= shownChips }" :data-chip="item.name"
+							:mobile-modal="false" :trigger-tabindex="-1" aria-role="dialog" class="dk-chip-drop" position="is-bottom-left">
 							<template #trigger>
 								<button :aria-label="`${chipTitle(card, item)}: ${chipValue(card)}`" :title="chipTitle(card, item)" class="dk-chip" type="button"
 									@contextmenu.prevent.stop="menu(item, true, $event)" @keydown.shift.f10.prevent.stop="menu(item, true, $event)"
@@ -26,7 +30,7 @@
 									<span v-if="card && card.status" :class="`is-${card.status.level}`" class="dk-chip-value">{{ card.status.text }}</span>
 								</p>
 								<ul v-if="card && card.rows.length">
-									<li v-for="(row, index) in card.rows" :key="index" class="dk-chip-row is-line">
+									<li v-for="(row, line) in card.rows" :key="line" class="dk-chip-row is-line">
 										<span class="dk-chip-name">{{ row.label }}</span>
 										<span :class="`is-${row.level || 'none'}`" class="dk-chip-value">{{ row.value }}</span>
 									</li>
@@ -44,20 +48,25 @@
 					</button>
 				</template>
 				<b-dropdown-item :focusable="false" class="dk-chip-card" custom>
-					<ModuleCard v-for="item in foldedChips" :key="item.name" :module="{ name: item.name, title: item.title }" :source="item.source" variant="panel"
-						@gone="apiWidgetGone($event)">
-						<template #default="{ card }">
-							<component :is="card && card.link ? 'a' : 'button'" :href="card && card.link ? card.link.url : undefined"
-								:rel="card && card.link ? 'noopener noreferrer' : undefined" :target="card && card.link ? '_blank' : undefined"
-								:title="chipTitle(card, item)" :type="card && card.link ? undefined : 'button'" class="dk-chip-row"
-								@contextmenu.prevent.stop="menu(item, true, $event)" @keydown.shift.f10.prevent.stop="menu(item, true, $event)"
-								@keydown.context-menu.prevent.stop="menu(item, true, $event)">
-								<b-icon :icon="card ? card.icon : fallbackIcon" pack="casa" size="is-small" />
-								<span class="dk-chip-name">{{ chipName(card, item) }}</span>
-								<span :class="`is-${chipLevel(card)}`" class="dk-chip-value">{{ chipValue(card) }}</span>
-							</component>
+					<!-- each folded chip opens in place, with the same details as a chip of the row -->
+					<details v-for="item in foldedChips" :key="item.name" class="dk-chip-fold">
+						<summary :title="chipTitle(seen[item.name], item)" class="dk-chip-row" @contextmenu.prevent.stop="menu(item, true, $event)"
+							@keydown.context-menu.prevent.stop="menu(item, true, $event)" @keydown.shift.f10.prevent.stop="menu(item, true, $event)">
+							<b-icon :icon="seen[item.name] ? seen[item.name].icon : fallbackIcon" pack="casa" size="is-small" />
+							<span class="dk-chip-name">{{ chipName(seen[item.name], item) }}</span>
+							<span :class="`is-${chipLevel(seen[item.name])}`" class="dk-chip-value">{{ chipValue(seen[item.name]) }}</span>
+						</summary>
+						<template v-if="seen[item.name]">
+							<p v-if="seen[item.name].status" :class="`is-${seen[item.name].status.level}`" class="dk-chip-value">{{ seen[item.name].status.text }}</p>
+							<ul v-if="seen[item.name].rows.length">
+								<li v-for="(row, line) in seen[item.name].rows" :key="line" class="dk-chip-row is-line">
+									<span class="dk-chip-name">{{ row.label }}</span>
+									<span :class="`is-${row.level || 'none'}`" class="dk-chip-value">{{ row.value }}</span>
+								</li>
+							</ul>
+							<a v-if="seen[item.name].link" :href="seen[item.name].link.url" class="dk-chip-link" rel="noopener noreferrer" target="_blank">{{ seen[item.name].link.label }}</a>
 						</template>
-					</ModuleCard>
+					</details>
 				</b-dropdown-item>
 			</b-dropdown>
 		</div>
@@ -82,7 +91,24 @@ import { chipLevel, chipName, chipTitle, chipValue } from '@/components/apiWidge
 import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
 import { CARD_ICON_FALLBACK } from '@/components/moduleCards/moduleCards'
 import WeatherWidget from '@/components/weather/WeatherWidget.vue'
+import { signedInAs } from '../signedIn'
 import { deskWidgets, fitChips, withSize } from '../widgets'
+
+// what a chip's ModuleCard read, handed up for the "+N" list (that list reads nothing itself)
+const CardSeen = {
+	name: 'CardSeen',
+	props: { card: { type: Object, default: null } },
+	emits: ['seen'],
+	watch: {
+		card: {
+			immediate: true,
+			handler(card) {
+				this.$emit('seen', card)
+			},
+		},
+	},
+	render: () => null,
+}
 
 // shortcut: a chip not measured yet counts as wide as a chip can be (its max-width); a folded chip keeps that guess until it is shown
 const CHIP_MAX = 196
@@ -91,7 +117,7 @@ const GAP = 6
 
 export default {
 	name: 'DesktopWidgets',
-	components: { ModuleCard, WeatherWidget },
+	components: { CardSeen, ModuleCard, WeatherWidget },
 	mixins: [apiWidgetsMixin],
 	emits: ['count', 'menu'],
 	data() {
@@ -104,6 +130,11 @@ export default {
 			room: Number.POSITIVE_INFINITY,
 			observer: null,
 			fallbackIcon: CARD_ICON_FALLBACK,
+			// what each chip's card said, by name
+			seen: {},
+			// the size changes go one after the other: each reads what the one before wrote
+			sizeSave: Promise.resolve(),
+			gone: false,
 		}
 	},
 	computed: {
@@ -112,9 +143,6 @@ export default {
 		},
 		shownChips() {
 			return fitChips(this.split.chips.map(item => this.widths[item.name] ?? CHIP_MAX), this.room, MORE_WIDTH)
-		},
-		rowChips() {
-			return this.split.chips.slice(0, this.shownChips)
 		},
 		foldedChips() {
 			return this.split.chips.slice(this.shownChips)
@@ -143,6 +171,7 @@ export default {
 		window.removeEventListener('resize', this.measure)
 		this.observer?.disconnect()
 		this.savedSerial++
+		this.gone = true
 	},
 	methods: {
 		chipLevel,
@@ -192,20 +221,31 @@ export default {
 			this.$emit('menu', { name: widget.name, compact }, { x, y })
 		},
 		// A chip made a card, or a card a chip: written over the choice as the box has it now, as the new dashboard writes its layout.
-		async setSize(name, compact) {
+		// Only for the account this page was opened for: another sign-in in this browser since then gets nothing of it.
+		setSize(name, compact) {
+			const who = this.$store.state.user?.username || ''
+			this.sizeSave = this.sizeSave.then(() => this.writeSize(who, name, compact))
+			return this.sizeSave
+		},
+		async writeSize(who, name, compact) {
 			try {
+				if (this.gone || !signedInAs(who))
+					return
 				const res = await this.$api.users.getCustomStorage('widgets_config')
 				// a choice that was never saved is an empty one
 				const saved = res?.status === 200 && res.data === '' ? [] : res?.data?.data
 				if (!Array.isArray(saved))
 					throw new Error('not a list')
+				if (this.gone || !signedInAs(who))
+					return
 				const next = withSize(saved, name, compact)
 				if ((await this.$api.users.setCustomStorage('widgets_config', next))?.data?.success !== 200)
 					throw new Error('not saved')
 				this.savedSerial++
 				this.saved = next
 			} catch {
-				this.$buefy.toast.open({ message: this.$t('The dashboard\'s settings could not be saved.'), type: 'is-danger', duration: 5000 })
+				if (!this.gone)
+					this.$buefy.toast.open({ message: this.$t('The dashboard\'s settings could not be saved.'), type: 'is-danger', duration: 5000 })
 			}
 		},
 	},
@@ -284,6 +324,39 @@ export default {
 	font-weight: 600;
 }
 
+/* a long value is cut inside its chip; the details give it whole */
+.dk-chip .dk-chip-value {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.dk-chip :deep(.icon) {
+	flex: none;
+}
+
+.dk-chip-fold summary {
+	cursor: pointer;
+	list-style: none;
+}
+
+.dk-chip-fold summary::-webkit-details-marker {
+	display: none;
+}
+
+.dk-chip-fold summary:focus-visible {
+	outline: 2px solid var(--dk-accent);
+}
+
+.dk-chip-fold[open] {
+	padding-bottom: 6px;
+}
+
+.dk-chip-fold[open] .is-line {
+	padding-left: 24px;
+}
+
 /* the levels as the look says them; a plain value keeps the text's colour */
 .dk-chip-value.is-ok {
 	color: var(--dk-ok);
@@ -338,6 +411,7 @@ export default {
 }
 
 .dk-chip-row {
+	box-sizing: border-box;
 	display: flex;
 	align-items: center;
 	gap: 8px;
@@ -402,5 +476,12 @@ export default {
 	.dk-widgets {
 		display: none;
 	}
+}
+
+/* past the row's room: still measured, never seen nor reached (after .dk-widgets: chrome.spec reads its place first) */
+.dk-chip-drop.is-folded {
+	position: absolute;
+	visibility: hidden;
+	pointer-events: none;
 }
 </style>

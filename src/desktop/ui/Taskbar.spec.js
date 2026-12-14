@@ -170,4 +170,17 @@ describe('the taskbar', () => {
 		expect(sides[0].find('.lead-stub').exists()).toBe(true)
 		expect(sides[1].find('.dk-start-btn').exists()).toBe(true)
 	})
+
+	it('hides the headline, out of reach, when the free side is too narrow to read it', async () => {
+		const { wrapper } = bar({}, undefined, { lead: '<a class="lead-stub" href="#">news</a>' })
+		const lead = wrapper.find('.is-lead')
+		Object.defineProperty(lead.element, 'clientWidth', { configurable: true, value: 60 })
+		wrapper.vm.measure()
+		await wrapper.vm.$nextTick()
+		expect(lead.classes()).toContain('is-squeezed')
+		Object.defineProperty(lead.element, 'clientWidth', { configurable: true, value: 400 })
+		wrapper.vm.measure()
+		await wrapper.vm.$nextTick()
+		expect(lead.classes()).not.toContain('is-squeezed')
+	})
 })

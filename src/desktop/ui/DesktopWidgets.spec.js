@@ -30,6 +30,7 @@ beforeEach(() => {
 	target = document.createElement('div')
 	target.id = 'dk-chips'
 	document.body.appendChild(target)
+	localStorage.setItem('user', JSON.stringify({ username: 'anna' }))
 })
 afterEach(() => {
 	target.remove()
@@ -48,7 +49,7 @@ async function widgets({ isAdmin = true, saved = [], read, write } = {}) {
 		global: {
 			plugins: [Buefy, i18n],
 			mocks: {
-				$store: { getters: { isAdmin }, state: { roleConfirmed: true } },
+				$store: { getters: { isAdmin }, state: { roleConfirmed: true, user: { username: 'anna' } } },
 				$EventBus: { $on: vi.fn(), $off: vi.fn() },
 				$api: { users: { getCustomStorage, setCustomStorage } },
 				$buefy: { toast: { open: toast } },
@@ -58,7 +59,7 @@ async function widgets({ isAdmin = true, saved = [], read, write } = {}) {
 	await flushPromises()
 	return { wrapper, getCustomStorage, setCustomStorage, toast, saved: () => box }
 }
-const chipNames = () => [...target.querySelectorAll('.dk-chips-box .dk-chip .dk-chip-name')].map(el => el.textContent.trim())
+const chipNames = () => [...target.querySelectorAll('.dk-chips-box .dk-chip-drop:not(.is-folded) .dk-chip .dk-chip-name')].map(el => el.textContent.trim())
 const cardNames = wrapper => wrapper.findAll('.card-stub').map(card => card.text())
 
 describe('the API widgets on the desktop', () => {
@@ -108,6 +109,14 @@ describe('the API widgets on the desktop', () => {
 		expect(more.textContent.trim()).toBe('+2')
 		expect(more.getAttribute('aria-label')).toBe('2 more')
 		expect(wrapper.vm.foldedChips.map(item => item.title)).toEqual(['W-c', 'W-d'])
+		// the folded ones stay drawn, hidden, so that their width is measured before they come back
+		expect(target.querySelectorAll('.dk-chips-box [data-chip]')).toHaveLength(4)
+		expect(target.querySelectorAll('.dk-chips-box .is-folded[aria-hidden="true"]')).toHaveLength(2)
+		// and the "+N" list gives each its details, from what its chip read
+		const folded = [...target.querySelectorAll('.dk-chip-fold')]
+		expect(folded.map(el => el.querySelector('summary .dk-chip-name').textContent.trim())).toEqual(['W-c', 'W-d'])
+		expect(folded[0].querySelector('.is-line').textContent).toContain('Rate')
+		expect(folded[0].querySelector('.is-line').textContent).toContain('6,70')
 		// all of them again once there is room
 		wrapper.vm.room = 1000
 		await flushPromises()
@@ -169,6 +178,24 @@ describe('the API widgets on the desktop', () => {
 		expect(cardNames(wrapper)).toEqual([])
 		expect(chipNames()).toEqual([])
 		expect(listWidgets).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
+
+	it('makes two changes one after the other: the second keeps the first', async () => {
+		const { wrapper, saved } = await widgets({ saved: [{ name: name('a'), show: true }, { name: name('b'), show: true }] })
+		wrapper.vm.setSize(name('a'), true)
+		await wrapper.vm.setSize(name('b'), true)
+		await flushPromises()
+		expect(saved().map(entry => entry.size)).toEqual(['compact', 'compact'])
+		wrapper.unmount()
+	})
+
+	it('writes nothing once the browser is signed in as someone else', async () => {
+		const { wrapper, setCustomStorage, toast } = await widgets()
+		localStorage.setItem('user', JSON.stringify({ username: 'bob' }))
+		await wrapper.vm.setSize(name('a'), true)
+		expect(setCustomStorage).not.toHaveBeenCalled()
+		expect(toast).not.toHaveBeenCalled()
 		wrapper.unmount()
 	})
 })

@@ -105,4 +105,33 @@ describe('the footer headlines', () => {
 		expect(off.wrapper.find('[data-feed-ticker]').exists()).toBe(false)
 		off.wrapper.unmount()
 	})
+
+	it('schedules nothing once gone, even for a read still on its way', async () => {
+		let answerNow
+		const getFeeds = vi.fn(() => new Promise((resolve) => {
+			answerNow = resolve
+		}))
+		const { wrapper } = await ticker(getFeeds)
+		wrapper.unmount()
+		answerNow({ data: { success: 200, data: { enabled: true, feeds: ['f'], items } } })
+		await flushPromises()
+		vi.advanceTimersByTime(RELOAD_MS * 3)
+		expect(getFeeds).toHaveBeenCalledTimes(1)
+	})
+
+	it('lets only the newest read say whether headlines show', async () => {
+		const answers = []
+		const getFeeds = vi.fn(() => new Promise((resolve) => {
+			answers.push(resolve)
+		}))
+		const { wrapper, bus } = await ticker(getFeeds)
+		// the setting is turned off while the first read is on its way
+		bus.handlers['casaUI:feedsChanged']()
+		answers[1]({ data: { success: 200, data: { enabled: false, feeds: ['f'], items } } })
+		await flushPromises()
+		answers[0]({ data: { success: 200, data: { enabled: true, feeds: ['f'], items } } })
+		await flushPromises()
+		expect(wrapper.find('[data-feed-ticker]').exists()).toBe(false)
+		wrapper.unmount()
+	})
 })

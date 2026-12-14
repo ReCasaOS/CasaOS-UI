@@ -1,6 +1,7 @@
 <template>
 	<nav :aria-label="$t('Taskbar')" class="dk-taskbar">
-		<div class="dk-bar-side is-lead">
+		<!-- too narrow to read, it is not reached either (a clipped link would take the focus out of sight) -->
+		<div ref="lead" class="dk-bar-side is-lead" :class="{ 'is-squeezed': squeezed }">
 			<slot name="lead" />
 		</div>
 		<div class="dk-bar-main">
@@ -47,6 +48,9 @@ import AppTile from './AppTile.vue'
 import HealthDot from './HealthDot.vue'
 import MiniCalendar from './MiniCalendar.vue'
 
+// below this, a headline on the free side shows hardly a word
+const LEAD_MIN = 140
+
 export default {
 	name: 'Taskbar',
 	components: { AppTile, HealthDot, MiniCalendar },
@@ -63,7 +67,7 @@ export default {
 	},
 	emits: ['toggleStart', 'search', 'open', 'menu', 'openMonitor'],
 	data() {
-		return { calendar: false, crowded: false }
+		return { calendar: false, crowded: false, squeezed: false }
 	},
 	computed: {
 		front() {
@@ -131,6 +135,10 @@ export default {
 			const crowded = Boolean(last && last.offsetLeft + last.offsetWidth - first.offsetLeft > row.clientWidth + 1)
 			if (crowded !== this.crowded)
 				this.crowded = crowded
+			const lead = this.$refs.lead
+			const squeezed = Boolean(lead?.firstElementChild) && lead.clientWidth < LEAD_MIN
+			if (squeezed !== this.squeezed)
+				this.squeezed = squeezed
 		},
 		unlistenCalendar() {
 			document.removeEventListener('mousedown', this.outsideCalendar)
@@ -205,6 +213,9 @@ export default {
 /* what DesktopRoot puts on the free side (the headlines): it gives way first, Start stays in the middle */
 .dk-bar-side.is-lead {
 	overflow: hidden;
+}
+.dk-bar-side.is-lead.is-squeezed > * {
+	visibility: hidden;
 }
 /* a margin inside: a padding of the side would move the middle off centre */
 .dk-bar-side.is-lead > * {
