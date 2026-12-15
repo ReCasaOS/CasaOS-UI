@@ -126,7 +126,17 @@ describe('deleting from Files', () => {
 		vm.deleteItem([{ path: '/DATA/b' }], true)
 		await vi.waitFor(() => expect(vm.reload).toHaveBeenCalledTimes(2))
 
-		expect(del.mock.calls).toEqual([[JSON.stringify(['/DATA/a']), true], [JSON.stringify(['/DATA/b']), false]])
+		expect(del.mock.calls).toEqual([[JSON.stringify(['/DATA/a']), true, false], [JSON.stringify(['/DATA/b']), false, true]])
+	})
+
+	it('deletes for good at once, not as a task, a folder with a shortcut or a share', async () => {
+		const { vm, del } = files(() => Promise.resolve({ data: { success: 200 } }))
+		vm.$store.state.shortcutData = [{ path: '/DATA/shared', extensions: { share: { id: 1 } } }]
+
+		vm.deleteItem([{ path: '/DATA/shared' }], true)
+		await vi.waitFor(() => expect(vm.reload).toHaveBeenCalled())
+
+		expect(del.mock.calls).toEqual([[JSON.stringify(['/DATA/shared']), false, false]])
 	})
 
 	it('offers the permanent delete of the refused items only, their names escaped', async () => {
@@ -143,7 +153,7 @@ describe('deleting from Files', () => {
 		expect(dialog.message).not.toContain('<b>x</b>')
 		expect(dialog.message).toContain('read-only file system')
 		dialog.onConfirm()
-		expect(del).toHaveBeenLastCalledWith(JSON.stringify(['/media/ro/<b>x</b>']), false)
+		expect(del).toHaveBeenLastCalledWith(JSON.stringify(['/media/ro/<b>x</b>']), false, true)
 	})
 
 	it('reads the list again when the trash answers an error, since what it could move is gone', async () => {
@@ -167,11 +177,12 @@ describe('deleting from Files', () => {
 		expect(vm.$emit).toHaveBeenCalledWith('reload')
 	})
 
-	it('asks the core for the trash in the query', async () => {
+	it('asks the core for the trash, or for a task when deleting for good, in the query (CasaOS#335)', async () => {
 		const { api } = await import('@/service/service')
 		await batch.delete('["/a"]', true)
+		await batch.delete('["/a"]', false, true)
 		await batch.delete('["/a"]')
-		expect(api.delete.mock.calls).toEqual([['/batch?to_trash=true', '["/a"]'], ['/batch', '["/a"]']])
+		expect(api.delete.mock.calls).toEqual([['/batch?to_trash=true', '["/a"]'], ['/batch?as_task=true', '["/a"]'], ['/batch', '["/a"]']])
 	})
 })
 
