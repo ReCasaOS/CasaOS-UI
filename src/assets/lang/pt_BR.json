@@ -4901,5 +4901,9 @@
   "Name (optional)": "Nome (opcional)",
   "Jellyfin daily backup": "Backup diário do Jellyfin",
   "Save anyway": "Salvar mesmo assim",
-  "More than one schedule backs up the same app to the same destination ({targets}). They share one history and one retention, so they are not two separate backups. Save anyway?": "Mais de um agendamento faz backup do mesmo app para o mesmo destino ({targets}). Eles compartilham um único histórico e uma única retenção, então não são dois backups separados. Salvar mesmo assim?"
+  "More than one schedule backs up the same app to the same destination ({targets}). They share one history and one retention, so they are not two separate backups. Save anyway?": "Mais de um agendamento faz backup do mesmo app para o mesmo destino ({targets}). Eles compartilham um único histórico e uma única retenção, então não são dois backups separados. Salvar mesmo assim?",
+  "Eg: http://192.168.1.1:5000 or https://www.google.com": "Ex.: http://192.168.1.1:5000 ou https://www.google.com",
+  "Link": "Link",
+  "Invalid address, edit it": "Endereço inválido, edite-o",
+  "An address starts with http:// or https://": "Um endereço começa com http:// ou https://"
 }

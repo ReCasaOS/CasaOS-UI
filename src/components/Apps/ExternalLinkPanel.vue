@@ -15,7 +15,7 @@
 			<section class="settings-card has-anatomy">
 				<div class="_body pt-3">
 					<VeeForm ref="ob1" as="span">
-						<VeeField v-slot="{ errors, meta }" :model-value="hostname" name="hostname" rules="required">
+						<VeeField v-slot="{ errors, meta }" :model-value="hostname" :rules="addressRule" name="hostname">
 							<b-field :message="errors" :type="{ 'is-danger': errors[0], 'is-success': meta.valid }"
 								class="is-flex-wrap-nowrap">
 								<template #label>
@@ -33,7 +33,7 @@
 								<b-icon icon="danger" pack="casa" />
 							</div>
 							<div class="main is-flex is-align-items-center">
-								{{ $t('Eg: //192.168.1.1:5000 or https://www.google.com') }}
+								{{ $t('Eg: http://192.168.1.1:5000 or https://www.google.com') }}
 							</div>
 						</div>
 
@@ -74,8 +74,8 @@ import escape from 'lodash/escape'
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import Business_LinkApp from '@/mixins/app/Business_LinkApp'
 import Business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
+import { normalizeLinkAddress } from '@/mixins/app/linkAddress'
 import smoothReflow from '@/mixins/smoothReflow'
-import { assetUrl } from '@/plugins/assetUrl'
 
 export default {
 	components: { VeeField, VeeForm },
@@ -148,51 +148,44 @@ export default {
 			return result?.valid ?? result
 		},
 
+		// the rule of the address field: the same one the card applies when it opens the link
+		addressRule(value) {
+			return normalizeLinkAddress(value, window.location) ? true : this.$t('An address starts with http:// or https://')
+		},
+
 		connect() {
 			this.isLoading = true
 			this.checkStep(this.$refs.ob1).then(async (valid) => {
-				if (valid) {
-					let listLinkApp = await this.getLinkAppList()
-					if (!listLinkApp.some((item) => {
-						if (item.name === this.name) {
-							item.hostname = this.hostname
-							item.icon = this.icon
-							return true
-						}
-						return false
-					})) {
-						listLinkApp = listLinkApp.concat({
-							hostname: this.hostname,
-							name: this.name,
-							icon: this.icon,
-							app_type: 'LinkApp',
-							status: 'running',
-						})
-						this.addIdToSessionStorage(this.name)
+				if (!valid) {
+					this.isLoading = false
+					return
+				}
+				// kept before the wait: the field stays editable while the list is read
+				const hostname = normalizeLinkAddress(this.hostname, window.location)
+				if (!hostname) {
+					this.isLoading = false
+					return
+				}
+				this.hostname = hostname
+				let listLinkApp = await this.getLinkAppList()
+				if (!listLinkApp.some((item) => {
+					if (item.name === this.name) {
+						item.hostname = hostname
+						item.icon = this.icon
+						delete item.status
+						return true
 					}
-					this.saveLinkApp(listLinkApp)
-				}
-			})
-		},
-
-		getLinkAppByHost() {
-			this.$api.sys.getProxyRequestContent(this.hostname).then((res) => {
-				this.isLoading = false
-				if (res.status == 200) {
-					this.name = ''
-					this.icon = assetUrl('/img/app/default.svg')
-				} else {
-					this.$buefy.toast.open({
-						message: escape(res.data.message),
-						type: 'is-warning',
+					return false
+				})) {
+					listLinkApp = listLinkApp.concat({
+						hostname,
+						name: this.name,
+						icon: this.icon,
+						app_type: 'LinkApp',
 					})
+					this.addIdToSessionStorage(this.name)
 				}
-			}).catch((err) => {
-				this.isLoading = false
-				this.$buefy.toast.open({
-					message: escape(err.response.data.message || 'NOT FOUND'),
-					type: 'is-danger',
-				})
+				this.saveLinkApp(listLinkApp)
 			})
 		},
 

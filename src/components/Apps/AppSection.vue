@@ -306,7 +306,7 @@ function moduleTiles(cards = [], views = {}) {
 // the compact grid's filters; a link app has no state to be running or stopped in
 const FILTERS = {
 	all: () => true,
-	running: app => app.status === 'running',
+	running: app => app.status === 'running' && app.app_type !== 'LinkApp',
 	stopped: app => app.status !== 'running' && app.app_type !== 'LinkApp',
 	updates: app => Boolean(app.update_available),
 }

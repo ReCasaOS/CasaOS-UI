@@ -235,7 +235,11 @@
 						</p>
 
 						<!-- beta dashboard: whether the app is up, under its name -->
-						<p v-if="compact && item.app_type !== 'system'" class="one-line app-state">
+						<!-- a link has no state: it says what it is and where it leads -->
+						<p v-if="compact && isLinkApp" class="one-line app-state" data-link-note>
+							{{ linkNote }}
+						</p>
+						<p v-else-if="compact && item.app_type !== 'system'" class="one-line app-state">
 							<span :class="healthWarning ? healthWarning.dot : item.status === 'running' ? 'is-running' : 'is-stopped'" class="state-dot"></span>
 							<!-- the state is the way to the containers that make it, for who may open the settings; the rest of the card opens the app -->
 							<button v-if="canWrite && isV2App && !isGitAppWithoutContainer && !isUninstalling" :aria-label="`${stateWord}. ${containersHint}`" :title="containersHint" class="app-state-link"
@@ -305,6 +309,7 @@ import events from '@/events/events'
 import business_LinkApp from '@/mixins/app/Business_LinkApp'
 import business_OpenThirdApp from '@/mixins/app/Business_OpenThirdApp'
 import business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
+import { normalizeLinkAddress } from '@/mixins/app/linkAddress'
 import commonI18n, { ice_i18n } from '@/mixins/base/common-i18n'
 import { renderSize } from '@/mixins/file_utils'
 import { backupStatus, refresh as refreshBackupStatus } from '@/service/backupStatus'
@@ -543,6 +548,13 @@ export default {
 		isLinkApp() {
 			return this.item.app_type === 'LinkApp'
 		},
+		// the address a link opens, completed; null when what is saved is not a web address
+		linkUrl() {
+			return this.isLinkApp ? normalizeLinkAddress(this.item.hostname, window.location) : null
+		},
+		linkNote() {
+			return this.linkUrl ? `${this.$t('Link')} · ${new URL(this.linkUrl).host}` : this.$t('Invalid address, edit it')
+		},
 		// The recreate endpoint takes a raw container ID and knows nothing of compose:
 		// run on a container of a compose app it would clone that container out of the
 		// project and leave the project's own state behind. app_type does not say that
@@ -764,8 +776,12 @@ export default {
 			if (item.app_type === 'system') {
 				this.openSystemApps(item)
 			} else if (this.isLinkApp) {
-				window.open(item.hostname, '_blank', 'noreferrer')
-				this.removeIdFromSessionStorage(item.name)
+				if (this.linkUrl) {
+					window.open(this.linkUrl, '_blank', 'noreferrer')
+					this.removeIdFromSessionStorage(item.name)
+				} else {
+					this.$buefy.toast.open({ message: escape(this.$t('Invalid address, edit it')), type: 'is-warning', position: 'is-top', duration: 4000 })
+				}
 			} else {
 				// type is one of 'official' or 'community'.
 				this.closeMenu()
