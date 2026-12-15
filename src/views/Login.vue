@@ -345,7 +345,7 @@ export default {
 		},
 		async finishLogin(data) {
 			this.keepSignIn(data)
-			this.enter()
+			await this.enter()
 		},
 		keepSignIn(data) {
 			localStorage.setItem('access_token', data.token.access_token)
@@ -368,7 +368,7 @@ export default {
 			// What is under the home (Desktop mode's scene or the wallpaper) is asked first, so
 			// its first frame is the right one (CasaOS#342); that never throws, and waits 1.5 s at most.
 			await learnGround(this.$api, this.$store)
-			this.$router.push(afterLogin(this.$route?.query?.redirect))
+			await this.$router.push(afterLogin(this.$route?.query?.redirect))
 		},
 		showError(err) {
 			this.message = this.$t(err.response?.data?.message || err.message)

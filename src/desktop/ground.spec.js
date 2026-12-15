@@ -53,4 +53,20 @@ describe('the ground of an account, learned at sign-in', () => {
 		await expect(waiting).resolves.toBeUndefined()
 		vi.useRealTimers()
 	})
+
+	it('commits nothing for an answer that comes after the wait is over', async () => {
+		vi.useFakeTimers()
+		const s = store()
+		let answer
+		const late = { users: { getCustomStorage: vi.fn(() => new Promise((resolve) => {
+			answer = resolve
+		})) } }
+		const waiting = learnGround(late, s)
+		await vi.advanceTimersByTimeAsync(1500)
+		await waiting
+		answer({ data: { success: 200, data: { dashboard_style: 'classic' } } })
+		await vi.advanceTimersByTimeAsync(0)
+		vi.useRealTimers()
+		expect(s.commit).not.toHaveBeenCalled()
+	})
 })

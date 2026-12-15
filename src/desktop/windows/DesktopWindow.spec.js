@@ -282,4 +282,24 @@ describe('a tool\'s page while it loads', () => {
 		await flushPromises()
 		expect(wrapper.vm.pageShown).toBe(true)
 	})
+
+	it('shows a page that never loads once 8 s are over, without waiting for its load', async () => {
+		vi.useFakeTimers()
+		const wrapper = pageWindow()
+		await vi.advanceTimersByTimeAsync(7900)
+		expect(wrapper.vm.pageShown).toBe(false)
+		await vi.advanceTimersByTimeAsync(200)
+		expect(wrapper.vm.pageShown).toBe(true)
+		vi.useRealTimers()
+	})
+
+	it('stops the fallback when the window closes', () => {
+		vi.useFakeTimers()
+		const wrapper = pageWindow()
+		const { vm } = wrapper
+		wrapper.unmount()
+		vi.advanceTimersByTime(9000)
+		expect(vm.pageShown).toBe(false)
+		vi.useRealTimers()
+	})
 })
