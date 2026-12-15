@@ -23,8 +23,10 @@
 					</div>
 				</div>
 
-				<operation-status-item v-for="task in failedList" :key="task.id" :data="task" @dismiss="dismiss"></operation-status-item>
-				<operation-status-item v-for="task in taskList" :key="task.id" :data="task"></operation-status-item>
+				<div class="tasks-popover-list">
+					<operation-status-item v-for="task in failedList" :key="task.id" :data="task" @dismiss="dismiss"></operation-status-item>
+					<operation-status-item v-for="task in taskList" :key="task.id" :data="task"></operation-status-item>
+				</div>
 			</template>
 			<b-button v-if="taskList.length" rounded size="is-small" type="is-primary is-light">
 				<b-icon custom-class="mdi-spin" custom-size=" mdi-18px" icon="autorenew"></b-icon>
@@ -37,7 +39,12 @@
 </template>
 
 <script>
+import { reactive } from 'vue'
 import OperationStatusItem from './OperationStatusItem.vue'
+
+// a failed task is sent once, then the core forgets it: kept here until closed, across the
+// file views (the bar is made again when the Trash is opened and left)
+export const kept = reactive({ failed: [] })
 
 export default {
 	name: 'operation-status-bar',
@@ -47,19 +54,20 @@ export default {
 	data() {
 		return {
 			taskList: [],
-			// a failed task is sent once, then the core forgets it: kept here until closed
-			failedList: [],
 			isLoading: false,
 		}
 	},
 	computed: {
+		failedList() {
+			return kept.failed
+		},
 		isShow() {
 			return this.taskList.length > 0 || this.failedList.length > 0
 		},
 	},
 	methods: {
 		dismiss(id) {
-			this.failedList = this.failedList.filter(task => task.id !== id)
+			kept.failed = kept.failed.filter(task => task.id !== id)
 		},
 		cancel() {
 			this.isLoading = true
@@ -78,12 +86,15 @@ export default {
 				return !task.finished
 			})
 			const failed = taskList.filter(task => task.status === 'FAILED' && !this.failedList.some(known => known.id === task.id))
-			this.failedList = this.failedList.concat(failed)
+			kept.failed = kept.failed.concat(failed)
 		},
 	},
 }
 </script>
 
 <style>
-
+.tasks-popover-list {
+	max-height: 60vh;
+	overflow-y: auto;
+}
 </style>

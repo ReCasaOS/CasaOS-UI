@@ -2,8 +2,8 @@
 
 import { mount } from '@vue/test-utils'
 import Buefy from 'buefy'
-import { describe, expect, it } from 'vitest'
-import OperationStatusBar from './OperationStatusBar.vue'
+import { beforeEach, describe, expect, it } from 'vitest'
+import OperationStatusBar, { kept } from './OperationStatusBar.vue'
 import OperationStatusItem from './OperationStatusItem.vue'
 
 const t = (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, k) => params[k]) : key)
@@ -13,6 +13,16 @@ describe('a failed file task (CasaOS#335)', () => {
 	function bar() {
 		return mount(OperationStatusBar, { global: { plugins: [Buefy], mocks: { $t: t, $api: {} } } })
 	}
+	beforeEach(() => {
+		kept.failed = []
+	})
+
+	it('is still there when the bar is made again (Trash opened and left)', () => {
+		const first = bar()
+		OperationStatusBar.sockets['casaos:file:operate'].bind(first.vm)(event([{ id: 'a', type: 'copy', finished: true, status: 'FAILED', error: 'no_space' }]))
+		first.unmount()
+		expect(bar().vm.failedList.map(task => task.id)).toEqual(['a'])
+	})
 
 	it('stays in the list, in red with its reason, until it is closed', async () => {
 		const wrapper = bar()
