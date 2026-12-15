@@ -4996,5 +4996,6 @@
   "Extract": "Extract",
   "The archive needs a password: it is not extracted.": "The archive needs a password: it is not extracted.",
   "This file is not an archive the box can extract.": "This file is not an archive the box can extract.",
-  "{n} entries of the archive were left out: links, devices or names leading outside.": "{n} entries of the archive were left out: links, devices or names leading outside."
+  "{n} entries of the archive were left out: links, devices or names leading outside.": "{n} entries of the archive were left out: links, devices or names leading outside.",
+  "Compress to {format}": "Compress to {format}"
 }

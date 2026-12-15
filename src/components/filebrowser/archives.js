@@ -1,14 +1,17 @@
 // The archives of Files (CasaOS#335).
 
-// extractFormats are the formats the box extracts, from GET /v1/batch/archive; none when the
-// core does not answer it (older, or not open to this account): then no menu offers it.
-export async function extractFormats(api) {
+// archiveFormats are the formats the box extracts and makes, from GET /v1/batch/archive; none
+// when the core does not answer it (older, or not open to this account): then no menu offers them.
+export async function archiveFormats(api) {
+	const none = { extract: [], compress: [] }
 	try {
 		const res = await api.batch.archiveFormats()
-		const list = res?.data?.data?.extract
-		return res?.data?.success === 200 && Array.isArray(list) ? list : []
+		if (res?.data?.success !== 200)
+			return none
+		const { extract, compress } = res.data.data || {}
+		return { extract: Array.isArray(extract) ? extract : [], compress: Array.isArray(compress) ? compress : [] }
 	} catch {
-		return []
+		return none
 	}
 }
 
