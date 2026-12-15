@@ -4997,5 +4997,13 @@
   "The archive needs a password: it is not extracted.": "The archive needs a password: it is not extracted.",
   "This file is not an archive the box can extract.": "This file is not an archive the box can extract.",
   "{n} entries of the archive were left out: links, devices or names leading outside.": "{n} entries of the archive were left out: links, devices or names leading outside.",
-  "Compress to {format}": "Compress to {format}"
+  "Compress to {format}": "Compress to {format}",
+  "ReCasaOS update asked, it waits for the box": "ReCasaOS update asked, it waits for the box",
+  "Waiting ReCasaOS update sent": "Waiting ReCasaOS update sent",
+  "Waiting ReCasaOS update cancelled": "Waiting ReCasaOS update cancelled",
+  "Waiting ReCasaOS update dropped, the box stayed away too long": "Waiting ReCasaOS update dropped, the box stayed away too long",
+  "Update waiting for the box, until {date}": "Update waiting for the box, until {date}",
+  "Update when it is back": "Update when it is back",
+  "Update {name} when it is back?": "Update {name} when it is back?",
+  "The update starts by itself when the box reaches the master again, even days from now. It waits 7 days, then it is dropped. You can cancel it here until then.": "The update starts by itself when the box reaches the master again, even days from now. It waits 7 days, then it is dropped. You can cancel it here until then."
 }
