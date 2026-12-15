@@ -1719,6 +1719,22 @@ describe('the layout of the new dashboard, and its window', () => {
 			{ name: 'custom:aaaaaaaa', show: true, app: 'photos' },
 			{ name: 'custom:bbbbbbbb', show: true, app: 'speed', view: 'compact' },
 		])
+
+		// a placement still waiting behind another write when a view is chosen: written too, in turn
+		const earlier = wrapper.vm.setAppView('speed', 'off')
+		await ready()
+		const again = await window()
+		const waiting = again.events.save({ layout: plain(again.props.cards), targets: { ...again.props.targets, 'custom:aaaaaaaa': 'speed' }, searchBar: true })
+		const later = wrapper.vm.setAppView('speed', 'compact')
+		for (let i = 0; i < 3; i++) {
+			write()
+			await ready()
+		}
+		await Promise.all([earlier, waiting, later])
+		expect(saved.filter(item => item.name.startsWith('custom:'))).toEqual([
+			{ name: 'custom:aaaaaaaa', show: true, app: 'speed', view: 'compact' },
+			{ name: 'custom:bbbbbbbb', show: true, app: 'speed', view: 'compact' },
+		])
 		wrapper.unmount()
 	})
 

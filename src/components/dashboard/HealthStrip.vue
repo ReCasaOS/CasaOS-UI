@@ -1028,10 +1028,8 @@ export default {
 			if (!Array.isArray(listed) && typeof listed !== 'function')
 				return
 			const serial = ++this.widgetsSerial
+			// every change is written, in turn: a later one (a view chosen on a card) does not always hold this one (a placement)
 			this.widgetsSave = this.widgetsSave.then(async () => {
-				// a later change is on its way with all of this one: it alone is written
-				if (serial !== this.widgetsSerial)
-					return
 				try {
 					const res = await this.$api.users.getCustomStorage('widgets_config')
 					// a choice that was never saved is an empty one
