@@ -155,11 +155,17 @@ export default {
 	methods: {
 		// one app of the store on several boxes; the list is read again once the boxes answered
 		openInstall() {
+			const opener = document.activeElement
 			this.$buefy.modal.open({
 				component: InstallAppDialog,
 				hasModalCard: true,
 				trapFocus: true,
+				ariaRole: 'dialog',
+				ariaModal: true,
+				ariaLabel: this.$t('Install an app on several boxes'),
 				events: { installed: () => this.poller.now() },
+				// Close, Escape and a click outside all end here: the keyboard goes back to the button that opened the window
+				onClose: () => opener?.isConnected && opener.focus(),
 			})
 		},
 		// the backups are read with the containers, once for the pass; a failure leaves the containers and no mark

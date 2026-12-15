@@ -82,6 +82,12 @@ export default {
 			return this.boxes.filter(b => b.online && this.picked.includes(b.id))
 		},
 	},
+	watch: {
+		// the lines said what the boxes answered for the app that was picked: nothing was asked for another one
+		appId() {
+			this.results = {}
+		},
+	},
 	created() {
 		this.load()
 	},
