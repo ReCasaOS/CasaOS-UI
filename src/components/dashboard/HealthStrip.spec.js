@@ -1589,19 +1589,84 @@ describe('the layout of the new dashboard, and its window', () => {
 		wrapper.unmount()
 	})
 
-	it('retains the configured target while an app is unavailable', async () => {
+	// the widgets of `home()` are listed as the core lists them (id, base, recipe, inputs_set, error): nothing there names an app
+	it('places a widget the box lists on the Compose app chosen in the window, keeps it with the account, and another browser draws it there', async () => {
 		saved = []
 		const { wrapper, window } = home({ state: { user: { id: 44 } } })
 		await ready()
-		expect(wrapper.vm.assignmentKey).toBe('dashboard-app-widgets:44')
-		await wrapper.setData({ assignments: { 'custom:aaaaaaaa': 'photos' } })
+		await wrapper.setProps({ composeApps: [{ name: 'photos', title: 'Immich' }] })
+		expect(wrapper.vm.appWidgets).toEqual([])
 		const { props, events } = await window()
-		expect(props.targets['custom:aaaaaaaa']).toBe('photos')
-		expect(wrapper.vm.appWidgets).toHaveLength(0)
-		await events.save({ layout: plain(props.cards), targets: props.targets, searchBar: true })
+		expect(props.apps).toEqual([{ name: 'photos', title: 'Immich' }])
+		await events.save({ layout: plain(props.cards), targets: { ...props.targets, 'custom:aaaaaaaa': 'photos' }, searchBar: true })
+		await ready()
+		expect(written.find(item => item.name === 'custom:aaaaaaaa')).toEqual({ name: 'custom:aaaaaaaa', show: true, app: 'photos' })
+		expect(written.find(item => item.name === 'custom:bbbbbbbb')).toEqual({ name: 'custom:bbbbbbbb', show: true })
+		expect(wrapper.vm.appWidgets.map(widget => [widget.name, widget.appName, widget.view])).toEqual([['custom:aaaaaaaa', 'photos', 'detail']])
+		expect(wrapper.vm.panelCards.map(card => card.name)).not.toContain('custom:aaaaaaaa')
+		expect(localStorage.length).toBe(0)
+		wrapper.unmount()
+
+		// another browser: nothing of its own, the account's layout only
+		const other = home({ state: { user: { id: 44 } } }).wrapper
+		await ready()
+		await other.setProps({ composeApps: [{ name: 'photos', title: 'Immich' }] })
+		expect(other.vm.appWidgets.map(widget => [widget.name, widget.appName])).toEqual([['custom:aaaaaaaa', 'photos']])
+		// the app is gone for a while: the widget is drawn on its own, and the place is kept
+		await other.setProps({ composeApps: [] })
+		expect(other.vm.appWidgets).toEqual([])
+		expect(other.vm.configuredTargets['custom:aaaaaaaa']).toBe('photos')
+		other.unmount()
+	})
+
+	it('keeps how an app\'s card shows its widgets with the account; a refused save draws what is kept', async () => {
+		saved = [{ name: 'custom:aaaaaaaa', show: true, app: 'photos' }]
+		const { wrapper } = home({ state: { user: { id: 44 } } })
+		await ready()
 		await wrapper.setProps({ composeApps: [{ name: 'photos' }] })
-		expect(wrapper.vm.appWidgets.map(widget => widget.appName)).toContain('photos')
-		localStorage.removeItem(wrapper.vm.assignmentKey)
+		await wrapper.vm.setAppView('photos', 'off')
+		await ready()
+		expect(written.find(item => item.name === 'custom:aaaaaaaa')).toEqual({ name: 'custom:aaaaaaaa', show: true, app: 'photos', view: 'off' })
+		wrapper.unmount()
+
+		const set = vi.fn(() => Promise.resolve({ data: { success: 500 } }))
+		const other = home({ state: { user: { id: 44 } }, set }).wrapper
+		await ready()
+		await other.setProps({ composeApps: [{ name: 'photos' }] })
+		expect(other.vm.appWidgets[0].view).toBe('off')
+		const choosing = other.vm.setAppView('photos', 'compact')
+		expect(other.vm.appWidgets[0].view).toBe('compact')
+		await choosing
+		expect(set).toHaveBeenCalledTimes(1)
+		expect(other.vm.appWidgets[0].view).toBe('off')
+		other.unmount()
+	})
+
+	it('takes over what an earlier build kept in this browser, and forgets it only once the account has it', async () => {
+		saved = []
+		localStorage.setItem('dashboard-app-widgets:44', JSON.stringify({ 'custom:aaaaaaaa': 'photos' }))
+		localStorage.setItem('app-readings:44:photos', 'compact')
+		const set = vi.fn(() => Promise.resolve({ data: { success: 500 } }))
+		const refused = home({ state: { user: { id: 44 } }, set })
+		await ready()
+		await refused.wrapper.setProps({ composeApps: [{ name: 'photos' }] })
+		expect(refused.wrapper.vm.appWidgets.map(widget => [widget.appName, widget.view])).toEqual([['photos', 'compact']])
+		let opened = await refused.window()
+		expect(opened.props.targets['custom:aaaaaaaa']).toBe('photos')
+		await opened.events.save({ layout: plain(opened.props.cards), targets: opened.props.targets, searchBar: true })
+		await ready()
+		expect(localStorage.getItem('dashboard-app-widgets:44')).not.toBe(null)
+		refused.wrapper.unmount()
+
+		const { wrapper, window } = home({ state: { user: { id: 44 } } })
+		await ready()
+		await wrapper.setProps({ composeApps: [{ name: 'photos' }] })
+		opened = await window()
+		await opened.events.save({ layout: plain(opened.props.cards), targets: opened.props.targets, searchBar: true })
+		await ready()
+		expect(written.find(item => item.name === 'custom:aaaaaaaa')).toEqual({ name: 'custom:aaaaaaaa', show: true, app: 'photos', view: 'compact' })
+		expect([localStorage.getItem('dashboard-app-widgets:44'), localStorage.getItem('app-readings:44:photos')]).toEqual([null, null])
+		expect(wrapper.vm.appWidgets.map(widget => [widget.appName, widget.view])).toEqual([['photos', 'compact']])
 		wrapper.unmount()
 	})
 
@@ -1627,10 +1692,9 @@ describe('the layout of the new dashboard, and its window', () => {
 		await ready()
 		const { props, events } = await window()
 		const before = placed(props.cards)
-		const previous = wrapper.vm.assignments
 		events.save({ layout: [...plain(props.cards)].reverse(), searchBar: true, targets: { 'custom:aaaaaaaa': 'photos' } })
 		await ready()
-		expect(wrapper.vm.assignments).toBe(previous)
+		expect(wrapper.vm.configuredTargets['custom:aaaaaaaa']).toBe('')
 		expect(set).toHaveBeenCalledTimes(1)
 		expect(toast).toHaveBeenCalledTimes(1)
 		expect(placed(wrapper.vm.layoutCards)).toEqual(before)
@@ -1915,11 +1979,10 @@ describe('the chips of the new dashboard', () => {
 	})
 
 	it('replaces an assigned chip and restores it when the app disappears', async () => {
-		saved = [compact('aaaaaaaa')]
+		saved = [{ ...compact('aaaaaaaa'), app: 'photos' }]
 		const wrapper = home(['aaaaaaaa'])
 		await ready()
 		await wrapper.setProps({ composeApps: [{ name: 'photos' }] })
-		await wrapper.setData({ assignments: { 'custom:aaaaaaaa': 'photos' } })
 		expect(wrapper.vm.appWidgets.map(widget => widget.appName)).toEqual(['photos'])
 		expect(wrapper.vm.chipCards).toHaveLength(0)
 		await wrapper.setProps({ composeApps: [] })

@@ -88,6 +88,18 @@ describe('the layout of the home, as it is saved', () => {
 		expect(combineWidgetSettings([], saved)).toEqual(saved)
 	})
 
+	it('writes the Compose app an API widget is placed on, and how that app shows it, and the classic home hands them back', () => {
+		const layout = moveToZone(homeLayout([], names), 'custom:ab12cd34', 'bar')
+		const targets = { 'custom:ab12cd34': 'photos', 'module:scan': 'photos', 'home:cpu': 'photos' }
+		const saved = savedLayout(layout, targets, { photos: 'compact' })
+		// only an API widget goes on an app
+		expect(saved.filter(entry => entry.app)).toEqual([{ name: 'custom:ab12cd34', show: true, size: 'compact', app: 'photos', view: 'compact' }])
+		expect(combineWidgetSettings([], saved)).toEqual(saved)
+		// detail is the default: not written; an app the widget is not on writes nothing
+		expect(savedLayout(layout, targets, { photos: 'detail' }).find(entry => entry.app)).toEqual({ name: 'custom:ab12cd34', show: true, size: 'compact', app: 'photos' })
+		expect(savedLayout(layout, { 'custom:ab12cd34': '' }, { photos: 'off' }).find(entry => entry.name === 'custom:ab12cd34')).toEqual({ name: 'custom:ab12cd34', show: true, size: 'compact' })
+	})
+
 	it('puts a card back in its own zone without a key', () => {
 		const layout = moveToZone(moveToZone(homeLayout([], names), 'home:cpu', 'below'), 'home:cpu', 'top')
 		expect(savedLayout(layout).find(entry => entry.name === 'home:cpu')).toEqual({ name: 'home:cpu', show: true })

@@ -3,7 +3,7 @@
 // `size: 'compact'` for an API widget that is a chip in the top bar).
 //
 // The zones: 'bar' (the chips of the top bar), 'top' (the row of measures), 'side' (the left column), 'below' (under the apps).
-import { isCompact, ZONES } from '@/components/widgets/widgetOrder'
+import { APP_VIEWS, isCompact, ZONES } from '@/components/widgets/widgetOrder'
 
 // a panel has no form for the top row yet: only the five measures go there
 const PANEL_ZONES = ['side', 'below']
@@ -56,14 +56,22 @@ export function homeLayout(saved, names) {
 		})
 }
 
-/** The layout as it is saved: a key is there only when it says something. */
-export function savedLayout(layout) {
-	return layout.map(({ name, show, zone }) => ({
-		name,
-		show,
-		...(zone === 'bar' ? { size: 'compact' } : {}),
-		...(zone !== 'bar' && zone !== cardRules(name).zone ? { zone } : {}),
-	}))
+/**
+ * The layout as it is saved: a key is there only when it says something. An API widget placed on the card of a Compose app has the
+ * app's name in `app` (from `targets`, by the widget's name) and, unless it is 'detail', how that card shows it in `view` (from `views`,
+ * by the app's name): kept with the account like the rest, so that another browser draws it the same.
+ */
+export function savedLayout(layout, targets = {}, views = {}) {
+	return layout.map(({ name, show, zone }) => {
+		const app = String(name).startsWith('custom:') ? targets[name] : ''
+		return {
+			name,
+			show,
+			...(zone === 'bar' ? { size: 'compact' } : {}),
+			...(zone !== 'bar' && zone !== cardRules(name).zone ? { zone } : {}),
+			...(app ? { app, ...(APP_VIEWS.includes(views[app]) ? { view: views[app] } : {}) } : {}),
+		}
+	})
 }
 
 /** The layout with the card one place up (-1) or down (1) among the shown cards of its zone; the layout itself when it cannot move. */
@@ -89,4 +97,44 @@ export function moveToZone(layout, name, zone) {
 /** The layout with the card shown or hidden, where it is; a pinned card stays shown. */
 export function setShown(layout, name, show) {
 	return layout.map(item => (item.name === name && !cardRules(name).pinned ? { ...item, show } : item))
+}
+
+// An earlier build of the API widgets on Compose apps (CasaOS-UI#423) kept its choices in this browser only: which app each widget goes
+// on (`dashboard-app-widgets:<account>`, { [widget]: app }) and how an app's card shows them (`app-readings:<account>:<app>`). They are
+// read until the account's layout is first saved with them, then removed.
+const TARGETS_KEY = account => `dashboard-app-widgets:${account}`
+const VIEW_KEY = (account, app) => `app-readings:${account}:${app}`
+
+/** The widgets placed on apps as this browser kept them for `account`: { [widget name]: app name }, empty when none or unreadable. */
+export function browserTargets(account) {
+	try {
+		const kept = JSON.parse(localStorage.getItem(TARGETS_KEY(account)))
+		return kept && typeof kept === 'object' && !Array.isArray(kept)
+			? Object.fromEntries(Object.entries(kept).filter(([, app]) => typeof app === 'string'))
+			: {}
+	} catch {
+		return {}
+	}
+}
+
+/** How this browser kept the card of `app` showing its widgets for `account`: 'detail', 'compact', 'off', or undefined. */
+export function browserView(account, app) {
+	try {
+		const view = localStorage.getItem(VIEW_KEY(account, app))
+		return ['detail', ...APP_VIEWS].includes(view) ? view : undefined
+	} catch {
+		return undefined
+	}
+}
+
+/** Removes what this browser kept for `account`, once the account's layout holds it. */
+export function forgetBrowserChoice(account) {
+	try {
+		const prefix = VIEW_KEY(account, '')
+		const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
+		for (const key of keys.filter(key => key === TARGETS_KEY(account) || key?.startsWith(prefix)))
+			localStorage.removeItem(key)
+	} catch {
+		// a browser that refuses its storage keeps nothing to remove
+	}
 }

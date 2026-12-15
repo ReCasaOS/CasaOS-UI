@@ -65,7 +65,6 @@ export function newWidgets() {
 	return [
 		{
 			id: 'immich01',
-			app_name: 'immich',
 			base: 'http://192.168.1.10:2283',
 			insecure_tls: false,
 			recipe: {
@@ -108,7 +107,6 @@ export function newWidgets() {
 		},
 		{
 			id: 'myspeed1',
-			app_name: 'myspeed',
 			base: 'http://myspeed.example.org:5216',
 			insecure_tls: false,
 			recipe: {
@@ -211,7 +209,7 @@ export function handleWidgets(verb, path, body, list) {
 		if (!made.widget) {
 			return made
 		}
-		list[at] = { id: widget.id, app_name: widget.app_name, ...made.widget }
+		list[at] = { id: widget.id, ...made.widget }
 		return core(list[at])
 	}
 	if (verb === 'DELETE') {

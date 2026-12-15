@@ -330,7 +330,7 @@ import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { chipLevel, chipTitle, chipValue } from '@/components/apiWidgets/chip'
 import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
 import { attentionItems, backupTile, cpuFrequency, cpuWatts, createRates, diskRows, fleetPanel, followedInterface, monitorsPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
-import { cardRules, homeLayout, savedLayout } from '@/components/dashboard/homeLayout'
+import { browserTargets, browserView, cardRules, forgetBrowserChoice, homeLayout, savedLayout } from '@/components/dashboard/homeLayout'
 import { createHostHistory } from '@/components/dashboard/hostHistory'
 import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
 import MetricCards from '@/components/dashboard/MetricCards.vue'
@@ -343,7 +343,7 @@ import { backupRunning, backupSubject, DUE_GRACE, durationText, longestRun, next
 import { openStatistics } from '@/components/Stats/entry'
 import { snapraidHeld } from '@/components/Storage/snapraidPool'
 import { zfsTag } from '@/components/Storage/zfs'
-import { isCompact, withAbsent } from '@/components/widgets/widgetOrder'
+import { APP_VIEWS, isCompact, withAbsent } from '@/components/widgets/widgetOrder'
 import events from '@/events/events'
 import breakpoint from '@/mixins/breakpoint'
 import { mixin } from '@/mixins/mixin'
@@ -363,6 +363,10 @@ export default {
 	name: 'HealthStrip',
 	components: { MetricCards, ModuleCard },
 	mixins: [mixin, cardsMixin, apiWidgetsMixin, breakpoint],
+	// the card of an app (AppReadings, in the slot) says here how it shows the widgets placed on it
+	provide() {
+		return { setAppView: this.setAppView }
+	},
 	props: {
 		composeApps: { type: Array, default: () => [] },
 		// where the chips go: a selector of the home that holds the strip; without one they stay at the top of the strip
@@ -373,17 +377,12 @@ export default {
 	emits: ['attention', 'searchBarChange'],
 	data() {
 		const info = this.$store.state.hardwareInfo || {}
-		const assignmentKey = `dashboard-app-widgets:${this.$store.state.user?.id}`
-		let assignments = {}
-		try {
-			assignments = JSON.parse(localStorage.getItem(assignmentKey)) || {}
-		} catch {
-			// Ignore an unreadable browser preference.
-		}
 		migrateNetPick(this.$store, info.net)
 		return {
-			assignmentKey,
-			assignments,
+			// where an API widget goes on a Compose app as an earlier build kept it, in this browser only: read until the account has its own
+			browserTargets: browserTargets(this.$store.state.user?.id),
+			// how the card of an app shows its widgets, as just chosen there and not saved yet: { [app]: 'detail' | 'compact' | 'off' }
+			viewsChosen: {},
 			cpu: info.cpu || {},
 			mem: info.mem || {},
 			disk: info.sys_disk || {},
@@ -586,10 +585,27 @@ export default {
 		// goes last, the cards before the API widgets). A hidden one is not drawn, so its card is never asked for.
 		appWidgets() {
 			return this.shownCards.filter(widget => this.targets[widget.name])
-				.map(widget => ({ ...widget, appName: this.targets[widget.name] }))
+				.map(widget => ({ ...widget, appName: this.targets[widget.name], view: this.appViews[this.targets[widget.name]] }))
 		},
+		// the Compose app each API widget is placed on ('' for none), as the account keeps it (`app` in widgets_config); a widget the
+		// account says nothing of keeps what an earlier build left in this browser
 		configuredTargets() {
-			return Object.fromEntries(this.apiWidgets.map(widget => [widget.name, this.assignments[widget.name] ?? widget.appName ?? '']))
+			const saved = Array.isArray(this.savedWidgets) ? this.savedWidgets : []
+			return Object.fromEntries(this.apiWidgets.map((widget) => {
+				const app = saved.find(item => item?.name === widget.name)?.app
+				return [widget.name, typeof app === 'string' ? app : (this.browserTargets[widget.name] ?? '')]
+			}))
+		},
+		// how the card of each app shows the widgets placed on it: as just chosen, as the account keeps it (`view` of one of them), as an
+		// earlier build left it in this browser, or in detail
+		appViews() {
+			const saved = Array.isArray(this.savedWidgets) ? this.savedWidgets : []
+			const views = {}
+			for (const app of new Set(Object.values(this.configuredTargets).filter(Boolean))) {
+				const kept = saved.find(item => item?.app === app && APP_VIEWS.includes(item.view))?.view
+				views[app] = this.viewsChosen[app] ?? kept ?? browserView(this.$store.state.user?.id, app) ?? 'detail'
+			}
+			return views
 		},
 		targets() {
 			const available = new Set(this.composeApps.map(app => app.name))
@@ -1038,6 +1054,25 @@ export default {
 			})
 			return this.widgetsSave
 		},
+		// How the card of `app` shows its widgets: drawn at once, then kept with the account's layout. While that layout cannot be read
+		// nothing is written over it: the choice lasts as long as the page.
+		async setAppView(app, view) {
+			const before = this.viewsChosen
+			this.viewsChosen = { ...before, [app]: view }
+			if (!Array.isArray(this.savedWidgets))
+				return
+			const saved = await this.widgetsChanged(savedLayout(this.layoutCards, this.configuredTargets, this.appViews))
+			if (saved)
+				this.forgetBrowserChoice()
+			// saved, the layout has it; refused, the card goes back to what it showed. A later choice for the app is left alone.
+			if (this.viewsChosen[app] === view)
+				this.viewsChosen = { ...this.viewsChosen, [app]: saved ? undefined : before[app] }
+		},
+		// what an earlier build kept in this browser is now with the account
+		forgetBrowserChoice() {
+			forgetBrowserChoice(this.$store.state.user?.id)
+			this.browserTargets = {}
+		},
 		// a hidden card is not asked for
 		cardsToProbe(list) {
 			this.cardsListed = list
@@ -1150,16 +1185,8 @@ export default {
 						save: async ({ layout, searchBar, targets }) => {
 							if (searchBar !== Boolean(this.$store.state.searchEngineSwitch))
 								this.$emit('searchBarChange', searchBar)
-							if (!await this.widgetsChanged(savedLayout(layout)))
-								return
-							if (targets) {
-								this.assignments = targets
-								try {
-									localStorage.setItem(this.assignmentKey, JSON.stringify(targets))
-								} catch {
-									// The choice still applies for this session.
-								}
-							}
+							if (await this.widgetsChanged(savedLayout(layout, targets ?? this.configuredTargets, this.appViews)))
+								this.forgetBrowserChoice()
 						},
 					},
 				})

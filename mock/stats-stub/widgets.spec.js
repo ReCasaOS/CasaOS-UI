@@ -19,6 +19,8 @@ describe('the stub of the API widgets', () => {
 		for (const widget of body.data.widgets) {
 			expect(widget).toMatchObject({ id: expect.stringMatching(/^[a-z0-9]{8}$/), base: expect.stringMatching(/^http/), insecure_tls: false, error: '' })
 			expect(widget.secrets).toBeUndefined()
+			// the keys of the core's apiwidgets.View, and no other: nothing names an app
+			expect(Object.keys(widget).sort()).toEqual(['base', 'error', 'id', 'inputs_set', 'insecure_tls', 'recipe'])
 		}
 		expect(body.data.widgets[0].inputs_set).toEqual({ api_key: true })
 		expect(body.data.widgets[1].recipe.rows[0].each).toBe('/servers')

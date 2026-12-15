@@ -25,13 +25,12 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
-import { modes } from './appReadingModes'
 
 const props = defineProps({
-	accountId: { type: [Number, String], required: true },
 	app: { type: String, required: true },
+	// the widgets placed on the app, each with `view`: how the card shows them, kept with the account's layout (HealthStrip)
 	widgets: { type: Array, required: true },
 })
 
@@ -40,18 +39,11 @@ const choices = [
 	{ id: 'compact', icon: 'format-list-bulleted', label: 'Compact tiles' },
 	{ id: 'off', icon: 'eye-off-outline', label: 'Hide' },
 ]
-const key = `app-readings:${props.accountId}:${props.app}`
-const saved = localStorage.getItem(key)
-if (!modes.has(key))
-	modes.set(key, choices.some(choice => choice.id === saved) ? saved : 'detail')
-const mode = computed(() => modes.get(key))
+// the dashboard keeps the choice; both copies of a pinned app read it from there
+const setAppView = inject('setAppView', () => {})
+const mode = computed(() => (choices.some(choice => choice.id === props.widgets[0]?.view) ? props.widgets[0].view : 'detail'))
 function select(value) {
-	modes.set(key, value)
-	try {
-		localStorage.setItem(key, value)
-	} catch {
-		// The choice still applies to both copies of a pinned app this session.
-	}
+	setAppView(props.app, value)
 }
 </script>
 
