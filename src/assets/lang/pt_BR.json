@@ -4914,5 +4914,14 @@
   "Update when it is back": "Atualizar quando ela voltar",
   "Update {name} when it is back?": "Atualizar {name} quando ela voltar?",
   "The update starts by itself when the box reaches the master again, even days from now. It waits 7 days, then it is dropped. You can cancel it here until then.": "A atualização começa sozinha quando a box alcança o master de novo, mesmo dias depois. Ela aguarda 7 dias e depois é descartada. Até lá, você pode cancelá-la aqui.",
-  "Waiting ReCasaOS update given up, the box came back but did not take it": "Atualização do ReCasaOS em espera abandonada, a box voltou mas não a aceitou"
+  "Waiting ReCasaOS update given up, the box came back but did not take it": "Atualização do ReCasaOS em espera abandonada, a box voltou mas não a aceitou",
+  "Install an app on several boxes": "Instalar um app em várias boxes",
+  "Install an app": "Instalar um app",
+  "The app store could not be read.": "Não foi possível ler a loja de apps.",
+  "No app matches": "Nenhum app corresponde",
+  "Installation started": "Instalação iniciada",
+  "Each box installs the app from its own store and checks its own ports. A box that refuses says why and the others go on. Nothing is undone on the boxes where it worked.": "Cada box instala o app da sua própria loja e verifica as suas próprias portas. Uma box que recusa diz por quê e as outras continuam. Nada é desfeito nas boxes onde funcionou.",
+  "Install on {count} boxes": "Instalar em {count} boxes",
+  "this box must be updated first": "esta box precisa ser atualizada primeiro",
+  "Installation of {target} started": "Instalação de {target} iniciada"
 }

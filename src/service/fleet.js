@@ -20,11 +20,14 @@ export function isSlow(method, path, params) {
 	const m = String(method).toLowerCase()
 	return (m === 'get' && path === '/v1/sys/packages')
 		|| (m === 'post' && path === '/v2/app_management/image-updates')
+		|| (m === 'post' && /^\/v2\/app_management\/apps\/[^/]+\/install$/.test(path))
 		|| (m === 'get' && path === '/v2/app_management/compose/updates' && String(params?.check) === 'true')
 }
 
 export const fleetApi = {
 	status: () => instance.get('/v1/fleet'),
+	// the master's own app store, to pick an app the boxes then install from theirs: { list: { id: { title } } }
+	storeApps: () => instance.get('/v2/app_management/apps'),
 	// every box's backups as the master last read them: { notify, interval_seconds, boxes } (409: not a master)
 	backups: () => instance.get('/v1/fleet/backups'),
 	// the master's journal, newest first: { entries, more } (409: not a master); params { before, limit, box }
