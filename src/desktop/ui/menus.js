@@ -226,6 +226,11 @@ export function sortMenu() {
 	]
 }
 
+// a block of the desktop the person moved (blocks.js): its own place again
+export function blockMenu() {
+	return [{ kind: 'item', label: 'Put back in its place', action: 'blockHome' }]
+}
+
 /**
  * The menu of an API widget on the desktop: a chip (`compact`) can become a card, and a card a chip.
  * @param {boolean} compact whether the widget is a chip now

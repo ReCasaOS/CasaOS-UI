@@ -73,7 +73,7 @@
 	</Teleport>
 
 	<!-- the others, as cards in a column beside the This box panel -->
-	<div v-if="split.cards.length" :aria-label="$t('Widgets')" class="dk-widgets" role="region" @click.stop @contextmenu.stop.prevent>
+	<div v-if="split.cards.length" :aria-label="$t('Widgets')" class="dk-widgets" role="region" :style="cardsStyle" @click.stop @contextmenu.stop.prevent @pointerdown="$emit('press', $event)">
 		<div v-for="widget in split.cards" :key="widget.name" :aria-label="widget.title || widget.id" class="dk-widget" role="group" tabindex="0"
 			@contextmenu.prevent.stop="menu(widget, false, $event)" @keydown.shift.f10.prevent.stop="menu(widget, false, $event)"
 			@keydown.context-menu.prevent.stop="menu(widget, false, $event)">
@@ -133,7 +133,11 @@ export default {
 	name: 'DesktopWidgets',
 	components: { CardSeen, ModuleCard, WeatherWidget },
 	mixins: [apiWidgetsMixin],
-	emits: ['count', 'menu'],
+	props: {
+		// where the person moved the column (DesktopRoot.blockStyle); its own place when null
+		cardsStyle: { type: Object, default: null },
+	},
+	emits: ['count', 'menu', 'press'],
 	data() {
 		return {
 			// the dashboards' choice as it was read: null before, false when it could not be (then nothing is shown)

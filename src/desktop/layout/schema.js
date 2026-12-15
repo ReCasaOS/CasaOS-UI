@@ -7,6 +7,7 @@
 // openIn.default and openIn.apps[ref]: 'window' | 'tab' | 'self'
 // taskbar.pinned, start.pinned: catalog refs; wallpaper: 'scene' (the night scene) or 'mine'
 // (the account's dashboard wallpaper); seeded: the layout was made for the account, not by it
+// places[block] = { col, row }: a block of the desktop (blocks.js) the person moved, on the icons' grid
 
 export const LAYOUT_VERSION = 1
 export const OPEN_IN = ['window', 'tab', 'self']
@@ -14,6 +15,8 @@ export const OPEN_IN = ['window', 'tab', 'self']
 export const THEMES = ['aurora', 'dusk', 'daylight']
 // the parts of the This box panel, all shown by default
 export const PANEL_PARTS = { cpu: true, gpu: true, ram: true, disks: true, drives: true, net: true, top: true }
+// the desktop's blocks a person may move (blocks.js): the clock, the API cards, the This box panel
+export const BLOCKS = ['clock', 'cards', 'thisBox']
 
 export function emptyLayout() {
 	return {
@@ -31,6 +34,8 @@ export function emptyLayout() {
 		panels: { thisBox: { show: true, parts: { ...PANEL_PARTS } } },
 		// where each app's window was last left: { [ref]: { x, y, w, h, max } }
 		windows: {},
+		// where each block the person moved was left; a block not here keeps its own place
+		places: {},
 		// the app opened when the account signs in, or none
 		startApp: null,
 		// the desktop's View menu, as on Windows: icons kept packed in order; icons shown at all
@@ -162,6 +167,15 @@ export function migrateLayout(raw) {
 		for (const [ref, win] of Object.entries(value.windows).slice(0, MAX_ITEMS)) {
 			if (safeKey(ref) && isObject(win) && ['x', 'y', 'w', 'h'].every(key => Number.isFinite(win[key])))
 				layout.windows[ref] = { x: win.x, y: win.y, w: win.w, h: win.h, max: win.max === true }
+		}
+	}
+	// A place is kept only as a cell. Still version 1: a file or a box from before places reads as
+	// before (no block moved), and a desktop from before reads this one without them.
+	if (isObject(value.places)) {
+		for (const block of BLOCKS) {
+			const place = value.places[block]
+			if (isObject(place) && Number.isInteger(place.col) && Number.isInteger(place.row))
+				layout.places[block] = { col: Math.min(Math.max(place.col, 0), 9999), row: Math.min(Math.max(place.row, 0), 9999) }
 		}
 	}
 	const box = isObject(value.panels) && isObject(value.panels.thisBox) ? value.panels.thisBox : null

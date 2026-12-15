@@ -150,6 +150,37 @@ describe('auto arrange and sort by, as on Windows', () => {
 	})
 })
 
+describe('cells under a block of the desktop', () => {
+	const at = (id, col, row) => ({ id, kind: 'app', ref: id, col, row })
+	const cells = items => Object.fromEntries(items.map(item => [item.id, [item.col, item.row]]))
+	// a block over the top of the second column
+	const blocked = new Set(['1:0', '1:1'])
+
+	it('draw the icon stored there in the nearest free cell, its own cell kept', () => {
+		const layout = { ...emptyLayout(), desktop: { items: [at('a', 0, 0), at('b', 1, 0)] } }
+		const fitted = fitToScreen(layout, 3, 3, blocked)
+		expect(cells(fitted.desktop.items)).toEqual({ a: [0, 0], b: [2, 0] })
+		expect(cells(layout.desktop.items).b).toEqual([1, 0])
+		// the block moved away: the icon is drawn on its own cell again
+		expect(fitToScreen(layout, 3, 3)).toBe(layout)
+	})
+
+	it('are skipped when icons are packed, sorted or dropped with Auto arrange', () => {
+		const items = [at('a', 0, 0), at('b', 0, 1), at('c', 0, 2), at('d', 2, 0)]
+		expect(cells(packItems(items, 3, blocked))).toEqual({ a: [0, 0], b: [0, 1], c: [0, 2], d: [1, 2] })
+		const describe = item => ({ name: item.id, type: 1 })
+		expect(cells(sortItems(items, 'name', describe, 3, blocked)).d).toEqual([1, 2])
+		// dropped on the first free cell after the block: fourth in the order
+		const layout = { ...emptyLayout(), desktop: { items: packItems(items, 3, blocked) } }
+		expect(cells(autoMove(layout, 'a', { col: 1, row: 2 }, 3, blocked).desktop.items)).toEqual({ b: [0, 0], c: [0, 1], d: [0, 2], a: [1, 2] })
+	})
+
+	it('keep a folder from being drawn under the block', () => {
+		const items = [at('a', 0, 0), { id: 'f', kind: 'folder', ref: 'f', col: 1, row: 0 }]
+		expect(cells(foldersOnScreen(items, 1, 2, new Set(['1:0']))).f).toEqual([0, 0])
+	})
+})
+
 describe('a grid not measured yet', () => {
 	it('places an icon even with no rows, rather than looping for ever', () => {
 		for (const rows of [0, undefined, Number.NaN]) {

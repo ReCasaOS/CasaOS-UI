@@ -9,6 +9,20 @@ export function gridRows(height) {
 
 const newId = () => `i${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
 const cellTaken = (items, col, row) => items.some(item => item.col === col && item.row === row)
+// no cell is under a block (blocks.js): what a desktop without blocks gives
+const NONE = new Set()
+
+// the first `count` cells down each column, then the next, without those under a block
+function freeCells(count, rows, blocked) {
+	rows = Math.max(1, rows | 0)
+	const cells = []
+	for (let i = 0; cells.length < count; i++) {
+		const cell = { col: Math.floor(i / rows), row: i % rows }
+		if (!blocked.has(`${cell.col}:${cell.row}`))
+			cells.push(cell)
+	}
+	return cells
+}
 
 function firstFreeCell(items, rows) {
 	// a grid with no rows (not measured yet) still has one
@@ -115,15 +129,16 @@ export function setOpenIn(layout, ref, mode) {
 }
 
 /**
- * Icons a smaller screen leaves past its right or bottom edge come back to the nearest free cell
- * on screen; the others stay where they are.
+ * Icons a smaller screen leaves past its right or bottom edge, or a moved block covers, come back
+ * to the nearest free cell on screen; the others stay where they are.
  * @param {object} layout the account's layout
  * @param {number} rows rows on screen
  * @param {number} cols columns on screen
+ * @param {Set<string>} [blocked] cells under a block, as "col:row"
  * @returns {object} the layout, the same object when nothing moved
  */
-export function fitToScreen(layout, rows, cols) {
-	const inside = item => item.row < rows && item.col < cols
+export function fitToScreen(layout, rows, cols, blocked = NONE) {
+	const inside = item => item.row < rows && item.col < cols && !blocked.has(`${item.col}:${item.row}`)
 	const off = layout.desktop.items.filter(item => !inside(item))
 	if (!off.length)
 		return layout
@@ -132,7 +147,7 @@ export function fitToScreen(layout, rows, cols) {
 		let best = null
 		for (let col = 0; col < cols; col++) {
 			for (let row = 0; row < rows; row++) {
-				if (cellTaken(items, col, row))
+				if (cellTaken(items, col, row) || blocked.has(`${col}:${row}`))
 					continue
 				const d = Math.hypot(col - Math.min(item.col, cols - 1), row - Math.min(item.row, rows - 1))
 				if (!best || d < best.d)
@@ -151,8 +166,8 @@ export function fitToScreen(layout, rows, cols) {
  * which takes the folder's place instead. For display only: what is stored does not move.
  * @returns {object[]} the items as drawn
  */
-export function foldersOnScreen(items, rows, cols) {
-	const on = item => item.row < rows && item.col < cols
+export function foldersOnScreen(items, rows, cols, blocked = NONE) {
+	const on = item => item.row < rows && item.col < cols && !blocked.has(`${item.col}:${item.row}`)
 	const folders = items.filter(item => item.kind === 'folder' && !on(item))
 	if (!folders.length)
 		return items
@@ -174,13 +189,16 @@ export function inOrder(items) {
 }
 
 /**
- * Auto arrange: the icons packed down the columns from the top left, in their order, no gaps.
+ * Auto arrange: the icons packed down the columns from the top left, in their order, no gaps but
+ * the cells under a block.
  * @param {object[]} items the desktop's items
  * @param {number} rows rows on screen
+ * @param {Set<string>} [blocked] cells under a block, as "col:row"
  * @returns {object[]} the items on their packed cells
  */
-export function packItems(items, rows) {
-	return inOrder(items).map((item, index) => ({ ...item, col: Math.floor(index / rows), row: index % rows }))
+export function packItems(items, rows, blocked = NONE) {
+	const cells = freeCells(items.length, rows, blocked)
+	return inOrder(items).map((item, index) => ({ ...item, ...cells[index] }))
 }
 
 /**
@@ -190,16 +208,23 @@ export function packItems(items, rows) {
  * @param {string} id the icon moved
  * @param {{col: number, row: number}} cell where it was dropped
  * @param {number} rows rows on screen
+ * @param {Set<string>} [blocked] cells under a block, as "col:row": not counted in the order
  * @returns {object} a new layout
  */
-export function autoMove(layout, id, cell, rows) {
+export function autoMove(layout, id, cell, rows, blocked = NONE) {
 	const order = inOrder(layout.desktop.items)
 	const from = order.findIndex(item => item.id === id)
 	if (from < 0)
 		return layout
 	const [moving] = order.splice(from, 1)
-	order.splice(Math.min(Math.max(0, cell.col * rows + cell.row), order.length), 0, moving)
-	return { ...layout, desktop: { items: order.map((item, index) => ({ ...item, col: Math.floor(index / rows), row: index % rows })) } }
+	let index = 0
+	for (let i = 0; i < cell.col * rows + cell.row; i++) {
+		if (!blocked.has(`${Math.floor(i / rows)}:${i % rows}`))
+			index++
+	}
+	order.splice(Math.min(index, order.length), 0, moving)
+	const cells = freeCells(order.length, rows, blocked)
+	return { ...layout, desktop: { items: order.map((item, index) => ({ ...item, ...cells[index] })) } }
 }
 
 /**
@@ -208,13 +233,15 @@ export function autoMove(layout, id, cell, rows) {
  * @param {'name'|'type'} by the order
  * @param {(item: object) => {name: string, type: number}} describe an icon's name and type rank
  * @param {number} rows rows on screen
+ * @param {Set<string>} [blocked] cells under a block, as "col:row"
  * @returns {object[]} the items on their new cells
  */
-export function sortItems(items, by, describe, rows) {
+export function sortItems(items, by, describe, rows, blocked = NONE) {
 	const sorted = [...items].sort((a, b) => {
 		const x = describe(a)
 		const y = describe(b)
 		return (by === 'type' ? x.type - y.type : 0) || x.name.localeCompare(y.name, undefined, { sensitivity: 'base', numeric: true })
 	})
-	return sorted.map((item, index) => ({ ...item, col: Math.floor(index / rows), row: index % rows }))
+	const cells = freeCells(sorted.length, rows, blocked)
+	return sorted.map((item, index) => ({ ...item, ...cells[index] }))
 }

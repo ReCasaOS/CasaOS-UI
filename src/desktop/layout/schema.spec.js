@@ -18,6 +18,7 @@ describe('the desktop layout of an account', () => {
 			seeded: false,
 			panels: { thisBox: { show: true, parts: { cpu: true, gpu: true, ram: true, disks: true, drives: true, net: true, top: true } } },
 			windows: {},
+			places: {},
 			startApp: null,
 			view: { autoArrange: false, icons: true },
 			rev: 0,
@@ -196,5 +197,29 @@ describe('a layout read with care', () => {
 		const layout = { ...emptyLayout(), startApp: 'gone' }
 		expect(pruneLayout(layout, new Set(['jellyfin'])).startApp).toBe(null)
 		expect(pruneLayout({ ...layout, startApp: 'jellyfin' }, new Set(['jellyfin'])).startApp).toBe('jellyfin')
+	})
+
+	it('keeps where each block was moved, as a cell, and nothing else', () => {
+		const layout = migrateLayout({ version: 1, places: {
+			clock: { col: 3, row: 0, x: 900 },
+			cards: { col: -4, row: 20000 },
+			thisBox: { col: 1.5, row: 2 },
+			taskbar: { col: 1, row: 1 },
+			__proto__: { col: 1, row: 1 },
+		} })
+		expect(layout.places).toEqual({ clock: { col: 3, row: 0 }, cards: { col: 0, row: 9999 } })
+		expect(migrateLayout({ version: 1, places: [{ col: 1, row: 1 }] }).places).toEqual({})
+		expect(migrateLayout({ version: 1, places: { clock: 'top' } }).places).toEqual({})
+	})
+
+	it('reads a layout saved before blocks could move as one with no block moved', () => {
+		const layout = migrateLayout({ version: 1, desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } })
+		expect(layout.places).toEqual({})
+		expect(layout.desktop.items).toHaveLength(1)
+	})
+
+	it('keeps the places when apps the account lost are taken out', () => {
+		const layout = { ...emptyLayout(), places: { thisBox: { col: 2, row: 1 } } }
+		expect(pruneLayout(layout, new Set()).places).toEqual({ thisBox: { col: 2, row: 1 } })
 	})
 })
