@@ -43,6 +43,18 @@ describe('saving schedules that name the same app and destination twice', () => 
 		expect(rows.map(row => [row.app, row.name])).toEqual([['jellyfin', 'Daily'], ['jellyfin', 'Nightly'], ['blog', 'Nightly']])
 	})
 
+	it('asks again when the list changed while the question was open', async () => {
+		const ctx = context([card('Daily', ['jellyfin']), card('Nightly', ['jellyfin'])])
+		await methods.save.call(ctx)
+		const { onConfirm } = ctx.$buefy.dialog.confirm.mock.calls[0][0]
+
+		ctx.schedules = [card('Daily', ['jellyfin']), card('Other', ['jellyfin'])]
+		await onConfirm()
+
+		expect(ctx.$api.backup.saveSchedules).not.toHaveBeenCalled()
+		expect(ctx.$buefy.dialog.confirm).toHaveBeenCalledTimes(2)
+	})
+
 	it('saves at once when no two cards share an app and a destination', async () => {
 		const ctx = context([card('Daily', ['jellyfin']), card('Nightly', ['blog'])])
 		await methods.save.call(ctx)

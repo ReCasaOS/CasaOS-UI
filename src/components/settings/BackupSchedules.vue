@@ -375,6 +375,8 @@ export default {
 		},
 
 		confirmTwice(shared, confirmShared) {
+			// A Refresh can replace the list while the question is open: the go-ahead is for the list it was asked about.
+			const asked = JSON.stringify(this.schedules)
 			const targets = shared.map(({ app, destination }) => `${app === SYSTEM_APP ? this.$t('This box') : this.titleOf(app)} \u2192 ${destination}`).join(', ')
 			this.$buefy.dialog.confirm({
 				message: escape(this.$t('More than one schedule backs up the same app to the same destination ({targets}). They share one history and one retention, so they are not two separate backups. Save anyway?', { targets })),
@@ -382,7 +384,7 @@ export default {
 				cancelText: this.$t('Cancel'),
 				type: 'is-warning',
 				hasIcon: true,
-				onConfirm: () => this.save(confirmShared, true),
+				onConfirm: () => this.save(confirmShared, JSON.stringify(this.schedules) === asked),
 			})
 		},
 
