@@ -39,6 +39,7 @@ export const JOURNAL_WORDS = {
 	queue_sent: 'Waiting ReCasaOS update sent',
 	queue_cancelled: 'Waiting ReCasaOS update cancelled',
 	queue_expired: 'Waiting ReCasaOS update dropped, the box stayed away too long',
+	queue_failed: 'Waiting ReCasaOS update given up, the box came back but did not take it',
 	unknown: 'Something happened',
 }
 

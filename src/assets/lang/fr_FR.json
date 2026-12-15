@@ -5006,5 +5006,6 @@
   "Update waiting for the box, until {date}": "Mise à jour en attente de la box, jusqu'au {date}",
   "Update when it is back": "Mettre à jour à son retour",
   "Update {name} when it is back?": "Mettre à jour {name} à son retour ?",
-  "The update starts by itself when the box reaches the master again, even days from now. It waits 7 days, then it is dropped. You can cancel it here until then.": "La mise à jour part toute seule quand la box rejoint le master, même dans plusieurs jours. Elle attend 7 jours, puis elle est abandonnée. D'ici là, vous pouvez l'annuler ici."
+  "The update starts by itself when the box reaches the master again, even days from now. It waits 7 days, then it is dropped. You can cancel it here until then.": "La mise à jour part toute seule quand la box rejoint le master, même dans plusieurs jours. Elle attend 7 jours, puis elle est abandonnée. D'ici là, vous pouvez l'annuler ici.",
+  "Waiting ReCasaOS update given up, the box came back but did not take it": "Mise à jour de ReCasaOS en attente abandonnée, la box est revenue mais ne l'a pas prise"
 }

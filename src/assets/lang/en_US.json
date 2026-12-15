@@ -5005,5 +5005,6 @@
   "Update waiting for the box, until {date}": "Update waiting for the box, until {date}",
   "Update when it is back": "Update when it is back",
   "Update {name} when it is back?": "Update {name} when it is back?",
-  "The update starts by itself when the box reaches the master again, even days from now. It waits 7 days, then it is dropped. You can cancel it here until then.": "The update starts by itself when the box reaches the master again, even days from now. It waits 7 days, then it is dropped. You can cancel it here until then."
+  "The update starts by itself when the box reaches the master again, even days from now. It waits 7 days, then it is dropped. You can cancel it here until then.": "The update starts by itself when the box reaches the master again, even days from now. It waits 7 days, then it is dropped. You can cancel it here until then.",
+  "Waiting ReCasaOS update given up, the box came back but did not take it": "Waiting ReCasaOS update given up, the box came back but did not take it"
 }
