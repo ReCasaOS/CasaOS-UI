@@ -32,6 +32,11 @@ export const fleetApi = {
 	backups: () => instance.get('/v1/fleet/backups'),
 	// the master's journal, newest first: { entries, more } (409: not a master); params { before, limit, box }
 	journal: params => instance.get('/v1/fleet/journal', { params }),
+	// the actions that wait for an offline box: { waiting: [{ id, box, method, path, created, expires }] } (409: not a master)
+	waiting: () => instance.get('/v1/fleet/queue'),
+	// only an update may wait, and only for a box that is offline (409 when it is online)
+	wait: (id, method, path) => instance.post(`${box(id)}/queue`, { method, path }),
+	cancelWaiting: id => instance.delete(`/v1/fleet/queue/${encodeURIComponent(id)}`),
 	// { enabled, relay } or { enabled, address } (advanced mode, no relay); { enabled } alone takes the official relay
 	setMaster: fields => instance.put('/v1/fleet/master', fields, { timeout: RELAY_MS }),
 	// another relay, or the same one again when it lost the fleet: every box then needs a new code

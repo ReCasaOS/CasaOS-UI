@@ -17,6 +17,11 @@ const ICONS = {
 	backup_problem: ['backup-restore', 'danger'],
 	backup_resolved: ['backup-restore', 'success'],
 	backup_more: ['backup-restore', ''],
+	queue_added: ['timer-sand', ''],
+	queue_sent: ['timer-sand', ''],
+	queue_cancelled: ['timer-sand', ''],
+	queue_expired: ['timer-sand', 'danger'],
+	queue_failed: ['timer-sand', 'danger'],
 }
 
 // "2 h 05 min", "3 d 4 h", "12 min", "less than a minute"; '' when either date is missing
