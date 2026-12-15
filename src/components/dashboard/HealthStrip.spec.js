@@ -1644,7 +1644,33 @@ describe('the layout of the new dashboard, and its window', () => {
 		// two choices on their way, both refused: the card shows what the account keeps, not the first unsaved one
 		await Promise.all([other.vm.setAppView('photos', 'compact'), other.vm.setAppView('photos', 'detail')])
 		expect(other.vm.appWidgets[0].view).toBe('off')
+		// the first one being written when the second is chosen, then written; the second refused: the card shows the first, as the
+		// account does
+		let write
+		set.mockImplementationOnce((key, list) => new Promise((resolve) => {
+			write = () => {
+				saved = JSON.parse(JSON.stringify(list))
+				resolve({ data: { success: 200, data: list } })
+			}
+		}))
+		const first = other.vm.setAppView('photos', 'compact')
+		await ready()
+		const second = other.vm.setAppView('photos', 'detail')
+		write()
+		await Promise.all([first, second])
+		expect(saved.find(item => item.name === 'custom:aaaaaaaa').view).toBe('compact')
+		expect(other.vm.appWidgets[0].view).toBe('compact')
 		other.unmount()
+
+		// the account says detail (no `view`): a browser that kept another view for the app does not take it
+		saved = [{ name: 'custom:aaaaaaaa', show: true, app: 'photos' }]
+		localStorage.setItem('app-readings:44:photos', 'off')
+		const third = home({ state: { user: { id: 44 } } }).wrapper
+		await ready()
+		await third.setProps({ composeApps: [{ name: 'photos' }] })
+		expect(third.vm.appWidgets[0].view).toBe('detail')
+		third.unmount()
+		localStorage.clear()
 	})
 
 	it('hands the card of an app in its slot the widgets placed on it, and keeps the view chosen there', async () => {

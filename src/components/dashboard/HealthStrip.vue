@@ -596,15 +596,17 @@ export default {
 				return [widget.name, typeof app === 'string' ? app : (this.browserTargets[widget.name] ?? '')]
 			}))
 		},
-		// how the card of each app shows the widgets placed on it: as just chosen, as the account keeps it (`view` of one of them), as an
-		// earlier build left it in this browser, or in detail
+		// how the card of each app shows the widgets placed on it: as just chosen, or as the account keeps it (`view` of one of them, detail
+		// when none says). Only an app the account itself has no widget on takes what an earlier build left in this browser.
 		appViews() {
 			const saved = Array.isArray(this.savedWidgets) ? this.savedWidgets : []
+			// only a widget the box still lists: the entry of one deleted elsewhere is kept, and must not pin the app's view
+			const placed = saved.filter(item => item?.app && this.configuredTargets[item.name] === item.app)
 			const views = {}
 			for (const app of new Set(Object.values(this.configuredTargets).filter(Boolean))) {
-				// only a widget the box still lists: the entry of one deleted elsewhere is kept, and must not pin the app's view
-				const kept = saved.find(item => item?.app === app && APP_VIEWS.includes(item.view) && this.configuredTargets[item.name] === app)?.view
-				views[app] = this.viewsChosen[app] ?? kept ?? browserView(this.$store.state.user?.id, app) ?? 'detail'
+				const ofApp = placed.filter(item => item.app === app)
+				const kept = ofApp.length ? (ofApp.find(item => APP_VIEWS.includes(item.view))?.view ?? 'detail') : browserView(this.$store.state.user?.id, app)
+				views[app] = this.viewsChosen[app] ?? kept ?? 'detail'
 			}
 			return views
 		},
@@ -1038,10 +1040,11 @@ export default {
 					const full = withAbsent(listed, saved.filter(item => typeof item?.name === 'string'), listed.map(item => item.name))
 					if ((await this.$api.users.setCustomStorage('widgets_config', full))?.data?.success !== 200)
 						throw new Error('not saved')
-					if (serial !== this.widgetsSerial)
-						return
+					// written: the page holds what the account holds, even when a later change is on its way (it may be refused)
 					this.savedSerial++
 					this.savedWidgets = full
+					if (serial !== this.widgetsSerial)
+						return
 					// a card that was hidden until now has never been read
 					this.loadCards()
 					return true
