@@ -1738,6 +1738,34 @@ describe('the layout of the new dashboard, and its window', () => {
 		wrapper.unmount()
 	})
 
+	it('keeps a newer choice of the same view when an older one is refused, says each refusal, and writes nothing from a layout it could not read again', async () => {
+		// an app named like a property of every object has its own view
+		saved = [{ name: 'custom:aaaaaaaa', show: true, app: 'constructor', view: 'off' }]
+		let refuse
+		const set = vi.fn(() => Promise.resolve({ data: { success: 500 } }))
+		set.mockImplementationOnce(() => new Promise((resolve) => {
+			refuse = () => resolve({ data: { success: 500 } })
+		}))
+		const { wrapper, toast } = home({ state: { user: { id: 44 } }, set })
+		await ready()
+		await wrapper.setProps({ composeApps: [{ name: 'constructor' }] })
+		expect(wrapper.vm.appWidgets[0].view).toBe('off')
+
+		const first = wrapper.vm.setAppView('constructor', 'compact')
+		await ready()
+		const between = wrapper.vm.setAppView('constructor', 'detail')
+		const last = wrapper.vm.setAppView('constructor', 'compact')
+		// the layout cannot be read meanwhile: the changes still waiting write nothing
+		wrapper.vm.savedWidgets = false
+		refuse()
+		await first
+		expect(wrapper.vm.viewsChosen.constructor.view).toBe('compact')
+		await Promise.all([between, last])
+		expect(set).toHaveBeenCalledTimes(1)
+		expect(toast).toHaveBeenCalledTimes(3)
+		wrapper.unmount()
+	})
+
 	it('takes over what an earlier build kept in this browser, and forgets it only once the account has it', async () => {
 		saved = []
 		localStorage.setItem('dashboard-app-widgets:44', JSON.stringify({ 'custom:aaaaaaaa': 'photos' }))

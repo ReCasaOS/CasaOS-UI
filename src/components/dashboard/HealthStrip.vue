@@ -325,7 +325,7 @@
 
 <script>
 import escape from 'lodash/escape'
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, markRaw } from 'vue'
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { chipLevel, chipTitle, chipValue } from '@/components/apiWidgets/chip'
 import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
@@ -433,9 +433,8 @@ export default {
 			cardIcons: {},
 			// shortcut: the first chips are shown whatever the width, upgrade to a measured count if a bar of three proves too long
 			chipsShown: 3,
-			// the saves of the settings go one after the other, and only the last one says what is shown
+			// the saves of the settings go one after the other, each written and each refusal said
 			widgetsSave: Promise.resolve(),
-			widgetsSerial: 0,
 			// the readings of the saved choice are counted: only the answer to the newest one is kept, and none that comes after a save
 			savedSerial: 0,
 			// the box's history for the cards: a copy of what the host history holds, for the template
@@ -606,7 +605,8 @@ export default {
 			for (const app of new Set(Object.values(this.configuredTargets).filter(Boolean))) {
 				const ofApp = placed.filter(item => item.app === app)
 				const kept = ofApp.length ? (ofApp.find(item => APP_VIEWS.includes(item.view))?.view ?? 'detail') : browserView(this.$store.state.user?.id, app)
-				views[app] = this.viewsChosen[app] ?? kept ?? 'detail'
+				// an own key only: an app named like a property of every object (`constructor`) has no choice of its own
+				views[app] = (Object.hasOwn(this.viewsChosen, app) ? this.viewsChosen[app]?.view : undefined) ?? kept ?? 'detail'
 			}
 			return views
 		},
@@ -1022,13 +1022,13 @@ export default {
 		},
 		// The order and what is hidden, as the settings of this page have them now. They go over the choice as the box has it at this
 		// moment, where the widgets of the classic home keep their places. Nothing is written when that choice cannot be read.
-		// `listed` is the list, or what makes it when its turn comes (after the saves before it are written). Resolves to the list once
-		// written, even when a later change is on its way.
-		widgetsChanged(listed) {
+		// `listed` is the list, or what makes it when its turn comes (after the saves before it are written; null when the page cannot say
+		// it then). `chosen` names the apps whose view this change sets (oneViewPerApp). Resolves to the list once written.
+		widgetsChanged(listed, chosen = []) {
 			if (!Array.isArray(listed) && typeof listed !== 'function')
 				return
-			const serial = ++this.widgetsSerial
-			// every change is written, in turn: a later one (a view chosen on a card) does not always hold this one (a placement)
+			// every change is written, in turn, and says when it is refused: a later one (a view chosen on a card) does not always hold
+			// this one (a placement)
 			this.widgetsSave = this.widgetsSave.then(async () => {
 				try {
 					const res = await this.$api.users.getCustomStorage('widgets_config')
@@ -1038,7 +1038,10 @@ export default {
 					if (!Array.isArray(saved))
 						throw new Error('not a list')
 					const list = typeof listed === 'function' ? listed() : listed
-					const full = oneViewPerApp(withAbsent(list, saved.filter(item => typeof item?.name === 'string'), list.map(item => item.name)), list)
+					if (!Array.isArray(list))
+						throw new Error('the page cannot say its layout')
+					const stored = saved.filter(item => typeof item?.name === 'string')
+					const full = oneViewPerApp(withAbsent(list, stored, list.map(item => item.name)), stored, list, chosen)
 					if ((await this.$api.users.setCustomStorage('widgets_config', full))?.data?.success !== 200)
 						throw new Error('not saved')
 					// written: the page holds what the account holds, even when a later change is on its way (it may be refused)
@@ -1048,8 +1051,6 @@ export default {
 					this.loadCards()
 					return list
 				} catch {
-					if (serial !== this.widgetsSerial)
-						return
 					// the settings go back to what is saved
 					this.savedWidgets = Array.isArray(this.savedWidgets) ? [...this.savedWidgets] : this.savedWidgets
 					this.$buefy.toast.open({ message: this.$t('The dashboard\'s settings could not be saved.'), type: 'is-danger', duration: 5000 })
@@ -1060,20 +1061,22 @@ export default {
 		// How the card of `app` shows its widgets: drawn at once, then kept with the account's layout. While that layout cannot be read
 		// nothing is written over it: the choice lasts as long as the page.
 		async setAppView(app, view) {
-			this.viewsChosen = { ...this.viewsChosen, [app]: view }
+			// this call's own choice: a later one for the app, even of the same view, is another (raw: a proxy would not be the same object)
+			const choice = markRaw({ view })
+			this.viewsChosen = { ...this.viewsChosen, [app]: choice }
 			if (!Array.isArray(this.savedWidgets))
 				return
-			// made when its turn comes: a placement saved just before is in it
-			await this.saveLayout(() => savedLayout(this.layoutCards, this.configuredTargets, this.appViews))
+			// made when its turn comes: a placement saved just before is in it; nothing when the layout could not be read again meanwhile
+			await this.saveLayout(() => Array.isArray(this.savedWidgets) ? savedLayout(this.layoutCards, this.configuredTargets, this.appViews) : null, [app])
 			// saved, the layout has it; refused, the card shows what the account keeps (a choice saved meanwhile included). A later
 			// choice for the app, still on its way, is left alone.
-			if (this.viewsChosen[app] === view)
+			if (this.viewsChosen[app] === choice)
 				this.viewsChosen = { ...this.viewsChosen, [app]: undefined }
 		},
 		// The layout written with the widgets placed on apps and how their cards show them. Once the account has it, what an earlier
 		// build kept in this browser for those widgets and apps is removed: only for them, not for one this layout does not name.
-		async saveLayout(make) {
-			const list = await this.widgetsChanged(make)
+		async saveLayout(make, chosen) {
+			const list = await this.widgetsChanged(make, chosen)
 			if (list) {
 				forgetBrowserChoice(this.$store.state.user?.id, list)
 				this.browserTargets = browserTargets(this.$store.state.user?.id)

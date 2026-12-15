@@ -108,8 +108,14 @@ describe('the layout of the home, as it is saved', () => {
 			{ name: 'clock', show: true },
 		]
 		// Details chosen for photos on a page that lists only the first widget
-		expect(oneViewPerApp(full, [full[0]])).toEqual([full[0], { name: 'custom:bbbbbbbb', show: true, app: 'photos' }, full[2], full[3]])
-		expect(oneViewPerApp(full, [{ ...full[0], view: 'compact' }]).filter(entry => entry.app === 'photos').map(entry => entry.view)).toEqual(['compact', 'compact'])
+		expect(oneViewPerApp(full, full, [full[0]], ['photos'])).toEqual([full[0], { name: 'custom:bbbbbbbb', show: true, app: 'photos' }, full[2], full[3]])
+		expect(oneViewPerApp(full, full, [{ ...full[0], view: 'compact' }], ['photos']).filter(entry => entry.app === 'photos').map(entry => entry.view)).toEqual(['compact', 'compact'])
+		// a placement on photos, nothing chosen: the view the account keeps for photos stays, and the placed widget takes it
+		const placed = { name: 'custom:dddddddd', show: true, app: 'photos' }
+		expect(oneViewPerApp([...full, placed], full, [placed]).filter(entry => entry.app === 'photos').map(entry => entry.view)).toEqual(['off', 'off', 'off'])
+		// on an app the account has no widget on yet, the page's view goes
+		const fresh = { name: 'custom:eeeeeeee', show: true, app: 'new', view: 'compact' }
+		expect(oneViewPerApp([...full, fresh], full, [fresh]).at(-1)).toEqual(fresh)
 	})
 
 	it('puts a card back in its own zone without a key', () => {

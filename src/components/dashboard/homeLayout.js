@@ -75,13 +75,21 @@ export function savedLayout(layout, targets = {}, views = {}) {
 }
 
 /**
- * The account's list `full` with the view of each app that `listed` places a widget on given to every widget on that app, the ones this
- * page does not list included (added elsewhere): an app has one view, and a widget left with another would win it back.
+ * The list `full` about to be written (`listed`, this page's change, over `stored`, the account's list as just read) with one view per
+ * app, given to every widget on it, the ones this page does not list included: a widget left with another would win it back. The
+ * view is the one `listed` says for an app named in `chosen` (its view was just chosen); for another app, the one `stored` keeps
+ * (a placement adopts it: the page may not know it), or the one `listed` says when `stored` has no widget on that app yet.
  */
-export function oneViewPerApp(full, listed) {
-	const views = new Map(listed.filter(entry => entry.app).map(entry => [entry.app, entry.view]))
+export function oneViewPerApp(full, stored, listed, chosen = []) {
+	const views = new Map()
+	for (const entry of full.filter(item => item.app && !views.has(item.app))) {
+		const app = entry.app
+		const kept = stored.filter(item => item.app === app)
+		const from = chosen.includes(app) || !kept.length ? listed.filter(item => item.app === app) : kept
+		views.set(app, from.find(item => APP_VIEWS.includes(item.view))?.view)
+	}
 	return full.map(({ view, ...entry }) => {
-		if (!entry.app || !views.has(entry.app))
+		if (!entry.app)
 			return view === undefined ? entry : { ...entry, view }
 		return views.get(entry.app) ? { ...entry, view: views.get(entry.app) } : entry
 	})
