@@ -41,8 +41,8 @@ describe('the Fleet card', () => {
 
 	it('forgets a failure but keeps a 404', async () => {
 		fleetApi.status.mockReturnValueOnce(failure(500)).mockReturnValueOnce(failure()).mockReturnValue(master('master'))
-		expect(await hasFleet()).toBe(false)
-		expect(await hasFleet()).toBe(false)
+		expect(await hasFleet()).toBe(null)
+		expect(await hasFleet()).toBe(null)
 		expect(await hasFleet()).toBe(true)
 		expect(fleetApi.status).toHaveBeenCalledTimes(3)
 		forgetFleet()

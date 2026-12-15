@@ -15,6 +15,10 @@ vi.mock('@/assets/lang', () => ({ default: { en_us: {} } }))
 // address over the network (whatever listens on this machine would answer)
 vi.mock('@/service/logs', () => ({ logsApi: { settings: vi.fn(async () => ({ ok: true, status: 200 })) } }))
 vi.mock('@/service/stats', () => ({ statsApi: { list: vi.fn(async () => ({ items: [] })), series: vi.fn(async () => null), alerts: vi.fn(async () => null) } }))
+// the optional services and the backups are not asked over the network either
+const found = vi.hoisted(() => ({}))
+vi.mock('./apps/tools', async importOriginal => ({ ...(await importOriginal()), findModules: vi.fn(async () => ({ ...found })) }))
+vi.mock('@/service/backupStatus', async () => ({ backupStatus: (await import('vue')).reactive({ states: [], ok: false }), refresh: vi.fn() }))
 vi.mock('@/service/apiWidgets', async importOriginal => ({ ...(await importOriginal()), listWidgets: vi.fn(async () => []), widgetCard: vi.fn(async () => null) }))
 // the dashboard's file browser draws on a canvas at import: a stand-in for the Files window
 vi.mock('@/components/filebrowser/FilePanel.vue', () => ({ default: { name: 'FilePanel', template: '<div class="file-panel-stub" />' } }))
@@ -1053,6 +1057,52 @@ describe('the desktop', { timeout: 20000 }, () => {
 		wrapper.vm.startAction('sort:name')
 		const titles = wrapper.vm.layout.desktop.items.map(item => wrapper.vm.byRef[item.ref]?.title || wrapper.vm.layout.folders[item.ref]?.name)
 		expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true })))
+	})
+})
+
+describe('what the Classic dashboard shows, in Desktop mode', () => {
+	it('rings for a backup that had failed before the desktop opened', async () => {
+		const { backupStatus } = await import('@/service/backupStatus')
+		localStorage.setItem('user', JSON.stringify({ username: 'anna' }))
+		localStorage.setItem('access_token', 't')
+		backupStatus.states = [{ app: 'jellyfin', destination: 'usb', state: 'failed' }]
+		const { wrapper } = mountDesktop({ saved: { ...emptyLayout(), seeded: true } })
+		await settle()
+		expect(wrapper.vm.notices.list.map(notice => notice.params)).toContainEqual({ app: 'Jellyfin', destination: 'usb' })
+		// another account signs in under this desktop: nothing more goes into anna's history
+		localStorage.setItem('user', JSON.stringify({ username: 'bob' }))
+		wrapper.vm.$store.state.user = { username: 'bob' }
+		wrapper.vm.noticeFailedBackups([{ app: 'frigate', destination: 'usb' }])
+		expect(wrapper.vm.notices.list.map(notice => notice.subject)).not.toContain('frigate|usb')
+		backupStatus.states = []
+		localStorage.clear()
+	})
+
+	it('rings for a new ReCasaOS and a failed backup, and each notice asks the top bar for its window', async () => {
+		const { backupStatus } = await import('@/service/backupStatus')
+		const { wrapper, bus } = mountDesktop({ saved: { ...emptyLayout(), seeded: true } })
+		await settle()
+		const desktop = wrapper.vm
+		desktop.$api.sys = { getVersion: vi.fn(async () => ({ data: { data: { need_update: true, version: { version: 'v9.9.9' } } } })) }
+		localStorage.setItem('user', JSON.stringify({ username: 'anna' }))
+		localStorage.setItem('access_token', 't')
+		await desktop.noticeOsUpdate()
+		backupStatus.states = [{ app: 'jellyfin', destination: 'nas', state: 'failed' }]
+		await flushPromises()
+		expect(desktop.notices.list.map(notice => [notice.kind, notice.params])).toEqual(expect.arrayContaining([
+			['os-update', { version: 'v9.9.9' }],
+			['backup-failed', { app: 'Jellyfin', destination: 'nas' }],
+		]))
+		backupStatus.ok = true
+		await flushPromises()
+		expect(desktop.badges.jellyfin.backup.kind).toBe('failed')
+		desktop.openNotice('os-update')
+		desktop.openNotice('backup-failed')
+		expect(bus.$emit).toHaveBeenCalledWith('casaUI:openUpdate')
+		expect(bus.$emit).toHaveBeenCalledWith('casaUI:openBackups')
+		backupStatus.states = []
+		backupStatus.ok = false
+		localStorage.clear()
 	})
 })
 

@@ -29,9 +29,9 @@ describe('the tools an account may open', () => {
 		expect(toolsFor(reader).map(tool => tool.ref)).not.toContain('tool:storage')
 	})
 
-	it('is all eight for the owner', () => {
+	it('is all but the optional services\' for the owner', () => {
 		expect(toolsFor(owner).map(tool => tool.ref).sort()).toEqual(
-			['tool:appstore', 'tool:files', 'tool:logs', 'tool:monitor', 'tool:stats', 'tool:storage', 'tool:terminal', 'tool:vms'],
+			['tool:appstore', 'tool:backups', 'tool:files', 'tool:logs', 'tool:monitor', 'tool:stats', 'tool:storage', 'tool:terminal', 'tool:vms'],
 		)
 	})
 
@@ -268,5 +268,13 @@ describe('the older apps the Classic dashboard shows', () => {
 		const refs = legacy => buildCatalog({ grid: [v1, loose], links: [], getters, lang: 'en_us', baseIp: 'box', legacy }).filter(app => app.kind !== 'tool').map(app => app.ref)
 		expect(refs(true)).toEqual(['oldapp', 'portainer'])
 		expect(refs(false)).toEqual([])
+	})
+})
+
+describe('the optional services\' tools', () => {
+	it('are listed where the service was found', () => {
+		const refs = found => buildCatalog({ grid: [], links: [], getters: owner, lang: 'en_us', baseIp: '10.0.0.2', found }).map(app => app.ref)
+		expect(refs({ security: true })).toContain('tool:security')
+		expect(refs()).not.toContain('tool:security')
 	})
 })

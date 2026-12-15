@@ -13,7 +13,7 @@
 			</div>
 			<ul v-if="notices.list.length" class="dk-bell-list">
 				<li v-for="notice in notices.list" :key="notice.id" :class="`is-${notice.level}`">
-					<span><span v-if="notice.level === 'bad' || notice.level === 'warn'" class="is-sr-only">{{ $t(notice.level === 'bad' ? 'Problem' : 'Warning') }}: </span>{{ $t(notice.words, notice.params || {}) }}<span v-if="notice.count > 1" class="dk-bell-times"> ×{{ notice.count }}</span></span>
+					<component :is="leads(notice) ? 'button' : 'span'" :class="{ 'dk-bell-open dk-hover': leads(notice) }" :type="leads(notice) ? 'button' : null" @click="follow(notice)"><span v-if="notice.level === 'bad' || notice.level === 'warn'" class="is-sr-only">{{ $t(notice.level === 'bad' ? 'Problem' : 'Warning') }}: </span>{{ $t(notice.words, notice.params || {}) }}<span v-if="notice.count > 1" class="dk-bell-times"> ×{{ notice.count }}</span></component>
 					<time v-if="Number.isFinite(new Date(notice.at).getTime())" :datetime="new Date(notice.at).toISOString()">{{ ago(notice.at) }}</time>
 				</li>
 			</ul>
@@ -25,15 +25,19 @@
 </template>
 
 <script>
+// the notices that lead to a window of the owner's, by kind: read at the click, nothing is kept in storage
+const LEADS = ['os-update', 'backup-failed']
+
 // The bell in the tray: what the desktop saw happen (stats/notices.js). An owner gets a way to the
-// box's alert settings, where its Telegram, ntfy and e-mail channels live.
+// box's alert settings, where its Telegram, ntfy and e-mail channels live, and from some notices to
+// the window that deals with them.
 export default {
 	name: 'NoticeBell',
 	props: {
 		notices: { type: Object, required: true },
 		owner: { type: Boolean, default: false },
 	},
-	emits: ['alertSettings'],
+	emits: ['alertSettings', 'open'],
 	data() {
 		return { open: false }
 	},
@@ -44,6 +48,16 @@ export default {
 		document.removeEventListener('mousedown', this.outside, true)
 	},
 	methods: {
+		leads(notice) {
+			return this.owner && LEADS.includes(notice.kind)
+		},
+		follow(notice) {
+			if (!this.leads(notice))
+				return
+			// the button clicked goes with the panel; a window that may not open leaves the focus on the bell
+			this.close(true)
+			this.$emit('open', notice.kind)
+		},
 		toggle() {
 			this.open = !this.open
 			if (this.open) {
@@ -153,6 +167,19 @@ export default {
 	border-radius: 8px;
 	font-size: 13px;
 	border-left: 3px solid transparent;
+}
+
+.dk-bell-open {
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
 }
 
 .dk-bell-list li.is-warn {

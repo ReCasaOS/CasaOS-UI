@@ -5018,5 +5018,7 @@
   "Each box installs the app from its own store and checks its own ports. A box that refuses says why and the others go on. Nothing is undone on the boxes where it worked.": "Chaque box installe l'app depuis son propre magasin et vérifie ses propres ports. Une box qui refuse dit pourquoi et les autres continuent. Rien n'est défait sur les box où cela a marché.",
   "Install on {count} boxes": "Installer sur {count} box",
   "this box must be updated first": "cette box doit d'abord être mise à jour",
-  "Installation of {target}": "Installation de {target}"
+  "Installation of {target}": "Installation de {target}",
+  "ReCasaOS {version} is available": "ReCasaOS {version} est disponible",
+  "The backup of {app} to {destination} failed": "La sauvegarde de {app} vers {destination} a échoué"
 }

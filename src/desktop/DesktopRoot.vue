@@ -51,7 +51,7 @@
 				<FeedTicker inline />
 			</template>
 			<template #tray>
-				<NoticeBell v-if="notices" :notices="notices" :owner="$store.getters.canWrite" @alert-settings="openAlertSettings" />
+				<NoticeBell v-if="notices" :notices="notices" :owner="$store.getters.canWrite" @alert-settings="openAlertSettings" @open="openNotice" />
 			</template>
 		</Taskbar>
 
@@ -64,10 +64,15 @@
 // windows through ./windows. Loaded only by an account that uses Desktop mode.
 import escape from 'lodash/escape'
 import { defineAsyncComponent, markRaw } from 'vue'
+import { forgetAIAccess } from '@/components/AIAccess/entry'
+import { forgetFleet } from '@/components/Fleet/entry'
+import { forgetSecurity } from '@/components/Security/entry'
+import { SYSTEM_APP } from '@/components/settings/backupScheduleGroups'
 import { createPoller } from '@/components/Stats/poller'
 import { colourOf } from '@/components/wallpaper/wallpaperUtils'
 import events from '@/events/events'
 import { pageAddress } from '@/router/pageTabs'
+import { backupStatus, refresh as refreshBackupStatus } from '@/service/backupStatus'
 import { badgeFor } from './apps/badges'
 import { cachedCatalog, loadCatalog } from './apps/catalog'
 import { launch, opensInTab } from './apps/launch'
@@ -101,6 +106,7 @@ const WallpaperModal = defineAsyncComponent(() => import('@/components/wallpaper
 const LONG_PRESS_MS = 600 // a little after a browser's own long press (about 500 ms), which wins when it has one
 const MAX_IMPORT_BYTES = 1024 * 1024
 const DAY_MS = 24 * 60 * 60 * 1000 // a lasting condition (a failing disk, a full box) rings once a day
+const coupleKey = couple => `${couple.app}|${couple.destination}`
 const TOP_BAR = 44 // the dashboard's top bar, kept above a phone's desktop only (desktop.scss)
 const PHONE_WIDTH = 768
 
@@ -267,9 +273,17 @@ export default {
 			}
 			return tabs
 		},
-		// the mark on each app's icon: busy, stopped, update ready (apps/badges.js)
+		// the box's scheduled backups whose last run failed
+		failedBackups() {
+			return this.$store.getters.canReadModule('backups') ? backupStatus.states.filter(couple => couple.state === 'failed') : []
+		},
+		// the marks on each app's icon: its state and its backups (apps/badges.js)
 		badges() {
 			const context = { canWrite: this.$store.getters.canWrite, updating: this.updating, restarting: this.appUsage.restarting }
+			if (this.$store.getters.canReadModule('backups') && backupStatus.ok) {
+				context.backups = backupStatus.states
+				context.t = this.$t
+			}
 			const badges = {}
 			for (const app of this.catalog) {
 				const badge = badgeFor(app, context)
@@ -344,6 +358,11 @@ export default {
 			this.focusOpened(value)
 		},
 		'$store.state.wallpaperObject.path': { handler: 'readAccent' },
+		// a backup that starts failing rings the bell
+		failedBackups(couples, before) {
+			const was = new Set((before || []).map(coupleKey))
+			this.noticeFailedBackups(couples.filter(couple => !was.has(coupleKey(couple))))
+		},
 		// a disk failing its health check, and a box almost full, ring the bell once each
 		'stats.disks': function (disks, before) {
 			// once, when a disk starts failing: not at each reading of it
@@ -369,6 +388,8 @@ export default {
 			onConflict: this.adoptNewer,
 		})
 		this.notices = createNotices(this.username)
+		// whose history the bell writes: the store's user can change under a desktop still open
+		this.noticesOf = this.username
 		window.addEventListener('resize', this.onResize)
 		// a block that grows or shrinks (a card read, a part of the panel shown) covers other cells
 		this.blockObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this.measureBlocks()) : null
@@ -380,6 +401,11 @@ export default {
 		for (const [name, handler] of this.pressListeners())
 			document.addEventListener(name, handler, { capture: true, passive: false })
 		this.$EventBus.$on(events.RELOAD_APP_LIST, this.reloadCatalog)
+		// a module installed or removed, a box that became a master: its tool comes or goes
+		this.$EventBus.$on(events.MODULES_CHANGED, this.findToolsAgain)
+		this.$EventBus.$on(events.FLEET_CHANGED, this.findToolsAgain)
+		this.readBackups()
+		this.noticeOsUpdate()
 		this.onResize()
 		this.stats.start()
 		// app states every 10 s while the page is shown, as the Classic dashboard reads them
@@ -441,6 +467,8 @@ export default {
 			next = this.pruned(next)
 		this.layout = next
 		this.loaded = true
+		// a failure the box had already told of (Classic read it): the watcher saw no change
+		this.noticeFailedBackups(this.failedBackups)
 		// the sign-in's app, from the account's own layout (its cached copy too), not from the stand-in
 		// drawn while the box cannot be read: that one waits for readAgain
 		if (source !== 'empty')
@@ -496,6 +524,8 @@ export default {
 			document.removeEventListener(name, handler, { capture: true })
 		clearTimeout(this.press?.timer)
 		this.$EventBus.$off(events.RELOAD_APP_LIST, this.reloadCatalog)
+		this.$EventBus.$off(events.MODULES_CHANGED, this.findToolsAgain)
+		this.$EventBus.$off(events.FLEET_CHANGED, this.findToolsAgain)
 	},
 	methods: {
 		addToFolder,
@@ -664,7 +694,48 @@ export default {
 				win.title = name
 			return win
 		},
+		findToolsAgain() {
+			forgetSecurity()
+			forgetAIAccess()
+			forgetFleet()
+			this.reloadCatalog()
+		},
+		// the service reads at most once a minute, whoever asks
+		readBackups() {
+			if (this.$store.getters.canReadModule('backups'))
+				refreshBackupStatus()
+		},
+		// a new ReCasaOS: the Classic top bar's red dot is not seen under the desktop
+		async noticeOsUpdate() {
+			if (!this.$store.getters.canWrite || !this.$api.sys)
+				return
+			try {
+				const data = (await this.$api.sys.getVersion())?.data?.data
+				const version = data?.version?.version
+				// closed, or signed out, while it was asked: nothing is kept for that account
+				if (this.$.isUnmounted || !signedInAs(this.noticesOf))
+					return
+				if (data?.need_update && version)
+					this.notices?.add({ kind: 'os-update', subject: String(version), words: 'ReCasaOS {version} is available', params: { version }, level: 'ok' }, { quietFor: DAY_MS })
+			} catch {
+				// no answer: said at the next sign-in
+			}
+		},
+		noticeFailedBackups(couples) {
+			// not from a tab left open after its account signed out, as onScene
+			if (!signedInAs(this.noticesOf))
+				return
+			for (const couple of couples) {
+				const app = couple.app === SYSTEM_APP ? this.$t('This box') : this.byRef[couple.app]?.title || couple.app
+				this.notices?.add({ kind: 'backup-failed', subject: coupleKey(couple), words: 'The backup of {app} to {destination} failed', params: { app, destination: couple.destination }, level: 'bad' }, { quietFor: DAY_MS })
+			}
+		},
+		// TopBar opens both windows, as from its Settings menu
+		openNotice(kind) {
+			this.$EventBus.$emit(kind === 'os-update' ? 'casaUI:openUpdate' : 'casaUI:openBackups')
+		},
 		async reloadCatalog() {
+			this.readBackups()
 			const before = Object.fromEntries(this.catalog.map(app => [app.ref, app.status]))
 			// several readings may be under way (the poller, an update that ended): only the one asked
 			// last counts, whichever answers last
@@ -1064,7 +1135,7 @@ export default {
 					return
 				}
 				// against an incomplete app list nothing is dropped: what it lacks is only not drawn
-				const result = importLayout(text, this.catalogComplete ? new Set(this.catalog.map(app => app.ref)) : null)
+				const result = importLayout(text, this.catalogComplete ? new Set([...this.catalog.map(app => app.ref), ...(this.catalogPresent || [])]) : null)
 				if (!result.ok) {
 					this.$buefy.toast.open({ message: this.$t('This file is not a desktop.'), type: 'is-danger' })
 					return

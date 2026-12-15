@@ -25,6 +25,13 @@ describe('the badge on an app\'s icon', () => {
 		expect(badgeFor(app(), { ...none, updating: new Set(['jellyfin']) })).toEqual({ kind: 'busy', words: '{app} is updating' })
 	})
 
+	it('adds the state of the app\'s backups, beside its own', () => {
+		const backups = [{ app: 'jellyfin', destination: 'nas', state: 'failed', last_error: 'disk full' }]
+		expect(badgeFor(app(), { ...none, backups })).toEqual({ backup: { kind: 'failed', title: 'Backup failed: disk full' } })
+		expect(badgeFor(app({ status: 'stopped' }), { ...none, backups })).toMatchObject({ kind: 'stopped', backup: { kind: 'failed' } })
+		expect(badgeFor(app({ ref: 'frigate' }), { ...none, backups })).toBe(null)
+	})
+
 	it('puts no badge on links and tools', () => {
 		expect(badgeFor({ ref: 'link:wiki', kind: 'link', status: 'stopped', raw: {} }, none)).toBe(null)
 		expect(badgeFor({ ref: 'tool:files', kind: 'tool', status: 'running', raw: {} }, none)).toBe(null)

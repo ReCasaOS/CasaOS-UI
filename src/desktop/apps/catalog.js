@@ -5,7 +5,7 @@
 import { hostForUrl } from '@/mixins/app/hostForUrl'
 import { webScheme } from '@/mixins/app/webScheme'
 import { timesForgotten } from '../forget'
-import { TOOL_REFS, toolsFor } from './tools'
+import { findModules, TOOL_REFS, toolsFor } from './tools'
 
 /**
  * The address of an app's web page, built as Business_OpenThirdApp.openThirdApp builds it.
@@ -67,10 +67,10 @@ function linkApps(links) {
  * @param {{ grid: object[], links: object[], getters: object, lang: string, baseIp: string }} input
  *   grid: the app grid (getAppGrid), links: the account's link apps, getters: the store's getters;
  *   legacy: the Classic dashboard's "existing apps" switch, which shows its older apps (v1 apps and
- *   containers it does not manage) too
+ *   containers it does not manage) too; found: which optional services answered (findModules)
  * @returns {object[]} DesktopApps sorted by title
  */
-export function buildCatalog({ grid, links, getters, lang, baseIp, legacy = false }) {
+export function buildCatalog({ grid, links, getters, lang, baseIp, legacy = false, found }) {
 	const shown = item => item.app_type === 'v2app' || (legacy && (item.app_type === 'v1app' || item.app_type === 'container'))
 	const apps = (grid || []).filter(shown).map(item => ({
 		ref: item.name,
@@ -82,7 +82,7 @@ export function buildCatalog({ grid, links, getters, lang, baseIp, legacy = fals
 		url: appUrl(item, baseIp),
 		raw: item,
 	}))
-	return [...apps, ...linkApps(links), ...toolsFor(getters)]
+	return [...apps, ...linkApps(links), ...toolsFor(getters, found)]
 		.sort((a, b) => a.title.localeCompare(b.title))
 }
 
@@ -131,7 +131,7 @@ export function cachedCatalog(vm, username) {
 		const saved = JSON.parse(localStorage.getItem(cacheKey(username)) || 'null')
 		if (!saved || !Array.isArray(saved.grid) || !Array.isArray(saved.links))
 			return []
-		return withLogs(buildCatalog({ grid: saved.grid, links: saved.links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp, legacy: vm.$store.state?.existingAppsSwitch !== false }), saved.logs)
+		return withLogs(buildCatalog({ grid: saved.grid, links: saved.links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp, legacy: vm.$store.state?.existingAppsSwitch !== false, found: saved.found }), saved.logs)
 	} catch {
 		return []
 	}
@@ -157,10 +157,12 @@ export async function loadCatalog(vm, username) {
 		return []
 	}
 	// Logs only where AppManagement keeps them, as the Classic card
-	const [grid, links, logs] = await Promise.all([
+	const [grid, links, logs, found] = await Promise.all([
 		vm.$openAPI.appGrid.getAppGrid().then(res => res.data.data || []).catch(failed),
 		vm.$api.users.getLinkAppDetail().then(res => res.data.data || []).catch(failed),
 		logsKept(),
+		// not part of `complete`: a service that is away only hides its tool, its places stay (present)
+		findModules(vm.$store.getters),
 	])
 	// Logs unanswered: the list may not be used to drop the account's Logs from its layout
 	if (logs === null)
@@ -175,12 +177,12 @@ export async function loadCatalog(vm, username) {
 			const kept = JSON.parse(localStorage.getItem(cacheKey(username)) || 'null')
 			if (kept?.askedAt > askedAt)
 				return
-			localStorage.setItem(cacheKey(username), JSON.stringify({ grid, links, logs, askedAt }))
+			localStorage.setItem(cacheKey(username), JSON.stringify({ grid, links, logs, found, askedAt }))
 		} catch {
 			// a full or blocked storage only costs the quick first paint
 		}
 	}
-	const apps = buildCatalog({ grid, links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp, legacy: vm.$store.state?.existingAppsSwitch !== false })
+	const apps = buildCatalog({ grid, links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp, legacy: vm.$store.state?.existingAppsSwitch !== false, found })
 	// what still exists, shown or not: an app the "existing apps" switch hides, or a tool the account
 	// may not open now, is not gone, and its places on the desktop stay
 	const present = new Set([...grid.map(item => item.name), ...links.map(link => `link:${link.name}`), ...TOOL_REFS.filter(ref => logs !== false || ref !== 'tool:logs')])

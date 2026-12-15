@@ -1624,3 +1624,26 @@ describe('the settings categories', () => {
 		expect(alone.preventDefault).not.toHaveBeenCalled()
 	})
 })
+
+describe('what Desktop mode asks of the bar it covers', () => {
+	it('opens the Backups window and the update window on their events', () => {
+		const vm = { $EventBus: createEventBus(), $store: { state: {}, getters: {} }, canWrite: false, showBackupDestinations: vi.fn(), openUpdate: vi.fn() }
+		// not the owner's box reads: only the listeners matter here
+		for (const name of ['getUserInfo', 'getUsbStatus', 'getHardwareInfo', 'getLogs'])
+			vm[name] = vi.fn()
+		TopBar.mounted.call(vm)
+		vm.$EventBus.$emit('casaUI:openBackups')
+		vm.$EventBus.$emit('casaUI:openUpdate')
+		expect(vm.showBackupDestinations).toHaveBeenCalled()
+		expect(vm.openUpdate).toHaveBeenCalled()
+	})
+
+	it('opens the update window only when a fresh check still finds one', async () => {
+		// undefined: the check failed, whatever an earlier one had said
+		for (const found of [{ need_update: true }, { need_update: false }, undefined]) {
+			const vm = { updateInfo: { need_update: true }, checkVersion: vi.fn(async () => found), showUpdateModal: vi.fn() }
+			await TopBar.methods.openUpdate.call(vm)
+			expect(vm.showUpdateModal).toHaveBeenCalledTimes(found?.need_update ? 1 : 0)
+		}
+	})
+})

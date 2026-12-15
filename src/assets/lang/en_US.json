@@ -5017,5 +5017,7 @@
   "Each box installs the app from its own store and checks its own ports. A box that refuses says why and the others go on. Nothing is undone on the boxes where it worked.": "Each box installs the app from its own store and checks its own ports. A box that refuses says why and the others go on. Nothing is undone on the boxes where it worked.",
   "Install on {count} boxes": "Install on {count} boxes",
   "this box must be updated first": "this box must be updated first",
-  "Installation of {target}": "Installation of {target}"
+  "Installation of {target}": "Installation of {target}",
+  "ReCasaOS {version} is available": "ReCasaOS {version} is available",
+  "The backup of {app} to {destination} failed": "The backup of {app} to {destination} failed"
 }
