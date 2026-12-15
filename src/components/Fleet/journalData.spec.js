@@ -48,6 +48,13 @@ describe('a journal line', () => {
 		expect(lineOf({ kind: 'queue_failed' }, t)).toMatchObject({ text: 'Waiting ReCasaOS update given up, the box came back but did not take it', tone: 'danger' })
 	})
 
+	it('says an installation was asked, never that it started: the result beside it says what the box answered', () => {
+		const refused = lineOf({ kind: 'action', route: 'POST /v2/app_management/apps/{id}/install', target: 'plex', status: 409 }, t)
+		expect(refused).toMatchObject({ text: 'Installation of plex', result: 'Refused (409)', tone: 'danger' })
+		expect(refused.text).not.toContain('started')
+		expect(lineOf({ kind: 'action', route: 'POST /v2/app_management/apps/{id}/install', target: 'plex', status: 200 }, t)).toMatchObject({ text: 'Installation of plex', result: 'Succeeded' })
+	})
+
 	it('words every row of the relay table that writes', () => {
 		// the table of pkg/fleet/allow.go, its writes; a new row falls back to the generic sentence
 		expect(Object.keys(ACTION_WORDS)).toHaveLength(18)

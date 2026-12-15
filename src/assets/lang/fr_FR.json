@@ -5016,5 +5016,5 @@
   "Each box installs the app from its own store and checks its own ports. A box that refuses says why and the others go on. Nothing is undone on the boxes where it worked.": "Chaque box installe l'app depuis son propre magasin et vérifie ses propres ports. Une box qui refuse dit pourquoi et les autres continuent. Rien n'est défait sur les box où cela a marché.",
   "Install on {count} boxes": "Installer sur {count} box",
   "this box must be updated first": "cette box doit d'abord être mise à jour",
-  "Installation of {target} started": "Installation de {target} lancée"
+  "Installation of {target}": "Installation de {target}"
 }

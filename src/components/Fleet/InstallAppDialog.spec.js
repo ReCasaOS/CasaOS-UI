@@ -88,6 +88,21 @@ describe('installing an app on several boxes', () => {
 		expect(wrapper.emitted('installed')).toHaveLength(1)
 	})
 
+	it('forgets what the boxes answered once another app is picked', async () => {
+		fleetApi.relay.mockResolvedValue({ status: 200, data: {} })
+		await mountDialog()
+		await appButton('Plex').trigger('click')
+		await tick('Home')
+		await installButton().trigger('click')
+		await flushPromises()
+		expect(boxLine('Home').text()).toContain('Installation started')
+		await appButton('Plex').trigger('click')
+		expect(boxLine('Home').text()).toContain('Installation started')
+		await appButton('Jellyfin').trigger('click')
+		expect(boxLine('Home').text()).not.toContain('Installation started')
+		expect(boxLine('Home').find('input[type="checkbox"]').element.checked).toBe(true)
+	})
+
 	it('says when the store cannot be read, and reads it again on Retry', async () => {
 		fleetApi.storeApps.mockRejectedValueOnce(failure(500, ''))
 		await mountDialog()
