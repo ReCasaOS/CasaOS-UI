@@ -324,7 +324,10 @@ export const mixin = {
 
 			const deleteItems = async (paths) => {
 				try {
-					const res = await this.$api.batch.delete(JSON.stringify(paths), !permanent)
+					// as a task, unless a path has a shortcut or a share: those go only once it is really gone,
+					// and a task may still be cancelled
+					const kept = paths.some(p => (this.$store.state.shortcutData || []).some(s => s.path === p))
+					const res = await this.$api.batch.delete(JSON.stringify(paths), !permanent, permanent && !kept)
 					if (res.data.success === 200) {
 						await removed(paths)
 					} else {
