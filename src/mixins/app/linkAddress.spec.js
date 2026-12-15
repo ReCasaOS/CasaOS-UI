@@ -14,9 +14,18 @@ describe('normalizeLinkAddress', () => {
 	})
 
 	it('gives a //host:port address the scheme of the page', () => {
-		expect(normalizeLinkAddress('//192.168.1.1:5000', 'https:')).toBe('https://192.168.1.1:5000')
-		expect(normalizeLinkAddress('//192.168.1.1:5000', 'http:')).toBe('http://192.168.1.1:5000')
-		expect(normalizeLinkAddress('//box', 'file:')).toBe('http://box')
+		expect(normalizeLinkAddress('//192.168.1.1:5000', { protocol: 'https:' })).toBe('https://192.168.1.1:5000')
+		expect(normalizeLinkAddress('//192.168.1.1:5000', { protocol: 'http:' })).toBe('http://192.168.1.1:5000')
+		expect(normalizeLinkAddress('//box', { protocol: 'file:' })).toBe('http://box')
+	})
+
+	it('completes an address whose path or query holds a scheme', () => {
+		expect(normalizeLinkAddress('nas.local:5000/?next=https://example.com')).toBe('http://nas.local:5000/?next=https://example.com')
+	})
+
+	it('keeps a path from the root on the dashboard origin', () => {
+		expect(normalizeLinkAddress('/docs', { origin: 'https://box.local:8443' })).toBe('https://box.local:8443/docs')
+		expect(normalizeLinkAddress('/docs', { origin: 'null' })).toBe('http://localhost/docs')
 	})
 
 	it('refuses what is not a web address', () => {

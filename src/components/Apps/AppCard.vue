@@ -550,7 +550,7 @@ export default {
 		},
 		// the address a link opens, completed; null when what is saved is not a web address
 		linkUrl() {
-			return this.isLinkApp ? normalizeLinkAddress(this.item.hostname, window.location.protocol) : null
+			return this.isLinkApp ? normalizeLinkAddress(this.item.hostname, window.location) : null
 		},
 		linkNote() {
 			return this.linkUrl ? `${this.$t('Link')} · ${new URL(this.linkUrl).host}` : this.$t('Invalid address, edit it')

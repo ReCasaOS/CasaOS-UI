@@ -150,7 +150,7 @@ export default {
 
 		// the rule of the address field: the same one the card applies when it opens the link
 		addressRule(value) {
-			return normalizeLinkAddress(value, window.location.protocol) ? true : this.$t('An address starts with http:// or https://')
+			return normalizeLinkAddress(value, window.location) ? true : this.$t('An address starts with http:// or https://')
 		},
 
 		connect() {
@@ -160,11 +160,17 @@ export default {
 					this.isLoading = false
 					return
 				}
-				this.hostname = normalizeLinkAddress(this.hostname, window.location.protocol)
+				// kept before the wait: the field stays editable while the list is read
+				const hostname = normalizeLinkAddress(this.hostname, window.location)
+				if (!hostname) {
+					this.isLoading = false
+					return
+				}
+				this.hostname = hostname
 				let listLinkApp = await this.getLinkAppList()
 				if (!listLinkApp.some((item) => {
 					if (item.name === this.name) {
-						item.hostname = this.hostname
+						item.hostname = hostname
 						item.icon = this.icon
 						delete item.status
 						return true
@@ -172,7 +178,7 @@ export default {
 					return false
 				})) {
 					listLinkApp = listLinkApp.concat({
-						hostname: this.hostname,
+						hostname,
 						name: this.name,
 						icon: this.icon,
 						app_type: 'LinkApp',
