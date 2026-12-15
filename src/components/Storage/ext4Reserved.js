@@ -1,5 +1,6 @@
 // Space ext4 keeps back for root, from the three figures lsblk already gives (statfs, no disk read):
-// size - used - free. See ReCasaOS/CasaOS#331.
+// size - used - free. They are lsblk's FSSIZE / FSUSED / FSAVAIL (route/v1/storage.go sends FSSize, not the partition's SIZE):
+// statfs blocks * bsize, where inode tables and the journal are already in "used", so the difference is the reserve alone. See ReCasaOS/CasaOS#331.
 const EXT = /^ext[234]$/i
 
 const num = v => (v === undefined || v === null || v === '' ? Number.NaN : Number(v))
