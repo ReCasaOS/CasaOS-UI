@@ -444,6 +444,8 @@ describe.each(['beta', 'classic'])('sign in with a recovery code on the %s page'
 		expect(wrapper.findAll('input')).toHaveLength(0)
 		expect(toggle(wrapper).exists()).toBe(false)
 		await wrapper.findAll('button.button').find(b => b.text() === 'I have saved these codes').trigger('click')
+		// the sign-in asks what is under the home first (CasaOS#342)
+		await flushPromises()
 		expect($router.push).toHaveBeenCalledWith('/')
 		wrapper.unmount()
 	})

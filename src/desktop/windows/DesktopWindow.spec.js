@@ -233,3 +233,53 @@ describe('a tool\'s own page in a window', () => {
 		delete window.history.replaceState
 	})
 })
+
+// CasaOS#342: a page's window shows its own background and a spinner, never the frame's blank page
+describe('a tool\'s page while it loads', () => {
+	function pageWindow() {
+		const wm = createWindowManager({ width: 1440, height: 900 })
+		wm.open({ ref: 'tool:appstore', title: 'App Store', kind: 'page', url: '/#/appstore' })
+		return mount(DesktopWindow, {
+			props: { win: wm.list[0], wm, focused: true, openTab: vi.fn() },
+			global: { plugins: [Buefy, i18n], mocks: { $store: { getters: { canWrite: true } } } },
+		})
+	}
+
+	it('keeps the frame hidden until the page\'s first screen is resolved and painted', async () => {
+		const wrapper = pageWindow()
+		expect(wrapper.find('iframe').classes()).toContain('is-waiting')
+		expect(wrapper.find('.dk-win-body').classes()).toContain('is-loading')
+		let ready
+		const isReady = vi.fn(() => new Promise((resolve) => {
+			ready = resolve
+		}))
+		// the page's shown text, as the window reads it (innerText)
+		const body = { innerText: '' }
+		const frame = {
+			contentDocument: { body, querySelector: () => ({ __vue_app__: { config: { globalProperties: { $router: { isReady } } } } }) },
+			contentWindow: { requestAnimationFrame: fn => fn() },
+		}
+		const shown = wrapper.vm.showPageWhenReady(frame)
+		await flushPromises()
+		expect(wrapper.vm.pageShown).toBe(false)
+		ready()
+		// the router is ready, the page still blank (the App Store fetching its list): still hidden
+		await new Promise(resolve => setTimeout(resolve, 250))
+		expect(wrapper.vm.pageShown).toBe(false)
+		// eslint-disable-next-line unicorn/prefer-dom-node-text-content
+		body.innerText = 'App Store'
+		await shown
+		await flushPromises()
+		expect(wrapper.find('iframe').classes()).not.toContain('is-waiting')
+		expect(wrapper.find('.dk-win-body').classes()).not.toContain('is-loading')
+	})
+
+	it('shows a frame it cannot look into at once', async () => {
+		const wrapper = pageWindow()
+		await wrapper.vm.showPageWhenReady({ get contentDocument() {
+			throw new Error('cross-origin')
+		} })
+		await flushPromises()
+		expect(wrapper.vm.pageShown).toBe(true)
+	})
+})
