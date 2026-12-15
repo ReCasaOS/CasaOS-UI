@@ -330,7 +330,7 @@ import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { chipLevel, chipTitle, chipValue } from '@/components/apiWidgets/chip'
 import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
 import { attentionItems, backupTile, cpuFrequency, cpuWatts, createRates, diskRows, fleetPanel, followedInterface, monitorsPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
-import { browserTargets, browserView, cardRules, forgetBrowserChoice, homeLayout, savedLayout } from '@/components/dashboard/homeLayout'
+import { browserTargets, browserView, cardRules, forgetBrowserChoice, homeLayout, oneViewPerApp, savedLayout } from '@/components/dashboard/homeLayout'
 import { createHostHistory } from '@/components/dashboard/hostHistory'
 import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
 import MetricCards from '@/components/dashboard/MetricCards.vue'
@@ -1022,8 +1022,10 @@ export default {
 		},
 		// The order and what is hidden, as the settings of this page have them now. They go over the choice as the box has it at this
 		// moment, where the widgets of the classic home keep their places. Nothing is written when that choice cannot be read.
+		// `listed` is the list, or what makes it when its turn comes (after the saves before it are written). Resolves to the list once
+		// written, even when a later change is on its way.
 		widgetsChanged(listed) {
-			if (!Array.isArray(listed))
+			if (!Array.isArray(listed) && typeof listed !== 'function')
 				return
 			const serial = ++this.widgetsSerial
 			this.widgetsSave = this.widgetsSave.then(async () => {
@@ -1037,17 +1039,16 @@ export default {
 					const saved = res?.status === 200 && empty ? [] : res?.data?.data
 					if (!Array.isArray(saved))
 						throw new Error('not a list')
-					const full = withAbsent(listed, saved.filter(item => typeof item?.name === 'string'), listed.map(item => item.name))
+					const list = typeof listed === 'function' ? listed() : listed
+					const full = oneViewPerApp(withAbsent(list, saved.filter(item => typeof item?.name === 'string'), list.map(item => item.name)), list)
 					if ((await this.$api.users.setCustomStorage('widgets_config', full))?.data?.success !== 200)
 						throw new Error('not saved')
 					// written: the page holds what the account holds, even when a later change is on its way (it may be refused)
 					this.savedSerial++
 					this.savedWidgets = full
-					if (serial !== this.widgetsSerial)
-						return
 					// a card that was hidden until now has never been read
 					this.loadCards()
-					return true
+					return list
 				} catch {
 					if (serial !== this.widgetsSerial)
 						return
@@ -1064,7 +1065,8 @@ export default {
 			this.viewsChosen = { ...this.viewsChosen, [app]: view }
 			if (!Array.isArray(this.savedWidgets))
 				return
-			await this.saveLayout(this.layoutCards, this.configuredTargets)
+			// made when its turn comes: a placement saved just before is in it
+			await this.saveLayout(() => savedLayout(this.layoutCards, this.configuredTargets, this.appViews))
 			// saved, the layout has it; refused, the card shows what the account keeps (a choice saved meanwhile included). A later
 			// choice for the app, still on its way, is left alone.
 			if (this.viewsChosen[app] === view)
@@ -1072,14 +1074,13 @@ export default {
 		},
 		// The layout written with the widgets placed on apps and how their cards show them. Once the account has it, what an earlier
 		// build kept in this browser for those widgets and apps is removed: only for them, not for one this layout does not name.
-		async saveLayout(layout, targets) {
-			const list = savedLayout(layout, targets, this.appViews)
-			const saved = await this.widgetsChanged(list)
-			if (saved) {
+		async saveLayout(make) {
+			const list = await this.widgetsChanged(make)
+			if (list) {
 				forgetBrowserChoice(this.$store.state.user?.id, list)
 				this.browserTargets = browserTargets(this.$store.state.user?.id)
 			}
-			return saved
+			return list
 		},
 		// a hidden card is not asked for
 		cardsToProbe(list) {
@@ -1193,7 +1194,7 @@ export default {
 						save: async ({ layout, searchBar, targets }) => {
 							if (searchBar !== Boolean(this.$store.state.searchEngineSwitch))
 								this.$emit('searchBarChange', searchBar)
-							await this.saveLayout(layout, targets ?? this.configuredTargets)
+							await this.saveLayout(() => savedLayout(layout, targets ?? this.configuredTargets, this.appViews))
 						},
 					},
 				})

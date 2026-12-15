@@ -74,6 +74,19 @@ export function savedLayout(layout, targets = {}, views = {}) {
 	})
 }
 
+/**
+ * The account's list `full` with the view of each app that `listed` places a widget on given to every widget on that app, the ones this
+ * page does not list included (added elsewhere): an app has one view, and a widget left with another would win it back.
+ */
+export function oneViewPerApp(full, listed) {
+	const views = new Map(listed.filter(entry => entry.app).map(entry => [entry.app, entry.view]))
+	return full.map(({ view, ...entry }) => {
+		if (!entry.app || !views.has(entry.app))
+			return view === undefined ? entry : { ...entry, view }
+		return views.get(entry.app) ? { ...entry, view: views.get(entry.app) } : entry
+	})
+}
+
 /** The layout with the card one place up (-1) or down (1) among the shown cards of its zone; the layout itself when it cannot move. */
 export function moveInZone(layout, name, offset, assigned = {}) {
 	const card = layout.find(item => item.name === name)

@@ -1694,6 +1694,34 @@ describe('the layout of the new dashboard, and its window', () => {
 		wrapper.unmount()
 	})
 
+	it('makes a view change when its turn comes, so a placement being written just before is kept', async () => {
+		saved = [{ name: 'custom:aaaaaaaa', show: true }, { name: 'custom:bbbbbbbb', show: true, app: 'speed' }]
+		let write
+		const set = vi.fn((key, list) => new Promise((resolve) => {
+			write = () => {
+				saved = JSON.parse(JSON.stringify(list))
+				resolve({ data: { success: 200, data: list } })
+			}
+		}))
+		const { wrapper, window } = home({ state: { user: { id: 44 } }, set })
+		await ready()
+		await wrapper.setProps({ composeApps: [{ name: 'photos' }, { name: 'speed' }] })
+		const { props, events } = await window()
+		const placing = events.save({ layout: plain(props.cards), targets: { ...props.targets, 'custom:aaaaaaaa': 'photos' }, searchBar: true })
+		await ready()
+		// the placement is being written when the other app's view is chosen
+		const choosing = wrapper.vm.setAppView('speed', 'compact')
+		write()
+		await ready()
+		write()
+		await Promise.all([placing, choosing])
+		expect(saved.filter(item => item.name.startsWith('custom:'))).toEqual([
+			{ name: 'custom:aaaaaaaa', show: true, app: 'photos' },
+			{ name: 'custom:bbbbbbbb', show: true, app: 'speed', view: 'compact' },
+		])
+		wrapper.unmount()
+	})
+
 	it('takes over what an earlier build kept in this browser, and forgets it only once the account has it', async () => {
 		saved = []
 		localStorage.setItem('dashboard-app-widgets:44', JSON.stringify({ 'custom:aaaaaaaa': 'photos' }))

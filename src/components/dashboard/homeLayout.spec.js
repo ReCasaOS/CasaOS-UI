@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { combineWidgetSettings } from '@/components/widgets/widgetOrder'
-import { cardRules, HOME_CARDS, homeLayout, moveInZone, moveToZone, savedLayout, setShown } from './homeLayout'
+import { cardRules, HOME_CARDS, homeLayout, moveInZone, moveToZone, oneViewPerApp, savedLayout, setShown } from './homeLayout'
 
 const home = HOME_CARDS.map(card => card.name)
 const names = [...home, 'module:scan', 'custom:ab12cd34']
@@ -98,6 +98,18 @@ describe('the layout of the home, as it is saved', () => {
 		// detail is the default: not written; an app the widget is not on writes nothing
 		expect(savedLayout(layout, targets, { photos: 'detail' }).find(entry => entry.app)).toEqual({ name: 'custom:ab12cd34', show: true, size: 'compact', app: 'photos' })
 		expect(savedLayout(layout, { 'custom:ab12cd34': '' }, { photos: 'off' }).find(entry => entry.name === 'custom:ab12cd34')).toEqual({ name: 'custom:ab12cd34', show: true, size: 'compact' })
+	})
+
+	it('gives an app\'s view to every widget on it, one this page does not list included', () => {
+		const full = [
+			{ name: 'custom:aaaaaaaa', show: true, app: 'photos' },
+			{ name: 'custom:bbbbbbbb', show: true, app: 'photos', view: 'off' },
+			{ name: 'custom:cccccccc', show: true, app: 'speed', view: 'off' },
+			{ name: 'clock', show: true },
+		]
+		// Details chosen for photos on a page that lists only the first widget
+		expect(oneViewPerApp(full, [full[0]])).toEqual([full[0], { name: 'custom:bbbbbbbb', show: true, app: 'photos' }, full[2], full[3]])
+		expect(oneViewPerApp(full, [{ ...full[0], view: 'compact' }]).filter(entry => entry.app === 'photos').map(entry => entry.view)).toEqual(['compact', 'compact'])
 	})
 
 	it('puts a card back in its own zone without a key', () => {
