@@ -1058,21 +1058,25 @@ export default {
 		// How the card of `app` shows its widgets: drawn at once, then kept with the account's layout. While that layout cannot be read
 		// nothing is written over it: the choice lasts as long as the page.
 		async setAppView(app, view) {
-			const before = this.viewsChosen
-			this.viewsChosen = { ...before, [app]: view }
+			this.viewsChosen = { ...this.viewsChosen, [app]: view }
 			if (!Array.isArray(this.savedWidgets))
 				return
-			const saved = await this.widgetsChanged(savedLayout(this.layoutCards, this.configuredTargets, this.appViews))
-			if (saved)
-				this.forgetBrowserChoice()
-			// saved, the layout has it; refused, the card goes back to what it showed. A later choice for the app is left alone.
+			await this.saveLayout(this.layoutCards, this.configuredTargets)
+			// saved, the layout has it; refused, the card shows what the account keeps (a choice saved meanwhile included). A later
+			// choice for the app, still on its way, is left alone.
 			if (this.viewsChosen[app] === view)
-				this.viewsChosen = { ...this.viewsChosen, [app]: saved ? undefined : before[app] }
+				this.viewsChosen = { ...this.viewsChosen, [app]: undefined }
 		},
-		// what an earlier build kept in this browser is now with the account
-		forgetBrowserChoice() {
-			forgetBrowserChoice(this.$store.state.user?.id)
-			this.browserTargets = {}
+		// The layout written with the widgets placed on apps and how their cards show them. Once the account has it, what an earlier
+		// build kept in this browser for those widgets and apps is removed: only for them, not for one this layout does not name.
+		async saveLayout(layout, targets) {
+			const list = savedLayout(layout, targets, this.appViews)
+			const saved = await this.widgetsChanged(list)
+			if (saved) {
+				forgetBrowserChoice(this.$store.state.user?.id, list)
+				this.browserTargets = browserTargets(this.$store.state.user?.id)
+			}
+			return saved
 		},
 		// a hidden card is not asked for
 		cardsToProbe(list) {
@@ -1186,8 +1190,7 @@ export default {
 						save: async ({ layout, searchBar, targets }) => {
 							if (searchBar !== Boolean(this.$store.state.searchEngineSwitch))
 								this.$emit('searchBarChange', searchBar)
-							if (await this.widgetsChanged(savedLayout(layout, targets ?? this.configuredTargets, this.appViews)))
-								this.forgetBrowserChoice()
+							await this.saveLayout(layout, targets ?? this.configuredTargets)
 						},
 					},
 				})

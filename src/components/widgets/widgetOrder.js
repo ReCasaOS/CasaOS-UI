@@ -25,7 +25,7 @@ export const ZONES = ['top', 'side', 'below']
 export const APP_VIEWS = ['compact', 'off']
 const placed = widget => (ZONES.includes(widget?.zone) ? { zone: widget.zone } : {})
 // An API widget drawn on the card of a Compose app keeps that app's name in `app`, and how the card shows it in `view` (homeLayout.js).
-function onApp(widget) {
+export function onApp(widget) {
 	if (!String(widget?.name).startsWith('custom:') || typeof widget.app !== 'string' || !widget.app)
 		return {}
 	return { app: widget.app, ...(APP_VIEWS.includes(widget.view) ? { view: widget.view } : {}) }

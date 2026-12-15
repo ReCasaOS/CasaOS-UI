@@ -1641,6 +1641,9 @@ describe('the layout of the new dashboard, and its window', () => {
 		await choosing
 		expect(set).toHaveBeenCalledTimes(1)
 		expect(other.vm.appWidgets[0].view).toBe('off')
+		// two choices on their way, both refused: the card shows what the account keeps, not the first unsaved one
+		await Promise.all([other.vm.setAppView('photos', 'compact'), other.vm.setAppView('photos', 'detail')])
+		expect(other.vm.appWidgets[0].view).toBe('off')
 		other.unmount()
 	})
 
@@ -1669,6 +1672,9 @@ describe('the layout of the new dashboard, and its window', () => {
 		saved = []
 		localStorage.setItem('dashboard-app-widgets:44', JSON.stringify({ 'custom:aaaaaaaa': 'photos' }))
 		localStorage.setItem('app-readings:44:photos', 'compact')
+		// a widget the box does not list (any more, or yet), and an app no widget is on: the save says nothing of them
+		localStorage.setItem('dashboard-app-widgets:44', JSON.stringify({ 'custom:aaaaaaaa': 'photos', 'custom:cccccccc': 'speed' }))
+		localStorage.setItem('app-readings:44:speed', 'off')
 		const set = vi.fn(() => Promise.resolve({ data: { success: 500 } }))
 		const refused = home({ state: { user: { id: 44 } }, set })
 		await ready()
@@ -1688,9 +1694,12 @@ describe('the layout of the new dashboard, and its window', () => {
 		await opened.events.save({ layout: plain(opened.props.cards), targets: opened.props.targets, searchBar: true })
 		await ready()
 		expect(written.find(item => item.name === 'custom:aaaaaaaa')).toEqual({ name: 'custom:aaaaaaaa', show: true, app: 'photos', view: 'compact' })
-		expect([localStorage.getItem('dashboard-app-widgets:44'), localStorage.getItem('app-readings:44:photos')]).toEqual([null, null])
+		expect(localStorage.getItem('app-readings:44:photos')).toBe(null)
+		expect(JSON.parse(localStorage.getItem('dashboard-app-widgets:44'))).toEqual({ 'custom:cccccccc': 'speed' })
+		expect(localStorage.getItem('app-readings:44:speed')).toBe('off')
 		expect(wrapper.vm.appWidgets.map(widget => [widget.appName, widget.view])).toEqual([['photos', 'compact']])
 		wrapper.unmount()
+		localStorage.clear()
 	})
 
 	it('saves two widgets below apps when the first read returns an empty success envelope', async () => {

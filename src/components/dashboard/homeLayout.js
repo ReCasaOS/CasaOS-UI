@@ -127,13 +127,20 @@ export function browserView(account, app) {
 	}
 }
 
-/** Removes what this browser kept for `account`, once the account's layout holds it. */
-export function forgetBrowserChoice(account) {
+/**
+ * Removes what this browser kept for `account` that the layout `saved` (as savedLayout wrote it for that account) now holds: the app of
+ * each widget it names, and the view of each app a widget of it is placed on. What it does not name stays.
+ */
+export function forgetBrowserChoice(account, saved) {
 	try {
-		const prefix = VIEW_KEY(account, '')
-		const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
-		for (const key of keys.filter(key => key === TARGETS_KEY(account) || key?.startsWith(prefix)))
-			localStorage.removeItem(key)
+		const names = new Set(saved.map(entry => entry.name))
+		const left = Object.fromEntries(Object.entries(browserTargets(account)).filter(([name]) => !names.has(name)))
+		if (Object.keys(left).length)
+			localStorage.setItem(TARGETS_KEY(account), JSON.stringify(left))
+		else
+			localStorage.removeItem(TARGETS_KEY(account))
+		for (const app of new Set(saved.map(entry => entry.app).filter(Boolean)))
+			localStorage.removeItem(VIEW_KEY(account, app))
 	} catch {
 		// a browser that refuses its storage keeps nothing to remove
 	}

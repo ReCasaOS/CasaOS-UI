@@ -26,7 +26,7 @@ import { cardsMixin } from '@/components/moduleCards/cardsMixin'
 import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
 import { CARD_ICON_FALLBACK, isTileOnly } from '@/components/moduleCards/moduleCards'
 import Settings from '@/components/widgets/Settings.vue'
-import { combineWidgetSettings, withAbsent } from '@/components/widgets/widgetOrder'
+import { combineWidgetSettings, onApp, withAbsent } from '@/components/widgets/widgetOrder'
 
 const widgetsModules = import.meta.glob('../widgets/*.vue', { eager: true })
 
@@ -235,6 +235,9 @@ export default {
 				const show = (list, name) => list.find(item => item.name === name)?.show
 				data = data.map(item => item.show === show(before, item.name) ? { ...item, show: show(this.widgetsSettings, item.name) ?? item.show } : item)
 			}
+			// this home never places a widget on an app: where the list has one now stays, whatever this page's copy said
+			const placed = name => onApp(this.widgetsSettings.find(item => item.name === name))
+			data = data.map(({ app, view, ...item }) => ({ ...item, ...placed(item.name) }))
 			this.widgetsSettings = withAbsent(data, this.widgetsSettings, data.map(item => item.name))
 			if (save)
 				this.saveData(this.widgetsSettings)
