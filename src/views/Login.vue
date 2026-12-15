@@ -345,7 +345,7 @@ export default {
 		},
 		async finishLogin(data) {
 			this.keepSignIn(data)
-			this.enter()
+			await this.enter()
 		},
 		keepSignIn(data) {
 			localStorage.setItem('access_token', data.token.access_token)

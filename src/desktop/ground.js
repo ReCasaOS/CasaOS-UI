@@ -17,16 +17,19 @@ const WAIT_MS = 1500
  * @returns {Promise<void>} once known, or once given up
  */
 export async function learnGround(api, store, { wait = WAIT_MS } = {}) {
+	let late = false
 	const work = (async () => {
 		const system = await api.users.getCustomStorage('system')
 		if (system?.data?.success !== 200)
+			return
+		if (late)
 			return
 		if (dashboardStyle(system.data.data || {}) !== 'desktop') {
 			store.commit('SET_DESKTOP_SCENE', false)
 			return
 		}
 		const desktop = await api.users.getCustomStorage('desktop')
-		if (desktop?.data?.success !== 200)
+		if (desktop?.data?.success !== 200 || late)
 			return
 		const raw = desktop.data.data
 		// a desktop never saved, or saved by a newer one, starts on the scene
@@ -38,4 +41,6 @@ export async function learnGround(api, store, { wait = WAIT_MS } = {}) {
 		timer = setTimeout(resolve, wait)
 	})])
 	clearTimeout(timer)
+	// the home has decided without it: a late answer commits nothing
+	late = true
 }

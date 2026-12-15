@@ -91,6 +91,12 @@ export default {
 	mounted() {
 		if (this.win.kind === 'app')
 			this.check(this.win.url)
+		// a page that never fires load is shown 8 s after the window opens
+		if (this.win.kind === 'page') {
+			this.pageTimer = setTimeout(() => {
+				this.pageShown = true
+			}, 8000)
+		}
 	},
 	beforeUnmount() {
 		this.stop()

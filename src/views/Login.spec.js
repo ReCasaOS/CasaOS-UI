@@ -30,9 +30,9 @@ const session = {
 	user: { id: 1, username: 'root', totp_enabled: true },
 }
 
-function mountWithApi(login, verify2FA, query = {}) {
+function mountWithApi(login, verify2FA, query = {}, getCustomStorage) {
 	const $api = {
-		users: { login, verify2FA },
+		users: { login, verify2FA, getCustomStorage },
 		// Every other service is down, which is what the minute after an update looks
 		// like: the user service is back -- that is what the update dialog waited for --
 		// and the core is still restarting. Signing in must not depend on any of it.
@@ -69,6 +69,16 @@ describe('a login that lands', () => {
 		expect($router.push).toHaveBeenCalledWith('/')
 		expect(localStorage.getItem('access_token')).toBe('a')
 		expect(localStorage.getItem('refresh_token')).toBe('r')
+		wrapper.unmount()
+	})
+
+	it('keeps the sign-in button busy while the home is still being prepared', async () => {
+		const noSecondFactor = () => Promise.resolve({ data: { success: 200, data: { ...session, user: { ...session.user, totp_enabled: false } } } })
+		const { wrapper } = mountWithApi(noSecondFactor, undefined, {}, () => new Promise(() => {}))
+
+		await submitPassword(wrapper)
+
+		expect(wrapper.vm.signingIn).toBe(true)
 		wrapper.unmount()
 	})
 })

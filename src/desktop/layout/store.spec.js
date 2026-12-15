@@ -342,6 +342,30 @@ describe('leaving the page with a change not yet saved', () => {
 		expect(await next).toBe(true)
 	})
 
+	it('learns the stamp of a save the page left replayed, when the replay fails and the first answers', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const api = box({ ...withTooltips(true), rev: 7 })
+		await loadLayout(api, 'anna')
+		let answer
+		api.users.setCustomStorage.mockImplementationOnce((_key, data) => new Promise((resolve) => {
+			answer = () => {
+				api.put(data)
+				resolve({ data: { success: 200 } })
+			}
+		}))
+		const first = saveLayout(api, 'anna', withTooltips(false))
+		await vi.advanceTimersByTimeAsync(600)
+		expect(flushLayout('anna', vi.fn(async () => ({ ok: false })))).toBe(true)
+		await vi.advanceTimersByTimeAsync(0)
+		answer()
+		expect(await first).toBe(true)
+		// the box keeps that save: the next change is not taken for a conflict
+		const next = saveLayout(api, 'anna', withTooltips(true))
+		await vi.advanceTimersByTimeAsync(600)
+		expect(await next).toBe(true)
+	})
+
 	it('still sends a desktop too large for a request that outlives the page, without that promise', async () => {
 		vi.useFakeTimers()
 		localStorage.setItem('access_token', 'token-1')
