@@ -1061,6 +1061,15 @@ describe('the desktop', { timeout: 20000 }, () => {
 })
 
 describe('what the Classic dashboard shows, in Desktop mode', () => {
+	it('asks for the optional services with what the account\'s kept list says of them', async () => {
+		const { findModules } = await import('./apps/tools')
+		localStorage.setItem('recasaos.desktop.apps.anna', JSON.stringify({ grid: [], links: [], found: { security: true }, askedAt: 1 }))
+		mountDesktop()
+		await settle()
+		expect(findModules).toHaveBeenCalledWith(expect.anything(), { security: true })
+		localStorage.clear()
+	})
+
 	it('rings for a backup that had failed before the desktop opened', async () => {
 		const { backupStatus } = await import('@/service/backupStatus')
 		localStorage.setItem('user', JSON.stringify({ username: 'anna' }))

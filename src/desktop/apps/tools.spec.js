@@ -90,3 +90,29 @@ describe('the tools of the optional services', () => {
 		expect(openAIAccess).toHaveBeenCalledWith(ctx.buefy)
 	})
 })
+
+describe('the answers of the optional services', () => {
+	const owner = { canWrite: true, canReadModule: () => true }
+
+	it('are not replaced by an older probe that ends late', async () => {
+		const { hasSecurity } = await import('@/components/Security/entry')
+		let late
+		hasSecurity.mockImplementationOnce(() => new Promise((resolve) => {
+			late = resolve
+		}))
+		const older = findModules(owner)
+		answers.security = false
+		expect((await findModules(owner)).security).toBe(false)
+		late(true)
+		expect((await older).security).toBe(false)
+		answers.security = true
+	})
+
+	it('start from the account\'s kept ones after a reload, a plain no still deciding', async () => {
+		vi.resetModules()
+		const fresh = await import('./tools')
+		Object.assign(answers, { fleet: null, security: null, ai: false })
+		expect(await fresh.findModules(owner, { fleet: true, security: true, ai: true })).toEqual({ fleet: true, security: true, ai: false })
+		Object.assign(answers, { fleet: true, security: true, ai: true })
+	})
+})

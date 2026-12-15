@@ -27,21 +27,29 @@ const TOOLS = [
 const FIND_MS = 3000
 // what each said last: a module busy for a moment (a scan) keeps its tool, only a "no" takes it away
 const known = {}
+// and which reading that answer was for: an older one that ends late does not take its place
+const answeredAt = {}
+let readings = 0
 
 /**
  * @param {{ canWrite: boolean }} getters the store's getters
- * @returns {Promise<{ fleet?: boolean, security?: boolean, ai?: boolean }>} which optional services answered
+ * @param {{ fleet?: boolean, security?: boolean, ai?: boolean }} [last] what the account's kept list
+ *   says, for a service that has not answered since the page was loaded
+ * @returns {Promise<{ fleet?: boolean, security?: boolean, ai?: boolean }>} which optional services are there
  */
-export async function findModules(getters) {
+export async function findModules(getters, last) {
 	// their routes are the owner's: nobody else asks
 	if (!getters.canWrite)
 		return {}
+	const asked = ++readings
 	const probes = { fleet: hasFleet, security: hasSecurity, ai: hasAIAccess }
 	await Promise.all(Object.entries(probes).map(([name, probe]) => withTimeout(probe(), FIND_MS).then((there) => {
-		if (there !== null)
+		if (there !== null && !(answeredAt[name] > asked)) {
 			known[name] = there
+			answeredAt[name] = asked
+		}
 	}, () => {})))
-	return { fleet: Boolean(known.fleet), security: Boolean(known.security), ai: Boolean(known.ai) }
+	return Object.fromEntries(Object.keys(probes).map(name => [name, Boolean(known[name] ?? last?.[name])]))
 }
 
 /**
