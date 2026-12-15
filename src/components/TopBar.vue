@@ -1443,10 +1443,15 @@ export default {
 		this.$EventBus.$on(events.TELEMETRY_CHANGED, this.onTelemetryChanged)
 		// the tab bar of the beta dashboard on a phone
 		this.$EventBus.$on('casaUI:openSettings', this.toggleSettings)
+		// Desktop mode, which covers this bar: its Backups tool and its notices
+		this.$EventBus.$on('casaUI:openBackups', this.showBackupDestinations)
+		this.$EventBus.$on('casaUI:openUpdate', this.openUpdate)
 	},
 	beforeUnmount() {
 		this.$EventBus.$off(events.TELEMETRY_CHANGED, this.onTelemetryChanged)
 		this.$EventBus.$off('casaUI:openSettings', this.toggleSettings)
+		this.$EventBus.$off('casaUI:openBackups', this.showBackupDestinations)
+		this.$EventBus.$off('casaUI:openUpdate', this.openUpdate)
 		document.removeEventListener('keydown', this.onSettingsSlash)
 	},
 
@@ -2163,7 +2168,7 @@ export default {
 		 */
 		checkVersion(refresh = false) {
 			this.checkingVersion = refresh
-			this.$api.sys.getVersion(refresh).then((res) => {
+			return this.$api.sys.getVersion(refresh).then((res) => {
 				if (res.data.success === 200) {
 					this.updateInfo = res.data.data
 					if (res.data.data.need_update) {
@@ -2185,6 +2190,14 @@ export default {
 				this.$buefy.toast.open({ message: this.$t('The update channel could not be saved.'), type: 'is-danger' })
 			}).finally(() => {
 				this.channelSaving = false
+			})
+		},
+
+		// the update window from outside the menu, on a fresh answer: a notice may be older than the box
+		openUpdate() {
+			return this.checkVersion().then(() => {
+				if (this.updateInfo.need_update)
+					this.showUpdateModal()
 			})
 		},
 

@@ -1,5 +1,9 @@
 // The dashboard's own tools, as desktop apps: the same gates as the Classic dashboard
 // (AppSection builtInsOf, TopBar), opened through the same functions it uses.
+import { aiAccessApplication, hasAIAccess, openAIAccess } from '@/components/AIAccess/entry'
+import { fleetApplication, hasFleet, openFleet } from '@/components/Fleet/entry'
+import { hasSecurity, openSecurity, securityApplication } from '@/components/Security/entry'
+import { withTimeout } from '@/components/VirtualMachines/entry'
 import { assetUrl } from '@/plugins/assetUrl'
 import { openPage } from '@/router/pageTabs'
 
@@ -12,17 +16,39 @@ const TOOLS = [
 	{ id: 'monitor', title: 'Task Manager', glyph: 'chart-line', may: g => g.canReadModule('system') },
 	{ id: 'stats', page: 'stats', title: 'Statistics', icon: () => assetUrl('/img/app/stats.svg'), may: () => true }, // the page reads each source by its own right
 	{ id: 'vms', page: 'vms', title: 'Virtual Machines', icon: () => assetUrl('/img/app/vms.svg'), may: g => g.canReadModule('vm') },
+	{ id: 'backups', title: 'Backups', glyph: 'backup-restore', may: g => g.canWrite }, // the window Settings opens
+	// the owner's, and only where its service answered (findModules), as their Classic cards
+	{ id: 'fleet', title: 'Fleet', icon: () => fleetApplication().icon, may: (g, found) => g.canWrite && found.fleet },
+	{ id: 'security', title: 'Security', icon: () => securityApplication().icon, may: (g, found) => g.canWrite && found.security },
+	{ id: 'ai', title: 'AI access', icon: () => aiAccessApplication().icon, may: (g, found) => g.canWrite && found.ai },
 ]
+
+// a module that has not answered by then is left out of this reading; the next one asks again
+const FIND_MS = 3000
+
+/**
+ * @param {{ canWrite: boolean }} getters the store's getters
+ * @returns {Promise<{ fleet?: boolean, security?: boolean, ai?: boolean }>} which optional services answered
+ */
+export async function findModules(getters) {
+	// their routes are the owner's: nobody else asks
+	if (!getters.canWrite)
+		return {}
+	const [fleet, security, ai] = await Promise.all([hasFleet, hasSecurity, hasAIAccess]
+		.map(probe => withTimeout(probe(), FIND_MS).then(there => there === true, () => false)))
+	return { fleet, security, ai }
+}
 
 /**
  * @param {{ canWrite: boolean, canReadModule: (module: string) => boolean }} getters the store's getters
+ * @param {object} [found] findModules' answer; without one, no optional tool
  * @returns {object[]} the tools this account may open, as DesktopApps of kind 'tool'
  */
 // every tool's ref, whoever may open it
 export const TOOL_REFS = TOOLS.map(tool => `tool:${tool.id}`)
 
-export function toolsFor(getters) {
-	return TOOLS.filter(tool => tool.may(getters)).map(tool => ({
+export function toolsFor(getters, found = {}) {
+	return TOOLS.filter(tool => tool.may(getters, found)).map(tool => ({
 		ref: `tool:${tool.id}`,
 		title: tool.title,
 		icon: tool.icon ? tool.icon() : '',
@@ -66,6 +92,18 @@ export function openTool(id, ctx) {
 			break
 		case 'monitor':
 			ctx.openMonitor?.()
+			break
+		case 'backups':
+			ctx.eventBus.$emit('casaUI:openBackups') // TopBar listens
+			break
+		case 'fleet':
+			openFleet(ctx.buefy, ctx.store.state)
+			break
+		case 'security':
+			openSecurity(ctx.buefy)
+			break
+		case 'ai':
+			openAIAccess(ctx.buefy)
 			break
 	}
 }

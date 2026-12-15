@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { openTool } from './tools'
+import { findModules, openTool, toolsFor } from './tools'
+
+const answers = vi.hoisted(() => ({ fleet: true, security: true, ai: true }))
+vi.mock('@/components/Fleet/entry', () => ({ fleetApplication: () => ({ icon: '/fleet.svg' }), hasFleet: vi.fn(async () => answers.fleet), openFleet: vi.fn() }))
+vi.mock('@/components/Security/entry', () => ({ securityApplication: () => ({ icon: '/security.svg' }), hasSecurity: vi.fn(async () => answers.security), openSecurity: vi.fn() }))
+vi.mock('@/components/AIAccess/entry', () => ({ aiAccessApplication: () => ({ icon: '/ai.svg' }), hasAIAccess: vi.fn(async () => answers.ai), openAIAccess: vi.fn() }))
 
 vi.mock('@/router/pageTabs', () => ({ openPage: vi.fn() }))
 
@@ -31,5 +36,46 @@ describe('a tool with a page of its own', () => {
 		const { openPage } = await import('@/router/pageTabs')
 		openTool('terminal', {})
 		expect(openPage).toHaveBeenCalledWith('terminal')
+	})
+})
+
+describe('the tools of the optional services', () => {
+	const owner = { canWrite: true, canReadModule: () => true }
+	const refs = (getters, found) => toolsFor(getters, found).map(tool => tool.ref)
+
+	it('are the owner\'s, and only where the service answered', async () => {
+		answers.ai = null
+		const found = await findModules(owner)
+		expect(found).toEqual({ fleet: true, security: true, ai: false })
+		expect(refs(owner, found)).toEqual(expect.arrayContaining(['tool:backups', 'tool:fleet', 'tool:security']))
+		expect(refs(owner, found)).not.toContain('tool:ai')
+		expect(refs(owner)).not.toContain('tool:fleet')
+		expect(await findModules({ canWrite: false })).toEqual({})
+		expect(refs({ ...owner, canWrite: false }, { fleet: true })).not.toContain('tool:fleet')
+		expect(refs({ ...owner, canWrite: false }, {})).not.toContain('tool:backups')
+		answers.ai = true
+	})
+
+	it('do not hold the desktop up when a service never answers', async () => {
+		vi.useFakeTimers()
+		const { hasSecurity } = await import('@/components/Security/entry')
+		hasSecurity.mockImplementationOnce(() => new Promise(() => {}))
+		const reading = findModules(owner)
+		await vi.advanceTimersByTimeAsync(3000)
+		expect((await reading).security).toBe(false)
+		vi.useRealTimers()
+	})
+
+	it('open the Classic dashboard\'s own windows', async () => {
+		const { openFleet } = await import('@/components/Fleet/entry')
+		const { openSecurity } = await import('@/components/Security/entry')
+		const { openAIAccess } = await import('@/components/AIAccess/entry')
+		const ctx = { buefy: {}, store: { state: {} }, eventBus: { $emit: vi.fn() } }
+		for (const id of ['backups', 'fleet', 'security', 'ai'])
+			openTool(id, ctx)
+		expect(ctx.eventBus.$emit).toHaveBeenCalledWith('casaUI:openBackups')
+		expect(openFleet).toHaveBeenCalledWith(ctx.buefy, ctx.store.state)
+		expect(openSecurity).toHaveBeenCalledWith(ctx.buefy)
+		expect(openAIAccess).toHaveBeenCalledWith(ctx.buefy)
 	})
 })

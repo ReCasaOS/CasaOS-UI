@@ -49,7 +49,7 @@
 				<FeedTicker inline />
 			</template>
 			<template #tray>
-				<NoticeBell v-if="notices" :notices="notices" :owner="$store.getters.canWrite" @alert-settings="openAlertSettings" />
+				<NoticeBell v-if="notices" :notices="notices" :owner="$store.getters.canWrite" @alert-settings="openAlertSettings" @open="openNotice" />
 			</template>
 		</Taskbar>
 
@@ -62,10 +62,15 @@
 // windows through ./windows. Loaded only by an account that uses Desktop mode.
 import escape from 'lodash/escape'
 import { defineAsyncComponent, markRaw } from 'vue'
+import { forgetAIAccess } from '@/components/AIAccess/entry'
+import { forgetFleet } from '@/components/Fleet/entry'
+import { forgetSecurity } from '@/components/Security/entry'
+import { SYSTEM_APP } from '@/components/settings/backupScheduleGroups'
 import { createPoller } from '@/components/Stats/poller'
 import { colourOf } from '@/components/wallpaper/wallpaperUtils'
 import events from '@/events/events'
 import { pageAddress } from '@/router/pageTabs'
+import { backupStatus, refresh as refreshBackupStatus } from '@/service/backupStatus'
 import { badgeFor } from './apps/badges'
 import { cachedCatalog, loadCatalog } from './apps/catalog'
 import { launch, opensInTab } from './apps/launch'
@@ -254,9 +259,17 @@ export default {
 			}
 			return tabs
 		},
-		// the mark on each app's icon: busy, stopped, update ready (apps/badges.js)
+		// the box's scheduled backups whose last run failed
+		failedBackups() {
+			return this.$store.getters.canReadModule('backups') ? backupStatus.states.filter(couple => couple.state === 'failed') : []
+		},
+		// the marks on each app's icon: its state and its backups (apps/badges.js)
 		badges() {
 			const context = { canWrite: this.$store.getters.canWrite, updating: this.updating, restarting: this.appUsage.restarting }
+			if (this.$store.getters.canReadModule('backups') && backupStatus.ok) {
+				context.backups = backupStatus.states
+				context.t = this.$t
+			}
 			const badges = {}
 			for (const app of this.catalog) {
 				const badge = badgeFor(app, context)
@@ -331,6 +344,15 @@ export default {
 			this.focusOpened(value)
 		},
 		'$store.state.wallpaperObject.path': { handler: 'readAccent' },
+		// a backup that starts failing rings the bell
+		failedBackups(couples, before) {
+			const key = couple => `${couple.app}|${couple.destination}`
+			const was = new Set((before || []).map(key))
+			for (const couple of couples.filter(couple => !was.has(key(couple)))) {
+				const app = couple.app === SYSTEM_APP ? this.$t('This box') : this.byRef[couple.app]?.title || couple.app
+				this.notices?.add({ kind: 'backup-failed', subject: key(couple), words: 'The backup of {app} to {destination} failed', params: { app, destination: couple.destination }, level: 'bad' }, { quietFor: DAY_MS })
+			}
+		},
 		// a disk failing its health check, and a box almost full, ring the bell once each
 		'stats.disks': function (disks, before) {
 			// once, when a disk starts failing: not at each reading of it
@@ -364,6 +386,11 @@ export default {
 		for (const [name, handler] of this.pressListeners())
 			document.addEventListener(name, handler, { capture: true, passive: false })
 		this.$EventBus.$on(events.RELOAD_APP_LIST, this.reloadCatalog)
+		// a module installed or removed, a box that became a master: its tool comes or goes
+		this.$EventBus.$on(events.MODULES_CHANGED, this.findToolsAgain)
+		this.$EventBus.$on(events.FLEET_CHANGED, this.findToolsAgain)
+		this.readBackups()
+		this.noticeOsUpdate()
 		this.onResize()
 		this.stats.start()
 		// app states every 10 s while the page is shown, as the Classic dashboard reads them
@@ -475,6 +502,8 @@ export default {
 			document.removeEventListener(name, handler, { capture: true })
 		clearTimeout(this.press?.timer)
 		this.$EventBus.$off(events.RELOAD_APP_LIST, this.reloadCatalog)
+		this.$EventBus.$off(events.MODULES_CHANGED, this.findToolsAgain)
+		this.$EventBus.$off(events.FLEET_CHANGED, this.findToolsAgain)
 	},
 	methods: {
 		addToFolder,
@@ -643,7 +672,36 @@ export default {
 				win.title = name
 			return win
 		},
+		findToolsAgain() {
+			forgetSecurity()
+			forgetAIAccess()
+			forgetFleet()
+			this.reloadCatalog()
+		},
+		// the service reads at most once a minute, whoever asks
+		readBackups() {
+			if (this.$store.getters.canReadModule('backups'))
+				refreshBackupStatus()
+		},
+		// a new ReCasaOS: the Classic top bar's red dot is not seen under the desktop
+		async noticeOsUpdate() {
+			if (!this.$store.getters.canWrite || !this.$api.sys)
+				return
+			try {
+				const data = (await this.$api.sys.getVersion())?.data?.data
+				const version = data?.version?.version
+				if (data?.need_update && version)
+					this.notices?.add({ kind: 'os-update', subject: String(version), words: 'ReCasaOS {version} is available', params: { version }, level: 'ok' }, { quietFor: DAY_MS })
+			} catch {
+				// no answer: said at the next sign-in
+			}
+		},
+		// TopBar opens both windows, as from its Settings menu
+		openNotice(kind) {
+			this.$EventBus.$emit(kind === 'os-update' ? 'casaUI:openUpdate' : 'casaUI:openBackups')
+		},
 		async reloadCatalog() {
+			this.readBackups()
 			const before = Object.fromEntries(this.catalog.map(app => [app.ref, app.status]))
 			// several readings may be under way (the poller, an update that ended): only the one asked
 			// last counts, whichever answers last
