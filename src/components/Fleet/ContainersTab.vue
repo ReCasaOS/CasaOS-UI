@@ -154,8 +154,9 @@ export default {
 	},
 	methods: {
 		// one app of the store on several boxes; the list is read again once the boxes answered
-		openInstall() {
-			const opener = document.activeElement
+		openInstall(event) {
+			// the button itself: Safari does not focus a button that is clicked
+			const opener = event?.currentTarget ?? document.activeElement
 			this.$buefy.modal.open({
 				component: InstallAppDialog,
 				hasModalCard: true,
