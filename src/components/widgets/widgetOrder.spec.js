@@ -36,6 +36,21 @@ describe('the widgets, as saved and as shipped', () => {
 		])
 	})
 
+	it('keeps the Compose app an API widget is placed on, and how it is shown there, and nothing of the kind on another widget', () => {
+		const saved = [
+			{ name: 'custom:ab12cd34', show: true, app: 'photos', view: 'off' },
+			{ name: 'custom:bbbbbbbb', show: true, app: 'speed', view: 'detail' },
+			{ name: 'custom:cccccccc', show: true, app: '', view: 'off' },
+			{ name: 'module:scan', show: true, app: 'photos' },
+		]
+		expect(combineWidgetSettings([], saved)).toEqual([
+			{ name: 'custom:ab12cd34', show: true, app: 'photos', view: 'off' },
+			{ name: 'custom:bbbbbbbb', show: true, app: 'speed' },
+			{ name: 'custom:cccccccc', show: true },
+			{ name: 'module:scan', show: true },
+		])
+	})
+
 	it('starts from what is shipped when nothing usable was saved', () => {
 		expect(combineWidgetSettings(shipped, '')).toEqual(shipped)
 		expect(combineWidgetSettings(shipped, null)).toEqual(shipped)

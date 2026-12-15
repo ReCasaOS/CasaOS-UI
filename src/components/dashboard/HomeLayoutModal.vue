@@ -30,13 +30,19 @@
 						<div v-for="(card, index) in group.cards" :key="card.name" :data-card="card.name" class="_row">
 							<b-icon :icon="card.icon" :pack="card.pack" class="layout-icon" size="is-small" />
 							<span class="_grow layout-name">{{ card.title }}</span>
-							<b-select :aria-label="$t('Where {name} goes', { name: card.title })" :model-value="card.zone" data-zone-select size="is-small"
+							<b-select :aria-label="$t('Where {name} goes', { name: card.title })" :model-value="selected[card.name] ? `app:${selected[card.name]}` : card.zone" data-zone-select size="is-small"
 								@update:model-value="place(card.name, $event)">
 								<option v-for="zone in card.zones" :key="zone" :value="zone">{{ zoneTitles[zone] }}</option>
+								<option v-if="selected[card.name] && !apps.some(app => app.name === selected[card.name])" :value="`app:${selected[card.name]}`" disabled>
+									{{ selected[card.name] }} ({{ $t('Unavailable') }})
+								</option>
+								<optgroup v-if="apps.length && card.name.startsWith('custom:')" :label="$t('App tiles')">
+									<option v-for="app in apps" :key="app.name" :value="`app:${app.name}`">{{ app.title }} ({{ app.name }})</option>
+								</optgroup>
 							</b-select>
-							<b-button :aria-label="$t('Move {name} up', { name: card.title })" :disabled="index === 0" data-move="up" icon-left="chevron-up" rounded
+							<b-button v-if="group.zone !== 'apps'" :aria-label="$t('Move {name} up', { name: card.title })" :disabled="index === 0" data-move="up" icon-left="chevron-up" rounded
 								size="is-small" @click="move(card.name, -1)" />
-							<b-button :aria-label="$t('Move {name} down', { name: card.title })" :disabled="index === group.cards.length - 1" data-move="down"
+							<b-button v-if="group.zone !== 'apps'" :aria-label="$t('Move {name} down', { name: card.title })" :disabled="index === group.cards.length - 1" data-move="down"
 								icon-left="chevron-down" rounded size="is-small" @click="move(card.name, 1)" />
 							<!-- what needs a person is never hidden: said, where the others have their button -->
 							<span v-if="card.pinned" :aria-label="$t('This card cannot be hidden')" :title="$t('This card cannot be hidden')" class="layout-pinned" data-pinned role="img">
@@ -100,6 +106,8 @@ export default {
 	props: {
 		// the cards the account may read, in their order: { name, show, zone, title, icon, pack, zones, pinned }
 		cards: { type: Array, required: true },
+		apps: { type: Array, default: () => [] },
+		targets: { type: Object, default: () => ({}) },
 		// their names in the order they have while nothing is chosen: what Reset goes back to
 		order: { type: Array, required: true },
 		searchBar: { type: Boolean, default: true },
@@ -110,6 +118,7 @@ export default {
 	data() {
 		return {
 			layout: this.cards.map(({ name, show, zone }) => ({ name, show, zone })),
+			selected: { ...this.targets },
 			search: this.searchBar,
 		}
 	},
@@ -130,7 +139,17 @@ export default {
 				top: this.$t('The measures of the box and of its backups.'),
 				below: this.$t('As many columns as the width gives.'),
 			}
-			return Object.keys(ICONS).map(zone => ({ zone, icon: ICONS[zone], title: this.zoneTitles[zone], hint: hints[zone], cards: this.listed.filter(card => card.show && card.zone === zone) }))
+			const groups = Object.keys(ICONS).map(zone => ({
+				zone,
+				icon: ICONS[zone],
+				title: this.zoneTitles[zone],
+				hint: hints[zone],
+				cards: this.listed.filter(card => card.show && !this.selected[card.name] && card.zone === zone),
+			}))
+			const assigned = this.listed.filter(card => card.show && this.selected[card.name])
+			if (assigned.length)
+				groups.unshift({ zone: 'apps', icon: 'apps', title: this.$t('App tiles'), cards: assigned })
+			return groups
 		},
 		hidden() {
 			return this.listed.filter(card => !card.show)
@@ -139,7 +158,7 @@ export default {
 			return homeLayout([], this.order)
 		},
 		isDefault() {
-			return isEqual(this.layout, this.untouched)
+			return !Object.values(this.selected).some(Boolean) && isEqual(this.layout, this.untouched)
 		},
 	},
 	methods: {
@@ -152,10 +171,17 @@ export default {
 			})
 		},
 		move(name, offset) {
-			this.layout = moveInZone(this.layout, name, offset)
+			this.layout = moveInZone(this.layout, name, offset, this.selected)
 			this.follow(name, `[data-move="${offset < 0 ? 'up' : 'down'}"]`, '[data-move]')
 		},
 		place(name, zone) {
+			if (name.startsWith('custom:')) {
+				this.selected[name] = zone.startsWith('app:') ? zone.slice(4) : ''
+				if (this.selected[name]) {
+					this.follow(name, 'select')
+					return
+				}
+			}
 			this.layout = moveToZone(this.layout, name, zone)
 			this.follow(name, 'select')
 		},
@@ -165,11 +191,15 @@ export default {
 		},
 		// the button is off once it has done its work: the focus goes to what comes next
 		reset() {
+			this.selected = Object.fromEntries(Object.keys(this.selected).map(name => [name, '']))
 			this.layout = this.untouched
 			this.$nextTick(() => (this.$el.querySelector('[data-save]:not([disabled])') ?? this.$el.querySelector('[data-cancel]'))?.focus())
 		},
 		save() {
-			this.$emit('save', { layout: this.layout, searchBar: this.search })
+			const change = { layout: this.layout, searchBar: this.search }
+			if (Object.keys(this.selected).length)
+				change.targets = this.selected
+			this.$emit('save', change)
 			this.$emit('close')
 		},
 	},

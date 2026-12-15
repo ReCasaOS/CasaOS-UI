@@ -88,7 +88,7 @@
 		<div :class="{ 'has-side': zoneBlocks.side.length > 0, 'has-below': zoneBlocks.below.length > 0 }" class="beta-body">
 			<template v-for="zone in ['side', 'below']" :key="zone">
 				<div v-if="zone === 'below'" class="beta-main">
-					<slot></slot>
+					<slot v-bind="{ appWidgets }"></slot>
 				</div>
 				<component :is="zone === 'side' ? 'aside' : 'div'" v-if="zoneBlocks[zone].length > 0" :class="zone === 'side' ? 'beta-aside' : 'beta-below'">
 					<template v-for="block in zoneBlocks[zone]" :key="block.name">
@@ -325,12 +325,12 @@
 
 <script>
 import escape from 'lodash/escape'
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, markRaw } from 'vue'
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { chipLevel, chipTitle, chipValue } from '@/components/apiWidgets/chip'
 import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
 import { attentionItems, backupTile, cpuFrequency, cpuWatts, createRates, diskRows, fleetPanel, followedInterface, monitorsPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
-import { cardRules, homeLayout, savedLayout } from '@/components/dashboard/homeLayout'
+import { browserTargets, browserView, cardRules, forgetBrowserChoice, homeLayout, oneViewPerApp, savedLayout } from '@/components/dashboard/homeLayout'
 import { createHostHistory } from '@/components/dashboard/hostHistory'
 import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
 import MetricCards from '@/components/dashboard/MetricCards.vue'
@@ -343,7 +343,7 @@ import { backupRunning, backupSubject, DUE_GRACE, durationText, longestRun, next
 import { openStatistics } from '@/components/Stats/entry'
 import { snapraidHeld } from '@/components/Storage/snapraidPool'
 import { zfsTag } from '@/components/Storage/zfs'
-import { isCompact, withAbsent } from '@/components/widgets/widgetOrder'
+import { APP_VIEWS, isCompact, withAbsent } from '@/components/widgets/widgetOrder'
 import events from '@/events/events'
 import breakpoint from '@/mixins/breakpoint'
 import { mixin } from '@/mixins/mixin'
@@ -363,7 +363,12 @@ export default {
 	name: 'HealthStrip',
 	components: { MetricCards, ModuleCard },
 	mixins: [mixin, cardsMixin, apiWidgetsMixin, breakpoint],
+	// the card of an app (AppReadings, in the slot) says here how it shows the widgets placed on it
+	provide() {
+		return { setAppView: this.setAppView }
+	},
 	props: {
+		composeApps: { type: Array, default: () => [] },
 		// where the chips go: a selector of the home that holds the strip; without one they stay at the top of the strip
 		chipsTo: { type: String, default: '' },
 		// the compact tiles of before rather than the cards (a setting of the dashboard)
@@ -374,6 +379,10 @@ export default {
 		const info = this.$store.state.hardwareInfo || {}
 		migrateNetPick(this.$store, info.net)
 		return {
+			// where an API widget goes on a Compose app as an earlier build kept it, in this browser only: read until the account has its own
+			browserTargets: browserTargets(this.$store.state.user?.id),
+			// how the card of an app shows its widgets, as just chosen there and not saved yet: { [app]: 'detail' | 'compact' | 'off' }
+			viewsChosen: {},
 			cpu: info.cpu || {},
 			mem: info.mem || {},
 			disk: info.sys_disk || {},
@@ -424,9 +433,8 @@ export default {
 			cardIcons: {},
 			// shortcut: the first chips are shown whatever the width, upgrade to a measured count if a bar of three proves too long
 			chipsShown: 3,
-			// the saves of the settings go one after the other, and only the last one says what is shown
+			// the saves of the settings go one after the other, each written and each refusal said
 			widgetsSave: Promise.resolve(),
-			widgetsSerial: 0,
 			// the readings of the saved choice are counted: only the answer to the newest one is kept, and none that comes after a save
 			savedSerial: 0,
 			// the box's history for the cards: a copy of what the host history holds, for the template
@@ -449,10 +457,10 @@ export default {
 			return Array.isArray(this.savedWidgets) ? this.savedWidgets.filter(isCompact).map(item => item.name) : []
 		},
 		chipCards() {
-			return this.shownCards.filter(item => item.source && this.compactNames.includes(item.name))
+			return this.standaloneCards.filter(item => item.source && this.compactNames.includes(item.name))
 		},
 		panelCards() {
-			return this.shownCards.filter(item => !this.chipCards.includes(item))
+			return this.standaloneCards.filter(item => !this.chipCards.includes(item))
 		},
 		// What the settings can order and hide here: the cards and the API widgets. A hidden card is never read, so it is not in
 		// `moduleCards`: it is known by the choice that was saved for it, as long as the core still lists its module. So is one that
@@ -574,6 +582,44 @@ export default {
 		},
 		// the cards and the API widgets that are not hidden in the widgets settings, in the order that was saved there (one not named there
 		// goes last, the cards before the API widgets). A hidden one is not drawn, so its card is never asked for.
+		appWidgets() {
+			return this.shownCards.filter(widget => this.targets[widget.name])
+				.map(widget => ({ ...widget, appName: this.targets[widget.name], view: this.appViews[this.targets[widget.name]] }))
+		},
+		// the Compose app each API widget is placed on ('' for none), as the account keeps it (`app` in widgets_config); a widget the
+		// account says nothing of keeps what an earlier build left in this browser
+		configuredTargets() {
+			const saved = Array.isArray(this.savedWidgets) ? this.savedWidgets : []
+			return Object.fromEntries(this.apiWidgets.map((widget) => {
+				const app = saved.find(item => item?.name === widget.name)?.app
+				return [widget.name, typeof app === 'string' ? app : (this.browserTargets[widget.name] ?? '')]
+			}))
+		},
+		// how the card of each app shows the widgets placed on it: as just chosen, or as the account keeps it (`view` of one of them, detail
+		// when none says). Only an app the account itself has no widget on takes what an earlier build left in this browser.
+		appViews() {
+			const saved = Array.isArray(this.savedWidgets) ? this.savedWidgets : []
+			// only a widget the box still lists: the entry of one deleted elsewhere is kept, and must not pin the app's view
+			const placed = saved.filter(item => item?.app && this.configuredTargets[item.name] === item.app)
+			const views = {}
+			for (const app of new Set(Object.values(this.configuredTargets).filter(Boolean))) {
+				const ofApp = placed.filter(item => item.app === app)
+				const kept = ofApp.length ? (ofApp.find(item => APP_VIEWS.includes(item.view))?.view ?? 'detail') : browserView(this.$store.state.user?.id, app)
+				// an own key only: an app named like a property of every object (`constructor`) has no choice of its own
+				views[app] = (Object.hasOwn(this.viewsChosen, app) ? this.viewsChosen[app]?.view : undefined) ?? kept ?? 'detail'
+			}
+			return views
+		},
+		targets() {
+			const available = new Set(this.composeApps.map(app => app.name))
+			return Object.fromEntries(this.apiWidgets.map((widget) => {
+				const name = this.configuredTargets[widget.name]
+				return [widget.name, available.has(name) ? name : '']
+			}))
+		},
+		standaloneCards() {
+			return this.shownCards.filter(widget => !this.targets[widget.name])
+		},
 		shownCards() {
 			if (!Array.isArray(this.savedWidgets))
 				return []
@@ -976,38 +1022,66 @@ export default {
 		},
 		// The order and what is hidden, as the settings of this page have them now. They go over the choice as the box has it at this
 		// moment, where the widgets of the classic home keep their places. Nothing is written when that choice cannot be read.
-		widgetsChanged(listed) {
-			if (!Array.isArray(listed))
+		// `listed` is the list, or what makes it when its turn comes (after the saves before it are written; null when the page cannot say
+		// it then). `chosen` names the apps whose view this change sets (oneViewPerApp). Resolves to the list once written.
+		widgetsChanged(listed, chosen = []) {
+			if (!Array.isArray(listed) && typeof listed !== 'function')
 				return
-			const serial = ++this.widgetsSerial
+			// every change is written, in turn, and says when it is refused: a later one (a view chosen on a card) does not always hold
+			// this one (a placement)
 			this.widgetsSave = this.widgetsSave.then(async () => {
-				// a later change is on its way with all of this one: it alone is written
-				if (serial !== this.widgetsSerial)
-					return
 				try {
 					const res = await this.$api.users.getCustomStorage('widgets_config')
 					// a choice that was never saved is an empty one
-					const saved = res?.status === 200 && res.data === '' ? [] : res?.data?.data
+					const empty = res?.data === '' || (res?.data?.success === 200 && res.data.data === '')
+					const saved = res?.status === 200 && empty ? [] : res?.data?.data
 					if (!Array.isArray(saved))
 						throw new Error('not a list')
-					const full = withAbsent(listed, saved.filter(item => typeof item?.name === 'string'), listed.map(item => item.name))
+					const list = typeof listed === 'function' ? listed() : listed
+					if (!Array.isArray(list))
+						throw new Error('the page cannot say its layout')
+					const stored = saved.filter(item => typeof item?.name === 'string')
+					const full = oneViewPerApp(withAbsent(list, stored, list.map(item => item.name)), stored, list, chosen)
 					if ((await this.$api.users.setCustomStorage('widgets_config', full))?.data?.success !== 200)
 						throw new Error('not saved')
-					if (serial !== this.widgetsSerial)
-						return
+					// written: the page holds what the account holds, even when a later change is on its way (it may be refused)
 					this.savedSerial++
 					this.savedWidgets = full
 					// a card that was hidden until now has never been read
 					this.loadCards()
+					return list
 				} catch {
-					if (serial !== this.widgetsSerial)
-						return
 					// the settings go back to what is saved
 					this.savedWidgets = Array.isArray(this.savedWidgets) ? [...this.savedWidgets] : this.savedWidgets
 					this.$buefy.toast.open({ message: this.$t('The dashboard\'s settings could not be saved.'), type: 'is-danger', duration: 5000 })
 				}
 			})
 			return this.widgetsSave
+		},
+		// How the card of `app` shows its widgets: drawn at once, then kept with the account's layout. While that layout cannot be read
+		// nothing is written over it: the choice lasts as long as the page.
+		async setAppView(app, view) {
+			// this call's own choice: a later one for the app, even of the same view, is another (raw: a proxy would not be the same object)
+			const choice = markRaw({ view })
+			this.viewsChosen = { ...this.viewsChosen, [app]: choice }
+			if (!Array.isArray(this.savedWidgets))
+				return
+			// made when its turn comes: a placement saved just before is in it; nothing when the layout could not be read again meanwhile
+			await this.saveLayout(() => Array.isArray(this.savedWidgets) ? savedLayout(this.layoutCards, this.configuredTargets, this.appViews) : null, [app])
+			// saved, the layout has it; refused, the card shows what the account keeps (a choice saved meanwhile included). A later
+			// choice for the app, still on its way, is left alone.
+			if (this.viewsChosen[app] === choice)
+				this.viewsChosen = { ...this.viewsChosen, [app]: undefined }
+		},
+		// The layout written with the widgets placed on apps and how their cards show them. Once the account has it, what an earlier
+		// build kept in this browser for those widgets and apps is removed: only for them, not for one this layout does not name.
+		async saveLayout(make, chosen) {
+			const list = await this.widgetsChanged(make, chosen)
+			if (list) {
+				forgetBrowserChoice(this.$store.state.user?.id, list)
+				this.browserTargets = browserTargets(this.$store.state.user?.id)
+			}
+			return list
 		},
 		// a hidden card is not asked for
 		cardsToProbe(list) {
@@ -1116,12 +1190,12 @@ export default {
 					canCancel: ['escape'],
 					scroll: 'keep',
 					animation: 'zoom-in',
-					props: { cards: this.layoutCards, order: this.available, searchBar: Boolean(this.$store.state.searchEngineSwitch), unread: !Array.isArray(this.savedWidgets) },
+					props: { apps: this.composeApps, targets: this.configuredTargets, cards: this.layoutCards, order: this.available, searchBar: Boolean(this.$store.state.searchEngineSwitch), unread: !Array.isArray(this.savedWidgets) },
 					events: {
-						save: ({ layout, searchBar }) => {
-							this.widgetsChanged(savedLayout(layout))
+						save: async ({ layout, searchBar, targets }) => {
 							if (searchBar !== Boolean(this.$store.state.searchEngineSwitch))
 								this.$emit('searchBarChange', searchBar)
+							await this.saveLayout(() => savedLayout(layout, targets ?? this.configuredTargets, this.appViews))
 						},
 					},
 				})

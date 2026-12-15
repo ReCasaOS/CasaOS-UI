@@ -4303,6 +4303,7 @@
   "by {owner}": "par {owner}",
   "Confirm": "Confirmer",
   "The module did not answer. Try again.": "Le module n'a pas répondu. Réessayez.",
+  "App tiles": "Tuiles des applications",
   "API widgets": "Widgets API",
   "Cards of the dashboard that the box fills by reading an address you choose.": "Des cartes du tableau de bord que la box remplit en lisant une adresse que vous choisissez.",
   "This box does not know the API widgets yet: update it.": "Cette box ne connaît pas encore les widgets API : mettez-la à jour.",

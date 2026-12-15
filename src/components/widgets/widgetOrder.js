@@ -21,8 +21,16 @@ export const MODULE_WIDGET = /^(?:module:[a-z][a-z0-9-]{0,31}|custom:[a-z0-9]{8}
 export const isCompact = widget => widget?.size === 'compact' && typeof widget.name === 'string' && widget.name.startsWith('custom:')
 // Where the new home draws a card when it is not where the card goes by itself: `zone`, kept as saved. Only the new home reads it.
 export const ZONES = ['top', 'side', 'below']
+// How the card of an app draws the API widgets placed on it, when not in detail (the default, never saved).
+export const APP_VIEWS = ['compact', 'off']
 const placed = widget => (ZONES.includes(widget?.zone) ? { zone: widget.zone } : {})
-const sized = widget => ({ ...(isCompact(widget) ? { size: 'compact' } : {}), ...placed(widget) })
+// An API widget drawn on the card of a Compose app keeps that app's name in `app`, and how the card shows it in `view` (homeLayout.js).
+export function onApp(widget) {
+	if (!String(widget?.name).startsWith('custom:') || typeof widget.app !== 'string' || !widget.app)
+		return {}
+	return { app: widget.app, ...(APP_VIEWS.includes(widget.view) ? { view: widget.view } : {}) }
+}
+const sized = widget => ({ ...(isCompact(widget) ? { size: 'compact' } : {}), ...placed(widget), ...onApp(widget) })
 
 export function combineWidgetSettings(shipped, saved) {
 	const known = new Map(shipped.map(widget => [widget.name, widget]))

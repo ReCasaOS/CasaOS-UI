@@ -1,5 +1,5 @@
 <template>
-	<div :class="{ 'is-compact': compact }" :role="compact ? 'button' : undefined" :tabindex="compact ? 0 : undefined" class="common-card is-flex is-align-items-center is-justify-content-center  app-card"
+	<div :class="{ 'is-compact': compact, 'has-readings': apiWidgets.length > 0 }" :role="compact ? 'button' : undefined" :tabindex="compact ? 0 : undefined" class="common-card is-flex is-align-items-center is-justify-content-center  app-card"
 		@click="compact && openFromCard($event)" @keydown.enter.self="compact && openFromCard($event)" @mouseleave="hover = true" @mouseover="onOver">
 		<!-- compact (beta dashboard): the whole card opens the app, not only its icon -->
 		<!-- the icon is beside the name there, so a badge of words on it is drawn over the name (CasaOS#300): the chip says it.
@@ -280,6 +280,7 @@
 					</div>
 				</div>
 			</b-tooltip>
+			<AppReadings v-if="apiWidgets.length" :app="item.name" :widgets="apiWidgets" />
 			<!-- Card Content End -->
 		</div>
 	</div>
@@ -316,6 +317,7 @@ import { backupStatus, refresh as refreshBackupStatus } from '@/service/backupSt
 import { publicShare, refresh as refreshPublicShare } from '@/service/publicShare'
 import updates from '@/service/updates'
 import { refresh as refreshVulnScan, vulnScan } from '@/service/vulnScan'
+import AppReadings from './AppReadings.vue'
 import { offerUpdate } from './appUpdaters'
 import BackupAppModal from './BackupAppModal.vue'
 import ContainerDetailPanel from './ContainerDetailPanel.vue'
@@ -350,10 +352,12 @@ export default {
 	components: {
 		CTooltip: cTooltip,
 		BackupBadge,
+		AppReadings,
 	},
 	mixins: [business_ShowNewAppTag, business_OpenThirdApp, business_LinkApp, commonI18n],
 	inject: ['homeShowFiles', 'openAppStore'],
 	props: {
+		apiWidgets: { type: Array, default: () => [] },
 		item: {
 			type: Object,
 		},
@@ -2355,6 +2359,10 @@ export default {
 
 // beta dashboard: a row, not a square
 .app-card.is-compact {
+  &.has-readings .action-btn {
+    top: 2rem;
+  }
+
   // the proposal's chip: the accent of the beta dashboard, over the card's top right corner
   .update-chip.is-critical {
     background: #dc2626;
