@@ -4971,5 +4971,8 @@
   "More than one schedule backs up the same app to the same destination ({targets}). They share one history and one retention, so they are not two separate backups. Save anyway?": "More than one schedule backs up the same app to the same destination ({targets}). They share one history and one retention, so they are not two separate backups. Save anyway?",
   "Eg: http://192.168.1.1:5000 or https://www.google.com": "E.g. http://192.168.1.1:5000 or https://www.google.com",
   "Link": "Link",
-  "Invalid address, edit it": "Invalid address, edit it"
+  "Invalid address, edit it": "Invalid address, edit it",
+  "Reserved for the system: {size} ({percent} %)": "Reserved for the system: {size} ({percent} %)",
+  "Reserved for the system: at least {size} ({percent} %)": "Reserved for the system: at least {size} ({percent} %)",
+  "Space ext4 keeps for root. Useful on the system disk, often not needed on a data disk.": "Space ext4 keeps for root. Useful on the system disk, often not needed on a data disk."
 }

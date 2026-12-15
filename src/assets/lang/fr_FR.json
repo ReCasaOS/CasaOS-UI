@@ -4972,5 +4972,8 @@
   "More than one schedule backs up the same app to the same destination ({targets}). They share one history and one retention, so they are not two separate backups. Save anyway?": "Plusieurs planifications sauvegardent la même app vers la même destination ({targets}). Elles partagent un seul historique et une seule rétention : ce ne sont pas deux sauvegardes distinctes. Enregistrer quand même ?",
   "Eg: http://192.168.1.1:5000 or https://www.google.com": "Ex : http://192.168.1.1:5000 ou https://www.google.com",
   "Link": "Lien",
-  "Invalid address, edit it": "Adresse invalide, modifiez-la"
+  "Invalid address, edit it": "Adresse invalide, modifiez-la",
+  "Reserved for the system: {size} ({percent} %)": "Réservé au système : {size} ({percent} %)",
+  "Reserved for the system: at least {size} ({percent} %)": "Réservé au système : au moins {size} ({percent} %)",
+  "Space ext4 keeps for root. Useful on the system disk, often not needed on a data disk.": "Espace que ext4 garde pour root. Utile sur le disque système, souvent inutile sur un disque de données."
 }
