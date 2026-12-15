@@ -39,4 +39,18 @@ describe('a desktop as a file', () => {
 		const result = importLayout(exportLayout(layout, 'anna').text, null)
 		expect(result.layout.desktop.items).toHaveLength(2)
 	})
+
+	it('reads a file saved before blocks could move, with every block in its own place', () => {
+		const old = JSON.stringify({ version: 1, desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] }, folders: {}, rev: 3 })
+		const result = importLayout(old, null)
+		expect(result.ok).toBe(true)
+		expect(result.layout.places).toEqual({})
+	})
+
+	it('carries where the blocks were moved, still as version 1', () => {
+		const moved = { ...layout, places: { clock: { col: 1, row: 0 }, cards: { col: 4, row: 2 } } }
+		const { text } = exportLayout(moved, 'anna')
+		expect(JSON.parse(text).version).toBe(1)
+		expect(importLayout(text, new Set(['jellyfin'])).layout.places).toEqual({ clock: { col: 1, row: 0 }, cards: { col: 4, row: 2 } })
+	})
 })

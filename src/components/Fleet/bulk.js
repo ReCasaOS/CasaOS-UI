@@ -58,7 +58,12 @@ export const actions = {
 	box: {
 		update: row => relay(row.id, 'post', '/v1/sys/update'),
 		packages: row => relay(row.id, 'post', '/v1/sys/packages/update'),
+		// the box's own power routes, as its dashboard calls them
+		restart: row => relay(row.id, 'put', '/v1/sys/state/restart'),
+		shutdown: row => relay(row.id, 'put', '/v1/sys/state/off'),
 		apps: (row, ids) => relay(row.id, 'post', '/v2/app_management/compose/updates', { data: { ids } }),
+		// the box installs the app `app` of its own store; only the name is sent
+		install: (row, app) => relay(row.id, 'post', `/v2/app_management/apps/${enc(app)}/install`),
 		// every enabled schedule of the box now; the box answers 202 with what it started and what it refused
 		backupNow: row => forceRun(row, {}).then(refusals),
 		backupOne: (row, { app, destination }) => forceRun(row, { app, destination }).then(refusals),

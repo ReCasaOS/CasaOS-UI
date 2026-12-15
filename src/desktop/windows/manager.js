@@ -41,7 +41,7 @@ export function snapZone(x, y, width, height) {
 	return null
 }
 
-const SIZES = { app: [760, 480], folder: [470, 330], files: [900, 560], page: [1000, 640] }
+const SIZES = { app: [760, 480], folder: [470, 330], monitor: [1080, 680], files: [900, 560], page: [1000, 640] }
 
 /**
  * @param {{ width: number, height: number }} viewport the desktop's size
@@ -114,6 +114,11 @@ export function createWindowManager({ width, height, onSettle = () => {} }) {
 			restore: null,
 		}
 		clamp(win)
+		// a new window, not one put back where it was, opens whole on the screen: its buttons in reach
+		if (!box) {
+			win.x = Math.max(0, Math.min(win.x, state.width - win.w))
+			win.y = Math.max(0, Math.min(win.y, state.height - TASKBAR - win.h))
+		}
 		state.list.push(win)
 		// through raise, as every window that comes forward: the layers are numbered again in time
 		raise(win)

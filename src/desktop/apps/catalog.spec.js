@@ -29,16 +29,29 @@ describe('the tools an account may open', () => {
 		expect(toolsFor(reader).map(tool => tool.ref)).not.toContain('tool:storage')
 	})
 
-	it('is all eight for the owner', () => {
+	it('is all but the optional services\' for the owner', () => {
 		expect(toolsFor(owner).map(tool => tool.ref).sort()).toEqual(
-			['tool:appstore', 'tool:files', 'tool:logs', 'tool:stats', 'tool:storage', 'tool:terminal', 'tool:vms'],
+			['tool:appstore', 'tool:backups', 'tool:files', 'tool:logs', 'tool:monitor', 'tool:stats', 'tool:storage', 'tool:terminal', 'tool:vms'],
 		)
+	})
+
+	it('has the System monitor for an account with the system right only', () => {
+		expect(toolsFor({ ...family, canReadModule: m => m === 'system' }).map(tool => tool.ref)).toContain('tool:monitor')
+		expect(toolsFor(family).map(tool => tool.ref)).not.toContain('tool:monitor')
 	})
 })
 
 describe('the address of an app', () => {
 	it('is the box with the app\'s port and page', () => {
 		expect(appUrl(jellyfin, '192.168.1.5')).toBe('http://192.168.1.5:8096/')
+	})
+
+	it('takes a bare IPv6 hostname that is the box itself for the dashboard', () => {
+		expect(appUrl({ ...jellyfin, hostname: 'fd00::5', port: '', index: '' }, '[fd00::5]')).toBe(null)
+	})
+
+	it('brackets an IPv6 host', () => {
+		expect(appUrl({ ...jellyfin, hostname: 'fd00::5', port: '8080', index: '' }, '192.168.1.5')).toBe('http://[fd00::5]:8080')
 	})
 
 	it('is the app\'s own host when it has one', () => {
@@ -255,5 +268,13 @@ describe('the older apps the Classic dashboard shows', () => {
 		const refs = legacy => buildCatalog({ grid: [v1, loose], links: [], getters, lang: 'en_us', baseIp: 'box', legacy }).filter(app => app.kind !== 'tool').map(app => app.ref)
 		expect(refs(true)).toEqual(['oldapp', 'portainer'])
 		expect(refs(false)).toEqual([])
+	})
+})
+
+describe('the optional services\' tools', () => {
+	it('are listed where the service was found', () => {
+		const refs = found => buildCatalog({ grid: [], links: [], getters: owner, lang: 'en_us', baseIp: '10.0.0.2', found }).map(app => app.ref)
+		expect(refs({ security: true })).toContain('tool:security')
+		expect(refs()).not.toContain('tool:security')
 	})
 })

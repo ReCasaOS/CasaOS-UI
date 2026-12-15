@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { flushPromises, mount } from '@vue/test-utils'
 import Buefy from 'buefy'
 import { describe, expect, it, vi } from 'vitest'
+import { createRouter, createWebHashHistory } from 'vue-router'
 import i18n from '@/plugins/i18n'
 import DesktopWindow from './DesktopWindow.vue'
 import { createWindowManager } from './manager'
@@ -198,6 +199,7 @@ describe('a tool\'s own page in a window', () => {
 		expect(frame.attributes('src')).toBe('/#/terminal')
 		const listeners = {}
 		const view = {
+			history: { pushState() {}, replaceState() {} },
 			location: { hash: '#/terminal' },
 			addEventListener: (name, fn) => {
 				listeners[name] = fn
@@ -208,5 +210,96 @@ describe('a tool\'s own page in a window', () => {
 		view.location.hash = '#/'
 		listeners.hashchange()
 		expect(wm.list).toHaveLength(0)
+	})
+
+	// The X of a built-in page is a router.push('/'), which goes through history.pushState: that
+	// fires no hashchange, so this drives a real router rather than the listener by hand
+	it('closes when the page\'s own close button sends its router home', async () => {
+		window.location.hash = '#/stats'
+		const page = { render: () => null }
+		const router = createRouter({ history: createWebHashHistory(), routes: [{ path: '/', component: page }, { path: '/stats', component: page }] })
+		await router.push('/stats')
+		const wm = createWindowManager({ width: 1440, height: 900 })
+		wm.open({ ref: 'tool:stats', title: 'Statistics', kind: 'page', url: '/#/stats' })
+		const wrapper = mount(DesktopWindow, {
+			props: { win: wm.list[0], wm, focused: true, openTab: vi.fn() },
+			global: { plugins: [Buefy, i18n], mocks: { $store: { getters: { canWrite: true } } } },
+		})
+		wrapper.vm.watchPage({ target: { contentWindow: window } })
+		expect(wm.list).toHaveLength(1)
+		await router.push('/')
+		expect(wm.list).toHaveLength(0)
+		delete window.history.pushState
+		delete window.history.replaceState
+	})
+})
+
+// CasaOS#342: a page's window shows its own background and a spinner, never the frame's blank page
+describe('a tool\'s page while it loads', () => {
+	function pageWindow() {
+		const wm = createWindowManager({ width: 1440, height: 900 })
+		wm.open({ ref: 'tool:appstore', title: 'App Store', kind: 'page', url: '/#/appstore' })
+		return mount(DesktopWindow, {
+			props: { win: wm.list[0], wm, focused: true, openTab: vi.fn() },
+			global: { plugins: [Buefy, i18n], mocks: { $store: { getters: { canWrite: true } } } },
+		})
+	}
+
+	it('keeps the frame hidden until the page\'s first screen is resolved and painted', async () => {
+		const wrapper = pageWindow()
+		expect(wrapper.find('iframe').classes()).toContain('is-waiting')
+		expect(wrapper.find('.dk-win-body').classes()).toContain('is-loading')
+		let ready
+		const isReady = vi.fn(() => new Promise((resolve) => {
+			ready = resolve
+		}))
+		// the page's shown text, as the window reads it (innerText)
+		const body = { innerText: '' }
+		const frame = {
+			contentDocument: { body, querySelector: () => ({ __vue_app__: { config: { globalProperties: { $router: { isReady } } } } }) },
+			contentWindow: { requestAnimationFrame: fn => fn() },
+		}
+		const shown = wrapper.vm.showPageWhenReady(frame)
+		await flushPromises()
+		expect(wrapper.vm.pageShown).toBe(false)
+		ready()
+		// the router is ready, the page still blank (the App Store fetching its list): still hidden
+		await new Promise(resolve => setTimeout(resolve, 250))
+		expect(wrapper.vm.pageShown).toBe(false)
+		// eslint-disable-next-line unicorn/prefer-dom-node-text-content
+		body.innerText = 'App Store'
+		await shown
+		await flushPromises()
+		expect(wrapper.find('iframe').classes()).not.toContain('is-waiting')
+		expect(wrapper.find('.dk-win-body').classes()).not.toContain('is-loading')
+	})
+
+	it('shows a frame it cannot look into at once', async () => {
+		const wrapper = pageWindow()
+		await wrapper.vm.showPageWhenReady({ get contentDocument() {
+			throw new Error('cross-origin')
+		} })
+		await flushPromises()
+		expect(wrapper.vm.pageShown).toBe(true)
+	})
+
+	it('shows a page that never loads once 8 s are over, without waiting for its load', async () => {
+		vi.useFakeTimers()
+		const wrapper = pageWindow()
+		await vi.advanceTimersByTimeAsync(7900)
+		expect(wrapper.vm.pageShown).toBe(false)
+		await vi.advanceTimersByTimeAsync(200)
+		expect(wrapper.vm.pageShown).toBe(true)
+		vi.useRealTimers()
+	})
+
+	it('stops the fallback when the window closes', () => {
+		vi.useFakeTimers()
+		const wrapper = pageWindow()
+		const { vm } = wrapper
+		wrapper.unmount()
+		vi.advanceTimersByTime(9000)
+		expect(vm.pageShown).toBe(false)
+		vi.useRealTimers()
 	})
 })

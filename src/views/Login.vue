@@ -133,6 +133,7 @@
 <script>
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import RecoveryCodesList from '@/components/account/RecoveryCodesList.vue'
+import { learnGround } from '@/desktop/ground'
 import { afterLogin } from '@/router/afterLogin'
 import { getPasskey, isBrowserError, isCancel, passkeyUnavailable } from '@/service/passkey'
 
@@ -344,7 +345,7 @@ export default {
 		},
 		async finishLogin(data) {
 			this.keepSignIn(data)
-			this.enter()
+			await this.enter()
 		},
 		keepSignIn(data) {
 			localStorage.setItem('access_token', data.token.access_token)
@@ -356,7 +357,7 @@ export default {
 			this.$store.commit('SET_ACCESS_TOKEN', data.token.access_token)
 			this.$store.commit('SET_REFRESH_TOKEN', data.token.refresh_token)
 		},
-		enter() {
+		async enter() {
 			// Straight to the dashboard. This used to await the system version first
 			// and store it for the router guard: the session was already written, so
 			// a version call that failed threw out of here BEFORE the navigation and
@@ -364,7 +365,10 @@ export default {
 			// not knowing it. The minute after an update is precisely when the core
 			// is still restarting and that call fails, and signing in again once it
 			// answered is what made an update cost two logins.
-			this.$router.push(afterLogin(this.$route?.query?.redirect))
+			// What is under the home (Desktop mode's scene or the wallpaper) is asked first, so
+			// its first frame is the right one (CasaOS#342); that never throws, and waits 1.5 s at most.
+			await learnGround(this.$api, this.$store)
+			await this.$router.push(afterLogin(this.$route?.query?.redirect))
 		},
 		showError(err) {
 			this.message = this.$t(err.response?.data?.message || err.message)

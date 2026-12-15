@@ -1,7 +1,9 @@
 // What the desktop keeps in the browser for an account (its layout, its app list, its notices) is
 // forgotten when it signs out: the next person on this browser does not find it. The device's look
 // (bigger text, contrast, light mode) is the device's, and stays.
-const PER_ACCOUNT = ['recasaos.desktop.layout.', 'recasaos.desktop.apps.', 'recasaos.desktop.notices.', 'recasaos.desktop.noFrame']
+const SCENE = 'recasaos.desktop.scene.'
+export const desktopSceneKey = username => `${SCENE}${username}`
+const PER_ACCOUNT = [SCENE, 'recasaos.desktop.layout.', 'recasaos.desktop.apps.', 'recasaos.desktop.notices.', 'recasaos.desktop.noFrame']
 // what else forgets with it (the layout's saves waiting to be sent): registered by those modules
 const listeners = new Set()
 

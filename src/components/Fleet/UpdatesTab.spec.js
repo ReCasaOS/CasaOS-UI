@@ -8,7 +8,7 @@ import { fleetApi } from '@/service/fleet'
 import UpdatesTab from './UpdatesTab.vue'
 
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
-vi.mock('@/service/fleet', () => ({ fleetApi: { status: vi.fn(), relay: vi.fn() } }))
+vi.mock('@/service/fleet', () => ({ fleetApi: { status: vi.fn(), relay: vi.fn(), waiting: vi.fn(), wait: vi.fn(), cancelWaiting: vi.fn() } }))
 
 const A = { id: 'a', name: 'Home', self: true, online: true }
 const B = { id: 'b', name: 'Shop', self: false, online: true }
@@ -54,6 +54,7 @@ describe('the Updates tab', () => {
 		document.body.innerHTML = ''
 		vi.clearAllMocks()
 		fleetApi.status.mockResolvedValue({ data: { data: { role: 'master', master: { address: 'https://m', boxes: [A, B] } } } })
+		fleetApi.waiting.mockResolvedValue({ data: { data: { waiting: [] } } })
 		serve()
 	})
 	afterEach(() => {
@@ -70,6 +71,17 @@ describe('the Updates tab', () => {
 		expect(rowOf('Shop').text()).toContain('Waiting')
 		expect(rowOf('Shop').text()).toContain('2 apps to update')
 		expect(rowOf('Home').text()).toContain('Update the master from its own settings')
+	})
+
+	it('filters the boxes by name, and a box the search hides is no longer acted on', async () => {
+		await mountTab()
+		await check(rowOf('Shop'))
+		await wrapper.find('input.fleet-search').setValue('hom')
+		expect(rows().map(r => r.text())).toEqual([expect.stringContaining('Home')])
+		expect(toolbarButton('Update packages').text()).toContain('(0)')
+		await wrapper.find('input.fleet-search').setValue('')
+		expect(rows()).toHaveLength(2)
+		expect(toolbarButton('Update packages').text()).toContain('(0)')
 	})
 
 	it('excludes the master\'s own row from "Update ReCasaOS"', async () => {
@@ -202,5 +214,58 @@ describe('the Updates tab', () => {
 		await flushPromises()
 		expect(rowOf('Shop').find('.fleet-result').text()).toBe('Refused: a backup is running')
 		expect(rowOf('Home').text()).toContain('Updating…')
+	})
+
+	describe('an update that waits for an offline box', () => {
+		const C = { id: 'c', name: 'Cabin', self: false, online: false }
+		const queued = { id: 'w1', box: 'c', method: 'POST', path: '/v1/sys/update', created: '2026-12-15T10:00:00Z', expires: '2026-12-22T10:00:00Z' }
+		beforeEach(() => {
+			fleetApi.status.mockResolvedValue({ data: { data: { role: 'master', master: { address: 'https://m', boxes: [A, B, C] } } } })
+		})
+
+		it('is offered on an offline box only, and asked after a confirmation', async () => {
+			fleetApi.wait.mockResolvedValue({ data: { data: queued } })
+			await mountTab()
+			expect(rowOf('Shop').text()).not.toContain('Update when it is back')
+			expect(rowOf('Home').text()).not.toContain('Update when it is back')
+			await rowOf('Cabin').findAll('button').find(b => b.text() === 'Update when it is back').trigger('click')
+			await flushPromises()
+			expect(document.querySelector('.dialog').textContent).toContain('It waits 7 days')
+			expect(fleetApi.wait).not.toHaveBeenCalled()
+			fleetApi.waiting.mockResolvedValue({ data: { data: { waiting: [queued] } } })
+			dialogButton('Update when it is back').click()
+			await flushPromises()
+			expect(fleetApi.wait).toHaveBeenCalledWith('c', 'POST', '/v1/sys/update')
+			expect(rowOf('Cabin').text()).toContain('Update waiting for the box, until')
+			expect(relayCalls('c', 'post')).toEqual([])
+		})
+
+		it('says the box refused to queue it on its row', async () => {
+			fleetApi.wait.mockRejectedValue(failure(409, { message: 'the box is online: send the action now' }))
+			await mountTab()
+			await rowOf('Cabin').findAll('button').find(b => b.text() === 'Update when it is back').trigger('click')
+			await flushPromises()
+			dialogButton('Update when it is back').click()
+			await flushPromises()
+			expect(rowOf('Cabin').find('.fleet-result').text()).toContain('the box is online: send the action now')
+		})
+
+		it('can be cancelled while it waits', async () => {
+			fleetApi.waiting.mockResolvedValue({ data: { data: { waiting: [queued] } } })
+			fleetApi.cancelWaiting.mockResolvedValue({})
+			await mountTab()
+			expect(rowOf('Cabin').text()).not.toContain('Update when it is back')
+			fleetApi.waiting.mockResolvedValue({ data: { data: { waiting: [] } } })
+			await rowOf('Cabin').findAll('button').find(b => b.text() === 'Cancel').trigger('click')
+			await flushPromises()
+			expect(fleetApi.cancelWaiting).toHaveBeenCalledWith('w1')
+			expect(rowOf('Cabin').text()).toContain('Update when it is back')
+		})
+
+		it('is not offered by a master whose core cannot make an update wait', async () => {
+			fleetApi.waiting.mockRejectedValue(failure(400, {}))
+			await mountTab()
+			expect(rowOf('Cabin').text()).not.toContain('Update when it is back')
+		})
 	})
 })

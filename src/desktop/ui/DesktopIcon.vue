@@ -9,9 +9,11 @@
 		<span v-else-if="app" class="dk-icon-tile">
 			<AppTile :app="app" :size="size" />
 			<!-- a stopped app needs no mark: its tile is grey -->
-			<span v-if="badge && badge.kind !== 'stopped'" aria-hidden="true" class="dk-badge" :class="`is-${badge.kind}`">
+			<span v-if="badge?.kind && badge.kind !== 'stopped'" aria-hidden="true" class="dk-badge" :class="`is-${badge.kind}`">
 				<svg v-if="badge.kind === 'update'" height="10" viewBox="0 0 12 12" width="10"><path d="M6 10V2.5M2.8 5.5 6 2.3l3.2 3.2" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" /></svg>
 			</span>
+			<!-- its backups, said in the button's own words below -->
+			<BackupBadge v-if="badge?.backup" :kind="badge.backup.kind" :title="badge.backup.title" aria-hidden="true" class="dk-backup-mark" />
 			<span v-if="tab" aria-hidden="true" class="dk-tab-mark">
 				<svg height="9" viewBox="0 0 10 10" width="9"><path d="M3 1h6v6M9 1 1.5 8.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" /></svg>
 			</span>
@@ -24,11 +26,12 @@
 
 <script>
 // One icon on the desktop or in a folder: an app (its tile) or a folder (four of its apps, small).
+import BackupBadge from '@/components/backup/BackupBadge.vue'
 import AppTile from './AppTile.vue'
 
 export default {
 	name: 'DesktopIcon',
-	components: { AppTile },
+	components: { AppTile, BackupBadge },
 	props: {
 		app: { type: Object, default: null },
 		folder: { type: Object, default: null }, // { name, apps: DesktopApp[] }
@@ -48,7 +51,10 @@ export default {
 			return this.folder.apps.slice(0, 4)
 		},
 		badgeWords() {
-			return this.badge && this.app ? this.$t(this.badge.words, { app: this.app.title }) : ''
+			if (!this.badge || !this.app)
+				return ''
+			const state = this.badge.words ? this.$t(this.badge.words, { app: this.app.title }) : ''
+			return [state, this.badge.backup?.title].filter(Boolean).join(', ')
 		},
 		hint() {
 			const words = [this.badgeWords, this.tab ? this.$t('Opens in a new tab') : ''].filter(Boolean).join(', ')
@@ -114,6 +120,12 @@ export default {
 	box-sizing: border-box;
 	border: 2px solid var(--dk-ground);
 	border-radius: 50%;
+}
+
+.dk-backup-mark {
+	position: absolute;
+	left: -5px;
+	bottom: -5px;
 }
 
 /* the corner arrow of an app that opens in a new tab */

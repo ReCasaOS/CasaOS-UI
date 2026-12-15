@@ -26,15 +26,16 @@ export function fleetApplication() {
 }
 
 // Whether this box is the master of a fleet. Asked once, until the role changes (forgetFleet). A core without
-// the route (404) is not one, and is not asked again; any other failure is asked again next time.
+// the route (404) is not one, and is not asked again; any other failure answers null and is asked again next time.
 export function hasFleet() {
 	if (!probe) {
 		// the HTTP client is loaded here, not at the top: the app grid imports this file
 		probe = import('@/service/fleet').then(({ fleetApi }) => fleetApi.status()).then(res => res?.data?.data?.role === 'master').catch((e) => {
-			if (e?.response?.status !== 404) {
-				probe = null
+			if (e?.response?.status === 404) {
+				return false
 			}
-			return false
+			probe = null
+			return null
 		})
 	}
 	return probe

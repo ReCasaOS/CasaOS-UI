@@ -29,6 +29,9 @@
 				<b-tab-item :label="$t('Backups')" value="backups">
 					<backups-tab v-if="tab === 'backups'" />
 				</b-tab-item>
+				<b-tab-item :label="$t('Journal')" value="journal">
+					<journal-tab v-if="tab === 'journal'" />
+				</b-tab-item>
 			</b-tabs>
 		</section>
 	</div>
@@ -39,13 +42,14 @@ import DocsButton from '@/components/basicComponents/DocsButton.vue'
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
 import BackupsTab from './BackupsTab.vue'
 import ContainersTab from './ContainersTab.vue'
+import JournalTab from './JournalTab.vue'
 import OverviewTab from './OverviewTab.vue'
 import UpdatesTab from './UpdatesTab.vue'
 import VmsTab from './VmsTab.vue'
 
 export default {
 	name: 'FleetPage',
-	components: { DocsButton, NewTabButton, OverviewTab, ContainersTab, VmsTab, UpdatesTab, BackupsTab },
+	components: { DocsButton, NewTabButton, OverviewTab, ContainersTab, VmsTab, UpdatesTab, BackupsTab, JournalTab },
 	emits: ['close'],
 	data() {
 		return {

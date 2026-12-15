@@ -24,7 +24,7 @@
 					<svg aria-hidden="true" height="12" viewBox="0 0 12 12" width="12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.4" /></svg>
 				</button>
 			</div>
-			<div class="dk-win-body" :class="{ 'is-busy': busy }">
+			<div class="dk-win-body" :class="{ 'is-busy': busy, 'is-loading': win.kind === 'page' && !pageShown }">
 				<div v-if="win.kind === 'app' && refused" class="dk-win-refused">
 					<p>{{ refusal }}</p>
 					<button class="dk-hover" type="button" @click="toTab">
@@ -32,7 +32,7 @@
 					</button>
 				</div>
 				<iframe v-else-if="win.kind === 'app'" allow="autoplay; fullscreen" referrerpolicy="no-referrer" :src="win.url" :title="win.title"></iframe>
-				<iframe v-else-if="win.kind === 'page'" allow="clipboard-write; fullscreen" :src="win.url" :title="win.title" @load="watchPage"></iframe>
+				<iframe v-else-if="win.kind === 'page'" allow="clipboard-write; fullscreen" :class="{ 'is-waiting': !pageShown }" :src="win.url" :title="win.title" @load="watchPage"></iframe>
 				<slot v-else />
 			</div>
 			<span v-if="!win.max && !win.snap" aria-hidden="true" class="dk-win-grip" @pointerdown.stop="startResize"></span>
@@ -74,7 +74,9 @@ export default {
 	},
 	data() {
 		// refused: the reason the box gave for the app's page not showing in a frame (AppIframe's)
-		return { busy: false, refused: null, zone: null, preview: null, previewTarget: null }
+		// pageShown: a page's frame is shown once its first screen is there (until then the window's own
+		// background and a spinner, never the frame's blank page nor a half-built one: CasaOS#342)
+		return { pageShown: false, busy: false, refused: null, zone: null, preview: null, previewTarget: null }
 	},
 	computed: {
 		refusal() {
@@ -89,9 +91,16 @@ export default {
 	mounted() {
 		if (this.win.kind === 'app')
 			this.check(this.win.url)
+		// a page that never fires load is shown 8 s after the window opens
+		if (this.win.kind === 'page') {
+			this.pageTimer = setTimeout(() => {
+				this.pageShown = true
+			}, 8000)
+		}
 	},
 	beforeUnmount() {
 		this.stop()
+		clearTimeout(this.pageTimer)
 	},
 	methods: {
 		// as the dashboard's own frame (AppIframe.check): the box asks the app whether it may be
@@ -114,10 +123,35 @@ export default {
 				// not an answer either way
 			}
 		},
+		// the page's router has resolved its first screen (its lazy page included), and the page shows
+		// something to read (the App Store fetches its list after that): two frames later the frame is
+		// shown. A frame that cannot be looked into is shown at once; any frame 8 s at the latest.
+		async showPageWhenReady(frame) {
+			const show = () => {
+				this.pageShown = true
+				clearTimeout(this.pageTimer)
+			}
+			clearTimeout(this.pageTimer)
+			const started = Date.now()
+			this.pageTimer = setTimeout(show, 8000)
+			try {
+				const doc = frame.contentDocument
+				await doc?.querySelector('#app')?.__vue_app__?.config.globalProperties.$router?.isReady()
+				// innerText, not textContent: only text the page shows counts, not a hidden screen reader's
+				while (!this.pageShown && !doc.body?.innerText?.trim() && Date.now() - started < 8000)
+					await new Promise(resolve => setTimeout(resolve, 100))
+				const view = frame.contentWindow
+				await new Promise(resolve => view.requestAnimationFrame(() => view.requestAnimationFrame(resolve)))
+			} catch {
+				// not ours to read: shown at once
+			}
+			show()
+		},
 		// a page of the dashboard's own (App Store, Terminal…) closes its window when it leaves its
 		// address: its own close button sends it to the dashboard's home page, which has no place here
 		watchPage(event) {
 			const frame = event.target
+			this.showPageWhenReady(frame)
 			const page = new URL(this.win.url, window.location.href).hash.split('?')[0]
 			try {
 				const view = frame.contentWindow
@@ -127,6 +161,14 @@ export default {
 				}
 				left()
 				view.addEventListener('hashchange', left)
+				// the page's router moves with pushState and replaceState, which fire no event
+				for (const name of ['pushState', 'replaceState']) {
+					const move = view.history[name]
+					view.history[name] = (...args) => {
+						move.apply(view.history, args)
+						left()
+					}
+				}
 			} catch {
 				// not the dashboard's own origin after all: nothing to watch
 			}
@@ -294,6 +336,7 @@ export default {
 }
 
 .dk-win-body {
+	position: relative;
 	flex: 1;
 	min-height: 0;
 	display: flex;
@@ -305,6 +348,36 @@ export default {
 	width: 100%;
 	border: 0;
 	background: rgb(var(--dk-well));
+}
+
+.dk-win-body iframe.is-waiting {
+	visibility: hidden;
+}
+
+/* while a page loads: the window's own background and a small spinner in its middle */
+.dk-win-body.is-loading::after {
+	content: '';
+	position: absolute;
+	top: calc(50% - 14px);
+	left: calc(50% - 14px);
+	width: 28px;
+	height: 28px;
+	border: 3px solid rgb(var(--dk-ink) / 0.18);
+	border-top-color: var(--dk-accent);
+	border-radius: 50%;
+	animation: dk-win-spin 0.8s linear infinite;
+}
+
+@keyframes dk-win-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.dk-win-body.is-loading::after {
+		animation: none;
+	}
 }
 
 .dk-win-body.is-busy iframe {

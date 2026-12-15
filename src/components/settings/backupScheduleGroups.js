@@ -25,12 +25,19 @@ export function backupSubject(properties, t, box = 'this box') {
 	return properties['app:name']
 }
 
-const SETTINGS = ['destination', 'every', 'at', 'weekday', 'keep', 'hold_still', 'enabled']
+// `name` is one of them: two cards with the same settings and two names stay two cards.
+const SETTINGS = ['name', 'destination', 'every', 'at', 'weekday', 'keep', 'hold_still', 'enabled']
+
+// What a card and its rows share. A box from before names sends none, and an empty name
+// means none: the server clears it.
+function settingsOf(source) {
+	return Object.fromEntries(SETTINGS.map(key => [key, key === 'name' ? String(source.name || '').trim() : source[key]]))
+}
 
 export function groupSchedules(schedules) {
 	const groups = new Map()
 	for (const schedule of schedules) {
-		const settings = Object.fromEntries(SETTINGS.map(key => [key, schedule[key]]))
+		const settings = settingsOf(schedule)
 		const key = JSON.stringify(settings)
 		if (!groups.has(key)) {
 			groups.set(key, { ...settings, apps: [], last_run: '' })
@@ -57,8 +64,27 @@ export function groupSchedules(schedules) {
 export function spreadGroups(groups) {
 	return groups.flatMap(group => group.apps.map(app => ({
 		app,
-		...Object.fromEntries(SETTINGS.map(key => [key, group[key]])),
+		...settingsOf(group),
 	})))
+}
+
+// The app and destination pairs that more than one card backs up. The server keeps one
+// history and one retention per pair, so two cards for one pair are not two backups.
+// Returns [{ app, destination }].
+export function sharedTargets(groups) {
+	const seen = new Set()
+	const shared = new Map()
+	for (const group of groups) {
+		for (const app of new Set(group.apps)) {
+			const key = JSON.stringify([app, group.destination])
+			if (seen.has(key)) {
+				shared.set(key, { app, destination: group.destination })
+			}
+			seen.add(key)
+		}
+	}
+
+	return [...shared.values()]
 }
 
 // A slot the box gives, "2026-11-07T03:00:00+01:00": `at` is a date whose local fields

@@ -8,6 +8,8 @@ export default {
 	name: 'ResultCell',
 	props: {
 		result: { type: Object, default: null },
+		// what a done row says instead of "Done", when the action only started something
+		done: { type: String, default: '' },
 	},
 	computed: {
 		text() {
@@ -15,7 +17,7 @@ export default {
 			switch (state) {
 				case 'done':
 					// a done row with a message: the box did part of it and refused the rest
-					return message ? this.$t('Done, but refused: {message}', { message }) : this.$t('Done')
+					return message ? this.$t('Done, but refused: {message}', { message }) : this.done || this.$t('Done')
 				case 'refused':
 					return this.$t('Refused: {reason}', { reason: message })
 				case 'offline':

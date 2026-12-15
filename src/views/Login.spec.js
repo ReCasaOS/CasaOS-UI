@@ -30,9 +30,9 @@ const session = {
 	user: { id: 1, username: 'root', totp_enabled: true },
 }
 
-function mountWithApi(login, verify2FA, query = {}) {
+function mountWithApi(login, verify2FA, query = {}, getCustomStorage) {
 	const $api = {
-		users: { login, verify2FA },
+		users: { login, verify2FA, getCustomStorage },
 		// Every other service is down, which is what the minute after an update looks
 		// like: the user service is back -- that is what the update dialog waited for --
 		// and the core is still restarting. Signing in must not depend on any of it.
@@ -69,6 +69,27 @@ describe('a login that lands', () => {
 		expect($router.push).toHaveBeenCalledWith('/')
 		expect(localStorage.getItem('access_token')).toBe('a')
 		expect(localStorage.getItem('refresh_token')).toBe('r')
+		wrapper.unmount()
+	})
+
+	it('keeps the sign-in button busy while the home is still being prepared', async () => {
+		const noSecondFactor = () => Promise.resolve({ data: { success: 200, data: { ...session, user: { ...session.user, totp_enabled: false } } } })
+		const { wrapper } = mountWithApi(noSecondFactor, undefined, {}, () => new Promise(() => {}))
+
+		await submitPassword(wrapper)
+
+		expect(wrapper.vm.signingIn).toBe(true)
+		wrapper.unmount()
+	})
+
+	it('keeps it busy while the router is still deciding where to go', async () => {
+		const noSecondFactor = () => Promise.resolve({ data: { success: 200, data: { ...session, user: { ...session.user, totp_enabled: false } } } })
+		const { wrapper, $router } = mountWithApi(noSecondFactor)
+		$router.push.mockReturnValue(new Promise(() => {}))
+
+		await submitPassword(wrapper)
+
+		expect(wrapper.vm.signingIn).toBe(true)
 		wrapper.unmount()
 	})
 })
@@ -444,6 +465,8 @@ describe.each(['beta', 'classic'])('sign in with a recovery code on the %s page'
 		expect(wrapper.findAll('input')).toHaveLength(0)
 		expect(toggle(wrapper).exists()).toBe(false)
 		await wrapper.findAll('button.button').find(b => b.text() === 'I have saved these codes').trigger('click')
+		// the sign-in asks what is under the home first (CasaOS#342)
+		await flushPromises()
 		expect($router.push).toHaveBeenCalledWith('/')
 		wrapper.unmount()
 	})

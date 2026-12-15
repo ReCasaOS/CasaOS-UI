@@ -6,6 +6,19 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@/router', () => ({ default: { replace: vi.fn(), push: vi.fn() } }))
 
 describe('the refusal toast with the real Buefy', () => {
+	// the folder picker tries each root this way (CasaOS#341)
+	it('says nothing about a refusal of a quiet call', async () => {
+		localStorage.setItem('access_token', 'a')
+		const { instance } = await import('./service')
+		instance.defaults.adapter = config => Promise.reject(Object.assign(new Error('403'), { config, response: { status: 403, data: { success: 10011 }, config } }))
+		const { default: folder } = await import('./folder')
+
+		await expect(folder.probe('/mnt')).rejects.toThrow('403')
+		await new Promise(resolve => setTimeout(resolve, 300))
+
+		expect(document.body.textContent).not.toContain('You do not have the right to do this.')
+	})
+
 	it('shows one translated toast in the page for a 403 of the Gateway', async () => {
 		localStorage.setItem('access_token', 'a')
 		const { instance } = await import('./service')

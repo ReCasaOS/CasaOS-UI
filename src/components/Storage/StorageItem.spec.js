@@ -208,3 +208,17 @@ describe('the storage of a Btrfs mirror', () => {
 		expect(labels).toContain('Remove')
 	})
 })
+
+describe('reserved space of an ext4 storage', () => {
+	const sda1 = { ...driveItem, size: 983351103488, usedSize: 8229834752, availSize: 965102444544 }
+
+	it('is said under the free space', () => {
+		const { wrapper } = storageItem(sda1)
+		expect(wrapper.text()).toMatch(/Reserved for the system: 9\.\d+ GB \(1 %\)/)
+	})
+
+	it('is not said for another filesystem, or without the used figure', () => {
+		expect(storageItem({ ...sda1, fsType: 'btrfs' }).wrapper.text()).not.toContain('Reserved for the system')
+		expect(storageItem({ ...sda1, usedSize: '' }).wrapper.text()).not.toContain('Reserved for the system')
+	})
+})

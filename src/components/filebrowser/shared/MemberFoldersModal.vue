@@ -31,11 +31,11 @@
 				ticked and fixed. -->
 				<div v-if="rows.length" class="_rows px-4 py-1">
 					<div v-for="row in rows" :key="row.path"
-						class="member-folders-modal__row _row is-flex-wrap-nowrap">
+						:class="row.disk ? 'is-flex-wrap-wrap' : 'is-flex-wrap-nowrap'" class="member-folders-modal__row _row">
 						<b-checkbox v-model="selected[row.path]" :disabled="row.guest" class="mr-0" />
 						<b-icon :icon="row.disk ? 'harddisk' : 'folder-outline'" size="is-small" />
 						<span :class="{ 'has-text-full-03': !selected[row.path] }" :title="row.path"
-							class="member-folders-modal__name _grow">
+							class="member-folders-modal__name _grow" style="flex-basis: 0">
 							{{ row.name }}
 						</span>
 						<span v-if="row.guest" class="has-text-full-03 is-size-7 is-flex-shrink-0">{{ $t('Everyone') }}</span>
@@ -43,10 +43,19 @@
 							<option value="rw">{{ $t('Read and write') }}</option>
 							<option value="ro">{{ $t('Read only') }}</option>
 						</b-select>
+						<!-- a disk's own second line: the box ticks all of it, the button goes inside -->
+						<div v-if="row.disk" class="member-folders-modal__disk is-flex is-align-items-center is-flex-wrap-wrap">
+							<span class="has-text-full-03 is-size-7 mr-3">{{ $t('Whole disk') }}</span>
+							<b-button v-if="row.inside" :aria-label="$t('Choose a folder inside {name}', { name: row.name })"
+								class="choose-inside" icon-left="folder-search-outline" rounded size="is-small"
+								@click="addFolder(row.path)">
+								{{ $t('Choose a folder inside') }}
+							</b-button>
+						</div>
 					</div>
 				</div>
 				<div class="_foot">
-					<b-button icon-left="plus" rounded size="is-small" @click="addFolder">
+					<b-button icon-left="plus" rounded size="is-small" @click="addFolder()">
 						{{ $t('Add folder') }}
 					</b-button>
 				</div>
@@ -64,6 +73,7 @@
 
 <script>
 import PathPicker from '@/components/VirtualMachines/PathPicker.vue'
+import { dataPartitions, SHARE_ROOTS, underShareRoot } from './folderRoots'
 import { legacyUsername, NEVER_OFFERED, shareMembers } from './shareMembers'
 
 export default {
@@ -109,7 +119,10 @@ export default {
 				row.guest = shareMembers(share).length === 0
 			})
 
-			return Object.values(byPath).sort((a, b) => a.path.localeCompare(b.path))
+			// a disk can be gone into where the core lets a folder of it be shared
+			return Object.values(byPath)
+				.map(row => ({ ...row, inside: row.disk && underShareRoot(row.path) }))
+				.sort((a, b) => a.path.localeCompare(b.path))
 		},
 
 		// what is ticked, as a comparable string
@@ -171,11 +184,8 @@ export default {
 
 			try {
 				const disks = await this.$api.storage.list({ system: 'show' }).then(v => v.data.data || [])
-				disks
-					.filter(d => d.disk_name !== 'System')
-					.forEach(d => (d.children || [])
-						.filter(part => part.mount_point && part.mount_point !== '/')
-						.forEach(part => folders.push({ path: part.mount_point, disk: true, name: part.label })))
+				dataPartitions(disks)
+					.forEach(part => folders.push({ path: part.mount_point, disk: true, name: part.label }))
 			} catch {
 				// no storage service: no disks to offer
 			}
@@ -192,6 +202,10 @@ export default {
 		// differs from what was there, so Save is ready once something is to change.
 		applyPreset() {
 			this.preset.forEach((folder) => {
+				// Files opens folders the core does not share: ticking one would fail the save
+				if (!underShareRoot(folder.path) && !this.shares.some(s => s.path === folder.path)) {
+					return
+				}
 				if (!this.rows.some(r => r.path === folder.path)) {
 					this.extra.push(folder.path)
 				}
@@ -201,12 +215,12 @@ export default {
 		},
 
 		// A folder deeper down joins the list, ticked; it is shared on Save.
-		addFolder() {
+		addFolder(start = '/DATA') {
 			const picker = this.$buefy.modal.open({
 				component: PathPicker,
 				hasModalCard: true,
 				trapFocus: true,
-				props: { start: '/DATA', folderOnly: true },
+				props: { start, folderOnly: true, roots: SHARE_ROOTS },
 				events: {
 					select: (path) => {
 						picker.close()
@@ -279,6 +293,10 @@ export default {
   // alone on its card while the folders are read: no line above it
   ._foot:first-child {
     border-top: 0;
+  }
+
+  &__disk {
+    flex-basis: 100%;
   }
 
   &__name {

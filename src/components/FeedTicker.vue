@@ -1,7 +1,7 @@
 <template>
 	<!-- The footer's headlines (CasaOS#180): one at a time, the next every few seconds, paused while
 		pointed at or focused. Nothing at all while off, with no headline, or when the core cannot say. -->
-	<div v-if="current" class="feed-ticker" data-feed-ticker @focusin="paused = true" @focusout="paused = false"
+	<div v-if="current" :class="{ 'is-inline': inline }" class="feed-ticker" data-feed-ticker @focusin="paused = true" @focusout="paused = false"
 		@mouseenter="paused = true" @mouseleave="paused = false">
 		<transition mode="out-in" name="feed-fade">
 			<a :key="index" :href="current.link" :title="`${current.source}: ${current.title}`" class="feed-item"
@@ -22,8 +22,13 @@ export const RETRY_MS = 15 * 1000
 
 export default {
 	name: 'feed-ticker',
+	props: {
+		// in a bar of its holder (the desktop's taskbar): in its place, in its colours
+		inline: { type: Boolean, default: false },
+	},
 	data() {
-		return { items: [], index: 0, paused: false, rotateTimer: null, loadTimer: null }
+		// `reads` counts the reads: only the newest one says what is shown; `gone` once unmounted, when a read on its way schedules nothing
+		return { items: [], index: 0, paused: false, rotateTimer: null, loadTimer: null, reads: 0, gone: false }
 	},
 	computed: {
 		current() {
@@ -39,6 +44,7 @@ export default {
 		}, ROTATE_MS)
 	},
 	beforeUnmount() {
+		this.gone = true
 		this.$EventBus?.$off('casaUI:feedsChanged', this.reload)
 		clearInterval(this.rotateTimer)
 		clearTimeout(this.loadTimer)
@@ -50,13 +56,18 @@ export default {
 			this.load(RETRY_MS)
 		},
 		async load(soon = RELOAD_MS) {
+			const read = ++this.reads
 			let next = soon
 			try {
 				const { enabled, feeds, items } = (await this.$api.sys.getFeeds()).data.data
+				if (read !== this.reads || this.gone)
+					return
 				this.items = enabled ? (items || []) : []
 				if (enabled && feeds?.length && !this.items.length)
 					next = RETRY_MS
 			} catch {
+				if (read !== this.reads || this.gone)
+					return
 				// an older core (404), or no answer: the footer stays as it was
 				this.items = []
 			}
@@ -81,6 +92,21 @@ export default {
 	min-width: 0;
 	font-size: 0.875rem;
 	line-height: 1.25rem;
+}
+
+.feed-ticker.is-inline {
+	position: static;
+	justify-content: flex-start;
+	margin: 0;
+	color: var(--dk-text-2);
+
+	.feed-item {
+		color: inherit;
+	}
+
+	.feed-item:focus-visible {
+		outline: 2px solid var(--dk-accent);
+	}
 }
 
 .feed-item {
@@ -135,7 +161,7 @@ export default {
 
 // no room between the two bars
 @media screen and (max-width: 1100px) {
-	.feed-ticker {
+	.feed-ticker:not(.is-inline) {
 		display: none;
 	}
 }

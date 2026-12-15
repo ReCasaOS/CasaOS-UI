@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 import i18n from '@/plugins/i18n'
 import DesktopRoot from './DesktopRoot.vue'
+import { unpin } from './layout/ops'
 import { emptyLayout } from './layout/schema'
 import { accentFrom } from './ui/look'
 
@@ -14,6 +15,10 @@ vi.mock('@/assets/lang', () => ({ default: { en_us: {} } }))
 // address over the network (whatever listens on this machine would answer)
 vi.mock('@/service/logs', () => ({ logsApi: { settings: vi.fn(async () => ({ ok: true, status: 200 })) } }))
 vi.mock('@/service/stats', () => ({ statsApi: { list: vi.fn(async () => ({ items: [] })), series: vi.fn(async () => null), alerts: vi.fn(async () => null) } }))
+// the optional services and the backups are not asked over the network either
+const found = vi.hoisted(() => ({}))
+vi.mock('./apps/tools', async importOriginal => ({ ...(await importOriginal()), findModules: vi.fn(async () => ({ ...found })) }))
+vi.mock('@/service/backupStatus', async () => ({ backupStatus: (await import('vue')).reactive({ states: [], ok: false }), refresh: vi.fn() }))
 vi.mock('@/service/apiWidgets', async importOriginal => ({ ...(await importOriginal()), listWidgets: vi.fn(async () => []), widgetCard: vi.fn(async () => null) }))
 // the dashboard's file browser draws on a canvas at import: a stand-in for the Files window
 vi.mock('@/components/filebrowser/FilePanel.vue', () => ({ default: { name: 'FilePanel', template: '<div class="file-panel-stub" />' } }))
@@ -25,7 +30,7 @@ const frigate = { name: 'frigate', title: { en_us: 'Frigate' }, app_type: 'v2app
 const mounted = []
 
 function mountDesktop({ grid = [jellyfin, frigate], saved, readFails = false, gridFails = false, read, gridRead, state = {} } = {}) {
-	const store = reactive({ state: { user: { username: 'anna' }, roleConfirmed: true, wallpaperObject: { path: '/img/wallpaper/1.jpg', from: 'Built-in' }, ...state }, getters: { canWrite: true, isAdmin: true, canReadModule: () => true } })
+	const store = reactive({ state: { user: { username: 'anna' }, roleConfirmed: true, wallpaperObject: { path: '/img/wallpaper/1.jpg', from: 'Built-in' }, ...state }, getters: { canWrite: true, isAdmin: true, canReadModule: () => true }, commit: vi.fn() })
 	const bus = { $on: vi.fn(), $off: vi.fn(), $emit: vi.fn() }
 	// the box keeps what it is given, as the real one does
 	const setCustomStorage = vi.fn(async (_key, data) => {
@@ -49,8 +54,8 @@ function mountDesktop({ grid = [jellyfin, frigate], saved, readFails = false, gr
 		global: {
 			plugins: [Buefy, i18n],
 			provide: { homeShowFiles: vi.fn() },
-			// the dashboard's own notice cards are the Classic dashboard's to test
-			stubs: { CoreService: true },
+			// the dashboard's own notice cards are the Classic dashboard's to test; the widgets and the headlines read the box on their own (their specs)
+			stubs: { CoreService: true, DesktopWidgets: true, FeedTicker: true },
 			mocks: {
 				$openAPI: { appGrid: { getAppGrid: vi.fn(gridRead || (async () => {
 					if (gridFailing > 0) {
@@ -107,6 +112,17 @@ describe('the desktop', { timeout: 20000 }, () => {
 		expect(labels(wrapper)).toEqual(expect.arrayContaining(['Files', 'Admin tools', 'Frigate', 'Jellyfin']))
 		await vi.advanceTimersByTimeAsync(600)
 		expect(desktopSaves(setCustomStorage)).toHaveLength(1)
+	})
+
+	// CasaOS#342: what the next load leaves out of the dashboard's wallpaper
+	it('says whether its drawn scene covers the dashboard\'s wallpaper', async () => {
+		const scene = mountDesktop()
+		await flushPromises()
+		expect(scene.store.commit).toHaveBeenCalledWith('SET_DESKTOP_SCENE', true)
+		const own = mountDesktop({ saved: { ...emptyLayout(), wallpaper: 'mine' } })
+		await flushPromises()
+		expect(own.store.commit).toHaveBeenCalledWith('SET_DESKTOP_SCENE', false)
+		expect(own.store.commit).not.toHaveBeenCalledWith('SET_DESKTOP_SCENE', true)
 	})
 
 	it('prunes apps that are gone', async () => {
@@ -403,6 +419,34 @@ describe('the desktop', { timeout: 20000 }, () => {
 		sockets['app:update-end'].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin' } })
 		await flushPromises()
 		expect(wrapper.find('.dk-badge').exists()).toBe(false)
+	})
+
+	it('says an app was updated only when the box says so, and opens a blocked update\'s window for an update asked here', async () => {
+		const saved = { ...emptyLayout(), desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const { wrapper } = mountDesktop({ saved })
+		await flushPromises()
+		const sockets = wrapper.vm.$options.sockets
+		const add = vi.spyOn(wrapper.vm.notices, 'add')
+		const said = () => add.mock.calls.map(call => call[0].kind)
+		// an update that ended without a new version: no success said
+		sockets['app:update-begin'].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin' } })
+		sockets['app:update-end'].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin', 'app:updated': 'false' } })
+		expect(said()).not.toContain('app-updated')
+		sockets['app:update-end'].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin', 'app:updated': 'true' } })
+		expect(said()).toContain('app-updated')
+		// asked from here, without a copy, then blocked after its end: the owner's window, with that choice
+		const open = vi.fn()
+		wrapper.vm.manageWith = run => run({ openUpdateBlocked: open })
+		wrapper.vm.updateAsks.set('jellyfin', { at: Date.now(), begun: false, withoutCopy: true })
+		sockets['app:update-begin'].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin' } })
+		sockets['app:update-end'].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin', 'app:updated': 'false' } })
+		sockets['app:update-blocked'].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin', 'app:update-blocked-images': '[]' } })
+		expect(said()).toContain('app-update-blocked')
+		expect(open).toHaveBeenCalledWith(wrapper.vm, expect.objectContaining({ ref: 'jellyfin' }), expect.any(Object), true)
+		// one started elsewhere (Update every app, the night run): said, no window here
+		open.mockClear()
+		sockets['app:update-blocked'].call(wrapper.vm, { Properties: { 'app:name': 'jellyfin' } })
+		expect(open).not.toHaveBeenCalled()
 	})
 
 	it('remembers where an app\'s window was left and opens it there next time', async () => {
@@ -714,6 +758,33 @@ describe('the desktop', { timeout: 20000 }, () => {
 		download.mockRestore()
 	})
 
+	it('drops an app\'s More menu read late, when another menu opened meanwhile, and opens it otherwise', async () => {
+		const { wrapper } = mountDesktop()
+		await settle()
+		let finish
+		wrapper.vm.readScan = () => new Promise((resolve) => {
+			finish = resolve
+		})
+		const appA = { ref: 'jellyfin', title: 'Jellyfin', kind: 'app', raw: { name: 'jellyfin' } }
+		wrapper.vm.menu = { rows: [], x: 0, y: 0, target: { app: appA } }
+		wrapper.vm.pick('more:app')
+		await vi.advanceTimersByTimeAsync(10)
+		const other = { rows: [{ kind: 'item', label: 'Rename', action: 'rename' }], x: 5, y: 5, target: { app: { ...appA, ref: 'beszel' } } }
+		wrapper.vm.menu = other
+		await settle()
+		finish()
+		await settle()
+		expect(wrapper.vm.menu.target.app.ref).toBe('beszel')
+		// nothing else meanwhile: A's More menu opens
+		wrapper.vm.menu = { rows: [], x: 0, y: 0, target: { app: appA } }
+		await settle()
+		wrapper.vm.pick('more:app')
+		await vi.advanceTimersByTimeAsync(10)
+		finish()
+		await settle()
+		expect(wrapper.vm.menu.target.app.ref).toBe('jellyfin')
+	})
+
 	it('leaves the focus to a dialog a menu opened', async () => {
 		const { wrapper } = mountDesktop()
 		await settle()
@@ -760,6 +831,68 @@ describe('the desktop', { timeout: 20000 }, () => {
 		answer({ data: { success: 200, data: saved } })
 		await settle()
 		expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Your desktop was read from the box: changes made while it was out of reach were not kept.' }))
+	})
+
+	// the desktop waits for the app list before it takes the box's answer: what was done on the
+	// cached copy meanwhile stands when the box holds that very copy
+	it('keeps a change made on the first paint when the box holds the copy it was made on', async () => {
+		const saved = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', taskbar: { pinned: ['jellyfin', 'frigate'] } }
+		localStorage.setItem('recasaos.desktop.layout.anna', JSON.stringify(saved))
+		let answer
+		const { wrapper, toast, setCustomStorage } = mountDesktop({ saved, gridRead: () => new Promise((resolve) => {
+			answer = resolve
+		}) })
+		await flushPromises()
+		// chosen for the next sign-in: it does not open now
+		wrapper.vm.change({ ...unpin(wrapper.vm.layout, 'taskbar', 'jellyfin'), startApp: 'frigate' })
+		answer({ data: { data: [jellyfin, frigate] } })
+		await settle()
+		await vi.advanceTimersByTimeAsync(600)
+		expect(wrapper.vm.wm.list).toEqual([])
+		expect(wrapper.vm.layout.taskbar.pinned).toEqual(['frigate'])
+		expect(desktopSaves(setCustomStorage).at(-1)[1].taskbar.pinned).toEqual(['frigate'])
+		expect(toast).not.toHaveBeenCalled()
+	})
+
+	it('tidies a gone app out of a change made on the first paint before the box gets it', async () => {
+		const saved = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', taskbar: { pinned: ['frigate'] } }
+		localStorage.setItem('recasaos.desktop.layout.anna', JSON.stringify(saved))
+		let answer
+		const { wrapper, setCustomStorage } = mountDesktop({ saved, gridRead: () => new Promise((resolve) => {
+			answer = resolve
+		}) })
+		await flushPromises()
+		wrapper.vm.change({ ...wrapper.vm.layout, taskbar: { pinned: ['frigate', 'gone'] } })
+		answer({ data: { data: [jellyfin, frigate] } })
+		await settle()
+		await vi.advanceTimersByTimeAsync(600)
+		expect(desktopSaves(setCustomStorage).map(([, data]) => data.taskbar.pinned)).not.toContainEqual(['frigate', 'gone'])
+	})
+
+	it('does not put that change over a desktop saved elsewhere meanwhile', async () => {
+		const cached = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', taskbar: { pinned: ['jellyfin', 'frigate'] } }
+		localStorage.setItem('recasaos.desktop.layout.anna', JSON.stringify(cached))
+		let answer
+		const { wrapper, toast, setCustomStorage } = mountDesktop({ saved: { ...cached, rev: 4, nonce: 'def' }, gridRead: () => new Promise((resolve) => {
+			answer = resolve
+		}) })
+		await flushPromises()
+		wrapper.vm.change(unpin(wrapper.vm.layout, 'taskbar', 'jellyfin'))
+		answer({ data: { data: [jellyfin, frigate] } })
+		await settle()
+		await vi.advanceTimersByTimeAsync(600)
+		expect(wrapper.vm.layout.taskbar.pinned).toEqual(['jellyfin', 'frigate'])
+		expect(desktopSaves(setCustomStorage)).toHaveLength(0)
+		expect(toast).toHaveBeenCalled()
+	})
+
+	it('leaves a taskbar the account emptied as it is', async () => {
+		const saved = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc' }
+		const { wrapper, setCustomStorage } = mountDesktop({ saved })
+		await settle()
+		await vi.advanceTimersByTimeAsync(600)
+		expect(wrapper.vm.layout.taskbar.pinned).toEqual([])
+		expect(desktopSaves(setCustomStorage)).toHaveLength(0)
 	})
 
 	it('does not say changes were lost when only gone apps were tidied away', async () => {
@@ -924,5 +1057,145 @@ describe('the desktop', { timeout: 20000 }, () => {
 		wrapper.vm.startAction('sort:name')
 		const titles = wrapper.vm.layout.desktop.items.map(item => wrapper.vm.byRef[item.ref]?.title || wrapper.vm.layout.folders[item.ref]?.name)
 		expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true })))
+	})
+})
+
+describe('what the Classic dashboard shows, in Desktop mode', () => {
+	it('asks for the optional services with what the account\'s kept list says of them', async () => {
+		const { findModules } = await import('./apps/tools')
+		localStorage.setItem('recasaos.desktop.apps.anna', JSON.stringify({ grid: [], links: [], found: { security: true }, askedAt: 1 }))
+		mountDesktop()
+		await settle()
+		expect(findModules).toHaveBeenCalledWith(expect.anything(), { security: true })
+		localStorage.clear()
+	})
+
+	it('rings for a backup that had failed before the desktop opened', async () => {
+		const { backupStatus } = await import('@/service/backupStatus')
+		localStorage.setItem('user', JSON.stringify({ username: 'anna' }))
+		localStorage.setItem('access_token', 't')
+		backupStatus.states = [{ app: 'jellyfin', destination: 'usb', state: 'failed' }]
+		const { wrapper } = mountDesktop({ saved: { ...emptyLayout(), seeded: true } })
+		await settle()
+		expect(wrapper.vm.notices.list.map(notice => notice.params)).toContainEqual({ app: 'Jellyfin', destination: 'usb' })
+		// another account signs in under this desktop: nothing more goes into anna's history
+		localStorage.setItem('user', JSON.stringify({ username: 'bob' }))
+		wrapper.vm.$store.state.user = { username: 'bob' }
+		wrapper.vm.noticeFailedBackups([{ app: 'frigate', destination: 'usb' }])
+		expect(wrapper.vm.notices.list.map(notice => notice.subject)).not.toContain('frigate|usb')
+		backupStatus.states = []
+		localStorage.clear()
+	})
+
+	it('rings for a new ReCasaOS and a failed backup, and each notice asks the top bar for its window', async () => {
+		const { backupStatus } = await import('@/service/backupStatus')
+		const { wrapper, bus } = mountDesktop({ saved: { ...emptyLayout(), seeded: true } })
+		await settle()
+		const desktop = wrapper.vm
+		desktop.$api.sys = { getVersion: vi.fn(async () => ({ data: { data: { need_update: true, version: { version: 'v9.9.9' } } } })) }
+		localStorage.setItem('user', JSON.stringify({ username: 'anna' }))
+		localStorage.setItem('access_token', 't')
+		await desktop.noticeOsUpdate()
+		backupStatus.states = [{ app: 'jellyfin', destination: 'nas', state: 'failed' }]
+		await flushPromises()
+		expect(desktop.notices.list.map(notice => [notice.kind, notice.params])).toEqual(expect.arrayContaining([
+			['os-update', { version: 'v9.9.9' }],
+			['backup-failed', { app: 'Jellyfin', destination: 'nas' }],
+		]))
+		backupStatus.ok = true
+		await flushPromises()
+		expect(desktop.badges.jellyfin.backup.kind).toBe('failed')
+		desktop.openNotice('os-update')
+		desktop.openNotice('backup-failed')
+		expect(bus.$emit).toHaveBeenCalledWith('casaUI:openUpdate')
+		expect(bus.$emit).toHaveBeenCalledWith('casaUI:openBackups')
+		backupStatus.states = []
+		backupStatus.ok = false
+		localStorage.clear()
+	})
+})
+
+describe('the blocks of the desktop', { timeout: 20000 }, () => {
+	const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) })
+
+	async function wide() {
+		const width = window.innerWidth
+		window.innerWidth = 1440
+		const { wrapper, setCustomStorage } = mountDesktop()
+		await flushPromises()
+		window.dispatchEvent(new Event('resize'))
+		await flushPromises()
+		const clock = wrapper.find('.dk-clock-place')
+		// where the clock's CSS puts it on a 1440 px window, and where a drag of (dx, dy) takes it
+		let at = rect(1100, 28, 300, 200)
+		clock.element.getBoundingClientRect = () => at
+		wrapper.vm.$refs.root.getBoundingClientRect = () => rect(0, 0, 1440, 768)
+		const moveTo = (left, top) => {
+			at = rect(left, top, 300, 200)
+		}
+		const restore = () => {
+			window.innerWidth = width
+		}
+		return { wrapper, setCustomStorage, clock, moveTo, restore }
+	}
+
+	it('moves the clock to the cell it is dropped on, kept in the account\'s desktop', async () => {
+		const { wrapper, setCustomStorage, clock, moveTo, restore } = await wide()
+		try {
+			await clock.trigger('pointerdown', { button: 0, clientX: 1200, clientY: 100 })
+			window.dispatchEvent(new MouseEvent('pointermove', { clientX: 900, clientY: 300 }))
+			expect(wrapper.vm.blockStyle('clock').transform).toBe('translate(-300px, 200px)')
+			moveTo(800, 228)
+			window.dispatchEvent(new MouseEvent('pointerup', { clientX: 900, clientY: 300 }))
+			expect(wrapper.vm.layout.places.clock).toEqual({ col: 7, row: 2 })
+			expect(wrapper.vm.blockStyle('clock')).toMatchObject({ left: '766px', top: '264px', right: 'auto' })
+			await vi.advanceTimersByTimeAsync(600)
+			expect(desktopSaves(setCustomStorage).at(-1)[1].places).toEqual({ clock: { col: 7, row: 2 } })
+		} finally {
+			restore()
+		}
+	})
+
+	it('leaves the clock where it is for a press without a move, or on a control', async () => {
+		const { wrapper, clock, restore } = await wide()
+		try {
+			await clock.trigger('pointerdown', { button: 0, clientX: 1200, clientY: 100 })
+			window.dispatchEvent(new MouseEvent('pointermove', { clientX: 1202, clientY: 101 }))
+			window.dispatchEvent(new MouseEvent('pointerup', { clientX: 1202, clientY: 101 }))
+			expect(wrapper.vm.layout.places).toEqual({})
+			expect(wrapper.vm.blockStyle('clock')).toEqual({})
+		} finally {
+			restore()
+		}
+	})
+
+	it('draws an icon under a moved block in a free cell, and puts the block back from its menu', async () => {
+		const { wrapper, clock, restore } = await wide()
+		try {
+			wrapper.vm.layout = { ...wrapper.vm.layout, view: { ...wrapper.vm.layout.view, autoArrange: false }, desktop: { items: [{ id: 'j', kind: 'app', ref: 'jellyfin', col: 7, row: 2 }] }, places: { clock: { col: 7, row: 2 } } }
+			// the clock as drawn on its cell
+			clock.element.getBoundingClientRect = () => rect(766, 264, 300, 200)
+			wrapper.vm.measureBlocks()
+			expect(wrapper.vm.blocked.has('7:2')).toBe(true)
+			const shown = wrapper.vm.shownItems.find(item => item.id === 'j')
+			expect(wrapper.vm.blocked.has(`${shown.col}:${shown.row}`)).toBe(false)
+			expect(wrapper.vm.layout.desktop.items[0]).toMatchObject({ col: 7, row: 2 })
+			await clock.trigger('contextmenu', { clientX: 800, clientY: 300 })
+			expect(wrapper.vm.menu.rows.map(row => row.action)).toEqual(['blockHome'])
+			wrapper.vm.pick('blockHome')
+			expect(wrapper.vm.layout.places).toEqual({})
+		} finally {
+			restore()
+		}
+	})
+
+	it('stay where their CSS puts them on a narrow window, their places kept', async () => {
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		wrapper.vm.layout = { ...wrapper.vm.layout, places: { thisBox: { col: 0, row: 0 } } }
+		// jsdom's window: 1024 px
+		expect(wrapper.vm.blockStyle('thisBox')).toBe(null)
+		expect(wrapper.vm.blocked.size).toBe(0)
+		expect(wrapper.vm.layout.places).toEqual({ thisBox: { col: 0, row: 0 } })
 	})
 })
