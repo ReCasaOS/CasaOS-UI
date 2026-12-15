@@ -44,3 +44,16 @@ describe('a failed file task (CasaOS#335)', () => {
 		expect(done.html()).toBe('<!--v-if-->')
 	})
 })
+
+describe('an extraction that left entries out (CasaOS#335)', () => {
+	it('is told until closed, as a warning', async () => {
+		const wrapper = mount(OperationStatusBar, { global: { plugins: [Buefy], mocks: { $t: t, $api: {} } } })
+		const receive = OperationStatusBar.sockets['casaos:file:operate'].bind(wrapper.vm)
+		receive(event([{ id: 'x', type: 'extract', to: '/DATA', finished: true, status: 'FINISHED', skipped: 3 }]))
+		expect(wrapper.vm.failedList.map(task => task.id)).toEqual(['x'])
+		const item = mount(OperationStatusItem, { props: { data: wrapper.vm.failedList[0] }, global: { plugins: [Buefy], mocks: { $t: t } } })
+		const alert = item.find('[role="alert"]')
+		expect(alert.text()).toBe('3 entries of the archive were left out: links, devices or names leading outside.')
+		expect(alert.classes()).toContain('has-text-warning-on-scheme')
+	})
+})

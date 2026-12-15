@@ -35,4 +35,11 @@ export const failureMessages = {
 	mount_point: 'A disk is mounted inside it: it was left as it is.',
 	not_regular: 'A special file (a device or a pipe) was left out.',
 	outside_roots: 'It leads outside the folders you can reach.',
+	encrypted: 'The archive needs a password: it is not extracted.',
+	not_archive: 'This file is not an archive the box can extract.',
+}
+
+// skippedMessage says what an extraction left out (links, devices, names leading outside).
+export function skippedMessage(count, t) {
+	return t('{n} entries of the archive were left out: links, devices or names leading outside.', { n: count })
 }

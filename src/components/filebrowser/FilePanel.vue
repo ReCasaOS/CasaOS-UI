@@ -282,6 +282,7 @@ import VueBreakpointMixin from '@/mixins/breakpoint'
 import { filterHiddenFiles, sortFiles } from '@/mixins/file_utils'
 
 import { mixin } from '@/mixins/mixin'
+import { extractFormats } from './archives'
 import EmptyHolder from './components/EmptyHolder.vue'
 
 import ErrorHolder from './components/ErrorHolder.vue'
@@ -418,9 +419,14 @@ export default {
 			openUploadList: true,
 			uploaderListHeaderText: 'Uploading',
 			hasMergerFunction: false,
+			// what the box extracts; none from an older core (CasaOS#335)
+			archiveFormats: [],
 		}
 	},
 	async created() {
+		extractFormats(this.$api).then((formats) => {
+			this.archiveFormats = formats
+		})
 		this.options = {
 			target: this.getTargetUrl(),
 			testChunks: false,
