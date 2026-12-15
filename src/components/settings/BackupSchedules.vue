@@ -19,8 +19,9 @@
 			<div class="_head is-flex is-align-items-center">
 				<span class="_clock mr-3"><b-icon icon="clock-outline" /></span>
 				<div class="_text is-flex-grow-1 mr-2">
-					<p class="has-text-weight-semibold">
-						{{ whenText(schedule) }} <span class="_has-text-gray has-text-weight-normal">{{ $t('to') }}</span> {{ schedule.destination }}
+					<p v-if="schedule.name.trim()" class="has-text-weight-semibold _name-line">{{ schedule.name.trim() }}</p>
+					<p :class="schedule.name.trim() ? '_has-text-gray is-size-7' : 'has-text-weight-semibold'">
+						{{ whenText(schedule) }} <span :class="{ '_has-text-gray': !schedule.name.trim(), 'has-text-weight-normal': !schedule.name.trim() }">{{ $t('to') }}</span> {{ schedule.destination }}
 					</p>
 					<p class="_has-text-gray is-size-7">{{ whatText(schedule) }}</p>
 				</div>
@@ -29,6 +30,12 @@
 					rounded size="is-small" type="is-text" @click="schedule._open = !schedule._open" />
 				<b-button :title="$t('Remove')" icon-left="close-outline" icon-pack="casa" rounded size="is-small" type="is-text"
 					@click="schedules.splice(index, 1)" />
+			</div>
+
+			<div v-if="schedule._open" class="_naming">
+				<b-field :label="$t('Name (optional)')" label-position="on-border">
+					<b-input v-model="schedule.name" :placeholder="$t('Jellyfin daily backup')" maxlength="60" size="is-small" />
+				</b-field>
 			</div>
 
 			<div v-if="schedule._open" class="_body">
@@ -122,7 +129,7 @@
 import escape from 'lodash/escape'
 import { ice_i18n } from '@/mixins/base/common-i18n'
 import { renderSize } from '@/mixins/file_utils'
-import { backupRunning, DUE_GRACE, durationText, groupSchedules, longestRun, nextRun, spreadGroups, SYSTEM_APP, whenOf } from './backupScheduleGroups.js'
+import { backupRunning, DUE_GRACE, durationText, groupSchedules, longestRun, nextRun, sharedTargets, spreadGroups, SYSTEM_APP, whenOf } from './backupScheduleGroups.js'
 
 const KEEP_CHOICES = [0, 3, 7, 14, 30, 90]
 
@@ -320,6 +327,7 @@ export default {
 
 		add() {
 			this.schedules.push({
+				name: '',
 				apps: [],
 				destination: this.destinations[0],
 				every: 'daily',
@@ -333,9 +341,17 @@ export default {
 			})
 		},
 
-		async save(confirmShared = false) {
+		async save(confirmShared = false, confirmedTwice = false) {
 			if (this.schedules.some(schedule => !schedule.apps.length)) {
 				this.error = this.$t('Each schedule needs at least one app, or this box.')
+				return
+			}
+
+			// Not refused: the server takes it, and a box may already hold one. Said
+			// before saving, because two names look like two backups and are not.
+			const shared = sharedTargets(this.schedules)
+			if (shared.length && !confirmedTwice) {
+				this.confirmTwice(shared, confirmShared)
 				return
 			}
 
@@ -358,6 +374,18 @@ export default {
 			}
 		},
 
+		confirmTwice(shared, confirmShared) {
+			const targets = shared.map(({ app, destination }) => `${app === SYSTEM_APP ? this.$t('This box') : this.titleOf(app)} \u2192 ${destination}`).join(', ')
+			this.$buefy.dialog.confirm({
+				message: escape(this.$t('More than one schedule backs up the same app to the same destination ({targets}). They share one history and one retention, so they are not two separate backups. Save anyway?', { targets })),
+				confirmText: this.$t('Save anyway'),
+				cancelText: this.$t('Cancel'),
+				type: 'is-warning',
+				hasIcon: true,
+				onConfirm: () => this.save(confirmShared, true),
+			})
+		},
+
 		confirmShared() {
 			this.$buefy.dialog.confirm({
 				message: escape(this.$t('The box this one was cloned from uses this destination. Two boxes writing there mix their backups, and one\'s retention deletes the other\'s. Add a destination in another folder, or go on.')),
@@ -365,7 +393,7 @@ export default {
 				cancelText: this.$t('Cancel'),
 				type: 'is-warning',
 				hasIcon: true,
-				onConfirm: () => this.save(true),
+				onConfirm: () => this.save(true, true),
 			})
 		},
 
@@ -410,6 +438,15 @@ export default {
 
   ._text {
     min-width: 0;
+  }
+
+  ._name-line {
+    overflow-wrap: anywhere;
+  }
+
+  ._naming {
+    padding: 0.75rem 1rem 0.25rem;
+    border-top: 1px solid var(--casa-divider-soft);
   }
 
   ._body {

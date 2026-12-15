@@ -4964,5 +4964,9 @@
   "{count} more backup changes": "{count} more backup changes",
   "Whole disk": "Whole disk",
   "Choose a folder inside {name}": "Choose a folder inside {name}",
-  "Choose a folder inside": "Choose a folder inside"
+  "Choose a folder inside": "Choose a folder inside",
+  "Name (optional)": "Name (optional)",
+  "Jellyfin daily backup": "Jellyfin daily backup",
+  "Save anyway": "Save anyway",
+  "More than one schedule backs up the same app to the same destination ({targets}). They share one history and one retention, so they are not two separate backups. Save anyway?": "More than one schedule backs up the same app to the same destination ({targets}). They share one history and one retention, so they are not two separate backups. Save anyway?"
 }
