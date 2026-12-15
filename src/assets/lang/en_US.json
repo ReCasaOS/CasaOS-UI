@@ -4981,5 +4981,14 @@
   "{time} left": "{time} left",
   "~{n} s": "~{n} s",
   "~{n} min": "~{n} min",
-  "~{n} h": "~{n} h"
+  "~{n} h": "~{n} h",
+  "A file task failed": "A file task failed",
+  "The operation failed.": "The operation failed.",
+  "Not enough free space on the destination.": "Not enough free space on the destination.",
+  "Access refused.": "Access refused.",
+  "A file or folder was not found.": "A file or folder was not found.",
+  "The destination is the source, or inside it.": "The destination is the source, or inside it.",
+  "A disk is mounted inside it: it was left as it is.": "A disk is mounted inside it: it was left as it is.",
+  "A special file (a device or a pipe) was left out.": "A special file (a device or a pipe) was left out.",
+  "It leads outside the folders you can reach.": "It leads outside the folders you can reach."
 }
