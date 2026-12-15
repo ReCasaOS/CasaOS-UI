@@ -136,7 +136,7 @@ const REGISTRIES = '/v2/app_management/registries'
 
 // disks as LocalStorage lists them: the system one, one under /mnt, one under /media, one outside the share roots
 const DISKS = [['System', 'sda1', '/'], ['RAID', 'md0', '/mnt/raid'], ['USB', 'sdb1', '/media/Backup'], ['Vault', 'sdc1', '/home/vault']]
-	.map(([disk_name, name, mount_point]) => ({ disk_name, path: `/dev/${name}`, size: 500 * GIB, children: [{ label: mount_point === '/' ? 'System' : mount_point.split('/').pop(), path: `/dev/${name}`, mount_point, size: `${500 * GIB}`, avail: `${400 * GIB}`, type: 'ext4' }] }))
+	.map(([disk_name, name, mount_point]) => ({ disk_name, path: `/dev/${name}`, size: 500 * GIB, children: [{ label: mount_point === '/' ? 'System' : mount_point.split('/').pop(), path: `/dev/${name}`, mount_point, size: `${500 * GIB}`, avail: `${400 * GIB}`, used: `${(name === 'sdc1' ? 75 : 95) * GIB}`, type: 'ext4' }] }))
 
 const CORE_GETS = {
 	// the accounts window: the owner and one account, with its share account

@@ -48,6 +48,13 @@
 			<p class="is-size-7">
 				<b>{{ renderSize(item.availSize) }}</b> <span class="_has-text-gray">{{ $t('free of {total}', { total: renderSize(item.size) }) }}</span>
 			</p>
+			<!-- ext4 keeps part of the blocks for root: said from size - used - free, no disk read -->
+			<p v-if="reserved" class="is-size-7 _has-text-gray">
+				{{ reserved.atLeast ? $t('Reserved for the system: at least {size} ({percent} %)', { size: renderSize(reserved.bytes), percent: reserved.percent }) : $t('Reserved for the system: {size} ({percent} %)', { size: renderSize(reserved.bytes), percent: reserved.percent }) }}
+				<b-tooltip :label="$t('Space ext4 keeps for root. Useful on the system disk, often not needed on a data disk.')" append-to-body>
+					<b-icon class="_hint" icon="question-outline" pack="casa" size="is-small" />
+				</b-tooltip>
+			</p>
 			<!-- room left in the LVM volume group of this storage: said even where the box will not take it, then with the reason -->
 			<p v-if="lvmRoom" class="_lvm is-size-7 mt-2 is-flex is-align-items-center is-flex-wrap-wrap is-gap-1">
 				<!-- with nothing left in the group, the room is in the volume itself: an extension that stopped before the filesystem grew -->
@@ -65,6 +72,7 @@
 import delay from 'lodash/delay'
 import escape from 'lodash/escape'
 import { mixin } from '@/mixins/mixin'
+import { ext4Reserved } from './ext4Reserved'
 import { raidLevel } from './raid'
 import RaidStatus from './RaidStatus.vue'
 
@@ -87,6 +95,9 @@ export default {
 		}
 	},
 	computed: {
+		reserved() {
+			return ext4Reserved(this.item)
+		},
 		// under 1 GiB it is what allocation rounds away, not room someone forgot
 		lvmRoom() {
 			return this.item.lvm?.room >= 2 ** 30
