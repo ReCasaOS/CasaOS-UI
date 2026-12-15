@@ -89,6 +89,13 @@
 							{{ $t('Extract to…') }}
 						</b-dropdown-item>
 					</template>
+					<template v-if="canCompress">
+						<hr class="dropdown-divider">
+						<b-dropdown-item v-for="format in filePanel.compressFormats" :key="`compress-${format}`" aria-role="menuitem"
+							:data-compress="format" @click="compress(format)">
+							{{ $t('Compress to {format}', { format: format.toUpperCase() }) }}
+						</b-dropdown-item>
+					</template>
 
 					<template v-if="item.is_dir && !filePanel.isAccount">
 						<hr class="dropdown-divider">
@@ -167,6 +174,10 @@ export default {
 		// one archive of a format the box extracts (CasaOS#335)
 		canExtract() {
 			return this.showSingleEdit && !this.item.is_dir && isArchive(this.item.name, this.filePanel.archiveFormats || [])
+		},
+		// the selection, archived in its folder (CasaOS#335)
+		canCompress() {
+			return this.filePanel.canChangeHere && !this.isMounted && (this.filePanel.compressFormats || []).length > 0
 		},
 		isStarred() {
 			return (this.$store.state.shortcutData || []).some(s => s.path === this.item.path)
@@ -310,6 +321,18 @@ export default {
 		async extract(to, archive = this.item) {
 			try {
 				const res = await this.$api.batch.extract(archive.path, to)
+				if (res.data.success !== 200)
+					this.$buefy.toast.open({ message: escape(res.data.message), type: 'is-danger' })
+			} catch (e) {
+				this.$buefy.toast.open({ message: escape(e?.response?.data?.message || this.$t('The operation failed.')), type: 'is-danger' })
+			}
+		},
+
+		// the archive is made next to the selection; the tasks popover follows it
+		async compress(format) {
+			this.$refs.dropDown.toggle()
+			try {
+				const res = await this.$api.batch.compress(this.items.map(i => i.path), parentOf(this.items[0].path), format)
 				if (res.data.success !== 200)
 					this.$buefy.toast.open({ message: escape(res.data.message), type: 'is-danger' })
 			} catch (e) {

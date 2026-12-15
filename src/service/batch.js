@@ -41,6 +41,11 @@ const batch = {
 		return api.post(`${PREFIX}/extract`, { path, to })
 	},
 
+	// make an archive of items in the folder to, as a task (CasaOS#335)
+	compress(items, to, format) {
+		return api.post(`${PREFIX}/compress`, { items, to, format })
+	},
+
 	// delete files or folders; toTrash moves them to the trash of their disk instead
 	delete(files, toTrash = false) {
 		return api.delete(toTrash ? `${PREFIX}?to_trash=true` : `${PREFIX}`, files)
