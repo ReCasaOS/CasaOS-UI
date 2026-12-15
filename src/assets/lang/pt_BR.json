@@ -4897,5 +4897,9 @@
   "{count} more backup changes": "Mais {count} mudanças de backup",
   "Whole disk": "Disco inteiro",
   "Choose a folder inside {name}": "Escolher uma pasta dentro de {name}",
-  "Choose a folder inside": "Escolher uma pasta dentro"
+  "Choose a folder inside": "Escolher uma pasta dentro",
+  "Eg: http://192.168.1.1:5000 or https://www.google.com": "Ex.: http://192.168.1.1:5000 ou https://www.google.com",
+  "Link": "Link",
+  "Invalid address, edit it": "Endereço inválido, edite-o",
+  "An address starts with http:// or https://": "Um endereço começa com http:// ou https://"
 }

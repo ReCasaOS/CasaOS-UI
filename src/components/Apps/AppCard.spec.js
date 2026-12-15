@@ -1149,6 +1149,35 @@ describe('the compact card (beta dashboard)', () => {
 		open.mockRestore()
 	})
 
+	// CasaOS#320: a link has no state; the card said "Running" for any address
+	it('says Link and the host under a link, never Running', async () => {
+		const { wrapper } = compactCard(true, { name: 'Docs', app_type: 'LinkApp', hostname: '//nas.local:5000', status: 'running', title: { en_us: 'Docs' } })
+
+		const note = wrapper.find('[data-link-note]')
+		expect(note.text()).toBe('Link · nas.local:5000')
+		expect(wrapper.text()).not.toContain('Running')
+		expect(wrapper.find('.state-dot').exists()).toBe(false)
+	})
+
+	it('asks to edit a link whose address is not a web address', async () => {
+		const { wrapper } = compactCard(true, { name: 'Bad', app_type: 'LinkApp', hostname: 'javascript:alert(1)', title: { en_us: 'Bad' } })
+
+		expect(wrapper.find('[data-link-note]').text()).toBe('Invalid address, edit it')
+	})
+
+	it('opens a saved link completed, and opens nothing for a bad address', async () => {
+		const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+		const good = compactCard(true, { name: 'Docs', app_type: 'LinkApp', hostname: '192.168.1.1:5000', title: { en_us: 'Docs' } })
+		await good.wrapper.trigger('click')
+		expect(open).toHaveBeenCalledWith('http://192.168.1.1:5000', '_blank', 'noreferrer')
+
+		open.mockClear()
+		const bad = compactCard(true, { name: 'Bad', app_type: 'LinkApp', hostname: 'javascript:alert(1)', title: { en_us: 'Bad' } })
+		await bad.wrapper.trigger('click')
+		expect(open).not.toHaveBeenCalled()
+		open.mockRestore()
+	})
+
 	it('changes nothing on the classic card: only the icon opens the app', async () => {
 		const { wrapper, homeShowFiles } = compactCard(false)
 

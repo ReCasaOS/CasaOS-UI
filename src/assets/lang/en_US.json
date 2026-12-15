@@ -4964,5 +4964,9 @@
   "{count} more backup changes": "{count} more backup changes",
   "Whole disk": "Whole disk",
   "Choose a folder inside {name}": "Choose a folder inside {name}",
-  "Choose a folder inside": "Choose a folder inside"
+  "Choose a folder inside": "Choose a folder inside",
+  "Eg: http://192.168.1.1:5000 or https://www.google.com": "E.g. http://192.168.1.1:5000 or https://www.google.com",
+  "Link": "Link",
+  "Invalid address, edit it": "Invalid address, edit it",
+  "An address starts with http:// or https://": "An address starts with http:// or https://"
 }

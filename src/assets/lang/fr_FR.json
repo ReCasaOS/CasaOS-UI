@@ -4965,5 +4965,9 @@
   "{count} more backup changes": "{count} autres changements de sauvegarde",
   "Whole disk": "Disque entier",
   "Choose a folder inside {name}": "Choisir un dossier dedans : {name}",
-  "Choose a folder inside": "Choisir un dossier dedans"
+  "Choose a folder inside": "Choisir un dossier dedans",
+  "Eg: http://192.168.1.1:5000 or https://www.google.com": "Ex : http://192.168.1.1:5000 ou https://www.google.com",
+  "Link": "Lien",
+  "Invalid address, edit it": "Adresse invalide, modifiez-la",
+  "An address starts with http:// or https://": "Une adresse commence par http:// ou https://"
 }
