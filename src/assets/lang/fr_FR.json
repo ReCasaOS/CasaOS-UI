@@ -4965,5 +4965,9 @@
   "{count} more backup changes": "{count} autres changements de sauvegarde",
   "Whole disk": "Disque entier",
   "Choose a folder inside {name}": "Choisir un dossier dedans : {name}",
-  "Choose a folder inside": "Choisir un dossier dedans"
+  "Choose a folder inside": "Choisir un dossier dedans",
+  "Name (optional)": "Nom (facultatif)",
+  "Jellyfin daily backup": "Sauvegarde quotidienne de Jellyfin",
+  "Save anyway": "Enregistrer quand même",
+  "More than one schedule backs up the same app to the same destination ({targets}). They share one history and one retention, so they are not two separate backups. Save anyway?": "Plusieurs planifications sauvegardent la même app vers la même destination ({targets}). Elles partagent un seul historique et une seule rétention : ce ne sont pas deux sauvegardes distinctes. Enregistrer quand même ?"
 }
