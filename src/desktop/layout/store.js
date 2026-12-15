@@ -15,6 +15,8 @@ const known = new Map()
 const NEWER = 'newer'
 const stampOf = layout => (layout ? `${layout.rev}:${layout.nonce || ''}` : null)
 const newNonce = () => Math.random().toString(36).slice(2, 12)
+// whether two copies are one and the same save of the box
+export const sameSave = (a, b) => Boolean(a?.nonce) && stampOf(a) === stampOf(b)
 // the looks at the box under way per account: only the one asked last may be kept
 const looks = new Map()
 
@@ -116,9 +118,14 @@ const pending = new Map()
 // counted up by each flushLayout: a save already on its way, but not yet written, stands down
 // rather than write an older layout over the one the flush sent
 const flushes = new Map()
+// what the last flush sent and what was known before it: a save answered after it that carries the
+// same stamp is the same write, and the box keeps it, unless something newer was learnt meanwhile
+const flushedStamps = new Map()
 // the save on its way to the box, per account: the next one waits for it, so the box never keeps
 // an older layout because its answer came last
 const sending = new Map()
+// and what it carries, until the box answered: a page left meanwhile sends it again
+const unanswered = new Map()
 // counted up by each conflict: a save that left its half second before it was made on the layout
 // the box no longer keeps, and stands down
 const conflicts = new Map()
@@ -131,8 +138,10 @@ onForget(() => {
 		entry.resolve(false)
 	}
 	pending.clear()
+	unanswered.clear()
 	known.clear()
 	flushes.clear()
+	flushedStamps.clear()
 	conflicts.clear()
 })
 
@@ -153,12 +162,20 @@ function tellConflict(onConflict, layout) {
 	}
 }
 
+// the answer to a save the last flush sent again: still ours to keep when the account is still
+// signed in and nothing newer was learnt of the box since
+function replayed(username, kept) {
+	const sent = flushedStamps.get(username)
+	return sent?.stamp === stampOf(kept) && signedInAs(username)
+		&& [sent.before, sent.stamp].includes(known.get(username))
+}
+
 // One save, sent now. The box is asked first what it keeps: when that is not what this desktop
 // last knew (another tab or device saved meanwhile, or a newer desktop), nothing is sent and the
 // newer layout is given to onConflict instead (null when it is not ours to read).
 // The check is a read then a write, from the browser: two devices that read the same layout in
 // the same instant can both write. The nonce in each save lets the next read tell them apart.
-async function sendNow(api, username, layout, { onConflict } = {}) {
+async function sendNow(api, username, layout, { onConflict, onWrite } = {}) {
 	const asked = timesForgotten()
 	const flushed = flushes.get(username)
 	if (known.get(username) === NEWER) {
@@ -196,10 +213,12 @@ async function sendNow(api, username, layout, { onConflict } = {}) {
 			return 'superseded'
 		if (!signedInAs(username))
 			return false
+		onWrite?.(kept)
 		const res = await api.users.setCustomStorage(STORAGE_KEY, kept)
 		if (res?.data?.success !== 200)
 			return false
-		if (asked !== timesForgotten())
+		// the page was left meanwhile with something newer: its own answer says what the box keeps
+		if (asked !== timesForgotten() || (flushed !== flushes.get(username) && !replayed(username, kept)))
 			return true
 		if (known.has(username))
 			known.set(username, stampOf(kept))
@@ -239,23 +258,33 @@ export function saveLayout(api, username, layout, options = {}) {
 		const before = sending.get(username)
 		const asked = timesForgotten()
 		const conflicted = conflicts.get(username)
+		const carried = { layout }
+		const flushed = flushes.get(username)
 		const mine = (async () => {
 			await before
+			// the page was left while this one waited its turn: it went out with it
+			if (flushed !== flushes.get(username))
+				return 'superseded'
 			// signed out while the save before this one was on its way: this one is dropped too
 			if (asked !== timesForgotten())
 				return false
 			// the save before this one found the box changed: this change was made on the old layout
 			if (conflicted !== conflicts.get(username))
 				return 'conflict'
-			return sendNow(api, username, layout, options)
+			return sendNow(api, username, layout, { ...options, onWrite: (kept) => {
+				carried.kept = kept
+			} })
 		})()
 		sending.set(username, mine)
+		unanswered.set(username, carried)
 		let saved = false
 		try {
 			saved = await mine
 		} finally {
-			if (sending.get(username) === mine)
+			if (sending.get(username) === mine) {
 				sending.delete(username)
+				unanswered.delete(username)
+			}
 			entry.resolve(saved)
 		}
 	}
@@ -266,7 +295,7 @@ export function saveLayout(api, username, layout, options = {}) {
 
 /**
  * The page is being left (closed, reloaded, sent to the background): a change still waiting its
- * half second is sent at once, in a request the browser finishes after the page is gone. There is
+ * half second, or whose save the box has not answered, is sent at once, in a request the browser finishes after the page is gone. There is
  * no time to ask the box first, so what is known of it does not move: the next read of the box,
  * here or on another device, sees a stamp it does not know and shows that layout rather than
  * saving over it. A box known to keep a newer desktop's layout is not written at all.
@@ -276,14 +305,17 @@ export function saveLayout(api, username, layout, options = {}) {
  */
 export function flushLayout(username, send = globalThis.fetch?.bind(globalThis)) {
 	const entry = pending.get(username)
-	if (!entry || !send || known.get(username) === NEWER)
+	const carried = entry ? null : unanswered.get(username)
+	const layout = entry?.layout ?? carried?.layout
+	if (!layout || !send || known.get(username) === NEWER)
 		return false
 	let token = ''
 	try {
 		token = localStorage.getItem('access_token') || ''
 	} catch {}
 	const rev = Number.parseInt(known.get(username), 10) + 1 || 1
-	const kept = { ...entry.layout, rev, nonce: newNonce() }
+	// a write already asked for goes again as it was: the box keeps one stamp, whichever lands last
+	const kept = carried?.kept ?? { ...layout, rev, nonce: newNonce() }
 	const body = JSON.stringify(kept)
 	const asked = timesForgotten()
 	const before = known.get(username)
@@ -292,20 +324,23 @@ export function flushLayout(username, send = globalThis.fetch?.bind(globalThis))
 	// a request kept alive past the page carries 64 KB at most, counted in bytes: a larger desktop is
 	// sent without that promise, which a browser still finishes more often than not
 	const keepalive = new Blob([body]).size <= 60000
-	clearTimeout(entry.timer)
+	clearTimeout(entry?.timer)
 	pending.delete(username)
+	unanswered.delete(username)
 	flushes.set(username, (flushes.get(username) || 0) + 1)
+	flushedStamps.set(username, { stamp: stampOf(kept), before })
 	// fetch settles on any answer: only a 2xx is a save
 	Promise.resolve(send(`/v1/users/current/custom/${STORAGE_KEY}`, { method: 'POST', keepalive, headers: { 'Authorization': token, 'Content-Type': 'application/json' }, body }))
 		.then((res) => {
 			// kept: a page the browser restores knows this save as its own, not another device's.
 			// Only a 2xx counts, and only if nothing else was learnt of the box meanwhile
-			if (res?.ok && asked === timesForgotten() && known.has(username) && known.get(username) === before) {
+			// nor for an account another tab has signed out meanwhile
+			if (res?.ok && asked === timesForgotten() && signedInAs(username) && known.has(username) && known.get(username) === before) {
 				known.set(username, stampOf(kept))
 				writeCache(username, kept)
 			}
-			entry.resolve(Boolean(res?.ok))
-		}, () => entry.resolve(false))
+			entry?.resolve(Boolean(res?.ok))
+		}, () => entry?.resolve(false))
 	return true
 }
 

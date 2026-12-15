@@ -1,6 +1,8 @@
 // Only the exact role "admin" is the admin: a missing or unknown role is not, and behaves as an account of role `user`
 // with no rights (no write control, no module) until the role is known.
 const getters = {
+	// this account was last seen on Desktop mode's scene, which covers the dashboard's wallpaper
+	ownGround: state => Boolean(state.user?.username) && state.desktopScene === state.user.username,
 	isAdmin: state => state.user?.role === 'admin',
 	// every control that writes anything outside the account
 	canWrite: state => state.user?.role === 'admin',

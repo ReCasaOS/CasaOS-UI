@@ -190,6 +190,11 @@ body:has(.desktop-root.is-phone[data-theme='daylight']) .top-bar {
 	button,
 	input {
 		font: inherit;
+	}
+
+	// not Bulma's buttons in the Files window ("Upload or create"): their colour is their type's
+	button:where(:not(.dk-files .button)),
+	input {
 		color: inherit;
 	}
 

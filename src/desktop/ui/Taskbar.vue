@@ -1,6 +1,9 @@
 <template>
 	<nav :aria-label="$t('Taskbar')" class="dk-taskbar">
-		<div class="dk-bar-side"></div>
+		<!-- too narrow to read, it is not reached either (a clipped link would take the focus out of sight) -->
+		<div ref="lead" class="dk-bar-side is-lead" :class="{ 'is-squeezed': squeezed }">
+			<slot name="lead" />
+		</div>
 		<div class="dk-bar-main">
 			<button :aria-expanded="String(startOpen)" :aria-label="$t('Start')" class="dk-start-btn dk-hover" :class="{ 'is-on': startOpen }"
 				type="button" @click.stop="$emit('toggleStart')">
@@ -24,11 +27,11 @@
 			<div class="dk-tray">
 				<slot name="tray" />
 				<HealthDot v-if="health" :announce="!healthShownElsewhere" class="dk-tray-health" compact :health="health" />
-				<div v-if="stats && stats.available && stats.sample" :aria-label="$t('CPU {cpu}%, RAM {ram}%', { cpu, ram })"
-					class="dk-meters" :class="{ 'is-stale': stats.stale }" role="img">
+				<button v-if="stats && stats.available && stats.sample" :aria-label="$t('CPU {cpu}%, RAM {ram}%', { cpu, ram })"
+					class="dk-meters dk-hover" :class="{ 'is-stale': stats.stale }" type="button" @click.stop="$emit('openMonitor')">
 					<span class="dk-meter-row"><span class="dk-meter-name">{{ $t('CPU') }}</span><span class="dk-meter-track"><span class="dk-meter-fill is-accent" :style="{ width: `${cpu}%` }"></span></span></span>
 					<span class="dk-meter-row"><span class="dk-meter-name">{{ $t('RAM') }}</span><span class="dk-meter-track"><span class="dk-meter-fill" :style="{ width: `${ram}%` }"></span></span></span>
-				</div>
+				</button>
 				<button ref="clock" :aria-expanded="String(calendar)" class="dk-task-clock dk-hover" type="button" @click.stop="calendar = !calendar">
 					<span class="dk-clock-time">{{ time }}</span>
 					<span class="dk-clock-date">{{ date }}</span>
@@ -45,6 +48,9 @@ import AppTile from './AppTile.vue'
 import HealthDot from './HealthDot.vue'
 import MiniCalendar from './MiniCalendar.vue'
 
+// below this, a headline on the free side shows hardly a word
+const LEAD_MIN = 140
+
 export default {
 	name: 'Taskbar',
 	components: { AppTile, HealthDot, MiniCalendar },
@@ -59,9 +65,9 @@ export default {
 		health: { type: Object, default: null }, // stats/health.js: the dot in the tray // the stats source: CPU and RAM meters when it is available
 		locale: { type: String, default: () => (typeof navigator !== 'undefined' && navigator.language) || 'en-GB' },
 	},
-	emits: ['toggleStart', 'search', 'open', 'menu'],
+	emits: ['toggleStart', 'search', 'open', 'menu', 'openMonitor'],
 	data() {
-		return { calendar: false, crowded: false }
+		return { calendar: false, crowded: false, squeezed: false }
 	},
 	computed: {
 		front() {
@@ -129,6 +135,11 @@ export default {
 			const crowded = Boolean(last && last.offsetLeft + last.offsetWidth - first.offsetLeft > row.clientWidth + 1)
 			if (crowded !== this.crowded)
 				this.crowded = crowded
+			const lead = this.$refs.lead
+			// measured whether or not a headline is there yet: one that comes later finds the side already marked
+			const squeezed = Boolean(lead) && lead.clientWidth < LEAD_MIN
+			if (squeezed !== this.squeezed)
+				this.squeezed = squeezed
 		},
 		unlistenCalendar() {
 			document.removeEventListener('mousedown', this.outsideCalendar)
@@ -200,6 +211,22 @@ export default {
 	display: flex;
 }
 
+/* what DesktopRoot puts on the free side (the headlines): it gives way first, Start stays in the middle */
+.dk-bar-side.is-lead {
+	overflow: hidden;
+}
+.dk-bar-side.is-lead.is-squeezed > * {
+	visibility: hidden;
+}
+/* a margin inside: a padding of the side would move the middle off centre */
+.dk-bar-side.is-lead > * {
+	margin-right: 12px;
+}
+@media (max-width: 900px) {
+	.dk-bar-side.is-lead > * {
+		display: none;
+	}
+}
 .dk-bar-side.is-end {
 	justify-content: flex-end;
 	/* the tray keeps its room: the tasks in the middle give way (and scroll) before it */
@@ -335,10 +362,13 @@ export default {
 	padding: 0 6px;
 }
 
+/* one column for the names, as wide as the longest in the account's language: « Processeur » ran
+over its bar and hid a low fill */
 .dk-meters {
-	display: flex;
-	flex-direction: column;
-	gap: 5px;
+	display: grid;
+	grid-template-columns: auto auto;
+	align-items: center;
+	gap: 5px 8px;
 	padding: 6px 10px;
 	border: 0;
 	border-radius: 8px;
@@ -352,13 +382,10 @@ export default {
 }
 
 .dk-meter-row {
-	display: flex;
-	align-items: center;
-	gap: 8px;
+	display: contents;
 }
 
 .dk-meter-name {
-	width: 30px;
 	text-align: left;
 }
 

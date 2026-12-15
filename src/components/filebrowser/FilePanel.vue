@@ -271,6 +271,7 @@
 <script>
 import dropRight from 'lodash/dropRight'
 import escape from 'lodash/escape'
+import { nanoid } from 'nanoid'
 import { defineAsyncComponent } from 'vue'
 
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
@@ -281,6 +282,7 @@ import VueBreakpointMixin from '@/mixins/breakpoint'
 import { filterHiddenFiles, sortFiles } from '@/mixins/file_utils'
 
 import { mixin } from '@/mixins/mixin'
+import { archiveFormats } from './archives'
 import EmptyHolder from './components/EmptyHolder.vue'
 
 import ErrorHolder from './components/ErrorHolder.vue'
@@ -417,9 +419,16 @@ export default {
 			openUploadList: true,
 			uploaderListHeaderText: 'Uploading',
 			hasMergerFunction: false,
+			// what the box extracts and makes; none from an older core (CasaOS#335)
+			archiveFormats: [],
+			compressFormats: [],
 		}
 	},
 	async created() {
+		archiveFormats(this.$api).then((formats) => {
+			this.archiveFormats = formats.extract
+			this.compressFormats = formats.compress
+		})
 		this.options = {
 			target: this.getTargetUrl(),
 			testChunks: false,
@@ -436,7 +445,10 @@ export default {
 					path: file.targetPath,
 				}
 			},
-			// generateUniqueIdentifier: nanoid(),
+			// one name per upload, not the default size and file name: the box keeps an upload's
+			// chunks under it, so a file sent again (or a second one of that name and size) never
+			// counts chunks of another
+			generateUniqueIdentifier: () => nanoid(),
 			// chunkSize: 1024 * 1024 * 1024 * 1024 * 1024,
 			// forceChunkSize: true,
 		}

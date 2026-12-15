@@ -13,6 +13,7 @@
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { imageKind } from '../../src/components/VirtualMachines/vms.js'
+import { journalPage } from './journal.js'
 import { handleSync, newSyncState } from './sync.js'
 import { handleWidgets, newWidgets } from './widgets.js'
 
@@ -94,6 +95,7 @@ const APPS = [
 	{ ...anApp('immich', 'Immich', '2283', 'ghcr.io/immich-app/immich-server:release'), health: 'unhealthy' },
 	// pinned to a version, and the registry holds newer ones
 	{ ...anApp('plex', 'Plex', '32400', 'plexinc/pms-docker:1.40.2'), newer_tags: [{ service: 'plex', image: 'plexinc/pms-docker:1.40.2', current: '1.40.2', patch: '1.40.5', minor: '1.41.3' }], version: '1.40.2' },
+	anApp('myspeed', 'MySpeed', '5216', 'germannewsmaker/myspeed:latest'),
 ]
 
 // The scan module (ReCasaOS-VulnScan): one app with something to do, one with high
@@ -133,7 +135,16 @@ const GLOBALS = '/v2/app_management/global'
 const MONITORS = '/v1/sys/monitors'
 const REGISTRIES = '/v2/app_management/registries'
 
+// disks as LocalStorage lists them: the system one, one under /mnt, one under /media, one outside the share roots
+const DISKS = [['System', 'sda1', '/'], ['RAID', 'md0', '/mnt/raid'], ['USB', 'sdb1', '/media/Backup'], ['Vault', 'sdc1', '/home/vault']]
+	.map(([disk_name, name, mount_point]) => ({ disk_name, path: `/dev/${name}`, size: 500 * GIB, children: [{ label: mount_point === '/' ? 'System' : mount_point.split('/').pop(), path: `/dev/${name}`, mount_point, size: `${500 * GIB}`, avail: `${400 * GIB}`, used: `${(name === 'sdc1' ? 75 : 95) * GIB}`, type: 'ext4' }] }))
+
 const CORE_GETS = {
+	// the accounts window: the owner and one account, with its share account
+	'/v1/users': () => core([{ id: 1, username: 'casaos', role: 'admin' }, { id: 2, username: 'anna', role: 'user', rights: [], folders: [] }]),
+	'/v1/storage': () => core(DISKS),
+	'/v1/samba/users': () => core(['anna']),
+	'/v1/samba/shares': () => core([]),
 	'/v1/users/status': () => core({ initialized: true, key: '' }),
 	'/v1/users/current': () => core({ id: 1, username: 'casaos', nickname: 'casaos', role: 'admin', avatar: '', description: '' }),
 	'/v1/sys/version': () => core({ current_version: '0.4.15', need_update: false, version: { version: '0.4.15', change_log: '' } }),
@@ -1041,6 +1052,9 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 	if (scanned) {
 		const images = VULN_DETAIL[decodeURIComponent(scanned[1])]
 		return images ? { status: 200, body: { data: { app: decodeURIComponent(scanned[1]), images } } } : { status: 404, body: { message: 'no app of that name on this box' } }
+	}
+	if (path === '/v1/fleet/journal') {
+		return core(journalPage(query))
 	}
 	if (CORE_GETS[path]) {
 		return CORE_GETS[path]()

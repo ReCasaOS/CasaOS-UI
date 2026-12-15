@@ -50,7 +50,7 @@
 						<div class="folders" :data-folders="a.id">
 							<div class="_section-head">
 								<p class="_group">{{ $t('Folders in Files') }}</p>
-								<b-button :disabled="!!savingFolders[a.id]" class="add-folder" icon-left="folder-plus-outline" rounded size="is-small" @click="addFolder(a)">
+								<b-button :disabled="!!savingFolders[a.id] || openingPicker === a.id" :loading="openingPicker === a.id" class="add-folder" icon-left="folder-plus-outline" rounded size="is-small" @click="addFolder(a)">
 									{{ $t('Add a folder') }}
 								</b-button>
 							</div>
@@ -59,12 +59,12 @@
 								<div v-for="f in foldersOf(a)" :key="f.path" class="_row" :data-folder="f.path">
 									<b-icon class="_has-text-gray" icon="folder-outline" size="is-small" aria-hidden="true" />
 									<span class="is-size-7 _grow _mono folder-path">{{ f.path }}</span>
-									<b-select :disabled="!!savingFolders[a.id]" :model-value="f.write ? 'write' : 'read'" size="is-small"
+									<b-select :disabled="!!savingFolders[a.id] || openingPicker === a.id" :model-value="f.write ? 'write' : 'read'" size="is-small"
 										:aria-label="$t('Access to {path}', { path: f.path })" @update:model-value="setFolderWrite(a, f.path, $event === 'write')">
 										<option value="read">{{ $t('Read') }}</option>
 										<option value="write">{{ $t('Read and write') }}</option>
 									</b-select>
-									<b-button :disabled="!!savingFolders[a.id]" class="remove-folder" icon-left="close" rounded size="is-small" type="is-text"
+									<b-button :disabled="!!savingFolders[a.id] || openingPicker === a.id" class="remove-folder" icon-left="close" rounded size="is-small" type="is-text"
 										:aria-label="$t('Remove {path}', { path: f.path })" @click="removeFolder(a, f.path)" />
 								</div>
 							</div>
@@ -159,6 +159,7 @@
 
 <script>
 import escape from 'lodash/escape'
+import { dataPartitions, SHARE_ROOTS, underShareRoot } from '@/components/filebrowser/shared/folderRoots'
 import MemberFoldersModal from '@/components/filebrowser/shared/MemberFoldersModal.vue'
 import PathPicker from '@/components/VirtualMachines/PathPicker.vue'
 import { createAccount, deleteAccount, listAccounts, setFolders, setRights } from '@/service/accounts'
@@ -184,7 +185,7 @@ export default {
 	name: 'AccountsModal',
 	emits: ['close'],
 	data() {
-		return { accounts: [], orphans: [], shareAccounts: [], username: '', password: '', error: '', saving: false, savingRights: {}, savingFolders: {}, modules: MODULES, rowVersion: {} }
+		return { accounts: [], orphans: [], shareAccounts: [], username: '', password: '', error: '', saving: false, savingRights: {}, savingFolders: {}, modules: MODULES, rowVersion: {}, openingPicker: null }
 	},
 	computed: {
 		// how many accounts open network shares
@@ -216,6 +217,9 @@ export default {
 		if (this.isAdmin) {
 			return this.refresh()
 		}
+	},
+	beforeUnmount() {
+		this.closed = true
 	},
 	methods: {
 		// the server's message, in the language of the screen when it has the sentence; a plain sentence when the box could not be reached
@@ -388,20 +392,43 @@ export default {
 		nested(account, path) {
 			return this.foldersOf(account).some(f => f.path === path || path.startsWith(`${f.path}/`) || f.path.startsWith(`${path}/`))
 		},
-		addFolder(account) {
+		// Files opens any folder an account is given: the share roots, and each disk mounted outside them
+		async folderRoots() {
+			try {
+				const disks = (await this.$api.storage.list({ system: 'show' })).data.data || []
+				const outside = dataPartitions(disks).map(p => p.mount_point).filter(p => !underShareRoot(p))
+				return [...SHARE_ROOTS, ...new Set(outside)]
+			} catch {
+				return SHARE_ROOTS
+			}
+		},
+		async addFolder(account) {
+			// a second click while the disks are read would open a second picker
+			if (this.openingPicker !== null) {
+				return
+			}
+			this.openingPicker = account.id
+			const roots = await this.folderRoots()
+			this.openingPicker = null
+			// the screen was closed while the disks were read
+			if (this.closed) {
+				return
+			}
 			const modal = this.$buefy.modal.open({
 				component: PathPicker,
 				hasModalCard: true,
 				trapFocus: true,
-				props: { folderOnly: true, start: '/DATA' },
+				props: { folderOnly: true, start: '/DATA', roots },
 				events: {
 					select: (path) => {
 						modal.close()
-						if (this.nested(account, path)) {
+						// the list may have been read again since the click: the account as it is now
+						const current = this.accounts.find(a => a.id === account.id) || account
+						if (this.nested(current, path)) {
 							this.error = this.$t('This folder is already given, or is inside or around a folder given to this account.')
 							return
 						}
-						this.saveFolders(account, [...this.foldersOf(account), { path, write: false }])
+						this.saveFolders(current, [...this.foldersOf(current), { path, write: false }])
 					},
 				},
 			})

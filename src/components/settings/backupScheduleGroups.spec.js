@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { backupRunning, durationText, groupSchedules, longestRun, nextOfAll, nextRun, spreadGroups } from './backupScheduleGroups.js'
+import { backupRunning, durationText, groupSchedules, longestRun, nextOfAll, nextRun, sharedTargets, spreadGroups } from './backupScheduleGroups.js'
 
-const nightly = { destination: 'nas', every: 'daily', at: '03:00', weekday: 1, keep: 7, hold_still: true, enabled: true }
+const nightly = { name: '', destination: 'nas', every: 'daily', at: '03:00', weekday: 1, keep: 7, hold_still: true, enabled: true }
 
 describe('schedules shown per set of settings', () => {
 	it('puts the apps that share every setting in one schedule, and keeps the others apart', () => {
@@ -21,6 +21,26 @@ describe('schedules shown per set of settings', () => {
 		const schedules = spreadGroups([{ ...nightly, apps: ['blog', 'casaos-system'] }])
 
 		expect(schedules).toEqual([{ app: 'blog', ...nightly }, { app: 'casaos-system', ...nightly }])
+	})
+
+	it('keeps two cards with the same settings apart when their names differ, and carries the name to every row', () => {
+		const groups = groupSchedules([
+			{ app: 'jellyfin', ...nightly, name: 'Jellyfin Daily' },
+			{ app: 'blog', ...nightly, name: 'Critical' },
+			{ app: 'photos', ...nightly, name: 'Critical' },
+			{ app: 'wiki', ...nightly, name: undefined },
+		])
+
+		expect(groups.map(group => [group.name, group.apps])).toEqual([['Jellyfin Daily', ['jellyfin']], ['Critical', ['blog', 'photos']], ['', ['wiki']]])
+		expect(spreadGroups(groups).map(row => [row.app, row.name])).toEqual([['jellyfin', 'Jellyfin Daily'], ['blog', 'Critical'], ['photos', 'Critical'], ['wiki', '']])
+	})
+
+	it('trims a name, and reads a box from before names as no name', () => {
+		const [group] = groupSchedules([{ app: 'blog', ...nightly, name: undefined }, { app: 'wiki', ...nightly, name: '   ' }])
+
+		expect(group.name).toBe('')
+		expect(group.apps).toEqual(['blog', 'wiki'])
+		expect(spreadGroups([{ ...nightly, name: '  Daily  ', apps: ['blog'] }])[0].name).toBe('Daily')
 	})
 
 	it('saves what it loaded unchanged', () => {
@@ -118,5 +138,22 @@ describe('the backup that runs now', () => {
 		expect(backupRunning([{ app: 'jarvis', kind: 'restore' }])).toBe(null)
 		// an older box has no /operations
 		expect(backupRunning(undefined)).toBe(null)
+	})
+})
+
+describe('the same app to the same destination in two cards', () => {
+	it('is told, once per pair, whatever the names or times', () => {
+		const groups = [
+			{ ...nightly, name: 'A', apps: ['blog', 'wiki'] },
+			{ ...nightly, name: 'B', at: '05:00', apps: ['wiki', 'photos'] },
+			{ ...nightly, name: 'C', apps: ['wiki'] },
+		]
+
+		expect(sharedTargets(groups)).toEqual([{ app: 'wiki', destination: 'nas' }])
+	})
+
+	it('is not told when the apps or the destinations differ', () => {
+		expect(sharedTargets([{ ...nightly, apps: ['blog'] }, { ...nightly, apps: ['wiki'] }, { ...nightly, destination: 'offsite', apps: ['blog'] }])).toEqual([])
+		expect(sharedTargets([{ ...nightly, apps: ['blog', 'blog'] }])).toEqual([])
 	})
 })

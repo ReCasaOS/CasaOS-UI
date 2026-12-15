@@ -14,7 +14,7 @@ vi.mock('@/assets/lang', () => ({ default: { en_us: { 'CPU {cpu}%, RAM {ram}%': 
 const jellyfin = { ref: 'jellyfin', title: 'Jellyfin', kind: 'app', icon: '/j.png' }
 const frigate = { ref: 'frigate', title: 'Frigate', kind: 'app', icon: '/f.png' }
 
-function bar(extra = {}, attachTo) {
+function bar(extra = {}, attachTo, slots) {
 	const wm = createWindowManager({ width: 1440, height: 900 })
 	const a = wm.open({ ref: 'jellyfin', title: 'Jellyfin', kind: 'app', url: 'http://x' })
 	const b = wm.open({ ref: 'stremio', title: 'Stremio', kind: 'app', url: 'http://y' })
@@ -22,6 +22,7 @@ function bar(extra = {}, attachTo) {
 		props: { pinned: [jellyfin, frigate], wm, catalog: { jellyfin, frigate }, startOpen: false, now: new Date(2026, 11, 6, 20, 25), ...extra },
 		global: { plugins: [Buefy, i18n] },
 		attachTo,
+		slots,
 	})
 	return { wm, a, b, wrapper }
 }
@@ -62,16 +63,18 @@ describe('the taskbar', () => {
 		expect(bar({ locale: 'fr' }).wrapper.find('.dk-task-clock').text()).toContain('20:25')
 		expect(bar({ locale: 'en-US' }).wrapper.find('.dk-task-clock').text()).toMatch(/08:25\sPM/)
 	})
-	it('shows CPU and RAM meters', () => {
+	it('shows CPU and RAM meters that open the System monitor', async () => {
 		const stats = { available: true, sample: { cpu: { percent: 14 }, mem: { percent: 45 } } }
 		const { wrapper } = bar({ stats })
-		const meters = wrapper.find('.dk-meters')
+		const meters = wrapper.find('button.dk-meters')
 		expect(meters.attributes('aria-label')).toBe('CPU 14%, RAM 45%')
 		expect(wrapper.findAll('.dk-meters .dk-meter-fill').map(m => m.attributes('style'))).toEqual(['width: 14%;', 'width: 45%;'])
+		await meters.trigger('click')
+		expect(wrapper.emitted('openMonitor')).toHaveLength(1)
 	})
 
 	it('has no meters for an account that may not read the box\'s figures', () => {
-		expect(bar({ stats: { available: false, sample: null } }).wrapper.find('.dk-meters').exists()).toBe(false)
+		expect(bar({ stats: { available: false, sample: null } }).wrapper.find('button.dk-meters').exists()).toBe(false)
 	})
 
 	it('shows the box\'s health in the tray', () => {
@@ -120,7 +123,7 @@ describe('the taskbar', () => {
 
 	it('greys its meters when the box stops answering', () => {
 		const stats = { available: true, stale: true, sample: { cpu: { percent: 14 }, mem: { percent: 45 } } }
-		expect(bar({ stats }).wrapper.find('.dk-meters').classes()).toContain('is-stale')
+		expect(bar({ stats }).wrapper.find('button.dk-meters').classes()).toContain('is-stale')
 	})
 
 	it('closes the calendar on Esc and on a click elsewhere', async () => {
@@ -158,5 +161,35 @@ describe('the taskbar', () => {
 		expect(document.activeElement).toBe(field)
 		field.remove()
 		wrapper.unmount()
+	})
+
+	it('puts what it is given on its free side, before Start (the headlines)', () => {
+		const { wrapper } = bar({}, undefined, { lead: '<span class="lead-stub">news</span>' })
+		const sides = wrapper.findAll('.dk-taskbar > *')
+		expect(sides[0].classes()).toContain('is-lead')
+		expect(sides[0].find('.lead-stub').exists()).toBe(true)
+		expect(sides[1].find('.dk-start-btn').exists()).toBe(true)
+	})
+
+	it('hides the headline, out of reach, when the free side is too narrow to read it', async () => {
+		const { wrapper } = bar({}, undefined, { lead: '<a class="lead-stub" href="#">news</a>' })
+		const lead = wrapper.find('.is-lead')
+		Object.defineProperty(lead.element, 'clientWidth', { configurable: true, value: 60 })
+		wrapper.vm.measure()
+		await wrapper.vm.$nextTick()
+		expect(lead.classes()).toContain('is-squeezed')
+		Object.defineProperty(lead.element, 'clientWidth', { configurable: true, value: 400 })
+		wrapper.vm.measure()
+		await wrapper.vm.$nextTick()
+		expect(lead.classes()).not.toContain('is-squeezed')
+	})
+
+	it('marks a narrow free side before any headline is there', async () => {
+		const { wrapper } = bar()
+		const lead = wrapper.find('.is-lead')
+		Object.defineProperty(lead.element, 'clientWidth', { configurable: true, value: 60 })
+		wrapper.vm.measure()
+		await wrapper.vm.$nextTick()
+		expect(lead.classes()).toContain('is-squeezed')
 	})
 })

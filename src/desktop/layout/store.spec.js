@@ -285,6 +285,108 @@ describe('leaving the page with a change not yet saved', () => {
 		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
 	})
 
+	// the half second is over and the save is asking the box, or writing to it: a reload ends that
+	// request, so the change goes out again with the page
+	it.each(['getCustomStorage', 'setCustomStorage'])('sends a change whose save is still waiting on %s', async (call) => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const api = box({ ...withTooltips(true), rev: 7 })
+		await loadLayout(api, 'anna')
+		let answer
+		api.users[call].mockImplementation(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		saveLayout(api, 'anna', withTooltips(false))
+		await vi.advanceTimersByTimeAsync(600)
+		const send = vi.fn(async () => ({ ok: true }))
+		expect(flushLayout('anna', send)).toBe(true)
+		expect(JSON.parse(send.mock.calls[0][1].body)).toMatchObject({ tooltips: false, rev: 8 })
+		// a write already asked for is asked again as it was, so the box keeps one stamp whichever lands last
+		if (call === 'setCustomStorage')
+			expect(JSON.parse(send.mock.calls[0][1].body)).toEqual(api.users.setCustomStorage.mock.calls[0][1])
+		// let the save left behind end, so it does not hold the next test's
+		answer({ data: { success: 500 } })
+		await vi.advanceTimersByTimeAsync(0)
+	})
+
+	it('does not send a change queued behind another once leaving the page sent it', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const api = box({ ...withTooltips(true), rev: 7 })
+		await loadLayout(api, 'anna')
+		let answer
+		api.users.setCustomStorage.mockImplementationOnce(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		saveLayout(api, 'anna', withTooltips(false))
+		await vi.advanceTimersByTimeAsync(600)
+		const queued = saveLayout(api, 'anna', withTooltips(true))
+		await vi.advanceTimersByTimeAsync(600)
+		let left
+		const send = vi.fn((url, init) => {
+			api.put(JSON.parse(init.body))
+			return new Promise((resolve) => {
+				left = resolve
+			})
+		})
+		expect(flushLayout('anna', send)).toBe(true)
+		answer({ data: { success: 200 } })
+		await vi.advanceTimersByTimeAsync(0)
+		expect(await queued).toBe('superseded')
+		expect(api.users.setCustomStorage).toHaveBeenCalledTimes(1)
+		// the older save answered first: a page restored after that still saves on the newer one
+		left({ ok: true })
+		await vi.advanceTimersByTimeAsync(0)
+		const next = saveLayout(api, 'anna', withTooltips(false))
+		await vi.advanceTimersByTimeAsync(600)
+		expect(await next).toBe(true)
+	})
+
+	it('learns the stamp of a save the page left replayed, when the replay fails and the first answers', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const api = box({ ...withTooltips(true), rev: 7 })
+		await loadLayout(api, 'anna')
+		let answer
+		api.users.setCustomStorage.mockImplementationOnce((_key, data) => new Promise((resolve) => {
+			answer = () => {
+				api.put(data)
+				resolve({ data: { success: 200 } })
+			}
+		}))
+		const first = saveLayout(api, 'anna', withTooltips(false))
+		await vi.advanceTimersByTimeAsync(600)
+		expect(flushLayout('anna', vi.fn(async () => ({ ok: false })))).toBe(true)
+		await vi.advanceTimersByTimeAsync(0)
+		answer()
+		expect(await first).toBe(true)
+		// the box keeps that save: the next change is not taken for a conflict
+		const next = saveLayout(api, 'anna', withTooltips(true))
+		await vi.advanceTimersByTimeAsync(600)
+		expect(await next).toBe(true)
+	})
+
+	it('keeps what was learnt of the box since, when the replayed save answers late', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const api = box({ ...withTooltips(true), rev: 7 })
+		await loadLayout(api, 'anna')
+		let answer
+		api.users.setCustomStorage.mockImplementationOnce(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		saveLayout(api, 'anna', withTooltips(false))
+		await vi.advanceTimersByTimeAsync(600)
+		expect(flushLayout('anna', vi.fn(async () => ({ ok: false })))).toBe(true)
+		await vi.advanceTimersByTimeAsync(0)
+		// another device saved, and this page read it
+		api.put({ ...withTooltips(true), rev: 20, nonce: 'other' })
+		await loadLayout(api, 'anna')
+		answer({ data: { success: 200 } })
+		await vi.advanceTimersByTimeAsync(0)
+		expect(JSON.parse(localStorage.getItem(cacheKey('anna')))).toMatchObject({ rev: 20, nonce: 'other' })
+	})
+
 	it('still sends a desktop too large for a request that outlives the page, without that promise', async () => {
 		vi.useFakeTimers()
 		localStorage.setItem('access_token', 'token-1')

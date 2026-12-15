@@ -231,6 +231,7 @@ import { appendPoint, shortSize } from '@/components/dashboard/metricCards'
 import Sparkline from '@/components/dashboard/Sparkline.vue'
 import { createPoller } from '@/components/Stats/poller'
 import { cleanSeries } from '@/components/Stats/statsData'
+import { hostForUrl } from '@/mixins/app/hostForUrl'
 import { webScheme } from '@/mixins/app/webScheme'
 import { statsApi } from '@/service/stats'
 import { CONTAINER_STATES, containerActions, containerRows, healthCell, healthRuns } from './containerSummary'
@@ -539,7 +540,7 @@ export default {
 			const ui = this.webUi || {}
 			if (!ui.port_map || String(ui.port_map) !== String(port.published) || port.protocol !== 'tcp')
 				return ''
-			return `${webScheme(ui.scheme)}://${ui.hostname || this.$baseIp}:${port.published}${ui.index || ''}`
+			return `${webScheme(ui.scheme)}://${hostForUrl(ui.hostname || this.$baseIp)}:${port.published}${ui.index || ''}`
 		},
 
 		// A browser may refuse the clipboard (a box served over plain http): say so.

@@ -79,6 +79,7 @@ export function createStatsSource({ vm, createHistory, now = Date.now }) {
 	const state = reactive({
 		sample: null,
 		speed: null,
+		iface: '', // the card the speed is measured on
 		stale: false,
 		available: Boolean(getters.canReadModule('system')),
 		curves: { cpu: [], mem: [], gpu: [] },
@@ -121,6 +122,7 @@ export function createStatsSource({ vm, createHistory, now = Date.now }) {
 		if (speed || !prevNet || !iface || prevNet.name !== iface.name)
 			state.speed = speed
 		prevNet = iface
+		state.iface = iface?.name || ''
 		generation++
 		state.sample = sample
 		state.stale = false

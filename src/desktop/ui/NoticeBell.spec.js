@@ -50,6 +50,21 @@ describe('the bell', () => {
 		wrapper.unmount()
 	})
 
+	it('leads an owner from a notice to its window, and nobody else', async () => {
+		for (const owner of [true, false]) {
+			const { wrapper, notices } = bell({ owner })
+			notices.list.push({ id: '3', kind: 'backup-failed', subject: 'z', words: '{app} stopped', params: { app: 'Frigate' }, level: 'bad', at: Date.now(), count: 1 })
+			await wrapper.find('button.dk-bell-btn').trigger('click')
+			const links = wrapper.findAll('button.dk-bell-open')
+			expect(links).toHaveLength(owner ? 1 : 0)
+			if (owner) {
+				await links[0].trigger('click')
+				expect(wrapper.emitted('open')).toEqual([['backup-failed']])
+			}
+			wrapper.unmount()
+		}
+	})
+
 	it('has no alert settings for other accounts', async () => {
 		const { wrapper } = bell({ owner: false })
 		await wrapper.find('button.dk-bell-btn').trigger('click')

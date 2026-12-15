@@ -2,7 +2,8 @@ import { mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { reactive } from 'vue'
+import { h, reactive } from 'vue'
+import AppReadings from '@/components/Apps/AppReadings.vue'
 import { openFleet } from '@/components/Fleet/entry'
 import { openStatistics } from '@/components/Stats/entry'
 import { listWidgets, widgetCard } from '@/service/apiWidgets'
@@ -38,9 +39,10 @@ const hardwareInfo = {
 }
 
 // the tests of the tiles mount the compact option; the rich cards have their own
-function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, rebuildJob, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users, compactTiles = true, plugins = [] } = {}) {
+function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, rebuildJob, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users, compactTiles = true, plugins = [], slots } = {}) {
 	return mount(HealthStrip, {
 		props: { compactTiles },
+		slots,
 		global: {
 			plugins,
 			mocks: {
@@ -1497,13 +1499,13 @@ describe('the layout of the new dashboard, and its window', () => {
 	let saved
 	let written
 
-	function home({ toast = vi.fn(), set, compactTiles = true, getters = admin, state = {} } = {}) {
+	function home({ toast = vi.fn(), set, compactTiles = true, getters = admin, state = {}, slots } = {}) {
 		listWidgets.mockResolvedValue({ widgets: [listed('aaaaaaaa', 'a'), listed('bbbbbbbb', '')] })
 		getCards.mockResolvedValue({ data: { data: { modules } } })
 		getCard.mockResolvedValue({ data: { schema: 1, title: 'Module', rows: [{ label: 'A' }] } })
 		widgetCard.mockResolvedValue({ title: 'W', icon: 'network-outline', rows: [], layout: 'rows', more: 0, refresh: 300 })
 		const open = vi.fn()
-		const wrapper = strip({ compactTiles, store: { getters, state: { hardwareInfo, searchEngineSwitch: true, ...state } }, buefy: { toast: { open: toast }, modal: { open } }, users: {
+		const wrapper = strip({ compactTiles, slots, store: { getters, state: { hardwareInfo, searchEngineSwitch: true, ...state } }, buefy: { toast: { open: toast }, modal: { open } }, users: {
 			getCustomStorage: () => Promise.resolve(saved === '' ? { status: 200, data: '' } : { status: 200, data: { data: saved } }),
 			setCustomStorage: set || ((key, list) => {
 				written = list
@@ -1589,6 +1591,215 @@ describe('the layout of the new dashboard, and its window', () => {
 		wrapper.unmount()
 	})
 
+	// the widgets of `home()` are listed as the core lists them (id, base, recipe, inputs_set, error): nothing there names an app
+	it('places a widget the box lists on the Compose app chosen in the window, keeps it with the account, and another browser draws it there', async () => {
+		saved = []
+		const { wrapper, window } = home({ state: { user: { id: 44 } } })
+		await ready()
+		await wrapper.setProps({ composeApps: [{ name: 'photos', title: 'Immich' }] })
+		expect(wrapper.vm.appWidgets).toEqual([])
+		const { props, events } = await window()
+		expect(props.apps).toEqual([{ name: 'photos', title: 'Immich' }])
+		await events.save({ layout: plain(props.cards), targets: { ...props.targets, 'custom:aaaaaaaa': 'photos' }, searchBar: true })
+		await ready()
+		expect(written.find(item => item.name === 'custom:aaaaaaaa')).toEqual({ name: 'custom:aaaaaaaa', show: true, app: 'photos' })
+		expect(written.find(item => item.name === 'custom:bbbbbbbb')).toEqual({ name: 'custom:bbbbbbbb', show: true })
+		expect(wrapper.vm.appWidgets.map(widget => [widget.name, widget.appName, widget.view])).toEqual([['custom:aaaaaaaa', 'photos', 'detail']])
+		expect(wrapper.vm.panelCards.map(card => card.name)).not.toContain('custom:aaaaaaaa')
+		expect(localStorage.length).toBe(0)
+		wrapper.unmount()
+
+		// another browser: nothing of its own, the account's layout only
+		const other = home({ state: { user: { id: 44 } } }).wrapper
+		await ready()
+		await other.setProps({ composeApps: [{ name: 'photos', title: 'Immich' }] })
+		expect(other.vm.appWidgets.map(widget => [widget.name, widget.appName])).toEqual([['custom:aaaaaaaa', 'photos']])
+		// the app is gone for a while: the widget is drawn on its own, and the place is kept
+		await other.setProps({ composeApps: [] })
+		expect(other.vm.appWidgets).toEqual([])
+		expect(other.vm.configuredTargets['custom:aaaaaaaa']).toBe('photos')
+		other.unmount()
+	})
+
+	it('keeps how an app\'s card shows its widgets with the account; a refused save draws what is kept', async () => {
+		saved = [{ name: 'custom:aaaaaaaa', show: true, app: 'photos' }]
+		const { wrapper } = home({ state: { user: { id: 44 } } })
+		await ready()
+		await wrapper.setProps({ composeApps: [{ name: 'photos' }] })
+		await wrapper.vm.setAppView('photos', 'off')
+		await ready()
+		expect(written.find(item => item.name === 'custom:aaaaaaaa')).toEqual({ name: 'custom:aaaaaaaa', show: true, app: 'photos', view: 'off' })
+		wrapper.unmount()
+
+		const set = vi.fn(() => Promise.resolve({ data: { success: 500 } }))
+		const other = home({ state: { user: { id: 44 } }, set }).wrapper
+		await ready()
+		await other.setProps({ composeApps: [{ name: 'photos' }] })
+		expect(other.vm.appWidgets[0].view).toBe('off')
+		const choosing = other.vm.setAppView('photos', 'compact')
+		expect(other.vm.appWidgets[0].view).toBe('compact')
+		await choosing
+		expect(set).toHaveBeenCalledTimes(1)
+		expect(other.vm.appWidgets[0].view).toBe('off')
+		// two choices on their way, both refused: the card shows what the account keeps, not the first unsaved one
+		await Promise.all([other.vm.setAppView('photos', 'compact'), other.vm.setAppView('photos', 'detail')])
+		expect(other.vm.appWidgets[0].view).toBe('off')
+		// the first one being written when the second is chosen, then written; the second refused: the card shows the first, as the
+		// account does
+		let write
+		set.mockImplementationOnce((key, list) => new Promise((resolve) => {
+			write = () => {
+				saved = JSON.parse(JSON.stringify(list))
+				resolve({ data: { success: 200, data: list } })
+			}
+		}))
+		const first = other.vm.setAppView('photos', 'compact')
+		await ready()
+		const second = other.vm.setAppView('photos', 'detail')
+		write()
+		await Promise.all([first, second])
+		expect(saved.find(item => item.name === 'custom:aaaaaaaa').view).toBe('compact')
+		expect(other.vm.appWidgets[0].view).toBe('compact')
+		other.unmount()
+
+		// the account says detail (no `view`): a browser that kept another view for the app does not take it
+		saved = [{ name: 'custom:aaaaaaaa', show: true, app: 'photos' }]
+		localStorage.setItem('app-readings:44:photos', 'off')
+		const third = home({ state: { user: { id: 44 } } }).wrapper
+		await ready()
+		await third.setProps({ composeApps: [{ name: 'photos' }] })
+		expect(third.vm.appWidgets[0].view).toBe('detail')
+		third.unmount()
+		localStorage.clear()
+	})
+
+	it('hands the card of an app in its slot the widgets placed on it, and keeps the view chosen there', async () => {
+		// a widget deleted elsewhere keeps its entry: its view must not pin the app's
+		saved = [{ name: 'custom:aaaaaaaa', show: true, app: 'photos' }, { name: 'custom:zzzzzzzz', show: true, app: 'photos', view: 'off' }]
+		const slots = { default: ({ appWidgets }) => appWidgets.length ? h(AppReadings, { app: 'photos', widgets: appWidgets }) : null }
+		const { wrapper } = home({ state: { user: { id: 44 } }, slots })
+		await ready()
+		await wrapper.setProps({ composeApps: [{ name: 'photos' }] })
+		await ready()
+		const card = wrapper.findComponent(AppReadings)
+		expect(card.classes()).toContain('is-detailed')
+		await card.get('[title="Hide"]').trigger('click')
+		await ready()
+		expect(written.find(item => item.name === 'custom:aaaaaaaa')).toEqual({ name: 'custom:aaaaaaaa', show: true, app: 'photos', view: 'off' })
+		expect(card.find('dl').exists()).toBe(false)
+		await card.get('[title="Details"]').trigger('click')
+		await ready()
+		expect(written.find(item => item.name === 'custom:aaaaaaaa')).toEqual({ name: 'custom:aaaaaaaa', show: true, app: 'photos' })
+		expect(card.classes()).toContain('is-detailed')
+		wrapper.unmount()
+	})
+
+	it('makes a view change when its turn comes, so a placement being written just before is kept', async () => {
+		saved = [{ name: 'custom:aaaaaaaa', show: true }, { name: 'custom:bbbbbbbb', show: true, app: 'speed' }]
+		let write
+		const set = vi.fn((key, list) => new Promise((resolve) => {
+			write = () => {
+				saved = JSON.parse(JSON.stringify(list))
+				resolve({ data: { success: 200, data: list } })
+			}
+		}))
+		const { wrapper, window } = home({ state: { user: { id: 44 } }, set })
+		await ready()
+		await wrapper.setProps({ composeApps: [{ name: 'photos' }, { name: 'speed' }] })
+		const { props, events } = await window()
+		const placing = events.save({ layout: plain(props.cards), targets: { ...props.targets, 'custom:aaaaaaaa': 'photos' }, searchBar: true })
+		await ready()
+		// the placement is being written when the other app's view is chosen
+		const choosing = wrapper.vm.setAppView('speed', 'compact')
+		write()
+		await ready()
+		write()
+		await Promise.all([placing, choosing])
+		expect(saved.filter(item => item.name.startsWith('custom:'))).toEqual([
+			{ name: 'custom:aaaaaaaa', show: true, app: 'photos' },
+			{ name: 'custom:bbbbbbbb', show: true, app: 'speed', view: 'compact' },
+		])
+
+		// a placement still waiting behind another write when a view is chosen: written too, in turn
+		const earlier = wrapper.vm.setAppView('speed', 'off')
+		await ready()
+		const again = await window()
+		const waiting = again.events.save({ layout: plain(again.props.cards), targets: { ...again.props.targets, 'custom:aaaaaaaa': 'speed' }, searchBar: true })
+		const later = wrapper.vm.setAppView('speed', 'compact')
+		for (let i = 0; i < 3; i++) {
+			write()
+			await ready()
+		}
+		await Promise.all([earlier, waiting, later])
+		expect(saved.filter(item => item.name.startsWith('custom:'))).toEqual([
+			{ name: 'custom:aaaaaaaa', show: true, app: 'speed', view: 'compact' },
+			{ name: 'custom:bbbbbbbb', show: true, app: 'speed', view: 'compact' },
+		])
+		wrapper.unmount()
+	})
+
+	it('keeps a newer choice of the same view when an older one is refused, says each refusal, and writes nothing from a layout it could not read again', async () => {
+		// an app named like a property of every object has its own view
+		saved = [{ name: 'custom:aaaaaaaa', show: true, app: 'constructor', view: 'off' }]
+		let refuse
+		const set = vi.fn(() => Promise.resolve({ data: { success: 500 } }))
+		set.mockImplementationOnce(() => new Promise((resolve) => {
+			refuse = () => resolve({ data: { success: 500 } })
+		}))
+		const { wrapper, toast } = home({ state: { user: { id: 44 } }, set })
+		await ready()
+		await wrapper.setProps({ composeApps: [{ name: 'constructor' }] })
+		expect(wrapper.vm.appWidgets[0].view).toBe('off')
+
+		const first = wrapper.vm.setAppView('constructor', 'compact')
+		await ready()
+		const between = wrapper.vm.setAppView('constructor', 'detail')
+		const last = wrapper.vm.setAppView('constructor', 'compact')
+		// the layout cannot be read meanwhile: the changes still waiting write nothing
+		wrapper.vm.savedWidgets = false
+		refuse()
+		await first
+		expect(wrapper.vm.viewsChosen.constructor.view).toBe('compact')
+		await Promise.all([between, last])
+		expect(set).toHaveBeenCalledTimes(1)
+		expect(toast).toHaveBeenCalledTimes(3)
+		wrapper.unmount()
+	})
+
+	it('takes over what an earlier build kept in this browser, and forgets it only once the account has it', async () => {
+		saved = []
+		localStorage.setItem('dashboard-app-widgets:44', JSON.stringify({ 'custom:aaaaaaaa': 'photos' }))
+		localStorage.setItem('app-readings:44:photos', 'compact')
+		// a widget the box does not list (any more, or yet), and an app no widget is on: the save says nothing of them
+		localStorage.setItem('dashboard-app-widgets:44', JSON.stringify({ 'custom:aaaaaaaa': 'photos', 'custom:cccccccc': 'speed' }))
+		localStorage.setItem('app-readings:44:speed', 'off')
+		const set = vi.fn(() => Promise.resolve({ data: { success: 500 } }))
+		const refused = home({ state: { user: { id: 44 } }, set })
+		await ready()
+		await refused.wrapper.setProps({ composeApps: [{ name: 'photos' }] })
+		expect(refused.wrapper.vm.appWidgets.map(widget => [widget.appName, widget.view])).toEqual([['photos', 'compact']])
+		let opened = await refused.window()
+		expect(opened.props.targets['custom:aaaaaaaa']).toBe('photos')
+		await opened.events.save({ layout: plain(opened.props.cards), targets: opened.props.targets, searchBar: true })
+		await ready()
+		expect(localStorage.getItem('dashboard-app-widgets:44')).not.toBe(null)
+		refused.wrapper.unmount()
+
+		const { wrapper, window } = home({ state: { user: { id: 44 } } })
+		await ready()
+		await wrapper.setProps({ composeApps: [{ name: 'photos' }] })
+		opened = await window()
+		await opened.events.save({ layout: plain(opened.props.cards), targets: opened.props.targets, searchBar: true })
+		await ready()
+		expect(written.find(item => item.name === 'custom:aaaaaaaa')).toEqual({ name: 'custom:aaaaaaaa', show: true, app: 'photos', view: 'compact' })
+		expect(localStorage.getItem('app-readings:44:photos')).toBe(null)
+		expect(JSON.parse(localStorage.getItem('dashboard-app-widgets:44'))).toEqual({ 'custom:cccccccc': 'speed' })
+		expect(localStorage.getItem('app-readings:44:speed')).toBe('off')
+		expect(wrapper.vm.appWidgets.map(widget => [widget.appName, widget.view])).toEqual([['photos', 'compact']])
+		wrapper.unmount()
+		localStorage.clear()
+	})
+
 	it('saves two widgets below apps when the first read returns an empty success envelope', async () => {
 		saved = []
 		const { wrapper, window, toast } = home()
@@ -1611,8 +1822,9 @@ describe('the layout of the new dashboard, and its window', () => {
 		await ready()
 		const { props, events } = await window()
 		const before = placed(props.cards)
-		events.save({ layout: [...plain(props.cards)].reverse(), searchBar: true })
+		events.save({ layout: [...plain(props.cards)].reverse(), searchBar: true, targets: { 'custom:aaaaaaaa': 'photos' } })
 		await ready()
+		expect(wrapper.vm.configuredTargets['custom:aaaaaaaa']).toBe('')
 		expect(set).toHaveBeenCalledTimes(1)
 		expect(toast).toHaveBeenCalledTimes(1)
 		expect(placed(wrapper.vm.layoutCards)).toEqual(before)
@@ -1903,6 +2115,19 @@ describe('the chips of the new dashboard', () => {
 		written = null
 		for (const mock of [listWidgets, widgetCard, getCards, getCard])
 			mock.mockReset()
+	})
+
+	it('replaces an assigned chip and restores it when the app disappears', async () => {
+		saved = [{ ...compact('aaaaaaaa'), app: 'photos' }]
+		const wrapper = home(['aaaaaaaa'])
+		await ready()
+		await wrapper.setProps({ composeApps: [{ name: 'photos' }] })
+		expect(wrapper.vm.appWidgets.map(widget => widget.appName)).toEqual(['photos'])
+		expect(wrapper.vm.chipCards).toHaveLength(0)
+		await wrapper.setProps({ composeApps: [] })
+		expect(wrapper.vm.appWidgets).toHaveLength(0)
+		expect(wrapper.vm.chipCards).toHaveLength(1)
+		wrapper.unmount()
 	})
 
 	it('draws a compact API widget as a chip with its first value, its level and its link, and no panel; a card without a row says its status, one that cannot be read a dash', async () => {

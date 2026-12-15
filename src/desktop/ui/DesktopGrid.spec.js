@@ -167,4 +167,16 @@ describe('what the review of part 3 found in a drag', () => {
 		wrapper.unmount()
 		expect(wrapper.emitted('dragging').at(-1)).toEqual([false])
 	})
+
+	it('sends back an icon dropped on a cell under a block', async () => {
+		const wrapper = grid({ blocked: new Set(['2:0']) })
+		await wrapper.find('.dk-cell').trigger('pointerdown', { button: 0, clientX: 10, clientY: 10 })
+		window.dispatchEvent(new MouseEvent('pointermove', { clientX: 10 + 2 * 106, clientY: 10 }))
+		window.dispatchEvent(new MouseEvent('pointerup', { clientX: 10 + 2 * 106, clientY: 10 }))
+		expect(wrapper.emitted('move')).toBeUndefined()
+		await wrapper.find('.dk-cell').trigger('pointerdown', { button: 0, clientX: 10, clientY: 10 })
+		window.dispatchEvent(new MouseEvent('pointermove', { clientX: 10 + 3 * 106, clientY: 10 }))
+		window.dispatchEvent(new MouseEvent('pointerup', { clientX: 10 + 3 * 106, clientY: 10 }))
+		expect(wrapper.emitted('move')).toEqual([['1', { col: 3, row: 0 }]])
+	})
 })

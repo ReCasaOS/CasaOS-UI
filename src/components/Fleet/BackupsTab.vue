@@ -27,6 +27,10 @@
 					<b-button :disabled="!selectedRows.length || barBusy" rounded size="is-small" @click="openSchedule">{{ $t('Schedule verification…') }}</b-button>
 				</div>
 
+				<div class="fleet-filters">
+					<input v-model="search" :aria-label="$t('Search')" :placeholder="$t('Search')" class="input is-small fleet-search" type="search">
+				</div>
+
 				<b-table :data="sorted"
 					:loading="loading"
 					:mobile-cards="false"
@@ -174,6 +178,7 @@ export default {
 	data() {
 		return {
 			data: null,
+			search: '',
 			loading: true,
 			error: false,
 			// the box ids whose detail is open
@@ -214,13 +219,13 @@ export default {
 				unknown && this.$t('{n} unknown', { n: unknown }),
 			].filter(Boolean).join(', ')
 		},
-		// the ticked boxes as the list has them now, as the rows a grouped action takes
+		// the ticked boxes as the list shows them now (a search hides the others), as the rows a grouped action takes
 		selectedRows() {
 			const ids = new Set(this.ticked)
-			return (this.data?.boxes ?? []).filter(b => ids.has(b.box_id)).map(b => ({ key: b.box_id, id: b.box_id, name: b.name }))
+			return this.sorted.filter(b => ids.has(b.box_id)).map(b => ({ key: b.box_id, id: b.box_id, name: b.name }))
 		},
 		allTicked() {
-			const boxes = this.data?.boxes ?? []
+			const boxes = this.sorted
 			return boxes.length > 0 && boxes.every(b => this.ticked.includes(b.box_id))
 		},
 		// a grouped action is out: its buttons wait for the answers
@@ -229,7 +234,8 @@ export default {
 		},
 		// the boxes in trouble first
 		sorted() {
-			return [...(this.data?.boxes ?? [])].sort((a, b) => WORST_FIRST[boxLevel(a)] - WORST_FIRST[boxLevel(b)] || a.name.localeCompare(b.name))
+			const text = this.search.trim().toLowerCase()
+			return (this.data?.boxes ?? []).filter(b => !text || b.name.toLowerCase().includes(text)).sort((a, b) => WORST_FIRST[boxLevel(a)] - WORST_FIRST[boxLevel(b)] || a.name.localeCompare(b.name))
 		},
 	},
 	created() {
@@ -279,7 +285,8 @@ export default {
 			this.ticked = on ? [...this.ticked.filter(id => id !== box.box_id), box.box_id] : this.ticked.filter(id => id !== box.box_id)
 		},
 		tickAll(on) {
-			this.ticked = on ? (this.data?.boxes ?? []).map(b => b.box_id) : []
+			const shown = this.sorted.map(b => b.box_id)
+			this.ticked = on ? [...new Set([...this.ticked, ...shown])] : this.ticked.filter(id => !shown.includes(id))
 		},
 		coupleBusy(box, c) {
 			return this.coupleResults[this.coupleKey(box, c)]?.state === 'running'

@@ -390,6 +390,20 @@ describe('the API widgets on the classic home', () => {
 		expect(setCustomStorage).not.toHaveBeenCalled()
 	})
 
+	it('keeps the Compose app a widget is placed on as the list has it now, whatever this page\'s copy says', async () => {
+		const savedList = [...hidden, { name: 'module:wake-on-lan', show: true }, { name: 'module:second', show: true }, { name: KEY, show: true, app: 'photos', view: 'off' }]
+		const wrapper = mountBar('admin', savedList)
+		await flushPromises()
+		// the new dashboard moved it to another app meanwhile; this page's settings still hand back the old placement
+		getCustomStorage.mockImplementation(() => Promise.resolve({ status: 200, data: { data: [...savedList.slice(0, -1), { name: KEY, show: true, app: 'speed' }] } }))
+		handlers[events.API_WIDGETS_CHANGED]()
+		await flushPromises()
+		const stale = [...savedList.slice(0, -1), { name: KEY, show: false, app: 'photos', view: 'off' }]
+		wrapper.findComponent(SettingsStub).vm.$emit('change', stale)
+		await flushPromises()
+		expect(setCustomStorage.mock.calls.at(-1)[1].find(item => item.name === KEY)).toEqual({ name: KEY, show: false, app: 'speed' })
+	})
+
 	it('writes nothing until the saved choice is read again, and reads it before a save', async () => {
 		const savedList = [...hidden, { name: 'module:wake-on-lan', show: true }, { name: 'module:second', show: true }, { name: KEY, show: true }]
 		const wrapper = mountBar('admin', savedList)

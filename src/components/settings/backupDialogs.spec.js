@@ -470,7 +470,7 @@ describe('choosing files of a backup', () => {
 })
 
 describe('the schedules', () => {
-	const nightly = { destination: 'nas', every: 'daily', at: '03:00', weekday: 1, keep: 7, hold_still: true, enabled: true }
+	const nightly = { name: '', destination: 'nas', every: 'daily', at: '03:00', weekday: 1, keep: 7, hold_still: true, enabled: true }
 
 	it('shows the apps that share their settings as one schedule, with this box, and saves one per app', async () => {
 		const saveSchedules = vi.fn(() => Promise.resolve())

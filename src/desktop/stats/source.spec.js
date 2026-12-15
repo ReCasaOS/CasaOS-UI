@@ -117,6 +117,9 @@ describe('the figures as they come', () => {
 		other.stats.onSocket({ Properties: swapped(100) })
 		other.stats.onSocket({ Properties: swapped(105) })
 		expect(other.stats.speed.down).toBe(1000)
+		// and says which card that is, for the Task Manager's Network label
+		expect(other.stats.iface).toBe('eth1')
+		expect(stats.iface).toBe('eth0')
 	})
 
 	it('forgets the speed of a card that is no longer followed, but keeps it across a repeated sample', () => {

@@ -13,6 +13,10 @@
 				<b-button :disabled="!withApps.length" rounded size="is-small" @click="confirmApps">{{ $t('Update apps') }} ({{ withApps.length }})</b-button>
 			</div>
 
+			<div class="fleet-filters">
+				<input v-model="search" :aria-label="$t('Search')" :placeholder="$t('Search')" class="input is-small fleet-search" type="search">
+			</div>
+
 			<b-table :checked-rows="checkedRows"
 				:custom-is-checked="sameRow"
 				:data="sorted"
@@ -39,6 +43,14 @@
 					</template>
 					<span v-else class="has-text-full-03">{{ blank(row, 'version') }}</span>
 					<div v-if="row.self" class="has-text-full-03">{{ $t('Update the master from its own settings') }}</div>
+					<!-- an offline box: its update can wait for it -->
+					<div v-else-if="waiting[row.id]" class="fleet-waiting">
+						<span>{{ $t('Update waiting for the box, until {date}', { date: untilText(waiting[row.id]) }) }}</span>
+						<b-button class="ml-1" rounded size="is-small" @click="cancelWaiting(row)">{{ $t('Cancel') }}</b-button>
+					</div>
+					<div v-else-if="canWait && !row.online">
+						<b-button rounded size="is-small" @click="confirmWait(row)">{{ $t('Update when it is back') }}</b-button>
+					</div>
 				</b-table-column>
 
 				<b-table-column v-slot="{ row }" :label="$t('Automatic updates')" field="autoState">
@@ -69,6 +81,7 @@
 
 <script>
 import escape from 'lodash/escape'
+import { fleetApi } from '@/service/fleet'
 import { actions, followAppUpdates, followPackages } from './bulk'
 import { packagesView, updatesRow } from './fleetData'
 import { ask } from './fleetLoader'
@@ -85,17 +98,24 @@ export default {
 			sources: ['version', 'autoupdate', 'grid'],
 			intervalMs: 30000,
 			actions,
+			search: '',
 			// box id → the version it had when its update was launched: "Updating…" until it answers another
 			updating: {},
 			// box id → { checking } | { count } | { error } | the update's status { state, error }
 			packages: {},
 			// box id → the run of its app updates, or { state, error }
 			appRuns: {},
+			// box id → its update that waits for it { id, expires }
+			waiting: {},
+			// false on a master whose core has no waiting actions: the button is not shown
+			canWait: false,
+			waitingTicket: 0,
 		}
 	},
 	computed: {
 		sorted() {
-			return [...this.rows].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }))
+			const text = this.search.trim().toLowerCase()
+			return this.rows.filter(r => !text || r.name.toLowerCase().includes(text)).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }))
 		},
 		// the master's own box is updated from its own settings; a box that is current has nothing to take
 		releases() {
@@ -106,6 +126,11 @@ export default {
 		},
 	},
 	watch: {
+		// a box the search hides is no longer checked: a grouped action never reaches a row that is not on screen
+		search() {
+			const shown = new Set(this.sorted.map(r => r.key))
+			this.checkedRows = this.checkedRows.filter(r => shown.has(r.key))
+		},
 		// a box back with another version is no longer updating
 		rows(rows) {
 			for (const row of rows) {
@@ -125,6 +150,51 @@ export default {
 		},
 		isUpdating(row) {
 			return this.updating[row.id] !== undefined
+		},
+		// the updates that wait are read with the boxes, at every pass: one that left or expired is no longer said waiting
+		load() {
+			return Promise.all([tabMixin.methods.load.call(this), this.loadWaiting()])
+		},
+		async loadWaiting() {
+			const ticket = ++this.waitingTicket // the newest read wins: an older answer never replaces it
+			let list = null
+			try {
+				list = (await fleetApi.waiting()).data?.data?.waiting ?? []
+			} catch {
+				// a master whose core has no waiting actions
+			}
+			if (ticket !== this.waitingTicket) {
+				return
+			}
+			this.canWait = list !== null
+			this.waiting = Object.fromEntries((list ?? []).filter(w => w.method === 'POST' && w.path === '/v1/sys/update').map(w => [w.box, w]))
+		},
+		untilText(w) {
+			return new Date(w.expires).toLocaleDateString(String(this.$i18n?.locale ?? '').replace('_', '-') || undefined, { day: 'numeric', month: 'long' })
+		},
+		confirmWait(row) {
+			this.confirm(
+				this.$t('Update {name} when it is back?', { name: row.name }),
+				this.$t('The update starts by itself when the box reaches the master again, even days from now. It waits 7 days, then it is dropped. You can cancel it here until then.'),
+				this.$t('Update when it is back'),
+				async () => {
+					try {
+						await fleetApi.wait(row.id, 'POST', '/v1/sys/update')
+						this.results[row.key] = null
+					} catch (e) {
+						this.results[row.key] = { state: 'failed', message: e?.response?.data?.message || e?.message || '' }
+					}
+					this.poller.now()
+				},
+			)
+		},
+		async cancelWaiting(row) {
+			try {
+				await fleetApi.cancelWaiting(this.waiting[row.id].id)
+			} catch {
+				// it left or expired meanwhile: the list read below says so
+			}
+			await this.loadWaiting()
 		},
 		autoWord(row) {
 			return AUTO_WORDS[row.autoState] ? this.$t(AUTO_WORDS[row.autoState]) : ''

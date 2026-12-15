@@ -96,6 +96,10 @@ function refuse(error, sentence) {
 }
 
 function explainRefusal(error) {
+	// a call made only to find out, whose caller reads the refusal itself
+	if (error?.config?.quiet) {
+		return
+	}
 	const status = error?.response?.status
 	if (status === 403 && error.response.data?.success === FORBIDDEN_CODE) {
 		refuse(error, 'You do not have the right to do this.')

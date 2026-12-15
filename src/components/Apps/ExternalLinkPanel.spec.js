@@ -1,0 +1,65 @@
+// @vitest-environment happy-dom
+
+import { flushPromises, mount } from '@vue/test-utils'
+import Buefy from 'buefy'
+import { describe, expect, it, vi } from 'vitest'
+import ExternalLinkPanel from './ExternalLinkPanel.vue'
+import '@/plugins/vee-validate'
+
+// CasaOS#320: the address of a link is checked when it is saved, and saved completed, with no state
+function panel(links = []) {
+	const saveLinkAppDetail = vi.fn(() => Promise.resolve({ data: { success: 200, data: [] } }))
+	const wrapper = mount(ExternalLinkPanel, {
+		attachTo: document.body,
+		global: {
+			plugins: [Buefy],
+			mocks: {
+				$t: key => key,
+				$store: { state: { networkStorage: [] } },
+				$api: { users: { saveLinkAppDetail, getLinkAppDetail: () => Promise.resolve({ data: { data: links } }) } },
+			},
+		},
+	})
+	return { wrapper, saveLinkAppDetail }
+}
+
+async function submit(wrapper, address, name = 'Docs') {
+	wrapper.vm.hostname = address
+	wrapper.vm.name = name
+	await wrapper.vm.$nextTick()
+	await wrapper.find('footer button').trigger('click')
+	await flushPromises()
+}
+
+describe('the external link panel', () => {
+	it('saves a link without a scheme completed, and without a state', async () => {
+		const { wrapper, saveLinkAppDetail } = panel()
+
+		await submit(wrapper, ' 192.168.1.1:5000 ')
+
+		expect(JSON.parse(saveLinkAppDetail.mock.calls[0][0])).toEqual([{ hostname: 'http://192.168.1.1:5000', name: 'Docs', icon: '', app_type: 'LinkApp' }])
+		wrapper.unmount()
+	})
+
+	it('saves nothing for an address that is not a web address, and says so', async () => {
+		for (const bad of ['http://', 'javascript:alert(1)', 'data:text/html,x', 'ftp://host']) {
+			const { wrapper, saveLinkAppDetail } = panel()
+
+			await submit(wrapper, bad)
+
+			expect(saveLinkAppDetail, bad).not.toHaveBeenCalled()
+			expect(wrapper.text(), bad).toContain('An address starts with http:// or https://')
+			expect(wrapper.vm.isLoading, bad).toBe(false)
+			wrapper.unmount()
+		}
+	})
+
+	it('drops the state an older dashboard saved when the link is edited', async () => {
+		const { wrapper, saveLinkAppDetail } = panel([{ hostname: '//nas:5000', name: 'Docs', icon: '', app_type: 'LinkApp', status: 'running' }])
+
+		await submit(wrapper, '//nas:6000')
+
+		expect(JSON.parse(saveLinkAppDetail.mock.calls[0][0])).toEqual([{ hostname: 'http://nas:6000', name: 'Docs', icon: '', app_type: 'LinkApp' }])
+		wrapper.unmount()
+	})
+})

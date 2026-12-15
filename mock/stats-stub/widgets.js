@@ -1,4 +1,4 @@
-// The API widgets of the core (/v1/sys/widgets), for the dev server: two widgets, one of figures with a bar and one list with levels and
+// The API widgets of the core (/v1/sys/widgets), for the dev server: three widgets, two of figures and one list with levels and
 // rows left out. Nothing is read anywhere: what a test "reads" is always TEST_ANSWER, and the card of a test, of a preview or of a widget
 // made here is a sample made of the recipe (its rows with their labels, "sample" for every value). An address that holds "fail" cannot be
 // read. A secret is never kept: only that it was given.
@@ -17,8 +17,20 @@ const TEST_ANSWER = {
 	tags: ['home', 'backup'],
 }
 
-// the cards of the two widgets, as the core shapes a card: bare numbers, a level, a bar
+// the cards of the widgets, as the core shapes a card: bare numbers, a level, a bar
 const CARDS = {
+	myspeed1: {
+		title: 'MySpeed',
+		layout: 'figures',
+		rows: [
+			{ label: 'Download', value: { kind: 'text', text: '284 Mbit/s' } },
+			{ label: 'Upload', value: { kind: 'text', text: '42 Mbit/s' } },
+			{ label: 'Ping', value: { kind: 'text', text: '19 ms' } },
+			{ label: 'Test', value: { kind: 'text', text: '18:30' } },
+		],
+		more: 0,
+		refresh: 300,
+	},
 	immich01: {
 		title: 'Immich',
 		icon: 'storage-outline',
@@ -88,6 +100,21 @@ export function newWidgets() {
 				layout: 'rows',
 				rows: [{ each: '/servers', label: '/name', value: '/state', format: 'text', limit: 3, rules: [{ op: 'eq', to: 'up', level: 'ok' }, { op: 'ne', to: 'up', level: 'danger', text: 'DOWN' }] }],
 				status: { value: '/down', format: 'number', unit: 'down', rules: [{ op: 'gt', to: 0, level: 'danger' }] },
+				refresh: 300,
+			},
+			inputs_set: {},
+			error: '',
+		},
+		{
+			id: 'myspeed1',
+			base: 'http://myspeed.example.org:5216',
+			insecure_tls: false,
+			recipe: {
+				recasaos_widget: 1,
+				name: 'MySpeed',
+				path: '/api/speedtests/latest',
+				layout: 'figures',
+				rows: ['Download', 'Upload', 'Ping', 'Test'].map(label => ({ label, value: `/${label.toLowerCase()}`, format: 'text' })),
 				refresh: 300,
 			},
 			inputs_set: {},

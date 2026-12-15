@@ -7,7 +7,8 @@
 		<!-- Content Start -->
 		<div class="contents  pt-55 contextmenu-canvas" @contextmenu.prevent="openHomeContaxtMenu">
 			<div class="container">
-				<DiscordInvite v-if="!barData.discord_invite_closed" @close="closeDiscordInvite" />
+				<!-- not under Desktop mode: it would show for a moment before the desktop covers it (CasaOS#342) -->
+				<DiscordInvite v-if="!barData.discord_invite_closed && !isDesktop" @close="closeDiscordInvite" />
 				<!-- the new dashboard is the default; Classic stays a choice in Settings (dashboardChoice.js) -->
 				<!-- keyed by the rights: what a part decided at its creation (its widgets, cards, timers) is decided again when they change -->
 				<DesktopRoot v-if="isDesktop" :key="access" @leave="leaveDesktop" />
