@@ -80,6 +80,15 @@
 						@click="setAsWallpaper(item)">
 						{{ $t('Set as wallpaper') }}
 					</b-dropdown-item>
+					<template v-if="canExtract">
+						<hr class="dropdown-divider">
+						<b-dropdown-item v-if="filePanel.canChangeHere" aria-role="menuitem" data-extract-here @click="extractHere">
+							{{ $t('Extract here') }}
+						</b-dropdown-item>
+						<b-dropdown-item aria-role="menuitem" data-extract-to @click="extractTo">
+							{{ $t('Extract to…') }}
+						</b-dropdown-item>
+					</template>
 
 					<template v-if="item.is_dir && !filePanel.isAccount">
 						<hr class="dropdown-divider">
@@ -107,8 +116,12 @@
 </template>
 
 <script>
+import escape from 'lodash/escape'
 import has from 'lodash/has'
+import PathPicker from '@/components/VirtualMachines/PathPicker.vue'
 import { mixin, wallpaperType } from '@/mixins/mixin'
+import { isArchive, parentOf } from '../archives'
+import { ownerRoots, within } from '../shared/folderRoots'
 import ShareAccessModal from '../shared/ShareAccessModal.vue'
 
 export default {
@@ -150,6 +163,10 @@ export default {
 		},
 		isMounted() {
 			return this.item.extensions ? this.item.extensions.mounted : false
+		},
+		// one archive of a format the box extracts (CasaOS#335)
+		canExtract() {
+			return this.showSingleEdit && !this.item.is_dir && isArchive(this.item.name, this.filePanel.archiveFormats || [])
 		},
 		isStarred() {
 			return (this.$store.state.shortcutData || []).some(s => s.path === this.item.path)
@@ -264,6 +281,42 @@ export default {
 		uploadFile() {
 			this.$refs.dropDown.toggle()
 			this.filePanel.uploaderInstance.opts.query.path = this.filePanel.currentPath
+		},
+
+		// the archive goes into a new folder, named after it, of the folder that holds it
+		extractHere() {
+			this.$refs.dropDown.toggle()
+			this.extract(parentOf(this.item.path))
+		},
+		// ... or of a folder picked
+		async extractTo() {
+			this.$refs.dropDown.toggle()
+			const archive = this.item
+			const roots = this.filePanel.isAccount ? this.filePanel.accountFolders.writable || [] : await ownerRoots(this.$api)
+			// the archive's folder when the pick may be there, else the first root
+			const start = within(parentOf(archive.path), roots) ? parentOf(archive.path) : roots[0]
+			const picker = this.$buefy.modal.open({
+				component: PathPicker,
+				hasModalCard: true,
+				trapFocus: true,
+				props: { start, folderOnly: true, roots },
+				events: {
+					select: (to) => {
+						picker.close()
+						this.extract(to, archive)
+					},
+				},
+			})
+		},
+		// the core answers at once: the tasks popover follows the extraction
+		async extract(to, archive = this.item) {
+			try {
+				const res = await this.$api.batch.extract(archive.path, to)
+				if (res.data.success !== 200)
+					this.$buefy.toast.open({ message: escape(res.data.message), type: 'is-danger' })
+			} catch (e) {
+				this.$buefy.toast.open({ message: escape(e?.response?.data?.message || this.$t('The operation failed.')), type: 'is-danger' })
+			}
 		},
 
 		// the sidebar's TreeList watches the store and redraws the Starred section

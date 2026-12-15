@@ -4991,5 +4991,11 @@
   "The destination is the source, or inside it.": "La destination est la source, ou se trouve dedans.",
   "A disk is mounted inside it: it was left as it is.": "Un disque y est monté : rien n'a été touché.",
   "A special file (a device or a pipe) was left out.": "Un fichier spécial (périphérique ou tube) a été laissé de côté.",
-  "It leads outside the folders you can reach.": "Cela mène hors des dossiers auxquels vous avez accès."
+  "It leads outside the folders you can reach.": "Cela mène hors des dossiers auxquels vous avez accès.",
+  "Extract here": "Extraire ici",
+  "Extract to…": "Extraire vers…",
+  "Extract": "Extraire",
+  "The archive needs a password: it is not extracted.": "L'archive demande un mot de passe : elle n'est pas extraite.",
+  "This file is not an archive the box can extract.": "Ce fichier n'est pas une archive que la box sait extraire.",
+  "{n} entries of the archive were left out: links, devices or names leading outside.": "{n} éléments de l'archive ont été laissés de côté : liens, périphériques ou noms menant à l'extérieur."
 }

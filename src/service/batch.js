@@ -31,6 +31,16 @@ const batch = {
 		return api.delete(`${PREFIX}/${id}/task`)
 	},
 
+	// the archive formats the box extracts (CasaOS#335)
+	archiveFormats() {
+		return api.get(`${PREFIX}/archive`)
+	},
+
+	// extract an archive into a new folder of the folder to, as a task (CasaOS#335)
+	extract(path, to) {
+		return api.post(`${PREFIX}/extract`, { path, to })
+	},
+
 	// delete files or folders; toTrash moves them to the trash of their disk instead. A delete
 	// for good asTask runs as a task the core answers at once (CasaOS#335); an older core ignores it.
 	delete(files, toTrash = false, asTask = false) {

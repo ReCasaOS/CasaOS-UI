@@ -4990,5 +4990,11 @@
   "The destination is the source, or inside it.": "The destination is the source, or inside it.",
   "A disk is mounted inside it: it was left as it is.": "A disk is mounted inside it: it was left as it is.",
   "A special file (a device or a pipe) was left out.": "A special file (a device or a pipe) was left out.",
-  "It leads outside the folders you can reach.": "It leads outside the folders you can reach."
+  "It leads outside the folders you can reach.": "It leads outside the folders you can reach.",
+  "Extract here": "Extract here",
+  "Extract to…": "Extract to…",
+  "Extract": "Extract",
+  "The archive needs a password: it is not extracted.": "The archive needs a password: it is not extracted.",
+  "This file is not an archive the box can extract.": "This file is not an archive the box can extract.",
+  "{n} entries of the archive were left out: links, devices or names leading outside.": "{n} entries of the archive were left out: links, devices or names leading outside."
 }

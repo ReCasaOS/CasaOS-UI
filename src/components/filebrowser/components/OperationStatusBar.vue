@@ -85,7 +85,8 @@ export default {
 			this.taskList = taskList.filter((task) => {
 				return !task.finished
 			})
-			const failed = taskList.filter(task => task.status === 'FAILED' && !this.failedList.some(known => known.id === task.id))
+			// an extraction that left entries out is told as well (CasaOS#335)
+			const failed = taskList.filter(task => (task.status === 'FAILED' || (task.finished && task.skipped > 0)) && !this.failedList.some(known => known.id === task.id))
 			kept.failed = kept.failed.concat(failed)
 		},
 	},
