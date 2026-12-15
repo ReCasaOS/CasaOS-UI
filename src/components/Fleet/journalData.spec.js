@@ -40,6 +40,14 @@ describe('a journal line', () => {
 		expect(lineOf({ kind: 'backup_more', count: 180 }, t).text).toBe('180 more backup changes')
 	})
 
+	it('words an update that waited for its box, to its end', () => {
+		expect(lineOf({ kind: 'queue_added', route: 'POST /v1/sys/update' }, t)).toMatchObject({ text: 'ReCasaOS update asked, it waits for the box', tone: '' })
+		expect(lineOf({ kind: 'queue_sent' }, t).text).toBe('Waiting ReCasaOS update sent')
+		expect(lineOf({ kind: 'queue_cancelled' }, t).text).toBe('Waiting ReCasaOS update cancelled')
+		expect(lineOf({ kind: 'queue_expired' }, t)).toMatchObject({ text: 'Waiting ReCasaOS update dropped, the box stayed away too long', tone: 'danger' })
+		expect(lineOf({ kind: 'queue_failed' }, t)).toMatchObject({ text: 'Waiting ReCasaOS update given up, the box came back but did not take it', tone: 'danger' })
+	})
+
 	it('words every row of the relay table that writes', () => {
 		// the table of pkg/fleet/allow.go, its writes; a new row falls back to the generic sentence
 		expect(Object.keys(ACTION_WORDS)).toHaveLength(17)

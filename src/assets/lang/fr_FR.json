@@ -4998,5 +4998,14 @@
   "The archive needs a password: it is not extracted.": "L'archive demande un mot de passe : elle n'est pas extraite.",
   "This file is not an archive the box can extract.": "Ce fichier n'est pas une archive que la box sait extraire.",
   "{n} entries of the archive were left out: links, devices or names leading outside.": "{n} éléments de l'archive ont été laissés de côté : liens, périphériques ou noms menant à l'extérieur.",
-  "Compress to {format}": "Compresser en {format}"
+  "Compress to {format}": "Compresser en {format}",
+  "ReCasaOS update asked, it waits for the box": "Mise à jour de ReCasaOS demandée, elle attend la box",
+  "Waiting ReCasaOS update sent": "Mise à jour de ReCasaOS en attente envoyée",
+  "Waiting ReCasaOS update cancelled": "Mise à jour de ReCasaOS en attente annulée",
+  "Waiting ReCasaOS update dropped, the box stayed away too long": "Mise à jour de ReCasaOS en attente abandonnée, la box est restée absente trop longtemps",
+  "Update waiting for the box, until {date}": "Mise à jour en attente de la box, jusqu'au {date}",
+  "Update when it is back": "Mettre à jour à son retour",
+  "Update {name} when it is back?": "Mettre à jour {name} à son retour ?",
+  "The update starts by itself when the box reaches the master again, even days from now. It waits 7 days, then it is dropped. You can cancel it here until then.": "La mise à jour part toute seule quand la box rejoint le master, même dans plusieurs jours. Elle attend 7 jours, puis elle est abandonnée. D'ici là, vous pouvez l'annuler ici.",
+  "Waiting ReCasaOS update given up, the box came back but did not take it": "Mise à jour de ReCasaOS en attente abandonnée, la box est revenue mais ne l'a pas prise"
 }

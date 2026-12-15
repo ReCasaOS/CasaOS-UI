@@ -34,6 +34,12 @@ export const JOURNAL_WORDS = {
 	backup_problem: 'A backup has a problem',
 	backup_resolved: 'A backup problem is resolved',
 	backup_more: '{count} more backup changes',
+	// shortcut: only the ReCasaOS update can wait for a box, so these say it; word them by route when another action can
+	queue_added: 'ReCasaOS update asked, it waits for the box',
+	queue_sent: 'Waiting ReCasaOS update sent',
+	queue_cancelled: 'Waiting ReCasaOS update cancelled',
+	queue_expired: 'Waiting ReCasaOS update dropped, the box stayed away too long',
+	queue_failed: 'Waiting ReCasaOS update given up, the box came back but did not take it',
 	unknown: 'Something happened',
 }
 
