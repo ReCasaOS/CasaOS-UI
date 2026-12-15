@@ -1639,13 +1639,11 @@ describe('what Desktop mode asks of the bar it covers', () => {
 	})
 
 	it('opens the update window only when a fresh check still finds one', async () => {
-		for (const needUpdate of [true, false]) {
-			const vm = { updateInfo: { need_update: !needUpdate }, showUpdateModal: vi.fn() }
-			vm.checkVersion = vi.fn(async () => {
-				vm.updateInfo = { need_update: needUpdate }
-			})
+		// undefined: the check failed, whatever an earlier one had said
+		for (const found of [{ need_update: true }, { need_update: false }, undefined]) {
+			const vm = { updateInfo: { need_update: true }, checkVersion: vi.fn(async () => found), showUpdateModal: vi.fn() }
 			await TopBar.methods.openUpdate.call(vm)
-			expect(vm.showUpdateModal).toHaveBeenCalledTimes(needUpdate ? 1 : 0)
+			expect(vm.showUpdateModal).toHaveBeenCalledTimes(found?.need_update ? 1 : 0)
 		}
 	})
 })

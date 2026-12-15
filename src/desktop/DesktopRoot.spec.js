@@ -1061,6 +1061,16 @@ describe('the desktop', { timeout: 20000 }, () => {
 })
 
 describe('what the Classic dashboard shows, in Desktop mode', () => {
+	it('rings for a backup that had failed before the desktop opened', async () => {
+		const { backupStatus } = await import('@/service/backupStatus')
+		backupStatus.states = [{ app: 'jellyfin', destination: 'usb', state: 'failed' }]
+		const { wrapper } = mountDesktop({ saved: { ...emptyLayout(), seeded: true } })
+		await settle()
+		expect(wrapper.vm.notices.list.map(notice => notice.params)).toContainEqual({ app: 'Jellyfin', destination: 'usb' })
+		backupStatus.states = []
+		localStorage.clear()
+	})
+
 	it('rings for a new ReCasaOS and a failed backup, and each notice asks the top bar for its window', async () => {
 		const { backupStatus } = await import('@/service/backupStatus')
 		const { wrapper, bus } = mountDesktop({ saved: { ...emptyLayout(), seeded: true } })

@@ -2174,6 +2174,7 @@ export default {
 					if (res.data.data.need_update) {
 						this.$messageBus('dashboardsetting_versionavailable_show', true.toString())
 					}
+					return res.data.data
 				}
 			}).catch(() => {}).finally(() => {
 				this.checkingVersion = false
@@ -2195,8 +2196,8 @@ export default {
 
 		// the update window from outside the menu, on a fresh answer: a notice may be older than the box
 		openUpdate() {
-			return this.checkVersion().then(() => {
-				if (this.updateInfo.need_update)
+			return this.checkVersion().then((found) => {
+				if (found?.need_update)
 					this.showUpdateModal()
 			})
 		},

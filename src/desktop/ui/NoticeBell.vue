@@ -54,7 +54,8 @@ export default {
 		follow(notice) {
 			if (!this.leads(notice))
 				return
-			this.close()
+			// the button clicked goes with the panel; a window that may not open leaves the focus on the bell
+			this.close(true)
 			this.$emit('open', notice.kind)
 		},
 		toggle() {

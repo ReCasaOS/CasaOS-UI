@@ -103,6 +103,7 @@ const WallpaperModal = defineAsyncComponent(() => import('@/components/wallpaper
 const LONG_PRESS_MS = 600 // a little after a browser's own long press (about 500 ms), which wins when it has one
 const MAX_IMPORT_BYTES = 1024 * 1024
 const DAY_MS = 24 * 60 * 60 * 1000 // a lasting condition (a failing disk, a full box) rings once a day
+const coupleKey = couple => `${couple.app}|${couple.destination}`
 const TOP_BAR = 44 // the dashboard's top bar, kept above a phone's desktop only (desktop.scss)
 const PHONE_WIDTH = 768
 
@@ -346,12 +347,8 @@ export default {
 		'$store.state.wallpaperObject.path': { handler: 'readAccent' },
 		// a backup that starts failing rings the bell
 		failedBackups(couples, before) {
-			const key = couple => `${couple.app}|${couple.destination}`
-			const was = new Set((before || []).map(key))
-			for (const couple of couples.filter(couple => !was.has(key(couple)))) {
-				const app = couple.app === SYSTEM_APP ? this.$t('This box') : this.byRef[couple.app]?.title || couple.app
-				this.notices?.add({ kind: 'backup-failed', subject: key(couple), words: 'The backup of {app} to {destination} failed', params: { app, destination: couple.destination }, level: 'bad' }, { quietFor: DAY_MS })
-			}
+			const was = new Set((before || []).map(coupleKey))
+			this.noticeFailedBackups(couples.filter(couple => !was.has(coupleKey(couple))))
 		},
 		// a disk failing its health check, and a box almost full, ring the bell once each
 		'stats.disks': function (disks, before) {
@@ -452,6 +449,8 @@ export default {
 			next = this.pruned(next)
 		this.layout = next
 		this.loaded = true
+		// a failure the box had already told of (Classic read it): the watcher saw no change
+		this.noticeFailedBackups(this.failedBackups)
 		// the sign-in's app, from the account's own layout (its cached copy too), not from the stand-in
 		// drawn while the box cannot be read: that one waits for readAgain
 		if (source !== 'empty')
@@ -697,6 +696,12 @@ export default {
 					this.notices?.add({ kind: 'os-update', subject: String(version), words: 'ReCasaOS {version} is available', params: { version }, level: 'ok' }, { quietFor: DAY_MS })
 			} catch {
 				// no answer: said at the next sign-in
+			}
+		},
+		noticeFailedBackups(couples) {
+			for (const couple of couples) {
+				const app = couple.app === SYSTEM_APP ? this.$t('This box') : this.byRef[couple.app]?.title || couple.app
+				this.notices?.add({ kind: 'backup-failed', subject: coupleKey(couple), words: 'The backup of {app} to {destination} failed', params: { app, destination: couple.destination }, level: 'bad' }, { quietFor: DAY_MS })
 			}
 		},
 		// TopBar opens both windows, as from its Settings menu
@@ -978,7 +983,7 @@ export default {
 					return
 				}
 				// against an incomplete app list nothing is dropped: what it lacks is only not drawn
-				const result = importLayout(text, this.catalogComplete ? new Set(this.catalog.map(app => app.ref)) : null)
+				const result = importLayout(text, this.catalogComplete ? new Set([...this.catalog.map(app => app.ref), ...(this.catalogPresent || [])]) : null)
 				if (!result.ok) {
 					this.$buefy.toast.open({ message: this.$t('This file is not a desktop.'), type: 'is-danger' })
 					return
