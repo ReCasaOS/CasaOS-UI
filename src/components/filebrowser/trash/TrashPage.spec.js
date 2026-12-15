@@ -167,11 +167,11 @@ describe('deleting from Files', () => {
 		expect(vm.$emit).toHaveBeenCalledWith('reload')
 	})
 
-	it('asks the core for the trash in the query', async () => {
+	it('asks the core for the trash, or for a task when deleting for good, in the query (CasaOS#335)', async () => {
 		const { api } = await import('@/service/service')
 		await batch.delete('["/a"]', true)
 		await batch.delete('["/a"]')
-		expect(api.delete.mock.calls).toEqual([['/batch?to_trash=true', '["/a"]'], ['/batch', '["/a"]']])
+		expect(api.delete.mock.calls).toEqual([['/batch?to_trash=true', '["/a"]'], ['/batch?as_task=true', '["/a"]']])
 	})
 })
 
