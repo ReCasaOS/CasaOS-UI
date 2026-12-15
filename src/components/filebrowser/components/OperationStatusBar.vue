@@ -23,10 +23,14 @@
 					</div>
 				</div>
 
+				<operation-status-item v-for="task in failedList" :key="task.id" :data="task" @dismiss="dismiss"></operation-status-item>
 				<operation-status-item v-for="task in taskList" :key="task.id" :data="task"></operation-status-item>
 			</template>
-			<b-button rounded size="is-small" type="is-primary is-light">
+			<b-button v-if="taskList.length" rounded size="is-small" type="is-primary is-light">
 				<b-icon custom-class="mdi-spin" custom-size=" mdi-18px" icon="autorenew"></b-icon>
+			</b-button>
+			<b-button v-else :aria-label="$t('A file task failed')" rounded size="is-small" type="is-danger is-light">
+				<b-icon custom-size=" mdi-18px" icon="alert-circle-outline"></b-icon>
 			</b-button>
 		</b-tooltip>
 	</div>
@@ -43,15 +47,20 @@ export default {
 	data() {
 		return {
 			taskList: [],
+			// a failed task is sent once, then the core forgets it: kept here until closed
+			failedList: [],
 			isLoading: false,
 		}
 	},
 	computed: {
 		isShow() {
-			return this.taskList.length > 0
+			return this.taskList.length > 0 || this.failedList.length > 0
 		},
 	},
 	methods: {
+		dismiss(id) {
+			this.failedList = this.failedList.filter(task => task.id !== id)
+		},
 		cancel() {
 			this.isLoading = true
 			this.$api.batch.deleteTask(0).then((res) => {
@@ -68,6 +77,8 @@ export default {
 			this.taskList = taskList.filter((task) => {
 				return !task.finished
 			})
+			const failed = taskList.filter(task => task.status === 'FAILED' && !this.failedList.some(known => known.id === task.id))
+			this.failedList = this.failedList.concat(failed)
 		},
 	},
 }

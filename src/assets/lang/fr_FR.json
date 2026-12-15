@@ -4982,5 +4982,14 @@
   "{time} left": "{time} restantes",
   "~{n} s": "~{n} s",
   "~{n} min": "~{n} min",
-  "~{n} h": "~{n} h"
+  "~{n} h": "~{n} h",
+  "A file task failed": "Une tâche de fichiers a échoué",
+  "The operation failed.": "L'opération a échoué.",
+  "Not enough free space on the destination.": "Pas assez de place libre à la destination.",
+  "Access refused.": "Accès refusé.",
+  "A file or folder was not found.": "Un fichier ou un dossier est introuvable.",
+  "The destination is the source, or inside it.": "La destination est la source, ou se trouve dedans.",
+  "A disk is mounted inside it: it was left as it is.": "Un disque y est monté : rien n'a été touché.",
+  "A special file (a device or a pipe) was left out.": "Un fichier spécial (périphérique ou tube) a été laissé de côté.",
+  "It leads outside the folders you can reach.": "Cela mène hors des dossiers auxquels vous avez accès."
 }

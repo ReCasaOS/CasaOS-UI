@@ -9,7 +9,15 @@
  * Copyright (c) 2022 by IceWhale, All Rights Reserved.
 -->
 <template>
-	<div v-if="!data.finished" class="operation-status-item">
+	<div v-if="failed" class="operation-status-item is-flex is-align-items-center" data-task-failed>
+		<div class="task-info is-flex-grow-1">
+			<h4 class="title task-type is-size-7 mb-1 one-line has-text-weight-normal">{{ $t(opType) }}:
+				{{ data.to }}</h4>
+			<p class="is-size-7 has-text-danger mb-1" role="alert">{{ failureText }}</p>
+		</div>
+		<button :aria-label="$t('Close')" class="delete is-small ml-2" type="button" @click="$emit('dismiss', data.id)"></button>
+	</div>
+	<div v-else-if="!data.finished" class="operation-status-item">
 		<div class="task-info">
 			<h4 class="title task-type is-size-7 mb-1 one-line has-text-weight-normal">{{ $t(opType) }}:
 				{{ data.processing_path }}</h4>
@@ -25,7 +33,7 @@
 <script>
 import capitalize from 'lodash/capitalize'
 import { renderSize } from '@/mixins/file_utils'
-import { nextRate, remainingSeconds, shortDuration } from './operationProgress'
+import { failureMessages, nextRate, remainingSeconds, shortDuration } from './operationProgress'
 
 export default {
 	name: 'operation-status-item',
@@ -46,6 +54,7 @@ export default {
 			},
 		},
 	},
+	emits: ['dismiss'],
 
 	data() {
 		return {
@@ -55,6 +64,12 @@ export default {
 	},
 
 	computed: {
+		failed() {
+			return this.data.status === 'FAILED'
+		},
+		failureText() {
+			return this.$t(failureMessages[this.data.error] || 'The operation failed.')
+		},
 		hasTotal() {
 			return this.data.total_size > 0
 		},

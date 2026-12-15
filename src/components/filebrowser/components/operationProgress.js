@@ -24,3 +24,15 @@ export function shortDuration(seconds, t) {
 		return t('~{n} min', { n: Math.round(seconds / 60) })
 	return t('~{n} h', { n: Math.round(seconds / 3600) })
 }
+
+// failureMessages are what the core's short codes of a failed task say (CasaOS#335); an
+// unknown code says the operation failed.
+export const failureMessages = {
+	no_space: 'Not enough free space on the destination.',
+	permission_denied: 'Access refused.',
+	not_found: 'A file or folder was not found.',
+	same_path: 'The destination is the source, or inside it.',
+	mount_point: 'A disk is mounted inside it: it was left as it is.',
+	not_regular: 'A special file (a device or a pipe) was left out.',
+	outside_roots: 'It leads outside the folders you can reach.',
+}
