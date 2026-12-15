@@ -42,6 +42,7 @@ export default {
 		folders: { type: Object, required: true },
 		rows: { type: Number, required: true },
 		cols: { type: Number, default: Infinity }, // columns on screen: an icon is never dropped past the last
+		blocked: { type: Set, default: () => new Set() }, // cells under a block of the desktop ("col:row"): no icon is dropped there
 		selected: { type: String, default: null },
 		badges: { type: Object, default: () => ({}) }, // ref → badge (apps/badges.js)
 		tabs: { type: Object, default: () => ({}) }, // ref → true: it opens in a new tab
@@ -129,6 +130,9 @@ export default {
 				col: Math.min(Math.max(0, this.cols - 1), Math.max(0, Math.round(item.col + drag.dx / CELL_W))),
 				row: Math.min(this.rows - 1, Math.max(0, Math.round(item.row + drag.dy / CELL_H))),
 			}
+			// under a block it could not be seen: the icon goes back
+			if (this.blocked.has(`${cell.col}:${cell.row}`))
+				return
 			const target = dropTarget(this.items, item, cell)
 			if (target.type === 'into')
 				this.$emit('into', target.folderRef, item.ref)

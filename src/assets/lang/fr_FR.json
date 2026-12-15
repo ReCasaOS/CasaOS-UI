@@ -4914,6 +4914,8 @@
   "The update of {app} was blocked": "La mise à jour de {app} a été bloquée",
   "Show as a chip": "Afficher en pastille",
   "Show as a card": "Afficher en carte",
+  "Put back in its place": "Remettre à sa place",
+  "Clock": "Horloge",
   "Shut down {name}?": "Éteindre {name} ?",
   "Restart {name}?": "Redémarrer {name} ?",
   "The box switches off and cannot be switched on again from here: someone has to turn it on at the box.": "La box s’éteint et ne peut pas être rallumée d’ici : il faut quelqu’un pour l’allumer sur place.",

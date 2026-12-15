@@ -1069,6 +1069,11 @@ describe('what the Classic dashboard shows, in Desktop mode', () => {
 		const { wrapper } = mountDesktop({ saved: { ...emptyLayout(), seeded: true } })
 		await settle()
 		expect(wrapper.vm.notices.list.map(notice => notice.params)).toContainEqual({ app: 'Jellyfin', destination: 'usb' })
+		// another account signs in under this desktop: nothing more goes into anna's history
+		localStorage.setItem('user', JSON.stringify({ username: 'bob' }))
+		wrapper.vm.$store.state.user = { username: 'bob' }
+		wrapper.vm.noticeFailedBackups([{ app: 'frigate', destination: 'usb' }])
+		expect(wrapper.vm.notices.list.map(notice => notice.subject)).not.toContain('frigate|usb')
 		backupStatus.states = []
 		localStorage.clear()
 	})
@@ -1098,5 +1103,90 @@ describe('what the Classic dashboard shows, in Desktop mode', () => {
 		backupStatus.states = []
 		backupStatus.ok = false
 		localStorage.clear()
+	})
+})
+
+describe('the blocks of the desktop', { timeout: 20000 }, () => {
+	const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) })
+
+	async function wide() {
+		const width = window.innerWidth
+		window.innerWidth = 1440
+		const { wrapper, setCustomStorage } = mountDesktop()
+		await flushPromises()
+		window.dispatchEvent(new Event('resize'))
+		await flushPromises()
+		const clock = wrapper.find('.dk-clock-place')
+		// where the clock's CSS puts it on a 1440 px window, and where a drag of (dx, dy) takes it
+		let at = rect(1100, 28, 300, 200)
+		clock.element.getBoundingClientRect = () => at
+		wrapper.vm.$refs.root.getBoundingClientRect = () => rect(0, 0, 1440, 768)
+		const moveTo = (left, top) => {
+			at = rect(left, top, 300, 200)
+		}
+		const restore = () => {
+			window.innerWidth = width
+		}
+		return { wrapper, setCustomStorage, clock, moveTo, restore }
+	}
+
+	it('moves the clock to the cell it is dropped on, kept in the account\'s desktop', async () => {
+		const { wrapper, setCustomStorage, clock, moveTo, restore } = await wide()
+		try {
+			await clock.trigger('pointerdown', { button: 0, clientX: 1200, clientY: 100 })
+			window.dispatchEvent(new MouseEvent('pointermove', { clientX: 900, clientY: 300 }))
+			expect(wrapper.vm.blockStyle('clock').transform).toBe('translate(-300px, 200px)')
+			moveTo(800, 228)
+			window.dispatchEvent(new MouseEvent('pointerup', { clientX: 900, clientY: 300 }))
+			expect(wrapper.vm.layout.places.clock).toEqual({ col: 7, row: 2 })
+			expect(wrapper.vm.blockStyle('clock')).toMatchObject({ left: '766px', top: '264px', right: 'auto' })
+			await vi.advanceTimersByTimeAsync(600)
+			expect(desktopSaves(setCustomStorage).at(-1)[1].places).toEqual({ clock: { col: 7, row: 2 } })
+		} finally {
+			restore()
+		}
+	})
+
+	it('leaves the clock where it is for a press without a move, or on a control', async () => {
+		const { wrapper, clock, restore } = await wide()
+		try {
+			await clock.trigger('pointerdown', { button: 0, clientX: 1200, clientY: 100 })
+			window.dispatchEvent(new MouseEvent('pointermove', { clientX: 1202, clientY: 101 }))
+			window.dispatchEvent(new MouseEvent('pointerup', { clientX: 1202, clientY: 101 }))
+			expect(wrapper.vm.layout.places).toEqual({})
+			expect(wrapper.vm.blockStyle('clock')).toEqual({})
+		} finally {
+			restore()
+		}
+	})
+
+	it('draws an icon under a moved block in a free cell, and puts the block back from its menu', async () => {
+		const { wrapper, clock, restore } = await wide()
+		try {
+			wrapper.vm.layout = { ...wrapper.vm.layout, view: { ...wrapper.vm.layout.view, autoArrange: false }, desktop: { items: [{ id: 'j', kind: 'app', ref: 'jellyfin', col: 7, row: 2 }] }, places: { clock: { col: 7, row: 2 } } }
+			// the clock as drawn on its cell
+			clock.element.getBoundingClientRect = () => rect(766, 264, 300, 200)
+			wrapper.vm.measureBlocks()
+			expect(wrapper.vm.blocked.has('7:2')).toBe(true)
+			const shown = wrapper.vm.shownItems.find(item => item.id === 'j')
+			expect(wrapper.vm.blocked.has(`${shown.col}:${shown.row}`)).toBe(false)
+			expect(wrapper.vm.layout.desktop.items[0]).toMatchObject({ col: 7, row: 2 })
+			await clock.trigger('contextmenu', { clientX: 800, clientY: 300 })
+			expect(wrapper.vm.menu.rows.map(row => row.action)).toEqual(['blockHome'])
+			wrapper.vm.pick('blockHome')
+			expect(wrapper.vm.layout.places).toEqual({})
+		} finally {
+			restore()
+		}
+	})
+
+	it('stay where their CSS puts them on a narrow window, their places kept', async () => {
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		wrapper.vm.layout = { ...wrapper.vm.layout, places: { thisBox: { col: 0, row: 0 } } }
+		// jsdom's window: 1024 px
+		expect(wrapper.vm.blockStyle('thisBox')).toBe(null)
+		expect(wrapper.vm.blocked.size).toBe(0)
+		expect(wrapper.vm.layout.places).toEqual({ thisBox: { col: 0, row: 0 } })
 	})
 })

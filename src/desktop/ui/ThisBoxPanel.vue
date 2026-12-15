@@ -201,6 +201,8 @@ export default {
 	display: flex;
 	align-items: center;
 	gap: 4px;
+	/* on a touch screen the panel is moved by its head; the rest of it scrolls (DesktopRoot.blockDown) */
+	touch-action: none;
 }
 
 .dk-box-title {
