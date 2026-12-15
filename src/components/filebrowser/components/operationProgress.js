@@ -1,0 +1,26 @@
+// The progress of a file task, from the events the core sends about every 3 s (CasaOS#335).
+
+// nextRate is the speed in bytes per second after a new sample, smoothed so one slow or fast
+// event does not swing the remaining time; null until two samples moved forward.
+export function nextRate(rate, prev, cur) {
+	if (!prev || cur.at <= prev.at || cur.processed <= prev.processed)
+		return rate
+	const now = (cur.processed - prev.processed) / ((cur.at - prev.at) / 1000)
+	return rate == null ? now : rate * 0.7 + now * 0.3
+}
+
+// remainingSeconds is the time left at that speed, null when it is not known.
+export function remainingSeconds(rate, processed, total) {
+	if (!rate || !(total > 0) || processed >= total)
+		return null
+	return (total - processed) / rate
+}
+
+// shortDuration says a remaining time in its largest unit: "~45 s", "~4 min", "~2 h".
+export function shortDuration(seconds, t) {
+	if (seconds < 60)
+		return t('~{n} s', { n: Math.max(1, Math.round(seconds)) })
+	if (seconds < 3600)
+		return t('~{n} min', { n: Math.round(seconds / 60) })
+	return t('~{n} h', { n: Math.round(seconds / 3600) })
+}

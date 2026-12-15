@@ -4977,5 +4977,10 @@
   "Reserved for the system: at least {size} ({percent} %)": "Réservé au système : au moins {size} ({percent} %)",
   "Space ext4 keeps for root. Useful on the system disk, often not needed on a data disk.": "Espace que ext4 garde pour root. Utile sur le disque système, souvent inutile sur un disque de données.",
   "Given by the file ({path})": "Donné par le fichier ({path})",
-  "GPU (file)": "GPU (fichier)"
+  "GPU (file)": "GPU (fichier)",
+  "{done} of {total} items": "{done} éléments sur {total}",
+  "{time} left": "{time} restantes",
+  "~{n} s": "~{n} s",
+  "~{n} min": "~{n} min",
+  "~{n} h": "~{n} h"
 }

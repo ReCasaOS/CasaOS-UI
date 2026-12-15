@@ -13,14 +13,19 @@
 		<div class="task-info">
 			<h4 class="title task-type is-size-7 mb-1 one-line has-text-weight-normal">{{ $t(opType) }}:
 				{{ data.processing_path }}</h4>
-			<b-progress :value="Math.floor(progress * 100)" class="mb-1" format="percent" show-value size="is-small"
-				type="is-primary"></b-progress>
+			<!-- no total to measure against: a bar that moves without a percent -->
+			<b-progress v-if="hasTotal" :value="Math.floor(progress * 100)" class="mb-1" format="percent" show-value
+				size="is-small" type="is-primary"></b-progress>
+			<b-progress v-else class="mb-1" size="is-small" type="is-primary"></b-progress>
+			<p class="is-size-7 has-text-grey mb-1" data-progress-details>{{ details }}</p>
 		</div>
 	</div>
 </template>
 
 <script>
 import capitalize from 'lodash/capitalize'
+import { renderSize } from '@/mixins/file_utils'
+import { nextRate, remainingSeconds, shortDuration } from './operationProgress'
 
 export default {
 	name: 'operation-status-item',
@@ -42,17 +47,47 @@ export default {
 		},
 	},
 
+	data() {
+		return {
+			sample: null,
+			rate: null,
+		}
+	},
+
 	computed: {
+		hasTotal() {
+			return this.data.total_size > 0
+		},
 		progress() {
 			return this.data.processed_size / this.data.total_size
 		},
-		progressBarStyle() {
-			return {
-				width: `${(100 * this.progress).toString()}%`,
-			}
-		},
 		opType() {
 			return capitalize(this.data.type)
+		},
+		details() {
+			const parts = []
+			if (this.hasTotal)
+				parts.push(this.$t('{done} of {total}', { done: renderSize(this.data.processed_size || 0), total: renderSize(this.data.total_size) }))
+			else if (this.data.processed_size > 0)
+				parts.push(renderSize(this.data.processed_size))
+			// a core older than CasaOS#335 sends no count
+			if (this.data.items_total > 0)
+				parts.push(this.$t('{done} of {total} items', { done: this.data.items_done || 0, total: this.data.items_total }))
+			const left = remainingSeconds(this.rate, this.data.processed_size, this.data.total_size)
+			if (left != null)
+				parts.push(this.$t('{time} left', { time: shortDuration(left, this.$t) }))
+			return parts.join(' · ')
+		},
+	},
+
+	watch: {
+		'data.processed_size': {
+			immediate: true,
+			handler(processed) {
+				const cur = { processed: processed || 0, at: Date.now() }
+				this.rate = nextRate(this.rate, this.sample, cur)
+				this.sample = cur
+			},
 		},
 	},
 }
