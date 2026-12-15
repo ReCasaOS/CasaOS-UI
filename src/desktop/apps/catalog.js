@@ -88,6 +88,15 @@ export function buildCatalog({ grid, links, getters, lang, baseIp, legacy = fals
 
 const cacheKey = username => `recasaos.desktop.apps.${username}`
 
+// which optional services the account's kept list found there (findModules)
+function keptFound(username) {
+	try {
+		return JSON.parse(localStorage.getItem(cacheKey(username)) || 'null')?.found
+	} catch {
+		return undefined
+	}
+}
+
 function langOf() {
 	try {
 		return localStorage.getItem('lang') || 'en_us'
@@ -162,7 +171,7 @@ export async function loadCatalog(vm, username) {
 		vm.$api.users.getLinkAppDetail().then(res => res.data.data || []).catch(failed),
 		logsKept(),
 		// not part of `complete`: a service that is away only hides its tool, its places stay (present)
-		findModules(vm.$store.getters),
+		findModules(vm.$store.getters, keptFound(username)),
 	])
 	// Logs unanswered: the list may not be used to drop the account's Logs from its layout
 	if (logs === null)
