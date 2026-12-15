@@ -81,6 +81,17 @@ describe('a login that lands', () => {
 		expect(wrapper.vm.signingIn).toBe(true)
 		wrapper.unmount()
 	})
+
+	it('keeps it busy while the router is still deciding where to go', async () => {
+		const noSecondFactor = () => Promise.resolve({ data: { success: 200, data: { ...session, user: { ...session.user, totp_enabled: false } } } })
+		const { wrapper, $router } = mountWithApi(noSecondFactor)
+		$router.push.mockReturnValue(new Promise(() => {}))
+
+		await submitPassword(wrapper)
+
+		expect(wrapper.vm.signingIn).toBe(true)
+		wrapper.unmount()
+	})
 })
 
 describe('login with two-factor authentication', () => {
