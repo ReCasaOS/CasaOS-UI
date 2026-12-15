@@ -1903,6 +1903,15 @@ describe('the layout of the new dashboard, and its window', () => {
 		before.wrapper.unmount()
 	})
 
+	it('marks only API panels for the responsive layout below apps', async () => {
+		saved = ['custom:aaaaaaaa', 'module:m'].map(name => ({ name, show: true, zone: 'below' }))
+		const { wrapper } = home({ compactTiles: false })
+		await ready()
+		expect(wrapper.findAll('.beta-below .module-panel')).toHaveLength(2)
+		expect(wrapper.findAll('.beta-below .api-panel')).toHaveLength(1)
+		wrapper.unmount()
+	})
+
 	it('draws a card in the zone it was moved to, and the same card as on top: the storage and the backups in the left column, a measure under the apps', async () => {
 		saved = [{ name: 'home:attention', show: true }, { name: 'home:storage', show: true, zone: 'side' }, { name: 'home:backup', show: true, zone: 'side' }, { name: 'home:cpu', show: true, zone: 'below' }, { name: 'module:m', show: true, zone: 'below' }]
 		const { wrapper } = home({ compactTiles: false })
