@@ -2,7 +2,8 @@ import { mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { reactive } from 'vue'
+import { h, reactive } from 'vue'
+import AppReadings from '@/components/Apps/AppReadings.vue'
 import { openFleet } from '@/components/Fleet/entry'
 import { openStatistics } from '@/components/Stats/entry'
 import { listWidgets, widgetCard } from '@/service/apiWidgets'
@@ -38,9 +39,10 @@ const hardwareInfo = {
 }
 
 // the tests of the tiles mount the compact option; the rich cards have their own
-function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, rebuildJob, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users, compactTiles = true, plugins = [] } = {}) {
+function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, rebuildJob, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users, compactTiles = true, plugins = [], slots } = {}) {
 	return mount(HealthStrip, {
 		props: { compactTiles },
+		slots,
 		global: {
 			plugins,
 			mocks: {
@@ -1497,13 +1499,13 @@ describe('the layout of the new dashboard, and its window', () => {
 	let saved
 	let written
 
-	function home({ toast = vi.fn(), set, compactTiles = true, getters = admin, state = {} } = {}) {
+	function home({ toast = vi.fn(), set, compactTiles = true, getters = admin, state = {}, slots } = {}) {
 		listWidgets.mockResolvedValue({ widgets: [listed('aaaaaaaa', 'a'), listed('bbbbbbbb', '')] })
 		getCards.mockResolvedValue({ data: { data: { modules } } })
 		getCard.mockResolvedValue({ data: { schema: 1, title: 'Module', rows: [{ label: 'A' }] } })
 		widgetCard.mockResolvedValue({ title: 'W', icon: 'network-outline', rows: [], layout: 'rows', more: 0, refresh: 300 })
 		const open = vi.fn()
-		const wrapper = strip({ compactTiles, store: { getters, state: { hardwareInfo, searchEngineSwitch: true, ...state } }, buefy: { toast: { open: toast }, modal: { open } }, users: {
+		const wrapper = strip({ compactTiles, slots, store: { getters, state: { hardwareInfo, searchEngineSwitch: true, ...state } }, buefy: { toast: { open: toast }, modal: { open } }, users: {
 			getCustomStorage: () => Promise.resolve(saved === '' ? { status: 200, data: '' } : { status: 200, data: { data: saved } }),
 			setCustomStorage: set || ((key, list) => {
 				written = list
@@ -1640,6 +1642,27 @@ describe('the layout of the new dashboard, and its window', () => {
 		expect(set).toHaveBeenCalledTimes(1)
 		expect(other.vm.appWidgets[0].view).toBe('off')
 		other.unmount()
+	})
+
+	it('hands the card of an app in its slot the widgets placed on it, and keeps the view chosen there', async () => {
+		// a widget deleted elsewhere keeps its entry: its view must not pin the app's
+		saved = [{ name: 'custom:aaaaaaaa', show: true, app: 'photos' }, { name: 'custom:zzzzzzzz', show: true, app: 'photos', view: 'off' }]
+		const slots = { default: ({ appWidgets }) => appWidgets.length ? h(AppReadings, { app: 'photos', widgets: appWidgets }) : null }
+		const { wrapper } = home({ state: { user: { id: 44 } }, slots })
+		await ready()
+		await wrapper.setProps({ composeApps: [{ name: 'photos' }] })
+		await ready()
+		const card = wrapper.findComponent(AppReadings)
+		expect(card.classes()).toContain('is-detailed')
+		await card.get('[title="Hide"]').trigger('click')
+		await ready()
+		expect(written.find(item => item.name === 'custom:aaaaaaaa')).toEqual({ name: 'custom:aaaaaaaa', show: true, app: 'photos', view: 'off' })
+		expect(card.find('dl').exists()).toBe(false)
+		await card.get('[title="Details"]').trigger('click')
+		await ready()
+		expect(written.find(item => item.name === 'custom:aaaaaaaa')).toEqual({ name: 'custom:aaaaaaaa', show: true, app: 'photos' })
+		expect(card.classes()).toContain('is-detailed')
+		wrapper.unmount()
 	})
 
 	it('takes over what an earlier build kept in this browser, and forgets it only once the account has it', async () => {

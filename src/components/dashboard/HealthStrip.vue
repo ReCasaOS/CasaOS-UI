@@ -602,7 +602,8 @@ export default {
 			const saved = Array.isArray(this.savedWidgets) ? this.savedWidgets : []
 			const views = {}
 			for (const app of new Set(Object.values(this.configuredTargets).filter(Boolean))) {
-				const kept = saved.find(item => item?.app === app && APP_VIEWS.includes(item.view))?.view
+				// only a widget the box still lists: the entry of one deleted elsewhere is kept, and must not pin the app's view
+				const kept = saved.find(item => item?.app === app && APP_VIEWS.includes(item.view) && this.configuredTargets[item.name] === app)?.view
 				views[app] = this.viewsChosen[app] ?? kept ?? browserView(this.$store.state.user?.id, app) ?? 'detail'
 			}
 			return views
