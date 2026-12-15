@@ -175,6 +175,13 @@ describe('cells under a block of the desktop', () => {
 		expect(cells(autoMove(layout, 'a', { col: 1, row: 2 }, 3, blocked).desktop.items)).toEqual({ b: [0, 0], c: [0, 1], d: [0, 2], a: [1, 2] })
 	})
 
+	it('draw nothing under the block on a full screen: the icon goes past the edge, its cell kept', () => {
+		const layout = { ...emptyLayout(), desktop: { items: [at('a', 0, 0), at('b', 1, 0)] } }
+		const fitted = fitToScreen(layout, 1, 2, new Set(['1:0']))
+		expect(cells(fitted.desktop.items)).toEqual({ a: [0, 0], b: [2, 0] })
+		expect(cells(layout.desktop.items).b).toEqual([1, 0])
+	})
+
 	it('keep a folder from being drawn under the block', () => {
 		const items = [at('a', 0, 0), { id: 'f', kind: 'folder', ref: 'f', col: 1, row: 0 }]
 		expect(cells(foldersOnScreen(items, 1, 2, new Set(['1:0']))).f).toEqual([0, 0])

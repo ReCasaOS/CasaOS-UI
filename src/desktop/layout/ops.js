@@ -154,8 +154,10 @@ export function fitToScreen(layout, rows, cols, blocked = NONE) {
 					best = { col, row, d }
 			}
 		}
-		// a full screen keeps the icon where it was: Arrange lays everything out again
-		items = [...items, best ? { ...item, col: best.col, row: best.row } : item]
+		// a full screen keeps the icon where it was: Arrange lays everything out again; one under a block
+		// goes past the right edge, as an icon a smaller screen leaves there (a folder: foldersOnScreen)
+		const kept = blocked.has(`${item.col}:${item.row}`) ? { ...item, col: cols } : item
+		items = [...items, best ? { ...item, col: best.col, row: best.row } : kept]
 	}
 	return { ...layout, desktop: { items } }
 }
