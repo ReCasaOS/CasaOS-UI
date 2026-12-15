@@ -1063,6 +1063,8 @@ describe('the desktop', { timeout: 20000 }, () => {
 describe('what the Classic dashboard shows, in Desktop mode', () => {
 	it('rings for a backup that had failed before the desktop opened', async () => {
 		const { backupStatus } = await import('@/service/backupStatus')
+		localStorage.setItem('user', JSON.stringify({ username: 'anna' }))
+		localStorage.setItem('access_token', 't')
 		backupStatus.states = [{ app: 'jellyfin', destination: 'usb', state: 'failed' }]
 		const { wrapper } = mountDesktop({ saved: { ...emptyLayout(), seeded: true } })
 		await settle()

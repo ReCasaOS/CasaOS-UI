@@ -699,6 +699,9 @@ export default {
 			}
 		},
 		noticeFailedBackups(couples) {
+			// not from a tab left open after its account signed out, as onScene
+			if (!signedInAs(this.username))
+				return
 			for (const couple of couples) {
 				const app = couple.app === SYSTEM_APP ? this.$t('This box') : this.byRef[couple.app]?.title || couple.app
 				this.notices?.add({ kind: 'backup-failed', subject: coupleKey(couple), words: 'The backup of {app} to {destination} failed', params: { app, destination: couple.destination }, level: 'bad' }, { quietFor: DAY_MS })
