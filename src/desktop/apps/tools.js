@@ -25,6 +25,9 @@ const TOOLS = [
 
 // a module that has not answered by then is left out of this reading; the next one asks again
 const FIND_MS = 3000
+// what each said last: a module busy for a moment (a scan) keeps its tool, only a "no" takes it away
+// (Fleet's probe says "no" for a failed read too, as for its Classic card)
+const known = {}
 
 /**
  * @param {{ canWrite: boolean }} getters the store's getters
@@ -34,9 +37,12 @@ export async function findModules(getters) {
 	// their routes are the owner's: nobody else asks
 	if (!getters.canWrite)
 		return {}
-	const [fleet, security, ai] = await Promise.all([hasFleet, hasSecurity, hasAIAccess]
-		.map(probe => withTimeout(probe(), FIND_MS).then(there => there === true, () => false)))
-	return { fleet, security, ai }
+	const probes = { fleet: hasFleet, security: hasSecurity, ai: hasAIAccess }
+	await Promise.all(Object.entries(probes).map(([name, probe]) => withTimeout(probe(), FIND_MS).then((there) => {
+		if (there !== null)
+			known[name] = there
+	}, () => {})))
+	return { fleet: Boolean(known.fleet), security: Boolean(known.security), ai: Boolean(known.ai) }
 }
 
 /**

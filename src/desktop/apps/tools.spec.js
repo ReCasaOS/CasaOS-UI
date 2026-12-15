@@ -45,6 +45,7 @@ describe('the tools of the optional services', () => {
 
 	it('are the owner\'s, and only where the service answered', async () => {
 		answers.ai = null
+		// never answered yet: left out
 		const found = await findModules(owner)
 		expect(found).toEqual({ fleet: true, security: true, ai: false })
 		expect(refs(owner, found)).toEqual(expect.arrayContaining(['tool:backups', 'tool:fleet', 'tool:security']))
@@ -62,8 +63,18 @@ describe('the tools of the optional services', () => {
 		hasSecurity.mockImplementationOnce(() => new Promise(() => {}))
 		const reading = findModules(owner)
 		await vi.advanceTimersByTimeAsync(3000)
-		expect((await reading).security).toBe(false)
+		// what it said last stands
+		expect((await reading).security).toBe(true)
 		vi.useRealTimers()
+	})
+
+	it('keeps a tool whose service is busy, and drops it on a plain no', async () => {
+		await findModules(owner)
+		answers.security = null
+		expect((await findModules(owner)).security).toBe(true)
+		answers.security = false
+		expect((await findModules(owner)).security).toBe(false)
+		answers.security = true
 	})
 
 	it('open the Classic dashboard\'s own windows', async () => {

@@ -1067,6 +1067,8 @@ describe('what the Classic dashboard shows, in Desktop mode', () => {
 		await settle()
 		const desktop = wrapper.vm
 		desktop.$api.sys = { getVersion: vi.fn(async () => ({ data: { data: { need_update: true, version: { version: 'v9.9.9' } } } })) }
+		localStorage.setItem('user', JSON.stringify({ username: 'anna' }))
+		localStorage.setItem('access_token', 't')
 		await desktop.noticeOsUpdate()
 		backupStatus.states = [{ app: 'jellyfin', destination: 'nas', state: 'failed' }]
 		await flushPromises()

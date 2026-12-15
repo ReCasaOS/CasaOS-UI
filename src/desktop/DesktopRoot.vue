@@ -690,6 +690,9 @@ export default {
 			try {
 				const data = (await this.$api.sys.getVersion())?.data?.data
 				const version = data?.version?.version
+				// closed, or signed out, while it was asked: nothing is kept for that account
+				if (this.$.isUnmounted || !signedInAs(this.username))
+					return
 				if (data?.need_update && version)
 					this.notices?.add({ kind: 'os-update', subject: String(version), words: 'ReCasaOS {version} is available', params: { version }, level: 'ok' }, { quietFor: DAY_MS })
 			} catch {
