@@ -1,6 +1,6 @@
 // The first desktop of an account that has none: Files, an Admin tools folder of the other tools
-// it may use, then its apps and links by title; Files and three apps pinned to the taskbar,
-// twelve to Start. Everything here can be moved, removed or unpinned by the person.
+// it may use, then its apps and links by title; Files alone pinned to the taskbar, twelve to
+// Start. Everything here can be moved, removed or unpinned by the person.
 import { makeFolder, placeItem } from './ops'
 import { emptyLayout } from './schema'
 
@@ -24,8 +24,7 @@ export function seedLayout(catalog, rows, { folderName = 'Admin tools' } = {}) {
 	for (const app of apps)
 		layout = placeItem(layout, { kind: 'app', ref: app.ref }, undefined, rows)
 
-	const firstApps = apps.filter(app => app.kind === 'app').slice(0, 3).map(app => app.ref)
-	layout.taskbar = { pinned: [...(files ? [files.ref] : []), ...firstApps] }
+	layout.taskbar = { pinned: files ? [files.ref] : [] }
 	layout.start = { pinned: catalog.slice(0, 12).map(app => app.ref) }
 	return layout
 }

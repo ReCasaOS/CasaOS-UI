@@ -24,9 +24,9 @@ describe('the first desktop of an account', () => {
 		expect(layout.folders).toEqual({})
 	})
 
-	it('pins Files and the first three apps to the taskbar, and twelve apps to Start', () => {
+	it('pins Files alone to the taskbar, and twelve apps to Start', () => {
 		const layout = seedLayout(owner, 6)
-		expect(layout.taskbar.pinned).toEqual(['tool:files', 'frigate', 'ha', 'jellyfin'])
+		expect(layout.taskbar.pinned).toEqual(['tool:files'])
 		expect(layout.start.pinned).toHaveLength(12)
 	})
 

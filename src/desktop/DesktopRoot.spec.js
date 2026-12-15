@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 import i18n from '@/plugins/i18n'
 import DesktopRoot from './DesktopRoot.vue'
+import { unpin } from './layout/ops'
 import { emptyLayout } from './layout/schema'
 import { accentFrom } from './ui/look'
 
@@ -826,6 +827,68 @@ describe('the desktop', { timeout: 20000 }, () => {
 		answer({ data: { success: 200, data: saved } })
 		await settle()
 		expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Your desktop was read from the box: changes made while it was out of reach were not kept.' }))
+	})
+
+	// the desktop waits for the app list before it takes the box's answer: what was done on the
+	// cached copy meanwhile stands when the box holds that very copy
+	it('keeps a change made on the first paint when the box holds the copy it was made on', async () => {
+		const saved = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', taskbar: { pinned: ['jellyfin', 'frigate'] } }
+		localStorage.setItem('recasaos.desktop.layout.anna', JSON.stringify(saved))
+		let answer
+		const { wrapper, toast, setCustomStorage } = mountDesktop({ saved, gridRead: () => new Promise((resolve) => {
+			answer = resolve
+		}) })
+		await flushPromises()
+		// chosen for the next sign-in: it does not open now
+		wrapper.vm.change({ ...unpin(wrapper.vm.layout, 'taskbar', 'jellyfin'), startApp: 'frigate' })
+		answer({ data: { data: [jellyfin, frigate] } })
+		await settle()
+		await vi.advanceTimersByTimeAsync(600)
+		expect(wrapper.vm.wm.list).toEqual([])
+		expect(wrapper.vm.layout.taskbar.pinned).toEqual(['frigate'])
+		expect(desktopSaves(setCustomStorage).at(-1)[1].taskbar.pinned).toEqual(['frigate'])
+		expect(toast).not.toHaveBeenCalled()
+	})
+
+	it('tidies a gone app out of a change made on the first paint before the box gets it', async () => {
+		const saved = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', taskbar: { pinned: ['frigate'] } }
+		localStorage.setItem('recasaos.desktop.layout.anna', JSON.stringify(saved))
+		let answer
+		const { wrapper, setCustomStorage } = mountDesktop({ saved, gridRead: () => new Promise((resolve) => {
+			answer = resolve
+		}) })
+		await flushPromises()
+		wrapper.vm.change({ ...wrapper.vm.layout, taskbar: { pinned: ['frigate', 'gone'] } })
+		answer({ data: { data: [jellyfin, frigate] } })
+		await settle()
+		await vi.advanceTimersByTimeAsync(600)
+		expect(desktopSaves(setCustomStorage).map(([, data]) => data.taskbar.pinned)).not.toContainEqual(['frigate', 'gone'])
+	})
+
+	it('does not put that change over a desktop saved elsewhere meanwhile', async () => {
+		const cached = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', taskbar: { pinned: ['jellyfin', 'frigate'] } }
+		localStorage.setItem('recasaos.desktop.layout.anna', JSON.stringify(cached))
+		let answer
+		const { wrapper, toast, setCustomStorage } = mountDesktop({ saved: { ...cached, rev: 4, nonce: 'def' }, gridRead: () => new Promise((resolve) => {
+			answer = resolve
+		}) })
+		await flushPromises()
+		wrapper.vm.change(unpin(wrapper.vm.layout, 'taskbar', 'jellyfin'))
+		answer({ data: { data: [jellyfin, frigate] } })
+		await settle()
+		await vi.advanceTimersByTimeAsync(600)
+		expect(wrapper.vm.layout.taskbar.pinned).toEqual(['jellyfin', 'frigate'])
+		expect(desktopSaves(setCustomStorage)).toHaveLength(0)
+		expect(toast).toHaveBeenCalled()
+	})
+
+	it('leaves a taskbar the account emptied as it is', async () => {
+		const saved = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc' }
+		const { wrapper, setCustomStorage } = mountDesktop({ saved })
+		await settle()
+		await vi.advanceTimersByTimeAsync(600)
+		expect(wrapper.vm.layout.taskbar.pinned).toEqual([])
+		expect(desktopSaves(setCustomStorage)).toHaveLength(0)
 	})
 
 	it('does not say changes were lost when only gone apps were tidied away', async () => {
