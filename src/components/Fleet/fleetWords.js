@@ -48,6 +48,7 @@ export const ACTION_WORDS = {
 	'PUT /v2/app_management/compose/{id}/status': '{target} started or stopped',
 	'PATCH /v2/app_management/compose/{id}': 'Update of {target} started',
 	'POST /v2/app_management/compose/updates': 'App updates started',
+	'POST /v2/app_management/apps/{id}/install': 'Installation of {target} started',
 	'POST /v2/app_management/image-updates': 'Image updates checked',
 	'POST /v2/virt_management/vms/{id}/start': 'Virtual machine {target} started',
 	'POST /v2/virt_management/vms/{id}/shutdown': 'Virtual machine {target} shut down',

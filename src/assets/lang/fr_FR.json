@@ -4998,5 +4998,14 @@
   "The archive needs a password: it is not extracted.": "L'archive demande un mot de passe : elle n'est pas extraite.",
   "This file is not an archive the box can extract.": "Ce fichier n'est pas une archive que la box sait extraire.",
   "{n} entries of the archive were left out: links, devices or names leading outside.": "{n} éléments de l'archive ont été laissés de côté : liens, périphériques ou noms menant à l'extérieur.",
-  "Compress to {format}": "Compresser en {format}"
+  "Compress to {format}": "Compresser en {format}",
+  "Install an app on several boxes": "Installer une app sur plusieurs box",
+  "Install an app": "Installer une app",
+  "The app store could not be read.": "Le magasin d'apps n'a pas pu être lu.",
+  "No app matches": "Aucune app ne correspond",
+  "Installation started": "Installation lancée",
+  "Each box installs the app from its own store and checks its own ports. A box that refuses says why and the others go on. Nothing is undone on the boxes where it worked.": "Chaque box installe l'app depuis son propre magasin et vérifie ses propres ports. Une box qui refuse dit pourquoi et les autres continuent. Rien n'est défait sur les box où cela a marché.",
+  "Install on {count} boxes": "Installer sur {count} box",
+  "this box must be updated first": "cette box doit d'abord être mise à jour",
+  "Installation of {target} started": "Installation de {target} lancée"
 }

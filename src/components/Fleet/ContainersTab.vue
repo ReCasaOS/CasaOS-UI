@@ -12,6 +12,7 @@
 					<span class="fleet-chip-count">{{ counts[chip.key] }}</span>
 				</button>
 				<span class="fleet-toolbar-gap"></span>
+				<b-button rounded size="is-small" @click="openInstall">{{ $t('Install an app') }}</b-button>
 				<input v-model="search" :aria-label="$t('Search')" :placeholder="$t('Search')" class="input is-small fleet-search" type="search">
 				<div class="select is-small">
 					<select v-model="boxFilter" :aria-label="$t('Box')" class="fleet-filter-box">
@@ -83,6 +84,7 @@ import { actions } from './bulk'
 import { CONTAINER_FILTERS, containerRows, countRows, failureCode, groupByBox, sortRows } from './fleetData'
 import FleetIcon from './FleetIcon.vue'
 import { STATE_WORDS } from './fleetWords'
+import InstallAppDialog from './InstallAppDialog.vue'
 import ResultCell from './ResultCell.vue'
 import tabMixin from './tabMixin'
 
@@ -151,6 +153,15 @@ export default {
 		},
 	},
 	methods: {
+		// one app of the store on several boxes; the list is read again once the boxes answered
+		openInstall() {
+			this.$buefy.modal.open({
+				component: InstallAppDialog,
+				hasModalCard: true,
+				trapFocus: true,
+				events: { installed: () => this.poller.now() },
+			})
+		},
 		// the backups are read with the containers, once for the pass; a failure leaves the containers and no mark
 		load() {
 			return Promise.all([tabMixin.methods.load.call(this), this.readBackups()])

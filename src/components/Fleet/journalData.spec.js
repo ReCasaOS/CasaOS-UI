@@ -42,8 +42,8 @@ describe('a journal line', () => {
 
 	it('words every row of the relay table that writes', () => {
 		// the table of pkg/fleet/allow.go, its writes; a new row falls back to the generic sentence
-		expect(Object.keys(ACTION_WORDS)).toHaveLength(17)
-		expect(Object.values(ACTION_WORDS).filter(w => w.includes('{target}'))).toHaveLength(7)
+		expect(Object.keys(ACTION_WORDS)).toHaveLength(18)
+		expect(Object.values(ACTION_WORDS).filter(w => w.includes('{target}'))).toHaveLength(8)
 	})
 })
 

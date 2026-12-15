@@ -4905,5 +4905,14 @@
   "Eg: http://192.168.1.1:5000 or https://www.google.com": "Ex.: http://192.168.1.1:5000 ou https://www.google.com",
   "Link": "Link",
   "Invalid address, edit it": "Endereço inválido, edite-o",
-  "An address starts with http:// or https://": "Um endereço começa com http:// ou https://"
+  "An address starts with http:// or https://": "Um endereço começa com http:// ou https://",
+  "Install an app on several boxes": "Instalar um app em várias boxes",
+  "Install an app": "Instalar um app",
+  "The app store could not be read.": "Não foi possível ler a loja de apps.",
+  "No app matches": "Nenhum app corresponde",
+  "Installation started": "Instalação iniciada",
+  "Each box installs the app from its own store and checks its own ports. A box that refuses says why and the others go on. Nothing is undone on the boxes where it worked.": "Cada box instala o app da sua própria loja e verifica as suas próprias portas. Uma box que recusa diz por quê e as outras continuam. Nada é desfeito nas boxes onde funcionou.",
+  "Install on {count} boxes": "Instalar em {count} boxes",
+  "this box must be updated first": "esta box precisa ser atualizada primeiro",
+  "Installation of {target} started": "Instalação de {target} iniciada"
 }
