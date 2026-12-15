@@ -4,7 +4,7 @@ import ComposeConfig from './ComposeConfig.vue'
 
 vi.mock('@/service/appInfo', () => ({ default: { supports: vi.fn().mockResolvedValue(false) } }))
 
-const { card, cardSummary, checkStep, counted, showPorts, memoryText, sectionIn, pick, onSectionKey, discard, outputConfigDataCommands, tabIn, visible, panelOf, showService } = ComposeConfig.methods
+const { card, cardSummary, checkStep, counted, fileGpuPath, showPorts, memoryText, sectionIn, pick, onSectionKey, discard, outputConfigDataCommands, tabIn, visible, panelOf, showService } = ComposeConfig.methods
 
 // the form as the methods see it: no section picked by hand yet
 function form(over = {}) {
@@ -27,6 +27,7 @@ function form(over = {}) {
 		counted,
 		showPorts,
 		memoryText,
+		fileGpuPath,
 		...over,
 	}
 	context.sectionIn = key => sectionIn.call(context, key)
