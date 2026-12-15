@@ -4974,5 +4974,7 @@
   "Invalid address, edit it": "Invalid address, edit it",
   "Reserved for the system: {size} ({percent} %)": "Reserved for the system: {size} ({percent} %)",
   "Reserved for the system: at least {size} ({percent} %)": "Reserved for the system: at least {size} ({percent} %)",
-  "Space ext4 keeps for root. Useful on the system disk, often not needed on a data disk.": "Space ext4 keeps for root. Useful on the system disk, often not needed on a data disk."
+  "Space ext4 keeps for root. Useful on the system disk, often not needed on a data disk.": "Space ext4 keeps for root. Useful on the system disk, often not needed on a data disk.",
+  "Given by the file ({path})": "Given by the file ({path})",
+  "GPU (file)": "GPU (file)"
 }

@@ -122,6 +122,43 @@ describe('the "Use the GPU" switch of a service', () => {
 		expect(wrapper.vm.cardSummary('resources', 'jellyfin', wrapper.vm.configData.services.jellyfin)).toContain('GPU')
 	})
 
+	describe('a GPU node the file maps by hand', () => {
+		const withDevices = devices => compose.replace('    image:', `    devices:\n${devices}\n    image:`)
+		const hand = withDevices('      - /dev/dri/renderD128\n      - /dev/video0')
+		const folded = () => wrapper.vm.cardSummary('resources', 'jellyfin', wrapper.vm.configData.services.jellyfin)
+
+		it('says the file gives it, on the line and on the folded card, while the switch stays off', async () => {
+			await open({ cards: [card], usable: true, services: { jellyfin: { state: 'manual' } } }, hand)
+			expect(toggle().element.checked).toBe(false)
+			expect(status().text()).toBe('Given by the file (/dev/dri/renderD128)')
+			expect(folded()).toContain('GPU (file)')
+		})
+
+		it('says it without the box naming the state, and on a box without a GPU card', async () => {
+			await open({ cards: [], usable: false, reason: 'no_card' }, withDevices('      - /dev/dri'))
+			expect(status().text()).toBe('Given by the file (/dev/dri)')
+		})
+
+		it('is not claimed for another device, nor once the switch is on', async () => {
+			await open({ cards: [card], usable: true }, withDevices('      - /dev/video0\n      - /dev/drivers'))
+			expect(status().text()).toBe('Intel UHD 630')
+			expect(folded()).not.toContain('GPU')
+			await wrapper.setProps({ dockerComposeCommands: hand })
+			await flushPromises()
+			await toggle().setValue(true)
+			expect(status().text()).toBe('Intel UHD 630')
+		})
+
+		it('keeps every device row when saved, the long syntax with its permissions too', async () => {
+			const long = withDevices('      - /dev/dri/renderD128\n      - source: /dev/video0\n        target: /dev/video0\n        permissions: r')
+			await open({ cards: [card], usable: true }, long)
+			await toggle().setValue(true)
+			await flushPromises()
+			const out = YAML.parse(wrapper.emitted('updateDockerComposeCommands').at(-1)[0]).services.jellyfin
+			expect(out.devices).toEqual(['/dev/dri/renderD128:/dev/dri/renderD128', '/dev/video0:/dev/video0:r'])
+		})
+	})
+
 	describe('the NVIDIA line', () => {
 		const nvidiaCard = { vendor: 'nvidia', name: 'RTX 3060', driver: 'nvidia' }
 		const nv = () => wrapper.find('[data-gpu-nvidia]')

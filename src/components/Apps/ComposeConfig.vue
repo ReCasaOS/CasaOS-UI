@@ -194,7 +194,7 @@
 
 								<!-- gpuInfo is null when the box cannot say (older box, not the owner): then no switch.
 								No card on the box: no switch either, unless this service has it on, so it can be turned off -->
-								<div v-if="gpuInfo && (gpuInfo.reason !== 'no_card' || service.gpu)" class="mb-4">
+								<div v-if="gpuInfo && (gpuInfo.reason !== 'no_card' || service.gpu || fileGpuPath(service))" class="mb-4">
 									<!-- the name and the status are the label's own text: the input is named by the first and described by the second, one pair per service -->
 									<b-switch v-model="service.gpu" data-gpu-switch>
 										<span class="has-text-weight-semibold">{{ $t('Use the GPU') }}</span>
@@ -870,7 +870,7 @@ export default {
 				case 'resources':
 					parts = [
 						service.privileged ? this.$t('Privileged') : '',
-						this.gpuInfo && service.gpu ? 'GPU' : '',
+						this.gpuInfo && service.gpu ? 'GPU' : this.fileGpuPath(service) ? this.$t('GPU (file)') : '',
 						// the whole memory of the box is what an app has when nothing was set
 						this.$t('Memory {value}', { value: this.memoryText(service) || this.$t('no limit') }),
 						this.$t('CPU {value}', { value: limits.cpus || this.$t('no limit') }),
@@ -987,8 +987,19 @@ export default {
 		},
 
 		// the line under the GPU switch: what the box has and what this service does with it
+		// the node under /dev/dri the file maps by hand, for a service whose switch is off ('' when none)
+		fileGpuPath(service) {
+			if (service.gpu)
+				return ''
+			return (service.devices || []).map(d => d.host).find(host => host === '/dev/dri' || host?.startsWith('/dev/dri/')) || ''
+		},
+
 		gpuStatus(key) {
 			const info = this.gpuInfo
+			// before the box's reasons: a card it cannot use for the switch is no matter for a node the file gives
+			const given = this.fileGpuPath(this.configData.services[key])
+			if (given)
+				return this.$t('Given by the file ({path})', { path: given })
 			const name = (info.cards || []).map(card => card.name).join(', ') || 'GPU'
 			// a service that has the card uses it, whatever the box lacks for others
 			if (info.services?.[key]?.state === 'active')
