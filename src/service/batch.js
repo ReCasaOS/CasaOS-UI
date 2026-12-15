@@ -32,9 +32,9 @@ const batch = {
 	},
 
 	// delete files or folders; toTrash moves them to the trash of their disk instead. A delete
-	// for good runs as a task the core answers at once (CasaOS#335); an older core ignores it.
-	delete(files, toTrash = false) {
-		return api.delete(toTrash ? `${PREFIX}?to_trash=true` : `${PREFIX}?as_task=true`, files)
+	// for good asTask runs as a task the core answers at once (CasaOS#335); an older core ignores it.
+	delete(files, toTrash = false, asTask = false) {
+		return api.delete(toTrash ? `${PREFIX}?to_trash=true` : asTask ? `${PREFIX}?as_task=true` : PREFIX, files)
 	},
 
 }
