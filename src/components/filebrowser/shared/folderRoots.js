@@ -10,3 +10,17 @@ export function dataPartitions(disks) {
 		.flatMap(d => d.children || [])
 		.filter(part => part.mount_point && part.mount_point !== '/')
 }
+
+// the folders the owner may pick in Files: the share roots, and each disk mounted outside them
+export async function ownerRoots(api) {
+	try {
+		const disks = (await api.storage.list({ system: 'show' })).data.data || []
+		const outside = dataPartitions(disks).map(p => p.mount_point).filter(p => !underShareRoot(p))
+		return [...SHARE_ROOTS, ...new Set(outside)]
+	} catch {
+		return SHARE_ROOTS
+	}
+}
+
+// within says whether path is one of roots or below one, by whole folder names
+export const within = (path, roots) => roots.some(r => path === r || path.startsWith(`${r}/`))

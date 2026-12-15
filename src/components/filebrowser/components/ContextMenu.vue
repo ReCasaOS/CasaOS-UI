@@ -128,7 +128,7 @@ import has from 'lodash/has'
 import PathPicker from '@/components/VirtualMachines/PathPicker.vue'
 import { mixin, wallpaperType } from '@/mixins/mixin'
 import { isArchive, parentOf } from '../archives'
-import { SHARE_ROOTS } from '../shared/folderRoots'
+import { ownerRoots, within } from '../shared/folderRoots'
 import ShareAccessModal from '../shared/ShareAccessModal.vue'
 
 export default {
@@ -177,7 +177,7 @@ export default {
 		},
 		// the selection, archived in its folder (CasaOS#335)
 		canCompress() {
-			return this.filePanel.canChangeHere && !this.isMounted && (this.filePanel.compressFormats || []).length > 0
+			return this.filePanel.canChangeHere && !(this.items || []).some(i => i.extensions?.mounted) && (this.filePanel.compressFormats || []).length > 0
 		},
 		isStarred() {
 			return (this.$store.state.shortcutData || []).some(s => s.path === this.item.path)
@@ -300,15 +300,17 @@ export default {
 			this.extract(parentOf(this.item.path))
 		},
 		// ... or of a folder picked
-		extractTo() {
+		async extractTo() {
 			this.$refs.dropDown.toggle()
 			const archive = this.item
-			const roots = this.filePanel.isAccount ? this.filePanel.accountFolders.writable || [] : SHARE_ROOTS
+			const roots = this.filePanel.isAccount ? this.filePanel.accountFolders.writable || [] : await ownerRoots(this.$api)
+			// the archive's folder when the pick may be there, else the first root
+			const start = within(parentOf(archive.path), roots) ? parentOf(archive.path) : roots[0]
 			const picker = this.$buefy.modal.open({
 				component: PathPicker,
 				hasModalCard: true,
 				trapFocus: true,
-				props: { start: parentOf(archive.path), folderOnly: true, roots },
+				props: { start, folderOnly: true, roots },
 				events: {
 					select: (to) => {
 						picker.close()

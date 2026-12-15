@@ -69,5 +69,22 @@ describe('the archives the box extracts (CasaOS#335)', () => {
 
 		expect(ContextMenu.computed.canCompress.call({ ...menu, filePanel: { canChangeHere: false, compressFormats: ['zip'] } })).toBe(false)
 		expect(ContextMenu.computed.canCompress.call({ ...menu, filePanel: { canChangeHere: true, compressFormats: [] } })).toBe(false)
+		// a selection that holds a mount point, right-clicked on an ordinary file
+		expect(ContextMenu.computed.canCompress.call({ ...menu, items: [{ path: '/DATA/a' }, { path: '/DATA/disk', extensions: { mounted: true } }] })).toBe(false)
+	})
+	it('are extracted to a folder picked among the writable ones, starting where that is allowed', async () => {
+		const open = vi.fn(() => ({ close: vi.fn() }))
+		const menu = account => ({
+			item: { path: '/DATA/writeX/a.zip', name: 'a.zip' },
+			filePanel: account ? { isAccount: true, accountFolders: { writable: ['/DATA/write'] } } : { isAccount: false },
+			$refs: { dropDown: { toggle: vi.fn() } },
+			$api: { storage: { list: vi.fn().mockResolvedValue({ data: { data: [{ disk_name: 'sdb', children: [{ mount_point: '/home/vault' }] }] } }) } },
+			$buefy: { modal: { open } },
+		})
+		await ContextMenu.methods.extractTo.call(menu(true))
+		expect(open.mock.calls[0][0].props).toMatchObject({ start: '/DATA/write', roots: ['/DATA/write'] })
+		await ContextMenu.methods.extractTo.call(menu(false))
+		expect(open.mock.calls[1][0].props.start).toBe('/DATA/writeX')
+		expect(open.mock.calls[1][0].props.roots).toContain('/home/vault')
 	})
 })
