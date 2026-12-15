@@ -5,23 +5,25 @@
 		<PhoneHome v-if="isPhone" ref="phone" :badges="badges" :catalog="byRef" :layout="layout" :locale="dateLocale" :now="now" :running="running" :stats="stats" :total="appCount"
 			@menu="(app, pos) => openAppMenu(app, pos, { where: 'phone' })" @open="openApp" />
 
-		<div v-if="!isPhone" class="dk-clock-place">
+		<div v-if="!isPhone" :aria-label="$t('Clock')" class="dk-clock-place" role="group" :style="blockStyle('clock')" :tabindex="wide ? 0 : undefined"
+			@contextmenu.stop="openBlockMenu('clock', $event)" @keydown.context-menu.self="openBlockMenu('clock', $event)" @keydown.shift.f10.self="openBlockMenu('clock', $event)" @pointerdown="blockDown('clock', $event)">
 			<DeskClock :locale="dateLocale" :now="now" :running="running" :total="appCount" />
 			<!-- the weather and the API widgets made chips (DesktopWidgets draws them here) -->
 			<div id="dk-chips"></div>
 		</div>
 
 		<ThisBoxPanel v-if="!isPhone && stats.available && layout.panels.thisBox.show" :gpu-apps="gpuApps" :health="boxHealth" :parts="layout.panels.thisBox.parts" :stats="stats"
-			:top-apps="topApps" @open-monitor="openMonitor" @parts="parts => change({ ...layout, panels: { thisBox: { ...layout.panels.thisBox, parts } } })" />
+			:style="blockStyle('thisBox')" :top-apps="topApps" @contextmenu="openBlockMenu('thisBox', $event)" @keydown.context-menu="openBlockMenu('thisBox', $event)" @keydown.shift.f10="openBlockMenu('thisBox', $event)"
+			@open-monitor="openMonitor" @parts="parts => change({ ...layout, panels: { thisBox: { ...layout.panels.thisBox, parts } } })" @pointerdown="blockDown('thisBox', $event)" />
 
-		<DesktopWidgets v-if="!isPhone && $store.getters.isAdmin" ref="widgets" @count="count => { widgetCount = count }" @menu="openWidgetMenu" />
+		<DesktopWidgets v-if="!isPhone && $store.getters.isAdmin" ref="widgets" :cards-style="blockStyle('cards')" @count="count => { widgetCount = count }" @menu="openWidgetMenu" @press="event => blockDown('cards', event)" />
 
 		<!-- the box's notices as the Classic dashboard shows them (an install or an update under way, a failure), for an owner -->
 		<div v-if="$store.getters.canWrite" class="dk-core">
 			<CoreService notices-only />
 		</div>
 
-		<DesktopGrid v-if="!isPhone && layout.view.icons" :badges="badges" :catalog="byRef" :folders="layout.folders" :items="shownItems" :cols="columns()" :rows="rows" :selected="selected" :tabs="tabs" @dragging="on => wm.setDragging(on)"
+		<DesktopGrid v-if="!isPhone && layout.view.icons" :badges="badges" :catalog="byRef" :folders="layout.folders" :items="shownItems" :blocked="blocked" :cols="columns()" :rows="rows" :selected="selected" :tabs="tabs" @dragging="on => wm.setDragging(on)"
 			@into="(folderRef, ref) => change(addToFolder(layout, folderRef, ref))" @menu="openItemMenu" @move="moveIcon"
 			@open="openItem" @select="id => { selected = id; closeMenus() }" />
 
@@ -71,6 +73,7 @@ import { cachedCatalog, loadCatalog } from './apps/catalog'
 import { launch, opensInTab } from './apps/launch'
 import { forgetRefusal } from './apps/refusals'
 import { openTool } from './apps/tools'
+import { BLOCK_SELECTORS, cellsUnder, placeAt, placeStyle, shownPlace, WIDE } from './blocks'
 import { exportLayout, importLayout } from './layout/file'
 import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, makeFolder, moveItem, packItems, pin, placeItem, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './layout/ops'
 import { emptyLayout, pruneLayout } from './layout/schema'
@@ -85,7 +88,7 @@ import DeskClock from './ui/DeskClock.vue'
 import DesktopGrid, { CELL_H, CELL_W } from './ui/DesktopGrid.vue'
 import DesktopIcon from './ui/DesktopIcon.vue'
 import { accentFrom, averageColour, deviceEnv, lightMode, readLook, saveLook } from './ui/look'
-import { appMenu, appMoreMenu, appsMenu, deskMenu, folderMenu, phoneMenu, powerMenu, sortMenu, viewMenu, widgetMenu } from './ui/menus'
+import { appMenu, appMoreMenu, appsMenu, blockMenu, deskMenu, folderMenu, phoneMenu, powerMenu, sortMenu, viewMenu, widgetMenu } from './ui/menus'
 import NightScene from './ui/NightScene.vue'
 import Taskbar from './ui/Taskbar.vue'
 import ThisBoxPanel from './ui/ThisBoxPanel.vue'
@@ -157,7 +160,9 @@ export default {
 			appUsage: createAppUsage(this), // what each app uses, and Restart (owners only)
 			updating: new Set(), // names of the apps the box is updating (owners: the socket says)
 			notices: null, // what the desktop saw happen (stats/notices.js), per account
-			widgetCount: 0, // the owner's API widgets drawn on the desktop: their column is kept free of icons
+			widgetCount: 0, // the owner's API widgets drawn on the desktop: a change is measured again (blockRects)
+			blockRects: {}, // each block's box on the desktop as last measured: { x, y, w, h } from its top left
+			blockDrag: null, // the block being moved, as DesktopGrid's drag
 		}
 	},
 	// the box's figures, about every 5 s, for an account that follows the socket (an owner)
@@ -223,6 +228,14 @@ export default {
 		// a phone: the home screen in place of the desktop, every window filling the screen
 		isPhone() {
 			return this.width < PHONE_WIDTH
+		},
+		// wide enough for the blocks to be moved and to keep icons off their cells (blocks.js)
+		wide() {
+			return !this.isPhone && this.width >= WIDE
+		},
+		// the cells the clock, the cards and the This box panel cover: no icon is drawn nor dropped there
+		blocked() {
+			return this.wide ? new Set(Object.values(this.blockRects).flatMap(cellsUnder)) : new Set()
 		},
 		// whether the drawn scene covers the dashboard's wallpaper; null until the layout is read
 		onScene() {
@@ -292,10 +305,10 @@ export default {
 				return this.layout.desktop.items
 			// Auto arrange: packed down the columns, so a smaller window reflows them as Windows does
 			const shown = this.layout.view.autoArrange
-				? packItems(this.layout.desktop.items, this.rows)
-				: fitToScreen(this.layout, this.rows, this.columns()).desktop.items
+				? packItems(this.layout.desktop.items, this.rows, this.blocked)
+				: fitToScreen(this.layout, this.rows, this.columns(), this.blocked).desktop.items
 			// a folder left past the edge of a full screen could not be reached: it is drawn on it
-			return foldersOnScreen(shown, this.rows, this.columns())
+			return foldersOnScreen(shown, this.rows, this.columns(), this.blocked)
 		},
 		// the box's health in words: its figures and its disks
 		boxHealth() {
@@ -357,6 +370,9 @@ export default {
 		})
 		this.notices = createNotices(this.username)
 		window.addEventListener('resize', this.onResize)
+		// a block that grows or shrinks (a card read, a part of the panel shown) covers other cells
+		this.blockObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this.measureBlocks()) : null
+		this.$nextTick(this.measureBlocks)
 		document.addEventListener('keydown', this.onKeys)
 		document.addEventListener('visibilitychange', this.onVisibility)
 		window.addEventListener('blur', this.onBlur)
@@ -457,6 +473,9 @@ export default {
 				this.saver.save(next)
 		}
 	},
+	updated() {
+		this.measureBlocks()
+	},
 	beforeUnmount() {
 		clearInterval(this.clock)
 		this.notices?.stop()
@@ -467,6 +486,8 @@ export default {
 		this.appUsage.stop()
 		clearInterval(this.gpuTimer)
 		window.removeEventListener('resize', this.onResize)
+		this.blockObserver?.disconnect()
+		this.stopBlockListening()
 		document.removeEventListener('keydown', this.onKeys)
 		document.removeEventListener('visibilitychange', this.onVisibility)
 		window.removeEventListener('blur', this.onBlur)
@@ -701,7 +722,7 @@ export default {
 		change(next) {
 			// with Auto arrange on, what is saved is what is shown: no gaps, in order
 			if (next.view?.autoArrange && !this.isPhone)
-				next = { ...next, desktop: { ...next.desktop, items: packItems(next.desktop.items, this.rows) } }
+				next = { ...next, desktop: { ...next.desktop, items: packItems(next.desktop.items, this.rows, this.blocked) } }
 			this.layout = next
 			this.saver.save(next)
 		},
@@ -713,13 +734,139 @@ export default {
 			this.width = width
 			this.wm.viewport(width, height)
 		},
-		// the desktop's columns: what is left of the width once the This box panel (when shown) has its place
+		// the desktop's columns, the whole width: the blocks keep their own cells free of icons (blocked)
 		columns() {
-			const panel = this.stats.available && this.layout.panels.thisBox.show && this.width >= 1100 ? 420 : 0
-			// the owner's widgets stand left of the panel's place (shown from 1300 px, DesktopWidgets):
-			// an icon under a card could not be clicked nor dragged back
-			const widgets = this.widgetCount && this.width > 1300 ? Math.max(0, 440 + 320 + 16 - panel) : 0
-			return Math.max(1, Math.floor((this.width - 24 - panel - widgets) / 106))
+			return Math.max(1, Math.floor((this.width - 24) / CELL_W))
+		},
+		// A block where the person put it, brought in when this window would cut it (blocks.js), and
+		// moved along while it is dragged. Not moved, or on a narrow window: where its CSS puts it.
+		blockStyle(block) {
+			if (!this.wide)
+				return null
+			const style = {}
+			const place = this.layout.places[block]
+			if (place) {
+				Object.assign(style, placeStyle(shownPlace(place, this.blockSize(block), this.columns(), this.rows)))
+				// a column that scrolls ends above the taskbar, as from its own place (ThisBoxPanel, DesktopWidgets)
+				if (block !== 'clock')
+					style.maxHeight = `max(${CELL_H}px, calc(100% - ${style.top} - ${block === 'thisBox' ? 68 : 80}px))`
+			}
+			const drag = this.blockDrag
+			if (drag?.block === block && drag.moved) {
+				style.transform = `translate(${drag.dx}px, ${drag.dy}px)`
+				style.zIndex = 6
+			}
+			return style
+		},
+		// a column that scrolls needs one row to be seen: it ends above the taskbar wherever it is
+		blockSize(block) {
+			const rect = this.blockRects[block]
+			return { w: rect?.w || 0, h: block === 'clock' ? rect?.h || 0 : Math.min(rect?.h || 0, CELL_H) }
+		},
+		measureBlocks() {
+			const root = this.$refs.root
+			// a dragged block is measured where it is dropped
+			if (!root || !this.wide || this.blockDrag?.moved)
+				return
+			const origin = root.getBoundingClientRect()
+			const rects = {}
+			for (const [block, selector] of Object.entries(BLOCK_SELECTORS)) {
+				const el = root.querySelector(selector)
+				const box = el?.getBoundingClientRect()
+				if (box?.width && box.height) {
+					this.blockObserver?.observe(el)
+					rects[block] = { x: Math.round(box.left - origin.left), y: Math.round(box.top - origin.top), w: Math.round(box.width), h: Math.round(box.height) }
+				}
+			}
+			if (JSON.stringify(rects) !== JSON.stringify(this.blockRects))
+				this.blockRects = rects
+		},
+		// A block is moved as an icon is (DesktopGrid): pressed anywhere but on a control, it follows the
+		// pointer past 5 px and is put on the nearest cell.
+		blockDown(block, event) {
+			const el = event.target?.closest?.(BLOCK_SELECTORS[block])
+			if (!this.wide || event.button !== 0 || this.blockDrag || !el)
+				return
+			if (event.target.closest('button, a, input, select, textarea, summary, label, [role="button"], [contenteditable], .dropdown'))
+				return
+			// the block's own scroll bar scrolls it
+			if (event.target === el && el.offsetWidth > el.clientWidth && event.offsetX >= el.clientWidth)
+				return
+			this.blockDrag = { block, el, x: event.clientX, y: event.clientY, dx: 0, dy: 0, moved: false, pointerId: event.pointerId }
+			window.addEventListener('pointermove', this.blockMove)
+			window.addEventListener('pointerup', this.blockUp)
+			window.addEventListener('pointercancel', this.blockCancel)
+		},
+		otherBlockPointer(event) {
+			return event?.pointerId !== undefined && event.pointerId !== this.blockDrag?.pointerId
+		},
+		blockMove(event) {
+			if (!this.blockDrag || this.otherBlockPointer(event))
+				return
+			const dx = event.clientX - this.blockDrag.x
+			const dy = event.clientY - this.blockDrag.y
+			if (!this.blockDrag.moved && Math.hypot(dx, dy) < 5)
+				return
+			if (!this.blockDrag.moved) {
+				try {
+					this.blockDrag.el.setPointerCapture?.(this.blockDrag.pointerId)
+				} catch {
+					// the pointer already went: the drag ends with pointerup
+				}
+				this.wm.setDragging(true)
+			}
+			this.blockDrag = { ...this.blockDrag, dx, dy, moved: true }
+		},
+		blockUp(event) {
+			if (this.otherBlockPointer(event))
+				return
+			const drag = this.blockDrag
+			this.stopBlockListening()
+			if (!drag?.moved) {
+				this.blockDrag = null
+				return
+			}
+			// the click the release makes is not a click on what the block holds
+			const swallow = e => e.stopPropagation()
+			window.addEventListener('click', swallow, { capture: true, once: true })
+			setTimeout(() => window.removeEventListener('click', swallow, { capture: true }))
+			const origin = this.$refs.root.getBoundingClientRect()
+			const box = drag.el.getBoundingClientRect()
+			this.blockDrag = null
+			this.wm.setDragging(false)
+			const place = shownPlace(placeAt(box.left - origin.left, box.top - origin.top), this.blockSize(drag.block), this.columns(), this.rows)
+			this.change({ ...this.layout, places: { ...this.layout.places, [drag.block]: place } })
+		},
+		// the browser took the pointer (a scroll): the block goes back, nothing moves
+		blockCancel(event) {
+			if (this.otherBlockPointer(event))
+				return
+			const moved = this.blockDrag?.moved
+			this.stopBlockListening()
+			this.blockDrag = null
+			if (moved)
+				this.wm.setDragging(false)
+		},
+		stopBlockListening() {
+			window.removeEventListener('pointermove', this.blockMove)
+			window.removeEventListener('pointerup', this.blockUp)
+			window.removeEventListener('pointercancel', this.blockCancel)
+		},
+		// a moved block's menu (right-click, Shift+F10 or the menu key): Put back in its place
+		openBlockMenu(block, event) {
+			if (!this.wide || !this.layout.places[block]) {
+				// as before: the clock is the desktop's, the panel keeps the browser's own menu
+				if (block === 'clock' && event.type === 'contextmenu') {
+					event.preventDefault()
+					this.openDeskMenu(event)
+				}
+				return
+			}
+			event.preventDefault()
+			event.stopPropagation()
+			const box = event.type === 'contextmenu' ? null : event.currentTarget.getBoundingClientRect()
+			this.startOpen = false
+			this.menu = { rows: blockMenu(), x: box ? box.left + 20 : event.clientX, y: box ? box.top + 20 : event.clientY, target: { block } }
 		},
 		// which apps the graphics card is given to: an owner's question (HealthStrip.readGpuApps)
 		async readGpuApps() {
@@ -977,7 +1124,7 @@ export default {
 		},
 		moveIcon(id, cell) {
 			if (this.layout.view.autoArrange)
-				return this.change(autoMove(this.layout, id, cell, this.rows))
+				return this.change(autoMove(this.layout, id, cell, this.rows, this.blocked))
 			// swapped as drawn: an icon a narrow window shows away from its stored cell trades the cell it is
 			// seen in; the other icons keep their stored cells
 			const shown = this.shownItems
@@ -1161,7 +1308,10 @@ export default {
 		// a chip or a card of the owner's widgets: shown as the other
 		openWidgetMenu(widget, { x, y }) {
 			this.startOpen = false
-			this.menu = { rows: widgetMenu(widget.compact), x, y, target: { widget: widget.name } }
+			// a chip is the clock's, a card the cards' column: a moved one can be put back from here too
+			const block = widget.compact ? 'clock' : 'cards'
+			const back = this.wide && this.layout.places[block] ? [{ kind: 'rule' }, ...blockMenu()] : []
+			this.menu = { rows: [...widgetMenu(widget.compact), ...back], x, y, target: { widget: widget.name, block } }
 		},
 		cellAt(event) {
 			const box = this.$refs.root.getBoundingClientRect()
@@ -1193,6 +1343,10 @@ export default {
 					if (arg === 'window')
 						forgetRefusal(target.app.url)
 					return this.change(setOpenIn(layout, target.app.ref, arg))
+				case 'blockHome': {
+					const { [target.block]: _, ...places } = layout.places
+					return this.change({ ...layout, places })
+				}
 				case 'widgetSize':
 					return this.$refs.widgets?.setSize(target.widget, arg === 'chip')
 				case 'pin':
@@ -1296,7 +1450,7 @@ export default {
 				const app = this.byRef[item.ref]
 				return { name: app ? (app.kind === 'tool' ? this.$t(app.title) : app.title) : '', type: types[app?.kind] ?? 4 }
 			}
-			this.change({ ...this.layout, desktop: { ...this.layout.desktop, items: sortItems(this.layout.desktop.items, by, describe, this.rows) } })
+			this.change({ ...this.layout, desktop: { ...this.layout.desktop, items: sortItems(this.layout.desktop.items, by, describe, this.rows, this.blocked) } })
 		},
 	},
 }
