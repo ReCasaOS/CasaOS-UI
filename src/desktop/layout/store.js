@@ -118,6 +118,9 @@ const pending = new Map()
 // counted up by each flushLayout: a save already on its way, but not yet written, stands down
 // rather than write an older layout over the one the flush sent
 const flushes = new Map()
+// what the last flush sent and what was known before it: a save answered after it that carries the
+// same stamp is the same write, and the box keeps it, unless something newer was learnt meanwhile
+const flushedStamps = new Map()
 // the save on its way to the box, per account: the next one waits for it, so the box never keeps
 // an older layout because its answer came last
 const sending = new Map()
@@ -138,6 +141,7 @@ onForget(() => {
 	unanswered.clear()
 	known.clear()
 	flushes.clear()
+	flushedStamps.clear()
 	conflicts.clear()
 })
 
@@ -156,6 +160,14 @@ function tellConflict(onConflict, layout) {
 	} catch {
 		// the desktop's own trouble: the saves after this one go on
 	}
+}
+
+// the answer to a save the last flush sent again: still ours to keep when the account is still
+// signed in and nothing newer was learnt of the box since
+function replayed(username, kept) {
+	const sent = flushedStamps.get(username)
+	return sent?.stamp === stampOf(kept) && signedInAs(username)
+		&& [sent.before, sent.stamp].includes(known.get(username))
 }
 
 // One save, sent now. The box is asked first what it keeps: when that is not what this desktop
@@ -206,7 +218,7 @@ async function sendNow(api, username, layout, { onConflict, onWrite } = {}) {
 		if (res?.data?.success !== 200)
 			return false
 		// the page was left meanwhile with something newer: its own answer says what the box keeps
-		if (asked !== timesForgotten() || flushed !== flushes.get(username))
+		if (asked !== timesForgotten() || (flushed !== flushes.get(username) && !replayed(username, kept)))
 			return true
 		if (known.has(username))
 			known.set(username, stampOf(kept))
@@ -316,6 +328,7 @@ export function flushLayout(username, send = globalThis.fetch?.bind(globalThis))
 	pending.delete(username)
 	unanswered.delete(username)
 	flushes.set(username, (flushes.get(username) || 0) + 1)
+	flushedStamps.set(username, { stamp: stampOf(kept), before })
 	// fetch settles on any answer: only a 2xx is a save
 	Promise.resolve(send(`/v1/users/current/custom/${STORAGE_KEY}`, { method: 'POST', keepalive, headers: { 'Authorization': token, 'Content-Type': 'application/json' }, body }))
 		.then((res) => {
