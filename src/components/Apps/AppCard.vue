@@ -998,13 +998,19 @@ export default {
 		},
 
 		// the grid moves the card; from the keyboard, the focus goes back to the card, which shows its menu button with it
-		// (the button alone is hidden until then, and takes no focus)
+		// (the button alone is hidden until then, and takes no focus); in a folded group the card is hidden, so the focus
+		// goes to that group's header
 		chooseGroup(id) {
 			const fromMenu = this.$refs.menu?.contains(document.activeElement)
 			this.closeMenu()
 			this.$emit('groupApp', { item: this.item, id })
 			if (fromMenu && id !== 'new') {
-				this.$nextTick(() => document.querySelector(`#app-${CSS.escape(this.item.name)} .app-card`)?.focus())
+				this.$nextTick(() => {
+					const card = document.querySelector(`#app-${CSS.escape(this.item.name)} .app-card`)
+					const list = card?.closest('.app-group-list')
+					const folded = list?.style.display === 'none'
+					;(folded ? list.closest('[data-app-group]')?.querySelector('.app-group-toggle') : card)?.focus()
+				})
 			}
 		},
 

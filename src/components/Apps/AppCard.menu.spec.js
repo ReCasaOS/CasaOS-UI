@@ -406,4 +406,17 @@ describe('the group entries of the app menu (CasaOS#327)', () => {
 		expect(wrapper.emitted('groupApp').map(([{ id }]) => id)).toEqual(['n', '', 'new'])
 		wrapper.unmount()
 	})
+
+	it('gives the focus, from the keyboard, to the card, or to its group\'s header when the group is folded', () => {
+		document.body.innerHTML = `<section data-app-group="m"><div class="app-group-head"><button class="app-group-toggle"></button></div>
+			<div class="app-group-list"><div id="app-plex"><div class="app-card" tabindex="0"></div></div></div></section>`
+		const vm = { item: { name: 'plex' }, $refs: { menu: { contains: () => true } }, closeMenu: vi.fn(), $emit: vi.fn(), $nextTick: callback => callback() }
+		AppCard.methods.chooseGroup.call(vm, 'm')
+		expect(document.activeElement.matches('.app-card')).toBe(true)
+
+		document.querySelector('.app-group-list').style.display = 'none'
+		AppCard.methods.chooseGroup.call(vm, 'm')
+		expect(document.activeElement.matches('.app-group-toggle')).toBe(true)
+		document.body.innerHTML = ''
+	})
 })

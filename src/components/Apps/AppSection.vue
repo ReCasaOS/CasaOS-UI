@@ -274,6 +274,7 @@ import { forgetSecurity, hasSecurity, SECURITY_APP_NAME, securityApplication } f
 import { STATS_APP_NAME } from '@/components/Stats/entry'
 import { createPoller } from '@/components/Stats/poller'
 import { forgetVirtualMachines, hasVirtualMachines, listVirtualMachines, VM_APP_NAME, vmApplication, withTimeout } from '@/components/VirtualMachines/entry'
+import { signedInAs } from '@/desktop/signedIn'
 import events from '@/events/events'
 import { APP_STORE_LAUNCH_ID, builtinOpensInNewTab } from '@/mixins/app/appLaunchPreference'
 import business_LinkApp from '@/mixins/app/Business_LinkApp'
@@ -467,6 +468,10 @@ export default {
 			// CasaOS#327: the account's groups of apps; written only once they were read, or a failed read would wipe them
 			groups: [],
 			groupsRead: false,
+			// the account the groups were read for: nothing is written to another one (a sign-in in another tab)
+			groupsOf: '',
+			// the saves of the groups, one after another: the box keeps the last write to finish
+			groupSaves: null,
 			// the last start, stop or restart of each group, by id: { action, apps, skipped, started, finished, lines }
 			groupRuns: {},
 			// what the box said of a restart it was asked here, by app name: { ended, error } (CasaOS#327)
@@ -729,25 +734,41 @@ export default {
 			this.$api.users.setCustomStorage(favoritesConfig, { data: this.favorites })
 		},
 
-		// CasaOS#327: read once; a failed read leaves the groups unread, and nothing is written over them
+		// CasaOS#327: read once, for the account signed in; a failed read leaves the groups unread, and nothing is
+		// written over them
 		loadGroups() {
+			const account = this.$store?.state?.user?.username
+			if (!signedInAs(account)) {
+				return Promise.resolve()
+			}
 			return this.$api.users.getCustomStorage(GROUPS_KEY)
 				.then((res) => {
+					if (!signedInAs(account)) {
+						return
+					}
 					this.groups = readGroups(res.data.data.data)
+					this.groupsOf = account
 					this.groupsRead = true
 				})
 				.catch(() => {})
 		},
 
 		saveGroups(groups) {
-			if (!this.groupsRead) {
+			if (!this.groupsRead || !signedInAs(this.groupsOf)) {
 				return
 			}
 			this.groups = groups
-			// a failed save is said: the groups on screen are not the ones the box keeps
-			return this.$api.users.setCustomStorage(GROUPS_KEY, { data: groups }).catch((error) => {
-				this.messageBusToast(this.$t('The groups could not be saved: {reason}', { reason: error?.response?.data?.message || error?.message || error }), 'is-danger')
+			// one save after another, in the order of the changes; a failed save is said: the groups on screen are not
+			// the ones the box keeps
+			this.groupSaves = Promise.resolve(this.groupSaves).then(() => {
+				if (!signedInAs(this.groupsOf)) {
+					return
+				}
+				return this.$api.users.setCustomStorage(GROUPS_KEY, { data: groups }).catch((error) => {
+					this.messageBusToast(this.$t('The groups could not be saved: {reason}', { reason: error?.response?.data?.message || error?.message || error }), 'is-danger')
+				})
 			})
+			return this.groupSaves
 		},
 
 		groupIdOf(app) {
