@@ -556,5 +556,9 @@
   "Network interface": "網路介面",
   "Show all": "顯示全部",
   "HTTPS certificate": "HTTPS 憑證",
-  "Domains": "網域"
+  "Domains": "網域",
+  "Group": "群組",
+  "Put in a group…": "放入群組…",
+  "New group": "新增群組",
+  "Remove from the group": "移出群組"
 }

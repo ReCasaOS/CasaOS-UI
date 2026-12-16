@@ -556,5 +556,9 @@
   "Network interface": "Antarmuka jaringan",
   "Show all": "Tampilkan semua",
   "HTTPS certificate": "Sertifikat HTTPS",
-  "Domains": "Domain"
+  "Domains": "Domain",
+  "Group": "Grup",
+  "Put in a group…": "Masukkan ke grup…",
+  "New group": "Grup baru",
+  "Remove from the group": "Keluarkan dari grup"
 }

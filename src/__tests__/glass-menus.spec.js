@@ -16,7 +16,7 @@ describe('frosted menus', () => {
 	it.each([
 		['components/TopBar.vue', 2],
 		['components/Apps/AppCard.vue', 1],
-		['components/Apps/AppSection.vue', 2],
+		['components/Apps/AppSection.vue', 3],
 		['components/wallpaper/ContextMenu.vue', 1],
 	])('opts every menu of %s in', (file, count) => {
 		const menus = tags(file)

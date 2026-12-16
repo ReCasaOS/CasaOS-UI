@@ -556,5 +556,9 @@
   "Network interface": "Omrežni vmesnik",
   "Show all": "Prikaži vse",
   "HTTPS certificate": "Potrdilo HTTPS",
-  "Domains": "Domene"
+  "Domains": "Domene",
+  "Group": "Skupina",
+  "Put in a group…": "Dodaj v skupino…",
+  "New group": "Nova skupina",
+  "Remove from the group": "Odstrani iz skupine"
 }

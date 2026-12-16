@@ -556,5 +556,9 @@
   "Network interface": "ネットワークインターフェース",
   "Show all": "すべて表示",
   "HTTPS certificate": "HTTPS 証明書",
-  "Domains": "ドメイン"
+  "Domains": "ドメイン",
+  "Group": "グループ",
+  "Put in a group…": "グループに入れる…",
+  "New group": "新しいグループ",
+  "Remove from the group": "グループから外す"
 }

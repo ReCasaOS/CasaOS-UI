@@ -117,6 +117,54 @@
 		</div>
 		<!-- Title Bar End -->
 
+		<!-- CasaOS#327: the account's own groups, above the apps in no group; on the whole list in its own order only, as the drag -->
+		<template v-if="groupsShown">
+			<section v-for="group in groupedView.groups" :key="group.id" :data-app-group="group.id" class="app-group mb-4">
+				<div class="app-group-head">
+					<button :aria-controls="`app-group-${group.id}`" :aria-expanded="String(!group.collapsed)" class="app-group-toggle" data-group-toggle type="button" @click="foldGroup(group)">
+						<b-icon :icon="group.collapsed ? 'chevron-right' : 'chevron-down'" class="app-group-chevron" />
+						<span class="app-group-name">{{ group.name }}</span>
+						<span class="app-group-facts">{{ groupFacts(group) }}</span>
+					</button>
+					<!-- Buefy's items are links without an address: Enter and Space click them, as they would a button -->
+					<b-dropdown animation="fade1" aria-role="menu" class="file-dropdown is-glass" position="is-bottom-left" :trigger-tabindex="-1">
+						<template #trigger>
+							<button :aria-label="$t('Group menu')" class="app-group-menu" data-group-menu type="button">
+								<b-icon icon="dots-vertical" />
+							</button>
+						</template>
+						<b-dropdown-item aria-role="menuitem" data-group-rename @click="askRenameGroup(group)" @keydown.enter.prevent="$event.target.click()" @keydown.space.prevent="$event.target.click()">
+							{{ $t('Rename') }}
+						</b-dropdown-item>
+						<b-dropdown-item aria-role="menuitem" class="has-text-danger" data-group-delete @click="askDeleteGroup(group)" @keydown.enter.prevent="$event.target.click()" @keydown.space.prevent="$event.target.click()">
+							{{ $t('Delete the group') }}
+						</b-dropdown-item>
+					</b-dropdown>
+				</div>
+				<!-- the same drag group as the grid: a card goes from a group to another, or back among the apps -->
+				<draggable v-show="!group.collapsed" :id="`app-group-${group.id}`"
+					:draggable="draggable"
+					:model-value="group.items"
+					:move="checkGroupMove"
+					v-bind="dragOptions"
+					class="app-list is-compact contextmenu-canvas app-group-list"
+					item-key="name"
+					tag="div"
+					@update:model-value="dropInGroup(group.id, $event)">
+					<template #item="{ element: item }">
+						<div :id="`app-${item.name}`" class="handle" :class="[{ 'is-dashboard-hidden': isHiddenApp(item) }]">
+							<app-card :api-widgets="widgetsForApp(item)" :app-groups="groupChoices" :compact="compact" :containers="containers[item.name] || 0" :favorite="isFavorite(item)" :group-id="group.id" :item="item" :memory="memory[item.name] || 0"
+								@configApp="showConfigPanel"
+								@groupApp="groupApp"
+								@importApp="showContainerPanel"
+								@toggleFavorite="toggleFavorite"
+								@updateState="getList"></app-card>
+						</div>
+					</template>
+				</draggable>
+			</section>
+		</template>
+
 		<!-- App List Start -->
 		<!-- vuedraggable 4 renders the list itself through the item slot and
 			throws without one; the skeletons are not list items, so they get
@@ -137,7 +185,8 @@
 			<template #item="{ element: item }">
 				<div :id="`app-${item.name}`" :class="[item.vmTile ? 'vm-tile-item' : 'handle', { 'is-dashboard-hidden': isHiddenApp(item) }]">
 					<vm-tile v-if="item.vmTile" :vm="item.vm"></vm-tile>
-					<app-card v-else :api-widgets="widgetsForApp(item)" :compact="compact" :containers="containers[item.name] || 0" :favorite="isFavorite(item)" :item="item" :memory="memory[item.name] || 0"
+					<app-card v-else :api-widgets="widgetsForApp(item)" :app-groups="groupChoices" :compact="compact" :containers="containers[item.name] || 0" :favorite="isFavorite(item)" :group-id="groupIdOf(item)" :item="item" :memory="memory[item.name] || 0"
+						@groupApp="groupApp"
 						@toggleFavorite="toggleFavorite"
 						@configApp="showConfigPanel"
 						@importApp="showContainerPanel"
@@ -222,6 +271,7 @@ import { refresh as refreshBackupStatus } from '@/service/backupStatus'
 import { followRescan, refresh as refreshVulnScan, vulnScan } from '@/service/vulnScan'
 import AppCard from './AppCard.vue'
 import AppCardSkeleton from './AppCardSkeleton.vue'
+import { addGroup, deleteGroup, GROUPS_KEY, groupView, keepUnshown, putInGroup, readGroups, removeFromGroup, renameGroup, setCollapsed, setShownApps } from './appGroups'
 import AppPanel from './AppPanel.vue'
 import AppSectionTitleTip from './AppSectionTitleTip.vue'
 import { savedSort, saveSort, SORT_LABELS, sortApps, SORTS } from './appSort'
@@ -327,20 +377,6 @@ const VM_LIST_MS = 15000
 // failed reads in a row after which the tiles go
 const VM_POLL_FAILURES = 3
 
-// shown (the new order) + the saved names not shown, each behind the name saved
-// before it (first where none is shown)
-function keepUnshown(shown, saved) {
-	const order = [...shown]
-	saved.forEach((name, i) => {
-		if (order.includes(name)) {
-			return
-		}
-		const before = saved.slice(0, i).reverse().find(previous => order.includes(previous))
-		order.splice(before === undefined ? 0 : order.indexOf(before) + 1, 0, name)
-	})
-	return order
-}
-
 export default {
 	components: {
 		AppCard,
@@ -408,6 +444,9 @@ export default {
 			sorts: SORTS,
 			sortLabels: SORT_LABELS,
 			favorites: [],
+			// CasaOS#327: the account's groups of apps; written only once they were read, or a failed read would wipe them
+			groups: [],
+			groupsRead: false,
 			// compact grid: the bytes each app's containers use, by app name
 			memory: {},
 			// how many containers each app has, from the same reading (compact cards)
@@ -452,6 +491,9 @@ export default {
 				if (this.filter !== 'all') {
 					return apps.filter(FILTERS[this.filter])
 				}
+				if (this.groupsShown) {
+					apps = apps.filter(app => !this.groupIdOf(app))
+				}
 				return withVmTiles(apps, this.vms)
 			},
 			set(list) {
@@ -459,7 +501,21 @@ export default {
 					return
 				}
 				const system = this.systemFirst ? this.appList.filter(isSystemApp) : []
-				this.appList = withHiddenApps(concat(system, list.filter(item => !item.vmTile)), this.appList, this.showHidden)
+				const dragged = list.filter(item => !item.vmTile)
+				if (!this.groupsShown) {
+					this.appList = withHiddenApps(concat(system, dragged), this.appList, this.showHidden)
+					return
+				}
+				// the apps of the groups are not in this list: each keeps its place in the order. An app dropped here from a group leaves it.
+				const names = dragged.map(app => app.name)
+				const fromGroup = dragged.filter(app => this.groupIdOf(app))
+				const byName = new Map(this.appList.map(app => [app.name, app]))
+				const rest = this.appList.filter(app => !system.includes(app)).map(app => app.name)
+				this.appList = concat(system, keepUnshown(names, rest).map(name => byName.get(name)).filter(Boolean))
+				if (fromGroup.length > 0) {
+					this.saveGroups(fromGroup.reduce((groups, app) => removeFromGroup(groups, app.name), this.groups))
+					this.saveSortData()
+				}
 			},
 		},
 		// a sort other than the custom order, on the compact grid only (the classic grid has no menu)
@@ -473,6 +529,18 @@ export default {
 		// a pinned app that is gone (uninstalled) is skipped, and forgotten at the next pin
 		favoriteApps() {
 			return shownApps(this.favorites.map(name => this.appList.find(app => app.name === name && !isSystemApp(app))).filter(Boolean), this.showHidden)
+		},
+		// the groups on the compact grid, on the whole list in its own order only: elsewhere the grid stays flat
+		groupsShown() {
+			return this.compact && this.groupsRead && this.groups.length > 0 && this.filter === 'all' && !this.sortedView
+		},
+		// what a group can hold: what the grid shows but the System row (no system app is ever in a group)
+		groupedView() {
+			return groupView(this.groups, shownApps(this.appList.filter(app => !isSystemApp(app)), this.showHidden))
+		},
+		// what a card's menu offers to put it in; none until the groups were read
+		groupChoices() {
+			return this.compact && this.groupsRead ? this.groups.map(({ id, name }) => ({ id, name })) : null
 		},
 		favoriteDragOptions() {
 			return { ...this.dragOptions, group: 'favorites', disabled: false }
@@ -528,6 +596,7 @@ export default {
 	created() {
 		if (this.compact) {
 			this.loadFavorites()
+			this.loadGroups()
 		}
 		this.getList()
 		this.draggable = this.isMobile() ? '' : '.handle'
@@ -633,6 +702,113 @@ export default {
 		reorderFavorites(apps) {
 			this.favorites = apps.map(app => app.name)
 			this.$api.users.setCustomStorage(favoritesConfig, { data: this.favorites })
+		},
+
+		// CasaOS#327: read once; a failed read leaves the groups unread, and nothing is written over them
+		loadGroups() {
+			return this.$api.users.getCustomStorage(GROUPS_KEY)
+				.then((res) => {
+					this.groups = readGroups(res.data.data.data)
+					this.groupsRead = true
+				})
+				.catch(() => {})
+		},
+
+		saveGroups(groups) {
+			if (!this.groupsRead) {
+				return
+			}
+			this.groups = groups
+			// a failed save is said: the groups on screen are not the ones the box keeps
+			return this.$api.users.setCustomStorage(GROUPS_KEY, { data: groups }).catch((error) => {
+				this.messageBusToast(this.$t('The groups could not be saved: {reason}', { reason: error?.response?.data?.message || error?.message || error }), 'is-danger')
+			})
+		},
+
+		groupIdOf(app) {
+			return this.groups.find(group => group.apps.includes(app.name))?.id || ''
+		},
+
+		// what the header says of a group: how many apps it shows, how many run (a link has no state)
+		groupFacts(group) {
+			const count = group.items.length
+			const running = group.items.filter(FILTERS.running).length
+			return `${this.$t(count === 1 ? '{count} app' : '{count} apps', { count })} · ${this.$t('{count} running', { count: running })}`
+		},
+
+		foldGroup(group) {
+			this.saveGroups(setCollapsed(this.groups, group.id, !group.collapsed))
+		},
+
+		// a drag left the group with these apps shown, in this order: the ones it took away left it
+		dropInGroup(id, items) {
+			const before = this.groupedView.groups.find(group => group.id === id)?.items.map(app => app.name) || []
+			const shown = items.map(app => app.name)
+			this.saveGroups(setShownApps(this.groups, id, shown, before.filter(name => !shown.includes(name))))
+		},
+
+		// a VM tile is no app: it goes in no group
+		checkGroupMove(evt) {
+			return !evt.draggedContext?.element?.vmTile && !evt.relatedContext?.element?.vmTile
+		},
+
+		// from a card's menu: a group's id, '' to take it out, 'new' to name a new group for it
+		groupApp({ item, id }) {
+			if (id === 'new') {
+				this.askGroupName('', (name) => {
+					const added = addGroup(this.groups, name)
+					this.saveGroups(putInGroup(added.groups, item.name, added.id))
+				}, () => this.focusIn(`#app-${CSS.escape(item.name)} .app-card`))
+				return
+			}
+			this.saveGroups(id ? putInGroup(this.groups, item.name, id) : removeFromGroup(this.groups, item.name))
+		},
+
+		askRenameGroup(group) {
+			this.askGroupName(group.name, name => this.saveGroups(renameGroup(this.groups, group.id, name)), () => this.focusIn(`[data-app-group="${CSS.escape(group.id)}"] [data-group-menu]`))
+		},
+
+		askDeleteGroup(group) {
+			const back = () => this.focusIn(`[data-app-group="${CSS.escape(group.id)}"] [data-group-menu]`, '.apps-title-bar button')
+			this.$buefy.dialog.confirm({
+				title: this.$t('Delete the group {name}?', { name: group.name }),
+				message: this.$t('Its apps stay installed and go back among the apps with no group.'),
+				type: 'is-danger',
+				confirmText: this.$t('Delete the group'),
+				cancelText: this.$t('Cancel'),
+				trapFocus: true,
+				onConfirm: () => {
+					this.saveGroups(deleteGroup(this.groups, group.id))
+					back()
+				},
+				onCancel: back,
+			})
+		},
+
+		// a group's name: not empty, 60 characters at most; `done` puts the focus back where the dialog was opened from
+		askGroupName(value, save, done) {
+			this.$buefy.dialog.prompt({
+				message: this.$t(value ? 'New name of the group' : 'Name of the new group'),
+				inputAttrs: { maxlength: 60, required: true, value },
+				confirmText: this.$t(value ? 'Rename' : 'Create'),
+				cancelText: this.$t('Cancel'),
+				trapFocus: true,
+				onConfirm: (name) => {
+					if (name.trim()) {
+						save(name)
+					}
+					done()
+				},
+				onCancel: done,
+			})
+		},
+
+		// the focus back on the first of these that is there, once the page has been drawn again
+		focusIn(...selectors) {
+			this.$nextTick(() => {
+				const target = selectors.map(selector => this.$el.querySelector?.(selector)).find(Boolean)
+				target?.focus()
+			})
 		},
 
 		isFavorite(app) {
@@ -1522,6 +1698,71 @@ export default {
 // the cards' "update" chip sits at z-index 30; the + menu must open above it
 .file-dropdown ::v-deep .dropdown-menu {
 	z-index: 40;
+}
+
+// CasaOS#327: a group's header, folded to one line; its name gives way before its counts on a phone. A rule under each
+// group keeps the last one apart from the apps in no group under it
+.app-group {
+	padding-bottom: 0.75rem;
+	border-bottom: 1px solid var(--casa-divider-soft);
+}
+
+.app-group-head {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	margin-bottom: 0.5rem;
+}
+
+.app-group-toggle,
+.app-group-menu {
+	display: inline-flex;
+	align-items: center;
+	border: 0;
+	border-radius: 0.5rem;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	padding: 0.25rem 0.375rem;
+
+	&:hover {
+		background: var(--casa-hover-tint);
+	}
+
+	// the text's own colour: the header is drawn over the wallpaper, in either theme
+	&:focus-visible {
+		outline: 2px solid currentColor;
+		outline-offset: 1px;
+	}
+}
+
+.app-group-toggle {
+	flex: 1 1 auto;
+	min-width: 0;
+	gap: 0.375rem;
+	text-align: left;
+}
+
+.app-group-name {
+	overflow: hidden;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.app-group-facts {
+	flex: none;
+	font-size: 0.75rem;
+	opacity: 0.75;
+	white-space: nowrap;
+}
+
+// an open group with nothing shown is still a place to drop a card on
+.app-group-list:empty {
+	min-height: 3.5rem;
+	border: 1px dashed var(--casa-border-faint);
+	border-radius: 0.75rem;
 }
 
 .filters {

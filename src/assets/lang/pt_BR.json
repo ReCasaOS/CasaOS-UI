@@ -4928,5 +4928,9 @@
   "this box must be updated first": "esta box precisa ser atualizada primeiro",
   "Installation of {target}": "Instalação de {target}",
   "ReCasaOS {version} is available": "O ReCasaOS {version} está disponível",
-  "The backup of {app} to {destination} failed": "O backup de {app} para {destination} falhou"
+  "The backup of {app} to {destination} failed": "O backup de {app} para {destination} falhou",
+  "Group": "Grupo",
+  "Put in a group…": "Colocar em um grupo…",
+  "New group": "Novo grupo",
+  "Remove from the group": "Remover do grupo"
 }

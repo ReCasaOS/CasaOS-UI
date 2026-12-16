@@ -383,3 +383,27 @@ describe('the menu from the keyboard', () => {
 		wrapper.unmount()
 	})
 })
+
+describe('the group entries of the app menu (CasaOS#327)', () => {
+	const groups = [{ id: 'm', name: 'Media' }, { id: 'n', name: 'Network' }]
+
+	it('offers none without the groups', async () => {
+		const wrapper = await card({}, READER, { compact: true })
+		expect(document.body.querySelector('[data-group-toggle]')).toBeNull()
+		wrapper.unmount()
+	})
+
+	it('offers the groups, a new one, and taking the app out of its own', async () => {
+		const wrapper = await card({}, READER, { compact: true, appGroups: groups, groupId: 'm' })
+		expect(entries()).toEqual(['Add to favorites', 'Logs', 'Media', 'Network', 'New group', 'Open', 'Put in a group…', 'Remove from the group'])
+		const current = document.body.querySelector('[data-group-choice][aria-current]')
+		expect(current.textContent.trim()).toBe('Media')
+		expect(current.disabled).toBe(true)
+
+		document.body.querySelectorAll('[data-group-choice]')[1].click()
+		document.body.querySelector('[data-group-remove]').click()
+		document.body.querySelector('[data-group-new]').click()
+		expect(wrapper.emitted('groupApp').map(([{ id }]) => id)).toEqual(['n', '', 'new'])
+		wrapper.unmount()
+	})
+})
