@@ -1638,6 +1638,8 @@ describe('app section module tiles', () => {
 })
 
 describe('app section groups of apps (CasaOS#327)', () => {
+	beforeEach(() => localStorage.setItem('user', JSON.stringify({ username: 'gary' })))
+	afterEach(() => localStorage.removeItem('user'))
 	const store = { name: 'App Store', app_type: 'system' }
 	const jellyfin = { name: 'jellyfin', app_type: 'v2app', status: 'running' }
 	const plex = { name: 'plex', app_type: 'v2app', status: 'exited' }
@@ -1648,7 +1650,7 @@ describe('app section groups of apps (CasaOS#327)', () => {
 
 	function section(groups = [media()], more = {}) {
 		const setCustomStorage = vi.fn(() => Promise.resolve())
-		const vm = { compact: true, systemFirst: true, filter: 'all', sort: 'custom', vms: [], showHidden: false, groups, groupsRead: true, appList: [store, jellyfin, plex, immich, blog], $api: { users: { setCustomStorage } }, $t: (key, params = {}) => key.replace(/\{(\w+)\}/g, (_, name) => params[name]), ...more }
+		const vm = { compact: true, systemFirst: true, filter: 'all', sort: 'custom', vms: [], showHidden: false, groups, groupsRead: true, groupsOf: 'gary', groupSaves: null, $store: { state: { user: { username: 'gary' } } }, appList: [store, jellyfin, plex, immich, blog], $api: { users: { setCustomStorage } }, $t: (key, params = {}) => key.replace(/\{(\w+)\}/g, (_, name) => params[name]), ...more }
 		for (const name of ['saveGroups', 'groupIdOf', 'groupFacts', 'dropInGroup', 'groupApp', 'foldGroup', 'saveSortData']) {
 			vm[name] = vi.fn(AppSection.methods[name].bind(vm))
 		}
@@ -1700,12 +1702,13 @@ describe('app section groups of apps (CasaOS#327)', () => {
 		expect(vm.$api.users.getCustomStorage).toHaveBeenCalledWith('app_groups')
 	})
 
-	it('puts an app in a group and takes it out from the card menu, saving each time', () => {
+	it('puts an app in a group and takes it out from the card menu, saving each time', async () => {
 		const { vm, setCustomStorage } = section()
 		vm.groupApp({ item: immich, id: 'm' })
 		expect(vm.groups[0].apps).toEqual(['jellyfin', 'gone', 'plex', 'immich'])
 		vm.groupApp({ item: jellyfin, id: '' })
 		expect(vm.groups[0].apps).toEqual(['gone', 'plex', 'immich'])
+		await vm.groupSaves
 		expect(setCustomStorage).toHaveBeenLastCalledWith('app_groups', { data: vm.groups })
 	})
 
@@ -1728,6 +1731,56 @@ describe('app section groups of apps (CasaOS#327)', () => {
 		expect(vm.groups[0].apps).toEqual(['gone', 'plex'])
 	})
 
+	it('reads and writes the groups only for the account signed in now', async () => {
+		const { vm, setCustomStorage } = section([], { groupsRead: false, groupsOf: '' })
+		let answer
+		vm.$api.users.getCustomStorage = vi.fn(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		const reading = AppSection.methods.loadGroups.call(vm)
+		// another tab signs in as someone else before the answer: the groups read are not taken
+		localStorage.setItem('user', JSON.stringify({ username: 'bob' }))
+		answer({ data: { data: { data: [media()] } } })
+		await reading
+		expect(vm.groupsRead).toBe(false)
+
+		// read for gary, then bob signs in elsewhere: nothing is written with bob's token
+		localStorage.setItem('user', JSON.stringify({ username: 'gary' }))
+		vm.$api.users.getCustomStorage = vi.fn(() => Promise.resolve({ data: { data: { data: [media()] } } }))
+		await AppSection.methods.loadGroups.call(vm)
+		expect(vm.groupsOf).toBe('gary')
+		localStorage.setItem('user', JSON.stringify({ username: 'bob' }))
+		await vm.saveGroups([])
+		expect(setCustomStorage).not.toHaveBeenCalled()
+
+		// signed out already: not even read
+		localStorage.removeItem('user')
+		vm.$api.users.getCustomStorage.mockClear()
+		await AppSection.methods.loadGroups.call(vm)
+		expect(vm.$api.users.getCustomStorage).not.toHaveBeenCalled()
+	})
+
+	it('sends the saves one after another, in the order of the changes', async () => {
+		const { vm } = section([media()], { messageBusToast: vi.fn() })
+		const sent = []
+		const finish = []
+		vm.$api.users.setCustomStorage = vi.fn((key, { data }) => {
+			sent.push(data.length)
+			return new Promise((resolve, reject) => finish.push({ resolve, reject }))
+		})
+		const first = vm.saveGroups([media()])
+		const second = vm.saveGroups([])
+		await Promise.resolve()
+		expect(sent).toEqual([1])
+		finish[0].reject(new Error('busy'))
+		await first
+		await vi.waitFor(() => expect(sent).toEqual([1, 0]))
+		finish[1].resolve()
+		await second
+		expect(vm.messageBusToast).toHaveBeenCalledTimes(1)
+		expect(vm.messageBusToast).toHaveBeenCalledWith('The groups could not be saved: busy', 'is-danger')
+	})
+
 	it('says so when the groups could not be saved', async () => {
 		const { vm } = section([media()], { messageBusToast: vi.fn() })
 		vm.$api.users.setCustomStorage = vi.fn(() => Promise.reject(new Error('disk full')))
@@ -1735,9 +1788,10 @@ describe('app section groups of apps (CasaOS#327)', () => {
 		expect(vm.messageBusToast).toHaveBeenCalledWith('The groups could not be saved: disk full', 'is-danger')
 	})
 
-	it('folds a group and saves it folded', () => {
+	it('folds a group and saves it folded', async () => {
 		const { vm, setCustomStorage } = section()
 		vm.foldGroup(vm.groupedView.groups[0])
+		await vm.groupSaves
 		expect(setCustomStorage).toHaveBeenLastCalledWith('app_groups', { data: [{ ...media(), collapsed: true }] })
 	})
 })
