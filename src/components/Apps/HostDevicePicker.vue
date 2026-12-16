@@ -64,6 +64,12 @@ export default {
 				.filter(group => group.devices.length)
 		},
 	},
+	watch: {
+		// another service under the same key (an import, Discard): what this list added is no longer its own
+		service() {
+			this.added = []
+		},
+	},
 	methods: {
 		has(device) {
 			return (this.service.devices || []).some(row => row.host === device.path)

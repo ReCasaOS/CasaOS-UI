@@ -1183,7 +1183,7 @@ export default {
 			composeServicesItem.devices = this.makeArray(composeServicesItemInput.devices).map(parseDeviceItem)
 			isNil(composeServicesItem.devices) && (composeServicesItem.devices = [])
 			// the form adds the group of a device it gives; the file's own groups stay as they are
-			if (composeServicesItemInput.group_add)
+			if (composeServicesItemInput.group_add != null)
 				composeServicesItem.group_add = [].concat(composeServicesItemInput.group_add)
 
 			// The settings of an installed app show the folders it really uses rather than

@@ -150,6 +150,12 @@ describe('adding the box\'s devices to a service', () => {
 		expect(saved().group_add).toEqual([20, 44])
 	})
 
+	it('keeps a group_add of root\'s 0', async () => {
+		await open(box, withService('    group_add: 0'))
+		await tick('/dev/video0')
+		expect(saved().group_add).toEqual([0, 44])
+	})
+
 	it('keeps the long syntax rows with their permissions, and the file\'s groups, on save', async () => {
 		await open(box, withService('    devices:\n      - source: /dev/video0\n        target: /dev/video0\n        permissions: r\n    group_add:\n      - "44"'))
 		await tick('/dev/dri/renderD128')
