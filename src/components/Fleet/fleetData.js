@@ -260,16 +260,21 @@ export function groupByBox(rows) {
 }
 
 // What the Fleet page says above the boxes about a change of master, from /v1/fleet and the rows:
-// [{ key, type, text, url?, dismiss? }], `dismiss` the key under which the owner may close the note.
+// [{ key, type, text, url?, dismiss?, cancel? }], `dismiss` the key under which the owner may close the note,
+// `cancel` when the owner may cancel the change of master (its new master never confirmed).
 export function fleetNotes(fleet, rows, t) {
 	const notes = []
 	const h = fleet?.master?.handover
 	if (h?.step === 'failed') {
 		notes.push({ key: 'handover', type: 'is-danger', text: t('The master role stayed on this box: {error}', { error: text(h.error) }), dismiss: `failed:${text(h.error)}` })
+	} else if (h?.step === 'cancelled') {
+		notes.push({ key: 'handover', type: 'is-info', text: t('The change of master was cancelled: this box stays the master.'), dismiss: `cancelled:${text(h.error)}` })
+	} else if (h?.step === 'cancelling') {
+		notes.push({ key: 'handover', type: 'is-info', text: t('Cancelling the change of master…') })
 	} else if (h) {
 		const name = text(h.to_name) || text(h.to)
 		const took = h.step === 'committed' || h.step === 'down'
-		notes.push({ key: 'handover', type: 'is-info', text: took ? t('{name} took the master role over: this box steps down as soon as {name} answers.', { name }) : t('Handing the master role to {name}…', { name }) })
+		notes.push({ key: 'handover', type: 'is-info', text: took ? t('{name} took the master role over: this box steps down as soon as {name} answers.', { name }) : t('Handing the master role to {name}…', { name }), cancel: h.step === 'committed' })
 	}
 	const moved = fleet?.role === 'member' ? fleet.member?.moved : null
 	if (moved) {

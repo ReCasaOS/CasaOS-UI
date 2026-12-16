@@ -10,7 +10,7 @@ import FleetPage from './FleetPage.vue'
 
 // The English strings, so that what a spec reads is what a person reads.
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
-vi.mock('@/service/fleet', () => ({ fleetApi: { status: vi.fn(), backups: vi.fn(), relay: vi.fn(), renameBox: vi.fn(), removeBox: vi.fn(), rotateCode: vi.fn(), handover: vi.fn() } }))
+vi.mock('@/service/fleet', () => ({ fleetApi: { status: vi.fn(), backups: vi.fn(), relay: vi.fn(), renameBox: vi.fn(), removeBox: vi.fn(), rotateCode: vi.fn(), handover: vi.fn(), cancelHandover: vi.fn() } }))
 
 const A = { id: 'a', name: 'Home', url: 'https://home', online: true, last_seen: '2026-11-02T10:00:00Z' }
 const B = { id: 'b', name: 'Shop', url: '', online: true, last_seen: '2026-11-02T10:00:00Z' }
@@ -507,6 +507,53 @@ describe('the Fleet page', () => {
 			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], { handover: { step: 'failed', error: 'the box did not answer' } })
 			await mountPage()
 			expect(notes()).toEqual(['The master role stayed on this box: the box did not answer'])
+			expect(item('Make it the master')[0].classList.contains('is-disabled')).toBe(false)
+		})
+
+		it('offers to cancel a change whose new master never confirmed, asked first, focus on waiting', async () => {
+			fleetApi.cancelHandover.mockResolvedValue({})
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], { handover: { to: 'b', to_name: 'Shop <i>', step: 'prepared' } })
+			await mountPage()
+			expect(wrapper.find('.fleet-note button.button').exists()).toBe(false)
+			wrapper.unmount()
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], { handover: { to: 'b', to_name: 'Shop <i>', step: 'committed' } })
+			await mountPage()
+			const cancel = wrapper.find('.fleet-note button.button')
+			expect(cancel.text()).toBe('Cancel the change')
+			await cancel.trigger('click')
+			await flushPromises()
+			const dialog = document.querySelector('.dialog')
+			expect(dialog.textContent).toContain('Cancel the change of master?')
+			expect(dialog.textContent).toContain('Only when Shop <i> is gone for good')
+			expect(dialog.querySelector('.media-content i')).toBeNull()
+			expect(document.activeElement.textContent).toContain('Keep waiting')
+			expect(fleetApi.cancelHandover).not.toHaveBeenCalled()
+			dialogButton('Cancel the change').click()
+			await flushPromises()
+			expect(fleetApi.cancelHandover).toHaveBeenCalledWith(false)
+		})
+
+		it('says when the relay cannot renew the secret, and cancels only once asked again', async () => {
+			const refusal = { response: { status: 409, data: { message: 'the relay cannot renew', data: { needs: 'without_renewal' } } } }
+			fleetApi.cancelHandover.mockRejectedValueOnce(refusal).mockResolvedValue({})
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], { handover: { to: 'b', to_name: 'Shop', step: 'committed' } })
+			await mountPage()
+			wrapper.findComponent({ name: 'OverviewTab' }).vm.cancelHandover(false)
+			await flushPromises()
+			const dialog = [...document.querySelectorAll('.dialog')].pop()
+			expect(dialog.textContent).toContain('The relay cannot renew the fleet\'s secret')
+			expect(dialog.textContent).toContain('Shop keeps a copy of the fleet\'s secret that still works at the relay')
+			expect(document.activeElement.textContent).toContain('Keep waiting')
+			expect(fleetApi.cancelHandover).toHaveBeenCalledTimes(1)
+			dialogButton('Cancel anyway').click()
+			await flushPromises()
+			expect(fleetApi.cancelHandover).toHaveBeenLastCalledWith(true)
+		})
+
+		it('says a cancelled change plainly, and offers the role again', async () => {
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], { handover: { step: 'cancelled', error: 'the change of master to Shop was cancelled' } })
+			await mountPage()
+			expect(notes()).toEqual(['The change of master was cancelled: this box stays the master.'])
 			expect(item('Make it the master')[0].classList.contains('is-disabled')).toBe(false)
 		})
 

@@ -5046,5 +5046,15 @@
   "{n} boxes stayed with the previous master: give them a new code, or remove them.": "{n} boxes stayed with the previous master: give them a new code, or remove them.",
   "Follows {name}, the fleet's new master, since {time}.": "Follows {name}, the fleet's new master, since {time}.",
   "The list of boxes came back with a backup: it is as it was on {date}. Check it, and give a new code to a box added since.": "The list of boxes came back with a backup: it is as it was on {date}. Check it, and give a new code to a box added since.",
-  "No recent backup of this box holds the list of boxes: back this box up, so that the fleet can come back with it.": "No recent backup of this box holds the list of boxes: back this box up, so that the fleet can come back with it."
+  "No recent backup of this box holds the list of boxes: back this box up, so that the fleet can come back with it.": "No recent backup of this box holds the list of boxes: back this box up, so that the fleet can come back with it.",
+  "Cancel the change": "Cancel the change",
+  "The change of master was cancelled: this box stays the master.": "The change of master was cancelled: this box stays the master.",
+  "Cancelling the change of master…": "Cancelling the change of master…",
+  "Cancel the change of master?": "Cancel the change of master?",
+  "Only when {name} is gone for good: while it may still answer, keep waiting.": "Only when {name} is gone for good: while it may still answer, keep waiting.",
+  "This box renews the fleet's secret at the relay, stays the master, and its boxes forget {name}. If {name} comes back, remove it from the fleet, then add it again.": "This box renews the fleet's secret at the relay, stays the master, and its boxes forget {name}. If {name} comes back, remove it from the fleet, then add it again.",
+  "Keep waiting": "Keep waiting",
+  "The relay cannot renew the fleet's secret": "The relay cannot renew the fleet's secret",
+  "{name} keeps a copy of the fleet's secret that still works at the relay: if it comes back, it can still act on the fleet there. Cancel anyway?": "{name} keeps a copy of the fleet's secret that still works at the relay: if it comes back, it can still act on the fleet there. Cancel anyway?",
+  "Cancel anyway": "Cancel anyway"
 }

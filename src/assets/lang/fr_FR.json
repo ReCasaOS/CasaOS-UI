@@ -5047,5 +5047,15 @@
   "{n} boxes stayed with the previous master: give them a new code, or remove them.": "{n} box sont restées avec l'ancien master : donnez-leur un nouveau code, ou retirez-les.",
   "Follows {name}, the fleet's new master, since {time}.": "Suit {name}, le nouveau master de la flotte, depuis le {time}.",
   "The list of boxes came back with a backup: it is as it was on {date}. Check it, and give a new code to a box added since.": "La liste des box est revenue avec une sauvegarde : elle est telle qu'au {date}. Vérifiez-la, et donnez un nouveau code à une box ajoutée depuis.",
-  "No recent backup of this box holds the list of boxes: back this box up, so that the fleet can come back with it.": "Aucune sauvegarde récente de cette box ne contient la liste des box : sauvegardez cette box, pour que la flotte puisse revenir avec elle."
+  "No recent backup of this box holds the list of boxes: back this box up, so that the fleet can come back with it.": "Aucune sauvegarde récente de cette box ne contient la liste des box : sauvegardez cette box, pour que la flotte puisse revenir avec elle.",
+  "Cancel the change": "Annuler le changement",
+  "The change of master was cancelled: this box stays the master.": "Le changement de master a été annulé : cette box reste le master.",
+  "Cancelling the change of master…": "Annulation du changement de master…",
+  "Cancel the change of master?": "Annuler le changement de master ?",
+  "Only when {name} is gone for good: while it may still answer, keep waiting.": "Seulement si {name} est perdue pour de bon : tant qu'elle peut encore répondre, continuez d'attendre.",
+  "This box renews the fleet's secret at the relay, stays the master, and its boxes forget {name}. If {name} comes back, remove it from the fleet, then add it again.": "Cette box renouvelle le secret de la flotte auprès du relais, reste le master, et ses box oublient {name}. Si {name} revient, retirez-la de la flotte, puis ajoutez-la à nouveau.",
+  "Keep waiting": "Continuer d'attendre",
+  "The relay cannot renew the fleet's secret": "Le relais ne peut pas renouveler le secret de la flotte",
+  "{name} keeps a copy of the fleet's secret that still works at the relay: if it comes back, it can still act on the fleet there. Cancel anyway?": "{name} garde une copie du secret de la flotte qui marche encore auprès du relais : si elle revient, elle peut encore agir sur la flotte là-bas. Annuler quand même ?",
+  "Cancel anyway": "Annuler quand même"
 }

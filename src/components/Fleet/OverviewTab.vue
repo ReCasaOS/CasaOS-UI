@@ -13,6 +13,7 @@
 						{{ note.text }}
 						<a v-if="note.url" :href="note.url" class="has-text-weight-semibold" rel="noopener" target="_blank">{{ $t('Open the new master') }}</a>
 					</span>
+					<button v-if="note.cancel" class="button is-small is-rounded ml-2" type="button" @click="confirmCancelHandover">{{ $t('Cancel the change') }}</button>
 					<button v-if="note.dismiss" :aria-label="$t('Dismiss')" class="delete ml-2" type="button" @click="dismiss(note.dismiss)"></button>
 				</div>
 			</b-message>
@@ -431,7 +432,7 @@ export default {
 			if (!(this.fleet?.relay || this.fleet?.master?.relay)) {
 				return this.$t('Only a fleet over a relay can change master')
 			}
-			if (this.handover && this.handover.step !== 'failed') {
+			if (this.handover && !['failed', 'cancelled'].includes(this.handover.step)) {
 				return this.$t('A change of master is under way')
 			}
 			if (!row.online) {
@@ -457,6 +458,38 @@ export default {
 				cancelText: this.$t('Cancel'),
 				focusOn: 'cancel',
 				onConfirm: () => fleetApi.handover(row.id).then(() => this.poller.now(), this.failed),
+			})
+		},
+		// the way back when the new master is gone for good; asked first, and asked again when the relay cannot renew the secret
+		confirmCancelHandover() {
+			const name = this.handover?.to_name || this.handover?.to || ''
+			this.$buefy.dialog.confirm({
+				title: this.$t('Cancel the change of master?'),
+				message: `<p class="mb-2">${this.$t('Only when {name} is gone for good: while it may still answer, keep waiting.', { name: escape(name) })}</p><p>${this.$t('This box renews the fleet\'s secret at the relay, stays the master, and its boxes forget {name}. If {name} comes back, remove it from the fleet, then add it again.', { name: escape(name) })}</p>`,
+				type: 'is-danger',
+				hasIcon: true,
+				confirmText: this.$t('Cancel the change'),
+				cancelText: this.$t('Keep waiting'),
+				focusOn: 'cancel',
+				onConfirm: () => this.cancelHandover(false),
+			})
+		},
+		cancelHandover(withoutRenewal) {
+			return fleetApi.cancelHandover(withoutRenewal).then(() => this.poller.now(), (e) => {
+				if (e?.response?.status !== 409 || e.response.data?.data?.needs !== 'without_renewal') {
+					return this.failed(e)
+				}
+				const name = this.handover?.to_name || this.handover?.to || ''
+				this.$buefy.dialog.confirm({
+					title: this.$t('The relay cannot renew the fleet\'s secret'),
+					message: `<p>${this.$t('{name} keeps a copy of the fleet\'s secret that still works at the relay: if it comes back, it can still act on the fleet there. Cancel anyway?', { name: escape(name) })}</p>`,
+					type: 'is-danger',
+					hasIcon: true,
+					confirmText: this.$t('Cancel anyway'),
+					cancelText: this.$t('Keep waiting'),
+					focusOn: 'cancel',
+					onConfirm: () => this.cancelHandover(true),
+				})
 			})
 		},
 		confirmRemove(row) {
