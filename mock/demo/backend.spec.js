@@ -221,6 +221,13 @@ describe('the public demo backend', () => {
 		expect(call(state, 'GET', globals).body.data.some(row => row.key === 'Bureau')).toBe(false)
 	})
 
+	it('answers a watched address as saved, a fixture word too', () => {
+		const state = newDemoState()
+		call(state, 'POST', '/v1/sys/monitors', { name: 'Bureau', url: 'https://inkly.example' })
+		const saved = call(state, 'GET', '/v1/sys/monitors').body.data.monitors.find(m => m.name === 'Bureau')
+		expect(saved?.url).toBe('https://inkly.example')
+	})
+
 	it('shows the public none of the fixtures meant for tests', () => {
 		const state = newDemoState()
 		const seen = [...ANSWERED, ...APPS.flatMap(PER_APP), '/v2/virt_management/vms', '/v1/fleet', '/v1/sys/weather/search?q=x']

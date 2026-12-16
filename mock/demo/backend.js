@@ -19,7 +19,7 @@ const COMPOSE_STATUS = /^\/v2\/app_management\/compose\/([^/]+)\/status$/
 
 export function newDemoState() {
 	return {
-		grid: cleaned(newGridState(true)),
+		grid: cleaned(withFixtures(newGridState(true))),
 		stats: { envelope: 'real', alerts: false, down: [], rules: new Map(), fleet: false, fleetCalls: [] },
 		demo: cleaned(newDemoRoutes()),
 	}
@@ -61,7 +61,7 @@ export const PUBLIC = [
 const publicText = text => PUBLIC.reduce((out, [from, to]) => out.replaceAll(from, to), text)
 // grid.js also answers some reads from fixed tables (users, weather, journal, VMs, relay): those answers are cleaned
 // as they leave. The others answer what the visitor saved, which is never rewritten.
-const FIXED = /^\/(?:v1\/users$|v1\/samba\/users$|v1\/sys\/weather|v1\/sys\/monitors|v1\/sys\/modules|v1\/fleet|v1\/share|v2\/virt_management\/vms)/
+const FIXED = /^\/(?:v1\/users$|v1\/samba\/users$|v1\/sys\/weather\/places|v1\/sys\/modules|v1\/fleet|v1\/share|v2\/virt_management\/vms)/
 
 // A read-only answer (stats, files) is cleaned as it leaves.
 function forThePublic(found) {
@@ -92,6 +92,17 @@ function cleaned(value) {
 }
 
 export const answer = route
+
+// grid.js makes some of its fixtures at the first read (the weather, the watched addresses): made now, they are
+// cleaned with the rest of the box, and what a visitor saves over them is answered as saved
+function withFixtures(grid) {
+	for (const path of ['/v1/sys/weather', '/v1/sys/monitors']) {
+		handleGrid({ method: 'GET', path, query: {}, body: null }, grid)
+	}
+	// the place's coordinates are numbers: cleaned in their JSON form
+	grid.weather = JSON.parse(publicText(JSON.stringify(grid.weather)))
+	return grid
+}
 
 function fromGrid(request, grid) {
 	const found = handleGrid(request, grid)

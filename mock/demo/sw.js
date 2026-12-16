@@ -19,7 +19,8 @@ const ready = loadState(KEY).then(saved => saved, () => {
 }).then((saved) => {
 	state = saved ?? newDemoState()
 })
-const keep = () => saving ? saveState(KEY, state) : Promise.resolve()
+// a box that is not kept refuses the writes: a save it answered would be gone when the worker stops
+const keep = () => saving ? saveState(KEY, state) : Promise.reject(new Error('this browser does not keep the demo\'s box'))
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 async function broadcast({ name, properties, delay = 0 }) {
