@@ -768,7 +768,7 @@ export default {
 		askDeleteGroup(group) {
 			const back = () => this.focusIn(`[data-app-group="${CSS.escape(group.id)}"] [data-group-menu]`, '.apps-title-bar button')
 			this.$buefy.dialog.confirm({
-				title: escape(this.$t('Delete the group {name}?', { name: group.name })),
+				title: this.$t('Delete the group {name}?', { name: group.name }),
 				message: this.$t('Its apps stay installed and go back among the apps with no group.'),
 				type: 'is-danger',
 				confirmText: this.$t('Delete the group'),
