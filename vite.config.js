@@ -5,13 +5,15 @@ import vue from '@vitejs/plugin-vue'
 import autoprefixer from 'autoprefixer'
 import { defineConfig, loadEnv } from 'vite'
 import { nodePolyfills } from 'vite-plugin-node-polyfills'
+import { demoWorker } from './mock/demo/vite-plugin.js'
 
 export default defineConfig(({ mode }) => {
 	const env = loadEnv(mode, process.cwd(), '')
 	const gateway = `http://${env.VUE_APP_DEV_IP}:${env.VUE_APP_DEV_PORT}`
 
 	return {
-		plugins: [vue(), nodePolyfills(), legacy()],
+		// demo: the public demo of CasaOS#362, its fake box in a service worker (mock/demo)
+		plugins: [vue(), nodePolyfills(), legacy(), ...(mode === 'demo' ? [demoWorker()] : [])],
 		base: '/',
 		publicDir: 'public',
 		envPrefix: ['VUE_APP_'],
@@ -63,7 +65,7 @@ export default defineConfig(({ mode }) => {
 			},
 		},
 		build: {
-			outDir: 'build/sysroot/var/lib/casaos/www',
+			outDir: mode === 'demo' ? 'build/demo' : 'build/sysroot/var/lib/casaos/www',
 			emptyOutDir: true,
 			sourcemap: false,
 			// an image stays a file: inlined, the 290 icons of the asset helper would ride in the entry

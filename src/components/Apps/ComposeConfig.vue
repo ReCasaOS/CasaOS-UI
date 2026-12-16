@@ -312,6 +312,7 @@ import { nanoid } from 'nanoid'
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import YAML from 'yaml'
 import VolumesInputGroup from '@/components/forms/VolumesInputGroup.vue'
+import { DEMO } from '@/demo.js'
 import { hostForUrl } from '@/mixins/app/hostForUrl'
 import { ice_i18n } from '@/mixins/base/common-i18n'
 import appInfo from '@/service/appInfo'
@@ -904,7 +905,8 @@ export default {
 		 * @return {*} void
 		 */
 		getAsyncData: debounce(function (name) {
-			if (!name.length) {
+			// the public demo calls no outside service
+			if (!name.length || DEMO) {
 				this.data = []
 				return
 			}

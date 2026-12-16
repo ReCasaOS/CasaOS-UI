@@ -106,6 +106,9 @@ function explainRefusal(error) {
 	} else if (status === 503 && error.response.data?.success === SERVICE_ERROR_CODE) {
 		// the Gateway's own 503; a service that answers 503 with a reason of its own keeps it for its callers
 		refuse(error, 'The service is temporarily unavailable.')
+	} else if (status === 403 && error.response.data?.message === 'not_in_demo') {
+		// the public demo's service worker (mock/demo/doors.js): what needs a real machine
+		refuse(error, 'Not available in the demo')
 	}
 }
 

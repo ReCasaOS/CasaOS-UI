@@ -18,6 +18,7 @@ import api from '@/service/api.js'
 import openAPI from '@/service/index.js'
 import store from '@/store'
 import { clearMockSession, seedMockSession } from '../mock/session.js'
+import { DEMO } from './demo.js'
 
 // vee-validate 4 throws `No such validator '<name>' exists.` for a rule nobody
 // registered, so the rules are defined once here instead of by whichever form
@@ -43,12 +44,13 @@ const baseURL = isDev ? `${devIp}:${devPort}` : `${localhost}`
 
 const app = createApp(App)
 app.config.globalProperties.$asset = assetUrl
+// the public demo (src/demo.js): templates hide what can do nothing there
+app.config.globalProperties.$demo = DEMO
 
 app.use(Buefy)
 app.use(dropdownAppendToBody)
 app.component('Fullscreen', Fullscreen)
 app.use(VAnimateCss)
-app.use(socketPlugin, connectBus(store))
 app.use(VueDOMPurifyHTML, dompurifyOptions)
 
 app.config.globalProperties.$api = api
@@ -62,12 +64,28 @@ app.config.globalProperties.$wsProtocol = wsProtocol
 app.config.globalProperties.$EventBus = createEventBus()
 app.config.globalProperties.$messageBus = messageBus
 
-app.use(router)
-app.use(store)
-app.use(i18n)
-if (import.meta.env.VUE_APP_MOCK === '1') {
-	seedMockSession()
-} else {
-	clearMockSession()
+// bus: the socket.io client of the box's message bus, or the demo's stand-in
+function start(bus) {
+	app.use(socketPlugin, bus)
+	app.use(router)
+	app.use(store)
+	app.use(i18n)
+	if (import.meta.env.VUE_APP_MOCK === '1') {
+		seedMockSession()
+	} else {
+		clearMockSession()
+	}
+	app.mount('#app')
 }
-app.mount('#app')
+
+// The public demo (CasaOS#362) answers the page's calls from a service worker: the app starts once the worker
+// controls the page. A build without VUE_APP_DEMO=1 drops this branch and the import with it: the test is
+// written here, not read from demo.js, so the bundler folds it before it splits the chunks (mock/demo/check-build.mjs).
+if (import.meta.env.VUE_APP_DEMO === '1') {
+	import('../mock/demo/page.js').then(demo => demo.startDemo()).then(start).catch((error) => {
+		// no blank page: say why the demo cannot run in this browser
+		document.getElementById('app').textContent = error.message
+	})
+} else {
+	start(connectBus(store))
+}

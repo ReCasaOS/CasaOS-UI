@@ -65,6 +65,7 @@
 import RFB from '@novnc/novnc'
 import escape from 'lodash/escape'
 import { markRaw } from 'vue'
+import { DEMO, NOT_IN_DEMO } from '@/demo.js'
 import vmApi from './api'
 import { allowedActions, isState, KEYSYM as KEY, keysForText, stateDot, stateLabel } from './vms'
 
@@ -119,6 +120,11 @@ export default {
 		connect() {
 			this.disconnect()
 			this.message = ''
+			// the public demo has no screen to show
+			if (DEMO) {
+				this.message = this.$t(NOT_IN_DEMO)
+				return
+			}
 
 			let rfb
 			try {

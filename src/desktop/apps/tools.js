@@ -4,13 +4,14 @@ import { aiAccessApplication, hasAIAccess, openAIAccess } from '@/components/AIA
 import { fleetApplication, hasFleet, openFleet } from '@/components/Fleet/entry'
 import { hasSecurity, openSecurity, securityApplication } from '@/components/Security/entry'
 import { withTimeout } from '@/components/VirtualMachines/entry'
+import { DEMO } from '@/demo.js'
 import { assetUrl } from '@/plugins/assetUrl'
 import { openPage } from '@/router/pageTabs'
 
 const TOOLS = [
 	{ id: 'files', page: 'files', title: 'Files', icon: () => assetUrl('/img/app/files.svg'), may: g => g.canReadModule('files') },
 	{ id: 'appstore', page: 'appstore', title: 'App Store', icon: () => assetUrl('/img/app/appstore.svg'), may: g => g.canWrite },
-	{ id: 'terminal', page: 'terminal', title: 'Terminal', glyph: 'console', may: g => g.canWrite },
+	{ id: 'terminal', page: 'terminal', title: 'Terminal', glyph: 'console', may: g => g.canWrite && !DEMO }, // the public demo has no shell
 	{ id: 'logs', page: 'logs', title: 'Logs', icon: () => assetUrl('/img/app/logs.svg'), may: () => true }, // the page keeps its owner-only parts to itself
 	{ id: 'storage', title: 'Storage', glyph: 'harddisk', may: g => g.canWrite }, // the management panel, as in Settings
 	{ id: 'monitor', title: 'Task Manager', glyph: 'chart-line', may: g => g.canReadModule('system') },

@@ -61,7 +61,7 @@
 						<!-- Bottom Action Start -->
 						<!-- the transfer between devices, the shares and the trash are the owner's -->
 						<div v-if="!isAccount" class="bottom-area">
-							<drop-entry-button :active="pageType == `drop`" :title="$t('FilesDrop')"
+							<drop-entry-button v-if="!$demo" :active="pageType == `drop`" :title="$t('FilesDrop')"
 								@open="showDropPage"></drop-entry-button>
 							<share-entry-button :active="pageType == `share`"
 								@open="showSharedList"></share-entry-button>
@@ -1053,6 +1053,10 @@ export default {
 		 * @return {*}
 		 */
 		assignUploadButtons() {
+			// the public demo has no files to receive
+			if (this.$demo) {
+				return
+			}
 			this.uploaderInstance.assignDrop(document.getElementById('dropTarget'))
 		},
 

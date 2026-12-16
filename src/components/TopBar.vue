@@ -1080,7 +1080,7 @@
 			<!-- Settings Dropmenu End -->
 
 			<!-- Terminal  Start -->
-			<div v-if="$store.getters.canWrite" class="is-flex is-align-items-center ml-3 _fixed-height" @click="showTerminalPanel">
+			<div v-if="$store.getters.canWrite && !$demo" class="is-flex is-align-items-center ml-3 _fixed-height" @click="showTerminalPanel">
 				<b-tooltip :active="!$store.state.isMobile"
 					:label="$t('Terminal & Logs')"
 					position="is-right"
