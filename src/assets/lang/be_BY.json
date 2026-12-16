@@ -556,5 +556,9 @@
   "Network interface": "Сеткавы інтэрфейс",
   "Show all": "Паказаць усё",
   "HTTPS certificate": "Сертыфікат HTTPS",
-  "Domains": "Дамены"
+  "Domains": "Дамены",
+  "Group": "Група",
+  "Put in a group…": "Дадаць у групу…",
+  "New group": "Новая група",
+  "Remove from the group": "Прыбраць з групы"
 }

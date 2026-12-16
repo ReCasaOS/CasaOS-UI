@@ -141,6 +141,30 @@
 							</div>
 						</template>
 
+						<!-- CasaOS#327: the account's own groups on the dashboard; one row, the groups under it -->
+						<template v-if="menu.group">
+							<p class="app-menu-group">{{ $t('Group') }}</p>
+							<div class="app-menu-section">
+								<button :aria-expanded="String(groupsOpen)" class="button is-text is-fullwidth app-menu-toggle" data-group-toggle type="button" @click="toggleGroups">
+									<b-icon icon="folder-outline" />
+									<span class="app-menu-grow">{{ $t('Put in a group…') }}</span>
+									<b-icon :icon="groupsOpen ? 'chevron-up' : 'chevron-down'" class="app-menu-chevron" />
+								</button>
+								<div v-show="groupsOpen" class="app-menu-more is-nested" data-group-more>
+									<b-button v-for="group in appGroups" :key="group.id" :aria-current="group.id === groupId ? 'true' : undefined" :disabled="group.id === groupId"
+										:icon-left="group.id === groupId ? 'check' : 'folder-outline'" data-group-choice expanded type="is-text" @click="chooseGroup(group.id)">
+										{{ group.name }}
+									</b-button>
+									<b-button data-group-new expanded icon-left="folder-plus-outline" type="is-text" @click="chooseGroup('new')">
+										{{ $t('New group') }}
+									</b-button>
+								</div>
+								<b-button v-if="groupId" data-group-remove expanded icon-left="folder-remove-outline" type="is-text" @click="chooseGroup('')">
+									{{ $t('Remove from the group') }}
+								</b-button>
+							</div>
+						</template>
+
 						<template v-if="groups.data">
 							<p class="app-menu-group">{{ $t('Data and access') }}</p>
 							<div class="app-menu-section">
@@ -366,6 +390,16 @@ export default {
 			type: Boolean,
 			default: false,
 		},
+		// CasaOS#327: the groups the menu offers to put the app in ([{ id, name }]); null: no group entries
+		appGroups: {
+			type: Array,
+			default: null,
+		},
+		// the group the app is in, '' for none
+		groupId: {
+			type: String,
+			default: '',
+		},
 		// beta dashboard: pinned in the favorites; the second line of a system card
 		favorite: {
 			type: Boolean,
@@ -416,6 +450,7 @@ export default {
 			menuMaxHeight: null,
 			// the Update row of the menu shows the update entries under it
 			updatesOpen: false,
+			groupsOpen: false,
 			// whether AppManagement keeps logs: an older one gets no Logs entry
 			logsAvailable: false,
 		}
@@ -593,7 +628,7 @@ export default {
 		menu() {
 			const w = this.canWrite
 			if (this.isGitAppWithoutContainer) {
-				return { settings: w, deleteGit: w }
+				return { settings: w, deleteGit: w, group: this.appGroups !== null }
 			}
 			const app = !this.isContainerApp
 			const v2 = this.isV2App
@@ -602,6 +637,7 @@ export default {
 			return {
 				open: app && (this.item.status === 'running' || w),
 				favorite: this.compact && app,
+				group: this.appGroups !== null && app,
 				tips: v2 && w,
 				power: w && !this.isLinkApp && app,
 				settings: w && (v2 || this.isLinkApp),
@@ -915,6 +951,7 @@ export default {
 			this.dropState = e
 			if (e) {
 				this.updatesOpen = false
+				this.groupsOpen = false
 				// Buefy shows the menu and places it (from the position prop as it was) after this event:
 				// measure once it is shown, then ask Buefy to place it again
 				this.$nextTick(() => setTimeout(async () => {
@@ -955,6 +992,22 @@ export default {
 			dro.updateAppendToBody()
 		},
 
+		toggleGroups() {
+			this.groupsOpen = !this.groupsOpen
+			this.placeMenu()
+		},
+
+		// the grid moves the card; from the keyboard, the focus goes back to the card, which shows its menu button with it
+		// (the button alone is hidden until then, and takes no focus)
+		chooseGroup(id) {
+			const fromMenu = this.$refs.menu?.contains(document.activeElement)
+			this.closeMenu()
+			this.$emit('groupApp', { item: this.item, id })
+			if (fromMenu && id !== 'new') {
+				this.$nextTick(() => document.querySelector(`#app-${CSS.escape(this.item.name)} .app-card`)?.focus())
+			}
+		},
+
 		toggleUpdates() {
 			this.updatesOpen = !this.updatesOpen
 			this.placeMenu()
@@ -967,7 +1020,8 @@ export default {
 				return []
 			}
 			const hidden = this.menu.checkUpdate && !this.updatesOpen
-			return [...root.querySelectorAll('button:not([disabled]), a[href]')].filter(el => !(hidden && el.closest('[data-update-more]')))
+			return [...root.querySelectorAll('button:not([disabled]), a[href]')]
+				.filter(el => !(hidden && el.closest('[data-update-more]')) && !(!this.groupsOpen && el.closest('[data-group-more]')))
 		},
 
 		// Up and Down move in the menu, Home and End to its ends; Enter is the button's own. Escape closes it, as

@@ -556,5 +556,9 @@
   "Network interface": "네트워크 인터페이스",
   "Show all": "모두 보기",
   "HTTPS certificate": "HTTPS 인증서",
-  "Domains": "도메인"
+  "Domains": "도메인",
+  "Group": "그룹",
+  "Put in a group…": "그룹에 넣기…",
+  "New group": "새 그룹",
+  "Remove from the group": "그룹에서 빼기"
 }

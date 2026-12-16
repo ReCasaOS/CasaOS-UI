@@ -556,5 +556,9 @@
   "Network interface": "Interfície de xarxa",
   "Show all": "Mostra-ho tot",
   "HTTPS certificate": "Certificat HTTPS",
-  "Domains": "Dominis"
+  "Domains": "Dominis",
+  "Group": "Grup",
+  "Put in a group…": "Posa en un grup…",
+  "New group": "Grup nou",
+  "Remove from the group": "Treu del grup"
 }

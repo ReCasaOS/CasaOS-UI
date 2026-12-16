@@ -1387,5 +1387,9 @@
   "Name (optional)": "Nome (facoltativo)",
   "Jellyfin daily backup": "Backup giornaliero di Jellyfin",
   "Save anyway": "Salva comunque",
-  "More than one schedule backs up the same app to the same destination ({targets}). They share one history and one retention, so they are not two separate backups. Save anyway?": "Più pianificazioni salvano la stessa app nella stessa destinazione ({targets}). Condividono un'unica cronologia e un'unica conservazione, quindi non sono due backup separati. Salvare comunque?"
+  "More than one schedule backs up the same app to the same destination ({targets}). They share one history and one retention, so they are not two separate backups. Save anyway?": "Più pianificazioni salvano la stessa app nella stessa destinazione ({targets}). Condividono un'unica cronologia e un'unica conservazione, quindi non sono due backup separati. Salvare comunque?",
+  "Group": "Gruppo",
+  "Put in a group…": "Metti in un gruppo…",
+  "New group": "Nuovo gruppo",
+  "Remove from the group": "Togli dal gruppo"
 }

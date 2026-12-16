@@ -1636,3 +1636,101 @@ describe('app section module tiles', () => {
 		expect(names(vm).some(name => name.startsWith('module:'))).toBe(false)
 	})
 })
+
+describe('app section groups of apps (CasaOS#327)', () => {
+	const store = { name: 'App Store', app_type: 'system' }
+	const jellyfin = { name: 'jellyfin', app_type: 'v2app', status: 'running' }
+	const plex = { name: 'plex', app_type: 'v2app', status: 'exited' }
+	const immich = { name: 'immich', app_type: 'v2app', status: 'running' }
+	const blog = { name: 'blog', app_type: 'LinkApp' }
+	const { get, set } = AppSection.computed.gridList
+	const media = () => ({ id: 'm', name: 'Media', collapsed: false, apps: ['jellyfin', 'gone', 'plex'] })
+
+	function section(groups = [media()], more = {}) {
+		const setCustomStorage = vi.fn()
+		const vm = { compact: true, systemFirst: true, filter: 'all', sort: 'custom', vms: [], showHidden: false, groups, groupsRead: true, appList: [store, jellyfin, plex, immich, blog], $api: { users: { setCustomStorage } }, $t: (key, params = {}) => key.replace(/\{(\w+)\}/g, (_, name) => params[name]), ...more }
+		for (const name of ['saveGroups', 'groupIdOf', 'groupFacts', 'dropInGroup', 'groupApp', 'foldGroup', 'saveSortData']) {
+			vm[name] = vi.fn(AppSection.methods[name].bind(vm))
+		}
+		vm.saveSortData = vi.fn()
+		Object.defineProperty(vm, 'sortedView', { get: () => AppSection.computed.sortedView.call(vm) })
+		Object.defineProperty(vm, 'groupsShown', { get: () => AppSection.computed.groupsShown.call(vm) })
+		Object.defineProperty(vm, 'groupedView', { get: () => AppSection.computed.groupedView.call(vm) })
+		return { vm, setCustomStorage }
+	}
+
+	it('changes nothing on screen with no group', () => {
+		const { vm } = section([])
+		expect(vm.groupsShown).toBe(false)
+		expect(get.call(vm)).toEqual([jellyfin, plex, immich, blog])
+	})
+
+	it('shows the groups above the apps in no group, and the counts of each', () => {
+		const { vm } = section()
+		expect(get.call(vm)).toEqual([immich, blog])
+		const [group] = vm.groupedView.groups
+		expect(group.items).toEqual([jellyfin, plex])
+		expect(vm.groupFacts(group)).toBe('2 apps · 1 running')
+	})
+
+	it('keeps the grid flat in a filtered or sorted view', () => {
+		const { vm } = section()
+		vm.filter = 'running'
+		expect(get.call(vm)).toEqual([jellyfin, immich])
+		vm.filter = 'all'
+		vm.sort = 'name'
+		expect(vm.groupsShown).toBe(false)
+	})
+
+	it('never writes the groups when they could not be read', async () => {
+		const { vm, setCustomStorage } = section([], { groupsRead: false })
+		vm.$api.users.getCustomStorage = () => Promise.reject(new Error('down'))
+		await AppSection.methods.loadGroups.call(vm)
+		vm.groupApp({ item: immich, id: 'm' })
+		expect(setCustomStorage).not.toHaveBeenCalled()
+		expect(AppSection.computed.groupChoices.call(vm)).toBeNull()
+	})
+
+	it('reads the saved groups, and nothing saved as none', async () => {
+		const { vm } = section([], { groupsRead: false })
+		vm.$api.users.getCustomStorage = vi.fn(() => Promise.resolve({ data: { data: { data: '' } } }))
+		await AppSection.methods.loadGroups.call(vm)
+		expect(vm.groups).toEqual([])
+		expect(vm.groupsRead).toBe(true)
+		expect(vm.$api.users.getCustomStorage).toHaveBeenCalledWith('app_groups')
+	})
+
+	it('puts an app in a group and takes it out from the card menu, saving each time', () => {
+		const { vm, setCustomStorage } = section()
+		vm.groupApp({ item: immich, id: 'm' })
+		expect(vm.groups[0].apps).toEqual(['jellyfin', 'gone', 'plex', 'immich'])
+		vm.groupApp({ item: jellyfin, id: '' })
+		expect(vm.groups[0].apps).toEqual(['gone', 'plex', 'immich'])
+		expect(setCustomStorage).toHaveBeenLastCalledWith('app_groups', { data: vm.groups })
+	})
+
+	it('keeps the grouped apps in the order when the grid is dragged, and an app dropped from a group leaves it', () => {
+		const { vm } = section()
+		// blog dragged before immich: the grouped apps keep their places
+		set.call(vm, [blog, immich])
+		expect(vm.appList.map(app => app.name)).toEqual(['App Store', 'jellyfin', 'plex', 'blog', 'immich'])
+		expect(vm.saveGroups).not.toHaveBeenCalled()
+
+		// plex dropped from its group among the apps
+		set.call(vm, [blog, plex, immich])
+		expect(vm.groups[0].apps).toEqual(['jellyfin', 'gone'])
+		expect(vm.saveSortData).toHaveBeenCalled()
+	})
+
+	it('takes a card dragged out of the group out of it, and keeps a name not shown', () => {
+		const { vm } = section()
+		vm.dropInGroup('m', [plex])
+		expect(vm.groups[0].apps).toEqual(['gone', 'plex'])
+	})
+
+	it('folds a group and saves it folded', () => {
+		const { vm, setCustomStorage } = section()
+		vm.foldGroup(vm.groupedView.groups[0])
+		expect(setCustomStorage).toHaveBeenLastCalledWith('app_groups', { data: [{ ...media(), collapsed: true }] })
+	})
+})

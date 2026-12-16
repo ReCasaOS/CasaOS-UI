@@ -556,5 +556,9 @@
   "Network interface": "Interfejs sieciowy",
   "Show all": "Pokaż wszystko",
   "HTTPS certificate": "Certyfikat HTTPS",
-  "Domains": "Domeny"
+  "Domains": "Domeny",
+  "Group": "Grupa",
+  "Put in a group…": "Dodaj do grupy…",
+  "New group": "Nowa grupa",
+  "Remove from the group": "Usuń z grupy"
 }

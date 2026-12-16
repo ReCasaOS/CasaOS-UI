@@ -556,5 +556,9 @@
   "Network interface": "Sieťové rozhranie",
   "Show all": "Zobraziť všetko",
   "HTTPS certificate": "Certifikát HTTPS",
-  "Domains": "Domény"
+  "Domains": "Domény",
+  "Group": "Skupina",
+  "Put in a group…": "Pridať do skupiny…",
+  "New group": "Nová skupina",
+  "Remove from the group": "Odobrať zo skupiny"
 }

@@ -557,5 +557,9 @@
   "Network interface": "Netwerkinterface",
   "Show all": "Alles tonen",
   "HTTPS certificate": "HTTPS-certificaat",
-  "Domains": "Domeinen"
+  "Domains": "Domeinen",
+  "Group": "Groep",
+  "Put in a group…": "In een groep plaatsen…",
+  "New group": "Nieuwe groep",
+  "Remove from the group": "Uit de groep halen"
 }

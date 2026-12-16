@@ -5022,5 +5022,16 @@
   "Installation of {target}": "Installation de {target}",
   "ReCasaOS {version} is available": "ReCasaOS {version} est disponible",
   "The backup of {app} to {destination} failed": "La sauvegarde de {app} vers {destination} a échoué",
-  "A link that points to nothing was left out: the rest was copied.": "Un lien qui ne mène nulle part a été laissé de côté : le reste a été copié."
+  "A link that points to nothing was left out: the rest was copied.": "Un lien qui ne mène nulle part a été laissé de côté : le reste a été copié.",
+  "Group menu": "Menu du groupe",
+  "Delete the group": "Supprimer le groupe",
+  "{count} running": "{count} en marche",
+  "Delete the group {name}?": "Supprimer le groupe {name} ?",
+  "Its apps stay installed and go back among the apps with no group.": "Ses applications restent installées et reviennent parmi les applications sans groupe.",
+  "New name of the group": "Nouveau nom du groupe",
+  "Name of the new group": "Nom du nouveau groupe",
+  "Group": "Groupe",
+  "Put in a group…": "Mettre dans un groupe…",
+  "New group": "Nouveau groupe",
+  "Remove from the group": "Retirer du groupe"
 }
