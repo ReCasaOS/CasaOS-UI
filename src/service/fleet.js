@@ -45,8 +45,8 @@ export const fleetApi = {
 	renameBox: (id, fields) => instance.patch(box(id), fields),
 	removeBox: id => instance.delete(box(id)),
 	rotateCode: id => instance.post(`${box(id)}/code`),
-	// the master role moves to the box: answers at once, the change goes on in the background (master.handover)
-	handover: id => instance.post(`${box(id)}/handover`),
+	// the master role moves to the box: answers once the relay listed this box, the change goes on in the background (master.handover)
+	handover: id => instance.post(`${box(id)}/handover`, null, { timeout: RELAY_MS }),
 	// the remote access: the box's own remote settings, and the devices allowed to reach it
 	setRemote: fields => instance.put('/v1/fleet/remote', fields, { timeout: RELAY_MS }),
 	remote: () => instance.get('/v1/fleet/remote', { timeout: RELAY_MS }),
