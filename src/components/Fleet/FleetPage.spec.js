@@ -9,7 +9,7 @@ import FleetPage from './FleetPage.vue'
 
 // The English strings, so that what a spec reads is what a person reads.
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
-vi.mock('@/service/fleet', () => ({ fleetApi: { status: vi.fn(), backups: vi.fn(), relay: vi.fn(), renameBox: vi.fn(), removeBox: vi.fn(), rotateCode: vi.fn() } }))
+vi.mock('@/service/fleet', () => ({ fleetApi: { status: vi.fn(), backups: vi.fn(), relay: vi.fn(), renameBox: vi.fn(), removeBox: vi.fn(), rotateCode: vi.fn(), handover: vi.fn() } }))
 
 const A = { id: 'a', name: 'Home', url: 'https://home', online: true, last_seen: '2026-11-02T10:00:00Z' }
 const B = { id: 'b', name: 'Shop', url: '', online: true, last_seen: '2026-11-02T10:00:00Z' }
@@ -34,6 +34,9 @@ function serve(table = {}) {
 	})
 }
 const boxes = list => fleetApi.status.mockResolvedValue({ data: { data: { role: 'master', master: { address: 'https://m', boxes: list } } } })
+// a master over a relay, `master` laid over its status
+const fleetView = (list, master = {}, rest = {}) => fleetApi.status.mockResolvedValue({ data: { data: { role: 'master', relay: 'https://relay', master: { address: 'https://m', boxes: list, ...master }, ...rest } } })
+const HANDS = { caps: ['handover'] }
 
 let wrapper
 async function mountPage() {
@@ -444,5 +447,88 @@ describe('the Fleet page', () => {
 		dialogButton('Rename').click()
 		await flushPromises()
 		expect(fleetApi.renameBox).toHaveBeenCalledWith('a', { name: 'Garage' })
+	})
+
+	describe('changing master', () => {
+		const item = label => [...document.querySelectorAll('.dropdown-item')].filter(i => i.textContent.includes(label))
+		const notes = () => wrapper.findAll('.fleet-note').map(n => n.text())
+
+		beforeEach(() => localStorage.clear())
+
+		it('offers the master role to a box that can take it, and says why another cannot', async () => {
+			const C = { id: 'c', name: 'Attic', online: false, last_seen: '2026-11-02T10:00:00Z', ...HANDS }
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }, { id: 'd', name: 'Barn', online: true }, C])
+			await mountPage()
+			const offers = item('Make it the master')
+			// not on the master's own card
+			expect(offers).toHaveLength(3)
+			const others = cards().map(c => c.find('h4').text()).filter(n => n !== 'Home')
+			const [shop, barn, attic] = ['Shop', 'Barn', 'Attic'].map(n => offers[others.indexOf(n)])
+			expect(shop.classList.contains('is-disabled')).toBe(false)
+			expect(barn.classList.contains('is-disabled')).toBe(true)
+			expect(barn.textContent).toContain('Update ReCasaOS on it first')
+			expect(attic.textContent).toContain('The box is offline')
+		})
+
+		it('needs a fleet over a relay', async () => {
+			boxes([A, { ...B, ...HANDS }])
+			await mountPage()
+			expect(item('Make it the master')[0].textContent).toContain('Only a fleet over a relay can change master')
+		})
+
+		it('asks first, with the boxes left behind and the alert channels, then hands over', async () => {
+			fleetApi.handover.mockResolvedValue({})
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, name: 'Shop <i>', ...HANDS }, { id: 'c', name: 'Attic', online: false, ...HANDS }, { id: 'd', name: 'Barn', online: true }])
+			await mountPage()
+			wrapper.findComponent({ name: 'OverviewTab' }).vm.confirmHandover(wrapper.findComponent({ name: 'OverviewTab' }).vm.rows.find(r => r.id === 'b'))
+			await flushPromises()
+			const dialog = document.querySelector('.dialog')
+			expect(dialog.textContent).toContain('Make Shop <i> the master?')
+			expect(dialog.querySelector('.media-content i')).toBeNull()
+			expect(dialog.textContent).toContain('these boxes follow when they come back: Attic')
+			expect(dialog.textContent).toContain('stay behind until they get a new code: Barn')
+			expect(dialog.textContent).toContain('The alert channels of this box are not copied')
+			// Cancel has the focus: Enter alone does not hand the fleet over
+			expect(document.activeElement.textContent).toContain('Cancel')
+			expect(fleetApi.handover).not.toHaveBeenCalled()
+			dialogButton('Make it the master').click()
+			await flushPromises()
+			expect(fleetApi.handover).toHaveBeenCalledWith('b')
+		})
+
+		it('follows the change under way, and says why it failed', async () => {
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], { handover: { to: 'b', to_name: 'Shop', step: 'prepared' } })
+			await mountPage()
+			expect(notes()).toEqual(['Handing the master role to Shop…'])
+			expect(item('Make it the master')[0].textContent).toContain('A change of master is under way')
+			wrapper.unmount()
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], { handover: { step: 'failed', error: 'the box did not answer' } })
+			await mountPage()
+			expect(notes()).toEqual(['The master role stayed on this box: the box did not answer'])
+			expect(item('Make it the master')[0].classList.contains('is-disabled')).toBe(false)
+		})
+
+		it('tells the previous master where the fleet went and how many boxes followed', async () => {
+			fleetApi.status.mockResolvedValue({ data: { data: { role: 'member', member: { master_url: 'https://shop', moved: { to: 'Shop', url: 'https://shop', waiting: 1, total: 3 } } } } })
+			await mountPage()
+			expect(notes()[0]).toContain('This box handed the master role to Shop: 2 of 3 boxes followed it.')
+			expect(wrapper.find('.fleet-note a').attributes('href')).toBe('https://shop')
+		})
+
+		it('greets the new master until the owner closes the note, and marks the boxes that stayed behind', async () => {
+			const received = { from: 'Home', at: '2026-12-16T09:00:00Z' }
+			fleetView([{ ...B, self: true, ...HANDS }, { ...A, not_followed: true }], { received, gen: 1, secret_rotation: 'unsupported' })
+			await mountPage()
+			expect(notes()[0]).toContain('This box became the master on')
+			expect(notes()[0]).toContain('taking over from Home.')
+			expect(notes()).toContain('The relay could not renew the fleet\'s secret after the change of master: it does not offer it yet.')
+			expect(notes()).toContain('One box stayed with the previous master: give it a new code, or remove it.')
+			expect(cardOf('Home').text()).toContain('Did not follow')
+			await wrapper.find('.fleet-note button.delete').trigger('click')
+			expect(notes().some(n => n.includes('became the master'))).toBe(false)
+			wrapper.unmount()
+			await mountPage()
+			expect(notes().some(n => n.includes('became the master'))).toBe(false)
+		})
 	})
 })

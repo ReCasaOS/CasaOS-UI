@@ -27,17 +27,22 @@ export function ask(box, source) {
 }
 
 // The master's boxes, as /v1/fleet lists them: none when this box is not a master.
-export function listBoxes() {
-	return fleetApi.status().then((res) => {
-		const d = res?.data?.data
-		return d?.role === 'master' && Array.isArray(d.master?.boxes) ? d.master.boxes : []
-	})
+const boxesOf = d => (d?.role === 'master' && Array.isArray(d.master?.boxes) ? d.master.boxes : [])
+
+// /v1/fleet as the core answers it: { role, master, member, relay, ... }
+export function readFleet() {
+	return fleetApi.status().then(res => res?.data?.data ?? null)
 }
 
-// `onBoxes(boxes)`, when given, hears the list of boxes before any of them has answered.
+export function listBoxes() {
+	return readFleet().then(boxesOf)
+}
+
+// `onBoxes(boxes, fleet)`, when given, hears the list of boxes, and the whole /v1/fleet, before any box has answered.
 export async function loadRows(sources, build, onRow, onBoxes) {
-	const boxes = await listBoxes()
-	onBoxes?.(boxes)
+	const fleet = await readFleet()
+	const boxes = boxesOf(fleet)
+	onBoxes?.(boxes, fleet)
 	const perBox = await Promise.all(boxes.map(async (box) => {
 		const answers = Object.fromEntries(await Promise.all(sources.map(async source => [source, await ask(box, source)])))
 		const rows = [].concat(build(box, answers))

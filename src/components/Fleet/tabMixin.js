@@ -11,6 +11,8 @@ export default {
 	data() {
 		return {
 			rows: [],
+			// /v1/fleet as last read: the master's own state (a change of master under way, its relay)
+			fleet: null,
 			loading: true,
 			error: false,
 			// row key → { state, message }, the last action's
@@ -49,10 +51,11 @@ export default {
 					if (ticket === this.ticket) {
 						this.rows = [...this.rows.filter(r => r.key !== row.key), row]
 					}
-				}, (boxes) => {
+				}, (boxes, fleet) => {
 					if (ticket !== this.ticket) {
 						return
 					}
+					this.fleet = fleet
 					if (this.pendingRow) {
 						const pending = boxes.map(box => this.pendingRow(box)).filter(p => !this.rows.some(r => r.key === p.key))
 						this.rows = [...this.rows, ...pending]
