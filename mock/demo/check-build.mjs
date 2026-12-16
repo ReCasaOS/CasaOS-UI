@@ -6,7 +6,7 @@ import process from 'node:process'
 
 const root = process.argv[2] ?? 'build/sysroot/var/lib/casaos/www'
 // strings only the demo's files hold: page.js, the banner, sw.js, backend.js and the stats stub
-const MARKERS = ['recasaos-demo-reloaded', 'docs.recasaos.org/get-started/install', 'demoBus', 'X-Demo-Unknown', 'Hello from the stub.', 'stub: immich refuses']
+const MARKERS = ['recasaos-demo-reloaded', 'data-demo-banner', 'demoBus', 'X-Demo-Unknown', 'Hello from the stub.', 'stub: immich refuses']
 
 function* files(dir) {
 	for (const name of readdirSync(dir)) {

@@ -330,6 +330,7 @@ import { openSecurity, SECURITY_APP_NAME } from '@/components/Security/entry'
 import { alertBadge } from '@/components/Stats/alertBadge'
 import { openStatistics, STATS_APP_NAME } from '@/components/Stats/entry'
 import { openVirtualMachines, VM_APP_NAME } from '@/components/VirtualMachines/entry'
+import { sayNotInDemo } from '@/demo.js'
 import events from '@/events/events'
 import business_LinkApp from '@/mixins/app/Business_LinkApp'
 import business_OpenThirdApp from '@/mixins/app/Business_OpenThirdApp'
@@ -817,6 +818,9 @@ export default {
 				this.openSystemApps(item)
 			} else if (this.isLinkApp) {
 				if (this.linkUrl) {
+					if (this.$demo) {
+						return sayNotInDemo()
+					}
 					window.open(this.linkUrl, '_blank', 'noreferrer')
 					this.removeIdFromSessionStorage(item.name)
 				} else {
@@ -935,7 +939,9 @@ export default {
 					break
 				default:
 					// a module's tile: its page in a tab of its own, never in the app window, which is not kept apart from the dashboard
-					if (item.moduleLink) {
+					if (item.moduleLink && this.$demo) {
+						sayNotInDemo()
+					} else if (item.moduleLink) {
 						window.open(item.moduleLink, '_blank', 'noopener,noreferrer')
 					}
 					break

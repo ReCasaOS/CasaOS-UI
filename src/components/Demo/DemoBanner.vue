@@ -1,6 +1,6 @@
 <template>
 	<!-- the public demo (src/demo.js): says nothing here is real, and where to get the real thing -->
-	<div class="demo-banner" role="note">
+	<div class="demo-banner" data-demo-banner role="note">
 		<span>{{ $t('Demo: nothing here is real, and nothing you do leaves this browser.') }}</span>
 		<a :href="installUrl" rel="noopener" target="_blank">{{ $t('Install ReCasaOS') }}</a>
 	</div>

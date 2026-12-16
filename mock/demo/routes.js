@@ -210,6 +210,16 @@ const MODULE_STATUS = /^\/v1\/sys\/modules\/[a-z][a-z0-9-]{0,31}\/status$/
 
 function composeApp({ verb, rest, app, accept, body }, demo, grid) {
 	const name = app.name
+	// start, stop, restart: every app obeys (the stub's Immich refuses, for its tests). A restarting app still reads
+	// running on a box, and the card reads the grid once, right after the call: its end comes on the fake bus.
+	if (rest === '/status' && verb === 'PUT') {
+		const action = typeof body === 'string' ? body : body?.status
+		if (!['start', 'stop', 'restart'].includes(action)) {
+			return { status: 400, body: { message: 'invalid compose app status' } }
+		}
+		grid.status.set(name, action === 'stop' ? 'exited' : 'running')
+		return core('compose app status is being changed asynchronously')
+	}
 	if (!rest) {
 		if (verb === 'PUT') {
 			// the container settings save: kept, nothing is redeployed
@@ -277,7 +287,7 @@ export function handleDemo({ method = 'GET', path = '', query = {}, body = null,
 		return core('ok')
 	}
 	const compose = path.match(COMPOSE)
-	if (compose && APP.has(decodeURIComponent(compose[1])) && compose[2] !== '/status') {
+	if (compose && APP.has(decodeURIComponent(compose[1])) && (compose[2] !== '/status' || verb === 'PUT')) {
 		return composeApp({ verb, rest: compose[2], app: APP.get(decodeURIComponent(compose[1])), accept, body }, demo, grid)
 	}
 	if (verb !== 'GET') {

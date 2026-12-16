@@ -1058,7 +1058,8 @@
 					</div>
 
 					<!-- Restart or Shutdown Start -->
-					<div v-if="$store.getters.canWrite"
+					<!-- the public demo has no machine to restart -->
+					<div v-if="$store.getters.canWrite && !$demo"
 						class="is-flex is-align-content-center is-justify-content-center _footer mt-4 pl-3 pr-3 pt-2 pb-2">
 						<div class="mr-1 column is-half is-flex is-align-items-center is-justify-content-center hover-effect is-clickable _is-radius _is-normal"
 							@click="power('Restart')">

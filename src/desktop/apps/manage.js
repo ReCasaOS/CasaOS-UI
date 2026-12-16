@@ -3,6 +3,7 @@
 // same windows as the Classic dashboard's app card (components/Apps/AppCard.vue, AppSection.vue),
 // loaded when first used, so the desktop's first load carries none of it.
 import escape from 'lodash/escape'
+import { DEMO, sayNotInDemo } from '@/demo.js'
 import events from '@/events/events'
 
 // what is being done now, by app and action: a second click while it runs sends nothing (the
@@ -365,6 +366,10 @@ export async function openInstall(vm, what, changed) {
  * @param {'restart'|'off'} what which one
  */
 export function powerBox(vm, what) {
+	// the public demo has no machine to restart
+	if (DEMO) {
+		return sayNotInDemo()
+	}
 	const restart = what === 'restart'
 	vm.$buefy.dialog.confirm({
 		title: vm.$t(restart ? 'Restart the box?' : 'Shut down the box?'),

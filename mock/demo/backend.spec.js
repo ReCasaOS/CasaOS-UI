@@ -142,6 +142,22 @@ describe('the public demo backend', () => {
 		expect(call(state, 'GET', '/v1/sys/autoupdate').body.data.enabled).toBe(true)
 	})
 
+	it('lets every app stop, Immich too', () => {
+		const state = newDemoState()
+		expect(call(state, 'PUT', '/v2/app_management/compose/immich/status', 'stop').status).toBe(200)
+		expect(call(state, 'GET', '/v2/app_management/compose/immich/containers').body.data.containers.immich[0].State).toBe('exited')
+	})
+
+	it('keeps a box the browser can store: every accepted write leaves the state cloneable', () => {
+		const state = newDemoState()
+		call(state, 'PUT', '/v2/app_management/compose/myspeed', 'name: myspeed\n')
+		call(state, 'PUT', '/v2/app_management/compose/myspeed/env', 'TZ=UTC\n')
+		call(state, 'PUT', '/v1/sys/alerts', { disk_threshold: 80 })
+		call(state, 'PUT', '/v2/app_management/compose/plex/status', 'stop')
+		call(state, 'POST', '/v1/users/current/custom/system', { dashboard_style: 'classic' })
+		expect(() => structuredClone(state)).not.toThrow()
+	})
+
 	it('sends the -end event of a start, stop or restart', () => {
 		const out = call(newDemoState(), 'PUT', '/v2/app_management/compose/jellyfin/status', 'stop')
 		expect(out.status).toBe(200)

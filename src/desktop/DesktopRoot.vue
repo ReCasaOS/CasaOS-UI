@@ -70,6 +70,7 @@ import { forgetSecurity } from '@/components/Security/entry'
 import { SYSTEM_APP } from '@/components/settings/backupScheduleGroups'
 import { createPoller } from '@/components/Stats/poller'
 import { colourOf } from '@/components/wallpaper/wallpaperUtils'
+import { sayNotInDemo } from '@/demo.js'
 import events from '@/events/events'
 import { pageAddress } from '@/router/pageTabs'
 import { backupStatus, refresh as refreshBackupStatus } from '@/service/backupStatus'
@@ -1229,6 +1230,10 @@ export default {
 			this.change({ ...this.layout, desktop: { items } })
 		},
 		openTab(url) {
+			// the public demo runs no app: there is nothing at its address
+			if (this.$demo) {
+				return sayNotInDemo()
+			}
 			window.open(url, '_blank', 'noreferrer')
 		},
 		openApp(app) {
