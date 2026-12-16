@@ -5032,5 +5032,6 @@
   "Group": "Group",
   "Put in a group…": "Put in a group…",
   "New group": "New group",
-  "Remove from the group": "Remove from the group"
+  "Remove from the group": "Remove from the group",
+  "The groups could not be saved: {reason}": "The groups could not be saved: {reason}"
 }

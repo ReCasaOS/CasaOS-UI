@@ -719,7 +719,10 @@ export default {
 				return
 			}
 			this.groups = groups
-			this.$api.users.setCustomStorage(GROUPS_KEY, { data: groups })
+			// a failed save is said: the groups on screen are not the ones the box keeps
+			return this.$api.users.setCustomStorage(GROUPS_KEY, { data: groups }).catch((error) => {
+				this.messageBusToast(this.$t('The groups could not be saved: {reason}', { reason: error?.response?.data?.message || error?.message || error }), 'is-danger')
+			})
 		},
 
 		groupIdOf(app) {

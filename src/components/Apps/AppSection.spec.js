@@ -1647,7 +1647,7 @@ describe('app section groups of apps (CasaOS#327)', () => {
 	const media = () => ({ id: 'm', name: 'Media', collapsed: false, apps: ['jellyfin', 'gone', 'plex'] })
 
 	function section(groups = [media()], more = {}) {
-		const setCustomStorage = vi.fn()
+		const setCustomStorage = vi.fn(() => Promise.resolve())
 		const vm = { compact: true, systemFirst: true, filter: 'all', sort: 'custom', vms: [], showHidden: false, groups, groupsRead: true, appList: [store, jellyfin, plex, immich, blog], $api: { users: { setCustomStorage } }, $t: (key, params = {}) => key.replace(/\{(\w+)\}/g, (_, name) => params[name]), ...more }
 		for (const name of ['saveGroups', 'groupIdOf', 'groupFacts', 'dropInGroup', 'groupApp', 'foldGroup', 'saveSortData']) {
 			vm[name] = vi.fn(AppSection.methods[name].bind(vm))
@@ -1726,6 +1726,13 @@ describe('app section groups of apps (CasaOS#327)', () => {
 		const { vm } = section()
 		vm.dropInGroup('m', [plex])
 		expect(vm.groups[0].apps).toEqual(['gone', 'plex'])
+	})
+
+	it('says so when the groups could not be saved', async () => {
+		const { vm } = section([media()], { messageBusToast: vi.fn() })
+		vm.$api.users.setCustomStorage = vi.fn(() => Promise.reject(new Error('disk full')))
+		await vm.saveGroups([])
+		expect(vm.messageBusToast).toHaveBeenCalledWith('The groups could not be saved: disk full', 'is-danger')
 	})
 
 	it('folds a group and saves it folded', () => {

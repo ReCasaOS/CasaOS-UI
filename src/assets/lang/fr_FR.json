@@ -5033,5 +5033,6 @@
   "Group": "Groupe",
   "Put in a group…": "Mettre dans un groupe…",
   "New group": "Nouveau groupe",
-  "Remove from the group": "Retirer du groupe"
+  "Remove from the group": "Retirer du groupe",
+  "The groups could not be saved: {reason}": "Les groupes n’ont pas pu être enregistrés : {reason}"
 }
