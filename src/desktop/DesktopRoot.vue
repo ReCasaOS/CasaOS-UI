@@ -78,7 +78,7 @@ import { cachedCatalog, loadCatalog } from './apps/catalog'
 import { launch, opensInTab } from './apps/launch'
 import { forgetRefusal } from './apps/refusals'
 import { openTool } from './apps/tools'
-import { BLOCK_SELECTORS, cellsUnder, placeAt, placeStyle, shownPlace, WIDE } from './blocks'
+import { BLOCK_SELECTORS, cellsUnder, onLastColumn, placeAt, placeStyle, RIGHT, shownPlace, WIDE } from './blocks'
 import { exportLayout, importLayout } from './layout/file'
 import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, makeFolder, moveItem, packItems, pin, placeItem, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './layout/ops'
 import { emptyLayout, pruneLayout } from './layout/schema'
@@ -817,7 +817,9 @@ export default {
 			const style = {}
 			const place = this.layout.places[block]
 			if (place) {
-				Object.assign(style, placeStyle(shownPlace(place, this.blockSize(block), this.columns(), this.rows)))
+				const size = this.blockSize(block)
+				const shown = shownPlace(place, size, this.columns(), this.rows)
+				Object.assign(style, placeStyle(shown, onLastColumn(shown, size, this.columns())))
 				// a column that scrolls ends above the taskbar, as from its own place (ThisBoxPanel, DesktopWidgets)
 				if (block !== 'clock')
 					style.maxHeight = `max(${CELL_H}px, calc(100% - ${style.top} - ${block === 'thisBox' ? 68 : 80}px))`
@@ -905,7 +907,11 @@ export default {
 			const box = drag.el.getBoundingClientRect()
 			this.blockDrag = null
 			this.wm.setDragging(false)
-			const place = shownPlace(placeAt(box.left - origin.left, box.top - origin.top), this.blockSize(drag.block), this.columns(), this.rows)
+			const dropped = placeAt(box.left - origin.left, box.top - origin.top)
+			// its right edge within half a cell of the right margin: the last column (shownPlace brings it in)
+			if (box.right - origin.left >= origin.width - RIGHT - CELL_W / 2)
+				dropped.col = this.columns()
+			const place = shownPlace(dropped, this.blockSize(drag.block), this.columns(), this.rows)
 			this.change({ ...this.layout, places: { ...this.layout.places, [drag.block]: place } })
 		},
 		// the browser took the pointer (a scroll): the block goes back, nothing moves
