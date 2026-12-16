@@ -556,5 +556,9 @@
   "Network interface": "Hálózati csatoló",
   "Show all": "Összes megjelenítése",
   "HTTPS certificate": "HTTPS-tanúsítvány",
-  "Domains": "Domainek"
+  "Domains": "Domainek",
+  "Group": "Csoport",
+  "Put in a group…": "Csoportba helyezés…",
+  "New group": "Új csoport",
+  "Remove from the group": "Eltávolítás a csoportból"
 }

@@ -556,5 +556,9 @@
   "Network interface": "Interfață de rețea",
   "Show all": "Afișează tot",
   "HTTPS certificate": "Certificat HTTPS",
-  "Domains": "Domenii"
+  "Domains": "Domenii",
+  "Group": "Grup",
+  "Put in a group…": "Pune într-un grup…",
+  "New group": "Grup nou",
+  "Remove from the group": "Scoate din grup"
 }

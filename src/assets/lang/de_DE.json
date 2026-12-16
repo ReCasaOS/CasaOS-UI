@@ -558,5 +558,9 @@
   "Network interface": "Netzwerkschnittstelle",
   "Show all": "Alle anzeigen",
   "HTTPS certificate": "HTTPS-Zertifikat",
-  "Domains": "Domains"
+  "Domains": "Domains",
+  "Group": "Gruppe",
+  "Put in a group…": "In eine Gruppe legen…",
+  "New group": "Neue Gruppe",
+  "Remove from the group": "Aus der Gruppe entfernen"
 }

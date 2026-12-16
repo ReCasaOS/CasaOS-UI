@@ -53,6 +53,8 @@ GET /v1/users/current/custom/app_favorites base
 POST /v1/users/current/custom/app_favorites base
 GET /v1/users/current/custom/app_order base
 POST /v1/users/current/custom/app_order base
+GET /v1/users/current/custom/app_groups base
+POST /v1/users/current/custom/app_groups base
 GET /v1/users/current/custom/link base
 POST /v1/users/current/custom/link base
 GET /v1/users/current/custom/shortcut base

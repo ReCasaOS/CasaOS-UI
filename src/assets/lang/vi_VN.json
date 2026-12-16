@@ -556,5 +556,9 @@
   "Network interface": "Giao diện mạng",
   "Show all": "Hiện tất cả",
   "HTTPS certificate": "Chứng chỉ HTTPS",
-  "Domains": "Tên miền"
+  "Domains": "Tên miền",
+  "Group": "Nhóm",
+  "Put in a group…": "Đưa vào nhóm…",
+  "New group": "Nhóm mới",
+  "Remove from the group": "Bỏ khỏi nhóm"
 }

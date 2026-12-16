@@ -556,5 +556,9 @@
   "Network interface": "واجهة الشبكة",
   "Show all": "عرض الكل",
   "HTTPS certificate": "شهادة HTTPS",
-  "Domains": "النطاقات"
+  "Domains": "النطاقات",
+  "Group": "مجموعة",
+  "Put in a group…": "ضع في مجموعة…",
+  "New group": "مجموعة جديدة",
+  "Remove from the group": "إزالة من المجموعة"
 }

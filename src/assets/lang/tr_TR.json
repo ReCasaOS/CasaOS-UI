@@ -556,5 +556,9 @@
   "Network interface": "Ağ arayüzü",
   "Show all": "Tümünü göster",
   "HTTPS certificate": "HTTPS sertifikası",
-  "Domains": "Alan adları"
+  "Domains": "Alan adları",
+  "Group": "Grup",
+  "Put in a group…": "Bir gruba koy…",
+  "New group": "Yeni grup",
+  "Remove from the group": "Gruptan çıkar"
 }

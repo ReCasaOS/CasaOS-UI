@@ -556,5 +556,9 @@
   "Network interface": "Mrežno sučelje",
   "Show all": "Prikaži sve",
   "HTTPS certificate": "HTTPS certifikat",
-  "Domains": "Domene"
+  "Domains": "Domene",
+  "Group": "Grupa",
+  "Put in a group…": "Stavi u grupu…",
+  "New group": "Nova grupa",
+  "Remove from the group": "Ukloni iz grupe"
 }

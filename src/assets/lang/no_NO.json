@@ -556,5 +556,9 @@
   "Network interface": "Nettverksgrensesnitt",
   "Show all": "Vis alle",
   "HTTPS certificate": "HTTPS-sertifikat",
-  "Domains": "Domener"
+  "Domains": "Domener",
+  "Group": "Gruppe",
+  "Put in a group…": "Legg i en gruppe…",
+  "New group": "Ny gruppe",
+  "Remove from the group": "Fjern fra gruppen"
 }

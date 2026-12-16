@@ -556,5 +556,9 @@
   "Network interface": "Διεπαφή δικτύου",
   "Show all": "Εμφάνιση όλων",
   "HTTPS certificate": "Πιστοποιητικό HTTPS",
-  "Domains": "Τομείς"
+  "Domains": "Τομείς",
+  "Group": "Ομάδα",
+  "Put in a group…": "Βάλε σε ομάδα…",
+  "New group": "Νέα ομάδα",
+  "Remove from the group": "Αφαίρεση από την ομάδα"
 }
