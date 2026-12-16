@@ -1,0 +1,65 @@
+// Start, stop or restart every app of a group (CasaOS#327), one after another through the route a card uses for one app
+// (PUT /v2/app_management/compose/{id}/status). That route answers before the app has moved, so each app is waited for
+// before the next is asked: the group's order is the order of starting, reversed for stopping.
+import { withoutContainer } from './gitApps'
+
+export const GROUP_ACTIONS = ['start', 'stop', 'restart']
+
+// a compose app with something to run: a link has no state, a git app never deployed has no container
+export const actsOn = app => app.app_type === 'v2app' && !withoutContainer(app)
+
+// the apps the action asks, in its order, and those it leaves out
+export function actionPlan(items, action) {
+	const apps = items.filter(actsOn)
+	return {
+		apps: action === 'stop' ? [...apps].reverse() : apps,
+		skipped: items.filter(app => !actsOn(app)),
+	}
+}
+
+export function reasonOf(error) {
+	const data = error?.response?.data
+	return String(data?.data || data?.message || error?.message || error || '')
+}
+
+const isRunning = app => app.status === 'running'
+
+// An app already where the action leads is not asked again: the box's start waits up to 20 s for a running app to stop first.
+function alreadyThere(app, action) {
+	return (action === 'start' && isRunning(app)) || (action === 'stop' && !isRunning(app))
+}
+
+/**
+ * Asks each app in turn and writes its outcome in `lines` as it goes (one per app: name, title, state, reason), so a
+ * panel drawing them follows. An app that fails does not stop the others.
+ * @param {object[]} apps in the order to ask them
+ * @param {string} action start | stop | restart
+ * @param {object} io how the box is asked
+ * @param {Function} io.call (name, action) asks the box
+ * @param {Function} io.settled (name, action) resolves once the app got there, rejects if it did not
+ * @param {object[]} lines filled here, one line per app
+ * @returns {Promise<object[]>} the lines, once every app was asked
+ */
+export async function runGroupAction(apps, action, { call, settled }, lines = []) {
+	lines.splice(0, lines.length, ...apps.map(app => ({ name: app.name, title: app.title, state: 'queued', reason: '' })))
+	for (const [i, app] of apps.entries()) {
+		const line = lines[i]
+		if (alreadyThere(app, action)) {
+			line.state = 'unchanged'
+			continue
+		}
+		line.state = 'working'
+		try {
+			await call(app.name, action)
+			await settled(app.name, action)
+			line.state = 'done'
+		} catch (error) {
+			line.state = 'failed'
+			line.reason = reasonOf(error)
+		}
+	}
+	return lines
+}
+
+// the state the action leads an app to, as the grid reads it
+export const reached = (action, status) => (action === 'stop' ? status !== 'running' : status === 'running')

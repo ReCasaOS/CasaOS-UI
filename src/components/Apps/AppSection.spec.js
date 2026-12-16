@@ -1741,3 +1741,40 @@ describe('app section groups of apps (CasaOS#327)', () => {
 		expect(setCustomStorage).toHaveBeenLastCalledWith('app_groups', { data: [{ ...media(), collapsed: true }] })
 	})
 })
+
+describe('app section actions on a whole group (CasaOS#327)', () => {
+	it('asks each app of the group in turn, says which failed and why, and reads the list again', async () => {
+		const plex = { name: 'plex', app_type: 'v2app', status: 'exited', title: { en_us: 'Plex' } }
+		const immich = { name: 'immich', app_type: 'v2app', status: 'exited', title: { en_us: 'Immich' } }
+		const blog = { name: 'blog', app_type: 'LinkApp', title: { en_us: 'blog' } }
+		const setComposeAppStatus = vi.fn(name => name === 'immich' ? Promise.reject(Object.assign(new Error('500'), { response: { data: { message: 'refused' } } })) : Promise.resolve())
+		const vm = {
+			groupRuns: {},
+			groupedView: { groups: [{ id: 'm', name: 'Media', items: [plex, blog, immich] }] },
+			$openAPI: { appManagement: { compose: { setComposeAppStatus } } },
+			waitForApp: vi.fn(() => Promise.resolve()),
+			getList: vi.fn(),
+			showGroupRun: vi.fn(),
+		}
+		AppSection.methods.askGroupAction.call(vm, { id: 'm', name: 'Media' }, 'start')
+		const run = vm.groupRuns.m
+		expect(run.apps.map(app => app.title)).toEqual(['Plex', 'Immich'])
+		expect(run.skipped).toEqual(['blog'])
+		expect(vm.showGroupRun).toHaveBeenCalled()
+
+		await AppSection.methods.startGroupRun.call(vm, run)
+		expect(setComposeAppStatus.mock.calls).toEqual([['plex', 'start'], ['immich', 'start']])
+		expect(run.lines.map(line => [line.title, line.state, line.reason])).toEqual([['Plex', 'done', ''], ['Immich', 'failed', 'refused']])
+		expect(run.finished).toBe(true)
+		expect(vm.getList).toHaveBeenCalled()
+	})
+
+	it('gives up on an app that does not get there, saying so', async () => {
+		vi.useFakeTimers()
+		const vm = { unmounting: false, $t: (key, params) => key.replace('{seconds}', params.seconds), $openAPI: { appGrid: { getAppGrid: () => Promise.resolve({ data: { data: [{ name: 'plex', status: 'exited' }] } }) } } }
+		const waiting = AppSection.methods.waitForApp.call(vm, 'plex', 'start').catch(error => error.message)
+		await vi.advanceTimersByTimeAsync(91000)
+		expect(await waiting).toBe('It did not get there within 90 s: its logs may say why.')
+		vi.useRealTimers()
+	})
+})
