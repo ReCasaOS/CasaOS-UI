@@ -15,6 +15,7 @@
 			<template v-if="!run.started">
 				<b-message v-if="action !== 'start'" class="mb-3" size="is-small" type="is-warning">
 					{{ $t('Other apps may depend on these: when a proxy or a database of this group stops, the apps that use it stop working too.') }}
+					{{ $t('If this dashboard is reached through one of these apps (a reverse proxy, a VPN, a tunnel), this page loses the box while it is down.') }}
 				</b-message>
 				<p v-if="!apps.length" class="is-size-7 _has-text-gray">{{ $t('No app of this group can be started or stopped.') }}</p>
 				<section v-else class="settings-card has-anatomy">

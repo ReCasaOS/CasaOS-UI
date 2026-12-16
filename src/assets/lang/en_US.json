@@ -5056,5 +5056,6 @@
   "Stop all": "Stop all",
   "Restart all": "Restart all",
   "Update…": "Update…",
-  "It did not get there within {seconds} s: its logs may say why.": "It did not get there within {seconds} s: its logs may say why."
+  "It did not get there within {seconds} s: its logs may say why.": "It did not get there within {seconds} s: its logs may say why.",
+  "If this dashboard is reached through one of these apps (a reverse proxy, a VPN, a tunnel), this page loses the box while it is down.": "If this dashboard is reached through one of these apps (a reverse proxy, a VPN, a tunnel), this page loses the box while it is down."
 }

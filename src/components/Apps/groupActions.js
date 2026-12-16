@@ -56,13 +56,10 @@ export async function runGroupAction(apps, action, { call, settled, statusOf, ab
 		}
 		line.state = 'working'
 		try {
-			// a restart is a stop then a start, each waited for: a restarting app still reads running, so waiting for
-			// running alone would let the next app go before this one is back
-			const steps = action !== 'restart' ? [action] : status === 'running' ? ['stop', 'start'] : ['start']
-			for (const step of steps) {
-				await call(app.name, step)
-				await settled(app.name, step)
-			}
+			// one request, as a card sends it: the box does a restart by itself, so an app this page goes through (a
+			// proxy, a VPN) comes back even when the page loses the box on the way
+			await call(app.name, action)
+			await settled(app.name, action)
 			line.state = 'done'
 		} catch (error) {
 			line.state = 'failed'

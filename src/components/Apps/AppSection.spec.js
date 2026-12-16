@@ -1755,6 +1755,7 @@ describe('app section actions on a whole group (CasaOS#327)', () => {
 			waitForApp: vi.fn(() => Promise.resolve()),
 			readGrid: vi.fn(() => Promise.resolve([plex, immich])),
 			unmounting: false,
+			restartNews: {},
 			getList: vi.fn(),
 			showGroupRun: vi.fn(),
 		}
@@ -1771,9 +1772,57 @@ describe('app section actions on a whole group (CasaOS#327)', () => {
 		expect(vm.getList).toHaveBeenCalled()
 	})
 
+	describe('waits for a restart the box does by itself', () => {
+		const restarting = (reads, news = {}) => {
+			const grid = [...reads]
+			const vm = {
+				unmounting: false,
+				restartNews: news,
+				readGrid: vi.fn(() => Promise.resolve(grid.length > 1 ? grid.shift() : grid[0])),
+				$t: (key, params) => key.replace('{seconds}', params.seconds),
+			}
+			return vm
+		}
+		const running = [{ name: 'npm', status: 'running' }]
+
+		it('does not take an app still reading running for one back, until the box says the restart ended', async () => {
+			vi.useFakeTimers()
+			const vm = restarting([running])
+			let over = false
+			const waiting = AppSection.methods.waitForApp.call(vm, 'npm', 'restart').then(() => (over = true))
+			await vi.advanceTimersByTimeAsync(10000)
+			expect(over).toBe(false)
+			AppSection.methods.noteRestart.call(vm, { Properties: { 'app:name': 'npm' } }, { ended: true })
+			await vi.advanceTimersByTimeAsync(2000)
+			await waiting
+			expect(over).toBe(true)
+			vi.useRealTimers()
+		})
+
+		it('takes it back once seen down then running, or once the box was out of reach', async () => {
+			vi.useFakeTimers()
+			for (const down of [[{ name: 'npm', status: 'exited' }], null]) {
+				const vm = restarting([down, running])
+				const waiting = AppSection.methods.waitForApp.call(vm, 'npm', 'restart')
+				await vi.advanceTimersByTimeAsync(4000)
+				await expect(waiting).resolves.toBeUndefined()
+			}
+			vi.useRealTimers()
+		})
+
+		it('says why when the box reports the restart failed', async () => {
+			vi.useFakeTimers()
+			const vm = restarting([running], { npm: { error: 'port 81 is taken' } })
+			const waiting = AppSection.methods.waitForApp.call(vm, 'npm', 'restart').catch(error => error.message)
+			await vi.advanceTimersByTimeAsync(2000)
+			expect(await waiting).toBe('port 81 is taken')
+			vi.useRealTimers()
+		})
+	})
+
 	it('gives up on an app that does not get there, saying so', async () => {
 		vi.useFakeTimers()
-		const vm = { unmounting: false, readGrid: AppSection.methods.readGrid, $t: (key, params) => key.replace('{seconds}', params.seconds), $openAPI: { appGrid: { getAppGrid: () => Promise.resolve({ data: { data: [{ name: 'plex', status: 'exited' }] } }) } } }
+		const vm = { unmounting: false, restartNews: {}, readGrid: AppSection.methods.readGrid, $t: (key, params) => key.replace('{seconds}', params.seconds), $openAPI: { appGrid: { getAppGrid: () => Promise.resolve({ data: { data: [{ name: 'plex', status: 'exited' }] } }) } } }
 		const waiting = AppSection.methods.waitForApp.call(vm, 'plex', 'start').catch(error => error.message)
 		await vi.advanceTimersByTimeAsync(91000)
 		expect(await waiting).toBe('It did not get there within 90 s: its logs may say why.')

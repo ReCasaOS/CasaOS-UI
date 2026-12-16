@@ -469,6 +469,8 @@ export default {
 			groupsRead: false,
 			// the last start, stop or restart of each group, by id: { action, apps, skipped, started, finished, lines }
 			groupRuns: {},
+			// what the box said of a restart it was asked here, by app name: { ended, error } (CasaOS#327)
+			restartNews: {},
 			groupActions: [{ id: 'start', label: 'Start all' }, { id: 'stop', label: 'Stop all' }, { id: 'restart', label: 'Restart all' }],
 			// compact grid: the bytes each app's containers use, by app name
 			memory: {},
@@ -868,9 +870,12 @@ export default {
 			run.started = true
 			try {
 				await runGroupAction(run.apps, run.action, {
-					call: (name, action) => this.$openAPI.appManagement.compose.setComposeAppStatus(name, action),
+					call: (name, action) => {
+						delete this.restartNews[name]
+						return this.$openAPI.appManagement.compose.setComposeAppStatus(name, action)
+					},
 					settled: (name, action) => this.waitForApp(name, action),
-					statusOf: name => this.readGrid().then(apps => apps.find(item => item.name === name)?.status),
+					statusOf: name => this.readGrid().then(apps => apps?.find(item => item.name === name)?.status),
 					aborted: () => this.unmounting,
 				}, run.lines)
 			} finally {
@@ -880,20 +885,30 @@ export default {
 		},
 
 		// The route answers before the app has moved: the grid is read again until the app got there, for a while.
+		// A restarting app still reads running, so a restart counts as over only once the box said it ended (its
+		// app:restart-end event), or the grid saw the app down, or the box was out of reach (the page went through it).
 		async waitForApp(name, action) {
 			const deadline = Date.now() + GROUP_ACTION_WAIT_MS
+			let wentDown = false
 			while (Date.now() < deadline && !this.unmounting) {
 				await new Promise(resolve => setTimeout(resolve, GROUP_ACTION_POLL_MS))
-				const app = (await this.readGrid()).find(item => item.name === name)
-				if (app && reached(action, app.status)) {
+				const apps = await this.readGrid()
+				const news = this.restartNews[name]
+				if (action === 'restart' && news?.error) {
+					throw new Error(news.error)
+				}
+				const app = apps?.find(item => item.name === name)
+				wentDown ||= !apps || (app && app.status !== 'running')
+				if (app && reached(action, app.status) && (action !== 'restart' || news?.ended || wentDown)) {
 					return
 				}
 			}
 			throw new Error(this.$t('It did not get there within {seconds} s: its logs may say why.', { seconds: GROUP_ACTION_WAIT_MS / 1000 }))
 		},
 
+		// the apps of the grid, or null when the box could not be read
 		readGrid() {
-			return this.$openAPI.appGrid.getAppGrid().then(res => res.data.data || []).catch(() => [])
+			return this.$openAPI.appGrid.getAppGrid().then(res => res.data.data || []).catch(() => null)
 		},
 
 		// the window of Update every app, with only the apps of the group ticked
@@ -1634,6 +1649,14 @@ export default {
 			showEl?.scrollIntoView({ behavior: 'smooth', block: 'end' })
 		},
 
+		// only the restarts a group run asked for are followed: the run clears the app's news before asking
+		noteRestart(res, news) {
+			const name = res?.Properties?.['app:name']
+			if (name) {
+				this.restartNews[name] = { ...this.restartNews[name], ...news }
+			}
+		},
+
 		messageBusToast(message, type) {
 			const duration = 5000
 			this.$buefy.toast.open({
@@ -1644,6 +1667,12 @@ export default {
 		},
 	},
 	sockets: {
+		'app:restart-end': function (res) {
+			this.noteRestart(res, { ended: true })
+		},
+		'app:restart-error': function (res) {
+			this.noteRestart(res, { error: res.Properties?.message || 'restart failed' })
+		},
 		// the scan module scans the images an app just started to run: see vulnScan.followRescan
 		'app:install-end': function () {
 			followRescan()

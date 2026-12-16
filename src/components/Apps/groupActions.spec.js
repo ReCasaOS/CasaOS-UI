@@ -47,11 +47,11 @@ describe('the actions on a whole group (CasaOS#327)', () => {
 		expect(lines.map(line => line.state)).toEqual(['unchanged', 'done'])
 	})
 
-	it('restarts an app as a stop then a start, each waited for, and only starts one that was stopped', async () => {
+	it('restarts an app with the one request a card sends, and waits for it before the next', async () => {
 		const asked = []
 		const io = { call: async (name, step) => asked.push(`${step} ${name}`), settled: async (name, step) => asked.push(`wait ${step} ${name}`) }
 		await runGroupAction([app('db', 'running'), app('web', 'exited')], 'restart', io)
-		expect(asked).toEqual(['stop db', 'wait stop db', 'start db', 'wait start db', 'start web', 'wait start web'])
+		expect(asked).toEqual(['restart db', 'wait restart db', 'restart web', 'wait restart web'])
 	})
 
 	it('reads each app\'s status again before asking it, the list may be old', async () => {

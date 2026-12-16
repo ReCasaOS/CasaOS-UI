@@ -5057,5 +5057,6 @@
   "Stop all": "Tout arrêter",
   "Restart all": "Tout redémarrer",
   "Update…": "Mettre à jour…",
-  "It did not get there within {seconds} s: its logs may say why.": "Elle n'y est pas arrivée en {seconds} s : ses journaux peuvent dire pourquoi."
+  "It did not get there within {seconds} s: its logs may say why.": "Elle n'y est pas arrivée en {seconds} s : ses journaux peuvent dire pourquoi.",
+  "If this dashboard is reached through one of these apps (a reverse proxy, a VPN, a tunnel), this page loses the box while it is down.": "Si ce tableau de bord passe par une de ces applications (un proxy inverse, un VPN, un tunnel), cette page perd la box tant qu'elle est arrêtée."
 }

@@ -284,7 +284,11 @@ function setStatus(state, name, action) {
 	if (name === 'immich') {
 		return { status: 500, body: { message: 'stub: immich refuses to change its state' } }
 	}
-	state.status.set(name, action === 'stop' ? 'exited' : 'running')
+	state.status.set(name, action === 'start' ? 'running' : 'exited')
+	if (action === 'restart') {
+		// down for a moment, as a real restart, so the dashboard can see it go and come back
+		setTimeout(() => state.status.set(name, 'running'), 3000).unref?.()
+	}
 	return { status: 200, body: { message: 'compose app status is being changed asynchronously' } }
 }
 
