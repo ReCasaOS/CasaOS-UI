@@ -3,6 +3,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import events from '@/events/events'
 import i18n from '@/plugins/i18n'
 import { fleetApi } from '@/service/fleet'
 import FleetPage from './FleetPage.vue'
@@ -478,7 +479,7 @@ describe('the Fleet page', () => {
 
 		it('asks first, with the boxes left behind and the alert channels, then hands over', async () => {
 			fleetApi.handover.mockResolvedValue({})
-			fleetView([{ ...A, self: true, ...HANDS }, { ...B, name: 'Shop <i>', ...HANDS }, { id: 'c', name: 'Attic', online: false, ...HANDS }, { id: 'd', name: 'Barn', online: true }])
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, name: 'Shop <i>', ...HANDS }, { id: 'c', name: 'Attic', online: false, ...HANDS }, { id: 'd', name: 'Barn', online: true }, { id: 'e', name: 'Cellar', online: false }])
 			await mountPage()
 			wrapper.findComponent({ name: 'OverviewTab' }).vm.confirmHandover(wrapper.findComponent({ name: 'OverviewTab' }).vm.rows.find(r => r.id === 'b'))
 			await flushPromises()
@@ -486,7 +487,8 @@ describe('the Fleet page', () => {
 			expect(dialog.textContent).toContain('Make Shop <i> the master?')
 			expect(dialog.querySelector('.media-content i')).toBeNull()
 			expect(dialog.textContent).toContain('these boxes follow when they come back: Attic')
-			expect(dialog.textContent).toContain('stay behind until they get a new code: Barn')
+			// offline and too old: behind as well, not among the boxes that follow
+			expect(dialog.textContent).toContain('stay behind until they get a new code: Barn, Cellar')
 			expect(dialog.textContent).toContain('The alert channels of this box are not copied')
 			// Cancel has the focus: Enter alone does not hand the fleet over
 			expect(document.activeElement.textContent).toContain('Cancel')
@@ -515,6 +517,18 @@ describe('the Fleet page', () => {
 			await flushPromises()
 			expect(notes()).toHaveLength(1)
 			expect(notes()[0]).toContain('The list of boxes came back with a backup: it is as it was on')
+		})
+
+		it('has the dashboard read the fleet again once this box stepped down', async () => {
+			const bus = { $emit: vi.fn(), $on: vi.fn(), $off: vi.fn() }
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], { handover: { to: 'b', to_name: 'Shop', step: 'committed' } })
+			wrapper = mount(FleetPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $EventBus: bus } } })
+			await flushPromises()
+			expect(bus.$emit).not.toHaveBeenCalled()
+			fleetApi.status.mockResolvedValue({ data: { data: { role: 'member', member: { master_url: 'https://shop', moved: { to: 'Shop', url: 'https://shop', waiting: 0, total: 1 } } } } })
+			wrapper.findComponent({ name: 'OverviewTab' }).vm.poller.now()
+			await flushPromises()
+			expect(bus.$emit).toHaveBeenCalledWith(events.FLEET_CHANGED)
 		})
 
 		it('tells the previous master where the fleet went and how many boxes followed', async () => {

@@ -5030,7 +5030,7 @@
   "A change of master is under way": "Un changement de master est en cours",
   "The box is offline": "La box est hors ligne",
   "Update ReCasaOS on it first": "Mettez d'abord ReCasaOS à jour sur elle",
-  "{name} becomes the master of this fleet, and this box one of its boxes. The Fleet page then opens on {name}.": "{name} devient le master de cette flotte, et cette box l'une de ses box. La page Flotte s'ouvre alors sur {name}.",
+  "{name} becomes the master of this fleet, and this box one of its boxes. The Fleet page is then on {name}: a link to it shows here.": "{name} devient le master de cette flotte, et cette box l'une de ses box. La page Flotte est alors sur {name} : un lien vers elle s'affiche ici.",
   "Offline now, these boxes follow when they come back: {names}": "Hors ligne en ce moment, ces box suivront à leur retour : {names}",
   "Too old to follow, these boxes stay behind until they get a new code: {names}": "Trop anciennes pour suivre, ces box restent en arrière jusqu'à ce qu'elles reçoivent un nouveau code : {names}",
   "The alert channels of this box are not copied: set them again on {name}.": "Les canaux d'alerte de cette box ne sont pas copiés : réglez-les de nouveau sur {name}.",

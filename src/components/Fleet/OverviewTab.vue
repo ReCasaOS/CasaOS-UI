@@ -196,11 +196,13 @@
 <script>
 import escape from 'lodash/escape'
 import { cpuFrequency } from '@/components/dashboard/healthTiles'
+import events from '@/events/events'
 import { renderSize } from '@/mixins/file_utils'
 import { fleetApi } from '@/service/fleet'
 import AddBoxDialog from './AddBoxDialog.vue'
 import BoxStatsDialog from './BoxStatsDialog.vue'
 import { actions } from './bulk'
+import { forgetFleet } from './entry'
 import { backupNotes, BOX_FILTERS, filterBoxes, fleetNotes, fleetSummary, overviewRow, sortBoxes } from './fleetData'
 import { SUPPORT_WORDS } from './fleetWords'
 import tabMixin from './tabMixin'
@@ -264,6 +266,13 @@ export default {
 		},
 	},
 	watch: {
+		// this box handed the role over: the dashboard's Fleet entries read the fleet again
+		fleet(now, before) {
+			if (before?.role === 'master' && now?.role === 'member') {
+				forgetFleet()
+				this.$EventBus?.$emit(events.FLEET_CHANGED)
+			}
+		},
 		// a box back with another version is no longer updating
 		rows(rows) {
 			for (const row of rows) {
@@ -433,11 +442,12 @@ export default {
 		// asked first, with what the change leaves behind: the boxes away, the boxes too old, the alert channels
 		confirmHandover(row) {
 			const others = this.rows.filter(r => !r.self && r.id !== row.id)
-			const away = others.filter(r => !r.online)
-			const old = others.filter(r => r.online && !r.canHandover)
+			// a core too old to follow stays behind, online or not
+			const away = others.filter(r => !r.online && r.canHandover)
+			const old = others.filter(r => !r.canHandover)
 			this.$buefy.dialog.confirm({
 				title: this.$t('Make {name} the master?', { name: row.name }),
-				message: `<p class="mb-2">${this.$t('{name} becomes the master of this fleet, and this box one of its boxes. The Fleet page then opens on {name}.', { name: escape(row.name) })}</p>${
+				message: `<p class="mb-2">${this.$t('{name} becomes the master of this fleet, and this box one of its boxes. The Fleet page is then on {name}: a link to it shows here.', { name: escape(row.name) })}</p>${
 					away.length ? `<p class="mb-2">${this.$t('Offline now, these boxes follow when they come back: {names}', { names: away.map(r => escape(r.name)).join(', ') })}</p>` : ''
 				}${old.length ? `<p class="mb-2">${this.$t('Too old to follow, these boxes stay behind until they get a new code: {names}', { names: old.map(r => escape(r.name)).join(', ') })}</p>` : ''
 				}<p>${this.$t('The alert channels of this box are not copied: set them again on {name}.', { name: escape(row.name) })}</p>`,

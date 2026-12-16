@@ -4937,7 +4937,7 @@
   "A change of master is under way": "Uma mudança de principal está em curso",
   "The box is offline": "A máquina está offline",
   "Update ReCasaOS on it first": "Atualize primeiro o ReCasaOS nela",
-  "{name} becomes the master of this fleet, and this box one of its boxes. The Fleet page then opens on {name}.": "{name} torna-se a principal desta frota, e esta máquina uma das suas máquinas. A página Frota abre então em {name}.",
+  "{name} becomes the master of this fleet, and this box one of its boxes. The Fleet page is then on {name}: a link to it shows here.": "{name} torna-se a principal desta frota, e esta máquina uma das suas máquinas. A página Frota fica então em {name}: um link para ela aparece aqui.",
   "Offline now, these boxes follow when they come back: {names}": "Offline agora, estas máquinas seguem quando voltarem: {names}",
   "Too old to follow, these boxes stay behind until they get a new code: {names}": "Antigas demais para seguir, estas máquinas ficam para trás até receberem um novo código: {names}",
   "The alert channels of this box are not copied: set them again on {name}.": "Os canais de alerta desta máquina não são copiados: configure-os de novo em {name}.",

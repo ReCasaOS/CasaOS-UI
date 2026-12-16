@@ -5029,7 +5029,7 @@
   "A change of master is under way": "A change of master is under way",
   "The box is offline": "The box is offline",
   "Update ReCasaOS on it first": "Update ReCasaOS on it first",
-  "{name} becomes the master of this fleet, and this box one of its boxes. The Fleet page then opens on {name}.": "{name} becomes the master of this fleet, and this box one of its boxes. The Fleet page then opens on {name}.",
+  "{name} becomes the master of this fleet, and this box one of its boxes. The Fleet page is then on {name}: a link to it shows here.": "{name} becomes the master of this fleet, and this box one of its boxes. The Fleet page is then on {name}: a link to it shows here.",
   "Offline now, these boxes follow when they come back: {names}": "Offline now, these boxes follow when they come back: {names}",
   "Too old to follow, these boxes stay behind until they get a new code: {names}": "Too old to follow, these boxes stay behind until they get a new code: {names}",
   "The alert channels of this box are not copied: set them again on {name}.": "The alert channels of this box are not copied: set them again on {name}.",
