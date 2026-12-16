@@ -201,7 +201,7 @@ import { fleetApi } from '@/service/fleet'
 import AddBoxDialog from './AddBoxDialog.vue'
 import BoxStatsDialog from './BoxStatsDialog.vue'
 import { actions } from './bulk'
-import { BOX_FILTERS, filterBoxes, fleetNotes, fleetSummary, overviewRow, sortBoxes } from './fleetData'
+import { backupNotes, BOX_FILTERS, filterBoxes, fleetNotes, fleetSummary, overviewRow, sortBoxes } from './fleetData'
 import { SUPPORT_WORDS } from './fleetWords'
 import tabMixin from './tabMixin'
 
@@ -229,6 +229,8 @@ export default {
 			sort: 'name',
 			// the notes the owner closed, by key: kept in the browser
 			dismissed: readDismissed(),
+			// this box's own backup runs (GET /backup/runs), for what the list of boxes can be restored from; null unread
+			runs: null,
 			meters: [
 				{ field: 'cpu', label: 'CPU' },
 				{ field: 'mem', label: 'Memory' },
@@ -258,7 +260,7 @@ export default {
 			return this.fleet?.master?.handover || null
 		},
 		notes() {
-			return fleetNotes(this.fleet, this.rows, this.$t).filter(n => !n.dismiss || !this.dismissed.includes(n.dismiss))
+			return [...fleetNotes(this.fleet, this.rows, this.$t), ...backupNotes(this.runs, this.fleet, this.$t, Date.now())].filter(n => !n.dismiss || !this.dismissed.includes(n.dismiss))
 		},
 	},
 	watch: {
@@ -270,6 +272,12 @@ export default {
 				}
 			}
 		},
+	},
+	created() {
+		// read once: a backup or a restore of this box does not happen under the page
+		this.$api?.backup?.getRuns().then((res) => {
+			this.runs = Array.isArray(res?.data?.data) ? res.data.data : []
+		}, () => {})
 	},
 	methods: {
 		build(box, answers) {

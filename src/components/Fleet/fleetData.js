@@ -293,3 +293,28 @@ export function fleetNotes(fleet, rows, t) {
 	}
 	return notes
 }
+
+const SYSTEM = 'casaos-system'
+const MONTH_MS = 30 * 24 * 3600 * 1000
+
+// What the Fleet page says about this box's own backups, on a master: the list of boxes came back from a backup
+// (a whole-box restore says `fleet_as_of`), and no recent backup of this box holds the list as it is now.
+// Runs that could not be read (null) say nothing.
+export function backupNotes(runs, fleet, t, now) {
+	if (fleet?.role !== 'master' || !Array.isArray(runs)) {
+		return []
+	}
+	const own = runs.filter(run => run?.app === SYSTEM && !run.error)
+	const notes = []
+	const restored = own.find(run => run.restore)
+	if (restored?.fleet_as_of) {
+		notes.push({ key: 'as-of', type: 'is-warning', text: t('The list of boxes came back with a backup: it is as it was on {date}. Check it, and give a new code to a box added since.', { date: new Date(restored.fleet_as_of).toLocaleString() }), dismiss: `as-of:${text(restored.started_at)}` })
+	}
+	const last = own.find(run => !run.restore)
+	const at = last ? Date.parse(last.started_at) : Number.NaN
+	const received = Date.parse(fleet.master?.received?.at ?? '')
+	if (!(at > 0) || now - at > MONTH_MS || at < received) {
+		notes.push({ key: 'backup', type: 'is-warning', text: t('No recent backup of this box holds the list of boxes: back this box up, so that the fleet can come back with it.'), dismiss: `backup:${text(last?.started_at) || 'none'}` })
+	}
+	return notes
+}

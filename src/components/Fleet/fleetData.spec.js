@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
-import { CONTAINER_FILTERS, containerRows, countRows, failureCode, filterBoxes, fleetSummary, groupByBox, overviewRow, sortBoxes, sortRows, updatesRow, VM_FILTERS, vmRows } from './fleetData'
+import { backupNotes, CONTAINER_FILTERS, containerRows, countRows, failureCode, filterBoxes, fleetSummary, groupByBox, overviewRow, sortBoxes, sortRows, updatesRow, VM_FILTERS, vmRows } from './fleetData'
 
 // the payload of each route, as the box sends it under `data`
 const ok = data => ({ ok: true, data })
@@ -225,5 +225,31 @@ describe('the address of a box in its row', () => {
 		for (const url of ['javascript:alert(document.domain)', 'data:text/html,<script>alert(1)</script>', ' javascript:alert(1)', 'home.example', 7, null]) {
 			expect(overviewRow({ ...box, url }, all()).url, String(url)).toBe('')
 		}
+	})
+})
+
+describe('the notes about this box\'s backups', () => {
+	const t = (key, params) => key.replace(/\{(\w+)\}/g, (_, k) => params?.[k] ?? '')
+	const MASTER = { role: 'master', master: {} }
+	const NOW = Date.parse('2026-12-16T12:00:00Z')
+	const run = fields => ({ app: 'casaos-system', started_at: '2026-12-10T03:00:00Z', ...fields })
+
+	it('say nothing when the runs were not read, or on a box that is not a master', () => {
+		expect(backupNotes(null, MASTER, t, NOW)).toEqual([])
+		expect(backupNotes([], { role: 'member' }, t, NOW)).toEqual([])
+	})
+
+	it('ask for a backup when there is none, an old one, or one older than the change of master', () => {
+		expect(backupNotes([], MASTER, t, NOW).map(n => n.key)).toEqual(['backup'])
+		expect(backupNotes([run({ started_at: '2026-10-01T03:00:00Z' })], MASTER, t, NOW).map(n => n.key)).toEqual(['backup'])
+		expect(backupNotes([run({ error: 'failed' })], MASTER, t, NOW).map(n => n.key)).toEqual(['backup'])
+		expect(backupNotes([run()], { role: 'master', master: { received: { at: '2026-12-12T00:00:00Z' } } }, t, NOW).map(n => n.key)).toEqual(['backup'])
+		expect(backupNotes([run(), run({ app: 'jellyfin', started_at: '2026-12-15T03:00:00Z' })], MASTER, t, NOW)).toEqual([])
+	})
+
+	it('say the list of boxes came back from a backup, as of its date', () => {
+		const notes = backupNotes([run({ restore: true, started_at: '2026-12-15T09:00:00Z', fleet_as_of: '2026-12-01T03:00:00Z' }), run()], MASTER, t, NOW)
+		expect(notes.map(n => n.key)).toEqual(['as-of'])
+		expect(notes[0].dismiss).toBe('as-of:2026-12-15T09:00:00Z')
 	})
 })

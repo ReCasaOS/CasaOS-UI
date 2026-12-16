@@ -508,6 +508,15 @@ describe('the Fleet page', () => {
 			expect(item('Make it the master')[0].classList.contains('is-disabled')).toBe(false)
 		})
 
+		it('says the list came back with a backup, from this box\'s own runs', async () => {
+			const getRuns = vi.fn().mockResolvedValue({ data: { data: [{ app: 'casaos-system', restore: true, started_at: '2026-12-15T09:00:00Z', fleet_as_of: '2026-12-01T03:00:00Z' }, { app: 'casaos-system', started_at: new Date().toISOString() }] } })
+			fleetView([A, B])
+			wrapper = mount(FleetPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $api: { backup: { getRuns } } } } })
+			await flushPromises()
+			expect(notes()).toHaveLength(1)
+			expect(notes()[0]).toContain('The list of boxes came back with a backup: it is as it was on')
+		})
+
 		it('tells the previous master where the fleet went and how many boxes followed', async () => {
 			fleetApi.status.mockResolvedValue({ data: { data: { role: 'member', member: { master_url: 'https://shop', moved: { to: 'Shop', url: 'https://shop', waiting: 1, total: 3 } } } } })
 			await mountPage()

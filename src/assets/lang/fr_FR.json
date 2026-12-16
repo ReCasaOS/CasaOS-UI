@@ -5044,5 +5044,7 @@
   "Renewing the fleet's secret at the relay failed: it is tried again.": "Le renouvellement du secret de la flotte au relais a échoué : il sera retenté.",
   "One box stayed with the previous master: give it a new code, or remove it.": "Une box est restée avec l'ancien master : donnez-lui un nouveau code, ou retirez-la.",
   "{n} boxes stayed with the previous master: give them a new code, or remove them.": "{n} box sont restées avec l'ancien master : donnez-leur un nouveau code, ou retirez-les.",
-  "Follows {name}, the fleet's new master, since {time}.": "Suit {name}, le nouveau master de la flotte, depuis le {time}."
+  "Follows {name}, the fleet's new master, since {time}.": "Suit {name}, le nouveau master de la flotte, depuis le {time}.",
+  "The list of boxes came back with a backup: it is as it was on {date}. Check it, and give a new code to a box added since.": "La liste des box est revenue avec une sauvegarde : elle est telle qu'au {date}. Vérifiez-la, et donnez un nouveau code à une box ajoutée depuis.",
+  "No recent backup of this box holds the list of boxes: back this box up, so that the fleet can come back with it.": "Aucune sauvegarde récente de cette box ne contient la liste des box : sauvegardez cette box, pour que la flotte puisse revenir avec elle."
 }

@@ -4951,5 +4951,7 @@
   "Renewing the fleet's secret at the relay failed: it is tried again.": "A renovação do segredo da frota no servidor de retransmissão falhou: será tentada de novo.",
   "One box stayed with the previous master: give it a new code, or remove it.": "Uma máquina ficou com a principal anterior: dê-lhe um novo código ou remova-a.",
   "{n} boxes stayed with the previous master: give them a new code, or remove them.": "{n} máquinas ficaram com a principal anterior: dê-lhes um novo código ou remova-as.",
-  "Follows {name}, the fleet's new master, since {time}.": "Segue {name}, a nova principal da frota, desde {time}."
+  "Follows {name}, the fleet's new master, since {time}.": "Segue {name}, a nova principal da frota, desde {time}.",
+  "The list of boxes came back with a backup: it is as it was on {date}. Check it, and give a new code to a box added since.": "A lista de máquinas voltou com um backup: está como estava em {date}. Verifique-a e dê um novo código a uma máquina adicionada desde então.",
+  "No recent backup of this box holds the list of boxes: back this box up, so that the fleet can come back with it.": "Nenhum backup recente desta máquina contém a lista de máquinas: faça backup desta máquina, para que a frota possa voltar com ela."
 }
