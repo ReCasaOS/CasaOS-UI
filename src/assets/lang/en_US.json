@@ -5057,5 +5057,16 @@
   "Restart all": "Restart all",
   "Update…": "Update…",
   "It did not get there within {seconds} s: its logs may say why.": "It did not get there within {seconds} s: its logs may say why.",
-  "If this dashboard is reached through one of these apps (a reverse proxy, a VPN, a tunnel), this page loses the box while it is down.": "If this dashboard is reached through one of these apps (a reverse proxy, a VPN, a tunnel), this page loses the box while it is down."
+  "If this dashboard is reached through one of these apps (a reverse proxy, a VPN, a tunnel), this page loses the box while it is down.": "If this dashboard is reached through one of these apps (a reverse proxy, a VPN, a tunnel), this page loses the box while it is down.",
+  "Add from the box": "Add from the box",
+  "A device ticked here gives the app direct access to that hardware.": "A device ticked here gives the app direct access to that hardware.",
+  "The box has no device to offer.": "The box has no device to offer.",
+  "Video": "Video",
+  "DMA buffers": "DMA buffers",
+  "Serial and USB": "Serial and USB",
+  "Other accelerators": "Other accelerators",
+  "Also adds the group {gid} ({group}).": "Also adds the group {gid} ({group}).",
+  "Also adds the group {gid}.": "Also adds the group {gid}.",
+  "Add the group {gid} ({group})": "Add the group {gid} ({group})",
+  "Add the group {gid}": "Add the group {gid}"
 }

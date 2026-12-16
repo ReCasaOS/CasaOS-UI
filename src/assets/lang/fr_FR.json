@@ -5058,5 +5058,16 @@
   "Restart all": "Tout redémarrer",
   "Update…": "Mettre à jour…",
   "It did not get there within {seconds} s: its logs may say why.": "Elle n'y est pas arrivée en {seconds} s : ses journaux peuvent dire pourquoi.",
-  "If this dashboard is reached through one of these apps (a reverse proxy, a VPN, a tunnel), this page loses the box while it is down.": "Si ce tableau de bord passe par une de ces applications (un proxy inverse, un VPN, un tunnel), cette page perd la box tant qu'elle est arrêtée."
+  "If this dashboard is reached through one of these apps (a reverse proxy, a VPN, a tunnel), this page loses the box while it is down.": "Si ce tableau de bord passe par une de ces applications (un proxy inverse, un VPN, un tunnel), cette page perd la box tant qu'elle est arrêtée.",
+  "Add from the box": "Ajouter depuis la box",
+  "A device ticked here gives the app direct access to that hardware.": "Un périphérique coché ici donne à l'application un accès direct à ce matériel.",
+  "The box has no device to offer.": "La box n'a aucun périphérique à proposer.",
+  "Video": "Vidéo",
+  "DMA buffers": "Tampons DMA",
+  "Serial and USB": "Série et USB",
+  "Other accelerators": "Autres accélérateurs",
+  "Also adds the group {gid} ({group}).": "Ajoute aussi le groupe {gid} ({group}).",
+  "Also adds the group {gid}.": "Ajoute aussi le groupe {gid}.",
+  "Add the group {gid} ({group})": "Ajouter le groupe {gid} ({group})",
+  "Add the group {gid}": "Ajouter le groupe {gid}"
 }

@@ -13,6 +13,7 @@ import fleetStatus from './fleetStatus.js'
 import folder from './folder.js'
 import gitApps from './gitApps.js'
 import gpu from './gpu.js'
+import hostDevices from './hostDevices.js'
 import image from './image.js'
 import local_storage from './local_storage.js'
 import port from './port.js'
@@ -34,6 +35,7 @@ export default {
 	updates,
 	gitApps,
 	gpu,
+	hostDevices,
 	container,
 	webFrame,
 	// Files
