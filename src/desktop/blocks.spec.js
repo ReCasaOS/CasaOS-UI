@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellsUnder, placeAt, placeStyle, shownPlace } from './blocks'
+import { cellsUnder, onLastColumn, placeAt, placeStyle, shownPlace } from './blocks'
 
 describe('the cells a block covers', () => {
 	it('are every cell its box touches, even in part', () => {
@@ -40,5 +40,40 @@ describe('a moved block', () => {
 		// wider than the window: at its left edge
 		expect(shownPlace(place, { w: 2000, h: 10 }, 13, 5)).toEqual({ col: 0, row: 4 })
 		expect(place).toEqual({ col: 10, row: 4 })
+	})
+})
+
+describe('a block on its last column', () => {
+	const size = { w: 356, h: 230 } // 4 columns
+	const flush = { right: '64px', left: 'auto', top: '146px' }
+
+	it('is drawn flush right, at the margin its CSS gives it', () => {
+		const shown = shownPlace({ col: 12, row: 1 }, size, 13, 5)
+		expect(onLastColumn(shown, size, 13)).toBe(true)
+		expect(placeStyle(shown, true)).toEqual(flush)
+	})
+
+	it('is drawn from the left one column before', () => {
+		const shown = shownPlace({ col: 8, row: 1 }, size, 13, 5)
+		expect(onLastColumn(shown, size, 13)).toBe(false)
+		expect(placeStyle(shown)).toEqual({ left: '872px', top: '146px', right: 'auto' })
+	})
+
+	it('depends on the block\'s width: a narrow one has its own last column', () => {
+		const narrow = { w: 100, h: 50 } // 1 column
+		expect(onLastColumn({ col: 12 }, narrow, 13)).toBe(true)
+		expect(onLastColumn({ col: 9 }, narrow, 13)).toBe(false)
+	})
+
+	it('is never flush right while not measured', () => {
+		expect(onLastColumn({ col: 13 }, { w: 0, h: 0 }, 13)).toBe(false)
+	})
+
+	it('covers the cells under its real box, as measured', () => {
+		// 1440 px window, 13 columns: flush right at 64 px, the panel's left is 1440 - 64 - 356 = 1020
+		const cells = cellsUnder({ x: 1020, y: 146, w: 356, h: 230 })
+		expect(cells).toContain('12:1')
+		expect(cells).toContain('9:1')
+		expect(cells).not.toContain('8:1')
 	})
 })

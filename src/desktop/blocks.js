@@ -11,6 +11,8 @@ export const WIDE = 1100
 // the grid's first cell (ui/DesktopGrid.vue .dk-grid)
 const LEFT = 24
 const TOP = 28
+// the right margin of the clock and of the This box panel where their CSS puts them; a block on its last column is drawn flush right at it
+export const RIGHT = 64
 
 const key = (col, row) => `${col}:${row}`
 
@@ -58,5 +60,18 @@ export function placeAt(x, y) {
 	return { col: Math.max(0, Math.round((x - LEFT) / CELL_W)), row: Math.max(0, Math.round((y - TOP) / CELL_H)) }
 }
 
-// the block's top left on its cell, in place of its CSS corner
-export const placeStyle = ({ col, row }) => ({ left: `${LEFT + col * CELL_W}px`, top: `${TOP + row * CELL_H}px`, right: 'auto' })
+/**
+ * Whether a block sits on the last column it can take: drawn flush right, not on a cell's left edge,
+ * so it can reach the window's right side whatever the grid's leftover.
+ * @param {{col: number}} shown the cell it is drawn on (shownPlace)
+ * @param {{w: number}} size the block's size in px (0 while not measured)
+ * @param {number} cols columns of the window
+ * @returns {boolean} true on the last column
+ */
+export const onLastColumn = (shown, size, cols) => size.w > 0 && shown.col === cols - Math.ceil(size.w / CELL_W)
+
+// the block's top left on its cell, in place of its CSS corner; flush right on its last column
+export function placeStyle({ col, row }, flushRight = false) {
+	const top = `${TOP + row * CELL_H}px`
+	return flushRight ? { right: `${RIGHT}px`, left: 'auto', top } : { left: `${LEFT + col * CELL_W}px`, top, right: 'auto' }
+}
