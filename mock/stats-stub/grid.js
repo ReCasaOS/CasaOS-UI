@@ -266,7 +266,30 @@ export function newGridState(demo = false) {
 		cleanup: newCleanup(),
 		mcp: newMcp(),
 		widgets: newWidgets(),
+		// the state each app was put in by a start, stop or restart (CasaOS#327)
+		status: new Map(),
 	}
+}
+
+// PUT /v2/app_management/compose/{id}/status: the app takes its new state at once; immich refuses, so a group's
+// action can be seen failing for one app and going on for the others
+const COMPOSE_STATUS = /^\/v2\/app_management\/compose\/([^/]+)\/status$/
+function setStatus(state, name, action) {
+	if (!APPS.some(app => app.name === name)) {
+		return { status: 404, body: { message: `compose app \`${name}\` not found` } }
+	}
+	if (!['start', 'stop', 'restart'].includes(action)) {
+		return { status: 400, body: { message: 'invalid compose app status' } }
+	}
+	if (name === 'immich') {
+		return { status: 500, body: { message: 'stub: immich refuses to change its state' } }
+	}
+	state.status.set(name, action === 'start' ? 'running' : 'exited')
+	if (action === 'restart') {
+		// down for a moment, as a real restart, so the dashboard can see it go and come back
+		setTimeout(() => state.status.set(name, 'running'), 3000).unref?.()
+	}
+	return { status: 200, body: { message: 'compose app status is being changed asynchronously' } }
 }
 
 // /v1/share as the core answers it, on a box whose relay supports sharing: the tunnel is up once an app is shared
@@ -731,6 +754,18 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 	if (path.startsWith('/v1/share')) {
 		return share(verb, path, query, body, state)
 	}
+	// the plan of Update every app: two apps with a newer image; no run has been made since the service started
+	if (verb === 'GET' && path === '/v2/app_management/compose/updates') {
+		const plan = ['jellyfin', 'myspeed'].map(name => APPS.find(app => app.name === name)).map(app => ({ id: app.name, title: app.title.en_us, icon: '', kind: 'image', copy_room: true, copy_bytes: GIB, services: [{ name: app.name, from: app.image, to: app.image }] }))
+		return { status: 200, body: { data: { apps: plan } } }
+	}
+	if (verb === 'GET' && path === '/v2/app_management/compose/updates/run') {
+		return { status: 404, body: { message: 'no update run since the service started' } }
+	}
+	const composeStatus = verb === 'PUT' && path.match(COMPOSE_STATUS)
+	if (composeStatus) {
+		return setStatus(state, decodeURIComponent(composeStatus[1]), typeof body === 'string' ? body : body?.status)
+	}
 	const custom = path.match(CUSTOM)
 	if (custom) {
 		const key = decodeURIComponent(custom[1])
@@ -1069,7 +1104,7 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 		case '/v2/virt_management/images/downloads':
 			return { status: 200, body: { data: [] } }
 		case '/v2/app_management/web/appgrid':
-			return { status: 200, body: { data: APPS } }
+			return { status: 200, body: { data: APPS.map(app => state.status.has(app.name) ? { ...app, status: state.status.get(app.name) } : app) } }
 	}
 	const one = path.match(ONE_VM)
 	if (one) {

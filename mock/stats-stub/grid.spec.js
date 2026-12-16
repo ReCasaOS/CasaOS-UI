@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { handleGrid, newGridState } from './grid.js'
 
 // What the dashboard asks of a box to draw its home page, its app grid and the
@@ -373,5 +373,32 @@ describe('the stub of the private registries', () => {
 		expect(call('DELETE', null, { server: 'ghcr.io' }).status).toBe(200)
 		expect(call('DELETE', null, { server: 'ghcr.io' }).status).toBe(404)
 		expect(servers()).toEqual(['https://index.docker.io/v1/ me'])
+	})
+})
+
+describe('the stub of an app\'s start, stop and restart (CasaOS#327)', () => {
+	it('puts the app in its new state, and refuses for immich', () => {
+		const state = newGridState()
+		const call = (method, path, body) => handleGrid({ method, path, body }, state)
+		const status = name => call('GET', '/v2/app_management/web/appgrid').body.data.find(app => app.name === name).status
+
+		expect(call('PUT', '/v2/app_management/compose/plex/status', 'stop').status).toBe(200)
+		expect(status('plex')).toBe('exited')
+		expect(call('PUT', '/v2/app_management/compose/plex/status', 'start').status).toBe(200)
+		expect(status('plex')).toBe('running')
+		expect(call('PUT', '/v2/app_management/compose/immich/status', 'stop')).toEqual({ status: 500, body: { message: 'stub: immich refuses to change its state' } })
+		expect(call('PUT', '/v2/app_management/compose/nothere/status', 'stop').status).toBe(404)
+		expect(call('GET', '/v2/app_management/compose/updates').body.data.apps.map(app => app.id)).toEqual(['jellyfin', 'myspeed'])
+	})
+
+	it('takes an app down for a moment on a restart', () => {
+		vi.useFakeTimers()
+		const state = newGridState()
+		const status = () => handleGrid({ method: 'GET', path: '/v2/app_management/web/appgrid' }, state).body.data.find(app => app.name === 'plex').status
+		handleGrid({ method: 'PUT', path: '/v2/app_management/compose/plex/status', body: 'restart' }, state)
+		expect(status()).toBe('exited')
+		vi.advanceTimersByTime(3000)
+		expect(status()).toBe('running')
+		vi.useRealTimers()
 	})
 })

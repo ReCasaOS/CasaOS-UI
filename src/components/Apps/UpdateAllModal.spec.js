@@ -126,8 +126,9 @@ describe('an app with no room for the copy before its update', () => {
 	// $t fills the params in, so a sentence that lost them shows its braces
 	const $t = (key, params = {}) => key.replace(/\{(\w+)\}/g, (all, name) => params[name] ?? all)
 
-	async function openWith(start) {
+	async function openWith(start, props = {}) {
 		const wrapper = mount(UpdateAllModal, {
+			props,
 			global: {
 				mocks: { $t, $api: { updates: { run: noRun, plan, start } }, $EventBus: { $emit() {} } },
 				stubs: {
@@ -169,6 +170,17 @@ describe('an app with no room for the copy before its update', () => {
 		await startButton(wrapper).trigger('click')
 		await flushPromises()
 		expect(start).toHaveBeenCalledWith(['seerr'], [])
+		wrapper.unmount()
+	})
+
+	it('ticks only the apps of a dashboard group when opened for one (CasaOS#327)', async () => {
+		const start = vi.fn(() => Promise.resolve({ data: { data: { apps: [] } } }))
+		const wrapper = await openWith(start, { only: ['seerr', 'npm', 'gone'] })
+		await startButton(wrapper).trigger('click')
+		await flushPromises()
+		// npm has no room for its copy: unticked as ever unless let go without one
+		expect(start).toHaveBeenCalledWith(['seerr'], [])
+		expect(wrapper.vm.selected).toEqual(['seerr', 'npm'])
 		wrapper.unmount()
 	})
 
