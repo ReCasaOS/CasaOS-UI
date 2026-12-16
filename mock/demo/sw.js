@@ -10,36 +10,45 @@ const API = /^\/v[123]\//
 const HEADERS = { 'X-Demo': '1' }
 
 let state
-// a worker the browser stopped and started again picks up the box where it was
-const ready = loadState(KEY).catch(() => undefined).then((saved) => {
+// a worker the browser stopped and started again picks up the box where it was; a box it could not read is
+// never saved over: that worker answers from a fresh box it keeps in memory only
+let saving = true
+const ready = loadState(KEY).then(saved => saved, () => {
+	saving = false
+	return undefined
+}).then((saved) => {
 	state = saved ?? newDemoState()
 })
-const keep = () => saveState(KEY, state).catch(() => {})
+const keep = () => saving ? saveState(KEY, state) : Promise.resolve()
 
-function broadcast({ name, properties }) {
-	globalThis.clients.matchAll({ includeUncontrolled: true }).then(clients => clients.forEach(client => client.postMessage({ demoBus: name, Properties: properties })))
-	keep()
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+async function broadcast({ name, properties, delay = 0 }) {
+	await wait(delay)
+	const clients = await globalThis.clients.matchAll({ includeUncontrolled: true })
+	clients.forEach(client => client.postMessage({ demoBus: name, Properties: properties }))
+	await keep()
 }
 
-async function respond(request, url) {
+async function respond(request, url, event) {
 	await ready
 	const text = await request.text()
 	let body = null
 	if (text) {
 		try {
-			body = JSON.parse(text)
+			// a compose file (YAML) or a .env (text) stays text even when it reads as JSON
+			body = /yaml|text\/plain/.test(request.headers.get('content-type') ?? '') ? text : JSON.parse(text)
 		} catch {
-			// a compose file, a .env, a bare status word
+			// a .env, a bare status word
 			body = text
 		}
 	}
 	const out = answer({ method: request.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body, accept: request.headers.get('accept') ?? '' }, state)
 	if (request.method !== 'GET' && out.status < 400) {
-		keep()
+		// a save is answered once it is kept
+		await keep()
 	}
-	for (const event of out.events ?? []) {
-		setTimeout(broadcast, event.delay ?? 0, event)
-	}
+	// the worker lives until its events are sent
+	event.waitUntil(Promise.all((out.events ?? []).map(broadcast)).catch(() => {}))
 	const headers = { ...HEADERS, ...(out.unknown ? { 'X-Demo-Unknown': '1' } : {}) }
 	if (out.picture || out.asset) {
 		const picture = await fetch(out.asset ?? `/img/wallpaper/${out.picture}`)
@@ -58,5 +67,5 @@ globalThis.addEventListener('fetch', (event) => {
 	if (url.origin !== globalThis.location.origin || !API.test(url.pathname)) {
 		return
 	}
-	event.respondWith(respond(event.request, url).catch(error => new Response(JSON.stringify({ message: `demo: ${error.message}` }), { status: 500, headers: { ...HEADERS, 'Content-Type': 'application/json' } })))
+	event.respondWith(respond(event.request, url, event).catch(error => new Response(JSON.stringify({ message: `demo: ${error.message}` }), { status: 500, headers: { ...HEADERS, 'Content-Type': 'application/json' } })))
 })

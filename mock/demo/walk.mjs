@@ -11,7 +11,7 @@
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
-import { extname, join } from 'node:path'
+import { extname, join, resolve, sep } from 'node:path'
 import process from 'node:process'
 
 const require = createRequire(process.env.PLAYWRIGHT_FROM ? join(process.env.PLAYWRIGHT_FROM, 'package.json') : import.meta.url)
@@ -20,12 +20,17 @@ const pw = require('playwright-core')
 const ROOT = process.argv[2] ?? 'build/demo'
 const OUT = process.argv[3]
 const PORT = 8361
-const BASE = `http://localhost:${PORT}`
+const BASE = `http://127.0.0.1:${PORT}`
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ico': 'image/x-icon', '.webp': 'image/webp', '.gif': 'image/gif', '.ttf': 'font/ttf' }
 // the build as a static host serves it; an API call that reaches it fails the walk
 const server = createServer((req, res) => {
 	const url = new URL(req.url, BASE)
 	let path = join(ROOT, decodeURIComponent(url.pathname))
+	// nothing outside the build folder, whatever the path says
+	if (resolve(path) !== resolve(ROOT) && !resolve(path).startsWith(resolve(ROOT) + sep)) {
+		res.writeHead(403)
+		return res.end()
+	}
 	if (!existsSync(path) || statSync(path).isDirectory()) {
 		if (/^\/v[123]\//.test(url.pathname)) {
 			res.writeHead(404)
@@ -35,7 +40,7 @@ const server = createServer((req, res) => {
 	}
 	res.writeHead(200, { 'Content-Type': TYPES[extname(path)] || 'application/octet-stream' })
 	createReadStream(path).pipe(res)
-}).listen(PORT)
+}).listen(PORT, '127.0.0.1')
 const browser = await pw.chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-US' })
 const page = await context.newPage()

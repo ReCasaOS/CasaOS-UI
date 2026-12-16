@@ -187,6 +187,40 @@ describe('the public demo backend', () => {
 		expect(call(state, 'POST', '/v1/nothing')).toMatchObject({ status: 403, unknown: true, body: { message: 'not_in_demo' } })
 	})
 
+	it('keeps nothing from a check of the compose file or the .env (dry_run)', () => {
+		const state = newDemoState()
+		const app = '/v2/app_management/compose/jellyfin'
+		const before = call(state, 'GET', app, null, 'application/yaml').body
+		call(state, 'PUT', `${app}?dry_run=true`, 'name: draft\n')
+		call(state, 'PUT', `${app}/env?dry_run=true`, 'DRAFT=1\n')
+		expect(call(state, 'GET', app, null, 'application/yaml').body).toBe(before)
+		expect(call(state, 'GET', `${app}/env`).body).toBe('TZ=UTC\n')
+		call(state, 'PUT', app, 'name: kept\n')
+		expect(call(state, 'GET', app, null, 'application/yaml').body).toBe('name: kept\n')
+	})
+
+	it('refuses a compose file it cannot keep instead of answering a save', () => {
+		expect(call(newDemoState(), 'PUT', '/v2/app_management/compose/jellyfin', { name: 'jellyfin' }).status).toBe(400)
+	})
+
+	it('moves the update window as the box does', () => {
+		const state = newDemoState()
+		const view = call(state, 'PUT', '/v1/sys/autoupdate', { window_start: '01:00' }).body.data
+		expect(view.window).toEqual({ start: '01:00', end: '05:00' })
+		expect(view).not.toHaveProperty('window_start')
+		expect(call(state, 'GET', '/v1/sys/autoupdate').body.data.window.start).toBe('01:00')
+	})
+
+	it('answers what a visitor saved as saved, a fixture word too', () => {
+		const state = newDemoState()
+		const globals = '/v2/app_management/global'
+		expect(call(state, 'PUT', `${globals}/Bureau`, { value: 'Maison' }).status).toBe(200)
+		const listed = call(state, 'GET', globals).body.data.find(row => row.key === 'Bureau')
+		expect(listed.value).toBe('Maison')
+		call(state, 'DELETE', `${globals}/Bureau`)
+		expect(call(state, 'GET', globals).body.data.some(row => row.key === 'Bureau')).toBe(false)
+	})
+
 	it('shows the public none of the fixtures meant for tests', () => {
 		const state = newDemoState()
 		const seen = [...ANSWERED, ...APPS.flatMap(PER_APP), '/v2/virt_management/vms', '/v1/fleet', '/v1/sys/weather/search?q=x']

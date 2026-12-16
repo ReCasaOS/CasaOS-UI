@@ -1,10 +1,11 @@
 // The normal build carries no part of the public demo (CasaOS#362): no worker, no stub, no fake bus.
 // node mock/demo/check-build.mjs [build folder]; exits 1 and names what it found.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import process from 'node:process'
 
-const root = process.argv[2] ?? 'build/sysroot/var/lib/casaos/www'
+// the whole tree the release archives (tar build): a demo left in build/demo would ship with it
+const root = process.argv[2] ?? 'build'
 // strings only the demo's files hold: page.js, the banner, sw.js, backend.js and the stats stub
 const MARKERS = ['recasaos-demo-reloaded', 'data-demo-banner', 'demoBus', 'X-Demo-Unknown', 'Hello from the stub.', 'stub: immich refuses']
 
@@ -20,13 +21,14 @@ function* files(dir) {
 }
 
 const found = []
-if (!existsSync(join(root, 'index.html'))) {
+const all = existsSync(root) ? [...files(root)] : []
+if (!all.some(path => basename(path) === 'index.html')) {
 	found.push(`no index.html in ${root}: not a build`)
 }
-if (existsSync(join(root, 'sw.js'))) {
-	found.push('sw.js: the demo\'s service worker')
-}
-for (const path of existsSync(root) ? files(root) : []) {
+for (const path of all) {
+	if (basename(path) === 'sw.js') {
+		found.push(`${path}: the demo's service worker`)
+	}
 	const text = readFileSync(path, 'utf8')
 	for (const marker of MARKERS.filter(m => text.includes(m))) {
 		found.push(`${path}: "${marker}"`)

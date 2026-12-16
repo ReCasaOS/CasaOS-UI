@@ -75,6 +75,15 @@ describe('the demo page', () => {
 		expect(JSON.parse(Properties.sys_disk)).toEqual({ size: 1 })
 	})
 
+	it('never lowers the network counters from one tick to the next', () => {
+		const data = { cpu: { percent: 10 }, mem: { usedPercent: 40 }, sys_disk: {}, net: [{ name: 'eth0', bytesRecv: 5, bytesSent: 5 }] }
+		const read = tick => JSON.parse(utilizationEvent(data, tick).Properties.sys_net)[0]
+		for (let tick = 1; tick <= 20; tick++) {
+			expect(read(tick).bytesRecv).toBeGreaterThan(read(tick - 1).bytesRecv)
+			expect(read(tick).bytesSent).toBeGreaterThan(read(tick - 1).bytesSent)
+		}
+	})
+
 	it('passes the worker\'s events to the listeners, and the utilization on a timer', async () => {
 		vi.useFakeTimers()
 		const sw = fakeWorker()

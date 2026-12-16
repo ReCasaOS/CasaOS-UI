@@ -29,6 +29,14 @@ export async function waitForWorker(sw = navigator.serviceWorker, page = window)
 	page.sessionStorage.removeItem(RELOADED)
 }
 
+// a counter's total after `tick` ticks: each tick adds a positive step the wave shapes, so it never goes down
+// (the Network widget turns a drop into a false zero sample)
+function counter(start, step, tick, sign) {
+	let total = start
+	for (let k = 1; k <= tick; k++) total += step * (2 + sign * Math.sin(k / 3))
+	return total
+}
+
 // the figures of /v1/sys/utilization, moving a little each time, as the box's bus sends them every few seconds
 export function utilizationEvent(data, tick) {
 	const wave = Math.sin(tick / 3)
@@ -36,8 +44,8 @@ export function utilizationEvent(data, tick) {
 	const mem = { ...data.mem, usedPercent: Math.round(data.mem.usedPercent + 2 * wave) }
 	const net = (data.net ?? []).map(card => ({
 		...card,
-		bytesRecv: card.bytesRecv + tick * 2_400_000 * (2 + wave),
-		bytesSent: card.bytesSent + tick * 700_000 * (2 - wave),
+		bytesRecv: counter(card.bytesRecv, 2_400_000, tick, 1),
+		bytesSent: counter(card.bytesSent, 700_000, tick, -1),
 		time: Math.floor(Date.now() / 1000),
 	}))
 	return {

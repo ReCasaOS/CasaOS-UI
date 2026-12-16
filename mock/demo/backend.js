@@ -19,9 +19,9 @@ const COMPOSE_STATUS = /^\/v2\/app_management\/compose\/([^/]+)\/status$/
 
 export function newDemoState() {
 	return {
-		grid: newGridState(true),
+		grid: cleaned(newGridState(true)),
 		stats: { envelope: 'real', alerts: false, down: [], rules: new Map(), fleet: false, fleetCalls: [] },
-		demo: newDemoRoutes(),
+		demo: cleaned(newDemoRoutes()),
 	}
 }
 
@@ -58,19 +58,44 @@ export const PUBLIC = [
 	['Chalet', 'Cabin'],
 ]
 
+const publicText = text => PUBLIC.reduce((out, [from, to]) => out.replaceAll(from, to), text)
+// grid.js also answers some reads from fixed tables (users, weather, journal, VMs, relay): those answers are cleaned
+// as they leave. The others answer what the visitor saved, which is never rewritten.
+const FIXED = /^\/(?:v1\/users$|v1\/samba\/users$|v1\/sys\/weather|v1\/sys\/monitors|v1\/sys\/modules|v1\/fleet|v1\/share|v2\/virt_management\/vms)/
+
+// A read-only answer (stats, files) is cleaned as it leaves.
 function forThePublic(found) {
-	if (found.type || found.picture || found.asset || found.body === undefined) {
+	if (!found || found.type || found.picture || found.asset || found.body === undefined) {
 		return found
 	}
-	let text = JSON.stringify(found.body)
-	for (const [from, to] of PUBLIC) {
-		text = text.replaceAll(from, to)
-	}
-	return { ...found, body: JSON.parse(text) }
+	return { ...found, body: JSON.parse(publicText(JSON.stringify(found.body))) }
 }
 
-export function answer(request, state) {
-	return forThePublic(route(request, state))
+// The box's own fixtures are cleaned once, when the box is made: what a visitor saves later is answered as saved.
+function cleaned(value) {
+	if (typeof value === 'string') {
+		return publicText(value)
+	}
+	if (value instanceof Map) {
+		return new Map([...value].map(([key, item]) => [cleaned(key), cleaned(item)]))
+	}
+	if (value instanceof Set) {
+		return new Set([...value].map(cleaned))
+	}
+	if (Array.isArray(value)) {
+		return value.map(cleaned)
+	}
+	if (value && Object.getPrototypeOf(value) === Object.prototype) {
+		return Object.fromEntries(Object.entries(value).map(([key, item]) => [cleaned(key), cleaned(item)]))
+	}
+	return value
+}
+
+export const answer = route
+
+function fromGrid(request, grid) {
+	const found = handleGrid(request, grid)
+	return FIXED.test(request.path ?? '') && (request.method ?? 'GET').toUpperCase() === 'GET' ? forThePublic(found) : found
 }
 
 function route(request, state) {
@@ -79,9 +104,9 @@ function route(request, state) {
 		return NOT_IN_DEMO
 	}
 	if (STATS.test(path)) {
-		return handle(request, state.stats)
+		return forThePublic(handle(request, state.stats))
 	}
-	const found = handleDemo(request, state.demo, state.grid) || handleFiles(request) || handleGrid(request, state.grid)
+	const found = handleDemo(request, state.demo, state.grid) || forThePublic(handleFiles(request)) || fromGrid(request, state.grid)
 	if (found) {
 		return { ...found, events: statusEvents(request, found.status) }
 	}

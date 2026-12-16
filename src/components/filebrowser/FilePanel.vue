@@ -277,6 +277,7 @@ import { defineAsyncComponent } from 'vue'
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
 import MergeStorages from '@/components/Storage/MergeStorages.vue'
 // Drop
+import { sayNotInDemo } from '@/demo.js'
 import events from '@/events/events'
 import VueBreakpointMixin from '@/mixins/breakpoint'
 import { filterHiddenFiles, sortFiles } from '@/mixins/file_utils'
@@ -1053,11 +1054,17 @@ export default {
 		 * @return {*}
 		 */
 		assignUploadButtons() {
-			// the public demo has no files to receive
+			const target = document.getElementById('dropTarget')
+			// the public demo has no files to receive, but a dropped file must not make the browser leave the page
 			if (this.$demo) {
+				target?.addEventListener('dragover', e => e.preventDefault())
+				target?.addEventListener('drop', (e) => {
+					e.preventDefault()
+					sayNotInDemo()
+				})
 				return
 			}
-			this.uploaderInstance.assignDrop(document.getElementById('dropTarget'))
+			this.uploaderInstance.assignDrop(target)
 		},
 
 		/*************************************************

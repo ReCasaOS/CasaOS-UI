@@ -66,15 +66,18 @@ app.config.globalProperties.$messageBus = messageBus
 
 // bus: the socket.io client of the box's message bus, or the demo's stand-in
 function start(bus) {
+	if (import.meta.env.VUE_APP_MOCK === '1') {
+		seedMockSession()
+		// the store read the account before the session was seeded: the router's guards read it from there
+		const user = JSON.parse(localStorage.getItem('user') || 'null')
+		user && store.commit('SET_USER', user)
+	} else {
+		clearMockSession()
+	}
 	app.use(socketPlugin, bus)
 	app.use(router)
 	app.use(store)
 	app.use(i18n)
-	if (import.meta.env.VUE_APP_MOCK === '1') {
-		seedMockSession()
-	} else {
-		clearMockSession()
-	}
 	app.mount('#app')
 }
 

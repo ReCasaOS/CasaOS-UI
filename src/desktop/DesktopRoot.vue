@@ -1230,8 +1230,8 @@ export default {
 			this.change({ ...this.layout, desktop: { items } })
 		},
 		openTab(url) {
-			// the public demo runs no app: there is nothing at its address
-			if (this.$demo) {
+			// the public demo runs no app: only its own pages open
+			if (this.$demo && new URL(url, window.location.href).origin !== window.location.origin) {
 				return sayNotInDemo()
 			}
 			window.open(url, '_blank', 'noreferrer')

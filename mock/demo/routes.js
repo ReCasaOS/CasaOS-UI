@@ -208,7 +208,7 @@ const PER_APP = /^\/v2\/app_management\/(git|visibility|dashboard-hidden)\/[^/]+
 const RESTIC = /^\/v2\/app_management\/backup\/destinations\/[^/]+\/restic$/
 const MODULE_STATUS = /^\/v1\/sys\/modules\/[a-z][a-z0-9-]{0,31}\/status$/
 
-function composeApp({ verb, rest, app, accept, body }, demo, grid) {
+function composeApp({ verb, rest, app, accept, body, dryRun }, demo, grid) {
 	const name = app.name
 	// start, stop, restart: every app obeys (the stub's Immich refuses, for its tests). A restarting app still reads
 	// running on a box, and the card reads the grid once, right after the call: its end comes on the fake bus.
@@ -222,8 +222,13 @@ function composeApp({ verb, rest, app, accept, body }, demo, grid) {
 	}
 	if (!rest) {
 		if (verb === 'PUT') {
-			// the container settings save: kept, nothing is redeployed
-			demo.compose.set(name, typeof body === 'string' ? body : demo.compose.get(name))
+			if (typeof body !== 'string') {
+				return { status: 400, body: { message: 'the compose file is sent as YAML' } }
+			}
+			// the container settings save: kept, nothing is redeployed; a check (dry_run) keeps nothing
+			if (!dryRun) {
+				demo.compose.set(name, body)
+			}
 			return core('compose app is being updated asynchronously')
 		}
 		if (verb !== 'GET') {
@@ -240,7 +245,9 @@ function composeApp({ verb, rest, app, accept, body }, demo, grid) {
 	}
 	if (rest === '/env') {
 		if (verb === 'PUT') {
-			demo.env.set(name, typeof body === 'string' ? body : '')
+			if (!dryRun) {
+				demo.env.set(name, typeof body === 'string' ? body : '')
+			}
 			return core('ok')
 		}
 		return verb === 'GET' ? text(demo.env.get(name) ?? 'TZ=UTC\n') : null
@@ -272,11 +279,20 @@ function composeApp({ verb, rest, app, accept, body }, demo, grid) {
  * @param {ReturnType<typeof newDemoRoutes>} demo
  * @param {{ status: Map<string, string> }} grid the stub's grid state: where start, stop and restart left each app
  */
+// a settings write as the box takes it: the update window comes as window_start / window_end, and is read nested
+function merged(path, before, change) {
+	if (path !== '/v1/sys/autoupdate') {
+		return { ...before, ...change }
+	}
+	const { window_start: start, window_end: end, resume: _resume, ...rest } = change
+	return { ...before, ...rest, window: { start: start ?? before.window.start, end: end ?? before.window.end } }
+}
+
 export function handleDemo({ method = 'GET', path = '', query = {}, body = null, accept = '' }, demo, grid) {
 	const verb = method.toUpperCase()
 	if (demo.settings.has(path)) {
 		if (SETTINGS_WRITE.includes(verb) && body && typeof body === 'object') {
-			demo.settings.set(path, { ...demo.settings.get(path), ...body })
+			demo.settings.set(path, merged(path, demo.settings.get(path), body))
 		} else if (verb !== 'GET') {
 			return null
 		}
@@ -288,7 +304,7 @@ export function handleDemo({ method = 'GET', path = '', query = {}, body = null,
 	}
 	const compose = path.match(COMPOSE)
 	if (compose && APP.has(decodeURIComponent(compose[1])) && (compose[2] !== '/status' || verb === 'PUT')) {
-		return composeApp({ verb, rest: compose[2], app: APP.get(decodeURIComponent(compose[1])), accept, body }, demo, grid)
+		return composeApp({ verb, rest: compose[2], app: APP.get(decodeURIComponent(compose[1])), accept, body, dryRun: String(query.dry_run) === 'true' }, demo, grid)
 	}
 	if (verb !== 'GET') {
 		return null
