@@ -59,4 +59,9 @@ describe('a file task in the list (CasaOS#335)', () => {
 		expect(wrapper.find('.progress').attributes('value')).toBeUndefined()
 		expect(wrapper.find('[data-progress-details]').text()).toBe('')
 	})
+
+	it('says a link that points to nothing was left out, and the operation failed for an unknown code', () => {
+		expect(item({ status: 'FAILED', finished: true, error: 'broken_link' }).text()).toContain('A link that points to nothing was left out: the rest was copied.')
+		expect(item({ status: 'FAILED', finished: true, error: 'nope' }).text()).toContain('The operation failed.')
+	})
 })
