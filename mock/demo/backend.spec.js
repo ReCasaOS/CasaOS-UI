@@ -228,6 +228,14 @@ describe('the public demo backend', () => {
 		expect(saved?.url).toBe('https://inkly.example')
 	})
 
+	it('answers a person saved in the share guard as saved, a fixture word too', () => {
+		const state = newDemoState()
+		const guard = '/v1/share/guard'
+		const made = call(state, 'POST', `${guard}/people`, { name: 'Bureau', apps: ['jellyfin'] })
+		expect(made.status).toBe(200)
+		expect(call(state, 'GET', guard).body.data.people.some(person => person.name === 'Bureau')).toBe(true)
+	})
+
 	it('shows the public none of the fixtures meant for tests', () => {
 		const state = newDemoState()
 		const seen = [...ANSWERED, ...APPS.flatMap(PER_APP), '/v2/virt_management/vms', '/v1/fleet', '/v1/sys/weather/search?q=x']

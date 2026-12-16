@@ -282,6 +282,29 @@ await settle(800)
 log.push(`power buttons shown: ${await page.evaluate(() => [...document.querySelectorAll('.dropdown-menu *')].some(e => e.offsetParent && e.children.length <= 1 && /^(?:Restart|Shutdown)$/.test(e.textContent.trim())))}`)
 await closeAll()
 
+// Desktop mode: an app opened from its icon is refused, Files still opens in a window
+where = 'desktop open'
+await style('desktop')
+// the same address does not load again: a reload takes the new style
+await page.reload()
+await settle(6000)
+function openIcon(label) {
+	return page.evaluate((label) => {
+		const icon = [...document.querySelectorAll('.dk-icon')].find(i => i.querySelector('.dk-icon-label')?.textContent.trim() === label)
+		icon?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+		return !!icon
+	}, label)
+}
+const appFound = await openIcon('Jellyfin')
+await settle(1200)
+log.push(`desktop app (${appFound ? 'found' : 'NOT FOUND'}) -> toast: ${await toast()}; app frames: ${await page.evaluate(() => document.querySelectorAll('.dk-win iframe').length)}; at ${page.url()}`)
+const filesFound = await openIcon('Files')
+await settle(2000)
+log.push(`desktop Files (${filesFound ? 'found' : 'NOT FOUND'}) -> windows: ${await page.evaluate(() => document.querySelectorAll('.dk-win').length)}`)
+await style('beta')
+await page.reload()
+await settle(3000)
+
 // a stop and a start: the -end event comes back on the fake bus
 where = 'stop and start'
 const status = await page.evaluate(async () => {

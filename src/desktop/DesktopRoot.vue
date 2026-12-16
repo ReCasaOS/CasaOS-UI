@@ -392,6 +392,9 @@ export default {
 		// whose history the bell writes: the store's user can change under a desktop still open
 		this.noticesOf = this.username
 		window.addEventListener('resize', this.onResize)
+		// the desktop's own box can change without the window: the public demo's banner wraps or unwraps
+		this.rootObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this.onResize()) : null
+		this.rootObserver?.observe(this.$refs.root)
 		// a block that grows or shrinks (a card read, a part of the panel shown) covers other cells
 		this.blockObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this.measureBlocks()) : null
 		this.$nextTick(this.measureBlocks)
@@ -515,6 +518,7 @@ export default {
 		this.appUsage.stop()
 		clearInterval(this.gpuTimer)
 		window.removeEventListener('resize', this.onResize)
+		this.rootObserver?.disconnect()
 		this.blockObserver?.disconnect()
 		this.stopBlockListening()
 		document.removeEventListener('keydown', this.onKeys)
@@ -1237,6 +1241,9 @@ export default {
 			window.open(url, '_blank', 'noreferrer')
 		},
 		openApp(app) {
+			// the public demo runs no app: nothing is behind its address, in a window, a tab or this page
+			if (this.$demo && app.kind !== 'tool')
+				return sayNotInDemo()
 			const result = launch(app, this.layout, {
 				windows: { open: this.openWindow },
 				openTab: this.openTab,

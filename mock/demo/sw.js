@@ -43,10 +43,18 @@ async function respond(request, url, event) {
 			body = text
 		}
 	}
+	const write = request.method !== 'GET'
+	// shortcut: two writes at once from two tabs may undo each other on a failed save; the demo has one visitor
+	const before = write ? structuredClone(state) : null
 	const out = answer({ method: request.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body, accept: request.headers.get('accept') ?? '' }, state)
-	if (request.method !== 'GET' && out.status < 400) {
-		// a save is answered once it is kept
-		await keep()
+	if (write && out.status < 400) {
+		// a save is answered once it is kept; one that could not be kept is undone
+		try {
+			await keep()
+		} catch (error) {
+			state = before
+			throw error
+		}
 	}
 	// the worker lives until its events are sent
 	event.waitUntil(Promise.all((out.events ?? []).map(broadcast)).catch(() => {}))
@@ -57,6 +65,10 @@ async function respond(request, url, event) {
 	}
 	if (out.type) {
 		return new Response(out.body, { status: out.status, headers: { ...headers, 'Content-Type': out.type } })
+	}
+	// these answers carry no body: a Response with one throws
+	if ([204, 205, 304].includes(out.status)) {
+		return new Response(null, { status: out.status, headers })
 	}
 	return new Response(JSON.stringify(out.body), { status: out.status, headers: { ...headers, 'Content-Type': 'application/json' } })
 }

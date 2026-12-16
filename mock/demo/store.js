@@ -15,13 +15,16 @@ function openDb() {
 
 function run(mode, act) {
 	return openDb().then(db => new Promise((resolve, reject) => {
+		// the first of complete, error or abort settles; an abort can come without an error, which left the caller waiting
+		const done = (settle, value) => {
+			db.close()
+			settle(value)
+		}
 		const tx = db.transaction(STORE, mode)
 		const request = act(tx.objectStore(STORE))
-		tx.oncomplete = () => {
-			db.close()
-			resolve(request.result)
-		}
-		tx.onerror = () => reject(tx.error)
+		tx.oncomplete = () => done(resolve, request.result)
+		tx.onerror = () => done(reject, tx.error)
+		tx.onabort = () => done(reject, tx.error ?? new Error('The transaction was aborted'))
 	}))
 }
 

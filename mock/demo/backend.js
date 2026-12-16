@@ -60,8 +60,9 @@ export const PUBLIC = [
 
 const publicText = text => PUBLIC.reduce((out, [from, to]) => out.replaceAll(from, to), text)
 // grid.js also answers some reads from fixed tables (users, weather, journal, VMs, relay): those answers are cleaned
-// as they leave. The others answer what the visitor saved, which is never rewritten.
-const FIXED = /^\/(?:v1\/users$|v1\/samba\/users$|v1\/sys\/weather\/places|v1\/sys\/modules|v1\/fleet|v1\/share|v2\/virt_management\/vms)/
+// as they leave. The others answer what the visitor saved, which is never rewritten: the share guard too (its
+// fixtures are cleaned with the box, and visitors save people there).
+const FIXED = /^\/(?:v1\/users$|v1\/samba\/users$|v1\/sys\/weather\/places|v1\/sys\/modules|v1\/fleet|v1\/share(?!\/guard(?:\/|$))|v2\/virt_management\/vms)/
 
 // A read-only answer (stats, files) is cleaned as it leaves.
 function forThePublic(found) {
