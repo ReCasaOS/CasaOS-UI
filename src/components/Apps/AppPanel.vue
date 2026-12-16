@@ -540,6 +540,7 @@
 					:docker-compose-commands="dockerComposeConfig"
 					:err-info="errInfo"
 					:gpu-info="gpuInfo"
+					:host-devices="hostDevices"
 					:nvidia-install="nvidiaInstall"
 					:networks="networks"
 					:newer-tags="newerTags"
@@ -877,6 +878,8 @@ export default {
 			// the box's graphics cards (GET /gpu); null when it cannot say, and then nothing GPU shows
 			gpuInfo: null,
 			nvidiaInstall: false,
+			// the box's devices (GET /host/devices); null when it cannot say, and then no list shows
+			hostDevices: null,
 			editorState: { canApply: false, isApplying: false, isDirty: false },
 			// the settings form holds something the app does not have yet
 			settingsDirty: false,
@@ -1174,8 +1177,10 @@ export default {
 		if (this.isCasa && this.state === 'update') {
 			this.loadGitApp()
 		}
-		if (this.isCasa)
+		if (this.isCasa) {
 			this.loadGpu()
+			this.loadHostDevices()
+		}
 		// no Settings form here to name the app in the title
 		if (this.repositoryOnly) {
 			this.currentInstallId = this.id
@@ -1997,6 +2002,20 @@ export default {
 				this.nvidiaInstall = true
 			} catch {
 				this.nvidiaInstall = false
+			}
+		},
+
+		// The same rule as the GPU's: an older box without the route (400, 404), an account that is
+		// not the owner (403) or any other failure leaves hostDevices null, and no button shows.
+		async loadHostDevices() {
+			if (!this.isAdmin)
+				return
+			try {
+				const res = await this.$api.hostDevices.get()
+				const list = res.data?.data
+				this.hostDevices = Array.isArray(list) ? list : null
+			} catch {
+				this.hostDevices = null
 			}
 		},
 

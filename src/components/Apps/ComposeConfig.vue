@@ -177,6 +177,8 @@
 								<h3 class="cc-title">{{ cardName('devices') }}</h3>
 								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.devices) }}</p>
 								<InputGroup :devices="service.devices" :label="$t('Devices')" :message="$t('No devices now, click “+” to add one.')" type="device" />
+								<!-- null when the box cannot say (an older box, not the owner): then no button -->
+								<HostDevicePicker v-if="hostDevices" :devices="hostDevices" :service="service" />
 								<CommandsInput v-model="service.command" :label="$t('Container Command')" :message="$t('No commands now, click “+” to add one.')" />
 
 							</section>
@@ -319,6 +321,7 @@ import Ports from '../forms/Ports.vue'
 import { guessedIcon, iconFallback, iconNameFromImage } from './appIcon'
 import { joinLabels, labelProblems, splitLabels } from './composeLabels'
 import { normalizeVolume, resolveAppID } from './composeVolumes'
+import HostDevicePicker from './HostDevicePicker.vue'
 import { newerVersionsOf, repoOf } from './newerTags'
 
 // Compose lets an environment entry be 'KEY=value', a bare 'KEY', a number, or a [key, value]
@@ -453,12 +456,18 @@ export default {
 		VolumesInputGroup,
 		EnvInputGroup,
 		CommandsInput,
+		HostDevicePicker,
 	},
 	props: {
 		state: String,
 		// what the box says of its graphics cards (GET /gpu), null when it cannot say
 		gpuInfo: {
 			type: Object,
+			default: null,
+		},
+		// the box's devices a service can be given (GET /host/devices), null when it cannot say
+		hostDevices: {
+			type: Array,
 			default: null,
 		},
 		// the core can install the toolkit (its job answered), so the NVIDIA line may offer it
@@ -1172,6 +1181,9 @@ export default {
 			// Devices
 			composeServicesItem.devices = this.makeArray(composeServicesItemInput.devices).map(parseDeviceItem)
 			isNil(composeServicesItem.devices) && (composeServicesItem.devices = [])
+			// the form adds the group of a device it gives; the file's own groups stay as they are
+			if (composeServicesItemInput.group_add)
+				composeServicesItem.group_add = this.makeArray(composeServicesItemInput.group_add)
 
 			// The settings of an installed app show the folders it really uses rather than
 			// `/DATA/AppData/$AppID/...`. The runtime sets AppID to the compose project name,
@@ -1382,6 +1394,9 @@ export default {
 					yaml.services[key].volumes = []
 					yaml.services[key].devices = []
 					yaml.services[key].cap_add = []
+					// the form holds the whole list when it has one
+					if (Array.isArray(val.services[key]?.group_add))
+						delete yaml.services[key].group_add
 					yaml.services[key].command = []
 					// the form holds the labels now: the file's would come back through the merge
 					if (Array.isArray(val.services[key]?.labels))
