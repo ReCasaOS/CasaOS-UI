@@ -193,7 +193,8 @@ describe('the public demo backend', () => {
 			.map(target => JSON.stringify(call(state, 'GET', target).body))
 			.join('\n')
 		for (const [from] of PUBLIC) {
-			expect(seen).not.toContain(from.replace(/"/g, '\\"'))
+			// as it reads inside a JSON string
+			expect(seen).not.toContain(JSON.stringify(from).slice(1, -1))
 			expect(seen).not.toContain(from)
 		}
 	})
