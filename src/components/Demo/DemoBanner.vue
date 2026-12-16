@@ -1,6 +1,6 @@
 <template>
 	<!-- the public demo (src/demo.js): says nothing here is real, and where to get the real thing -->
-	<div class="demo-banner" data-demo-banner role="note">
+	<div ref="banner" class="demo-banner" data-demo-banner role="note">
 		<span>{{ $t('Demo: nothing here is real, and nothing you do leaves this browser.') }}</span>
 		<a :href="installUrl" rel="noopener" target="_blank">{{ $t('Install ReCasaOS') }}</a>
 	</div>
@@ -13,6 +13,15 @@ export default {
 	name: 'DemoBanner',
 	data() {
 		return { installUrl: INSTALL_URL }
+	},
+	// Desktop mode's workspace is fixed to the window: it starts below the banner, however many lines it takes
+	mounted() {
+		this.observer = new ResizeObserver(() => document.documentElement.style.setProperty('--demo-banner-height', `${this.$refs.banner.offsetHeight}px`))
+		this.observer.observe(this.$refs.banner)
+	},
+	beforeUnmount() {
+		this.observer.disconnect()
+		document.documentElement.style.removeProperty('--demo-banner-height')
 	},
 }
 </script>

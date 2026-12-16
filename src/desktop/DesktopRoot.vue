@@ -1555,7 +1555,8 @@ export default {
 
 .desktop-root {
 	position: fixed;
-	inset: 0;
+	/* below the public demo's banner (DemoBanner.vue); 0 on a box */
+	inset: var(--demo-banner-height, 0px) 0 0;
 	z-index: 15;
 	overflow: hidden;
 	user-select: none;
@@ -1563,7 +1564,7 @@ export default {
 
 /* a phone has no taskbar nor Start: the dashboard's bar stays above it (desktop.scss) */
 .desktop-root.is-phone {
-	inset: 2.75rem 0 0;
+	inset: calc(2.75rem + var(--demo-banner-height, 0px)) 0 0;
 }
 
 .dk-clock-place {

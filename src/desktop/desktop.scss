@@ -33,7 +33,8 @@ body:has(.desktop-root:not(.is-phone)) .top-bar {
 
 	.os-support-badge {
 		position: fixed;
-		top: 0.5rem;
+		// below the public demo's banner (DemoBanner.vue); 0.5rem on a box
+		top: calc(0.5rem + var(--demo-banner-height, 0px));
 		left: 50%;
 		transform: translateX(-50%);
 		visibility: visible;
