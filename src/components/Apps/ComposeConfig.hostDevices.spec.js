@@ -109,12 +109,45 @@ describe('adding the box\'s devices to a service', () => {
 		expect(service().devices.map(d => d.host)).toEqual(['/dev/dri/renderD128', '/dev/video0', '/dev/video1', '/dev/ttyUSB0'])
 	})
 
-	it('takes the row away when unticked', async () => {
+	it('offers the group of a row already there, matching the file\'s groups by number only', async () => {
+		// `render` in group_add is the image's group of that name, not the host's 992
+		await open(box, withService('    devices:\n      - /dev/dri/renderD128\n      - /dev/video0\n    group_add:\n      - render\n      - "44"'))
+		const renderNode = () => wrapper.find('[data-host-device="/dev/dri/renderD128"]').element.parentElement
+		expect(renderNode().querySelector('[data-host-device-group-note]')).toBeNull() // it adds nothing on its own
+		expect(wrapper.find('[data-host-device="/dev/video0"]').element.parentElement.querySelector('[data-host-device-add-group]')).toBeNull()
+		const add = wrapper.find('[data-host-device="/dev/dri/renderD128"]').element.parentElement.querySelector('[data-host-device-add-group]')
+		expect(add.textContent.trim()).toBe('Add the group 992 (render)')
+		add.click()
+		await flushPromises()
+		expect(saved().group_add).toEqual(['render', '44', 992])
+		expect(renderNode().querySelector('[data-host-device-add-group]')).toBeNull()
+		await tick('/dev/video1') // 44 is already in, as a string
+		expect(service().group_add).toEqual(['render', '44', 992])
+	})
+
+	it('takes the row away when unticked, and the group it added once no row needs it', async () => {
 		await open(box)
 		await tick('/dev/video0')
+		await tick('/dev/video1')
 		await tick('/dev/video0', false)
+		expect(service().group_add).toEqual([44]) // video1 still needs it
+		await tick('/dev/video1', false)
 		expect(service().devices).toEqual([])
 		expect(saved().devices).toEqual([])
+		expect(saved().group_add).toEqual([])
+	})
+
+	it('never takes away a group the file had', async () => {
+		await open(box, withService('    group_add:\n      - 44'))
+		await tick('/dev/video0')
+		await tick('/dev/video0', false)
+		expect(saved().group_add).toEqual([44])
+	})
+
+	it('reads a group_add written as one value', async () => {
+		await open(box, withService('    group_add: 20'))
+		await tick('/dev/video0')
+		expect(saved().group_add).toEqual([20, 44])
 	})
 
 	it('keeps the long syntax rows with their permissions, and the file\'s groups, on save', async () => {

@@ -5066,5 +5066,7 @@
   "Serial and USB": "Serial and USB",
   "Other accelerators": "Other accelerators",
   "Also adds the group {gid} ({group}).": "Also adds the group {gid} ({group}).",
-  "Also adds the group {gid}.": "Also adds the group {gid}."
+  "Also adds the group {gid}.": "Also adds the group {gid}.",
+  "Add the group {gid} ({group})": "Add the group {gid} ({group})",
+  "Add the group {gid}": "Add the group {gid}"
 }

@@ -19,8 +19,12 @@
 					<b-checkbox :model-value="has(device)" :data-host-device="device.path" @update:model-value="ticked => pick(device, ticked)">
 						<span class="host-devices-path">{{ device.path }}</span>
 						<span v-if="detail(device)"> — {{ detail(device) }}</span>
-						<span v-if="note(device)" class="help is-block" data-host-device-group-note>{{ note(device) }}</span>
+						<span v-if="needsGroup(device) && !has(device)" class="help is-block" data-host-device-group-note>{{ groupText(device, false) }}</span>
 					</b-checkbox>
+					<!-- a row the file already had, without the group: ticking again is not how to ask -->
+					<b-button v-if="needsGroup(device) && has(device)" class="ml-5" data-host-device-add-group size="is-small" type="is-text" @click="addGroup(device)">
+						{{ groupText(device, true) }}
+					</b-button>
 				</div>
 			</fieldset>
 		</div>
@@ -50,7 +54,8 @@ export default {
 		devices: { type: Array, required: true },
 	},
 	data() {
-		return { open: false, panelId: `host-devices-${nanoid(6)}` }
+		// added: the gids this list put in group_add, the only ones it takes back
+		return { open: false, panelId: `host-devices-${nanoid(6)}`, added: [] }
 	},
 	computed: {
 		groups() {
@@ -63,29 +68,42 @@ export default {
 		has(device) {
 			return (this.service.devices || []).some(row => row.host === device.path)
 		},
+		// by number only: a name in group_add is resolved in the image, not on the host
 		hasGroup(device) {
-			return (this.service.group_add || []).some(g => String(g) === String(device.gid) || (device.group && g === device.group))
+			return (this.service.group_add || []).some(g => String(g) === String(device.gid))
+		},
+		// a node a non-root app can open only as a member of its group
+		needsGroup(device) {
+			return device.gid > 0 && !this.hasGroup(device)
+		},
+		addGroup(device) {
+			this.service.group_add = [...(this.service.group_add || []), device.gid]
+			this.added.push(device.gid)
 		},
 		pick(device, ticked) {
-			if (!ticked) {
-				this.service.devices = this.service.devices.filter(row => row.host !== device.path)
+			if (ticked) {
+				if (!this.has(device))
+					this.service.devices.push({ host: device.path, container: device.path })
+				if (this.needsGroup(device))
+					this.addGroup(device)
 				return
 			}
-			if (!this.has(device))
-				this.service.devices.push({ host: device.path, container: device.path })
-			if (device.gid > 0 && !this.hasGroup(device))
-				this.service.group_add = [...(this.service.group_add || []), device.gid]
+			this.service.devices = this.service.devices.filter(row => row.host !== device.path)
+			// the group goes too when this list added it and no node left in the rows needs it
+			const kept = this.devices.some(d => d.gid === device.gid && this.has(d))
+			if (this.added.includes(device.gid) && !kept) {
+				this.service.group_add = this.service.group_add.filter(g => String(g) !== String(device.gid))
+				this.added = this.added.filter(g => g !== device.gid)
+			}
 		},
 		detail(device) {
 			return [device.name, device.driver].filter(Boolean).join(', ')
 		},
-		// a node a non-root app can open only as a member of its group
-		note(device) {
-			if (!(device.gid > 0))
-				return ''
-			return device.group
-				? this.$t('Also adds the group {gid} ({group}).', { gid: device.gid, group: device.group })
-				: this.$t('Also adds the group {gid}.', { gid: device.gid })
+		groupText(device, add) {
+			const values = { gid: device.gid, group: device.group }
+			if (add)
+				return device.group ? this.$t('Add the group {gid} ({group})', values) : this.$t('Add the group {gid}', values)
+			return device.group ? this.$t('Also adds the group {gid} ({group}).', values) : this.$t('Also adds the group {gid}.', values)
 		},
 	},
 }

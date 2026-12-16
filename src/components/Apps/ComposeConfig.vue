@@ -176,9 +176,10 @@
 							<section v-show="visible(key, 'devices')" :id="`cc-${key}-devices`" class="cc-section" v-bind="panelOf(key, 'devices')">
 								<h3 class="cc-title">{{ cardName('devices') }}</h3>
 								<p class="cc-desc">{{ $t(SECTION_DESCRIPTIONS.devices) }}</p>
-								<InputGroup :devices="service.devices" :label="$t('Devices')" :message="$t('No devices now, click “+” to add one.')" type="device" />
-								<!-- null when the box cannot say (an older box, not the owner): then no button -->
+								<!-- null when the box cannot say (an older box, not the owner): then no button. Above the rows,
+								so a tick does not move the list under the finger -->
 								<HostDevicePicker v-if="hostDevices" :devices="hostDevices" :service="service" />
+								<InputGroup :devices="service.devices" :label="$t('Devices')" :message="$t('No devices now, click “+” to add one.')" type="device" />
 								<CommandsInput v-model="service.command" :label="$t('Container Command')" :message="$t('No commands now, click “+” to add one.')" />
 
 							</section>
@@ -1183,7 +1184,7 @@ export default {
 			isNil(composeServicesItem.devices) && (composeServicesItem.devices = [])
 			// the form adds the group of a device it gives; the file's own groups stay as they are
 			if (composeServicesItemInput.group_add)
-				composeServicesItem.group_add = this.makeArray(composeServicesItemInput.group_add)
+				composeServicesItem.group_add = [].concat(composeServicesItemInput.group_add)
 
 			// The settings of an installed app show the folders it really uses rather than
 			// `/DATA/AppData/$AppID/...`. The runtime sets AppID to the compose project name,
