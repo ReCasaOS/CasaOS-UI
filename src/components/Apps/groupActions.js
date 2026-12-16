@@ -37,21 +37,32 @@ function alreadyThere(app, action) {
  * @param {object} io how the box is asked
  * @param {Function} io.call (name, action) asks the box
  * @param {Function} io.settled (name, action) resolves once the app got there, rejects if it did not
+ * @param {Function} [io.statusOf] (name) resolves to the app's status now, read again before each app (the list may be old)
+ * @param {Function} [io.aborted] () true once the page is left: the apps not asked yet stay so
  * @param {object[]} lines filled here, one line per app
  * @returns {Promise<object[]>} the lines, once every app was asked
  */
-export async function runGroupAction(apps, action, { call, settled }, lines = []) {
+export async function runGroupAction(apps, action, { call, settled, statusOf, aborted = () => false }, lines = []) {
 	lines.splice(0, lines.length, ...apps.map(app => ({ name: app.name, title: app.title, state: 'queued', reason: '' })))
 	for (const [i, app] of apps.entries()) {
+		if (aborted()) {
+			break
+		}
 		const line = lines[i]
-		if (alreadyThere(app, action)) {
+		const status = statusOf ? ((await statusOf(app.name)) ?? app.status) : app.status
+		if (alreadyThere({ status }, action)) {
 			line.state = 'unchanged'
 			continue
 		}
 		line.state = 'working'
 		try {
-			await call(app.name, action)
-			await settled(app.name, action)
+			// a restart is a stop then a start, each waited for: a restarting app still reads running, so waiting for
+			// running alone would let the next app go before this one is back
+			const steps = action !== 'restart' ? [action] : status === 'running' ? ['stop', 'start'] : ['start']
+			for (const step of steps) {
+				await call(app.name, step)
+				await settled(app.name, step)
+			}
 			line.state = 'done'
 		} catch (error) {
 			line.state = 'failed'

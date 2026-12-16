@@ -47,6 +47,31 @@ describe('the actions on a whole group (CasaOS#327)', () => {
 		expect(lines.map(line => line.state)).toEqual(['unchanged', 'done'])
 	})
 
+	it('restarts an app as a stop then a start, each waited for, and only starts one that was stopped', async () => {
+		const asked = []
+		const io = { call: async (name, step) => asked.push(`${step} ${name}`), settled: async (name, step) => asked.push(`wait ${step} ${name}`) }
+		await runGroupAction([app('db', 'running'), app('web', 'exited')], 'restart', io)
+		expect(asked).toEqual(['stop db', 'wait stop db', 'start db', 'wait start db', 'start web', 'wait start web'])
+	})
+
+	it('reads each app\'s status again before asking it, the list may be old', async () => {
+		const call = vi.fn(async () => {})
+		const statusOf = async name => (name === 'db' ? 'exited' : undefined)
+		const lines = await runGroupAction([app('db', 'running'), app('web', 'exited')], 'start', { call, settled: async () => {}, statusOf })
+		expect(call.mock.calls).toEqual([['db', 'start'], ['web', 'start']])
+		expect(lines.map(line => line.state)).toEqual(['done', 'done'])
+	})
+
+	it('asks no more apps once the page is left', async () => {
+		let left = false
+		const call = vi.fn(async () => {
+			left = true
+		})
+		const lines = await runGroupAction([app('web'), app('db')], 'stop', { call, settled: async () => {}, aborted: () => left })
+		expect(call).toHaveBeenCalledTimes(1)
+		expect(lines.map(line => line.state)).toEqual(['done', 'queued'])
+	})
+
 	it('reads the reason the box gave, or the error itself', () => {
 		expect(reasonOf({ response: { data: { data: 'busy' } } })).toBe('busy')
 		expect(reasonOf(new Error('Network Error'))).toBe('Network Error')

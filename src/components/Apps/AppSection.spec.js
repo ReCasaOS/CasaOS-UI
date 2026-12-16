@@ -1753,6 +1753,8 @@ describe('app section actions on a whole group (CasaOS#327)', () => {
 			groupedView: { groups: [{ id: 'm', name: 'Media', items: [plex, blog, immich] }] },
 			$openAPI: { appManagement: { compose: { setComposeAppStatus } } },
 			waitForApp: vi.fn(() => Promise.resolve()),
+			readGrid: vi.fn(() => Promise.resolve([plex, immich])),
+			unmounting: false,
 			getList: vi.fn(),
 			showGroupRun: vi.fn(),
 		}
@@ -1771,7 +1773,7 @@ describe('app section actions on a whole group (CasaOS#327)', () => {
 
 	it('gives up on an app that does not get there, saying so', async () => {
 		vi.useFakeTimers()
-		const vm = { unmounting: false, $t: (key, params) => key.replace('{seconds}', params.seconds), $openAPI: { appGrid: { getAppGrid: () => Promise.resolve({ data: { data: [{ name: 'plex', status: 'exited' }] } }) } } }
+		const vm = { unmounting: false, readGrid: AppSection.methods.readGrid, $t: (key, params) => key.replace('{seconds}', params.seconds), $openAPI: { appGrid: { getAppGrid: () => Promise.resolve({ data: { data: [{ name: 'plex', status: 'exited' }] } }) } } }
 		const waiting = AppSection.methods.waitForApp.call(vm, 'plex', 'start').catch(error => error.message)
 		await vi.advanceTimersByTimeAsync(91000)
 		expect(await waiting).toBe('It did not get there within 90 s: its logs may say why.')

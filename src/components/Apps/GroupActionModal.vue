@@ -5,7 +5,7 @@
 			<div class="_text">
 				<h3 class="title is-header">{{ $t(TITLES[action], { name: groupName }) }}</h3>
 				<p class="is-size-7 _has-text-gray">
-					{{ run.started ? $t(run.finished ? 'Done.' : 'One app after another, in the order of the group.') : $t(action === 'stop' ? 'One app after another, the last of the group first.' : 'One app after another, in the order of the group.') }}
+					{{ $t(run.finished ? 'Done.' : action === 'stop' ? 'One app after another, the last of the group first.' : 'One app after another, in the order of the group.') }}
 				</p>
 			</div>
 		</header>

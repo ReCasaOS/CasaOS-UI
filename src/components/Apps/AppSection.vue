@@ -870,6 +870,8 @@ export default {
 				await runGroupAction(run.apps, run.action, {
 					call: (name, action) => this.$openAPI.appManagement.compose.setComposeAppStatus(name, action),
 					settled: (name, action) => this.waitForApp(name, action),
+					statusOf: name => this.readGrid().then(apps => apps.find(item => item.name === name)?.status),
+					aborted: () => this.unmounting,
 				}, run.lines)
 			} finally {
 				run.finished = true
@@ -882,13 +884,16 @@ export default {
 			const deadline = Date.now() + GROUP_ACTION_WAIT_MS
 			while (Date.now() < deadline && !this.unmounting) {
 				await new Promise(resolve => setTimeout(resolve, GROUP_ACTION_POLL_MS))
-				const apps = await this.$openAPI.appGrid.getAppGrid().then(res => res.data.data || []).catch(() => [])
-				const app = apps.find(item => item.name === name)
+				const app = (await this.readGrid()).find(item => item.name === name)
 				if (app && reached(action, app.status)) {
 					return
 				}
 			}
 			throw new Error(this.$t('It did not get there within {seconds} s: its logs may say why.', { seconds: GROUP_ACTION_WAIT_MS / 1000 }))
+		},
+
+		readGrid() {
+			return this.$openAPI.appGrid.getAppGrid().then(res => res.data.data || []).catch(() => [])
 		},
 
 		// the window of Update every app, with only the apps of the group ticked
