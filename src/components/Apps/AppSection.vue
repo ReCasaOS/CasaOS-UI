@@ -126,12 +126,26 @@
 						<span class="app-group-name">{{ group.name }}</span>
 						<span class="app-group-facts">{{ groupFacts(group) }}</span>
 					</button>
+					<!-- the outcome of the group's last start, stop or restart, readable again -->
+					<button v-if="groupRuns[group.id]?.started" class="app-group-menu app-group-result" data-group-result type="button" @click="showGroupRun(group)">
+						{{ $t(groupRuns[group.id].finished ? 'Last result' : 'In progress…') }}
+					</button>
 					<!-- Buefy's items are links without an address: Enter and Space click them, as they would a button -->
 					<b-dropdown animation="fade1" aria-role="menu" class="file-dropdown is-glass" position="is-bottom-left" :trigger-tabindex="-1">
 						<template #trigger>
 							<button :aria-label="$t('Group menu')" class="app-group-menu" data-group-menu type="button">
 								<b-icon icon="dots-vertical" />
 							</button>
+						</template>
+						<template v-if="canWrite">
+							<b-dropdown-item v-for="action in groupActions" :key="action.id" :data-group-action="action.id" :disabled="Boolean(groupRuns[group.id]?.started && !groupRuns[group.id].finished)" aria-role="menuitem"
+								@click="askGroupAction(group, action.id)" @keydown.enter.prevent="$event.target.click()" @keydown.space.prevent="$event.target.click()">
+								{{ $t(action.label) }}
+							</b-dropdown-item>
+							<b-dropdown-item aria-role="menuitem" data-group-update @click="updateGroup(group)" @keydown.enter.prevent="$event.target.click()" @keydown.space.prevent="$event.target.click()">
+								{{ $t('Update…') }}
+							</b-dropdown-item>
+							<hr class="dropdown-divider">
 						</template>
 						<b-dropdown-item aria-role="menuitem" data-group-rename @click="askRenameGroup(group)" @keydown.enter.prevent="$event.target.click()" @keydown.space.prevent="$event.target.click()">
 							{{ $t('Rename') }}
@@ -243,7 +257,7 @@ import escape from 'lodash/escape'
 import isEqual from 'lodash/isEqual'
 import last from 'lodash/last'
 import xor from 'lodash/xor'
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, reactive } from 'vue'
 import draggable from 'vuedraggable'
 import { AI_ACCESS_APP_NAME, aiAccessApplication, forgetAIAccess, hasAIAccess } from '@/components/AIAccess/entry'
 import { containersByApp, memoryByApp } from '@/components/Apps/appMemory'
@@ -276,6 +290,8 @@ import AppPanel from './AppPanel.vue'
 import AppSectionTitleTip from './AppSectionTitleTip.vue'
 import { savedSort, saveSort, SORT_LABELS, sortApps, SORTS } from './appSort'
 import { isHiddenApp, shownApps, withHiddenApps } from './dashboardHidden'
+import GroupActionModal from './GroupActionModal.vue'
+import { actionPlan, reached, runGroupAction } from './groupActions'
 import { groupLegacyApps } from './legacyApps'
 
 // Syncthing in the app store: the old store numbered its apps, the v2 one names
@@ -367,6 +383,10 @@ const LIST_READ_STUCK_MS = 30000
 // the names pinned in the compact grid, in the order they were pinned
 const favoritesConfig = 'app_favorites'
 
+// a group's start, stop or restart: how long each app is waited for, and how often the grid is read meanwhile
+const GROUP_ACTION_WAIT_MS = 90000
+const GROUP_ACTION_POLL_MS = 2000
+
 // how often the VM tiles read the VMs again, while the tab is shown
 const VM_POLL_MS = 5000
 
@@ -447,6 +467,11 @@ export default {
 			// CasaOS#327: the account's groups of apps; written only once they were read, or a failed read would wipe them
 			groups: [],
 			groupsRead: false,
+			// the last start, stop or restart of each group, by id: { action, apps, skipped, started, finished, lines }
+			groupRuns: {},
+			// what the box said of a restart it was asked here, by app name: { ended, error } (CasaOS#327)
+			restartNews: {},
+			groupActions: [{ id: 'start', label: 'Start all' }, { id: 'stop', label: 'Stop all' }, { id: 'restart', label: 'Restart all' }],
 			// compact grid: the bytes each app's containers use, by app name
 			memory: {},
 			// how many containers each app has, from the same reading (compact cards)
@@ -800,6 +825,104 @@ export default {
 					done()
 				},
 				onCancel: done,
+			})
+		},
+
+		// CasaOS#327: a whole group started, stopped or restarted, after a list to confirm. The apps are asked one after
+		// another, here, and each waited for (groupActions.js); the window shows each outcome and can be opened again.
+		askGroupAction(group, action) {
+			const current = this.groupRuns[group.id]
+			if (current?.started && !current.finished) {
+				return this.showGroupRun(group)
+			}
+			const items = this.groupedView.groups.find(item => item.id === group.id)?.items || []
+			const plan = actionPlan(items, action)
+			const title = app => ice_i18n(app.title) || app.name
+			this.groupRuns = {
+				...this.groupRuns,
+				[group.id]: reactive({ action, groupName: group.name, apps: plan.apps.map(app => ({ ...app, title: title(app) })), skipped: plan.skipped.map(title), started: false, finished: false, lines: [] }),
+			}
+			this.showGroupRun(group)
+		},
+
+		showGroupRun(group) {
+			const run = this.groupRuns[group.id]
+			const modal = this.$buefy.modal.open({
+				component: GroupActionModal,
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape', 'outside'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+				props: { groupName: run.groupName, action: run.action, apps: run.apps, skipped: run.skipped, run },
+				events: {
+					confirm: () => this.startGroupRun(run),
+				},
+				onClose: () => this.focusIn(`[data-app-group="${CSS.escape(group.id)}"] [data-group-menu]`, '.apps-title-bar button'),
+			})
+			return modal
+		},
+
+		async startGroupRun(run) {
+			if (run.started) {
+				return
+			}
+			run.started = true
+			try {
+				await runGroupAction(run.apps, run.action, {
+					call: (name, action) => {
+						delete this.restartNews[name]
+						return this.$openAPI.appManagement.compose.setComposeAppStatus(name, action)
+					},
+					settled: (name, action) => this.waitForApp(name, action),
+					statusOf: name => this.readGrid().then(apps => apps?.find(item => item.name === name)?.status),
+					aborted: () => this.unmounting,
+				}, run.lines)
+			} finally {
+				run.finished = true
+				this.getList()
+			}
+		},
+
+		// The route answers before the app has moved: the grid is read again until the app got there, for a while.
+		// A restarting app still reads running, so a restart counts as over only once the box said it ended (its
+		// app:restart-end event), or the grid saw the app down, or the box was out of reach (the page went through it).
+		async waitForApp(name, action) {
+			const deadline = Date.now() + GROUP_ACTION_WAIT_MS
+			let wentDown = false
+			while (Date.now() < deadline && !this.unmounting) {
+				await new Promise(resolve => setTimeout(resolve, GROUP_ACTION_POLL_MS))
+				const apps = await this.readGrid()
+				const news = this.restartNews[name]
+				if (action === 'restart' && news?.error) {
+					throw new Error(news.error)
+				}
+				const app = apps?.find(item => item.name === name)
+				wentDown ||= !apps || (app && app.status !== 'running')
+				if (app && reached(action, app.status) && (action !== 'restart' || news?.ended || wentDown)) {
+					return
+				}
+			}
+			throw new Error(this.$t('It did not get there within {seconds} s: its logs may say why.', { seconds: GROUP_ACTION_WAIT_MS / 1000 }))
+		},
+
+		// the apps of the grid, or null when the box could not be read
+		readGrid() {
+			return this.$openAPI.appGrid.getAppGrid().then(res => res.data.data || []).catch(() => null)
+		},
+
+		// the window of Update every app, with only the apps of the group ticked
+		updateGroup(group) {
+			const items = this.groupedView.groups.find(item => item.id === group.id)?.items || []
+			this.$buefy.modal.open({
+				component: UpdateAllModal,
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+				props: { only: items.map(app => app.name) },
+				onClose: () => this.focusIn(`[data-app-group="${CSS.escape(group.id)}"] [data-group-menu]`, '.apps-title-bar button'),
 			})
 		},
 
@@ -1526,6 +1649,14 @@ export default {
 			showEl?.scrollIntoView({ behavior: 'smooth', block: 'end' })
 		},
 
+		// only the restarts a group run asked for are followed: the run clears the app's news before asking
+		noteRestart(res, news) {
+			const name = res?.Properties?.['app:name']
+			if (name) {
+				this.restartNews[name] = { ...this.restartNews[name], ...news }
+			}
+		},
+
 		messageBusToast(message, type) {
 			const duration = 5000
 			this.$buefy.toast.open({
@@ -1536,6 +1667,12 @@ export default {
 		},
 	},
 	sockets: {
+		'app:restart-end': function (res) {
+			this.noteRestart(res, { ended: true })
+		},
+		'app:restart-error': function (res) {
+			this.noteRestart(res, { error: res.Properties?.message || 'restart failed' })
+		},
 		// the scan module scans the images an app just started to run: see vulnScan.followRescan
 		'app:install-end': function () {
 			followRescan()
@@ -1742,6 +1879,12 @@ export default {
 	min-width: 0;
 	gap: 0.375rem;
 	text-align: left;
+}
+
+.app-group-result {
+	flex: none;
+	font-size: 0.75rem;
+	text-decoration: underline;
 }
 
 .app-group-name {

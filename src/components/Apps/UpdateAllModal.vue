@@ -93,6 +93,10 @@ import { copyRoomSentence, describeService, runSummary, STATE_LABELS } from './u
 // finds the run where it is.
 export default {
 	name: 'update-all-modal',
+	props: {
+		// the apps to tick, by name (a group of the dashboard, CasaOS#327); null: every app
+		only: { type: Array, default: null },
+	},
 	emits: ['close'],
 	data() {
 		return {
@@ -157,7 +161,7 @@ export default {
 			try {
 				const res = await this.$api.updates.plan()
 				this.plan = (res.data.data && res.data.data.apps) || []
-				this.selected = this.plan.map(app => app.id)
+				this.selected = this.plan.map(app => app.id).filter(id => !this.only || this.only.includes(id))
 			} catch (error) {
 				this.fail('Could not load what an update would do.', error)
 			} finally {
