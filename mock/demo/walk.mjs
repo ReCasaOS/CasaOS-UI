@@ -124,16 +124,30 @@ async function finish() {
 	server.close()
 	process.exit(problems.length ? 1 : 0)
 }
-// a page that stays blank says nothing on the console
-async function shown() {
-	const ok = await page.evaluate(() => !!document.querySelector('#app')?.children.length)
-	if (!ok)
-		problems.push(`[${where}] nothing on the page`)
-	log.push(`${where}: ${ok ? 'shown' : 'BLANK'}`)
+// what each screen shows once its data came: an app or VM card, a file, a log line... A screen that stays empty or
+// on its loader says nothing on the console
+const SCREENS = {
+	beta: '.dashboard-beta .app-card',
+	classic: '.main-content .app-card',
+	desktop: '.dk-icon',
+	files: '.rdata',
+	appstore: '._store-app',
+	vms: '.vm-item',
+	stats: '.stats-item',
+	logs: '.log-row',
+}
+async function shown(screen) {
+	const count = await page.locator(SCREENS[screen]).filter({ visible: true }).count()
+	if (!count)
+		problems.push(`[${where}] nothing shown (${SCREENS[screen]})`)
+	log.push(`${where}: ${count} ${SCREENS[screen]}`)
 }
 
 where = 'first load'
-await page.goto(`${BASE}/`)
+const first = await page.goto(`${BASE}/`)
+// a host that leaves the policy out breaks nothing, so nothing else would tell
+if (!first.headers()['content-security-policy']?.includes('default-src \'none\''))
+	problems.push(`[${where}] no Content-Security-Policy`)
 await settle(6000)
 for (const s of ['beta', 'classic', 'desktop']) {
 	where = `dashboard ${s}`
@@ -141,7 +155,7 @@ for (const s of ['beta', 'classic', 'desktop']) {
 	await page.reload()
 	await settle(7000)
 	await shot(`dashboard-${s}`)
-	await shown()
+	await shown(s)
 }
 await style('beta')
 await page.reload()
@@ -152,7 +166,7 @@ for (const r of ['files', 'appstore', 'vms', 'stats', 'logs']) {
 	await page.goto(`${BASE}/#/${r}`)
 	await settle(4500)
 	await shot(r)
-	await shown()
+	await shown(r)
 }
 if (!calls)
 	problems.push('no API call at all')
@@ -334,10 +348,10 @@ await page.evaluate(() => [...document.querySelectorAll('.dk-taskbar button')].f
 await settle(1500)
 await domClick('.dk-start-pin', 'Statistics')
 await settle(5000)
-const framed = await page.evaluate(() => !!document.querySelector('.dk-win iframe')?.contentDocument?.querySelector('#app')?.children.length)
+const framed = await page.frameLocator('.dk-win iframe').locator(SCREENS.stats).filter({ visible: true }).count()
 if (!framed)
 	problems.push(`[${where}] no Statistics in a window`)
-log.push(`desktop Statistics -> page in its window: ${framed}`)
+log.push(`desktop Statistics -> in its window: ${framed} ${SCREENS.stats}`)
 await shot('desktop-statistics')
 await style('beta')
 await page.reload()
