@@ -632,6 +632,16 @@ describe('graphics card', () => {
 		expect(gpuText(wrapper)).not.toContain('Video')
 	})
 
+	it('keeps the temperature on the row of each of two cards', () => {
+		const rows = gpuCards([{ ...card, temperature: 61 }, { ...second, temperature: 0 }]).findAll('[data-key="gpu"] .gpu-figures').map(n => n.text())
+		expect(rows[0]).toContain('61\u202F°C')
+		expect(rows[1]).toContain('0\u202F°C')
+		const noLoad = gpuCards([{ ...card, load: undefined, temperature: 55 }, second]).findAll('[data-key="gpu"] .gpu-figures').map(n => n.text())
+		expect(noLoad[0]).toContain('55\u202F°C')
+		const absent = gpuCards([{ ...card, temperature: undefined }, second]).findAll('[data-key="gpu"] .gpu-figures').map(n => n.text())
+		expect(absent[0]).not.toContain('°C')
+	})
+
 	it('shortens the name of an Intel card', () => {
 		const short = name => cards({ gpu: [card, { ...second, name }], curves: gcurves }).findAll('[data-key="gpu"] .gpu-name').map(n => n.text())[1]
 		expect(short('Intel(R) Arc A380')).toBe('● Arc A380')
