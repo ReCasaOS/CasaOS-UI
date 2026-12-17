@@ -43,7 +43,7 @@ describe('the Overview tab power actions', () => {
 	it('offers Restart and Shut down on another box, not on the master\'s own card', async () => {
 		await mountTab()
 		expect(menuItems(cardOf('Home'))).toEqual(['Statistics', 'Rename', 'New code', 'Remove'])
-		expect(menuItems(cardOf('Shop'))).toEqual(['Statistics', 'Restart', 'Shut down', 'Rename', 'New code', 'Remove'])
+		expect(menuItems(cardOf('Shop'))).toEqual(['Statistics', 'Restart', 'Shut down', 'Rename', 'New code', 'Make it the master Only a fleet over a relay can change master', 'Remove'])
 		expect(itemOf(cardOf('Shop'), 'Restart').classes()).not.toContain('is-disabled')
 	})
 

@@ -70,6 +70,10 @@ export function overviewRow(box, answers, prev) {
 		lastSeen: box.last_seen ?? null,
 		// set by the core when the owner changed relay: the box's code no longer reaches the new one
 		needsRecode: box.needs_recode === true,
+		// its core can take the master role over
+		canHandover: Array.isArray(box.caps) && box.caps.includes('handover'),
+		// still with the previous master after a change of master: a new code or Remove
+		notFollowed: box.not_followed === true,
 		version: versionOf(answers.version),
 		os: os ? { label: text(os.pretty_name), support: text(os.support?.state) || 'unknown' } : null,
 		apps: grid
@@ -253,4 +257,69 @@ export function groupByBox(rows) {
 		}
 	}
 	return [...groups.values()]
+}
+
+// What the Fleet page says above the boxes about a change of master, from /v1/fleet and the rows:
+// [{ key, type, text, url?, dismiss?, cancel? }], `dismiss` the key under which the owner may close the note,
+// `cancel` when the owner may cancel the change of master (its new master never confirmed).
+export function fleetNotes(fleet, rows, t) {
+	const notes = []
+	const h = fleet?.master?.handover
+	if (h?.step === 'failed') {
+		notes.push({ key: 'handover', type: 'is-danger', text: t('The master role stayed on this box: {error}', { error: text(h.error) }), dismiss: `failed:${text(h.error)}` })
+	} else if (h?.step === 'cancelled') {
+		notes.push({ key: 'handover', type: 'is-info', text: t('The change of master was cancelled: this box stays the master.'), dismiss: `cancelled:${text(h.error)}` })
+	} else if (h?.step === 'cancelling') {
+		notes.push({ key: 'handover', type: 'is-info', text: t('Cancelling the change of master…') })
+	} else if (h) {
+		const name = text(h.to_name) || text(h.to)
+		const took = h.step === 'committed' || h.step === 'down'
+		notes.push({ key: 'handover', type: 'is-info', text: took ? t('{name} took the master role over: this box steps down as soon as {name} answers.', { name }) : t('Handing the master role to {name}…', { name }), cancel: h.step === 'committed' })
+	}
+	const moved = fleet?.role === 'member' ? fleet.member?.moved : null
+	if (moved) {
+		const total = number(moved.total) ?? 0
+		const done = Math.max(0, total - (number(moved.waiting) ?? 0))
+		notes.push({ key: 'moved', type: 'is-info', text: t('This box handed the master role to {name}: {done} of {total} boxes followed it.', { name: text(moved.to), done, total }), url: /^https?:\/\//i.test(moved.url) ? moved.url : '' })
+	}
+	const received = fleet?.master?.received
+	if (received?.at) {
+		notes.push({ key: 'received', type: 'is-success', text: t('This box became the master on {date}, taking over from {from}.', { date: new Date(received.at).toLocaleString(), from: text(received.from) }), dismiss: `received:${received.at}` })
+	}
+	const rotation = fleet?.master?.secret_rotation
+	if (rotation === 'unsupported') {
+		notes.push({ key: 'rotation', type: 'is-warning', text: t('The relay could not renew the fleet\'s secret after the change of master: it does not offer it yet.'), dismiss: `rotation:${fleet.master.gen}` })
+	} else if (rotation === 'failed') {
+		notes.push({ key: 'rotation', type: 'is-warning', text: t('Renewing the fleet\'s secret at the relay failed: it is tried again.') })
+	}
+	const behind = rows.filter(r => r.notFollowed).length
+	if (behind) {
+		notes.push({ key: 'behind', type: 'is-warning', text: behind === 1 ? t('One box stayed with the previous master: give it a new code, or remove it.') : t('{n} boxes stayed with the previous master: give them a new code, or remove them.', { n: behind }) })
+	}
+	return notes
+}
+
+const SYSTEM = 'casaos-system'
+const MONTH_MS = 30 * 24 * 3600 * 1000
+
+// What the Fleet page says about this box's own backups, on a master: the list of boxes came back from a backup
+// (a whole-box restore says `fleet_as_of`), and no recent backup of this box holds the list as it is now.
+// Runs that could not be read (null) say nothing.
+export function backupNotes(runs, fleet, t, now) {
+	if (fleet?.role !== 'master' || !Array.isArray(runs)) {
+		return []
+	}
+	const own = runs.filter(run => run?.app === SYSTEM && !run.error)
+	const notes = []
+	const restored = own.find(run => run.restore)
+	if (restored?.fleet_as_of) {
+		notes.push({ key: 'as-of', type: 'is-warning', text: t('The list of boxes came back with a backup: it is as it was on {date}. Check it, and give a new code to a box added since.', { date: new Date(restored.fleet_as_of).toLocaleString() }), dismiss: `as-of:${text(restored.started_at)}` })
+	}
+	const last = own.find(run => !run.restore)
+	const at = last ? Date.parse(last.started_at) : Number.NaN
+	const received = Date.parse(fleet.master?.received?.at ?? '')
+	if (!(at > 0) || now - at > MONTH_MS || at < received) {
+		notes.push({ key: 'backup', type: 'is-warning', text: t('No recent backup of this box holds the list of boxes: back this box up, so that the fleet can come back with it.'), dismiss: `backup:${text(last?.started_at) || 'none'}` })
+	}
+	return notes
 }

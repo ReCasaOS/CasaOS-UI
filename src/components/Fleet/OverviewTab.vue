@@ -6,6 +6,18 @@
 		</div>
 
 		<template v-else>
+			<!-- a change of master: under way, failed, done here or on the previous master -->
+			<b-message v-for="note in notes" :key="note.key" :type="note.type" class="fleet-note" role="status" size="is-small">
+				<div class="is-flex is-align-items-center">
+					<span class="is-flex-grow-1">
+						{{ note.text }}
+						<a v-if="note.url" :href="note.url" class="has-text-weight-semibold" rel="noopener" target="_blank">{{ $t('Open the new master') }}</a>
+					</span>
+					<button v-if="note.cancel" class="button is-small is-rounded ml-2" type="button" @click="confirmCancelHandover">{{ $t('Cancel the change') }}</button>
+					<button v-if="note.dismiss" :aria-label="$t('Dismiss')" class="delete ml-2" type="button" @click="dismiss(note.dismiss)"></button>
+				</div>
+			</b-message>
+
 			<section :aria-label="$t('Boxes')" class="fleet-summary">
 				<div class="fleet-stat">
 					<div class="fleet-stat-label">{{ $t('Boxes') }}</div>
@@ -69,6 +81,7 @@
 								<h4>{{ row.name }}</h4>
 								<b-tag v-if="row.self" size="is-small">{{ $t('This box') }}</b-tag>
 								<b-tag v-if="row.needsRecode" size="is-small" type="is-warning">{{ $t('New code needed') }}</b-tag>
+								<b-tag v-if="row.notFollowed" :title="$t('It stayed with the previous master: give it a new code, or remove it.')" size="is-small" type="is-warning">{{ $t('Did not follow') }}</b-tag>
 							</div>
 							<div class="fleet-card-status">
 								<span :class="row.online ? 'is-online' : 'is-offline'" aria-hidden="true" class="fleet-dot"></span>
@@ -92,6 +105,11 @@
 							</template>
 							<b-dropdown-item aria-role="listitem" @click="rename(row)">{{ $t('Rename') }}</b-dropdown-item>
 							<b-dropdown-item :class="{ 'has-text-warning': row.needsRecode }" aria-role="listitem" @click="newCode(row)">{{ $t('New code') }}</b-dropdown-item>
+							<!-- disabled with its reason under it: a screen reader reads both -->
+							<b-dropdown-item v-if="!row.self" :disabled="!!handoverBlock(row)" aria-role="listitem" @click="confirmHandover(row)">
+								{{ $t('Make it the master') }}
+								<span v-if="handoverBlock(row)" class="is-block is-size-7 has-text-full-03">{{ handoverBlock(row) }}</span>
+							</b-dropdown-item>
 							<b-dropdown-item aria-role="listitem" class="has-text-danger" @click="confirmRemove(row)">{{ $t('Remove') }}</b-dropdown-item>
 						</b-dropdown>
 					</header>
@@ -179,14 +197,27 @@
 <script>
 import escape from 'lodash/escape'
 import { cpuFrequency } from '@/components/dashboard/healthTiles'
+import events from '@/events/events'
 import { renderSize } from '@/mixins/file_utils'
 import { fleetApi } from '@/service/fleet'
 import AddBoxDialog from './AddBoxDialog.vue'
 import BoxStatsDialog from './BoxStatsDialog.vue'
 import { actions } from './bulk'
-import { BOX_FILTERS, filterBoxes, fleetSummary, overviewRow, sortBoxes } from './fleetData'
+import { forgetFleet } from './entry'
+import { backupNotes, BOX_FILTERS, filterBoxes, fleetNotes, fleetSummary, overviewRow, sortBoxes } from './fleetData'
 import { SUPPORT_WORDS } from './fleetWords'
 import tabMixin from './tabMixin'
+
+const DISMISSED = 'fleet-notes-dismissed'
+
+function readDismissed() {
+	try {
+		const list = JSON.parse(localStorage.getItem(DISMISSED) || '[]')
+		return Array.isArray(list) ? list : []
+	} catch {
+		return []
+	}
+}
 
 export default {
 	name: 'OverviewTab',
@@ -199,6 +230,10 @@ export default {
 			updating: {},
 			filter: 'all',
 			sort: 'name',
+			// the notes the owner closed, by key: kept in the browser
+			dismissed: readDismissed(),
+			// this box's own backup runs (GET /backup/runs), for what the list of boxes can be restored from; null unread
+			runs: null,
 			meters: [
 				{ field: 'cpu', label: 'CPU' },
 				{ field: 'mem', label: 'Memory' },
@@ -224,8 +259,28 @@ export default {
 		shown() {
 			return sortBoxes(filterBoxes(this.rows, this.filter), this.sort)
 		},
+		handover() {
+			return this.fleet?.master?.handover || null
+		},
+		notes() {
+			return [...fleetNotes(this.fleet, this.rows, this.$t), ...backupNotes(this.runs, this.fleet, this.$t, Date.now())].filter(n => !n.dismiss || !this.dismissed.includes(n.dismiss))
+		},
 	},
 	watch: {
+		fleet(now, before) {
+			// this box handed the role over: the dashboard's Fleet entries read the fleet again, also when this tab
+			// was opened (or opened again) after the switch, while the post still says where the role went
+			if (now?.role === 'member' && (before?.role === 'master' || (!before && now.member?.moved))) {
+				forgetFleet()
+				this.$EventBus?.$emit(events.FLEET_CHANGED)
+			}
+			// a new change of master is under way: a closed note of an earlier one must not hide how this one ends
+			const step = now?.master?.handover?.step
+			if (step && !['failed', 'cancelled', 'cancelling'].includes(step) && this.dismissed.some(k => /^(?:failed|cancelled):/.test(k))) {
+				this.dismissed = this.dismissed.filter(k => !/^(?:failed|cancelled):/.test(k))
+				localStorage.setItem(DISMISSED, JSON.stringify(this.dismissed))
+			}
+		},
 		// a box back with another version is no longer updating
 		rows(rows) {
 			for (const row of rows) {
@@ -234,6 +289,12 @@ export default {
 				}
 			}
 		},
+	},
+	created() {
+		// read once: a backup or a restore of this box does not happen under the page
+		this.$api?.backup?.getRuns().then((res) => {
+			this.runs = Array.isArray(res?.data?.data) ? res.data.data : []
+		}, () => {})
 	},
 	methods: {
 		build(box, answers) {
@@ -369,6 +430,75 @@ export default {
 				onConfirm: value => fleetApi.renameBox(row.id, { name: value.trim() }).then(() => this.poller.now(), this.failed),
 			})
 		},
+		dismiss(key) {
+			this.dismissed = [...this.dismissed, key].slice(-20)
+			localStorage.setItem(DISMISSED, JSON.stringify(this.dismissed))
+		},
+		// why the box cannot take the master role now, '' when it can
+		handoverBlock(row) {
+			if (!(this.fleet?.relay || this.fleet?.master?.relay)) {
+				return this.$t('Only a fleet over a relay can change master')
+			}
+			if (this.handover && !['failed', 'cancelled'].includes(this.handover.step)) {
+				return this.$t('A change of master is under way')
+			}
+			if (!row.online) {
+				return this.$t('The box is offline')
+			}
+			return row.canHandover ? '' : this.$t('Update ReCasaOS on it first')
+		},
+		// asked first, with what the change leaves behind: the boxes away, the boxes too old, the alert channels
+		confirmHandover(row) {
+			const others = this.rows.filter(r => !r.self && r.id !== row.id)
+			// a core too old to follow stays behind, online or not
+			const away = others.filter(r => !r.online && r.canHandover)
+			const old = others.filter(r => !r.canHandover)
+			this.$buefy.dialog.confirm({
+				title: this.$t('Make {name} the master?', { name: row.name }),
+				message: `<p class="mb-2">${this.$t('{name} becomes the master of this fleet, and this box one of its boxes. The Fleet page is then on {name}: a link to it shows here.', { name: escape(row.name) })}</p>${
+					away.length ? `<p class="mb-2">${this.$t('Offline now, these boxes follow when they come back: {names}', { names: away.map(r => escape(r.name)).join(', ') })}</p>` : ''
+				}${old.length ? `<p class="mb-2">${this.$t('Too old to follow, these boxes stay behind until they get a new code: {names}', { names: old.map(r => escape(r.name)).join(', ') })}</p>` : ''
+				}<p>${this.$t('The alert channels of this box are not copied: set them again on {name}.', { name: escape(row.name) })}</p>`,
+				type: 'is-warning',
+				hasIcon: true,
+				confirmText: this.$t('Make it the master'),
+				cancelText: this.$t('Cancel'),
+				focusOn: 'cancel',
+				onConfirm: () => fleetApi.handover(row.id).then(() => this.poller.now(), this.failed),
+			})
+		},
+		// the way back when the new master is gone for good; asked first, and asked again when the relay cannot renew the secret
+		confirmCancelHandover() {
+			const name = this.handover?.to_name || this.handover?.to || ''
+			this.$buefy.dialog.confirm({
+				title: this.$t('Cancel the change of master?'),
+				message: `<p class="mb-2">${this.$t('Only when {name} is gone for good: while it may still answer, keep waiting.', { name: escape(name) })}</p><p>${this.$t('This box renews the fleet\'s secret at the relay, stays the master, and its boxes forget {name}. If {name} comes back, remove it from the fleet, then add it again.', { name: escape(name) })}</p>`,
+				type: 'is-danger',
+				hasIcon: true,
+				confirmText: this.$t('Cancel the change'),
+				cancelText: this.$t('Keep waiting'),
+				focusOn: 'cancel',
+				onConfirm: () => this.cancelHandover(false),
+			})
+		},
+		cancelHandover(withoutRenewal) {
+			return fleetApi.cancelHandover(withoutRenewal).then(() => this.poller.now(), (e) => {
+				if (e?.response?.status !== 409 || e.response.data?.data?.needs !== 'without_renewal') {
+					return this.failed(e)
+				}
+				const name = this.handover?.to_name || this.handover?.to || ''
+				this.$buefy.dialog.confirm({
+					title: this.$t('The relay cannot renew the fleet\'s secret'),
+					message: `<p>${this.$t('{name} keeps a copy of the fleet\'s secret that still works at the relay: if it comes back, it can still act on the fleet there. Cancel anyway?', { name: escape(name) })}</p>`,
+					type: 'is-danger',
+					hasIcon: true,
+					confirmText: this.$t('Cancel anyway'),
+					cancelText: this.$t('Keep waiting'),
+					focusOn: 'cancel',
+					onConfirm: () => this.cancelHandover(true),
+				})
+			})
+		},
 		confirmRemove(row) {
 			this.$buefy.dialog.confirm({
 				title: this.$t('Remove {name} from the fleet?', { name: row.name }),
@@ -388,6 +518,10 @@ export default {
 <style lang="scss" scoped>
 $line: rgba(255, 255, 255, 0.14);
 $panel: rgba(255, 255, 255, 0.06);
+
+.fleet-note {
+	margin-bottom: 0.75rem;
+}
 
 .fleet-summary {
 	display: grid;

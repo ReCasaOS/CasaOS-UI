@@ -54,6 +54,13 @@ describe('the Fleet settings', () => {
 		wrapper = null
 	})
 
+	it('says which master the box follows after a change of master, and how many followed the one it handed over to', async () => {
+		fleetApi.status.mockReturnValue(answer(member({ master_name: 'Shop', moved_at: '2026-12-16T09:00:00Z', moved: { to: 'Shop', url: 'https://shop', waiting: 1, total: 4 } })))
+		await open()
+		expect(wrapper.text()).toContain('Follows Shop, the fleet\'s new master, since')
+		expect(wrapper.text()).toContain('This box handed the master role to Shop: 3 of 4 boxes followed it.')
+	})
+
 	it('joins with the pasted code and shows connected', async () => {
 		await open()
 		await pick('member')

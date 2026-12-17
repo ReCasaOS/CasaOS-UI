@@ -65,6 +65,10 @@
 				<template v-else-if="role === 'member'">
 					<template v-if="view.role === 'member'">
 						<p class="mb-1">{{ $t('Master: {url}', { url: view.member.master_url }) }}</p>
+						<!-- this box was the master and handed the role over: the boxes still to follow -->
+						<p v-if="view.member.moved" class="mb-1">{{ $t('This box handed the master role to {name}: {done} of {total} boxes followed it.', { name: view.member.moved.to, done: Math.max(0, view.member.moved.total - view.member.moved.waiting), total: view.member.moved.total }) }}</p>
+						<!-- the fleet changed master and this box followed -->
+						<p v-if="view.member.master_name && view.member.moved_at" class="mb-1">{{ $t('Follows {name}, the fleet\'s new master, since {time}.', { name: view.member.master_name, time: new Date(view.member.moved_at).toLocaleString() }) }}</p>
 						<p :class="netStatus ? 'mb-1' : 'mb-3'">{{ memberStatus }}</p>
 						<p v-if="netStatus" class="mb-3">{{ netStatus }}</p>
 						<b-button :disabled="busy" outlined rounded size="is-small" type="is-danger" @click="confirmLeave">{{ $t('Leave the fleet') }}</b-button>

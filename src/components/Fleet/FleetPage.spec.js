@@ -3,13 +3,14 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import events from '@/events/events'
 import i18n from '@/plugins/i18n'
 import { fleetApi } from '@/service/fleet'
 import FleetPage from './FleetPage.vue'
 
 // The English strings, so that what a spec reads is what a person reads.
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
-vi.mock('@/service/fleet', () => ({ fleetApi: { status: vi.fn(), backups: vi.fn(), relay: vi.fn(), renameBox: vi.fn(), removeBox: vi.fn(), rotateCode: vi.fn() } }))
+vi.mock('@/service/fleet', () => ({ fleetApi: { status: vi.fn(), backups: vi.fn(), relay: vi.fn(), renameBox: vi.fn(), removeBox: vi.fn(), rotateCode: vi.fn(), handover: vi.fn(), cancelHandover: vi.fn() } }))
 
 const A = { id: 'a', name: 'Home', url: 'https://home', online: true, last_seen: '2026-11-02T10:00:00Z' }
 const B = { id: 'b', name: 'Shop', url: '', online: true, last_seen: '2026-11-02T10:00:00Z' }
@@ -34,6 +35,9 @@ function serve(table = {}) {
 	})
 }
 const boxes = list => fleetApi.status.mockResolvedValue({ data: { data: { role: 'master', master: { address: 'https://m', boxes: list } } } })
+// a master over a relay, `master` laid over its status
+const fleetView = (list, master = {}, rest = {}) => fleetApi.status.mockResolvedValue({ data: { data: { role: 'master', relay: 'https://relay', master: { address: 'https://m', boxes: list, ...master }, ...rest } } })
+const HANDS = { caps: ['handover'] }
 
 let wrapper
 async function mountPage() {
@@ -444,5 +448,182 @@ describe('the Fleet page', () => {
 		dialogButton('Rename').click()
 		await flushPromises()
 		expect(fleetApi.renameBox).toHaveBeenCalledWith('a', { name: 'Garage' })
+	})
+
+	describe('changing master', () => {
+		const item = label => [...document.querySelectorAll('.dropdown-item')].filter(i => i.textContent.includes(label))
+		const notes = () => wrapper.findAll('.fleet-note').map(n => n.text())
+
+		beforeEach(() => localStorage.clear())
+
+		it('offers the master role to a box that can take it, and says why another cannot', async () => {
+			const C = { id: 'c', name: 'Attic', online: false, last_seen: '2026-11-02T10:00:00Z', ...HANDS }
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }, { id: 'd', name: 'Barn', online: true }, C])
+			await mountPage()
+			const offers = item('Make it the master')
+			// not on the master's own card
+			expect(offers).toHaveLength(3)
+			const others = cards().map(c => c.find('h4').text()).filter(n => n !== 'Home')
+			const [shop, barn, attic] = ['Shop', 'Barn', 'Attic'].map(n => offers[others.indexOf(n)])
+			expect(shop.classList.contains('is-disabled')).toBe(false)
+			expect(barn.classList.contains('is-disabled')).toBe(true)
+			expect(barn.textContent).toContain('Update ReCasaOS on it first')
+			expect(attic.textContent).toContain('The box is offline')
+		})
+
+		it('needs a fleet over a relay', async () => {
+			boxes([A, { ...B, ...HANDS }])
+			await mountPage()
+			expect(item('Make it the master')[0].textContent).toContain('Only a fleet over a relay can change master')
+		})
+
+		it('asks first, with the boxes left behind and the alert channels, then hands over', async () => {
+			fleetApi.handover.mockResolvedValue({})
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, name: 'Shop <i>', ...HANDS }, { id: 'c', name: 'Attic', online: false, ...HANDS }, { id: 'd', name: 'Barn', online: true }, { id: 'e', name: 'Cellar', online: false }])
+			await mountPage()
+			wrapper.findComponent({ name: 'OverviewTab' }).vm.confirmHandover(wrapper.findComponent({ name: 'OverviewTab' }).vm.rows.find(r => r.id === 'b'))
+			await flushPromises()
+			const dialog = document.querySelector('.dialog')
+			expect(dialog.textContent).toContain('Make Shop <i> the master?')
+			expect(dialog.querySelector('.media-content i')).toBeNull()
+			expect(dialog.textContent).toContain('these boxes follow when they come back: Attic')
+			// offline and too old: behind as well, not among the boxes that follow
+			expect(dialog.textContent).toContain('stay behind until they get a new code: Barn, Cellar')
+			expect(dialog.textContent).toContain('The alert channels of this box are not copied')
+			// Cancel has the focus: Enter alone does not hand the fleet over
+			expect(document.activeElement.textContent).toContain('Cancel')
+			expect(fleetApi.handover).not.toHaveBeenCalled()
+			dialogButton('Make it the master').click()
+			await flushPromises()
+			expect(fleetApi.handover).toHaveBeenCalledWith('b')
+		})
+
+		it('follows the change under way, and says why it failed', async () => {
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], { handover: { to: 'b', to_name: 'Shop', step: 'prepared' } })
+			await mountPage()
+			expect(notes()).toEqual(['Handing the master role to Shop…'])
+			expect(item('Make it the master')[0].textContent).toContain('A change of master is under way')
+			wrapper.unmount()
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], { handover: { step: 'failed', error: 'the box did not answer' } })
+			await mountPage()
+			expect(notes()).toEqual(['The master role stayed on this box: the box did not answer'])
+			expect(item('Make it the master')[0].classList.contains('is-disabled')).toBe(false)
+		})
+
+		it('offers to cancel a change whose new master never confirmed, asked first, focus on waiting', async () => {
+			fleetApi.cancelHandover.mockResolvedValue({})
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], { handover: { to: 'b', to_name: 'Shop <i>', step: 'prepared' } })
+			await mountPage()
+			expect(wrapper.find('.fleet-note button.button').exists()).toBe(false)
+			wrapper.unmount()
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], { handover: { to: 'b', to_name: 'Shop <i>', step: 'committed' } })
+			await mountPage()
+			const cancel = wrapper.find('.fleet-note button.button')
+			expect(cancel.text()).toBe('Cancel the change')
+			await cancel.trigger('click')
+			await flushPromises()
+			const dialog = document.querySelector('.dialog')
+			expect(dialog.textContent).toContain('Cancel the change of master?')
+			expect(dialog.textContent).toContain('Only when Shop <i> is gone for good')
+			expect(dialog.querySelector('.media-content i')).toBeNull()
+			expect(document.activeElement.textContent).toContain('Keep waiting')
+			expect(fleetApi.cancelHandover).not.toHaveBeenCalled()
+			dialogButton('Cancel the change').click()
+			await flushPromises()
+			expect(fleetApi.cancelHandover).toHaveBeenCalledWith(false)
+		})
+
+		it('says when the relay cannot renew the secret, and cancels only once asked again', async () => {
+			const refusal = { response: { status: 409, data: { message: 'the relay cannot renew', data: { needs: 'without_renewal' } } } }
+			fleetApi.cancelHandover.mockRejectedValueOnce(refusal).mockResolvedValue({})
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], { handover: { to: 'b', to_name: 'Shop', step: 'committed' } })
+			await mountPage()
+			wrapper.findComponent({ name: 'OverviewTab' }).vm.cancelHandover(false)
+			await flushPromises()
+			const dialog = [...document.querySelectorAll('.dialog')].pop()
+			expect(dialog.textContent).toContain('The relay cannot renew the fleet\'s secret')
+			expect(dialog.textContent).toContain('Shop keeps a copy of the fleet\'s secret that still works at the relay')
+			expect(document.activeElement.textContent).toContain('Keep waiting')
+			expect(fleetApi.cancelHandover).toHaveBeenCalledTimes(1)
+			dialogButton('Cancel anyway').click()
+			await flushPromises()
+			expect(fleetApi.cancelHandover).toHaveBeenLastCalledWith(true)
+		})
+
+		it('says a cancelled change plainly, and offers the role again', async () => {
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], { handover: { step: 'cancelled', error: 'the change of master to Shop was cancelled' } })
+			await mountPage()
+			expect(notes()).toEqual(['The change of master was cancelled: this box stays the master.'])
+			expect(item('Make it the master')[0].classList.contains('is-disabled')).toBe(false)
+		})
+
+		it('says the list came back with a backup, from this box\'s own runs', async () => {
+			const getRuns = vi.fn().mockResolvedValue({ data: { data: [{ app: 'casaos-system', restore: true, started_at: '2026-12-15T09:00:00Z', fleet_as_of: '2026-12-01T03:00:00Z' }, { app: 'casaos-system', started_at: new Date().toISOString() }] } })
+			fleetView([A, B])
+			wrapper = mount(FleetPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $api: { backup: { getRuns } } } } })
+			await flushPromises()
+			expect(notes()).toHaveLength(1)
+			expect(notes()[0]).toContain('The list of boxes came back with a backup: it is as it was on')
+		})
+
+		it('has the dashboard read the fleet again once this box stepped down', async () => {
+			const bus = { $emit: vi.fn(), $on: vi.fn(), $off: vi.fn() }
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], { handover: { to: 'b', to_name: 'Shop', step: 'committed' } })
+			wrapper = mount(FleetPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $EventBus: bus } } })
+			await flushPromises()
+			expect(bus.$emit).not.toHaveBeenCalled()
+			fleetApi.status.mockResolvedValue({ data: { data: { role: 'member', member: { master_url: 'https://shop', moved: { to: 'Shop', url: 'https://shop', waiting: 0, total: 1 } } } } })
+			wrapper.findComponent({ name: 'OverviewTab' }).vm.poller.now()
+			await flushPromises()
+			expect(bus.$emit).toHaveBeenCalledWith(events.FLEET_CHANGED)
+		})
+
+		it('has the dashboard read the fleet again when the page opens after this box stepped down', async () => {
+			const bus = { $emit: vi.fn(), $on: vi.fn(), $off: vi.fn() }
+			fleetApi.status.mockResolvedValue({ data: { data: { role: 'member', member: { master_url: 'https://shop', moved: { to: 'Shop', url: 'https://shop', waiting: 0, total: 1 } } } } })
+			wrapper = mount(FleetPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $EventBus: bus } } })
+			await flushPromises()
+			expect(bus.$emit).toHaveBeenCalledWith(events.FLEET_CHANGED)
+		})
+
+		it('shows how a new change of master ended, though the same ending of an earlier one was closed', async () => {
+			const cancelled = { handover: { step: 'cancelled', error: 'the change of master to Shop was cancelled' } }
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], cancelled)
+			await mountPage()
+			const tab = wrapper.findComponent({ name: 'OverviewTab' }).vm
+			tab.dismiss('cancelled:the change of master to Shop was cancelled')
+			await flushPromises()
+			expect(notes()).toEqual([])
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], { handover: { to: 'b', to_name: 'Shop', step: 'preparing' } })
+			tab.poller.now()
+			await flushPromises()
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], cancelled)
+			tab.poller.now()
+			await flushPromises()
+			expect(notes()).toEqual(['The change of master was cancelled: this box stays the master.'])
+		})
+
+		it('tells the previous master where the fleet went and how many boxes followed', async () => {
+			fleetApi.status.mockResolvedValue({ data: { data: { role: 'member', member: { master_url: 'https://shop', moved: { to: 'Shop', url: 'https://shop', waiting: 1, total: 3 } } } } })
+			await mountPage()
+			expect(notes()[0]).toContain('This box handed the master role to Shop: 2 of 3 boxes followed it.')
+			expect(wrapper.find('.fleet-note a').attributes('href')).toBe('https://shop')
+		})
+
+		it('greets the new master until the owner closes the note, and marks the boxes that stayed behind', async () => {
+			const received = { from: 'Home', at: '2026-12-16T09:00:00Z' }
+			fleetView([{ ...B, self: true, ...HANDS }, { ...A, not_followed: true }], { received, gen: 1, secret_rotation: 'unsupported' })
+			await mountPage()
+			expect(notes()[0]).toContain('This box became the master on')
+			expect(notes()[0]).toContain('taking over from Home.')
+			expect(notes()).toContain('The relay could not renew the fleet\'s secret after the change of master: it does not offer it yet.')
+			expect(notes()).toContain('One box stayed with the previous master: give it a new code, or remove it.')
+			expect(cardOf('Home').text()).toContain('Did not follow')
+			await wrapper.find('.fleet-note button.delete').trigger('click')
+			expect(notes().some(n => n.includes('became the master'))).toBe(false)
+			wrapper.unmount()
+			await mountPage()
+			expect(notes().some(n => n.includes('became the master'))).toBe(false)
+		})
 	})
 })
