@@ -66,7 +66,7 @@ describe('the Security window of the box', () => {
 		await vi.advanceTimersByTimeAsync(5000)
 		await flushPromises()
 		expect(refresh).toHaveBeenCalledWith({ force: true })
-		expect(wrapper.find('[data-state]').text()).toBe('No app needs an update for a critical vulnerability.')
+		expect(wrapper.find('[data-state]').text()).toBe('No app with a critical vulnerability has an update to check.')
 		expect(wrapper.findAll('[data-app]')).toHaveLength(1)
 		expect(wrapper.find('[data-app]').text()).toContain('Nothing found')
 	})
@@ -88,7 +88,7 @@ describe('the Security window of the box', () => {
 		expect(rows[0].text()).toContain('2 critical · update')
 		expect(rows[1].text()).toContain('4 critical')
 		expect(rows[1].text()).toContain('117 high')
-		expect(wrapper.find('[data-state]').text()).toBe('Some apps have a critical vulnerability, or one that attackers already exploit, that an update fixes.')
+		expect(wrapper.find('[data-state]').text()).toBe('Some apps have a critical vulnerability, or one that attackers already exploit, and an update to check.')
 	})
 
 	it('never shows a "0 critical" tag, and folds the update into the exploited tag', async () => {

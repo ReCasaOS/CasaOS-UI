@@ -81,7 +81,7 @@ function anApp(name, title, port, image) {
 }
 
 export const APPS = [
-	// an update is offered, and the scan module found critical vulnerabilities it fixes
+	// an update is offered, and the scan module found critical vulnerabilities: one of them fixed by it
 	{ ...anApp('jellyfin', 'Jellyfin', '8096', 'linuxserver/jellyfin:latest'), update_available: true, version: '10.9.11-ls240', release_notes: 'https://github.com/linuxserver/docker-jellyfin/releases' },
 	// a health check that has not passed yet, and one that fails: what the card says of each
 	{ ...anApp('nextcloud', 'Nextcloud', '10081', 'nextcloud:latest'), health: 'starting' },
@@ -112,6 +112,18 @@ const VULN_APPS = Object.entries(VULN_DETAIL).map(([app, images]) => {
 	return { app, loose: false, critical, high: findings.length - critical, actionable: critical > 0 && app === 'jellyfin', os_only: images.some(i => i.os_only), skipped: images.find(i => i.skipped)?.skipped || '', scanned_at: images[0].scanned_at }
 })
 const VULN_STATUS = { running: false, last_run: '2026-11-24T05:32:05Z', last_error: '', db_updated_at: '2026-11-23T19:02:50Z' }
+// what AppManagement says of jellyfin's update once it is checked: one critical one gone, one left
+const UPDATE_CHECK = /^\/v2\/app_management\/update-check\/([^/]+)$/
+const UPDATE_CHECKED = { state: 'done', started_at: '2026-11-24T08:00:00Z', finished_at: '2026-11-24T08:03:20Z', unchanged_ids: [], images: [{
+	service: 'jellyfin',
+	image: 'linuxserver/jellyfin:latest',
+	current_id: VULN_DETAIL.jellyfin[0].image_id,
+	candidate_id: 'sha256:0f3b0e6bee76be921b372f8b452c11321831372a65cab168b57773ee60ca70dc',
+	verdict: 'not_worse',
+	fixed_ids: ['CVE-2026-31337', 'CVE-2026-44172'],
+	remaining_ids: ['CVE-2026-49261'],
+	added: [],
+}] }
 const ONE_VULN_APP = /^\/v2\/vuln_scan\/apps\/([^/]+)$/
 
 const UTILIZATION = {
@@ -1024,6 +1036,22 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 			return { status: 200, body: {} }
 		}
 		return null
+	}
+	const looked = path.match(UPDATE_CHECK)
+	if (looked) {
+		const checks = (state.updateChecks ||= {})
+		const app = decodeURIComponent(looked[1])
+		if (verb === 'POST') {
+			checks[app] = 'running'
+			return { status: 202, body: { message: 'the update is being checked' } }
+		}
+		// running when first asked, done from then on
+		const running = checks[app] === 'running'
+		const done = checks[app] === 'done' && app === 'jellyfin'
+		if (running) {
+			checks[app] = 'done'
+		}
+		return { status: 200, body: { data: done ? UPDATE_CHECKED : { state: running ? 'running' : 'none', images: [], unchanged_ids: [] } } }
 	}
 	if (verb === 'POST' && path === '/v2/vuln_scan/scan') {
 		return { status: 202, body: { message: 'scan started' } }

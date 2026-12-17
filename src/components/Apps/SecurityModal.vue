@@ -31,7 +31,13 @@
 								{{ $t(verdict.name) }}
 							</p>
 							<p class="_hint" data-advice>
-								{{ $t(verdict.hint) }}
+								{{ $t(verdict.hint, verdict.params || {}) }}
+							</p>
+							<p v-if="checked && added" class="_hint has-text-danger" data-added>
+								{{ $t(added === 1 ? 'It brings {count} new critical vulnerability.' : 'It brings {count} new critical vulnerabilities.', { count: added }) }}
+							</p>
+							<p v-if="checkError" class="_hint has-text-danger" data-check-error>
+								{{ $t(checkError.text, checkError.params || {}) }}
 							</p>
 							<!-- the update goes through the app's card, which a filter of the grid or the hidden apps may keep off the screen -->
 							<p v-if="found && !updatable && updateKnown === 'yes'" class="_hint" data-no-card>
@@ -39,7 +45,11 @@
 							</p>
 						</div>
 						<span v-for="chip in chips" :key="chip.text" :class="chip.tone" class="_chip">{{ chip.text }}</span>
-						<b-button v-if="canAct" data-action="update" rounded type="is-primary" @click="update">
+						<b-button v-if="canCheck" :disabled="checking" :loading="checking" :type="checked ? '' : 'is-primary'" data-action="check-update" rounded @click="checkUpdate">
+							{{ $t(checked ? 'Check again' : 'Check the update') }}
+						</b-button>
+						<!-- the box holds the app while it checks: an update would be refused -->
+						<b-button v-if="canAct" :disabled="checking" :type="canCheck && !helps ? '' : 'is-primary'" data-action="update" rounded @click="update">
 							{{ $t('Update') }}
 						</b-button>
 					</div>
@@ -51,6 +61,9 @@
 								</template>
 								<template v-if="status && status.db_updated_at">
 									· {{ $t('Vulnerability database of {date}', { date: new Date(status.db_updated_at).toLocaleDateString() }) }}
+								</template>
+								<template v-if="checked && check.finished_at">
+									· {{ $t('Update checked: {date}', { date: new Date(check.finished_at).toLocaleString() }) }}
 								</template>
 							</p>
 							<p v-if="status && status.last_error" class="is-size-7 has-text-danger" data-last-error>
@@ -102,6 +115,8 @@
 									</template>
 								</p>
 							</div>
+							<span v-if="checked && line.after === 'fixed'" class="_chip is-ok" data-after>{{ $t('Fixed by the update') }}</span>
+							<span v-else-if="checked && line.after === 'remains'" class="_chip" data-after>{{ $t('Still in the update') }}</span>
 							<span v-if="line.exploited" class="_chip is-bad">{{ $t('Exploited') }}</span>
 							<span :title="$t('EPSS: the probability that this vulnerability is exploited within 30 days')" class="is-size-7 has-text-full-03 security-modal__risk" data-risk>{{ riskOf(line) }}</span>
 						</div>
@@ -121,6 +136,7 @@
 
 <script>
 import scanRun from '@/components/Security/scanRun'
+import updates from '@/service/updates'
 import { vulnScan, vulnScanApi } from '@/service/vulnScan'
 import { askUpdate, canUpdate, updateAvailable } from './appUpdaters'
 import FoldCard from './FoldCard.vue'
@@ -129,6 +145,9 @@ const NOTES = {
 	'not enough room': 'This image was not scanned: there is not enough room on the disk.',
 	'scan failed': 'This image was not scanned: the scan failed.',
 }
+
+// how often a check of the update that runs is asked about
+const CHECK_POLL_MS = 5000
 
 // EPSS from which an exploitation is called possible, then likely
 const POSSIBLE = 0.1
@@ -162,6 +181,11 @@ export default {
 			updatable: canUpdate(this.app),
 			available: updateAvailable(this.app),
 			lost: false,
+			// what the box knows of what the update would fix (AppManagement's update-check); null when it
+			// cannot say (an older box, not the owner): no button then
+			check: null,
+			checkRefused: null,
+			checkTimer: null,
 		}
 	},
 
@@ -177,9 +201,9 @@ export default {
 		// each image with its lines in two groups: what to fix first, then the others
 		images() {
 			return this.detail.images.map((image) => {
-				const lines = this.linesOf(image)
+				const lines = this.linesOf(image).map(line => ({ ...line, after: this.afterUpdate(image, line) }))
 				// what makes the module flag an app: the same rule, so that the head card and the first group agree
-				const first = lines.filter(line => line.exploited || line.severity === 'CRITICAL')
+				const first = lines.filter(this.isFirst)
 				const others = lines.filter(line => !first.includes(line))
 
 				return {
@@ -217,6 +241,39 @@ export default {
 		canAct() {
 			return this.found && this.updatable && this.updateKnown === 'yes'
 		},
+		canCheck() {
+			return this.canAct && this.check !== null
+		},
+		checking() {
+			return this.check?.state === 'running'
+		},
+		// the new images were looked at; what the window lists may still be in none of them
+		checked() {
+			return this.check?.state === 'done' && this.updateKnown === 'yes'
+		},
+		// what the update does to what matters: the lines to fix first, or all of them when none is
+		tally() {
+			const lines = this.images.flatMap(image => image.lines).filter(line => !this.first || this.isFirst(line))
+			const count = after => lines.filter(line => line.after === after).length
+
+			return { total: lines.length, fixed: count('fixed'), remains: count('remains') }
+		},
+		helps() {
+			return this.checked && this.tally.fixed > 0 && !this.pairs.some(pair => pair.verdict === 'worse')
+		},
+		pairs() {
+			return Array.isArray(this.check?.images) ? this.check.images : []
+		},
+		// the critical vulnerabilities the update brings, one found in two images counted once
+		added() {
+			return new Set(this.pairs.flatMap(pair => pair.added || []).map(finding => finding.id)).size
+		},
+		checkError() {
+			if (this.checkRefused) {
+				return this.checkRefused
+			}
+			return this.check?.state === 'failed' ? { text: 'The update could not be checked: {reason}', params: { reason: this.check.message || '' } } : null
+		},
 		// what to do about what was found: the one sentence the window is for, under the word that sums it up
 		verdict() {
 			if (!this.found) {
@@ -229,8 +286,17 @@ export default {
 			}
 			const calm = 'None of these vulnerabilities is critical or already exploited.'
 			if (this.updateKnown === 'yes') {
+				const tone = this.first ? 'is-bad' : 'is-warn'
+				const offered = { tone, icon: 'shield-alert-outline', name: 'An update is offered' }
+				if (this.checking) {
+					return { ...offered, name: 'Checking the update…', hint: 'The box downloads the new image and compares it. It can take several minutes, and installs nothing.' }
+				}
+				if (this.checked) {
+					return { ...offered, ...this.outcome }
+				}
+				// a fix published for a package is not a fix in the app's image: only the image tells
 				return this.first
-					? { tone: 'is-bad', icon: 'shield-alert-outline', name: 'Update this app', hint: 'An update of this app is offered: install it to fix a critical vulnerability or one that attackers already exploit.' }
+					? { ...offered, hint: 'An update of this app is offered. Whether it fixes these vulnerabilities is not known until its image is checked.' }
 					: { tone: 'is-warn', icon: 'shield-alert-outline', name: 'An update is offered', hint: 'An update of this app is offered. None of these vulnerabilities is critical or already exploited.' }
 			}
 			if (this.updateKnown === 'no') {
@@ -241,6 +307,23 @@ export default {
 			return this.first
 				? { tone: 'is-warn', icon: 'shield-alert-outline', name: 'Vulnerabilities to fix', hint: 'Whether an update of this app is offered is not known here: look in the menu of its card.' }
 				: { tone: 'is-warn', icon: 'shield-alert-outline', name: 'Nothing urgent', hint: calm }
+		},
+		// what the check of the update found, in a word and a sentence
+		outcome() {
+			const { total, fixed, remains } = this.tally
+			if (fixed === 0 && remains < total) {
+				return { hint: this.pairs.some(pair => pair.reason === 'not enough room')
+					? 'The update could not be compared: there is not enough room on the disk.'
+					: 'The box could not tell whether the update fixes these vulnerabilities.' }
+			}
+			if (fixed === 0) {
+				return { tone: 'is-warn', name: 'The update does not fix this', hint: 'The new image has the same vulnerabilities. Its publisher has to release one with the fixes.' }
+			}
+			return {
+				...(this.helps ? { name: 'Update this app' } : {}),
+				hint: this.first ? 'The update fixes {fixed} of the {total} vulnerabilities to fix first.' : 'The update fixes {fixed} of these {total} vulnerabilities.',
+				params: { fixed, total },
+			}
 		},
 		// how many, by what matters most: the lines of the window, a vulnerability in two packages counted once
 		chips() {
@@ -259,9 +342,63 @@ export default {
 
 	created() {
 		this.load()
+		this.loadCheck()
+	},
+
+	beforeUnmount() {
+		this.gone = true
+		clearTimeout(this.checkTimer)
 	},
 
 	methods: {
+		isFirst(line) {
+			return line.exploited || line.severity === 'CRITICAL'
+		},
+
+		// What becomes of a line once the app is updated: 'fixed', 'remains', or null when the check does not
+		// say. An image several services run is fixed only when each of them gets an image without it.
+		afterUpdate(image, line) {
+			const pairs = this.pairs.filter(pair => pair.current_id === image.image_id)
+			const stays = (this.check?.unchanged_ids || []).includes(image.image_id)
+			if (stays || pairs.some(pair => (pair.remaining_ids || []).includes(line.id))) {
+				return 'remains'
+			}
+			return pairs.length && pairs.every(pair => (pair.fixed_ids || []).includes(line.id)) ? 'fixed' : null
+		},
+
+		// the last check of the update, followed to its end when one runs
+		async loadCheck() {
+			clearTimeout(this.checkTimer)
+			try {
+				const check = (await updates.updateCheck(this.app)).data?.data
+				this.check = typeof check?.state === 'string' ? check : null
+			} catch {
+				// while one is followed, an answer that fails is asked again
+				if (!this.checking) {
+					this.check = null
+				}
+			}
+			if (this.checking && !this.gone) {
+				this.checkTimer = setTimeout(() => this.loadCheck(), CHECK_POLL_MS)
+			}
+		},
+
+		async checkUpdate() {
+			this.checkRefused = null
+			const before = this.check
+			this.check = { state: 'running' }
+			try {
+				await updates.startUpdateCheck(this.app)
+			} catch (e) {
+				this.check = before
+				this.checkRefused = e?.response?.status === 409
+					? { text: 'The app is busy. Try again in a moment.' }
+					: { text: 'The update could not be checked: {reason}', params: { reason: e?.response?.data?.message || e?.message || '' } }
+				return
+			}
+			this.loadCheck()
+		},
+
 		counted(count, one, many) {
 			return this.$t(count === 1 ? one : many, { count })
 		},

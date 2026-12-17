@@ -228,7 +228,7 @@
 								the image badge, since a failed build matters more than a newer image. -->
 							<CTooltip v-else-if="!compact && repoBadge" :content="repoBadge.label" :modal="repoBadge.type" :title="$t(repoBadge.label)"
 								class="__position __position-wide" data-git-badge />
-							<CTooltip v-else-if="!compact && vulnActionable" :title="vuln.exploited > 0 ? $t('Vulnerabilities that attackers already exploit, which an update of this app fixes. See Security in its menu.') : $t('Critical vulnerabilities that an update of this app fixes. See Security in its menu.')"
+							<CTooltip v-else-if="!compact && vulnActionable" :title="vuln.exploited > 0 ? $t('Vulnerabilities that attackers already exploit, and an update of this app is offered. Security, in its menu, says whether it fixes them.') : $t('Critical vulnerabilities, and an update of this app is offered. Security, in its menu, says whether it fixes them.')"
 								class="__position __position-wide" :content="vuln.exploited > 0 ? $t('{count} exploited', { count: vuln.exploited }) : $t('{count} critical', { count: vuln.critical })" modal="is-danger" data-vuln-badge />
 							<CTooltip v-else-if="!compact && item.update_available" class="__position __position-wide" content="Update available" />
 							<!-- a newer version of an image pinned to one: said, chosen in the settings -->

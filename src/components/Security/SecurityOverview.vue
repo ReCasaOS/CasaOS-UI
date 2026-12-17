@@ -21,7 +21,7 @@
 						{{ $t(state) }}
 					</p>
 					<p class="is-size-7 has-text-full-03">
-						{{ $t('The images of your apps are checked for known vulnerabilities every night. An app is flagged when an update of it fixes a critical vulnerability, or one that attackers already exploit.') }}
+						{{ $t('The images of your apps are checked for known vulnerabilities every night. An app is flagged when it has a critical vulnerability, or one that attackers already exploit, and an update of it is offered. Open it to check whether that update fixes it.') }}
 					</p>
 					<p v-if="status.last_run" class="is-size-7 has-text-full-03 mt-2" data-dates>
 						{{ $t('Last scan: {date}', { date: new Date(status.last_run).toLocaleString() }) }}
@@ -100,7 +100,7 @@ export default {
 			if (!this.status.last_run) {
 				return 'No scan has run yet.'
 			}
-			return this.apps.some(item => item.actionable) ? 'Some apps have a critical vulnerability, or one that attackers already exploit, that an update fixes.' : 'No app needs an update for a critical vulnerability.'
+			return this.apps.some(item => item.actionable) ? 'Some apps have a critical vulnerability, or one that attackers already exploit, and an update to check.' : 'No app with a critical vulnerability has an update to check.'
 		},
 	},
 

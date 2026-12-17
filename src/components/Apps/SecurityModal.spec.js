@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { offerUpdate } from '@/components/Apps/appUpdaters'
 import SecurityModal from '@/components/Apps/SecurityModal.vue'
 import i18n from '@/plugins/i18n'
+import updates from '@/service/updates'
 import { refresh, vulnScan, vulnScanApi } from '@/service/vulnScan'
 
 vi.mock('@/service/vulnScan', async () => {
@@ -17,6 +18,8 @@ vi.mock('@/service/vulnScan', async () => {
 	}
 })
 
+vi.mock('@/service/updates', () => ({ default: { updateCheck: vi.fn(), startUpdateCheck: vi.fn() } }))
+
 // a near-empty table makes $t return its key, which is the English sentence
 // (a key with a parameter must be in it: $t leaves a missing key uninterpolated)
 vi.mock('@/assets/lang', () => ({
@@ -26,6 +29,12 @@ vi.mock('@/assets/lang', () => ({
 			'Vulnerability database of {date}': 'Vulnerability database of {date}',
 			'The last scan stopped early: {reason}': 'The last scan stopped early: {reason}',
 			'fixed in {version}': 'fixed in {version}',
+			'Update checked: {date}': 'Update checked: {date}',
+			'The update fixes {fixed} of the {total} vulnerabilities to fix first.': 'The update fixes {fixed} of the {total} vulnerabilities to fix first.',
+			'The update fixes {fixed} of these {total} vulnerabilities.': 'The update fixes {fixed} of these {total} vulnerabilities.',
+			'It brings {count} new critical vulnerability.': 'It brings {count} new critical vulnerability.',
+			'It brings {count} new critical vulnerabilities.': 'It brings {count} new critical vulnerabilities.',
+			'The update could not be checked: {reason}': 'The update could not be checked: {reason}',
 			'High (severity)': 'High',
 			'{count} exploited': '{count} exploited',
 			'{count} exploited (one)': '{count} exploited',
@@ -56,6 +65,8 @@ async function open({ app = detail([image([finding('CVE-2026-1', 'CRITICAL'), fi
 
 beforeEach(() => {
 	vi.clearAllMocks()
+	// a box that does not know the route
+	updates.updateCheck.mockRejectedValue({ response: { status: 400 } })
 	vulnScan.apps = { vaultwarden: { critical: 1, high: 1, actionable: true } }
 })
 // a card of the app, as it offers its update: taken back after each test, whatever the test did
@@ -264,9 +275,9 @@ describe('the Security window of an app', () => {
 		wrapper.unmount()
 	})
 
-	it('says to update the app when an update is offered, and that none is when none is', async () => {
+	it('says an update is offered without saying it fixes anything, and that none is when none is', async () => {
 		let wrapper = await open()
-		expect(wrapper.find('[data-advice]').text()).toBe('An update of this app is offered: install it to fix a critical vulnerability or one that attackers already exploit.')
+		expect(wrapper.find('[data-advice]').text()).toBe('An update of this app is offered. Whether it fixes these vulnerabilities is not known until its image is checked.')
 		wrapper.unmount()
 
 		// "none is offered" is the word of the app's card: the module alone cannot tell it from "nobody looked"
@@ -280,7 +291,7 @@ describe('the Security window of an app', () => {
 	it('sums the state up in a word over the sentence, in the colour of what there is to do', async () => {
 		const head = wrapper => [wrapper.find('[data-verdict]').text(), wrapper.find('.security-modal__verdict ._tile').classes().find(name => name.startsWith('is-'))]
 		let wrapper = await open()
-		expect(head(wrapper)).toEqual(['Update this app', 'is-bad'])
+		expect(head(wrapper)).toEqual(['An update is offered', 'is-bad'])
 		wrapper.unmount()
 
 		cardOf('vaultwarden', { available: () => false })
@@ -323,7 +334,7 @@ describe('the Security window of an app', () => {
 		// a filter of the grid, or the hidden apps, keep the card off the screen: nothing would follow the update, nor say it was blocked
 		it('is left out when no card of the app is on screen, and the window says why', async () => {
 			const wrapper = await open()
-			expect(wrapper.find('[data-verdict]').text()).toBe('Update this app')
+			expect(wrapper.find('[data-verdict]').text()).toBe('An update is offered')
 			expect(wrapper.find('[data-action="update"]').exists()).toBe(false)
 			expect(wrapper.find('[data-no-card]').text()).toContain('not on screen')
 			wrapper.unmount()
@@ -352,7 +363,7 @@ describe('the Security window of an app', () => {
 			vulnScan.apps = {}
 			const wrapper = await open()
 
-			expect(wrapper.find('[data-verdict]').text()).toBe('Update this app')
+			expect(wrapper.find('[data-verdict]').text()).toBe('An update is offered')
 			expect(wrapper.find('[data-action="update"]').exists()).toBe(true)
 			expect(wrapper.findAll('.fold-card ._name')[0].text()).toBe('To fix first')
 			wrapper.unmount()
@@ -412,10 +423,10 @@ describe('the Security window of an app', () => {
 			vulnScan.apps = {}
 			const wrapper = await open()
 			await wrapper.setData({ updatable: true, available: true })
-			expect(wrapper.find('[data-verdict]').text()).toBe('Update this app')
+			expect(wrapper.find('[data-verdict]').text()).toBe('An update is offered')
 			await wrapper.find('[data-action="update"]').trigger('click')
 
-			expect(wrapper.find('[data-verdict]').text()).toBe('Update this app')
+			expect(wrapper.find('[data-verdict]').text()).toBe('An update is offered')
 			expect(wrapper.find('[data-action="update"]').exists()).toBe(false)
 			expect(wrapper.find('[data-no-card]').exists()).toBe(true)
 			wrapper.unmount()
@@ -452,6 +463,113 @@ describe('the Security window of an app', () => {
 			expect(wrapper.find('[data-action="update"]').exists()).toBe(true)
 			// and the one group says the same: nothing to fix first
 			expect(wrapper.findAll('.fold-card').map(group => group.find('._name').text())).toEqual(['The others'])
+			wrapper.unmount()
+		})
+	})
+
+	describe('its check of the update', () => {
+		const pair = (more = {}) => ({ service: 'app', image: 'app:2', current_id: 'sha256:aa', candidate_id: 'sha256:new', verdict: 'not_worse', fixed_ids: [], remaining_ids: [], added: [], ...more })
+		const answers = (state, images = [], more = {}) => updates.updateCheck.mockImplementation(() => body({ state, images, unchanged_ids: [], ...more }))
+		const three = () => detail([image([finding('A', 'CRITICAL'), finding('B', 'HIGH', { exploited: true }), finding('C', 'HIGH')])])
+		const says = wrapper => [wrapper.find('[data-verdict]').text(), wrapper.find('[data-advice]').text()]
+		const button = wrapper => wrapper.find('[data-action="check-update"]')
+
+		beforeEach(() => cardOf('vaultwarden'))
+
+		it('is not offered by a box that cannot do it', async () => {
+			const wrapper = await open()
+			expect(button(wrapper).exists()).toBe(false)
+			expect(wrapper.find('[data-action="update"]').exists()).toBe(true)
+			wrapper.unmount()
+		})
+
+		it('runs when asked, is followed to its end, and says how many are fixed', async () => {
+			vi.useFakeTimers()
+			answers('none')
+			updates.startUpdateCheck.mockImplementation(() => body(null))
+			const wrapper = await open({ app: three() })
+			expect(wrapper.findAll('[data-after]')).toHaveLength(0)
+
+			answers('running')
+			await button(wrapper).trigger('click')
+			await flushPromises()
+			expect(updates.startUpdateCheck).toHaveBeenCalledWith('vaultwarden')
+			expect(says(wrapper)[0]).toBe('Checking the update…')
+			// the box holds the app meanwhile
+			expect(wrapper.find('[data-action="update"]').attributes('disabled')).toBeDefined()
+
+			answers('done', [pair({ fixed_ids: ['A', 'C'], remaining_ids: ['B'] })], { finished_at: '2026-12-17T10:00:00Z' })
+			await vi.advanceTimersByTimeAsync(5000)
+			await flushPromises()
+			expect(says(wrapper)).toEqual(['Update this app', 'The update fixes 1 of the 2 vulnerabilities to fix first.'])
+			expect(wrapper.findAll('[data-finding]').map(row => [row.find('[data-id]').text(), row.find('[data-after]').text()])).toEqual([
+				['B', 'Still in the update'],
+				['A', 'Fixed by the update'],
+				['C', 'Fixed by the update'],
+			])
+			expect(wrapper.find('[data-dates]').text()).toContain('Update checked')
+			wrapper.unmount()
+		})
+
+		it('says plainly that the update fixes none of them', async () => {
+			answers('done', [pair({ remaining_ids: ['A', 'B', 'C'] })])
+			const wrapper = await open({ app: three() })
+			expect(says(wrapper)).toEqual(['The update does not fix this', 'The new image has the same vulnerabilities. Its publisher has to release one with the fixes.'])
+			wrapper.unmount()
+		})
+
+		// the image is the same after the update
+		it('counts an image the update leaves as it is as not fixed', async () => {
+			answers('done', [], { unchanged_ids: ['sha256:aa'] })
+			const wrapper = await open({ app: three() })
+			expect(says(wrapper)[0]).toBe('The update does not fix this')
+			wrapper.unmount()
+		})
+
+		it('never takes "not known" for "fixes nothing"', async () => {
+			for (const images of [[], [pair({ verdict: 'unknown', reason: 'scan failed' })], [pair({ remaining_ids: ['A'] })], [pair({ current_id: 'sha256:old', remaining_ids: ['A', 'B', 'C'] })]]) {
+				answers('done', images)
+				const wrapper = await open({ app: three() })
+				expect(says(wrapper)).toEqual(['An update is offered', 'The box could not tell whether the update fixes these vulnerabilities.'])
+				wrapper.unmount()
+			}
+			answers('done', [pair({ verdict: 'unknown', reason: 'not enough room' })])
+			const wrapper = await open({ app: three() })
+			expect(says(wrapper)[1]).toBe('The update could not be compared: there is not enough room on the disk.')
+			wrapper.unmount()
+		})
+
+		it('calls a vulnerability fixed only when every service that runs the image gets one without it', async () => {
+			answers('done', [pair({ fixed_ids: ['A', 'B', 'C'] }), pair({ service: 'worker', fixed_ids: ['B', 'C'], remaining_ids: ['A'] })])
+			const wrapper = await open({ app: three() })
+			expect(says(wrapper)[1]).toBe('The update fixes 1 of the 2 vulnerabilities to fix first.')
+			wrapper.unmount()
+		})
+
+		it('counts them all when none is to fix first', async () => {
+			answers('done', [pair({ fixed_ids: ['C'], remaining_ids: ['D'] })])
+			const wrapper = await open({ app: detail([image([finding('C', 'HIGH'), finding('D', 'HIGH')])]) })
+			expect(says(wrapper)).toEqual(['Update this app', 'The update fixes 1 of these 2 vulnerabilities.'])
+			wrapper.unmount()
+		})
+
+		it('says what the update brings, and does not recommend a worse one', async () => {
+			answers('done', [pair({ verdict: 'worse', fixed_ids: ['A'], remaining_ids: ['B', 'C'], added: [{ id: 'X' }, { id: 'Y' }] })])
+			const wrapper = await open({ app: three() })
+			expect(says(wrapper)[0]).toBe('An update is offered')
+			expect(wrapper.find('[data-added]').text()).toBe('It brings 2 new critical vulnerabilities.')
+			wrapper.unmount()
+		})
+
+		it('says why a check failed or was refused', async () => {
+			answers('failed', [], { message: 'app:2 could not be downloaded' })
+			const wrapper = await open()
+			expect(wrapper.find('[data-check-error]').text()).toBe('The update could not be checked: app:2 could not be downloaded')
+			updates.startUpdateCheck.mockRejectedValue({ response: { status: 409 } })
+			await button(wrapper).trigger('click')
+			await flushPromises()
+			expect(wrapper.find('[data-check-error]').text()).toBe('The app is busy. Try again in a moment.')
+			expect(button(wrapper).attributes('disabled')).toBeUndefined()
 			wrapper.unmount()
 		})
 	})
