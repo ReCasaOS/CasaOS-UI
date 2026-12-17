@@ -10,6 +10,16 @@ export function inlineScriptHashes(html) {
 		.map(([, code]) => `'sha256-${createHash('sha256').update(code.replace(/\r\n/g, '\n')).digest('base64')}'`)
 }
 
+/** The page as search engines get it: a box asks them to stay away, the demo wants to be found, at one address. */
+export function demoHead(html) {
+	const hidden = '<meta content="noindex" name="robots">'
+	if (!html.includes(hidden)) {
+		throw new Error('index.html: the noindex the demo takes out is not there')
+	}
+	return html.replace(hidden, `<link href="https://demo.recasaos.org/" rel="canonical">
+	<meta content="Try ReCasaOS in your browser: the dashboard of the home server, with sample data and nothing to install." name="description">`)
+}
+
 export function headersFile(html) {
 	const csp = [
 		'default-src \'none\'',
@@ -29,10 +39,9 @@ export function headersFile(html) {
 		'form-action \'none\'',
 		'frame-ancestors \'self\'',
 	].join('; ')
-	// X-Robots-Tag goes when the demo is announced. Two rules that match one path join their values: no
+	// Two rules that match one path join their values: no
 	// Cache-Control on /*. /assets holds only files named by their content (vite.config.js).
 	return `/*
-  X-Robots-Tag: noindex
   Content-Security-Policy: ${csp}
 /
   Cache-Control: no-cache

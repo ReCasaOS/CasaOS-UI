@@ -5,7 +5,7 @@ import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
-import { headersFile } from './host.js'
+import { demoHead, headersFile } from './host.js'
 
 const here = path => fileURLToPath(new URL(path, import.meta.url))
 
@@ -16,6 +16,7 @@ export function demoWorker() {
 		configResolved(config) {
 			resolved = config
 		},
+		transformIndexHtml: demoHead,
 		configureServer(server) {
 			server.middlewares.use((req, res, next) => {
 				if (req.url.startsWith('/mock/demo/sw.js')) {
