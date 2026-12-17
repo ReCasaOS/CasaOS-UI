@@ -1,5 +1,6 @@
 <template>
 	<div id="app" :class="{ 'is-dark-bg': $route.meta.showBackground }" class="is-flex is-flex-direction-column" :style="{ '--vh': vh }">
+		<component :is="demoBanner" v-if="demoBanner" />
 		<template v-if="$route.meta.showBackground">
 			<!-- Background Layer Start -->
 			<casa-wallpaper v-show="!ownGround" :animate="isWelcome ? initAni : noneAni"></casa-wallpaper>
@@ -37,6 +38,7 @@
 </template>
 
 <script>
+import { defineAsyncComponent } from 'vue'
 import events from '@/events/events'
 import { knownLanguage } from '@/plugins/language'
 import AppIframe from './components/Apps/AppIframe.vue'
@@ -78,6 +80,9 @@ const customIconConfig = {
 	},
 }
 
+// only the demo build carries the banner (CasaOS#362)
+const DemoBanner = import.meta.env.VUE_APP_DEMO === '1' ? defineAsyncComponent(() => import('./components/Demo/DemoBanner.vue')) : null
+
 export default {
 	components: {
 		BrandBar,
@@ -117,6 +122,9 @@ export default {
 	},
 
 	computed: {
+		demoBanner() {
+			return DemoBanner
+		},
 		isLoading() {
 			return this.$store.state.siteLoading
 		},

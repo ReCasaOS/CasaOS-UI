@@ -53,6 +53,7 @@
 import FileSaver from 'file-saver'
 import escape from 'lodash/escape'
 import { shallowRef } from 'vue'
+import { DEMO } from '@/demo.js'
 import { logsApi } from '@/service/logs'
 import { instance } from '@/service/service.js'
 import { colorOf, cursorAt, insertRows, MAX_LINES, skippedMarker, toRow } from './logsModel'
@@ -314,7 +315,8 @@ export default {
 		},
 		startSource(base) {
 			const onState = s => this.sourceState(s)
-			if (this.box) {
+			// a fleet box is polled through the relay; so is the public demo, whose worker cannot hold a WebSocket
+			if (this.box || DEMO) {
 				this.source = createRelayPoller({
 					ask: p => logsApi.query(this.box, { ...base, ...p }),
 					since: this.newestCursor,

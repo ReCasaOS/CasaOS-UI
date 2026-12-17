@@ -8,6 +8,7 @@
  */
 
 import escape from 'lodash/escape'
+import { sayNotInDemo } from '@/demo.js'
 import events from '@/events/events'
 import { shouldOpenInNewWindow } from '@/mixins/app/appLaunchPreference'
 import { frameRefused } from '@/mixins/app/frameCheck'
@@ -57,6 +58,10 @@ export default {
 			this.hasNewTag(appInfo.name) && this.$store.getters.canWrite ? this.firstOpenThirdApp(appInfo) : this.openThirdApp(appInfo)
 		},
 		openThirdApp(appInfo) {
+			// the public demo runs no app: there is nothing at its address
+			if (this.$demo) {
+				return sayNotInDemo()
+			}
 			this.$messageBus('apps_open', appInfo.name)
 			if (appInfo.hostname !== '' || appInfo.port !== '' || appInfo.index !== '') {
 				const hostIp = hostForUrl(appInfo.hostname || this.$baseIp)
@@ -113,6 +118,10 @@ export default {
 			}
 		},
 		firstOpenThirdApp(appInfo) {
+			// the public demo runs no app: there is nothing at its address
+			if (this.$demo) {
+				return sayNotInDemo()
+			}
 			this.removeIdFromSessionStorage(appInfo.name)
 			// the launcher exists to wait for a URL to answer; with no URL it would
 			// wait on nothing

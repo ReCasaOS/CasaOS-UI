@@ -307,7 +307,8 @@
 												type="button" @click="run(action)">
 												<span class="panel-grow">{{ action.label }}</span>
 											</button>
-											<a v-if="card.link" :href="card.link.url" class="panel-action" rel="noopener noreferrer" target="_blank">
+											<!-- the public demo has no module page to open -->
+											<a v-if="card.link && !$demo" :href="card.link.url" class="panel-action" rel="noopener noreferrer" target="_blank">
 												<span class="panel-grow">{{ card.link.label }}</span>
 												<b-icon icon="chevron-right" size="is-small" />
 											</a>

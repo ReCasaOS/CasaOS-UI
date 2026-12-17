@@ -13,7 +13,7 @@
 					<template v-if="current.network && current.network.ip"> · {{ current.network.ip }}</template>
 				</p>
 			</div>
-			<b-button rounded :disabled="!actions.console || busy" icon-left="console" size="is-small" type="is-primary"
+			<b-button v-if="!$demo" rounded :disabled="!actions.console || busy" icon-left="console" size="is-small" type="is-primary"
 				@click="$emit('action', 'console', current)">
 				{{ $t('Console') }}
 			</b-button>

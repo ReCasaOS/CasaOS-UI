@@ -12,6 +12,7 @@
 //   GET /__stub/alerts?on=1   puts 2 active alerts on one container (on=0 takes them off)
 //   GET /__stub/fleet?on=1    makes this box a master of three (fleet.js); without ?on, lists the power calls it took
 import { Buffer } from 'node:buffer'
+import { readFileSync } from 'node:fs'
 import { createServer, request } from 'node:http'
 import { connect } from 'node:net'
 import process from 'node:process'
@@ -87,11 +88,11 @@ const server = createServer((req, res) => {
 		}
 		const request = { method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body }
 		const fleet = options.fleet ? handleFleet(request, options, { stats: r => handle(r, options), grid: r => handleGrid(r, grid) || { status: 404, body: { message: 'not_found' } } }) : null
-		const { status, body: answer, type } = stats ? handle(request, options) : (fleet || handleFiles(request) || handleGrid(request, grid) || { status: 404, body: { message: 'not_found' } })
-		// a file of the Files app goes as its bytes
+		const { status, body: answer, type, picture } = stats ? handle(request, options) : (fleet || handleFiles(request) || handleGrid(request, grid) || { status: 404, body: { message: 'not_found' } })
+		// a file of the Files app goes as its bytes; a picture is read from public/img/wallpaper
 		if (type) {
 			res.writeHead(status, { 'Content-Type': type })
-			return res.end(answer)
+			return res.end(picture ? readFileSync(new URL(`../../public/img/wallpaper/${picture}`, import.meta.url)) : answer)
 		}
 		send(res, status, answer)
 	})

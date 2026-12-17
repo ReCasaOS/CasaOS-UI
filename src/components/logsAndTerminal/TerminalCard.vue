@@ -31,6 +31,7 @@ import { AttachAddon } from '@xterm/addon-attach'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import qs from 'qs'
+import { DEMO, sayNotInDemo } from '@/demo.js'
 import { endsKey, forgetKey, keepKey, keptKey, KEY_FILE_MAX_BYTES, keyForgettings, LOGIN_PORT_KEY, LOGIN_USER_KEY, opensFullScreen, parseLogin, startsKey } from './terminalLogin'
 import '@xterm/xterm/css/xterm.css'
 
@@ -367,6 +368,11 @@ export default {
 			}))
 		},
 		initSocket() {
+			// the public demo has no shell to open
+			if (DEMO) {
+				sayNotInDemo()
+				return
+			}
 			// The shell starts at the size on screen. An AppManagement of before #299 applies
 			// no resize to an app's shell: there, this first size is the only one it gets.
 			// Behind the Logs or Files tab the terminal measures nothing true (12 columns): the box's default then.

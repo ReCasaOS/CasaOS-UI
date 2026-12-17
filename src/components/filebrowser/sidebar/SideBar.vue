@@ -49,7 +49,7 @@
 
 		<!-- Bottom Action Start -->
 		<div class="bottom-area">
-			<drop-entry-button :active="pageType == `drop`"
+			<drop-entry-button v-if="!$demo" :active="pageType == `drop`"
 				:title="$t('FilesDrop')"
 				@open="showDropPage"></drop-entry-button>
 			<share-entry-button :active="pageType == `share`"

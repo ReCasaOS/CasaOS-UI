@@ -16,15 +16,16 @@
 				<b-button :label="$t('Upload or Create')" class="mr-2" icon-left="book-arrow-up" rounded
 					size="is-small" type="is-primary" />
 			</template>
-			<b-dropdown-item id="upfile-btn" aria-role="menuitem" class="is-flex is-align-items-center">
+			<!-- the public demo has no files to receive -->
+			<b-dropdown-item v-if="!$demo" id="upfile-btn" aria-role="menuitem" class="is-flex is-align-items-center">
 				<b-icon class="mr-1" custom-size="mdi-18px" icon="file-upload-outline"></b-icon>
 				{{ $t('Upload Files') }}
 			</b-dropdown-item>
-			<b-dropdown-item id="upfolder-btn" aria-role="menuitem" class="is-flex is-align-items-center">
+			<b-dropdown-item v-if="!$demo" id="upfolder-btn" aria-role="menuitem" class="is-flex is-align-items-center">
 				<b-icon class="mr-1" custom-size="mdi-18px" icon="folder-upload-outline"></b-icon>
 				{{ $t('Upload Folder') }}
 			</b-dropdown-item>
-			<hr class="dropdown-divider">
+			<hr v-if="!$demo" class="dropdown-divider">
 			<b-dropdown-item aria-role="menuitem" class="is-flex is-align-items-center" @click="showNewFileModal">
 				<b-icon class="mr-1" custom-size="mdi-18px" icon="file-plus-outline"></b-icon>
 				{{ $t('New File') }}
@@ -52,6 +53,9 @@ export default {
 			this.$emit('showNewFolderModal')
 		},
 		assignBtn() {
+			if (this.$demo) {
+				return
+			}
 			this.$nextTick(() => {
 				this.filePanel.uploaderInstance.assignBrowse(document.getElementById('upfile-btn'))
 				this.filePanel.uploaderInstance.assignBrowse(document.getElementById('upfolder-btn'), true)

@@ -31,7 +31,8 @@
 						<b-button rounded icon-left="download" size="is-small" :title="$t('Download from a URL')" @click="download" />
 					</p>
 				</b-field>
-				<image-upload ref="upload" class="mt-2" @busy="uploading = $event" @refresh="loadImages" @uploaded="onUploaded" />
+				<!-- the public demo receives no image -->
+				<image-upload v-if="!$demo" ref="upload" class="mt-2" @busy="uploading = $event" @refresh="loadImages" @uploaded="onUploaded" />
 			</section>
 
 			<!-- then the edit form's tabs, in their order, each on its card -->

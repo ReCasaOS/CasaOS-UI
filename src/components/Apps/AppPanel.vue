@@ -79,7 +79,7 @@
 						<button class="icon-button mdi mdi-import" type="button" @click="showImportPanel"></button>
 					</b-tooltip>
 
-					<b-tooltip v-if="showTerminalButton && canWrite"
+					<b-tooltip v-if="showTerminalButton && canWrite && !$demo"
 						:label="$t('Terminal & Logs')"
 						position="is-bottom"
 						type="is-dark">
@@ -728,6 +728,7 @@ import NvidiaToolkitModal from '@/components/Apps/NvidiaToolkitModal.vue'
 import OverrideEditor from '@/components/Apps/OverrideEditor.vue'
 import DocsButton from '@/components/basicComponents/DocsButton.vue'
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
+import { sayNotInDemo } from '@/demo.js'
 import { categoryMenu } from '@/mixins/app/appStoreCategories'
 import business_OpenThirdApp from '@/mixins/app/Business_OpenThirdApp'
 import business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
@@ -1430,6 +1431,10 @@ export default {
 		 * @return {*} void
 		 */
 		quickInstall(id) {
+			// the public demo installs nothing: the button says so
+			if (this.$demo) {
+				return sayNotInDemo()
+			}
 			this.sidebarOpen = false
 			this.$openAPI.appManagement.appStore
 				.composeApp(id, {
@@ -1573,6 +1578,9 @@ export default {
 		},
 
 		checkComposeAppAndInstallComposeApp(dockerComposeCommands, appName) {
+			if (this.$demo) {
+				return sayNotInDemo()
+			}
 			this.$refs.ComposeConfig.checkStep().then((valid) => {
 				if (valid.every(v => v === true)) {
 					this.isLoading = true

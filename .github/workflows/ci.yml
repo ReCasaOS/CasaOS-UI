@@ -40,3 +40,7 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      # the public demo (CasaOS#362) is its own build: none of it may ride in the box's
+      - name: No demo in the build
+        run: node mock/demo/check-build.mjs
