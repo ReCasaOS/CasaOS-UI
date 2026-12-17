@@ -1,8 +1,14 @@
-import { api } from './service.js'
+import { api, instance } from './service.js'
 
 const PREFIX = '/file'
 
 const file = {
+
+	// end an upload that will not go on: the box removes the file it was written to (CasaOS#364).
+	// Asked quietly: an older box has no such route.
+	cancelUpload(path, relativePath, identifier) {
+		return instance.delete('/v2/casaos/file/upload', { params: { path, relativePath, identifier }, quiet: true })
+	},
 
 	// get file content
 	getContent(path) {

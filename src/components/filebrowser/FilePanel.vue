@@ -132,6 +132,12 @@
 								<a data-search-clear role="button" @click="clearSearch">{{ $t('Close') }}</a>
 							</div>
 
+							<!-- what the disk answers an error for is not in the list: said rather than left out (CasaOS#364) -->
+							<div v-if="unreadable.length" class="search-bar is-flex is-flex-wrap-wrap mt-2 is-size-14px" data-unreadable role="status">
+								<span>{{ $t('Entries of this folder that cannot be read: {n}. The disk may have errors to repair.', { n: unreadable.length }) }}</span>
+								<span class="has-text-grey un-break-word">{{ unreadableNames }}</span>
+							</div>
+
 							<!-- Tool Bar Start -->
 							<div v-if="allListData.length > 0" class="tool-bar is-flex mb-2 mt-2 is-flex-shrink-0">
 								<div class="is-flex-grow-1 has-text-left is-flex is-align-items-center">
@@ -312,6 +318,7 @@ import MountList from './sidebar/MountList.vue'
 
 import TreeList from './sidebar/TreeList.vue'
 import TrashEntryButton from './trash/TrashEntryButton.vue'
+import { cancelUploads } from './uploader/common/cancel'
 import UploaderList from './uploader/components/list.vue'
 import UploaderUnsupport from './uploader/components/unsupport.vue'
 import Uploader from './uploader/components/uploader.vue'
@@ -369,6 +376,8 @@ export default {
 			// the search typed, and what it found: { query, path, count, truncated }, null while the folder is shown
 			searchText: '',
 			search: null,
+			// the names of the entries of the folder shown that the box cannot read
+			unreadable: [],
 			// the room left where the folder shown is: { text, title }, null while unknown
 			space: null,
 			spaceRead: 0,
@@ -467,6 +476,9 @@ export default {
 	},
 
 	computed: {
+		unreadableNames() {
+			return (this.unreadable.length > 5 ? [...this.unreadable.slice(0, 5), '…'] : this.unreadable).join(', ')
+		},
 		// an account given folders, not the owner: Files shows its folders only
 		isAccount() {
 			return this.accountFolders !== null
@@ -694,6 +706,7 @@ export default {
 		 */
 		getFileList(path) {
 			this.search = null
+			this.unreadable = []
 			this.isLoading = true
 			// path = path.replace("//", "/")
 			this.pageType = 'file'
@@ -706,6 +719,7 @@ export default {
 						this.isLoading = false
 						this.currentPathName = path.split('/').pop()
 						const fileList = res.data.data.content
+						this.unreadable = res.data.data.unreadable || [] // none from an older core
 						this.allListData = fileList.map((item) => {
 							return {
 								date: item.date,
@@ -756,6 +770,7 @@ export default {
 					size: item.size,
 					extensions: item.extensions,
 				}))
+				this.unreadable = []
 				this.search = { query, path, count: this.allListData.length, truncated }
 				this.updateVisibleList()
 				this.handelListChange(this.listData)
@@ -1046,7 +1061,7 @@ export default {
 		 */
 		closeUploaderList() {
 			this.showUploadList = false
-			this.uploaderInstance.cancel()
+			cancelUploads(this.$api, this.uploaderInstance.files, () => this.uploaderInstance.cancel())
 		},
 
 		/**
