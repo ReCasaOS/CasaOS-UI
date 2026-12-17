@@ -32,6 +32,7 @@ vi.mock('@/assets/lang', () => ({
 			'Update checked: {date}': 'Update checked: {date}',
 			'The update fixes {fixed} of the {total} vulnerabilities to fix first.': 'The update fixes {fixed} of the {total} vulnerabilities to fix first.',
 			'The update fixes {fixed} of these {total} vulnerabilities.': 'The update fixes {fixed} of these {total} vulnerabilities.',
+			'The box could not tell for {count} of them.': 'The box could not tell for {count} of them.',
 			'It brings {count} new critical vulnerability.': 'It brings {count} new critical vulnerability.',
 			'It brings {count} new critical vulnerabilities.': 'It brings {count} new critical vulnerabilities.',
 			'The update could not be checked: {reason}': 'The update could not be checked: {reason}',
@@ -495,7 +496,6 @@ describe('the Security window of an app', () => {
 			await flushPromises()
 			expect(updates.startUpdateCheck).toHaveBeenCalledWith('vaultwarden')
 			expect(says(wrapper)[0]).toBe('Checking the update…')
-			// the box holds the app meanwhile
 			expect(wrapper.find('[data-action="update"]').attributes('disabled')).toBeDefined()
 
 			answers('done', [pair({ fixed_ids: ['A', 'C'], remaining_ids: ['B'] })], { finished_at: '2026-12-17T10:00:00Z' })
@@ -514,7 +514,23 @@ describe('the Security window of an app', () => {
 		it('says plainly that the update fixes none of them', async () => {
 			answers('done', [pair({ remaining_ids: ['A', 'B', 'C'] })])
 			const wrapper = await open({ app: three() })
-			expect(says(wrapper)).toEqual(['The update does not fix this', 'The new image has the same vulnerabilities. Its publisher has to release one with the fixes.'])
+			expect(says(wrapper)).toEqual(['The update does not fix this', 'The new image still has the vulnerabilities to fix first. Its publisher has to release one with the fixes.'])
+			wrapper.unmount()
+		})
+
+		it('does not call the images the same when only lesser vulnerabilities are fixed', async () => {
+			answers('done', [pair({ fixed_ids: ['C'], remaining_ids: ['A', 'B'] })])
+			const wrapper = await open({ app: three() })
+			expect(says(wrapper)[1]).toContain('still has the vulnerabilities to fix first')
+			expect(wrapper.findAll('[data-after]').map(chip => chip.text())).toContain('Fixed by the update')
+			wrapper.unmount()
+		})
+
+		it('says how many it could not tell beside those it fixes', async () => {
+			answers('done', [pair({ fixed_ids: ['A'], remaining_ids: [] })])
+			const wrapper = await open({ app: three() })
+			expect(says(wrapper)[1]).toBe('The update fixes 1 of the 2 vulnerabilities to fix first.')
+			expect(wrapper.find('[data-untold]').text()).toBe('The box could not tell for 1 of them.')
 			wrapper.unmount()
 		})
 

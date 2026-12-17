@@ -33,6 +33,9 @@
 							<p class="_hint" data-advice>
 								{{ $t(verdict.hint, verdict.params || {}) }}
 							</p>
+							<p v-if="checked && tally.fixed > 0 && untold" class="_hint" data-untold>
+								{{ $t('The box could not tell for {count} of them.', { count: untold }) }}
+							</p>
 							<p v-if="checked && added" class="_hint has-text-danger" data-added>
 								{{ $t(added === 1 ? 'It brings {count} new critical vulnerability.' : 'It brings {count} new critical vulnerabilities.', { count: added }) }}
 							</p>
@@ -48,7 +51,7 @@
 						<b-button v-if="canCheck" :disabled="checking" :loading="checking" :type="checked ? '' : 'is-primary'" data-action="check-update" rounded @click="checkUpdate">
 							{{ $t(checked ? 'Check again' : 'Check the update') }}
 						</b-button>
-						<!-- the box holds the app while it checks: an update would be refused -->
+						<!-- the box compares the images of an update before it takes it, which would wait behind this check -->
 						<b-button v-if="canAct" :disabled="checking" :type="canCheck && !helps ? '' : 'is-primary'" data-action="update" rounded @click="update">
 							{{ $t('Update') }}
 						</b-button>
@@ -258,6 +261,9 @@ export default {
 
 			return { total: lines.length, fixed: count('fixed'), remains: count('remains') }
 		},
+		untold() {
+			return this.tally.total - this.tally.fixed - this.tally.remains
+		},
 		helps() {
 			return this.checked && this.tally.fixed > 0 && !this.pairs.some(pair => pair.verdict === 'worse')
 		},
@@ -317,7 +323,9 @@ export default {
 					: 'The box could not tell whether the update fixes these vulnerabilities.' }
 			}
 			if (fixed === 0) {
-				return { tone: 'is-warn', name: 'The update does not fix this', hint: 'The new image has the same vulnerabilities. Its publisher has to release one with the fixes.' }
+				return { tone: 'is-warn', name: 'The update does not fix this', hint: this.first
+					? 'The new image still has the vulnerabilities to fix first. Its publisher has to release one with the fixes.'
+					: 'The new image still has these vulnerabilities. Its publisher has to release one with the fixes.' }
 			}
 			return {
 				...(this.helps ? { name: 'Update this app' } : {}),
