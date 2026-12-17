@@ -1,4 +1,5 @@
-// The normal build carries no part of the public demo (CasaOS#362): no worker, no stub, no fake bus.
+// The normal build carries no part of the public demo (CasaOS#362): no worker, no stub, no fake bus,
+// no headers for its static host.
 // node mock/demo/check-build.mjs [build folder]; exits 1 and names what it found.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
@@ -14,7 +15,7 @@ function* files(dir) {
 		const path = join(dir, name)
 		if (statSync(path).isDirectory()) {
 			yield* files(path)
-		} else if (/\.(?:js|mjs|html)$/.test(name)) {
+		} else if (/\.(?:js|mjs|html)$|^_headers$/.test(name)) {
 			yield path
 		}
 	}
@@ -28,6 +29,9 @@ if (!all.some(path => basename(path) === 'index.html')) {
 for (const path of all) {
 	if (basename(path) === 'sw.js') {
 		found.push(`${path}: the demo's service worker`)
+	}
+	if (basename(path) === '_headers') {
+		found.push(`${path}: the headers of the demo's static host`)
 	}
 	const text = readFileSync(path, 'utf8')
 	for (const marker of MARKERS.filter(m => text.includes(m))) {

@@ -9,11 +9,14 @@ import { demoWorker } from './mock/demo/vite-plugin.js'
 
 export default defineConfig(({ mode }) => {
 	const env = loadEnv(mode, process.cwd(), '')
+	// the demo's static host keeps a whole folder for a year: every file named by its content goes in it
+	const scripts = mode === 'demo' ? 'assets/' : ''
 	const gateway = `http://${env.VUE_APP_DEV_IP}:${env.VUE_APP_DEV_PORT}`
 
 	return {
 		// demo: the public demo of CasaOS#362, its fake box in a service worker (mock/demo)
-		plugins: [vue(), nodePolyfills(), legacy(), ...(mode === 'demo' ? [demoWorker()] : [])],
+		// (no legacy build there: its data: scripts break the demo's CSP, so the demo asks for a recent browser)
+		plugins: [vue(), nodePolyfills(), mode === 'demo' ? demoWorker() : legacy()],
 		base: '/',
 		publicDir: 'public',
 		envPrefix: ['VUE_APP_'],
@@ -77,8 +80,8 @@ export default defineConfig(({ mode }) => {
 			// Rolldown handles CJS interop natively, so no commonjsOptions are needed.
 			rolldownOptions: {
 				output: {
-					entryFileNames: '[name].[hash:8].js',
-					chunkFileNames: '[name].[hash:8].js',
+					entryFileNames: `${scripts}[name].[hash:8].js`,
+					chunkFileNames: `${scripts}[name].[hash:8].js`,
 					assetFileNames: 'assets/[name].[hash:8][extname]',
 					// Rolldown's default CJS handling emits every lodash internal as its
 					// own chunk (some under 200 bytes). Keep them in one cached chunk.
