@@ -267,11 +267,18 @@ export default {
 		},
 	},
 	watch: {
-		// this box handed the role over: the dashboard's Fleet entries read the fleet again
 		fleet(now, before) {
-			if (before?.role === 'master' && now?.role === 'member') {
+			// this box handed the role over: the dashboard's Fleet entries read the fleet again, also when this tab
+			// was opened (or opened again) after the switch, while the post still says where the role went
+			if (now?.role === 'member' && (before?.role === 'master' || (!before && now.member?.moved))) {
 				forgetFleet()
 				this.$EventBus?.$emit(events.FLEET_CHANGED)
+			}
+			// a new change of master is under way: a closed note of an earlier one must not hide how this one ends
+			const step = now?.master?.handover?.step
+			if (step && !['failed', 'cancelled', 'cancelling'].includes(step) && this.dismissed.some(k => /^(?:failed|cancelled):/.test(k))) {
+				this.dismissed = this.dismissed.filter(k => !/^(?:failed|cancelled):/.test(k))
+				localStorage.setItem(DISMISSED, JSON.stringify(this.dismissed))
 			}
 		},
 		// a box back with another version is no longer updating

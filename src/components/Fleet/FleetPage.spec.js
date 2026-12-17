@@ -578,6 +578,31 @@ describe('the Fleet page', () => {
 			expect(bus.$emit).toHaveBeenCalledWith(events.FLEET_CHANGED)
 		})
 
+		it('has the dashboard read the fleet again when the page opens after this box stepped down', async () => {
+			const bus = { $emit: vi.fn(), $on: vi.fn(), $off: vi.fn() }
+			fleetApi.status.mockResolvedValue({ data: { data: { role: 'member', member: { master_url: 'https://shop', moved: { to: 'Shop', url: 'https://shop', waiting: 0, total: 1 } } } } })
+			wrapper = mount(FleetPage, { attachTo: document.body, global: { plugins: [Buefy, i18n], mocks: { $EventBus: bus } } })
+			await flushPromises()
+			expect(bus.$emit).toHaveBeenCalledWith(events.FLEET_CHANGED)
+		})
+
+		it('shows how a new change of master ended, though the same ending of an earlier one was closed', async () => {
+			const cancelled = { handover: { step: 'cancelled', error: 'the change of master to Shop was cancelled' } }
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], cancelled)
+			await mountPage()
+			const tab = wrapper.findComponent({ name: 'OverviewTab' }).vm
+			tab.dismiss('cancelled:the change of master to Shop was cancelled')
+			await flushPromises()
+			expect(notes()).toEqual([])
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], { handover: { to: 'b', to_name: 'Shop', step: 'preparing' } })
+			tab.poller.now()
+			await flushPromises()
+			fleetView([{ ...A, self: true, ...HANDS }, { ...B, ...HANDS }], cancelled)
+			tab.poller.now()
+			await flushPromises()
+			expect(notes()).toEqual(['The change of master was cancelled: this box stays the master.'])
+		})
+
 		it('tells the previous master where the fleet went and how many boxes followed', async () => {
 			fleetApi.status.mockResolvedValue({ data: { data: { role: 'member', member: { master_url: 'https://shop', moved: { to: 'Shop', url: 'https://shop', waiting: 1, total: 3 } } } } })
 			await mountPage()
