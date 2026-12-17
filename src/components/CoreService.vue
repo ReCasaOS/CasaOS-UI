@@ -28,7 +28,6 @@ import { h } from 'vue'
 import noticeBlock from '@/components/noticBlock/noticeBlock'
 import { failuresToAnnounce, rememberBackupFailures, seenBackupFailures } from '@/components/settings/backupFailures'
 import { backupSubject } from '@/components/settings/backupScheduleGroups'
-import TelemetryPreviewModal from '@/components/settings/TelemetryPreviewModal.vue'
 import SmartBlock from '@/components/smartHome/SmartBlock.vue'
 import { alertBadge } from '@/components/Stats/alertBadge'
 import { openStatistics } from '@/components/Stats/entry'
@@ -124,7 +123,6 @@ export default {
 	},
 	mounted() {
 		this.announceBackupFailures()
-		this.announceTelemetry()
 		this.announceAutoUpdate()
 		alertBadge.load()
 	},
@@ -133,7 +131,6 @@ export default {
 		this.settleRound = (this.settleRound || 0) + 1
 		alertBadge.stop()
 		this.destroyUIEventBus()
-		this.dropTelemetryNotice?.()
 	},
 	methods: {
 		// Kept off data(): a Swiper instance behind a reactive proxy is not one
@@ -169,70 +166,6 @@ export default {
 				seen.push(run.stamp)
 			}
 			rememberBackupFailures(seen)
-		},
-
-		// Statistics are on unless the owner turned them off, so the owner is told,
-		// once per box, here where the dashboard opens. Closing the notice and both
-		// of its actions mark it seen, in one request that also carries Turn off.
-		// A request that fails leaves the notice unseen: it comes back next time.
-		// If that request carried Turn off, statistics are still on, so the owner is told.
-		async announceTelemetry() {
-			let state
-			try {
-				const res = await this.$api.sys.getTelemetry()
-				state = res.data.data
-			} catch {
-				return
-			}
-			if (!state?.enabled || state.notice_seen)
-				return
-
-			const change = { notice_seen: true }
-			let dropped = false
-			const notice = this.$buefy.notification.open({
-				position: 'is-bottom-right',
-				indefinite: true,
-				queue: false,
-				ariaCloseLabel: this.$t('Close'),
-				message: [
-					h('p', this.$t('ReCasaOS sends anonymous statistics (versions, hardware, country).')),
-					h('div', { class: 'buttons mt-3' }, [
-						h('button', {
-							type: 'button',
-							class: 'button is-small is-rounded is-light',
-							onClick: () => {
-								this.showTelemetryPreview()
-								notice.close()
-							},
-						}, this.$t('See what is sent')),
-						h('button', {
-							type: 'button',
-							class: 'button is-small is-rounded is-light is-outlined',
-							onClick: () => {
-								change.enabled = false
-								notice.close()
-							},
-						}, this.$t('Turn off')),
-					]),
-				],
-				// The Settings switch in TopBar then shows what the core now has.
-				onClose: () => {
-					if (dropped)
-						return
-					this.$api.sys.setTelemetry(change)
-						.then(res => this.$EventBus.$emit(events.TELEMETRY_CHANGED, res.data.data.enabled))
-						.catch(() => {
-							if (change.enabled === false)
-								this.$buefy.toast.open({ message: this.$t('The setting could not be saved.'), type: 'is-danger' })
-						})
-				},
-			})
-			// Logging out unmounts the dashboard: the notice goes with it, unseen, and
-			// comes back at the next login instead of stacking on a leftover copy.
-			this.dropTelemetryNotice = () => {
-				dropped = true
-				notice.close()
-			}
 		},
 
 		// An update the box installed by itself happened at night, with nobody
@@ -304,16 +237,6 @@ export default {
 			})
 		},
 
-		showTelemetryPreview() {
-			this.$buefy.modal.open({
-				component: TelemetryPreviewModal,
-				hasModalCard: true,
-				trapFocus: true,
-				canCancel: ['escape', 'outside'],
-				scroll: 'keep',
-				animation: 'zoom-in',
-			})
-		},
 		_isValidDiskEvent(evt) {
 			let p = {}
 			if (typeof evt?.properties === 'string') {
