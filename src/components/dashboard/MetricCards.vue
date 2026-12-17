@@ -105,7 +105,7 @@
 					<div v-else class="gpu-rows">
 						<div v-for="item in gpuCards" :key="item.index" class="gpu-row">
 							<span :title="item.name" class="gpu-name"><span v-if="gpuReads(item)" :class="`tone-${gpuTone(item)}`" class="gpu-dot" aria-hidden="true">●</span> {{ gpuShort(item) }}</span>
-							<span class="gpu-figures">{{ gpuReads(item) ? [`${Math.round(item.load)} % ${$t('load')}`, gpuUsage(item)].filter(Boolean).join(' · ') : gpuState(item) }}</span>
+							<span class="gpu-figures">{{ gpuReads(item) ? [`${Math.round(item.load)} % ${$t('load')}`, gpuUsage(item), gpuTemperature(item)].filter(Boolean).join(' · ') : gpuState(item) }}</span>
 						</div>
 					</div>
 					<template v-if="gpuLines.length">
@@ -407,6 +407,9 @@ export default {
 		},
 		gpuUsage(item) {
 			return Number.isFinite(item.memory_used) && Number.isFinite(item.memory_total) ? `${this.size(item.memory_used)} / ${this.size(item.memory_total)}` : ''
+		},
+		gpuTemperature(item) {
+			return Number.isFinite(item.temperature) ? `${this.number(item.temperature, 0)}\u202F°C` : ''
 		},
 		// the tone of the card's line in the curve, and of its marker in the row
 		gpuTone(item) {
