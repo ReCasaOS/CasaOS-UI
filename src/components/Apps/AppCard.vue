@@ -1,6 +1,6 @@
 <template>
 	<div :class="{ 'is-compact': compact, 'has-readings': apiWidgets.length > 0 }" :role="compact ? 'button' : undefined" :tabindex="compact ? 0 : undefined" class="common-card is-flex is-align-items-center is-justify-content-center  app-card"
-		@click="compact && openFromCard($event)" @keydown.enter.self="compact && openFromCard($event)" @mouseleave="hover = true" @mouseover="onOver">
+		@click="compact && openFromCard($event)" @contextmenu="openMenuFromCard" @keydown.enter.self="compact && openFromCard($event)" @mouseleave="hover = true" @mouseover="onOver">
 		<!-- compact (beta dashboard): the whole card opens the app, not only its icon -->
 		<!-- the icon is beside the name there, so a badge of words on it is drawn over the name (CasaOS#300): the chip says it.
 			A git app's state or new commits first, a failed build mattering more than a newer image. Then a critical
@@ -790,6 +790,22 @@ export default {
 				return
 			}
 			this.openApp(this.item)
+		},
+		// a right-click anywhere on the card opens the same menu as its button (CasaOS#327).
+		openMenuFromCard(event) {
+			const dro = this.$refs.dro
+			// no menu on a system app or a card being uninstalled; the button opens it by itself, and twice would close it
+			// again; a long press on a touch screen is left as it was
+			if (!dro || event.target.closest?.('.action-btn') || event.pointerType === 'touch') {
+				return
+			}
+			event.preventDefault()
+			if (dro.isActive) {
+				return
+			}
+			// a right-click sends no click, which is what closes a menu left open on another card: the document gets one
+			document.dispatchEvent(new MouseEvent('click'))
+			dro.toggle()
 		},
 		/**
 		 * @description: Open app in new windows

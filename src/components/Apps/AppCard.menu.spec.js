@@ -420,3 +420,78 @@ describe('the group entries of the app menu (CasaOS#327)', () => {
 		document.body.innerHTML = ''
 	})
 })
+
+// Buefy opens its menu in a timeout
+async function settle() {
+	await new Promise(resolve => setTimeout(resolve, 20))
+	await flushPromises()
+}
+// a right-click: true when nothing called preventDefault on it
+function rightClick(el, init = {}) {
+	const event = new PointerEvent('contextmenu', { bubbles: true, cancelable: true, ...init })
+	el.dispatchEvent(event)
+	return !event.defaultPrevented
+}
+
+describe('a right-click on the card (CasaOS#327)', () => {
+	afterEach(() => vi.restoreAllMocks())
+
+	it.each([true, false])('opens the menu of the button, and opens no app (compact: %s)', async (compact) => {
+		const openApp = vi.spyOn(AppCard.methods, 'openApp').mockImplementation(() => {})
+		const wrapper = await card({}, WRITER, { compact })
+		expect(rightClick(wrapper.find('.app-text').element)).toBe(false)
+		await settle()
+		expect(wrapper.vm.$refs.dro.isActive).toBe(true)
+		expect(openApp).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
+
+	it('leaves a menu that is already open open', async () => {
+		const wrapper = await card({}, WRITER)
+		rightClick(wrapper.find('.app-text').element)
+		await settle()
+		rightClick(wrapper.find('.app-text').element)
+		await settle()
+		expect(wrapper.vm.$refs.dro.isActive).toBe(true)
+		wrapper.unmount()
+	})
+
+	it('still opens from the button, once, and does not close it again', async () => {
+		const wrapper = await card({}, WRITER)
+		const handled = rightClick(wrapper.find('.app-menu-trigger').element)
+		await settle()
+		expect(wrapper.vm.$refs.dro.isActive).toBe(true)
+		// Buefy took it (it prevents the default itself)
+		expect(handled).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('opens nothing on a system app, and leaves the event alone', async () => {
+		const wrapper = await card({ app_type: 'system' }, WRITER)
+		expect(wrapper.vm.$refs.dro).toBeUndefined()
+		expect(rightClick(wrapper.find('.app-text').element)).toBe(true)
+		wrapper.unmount()
+	})
+
+	it('leaves a touch long press alone', async () => {
+		const wrapper = await card({}, WRITER)
+		expect(rightClick(wrapper.find('.app-text').element, { pointerType: 'touch' })).toBe(true)
+		await settle()
+		expect(wrapper.vm.$refs.dro.isActive).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('closes the menu left open on another card', async () => {
+		const first = await card({ name: 'one' }, WRITER)
+		const second = await card({ name: 'two' }, WRITER)
+		rightClick(first.find('.app-text').element)
+		await settle()
+		expect(first.vm.$refs.dro.isActive).toBe(true)
+		rightClick(second.find('.app-text').element)
+		await settle()
+		expect(first.vm.$refs.dro.isActive).toBe(false)
+		expect(second.vm.$refs.dro.isActive).toBe(true)
+		first.unmount()
+		second.unmount()
+	})
+})
