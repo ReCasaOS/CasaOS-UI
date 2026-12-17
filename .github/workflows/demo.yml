@@ -1,0 +1,127 @@
+name: demo
+
+# The public demo (CasaOS#362): each released tag, or a run by hand on the ref chosen there, is built, walked in a
+# browser and published to Cloudflare Pages. A pull request that touches the demo is built and walked, never published.
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'mock/demo/**'
+      - .github/workflows/demo.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+
+env:
+  PAGES_PROJECT: recasaos-demo
+
+jobs:
+  demo:
+    name: Build, walk and publish the demo
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      # without the two secrets a release stays green: it says so and stops here
+      - name: Is the host configured?
+        id: host
+        env:
+          PUBLISH: ${{ github.event_name != 'pull_request' }}
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          publish=false
+          run=true
+          if [ "${PUBLISH}" = true ]; then
+            if [ "${HAS_TOKEN}" = true ] && [ "${HAS_ACCOUNT}" = true ]; then
+              publish=true
+            else
+              run=false
+              echo "::notice title=Demo not configured::Nothing deployed: the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not both set."
+            fi
+          fi
+          echo "publish=${publish}" >> "${GITHUB_OUTPUT}"
+          echo "run=${run}" >> "${GITHUB_OUTPUT}"
+          # the job's own tools, outside the app's dependencies: the walk drives the runner's Chrome
+          echo "TOOLS=${RUNNER_TEMP}/demo-tools" >> "${GITHUB_ENV}"
+
+      - name: Checkout code
+        if: steps.host.outputs.run == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        if: steps.host.outputs.run == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 9.0.6
+          run_install: false
+
+      - name: Set up Node
+        if: steps.host.outputs.run == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.host.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the demo
+        if: steps.host.outputs.run == 'true'
+        run: pnpm build:demo
+
+      - name: Install the browser driver
+        if: steps.host.outputs.run == 'true'
+        run: npm install --prefix "${TOOLS}" --no-audit --no-fund playwright-core@1.66.0
+
+      - name: Walk the build
+        if: steps.host.outputs.run == 'true'
+        env:
+          PLAYWRIGHT_FROM: ${{ env.TOOLS }}
+          PLAYWRIGHT_CHANNEL: chrome
+        run: node mock/demo/walk.mjs build/demo --smoke
+
+      - name: Install wrangler
+        if: steps.host.outputs.publish == 'true'
+        run: npm install --prefix "${TOOLS}" --no-audit --no-fund wrangler@4.175.0
+
+      # first to a preview address, walked as a visitor meets it; the public address only moves after that
+      - name: Publish a preview
+        if: steps.host.outputs.publish == 'true'
+        id: preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/preview.ndjson
+        run: |
+          "${TOOLS}/node_modules/.bin/wrangler" pages deploy build/demo --project-name "${PAGES_PROJECT}" --branch preview --commit-dirty=true
+          url=$(jq -r 'select(.type == "pages-deploy") | .url' "${WRANGLER_OUTPUT_FILE_PATH}")
+          echo "url=${url:?wrangler gave no address}" >> "${GITHUB_OUTPUT}"
+
+      - name: Walk the preview
+        if: steps.host.outputs.publish == 'true'
+        env:
+          PLAYWRIGHT_FROM: ${{ env.TOOLS }}
+          PLAYWRIGHT_CHANNEL: chrome
+          URL: ${{ steps.preview.outputs.url }}
+        run: |
+          curl -fsS -o /dev/null --retry 20 --retry-delay 6 --retry-all-errors "${URL}/sw.js"
+          node mock/demo/walk.mjs "${URL}" --smoke
+
+      - name: Publish the demo
+        if: steps.host.outputs.publish == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          "${TOOLS}/node_modules/.bin/wrangler" pages deploy build/demo --project-name "${PAGES_PROJECT}" --branch main --commit-dirty=true
+          echo "::notice title=Demo published::${GITHUB_REF_NAME} is on the demo."

@@ -2,45 +2,53 @@
 // dialog and its tabs, every tab of the container settings of every app, the card actions, the closed doors,
 // the worker stopped by the browser and a hard reload. It fails on a console error, a page error, a call the
 // worker does not know or answers 4xx/5xx, a call outside the site, or an API call the worker did not answer.
-// Not in CI: it needs a browser and playwright-core, which is not a dependency.
+// By hand: it needs a browser and playwright-core, which is not a dependency. --smoke stops after the three
+// dashboards and the five pages; the demo workflow runs that on the build, then on the deployed site.
 //
 //   pnpm build:demo
-//   node mock/demo/walk.mjs build/demo [screenshot folder]
+//   node mock/demo/walk.mjs build/demo [screenshot folder] [--smoke]
+//   node mock/demo/walk.mjs https://demo.recasaos.org [screenshot folder] [--smoke]
 //
 // PLAYWRIGHT_FROM: a folder whose node_modules holds playwright-core; PLAYWRIGHT_CHANNEL: msedge, chrome...
-import { createReadStream, existsSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { extname, join, resolve, sep } from 'node:path'
 import process from 'node:process'
+import { headersFor } from './host.js'
 
 const require = createRequire(process.env.PLAYWRIGHT_FROM ? join(process.env.PLAYWRIGHT_FROM, 'package.json') : import.meta.url)
 const pw = require('playwright-core')
 
-const ROOT = process.argv[2] ?? 'build/demo'
-const OUT = process.argv[3]
+const SMOKE = process.argv.includes('--smoke')
+const [TARGET = 'build/demo', OUT] = process.argv.slice(2).filter(arg => arg !== '--smoke')
+const SITE = /^https?:/.test(TARGET)
+const ROOT = SITE ? '' : TARGET
 const PORT = 8361
-const BASE = `http://127.0.0.1:${PORT}`
+const BASE = SITE ? new URL(TARGET).origin : `http://127.0.0.1:${PORT}`
+const HEADERS = SITE ? '' : readFileSync(join(ROOT, '_headers'), 'utf8')
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ico': 'image/x-icon', '.webp': 'image/webp', '.gif': 'image/gif', '.ttf': 'font/ttf' }
-// the build as a static host serves it; an API call that reaches it fails the walk
+// the build as Cloudflare Pages serves it, `_headers` and 404.html included; an API call that reaches it fails the walk
 const server = createServer((req, res) => {
 	const url = new URL(req.url, BASE)
 	let path = join(ROOT, decodeURIComponent(url.pathname))
+	let status = 200
 	// nothing outside the build folder, whatever the path says
 	if (resolve(path) !== resolve(ROOT) && !resolve(path).startsWith(resolve(ROOT) + sep)) {
 		res.writeHead(403)
 		return res.end()
 	}
-	if (!existsSync(path) || statSync(path).isDirectory()) {
-		if (/^\/v[123]\//.test(url.pathname)) {
-			res.writeHead(404)
-			return res.end()
-		}
+	if (url.pathname === '/') {
 		path = join(ROOT, 'index.html')
+	} else if (!existsSync(path) || statSync(path).isDirectory()) {
+		path = join(ROOT, '404.html')
+		status = 404
 	}
-	res.writeHead(200, { 'Content-Type': TYPES[extname(path)] || 'application/octet-stream' })
+	res.writeHead(status, { ...headersFor(HEADERS, url.pathname), 'Content-Type': TYPES[extname(path)] || 'application/octet-stream', ...(status === 404 ? { 'cache-control': 'no-store' } : {}) })
 	createReadStream(path).pipe(res)
-}).listen(PORT, '127.0.0.1')
+})
+if (!SITE)
+	server.listen(PORT, '127.0.0.1')
 const browser = await pw.chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-US' })
 const page = await context.newPage()
@@ -108,6 +116,22 @@ function domClick(sel, text, nth = 0) {
 	}, { sel, text, nth })
 }
 
+async function finish() {
+	console.log(log.join('\n'))
+	console.log(`--- ${calls} API calls; ${problems.length} problems`)
+	console.log(problems.join('\n') || 'NO PROBLEMS')
+	await browser.close()
+	server.close()
+	process.exit(problems.length ? 1 : 0)
+}
+// a page that stays blank says nothing on the console
+async function shown() {
+	const ok = await page.evaluate(() => !!document.querySelector('#app')?.children.length)
+	if (!ok)
+		problems.push(`[${where}] nothing on the page`)
+	log.push(`${where}: ${ok ? 'shown' : 'BLANK'}`)
+}
+
 where = 'first load'
 await page.goto(`${BASE}/`)
 await settle(6000)
@@ -117,7 +141,7 @@ for (const s of ['beta', 'classic', 'desktop']) {
 	await page.reload()
 	await settle(7000)
 	await shot(`dashboard-${s}`)
-	log.push(`${where}: shown`)
+	await shown()
 }
 await style('beta')
 await page.reload()
@@ -128,8 +152,12 @@ for (const r of ['files', 'appstore', 'vms', 'stats', 'logs']) {
 	await page.goto(`${BASE}/#/${r}`)
 	await settle(4500)
 	await shot(r)
-	log.push(`${r}: shown`)
+	await shown()
 }
+if (!calls)
+	problems.push('no API call at all')
+if (SMOKE)
+	await finish()
 // the VM creation dialog, without its image upload
 where = 'vm create'
 await page.goto(`${BASE}/#/vms`)
@@ -301,6 +329,16 @@ log.push(`desktop app (${appFound ? 'found' : 'NOT FOUND'}) -> toast: ${await to
 const filesFound = await openIcon('Files')
 await settle(2000)
 log.push(`desktop Files (${filesFound ? 'found' : 'NOT FOUND'}) -> windows: ${await page.evaluate(() => document.querySelectorAll('.dk-win').length)}`)
+// a page of the dashboard, from the Start menu, opens in a frame of its window
+await page.evaluate(() => [...document.querySelectorAll('.dk-taskbar button')].find(b => b.getAttribute('aria-label') === 'Start')?.click())
+await settle(1500)
+await domClick('.dk-start-pin', 'Statistics')
+await settle(5000)
+const framed = await page.evaluate(() => !!document.querySelector('.dk-win iframe')?.contentDocument?.querySelector('#app')?.children.length)
+if (!framed)
+	problems.push(`[${where}] no Statistics in a window`)
+log.push(`desktop Statistics -> page in its window: ${framed}`)
+await shot('desktop-statistics')
 await style('beta')
 await page.reload()
 await settle(3000)
@@ -335,9 +373,4 @@ where = 'hard reload'
 	const state = await page.evaluate(() => ({ controlled: !!navigator.serviceWorker.controller, mounted: !!document.querySelector('#app')?.children.length }))
 	log.push(`after a hard reload: ${JSON.stringify(state)}`)
 }
-console.log(log.join('\n'))
-console.log(`--- ${calls} API calls; ${problems.length} problems`)
-console.log(problems.join('\n') || 'NO PROBLEMS')
-await browser.close()
-server.close()
-process.exit(problems.length ? 1 : 0)
+await finish()
