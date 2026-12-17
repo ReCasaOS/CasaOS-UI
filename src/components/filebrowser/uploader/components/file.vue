@@ -55,6 +55,7 @@
 <script>
 import Uploader from 'simple-uploader.js'
 import { mixin } from '@/mixins/mixin'
+import { cancelUploads } from '../common/cancel'
 import events from '../common/file-events'
 import { secondsToStr } from '../common/utils'
 
@@ -199,7 +200,9 @@ export default {
 			this._actionCheck()
 		},
 		remove() {
-			this.file.cancel()
+			// a folder's files are gone from it once it is cancelled
+			const files = this.file.isFolder ? [...this.file.files] : [this.file]
+			cancelUploads(this.$api, files, () => this.file.cancel())
 		},
 		retry() {
 			this.file.retry()

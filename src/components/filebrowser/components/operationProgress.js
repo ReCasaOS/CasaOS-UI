@@ -29,6 +29,7 @@ export function shortDuration(seconds, t) {
 // unknown code says the operation failed.
 export const failureMessages = {
 	no_space: 'Not enough free space on the destination.',
+	io_error: 'The disk answered a read or write error: check it for errors.',
 	permission_denied: 'Access refused.',
 	not_found: 'A file or folder was not found.',
 	same_path: 'The destination is the source, or inside it.',

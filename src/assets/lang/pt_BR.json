@@ -5021,6 +5021,8 @@
   "Installation of {target}": "Instalação de {target}",
   "ReCasaOS {version} is available": "O ReCasaOS {version} está disponível",
   "The backup of {app} to {destination} failed": "O backup de {app} para {destination} falhou",
+  "Entries of this folder that cannot be read: {n}. The disk may have errors to repair.": "Entries of this folder that cannot be read: {n}. The disk may have errors to repair.",
+  "The disk answered a read or write error: check it for errors.": "The disk answered a read or write error: check it for errors.",
   "A link that points to nothing was left out: the rest was copied.": "A link that points to nothing was left out: the rest was copied.",
   "Group menu": "Group menu",
   "Delete the group": "Delete the group",
