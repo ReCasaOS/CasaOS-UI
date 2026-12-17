@@ -115,7 +115,12 @@ jobs:
           URL: ${{ steps.preview.outputs.url }}
         run: |
           curl -fsS -o /dev/null --retry 20 --retry-delay 6 --retry-all-errors "${URL}/sw.js"
-          node mock/demo/walk.mjs "${URL}" --smoke
+          # An address a few seconds old can still answer 522 for one file: a second walk tells that from a fault.
+          node mock/demo/walk.mjs "${URL}" --smoke || {
+            echo "::warning title=Preview walked again::The first walk of the preview failed; trying once more."
+            sleep 30
+            node mock/demo/walk.mjs "${URL}" --smoke
+          }
 
       - name: Publish the demo
         if: steps.host.outputs.publish == 'true'
