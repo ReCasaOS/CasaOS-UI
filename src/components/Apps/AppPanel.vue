@@ -79,7 +79,7 @@
 						<button class="icon-button mdi mdi-import" type="button" @click="showImportPanel"></button>
 					</b-tooltip>
 
-					<b-tooltip v-if="showTerminalButton && canWrite"
+					<b-tooltip v-if="showTerminalButton && canWrite && !$demo"
 						:label="$t('Terminal & Logs')"
 						position="is-bottom"
 						type="is-dark">
@@ -540,6 +540,7 @@
 					:docker-compose-commands="dockerComposeConfig"
 					:err-info="errInfo"
 					:gpu-info="gpuInfo"
+					:host-devices="hostDevices"
 					:nvidia-install="nvidiaInstall"
 					:networks="networks"
 					:newer-tags="newerTags"
@@ -727,6 +728,7 @@ import NvidiaToolkitModal from '@/components/Apps/NvidiaToolkitModal.vue'
 import OverrideEditor from '@/components/Apps/OverrideEditor.vue'
 import DocsButton from '@/components/basicComponents/DocsButton.vue'
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
+import { sayNotInDemo } from '@/demo.js'
 import { categoryMenu } from '@/mixins/app/appStoreCategories'
 import business_OpenThirdApp from '@/mixins/app/Business_OpenThirdApp'
 import business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
@@ -877,6 +879,8 @@ export default {
 			// the box's graphics cards (GET /gpu); null when it cannot say, and then nothing GPU shows
 			gpuInfo: null,
 			nvidiaInstall: false,
+			// the box's devices (GET /host/devices); null when it cannot say, and then no list shows
+			hostDevices: null,
 			editorState: { canApply: false, isApplying: false, isDirty: false },
 			// the settings form holds something the app does not have yet
 			settingsDirty: false,
@@ -1174,8 +1178,10 @@ export default {
 		if (this.isCasa && this.state === 'update') {
 			this.loadGitApp()
 		}
-		if (this.isCasa)
+		if (this.isCasa) {
 			this.loadGpu()
+			this.loadHostDevices()
+		}
 		// no Settings form here to name the app in the title
 		if (this.repositoryOnly) {
 			this.currentInstallId = this.id
@@ -1425,6 +1431,10 @@ export default {
 		 * @return {*} void
 		 */
 		quickInstall(id) {
+			// the public demo installs nothing: the button says so
+			if (this.$demo) {
+				return sayNotInDemo()
+			}
 			this.sidebarOpen = false
 			this.$openAPI.appManagement.appStore
 				.composeApp(id, {
@@ -1568,6 +1578,9 @@ export default {
 		},
 
 		checkComposeAppAndInstallComposeApp(dockerComposeCommands, appName) {
+			if (this.$demo) {
+				return sayNotInDemo()
+			}
 			this.$refs.ComposeConfig.checkStep().then((valid) => {
 				if (valid.every(v => v === true)) {
 					this.isLoading = true
@@ -1997,6 +2010,20 @@ export default {
 				this.nvidiaInstall = true
 			} catch {
 				this.nvidiaInstall = false
+			}
+		},
+
+		// The same rule as the GPU's: an older box without the route (400, 404), an account that is
+		// not the owner (403) or any other failure leaves hostDevices null, and no button shows.
+		async loadHostDevices() {
+			if (!this.isAdmin)
+				return
+			try {
+				const res = await this.$api.hostDevices.get()
+				const list = res.data?.data
+				this.hostDevices = Array.isArray(list) ? list : null
+			} catch {
+				this.hostDevices = null
 			}
 		},
 

@@ -1,14 +1,13 @@
 // The Files app's listing and what it opens: GET /v1/folder, /v1/file (the editor), /v3/file and the
-// thumbnails of /v1/image. Pictures come from public/, so the stub holds no binary of its own.
-import { Buffer } from 'node:buffer'
-import { readFileSync } from 'node:fs'
+// thumbnails of /v1/image. Pictures come from public/img/wallpaper: the answer names the picture (`picture`)
+// and the caller reads its bytes (server.mjs from the disk, the demo's service worker with a fetch), so this
+// file needs nothing of Node.
 
-const picture = name => readFileSync(new URL(`../../public/img/wallpaper/${name}`, import.meta.url))
-
+// name -> [type, text or picture file, size in bytes]
 const FILES = {
-	'one.jpg': ['image/jpeg', picture('wallpaper01.jpg')],
-	'two.jpg': ['image/jpeg', picture('wallpaper02.jpg')],
-	'notes.txt': ['text/plain', Buffer.from('Hello from the stub.\n')],
+	'one.jpg': ['image/jpeg', { picture: 'wallpaper01.jpg' }, 237_647],
+	'two.jpg': ['image/jpeg', { picture: 'wallpaper02.jpg' }, 172_404],
+	'notes.txt': ['text/plain', 'Hello from the stub.\n', 21],
 }
 
 // folders for the list and grid views: under Many, more entries than a window shows, with long names
@@ -43,7 +42,7 @@ export function handleFiles({ method, path, query }) {
 		return ok({
 			content: (query.path?.endsWith('/Many')
 				? MANY
-				: [...DIRS.map(name => ({ name, is_dir: true, size: 0 })), ...Object.entries(FILES).map(([name, [, bytes]]) => ({ name, is_dir: false, size: bytes.length }))]
+				: [...DIRS.map(name => ({ name, is_dir: true, size: 0 })), ...Object.entries(FILES).map(([name, [, , size]]) => ({ name, is_dir: false, size }))]
 			).map(entry => ({ ...entry, path: `${query.path}/${entry.name}`, date: '2026-12-01T10:00:00Z', write: true })),
 		})
 	}
@@ -51,6 +50,6 @@ export function handleFiles({ method, path, query }) {
 	if (!['/v1/file', '/v3/file', '/v1/image'].includes(path) || !Object.hasOwn(FILES, name)) {
 		return null
 	}
-	const [type, bytes] = FILES[name]
-	return { status: 200, type, body: bytes }
+	const [type, content] = FILES[name]
+	return typeof content === 'string' ? { status: 200, type, body: content } : { status: 200, type, picture: content.picture }
 }

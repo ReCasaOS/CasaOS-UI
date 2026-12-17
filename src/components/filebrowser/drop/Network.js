@@ -8,6 +8,8 @@
 
  */
 
+import { DEMO } from '@/demo.js'
+
 window.URL = window.URL || window.webkitURL
 window.isRtcSupported = !!(window.RTCPeerConnection || window.mozRTCPeerConnection || window.webkitRTCPeerConnection)
 
@@ -22,7 +24,8 @@ export class ServerConnection {
 	}
 
 	_connect(url) {
-		if (!url)
+		// the public demo (src/demo.js) has no peers to meet
+		if (!url || DEMO)
 			return
 		clearTimeout(this._reconnectTimer)
 		if (this._isConnected() || this._isConnecting())

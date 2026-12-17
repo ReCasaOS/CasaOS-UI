@@ -18,7 +18,7 @@ describe('the dashboard\'s top bar beside the desktop', () => {
 	it('stays above a phone\'s desktop, which has no taskbar nor Start', () => {
 		const root = read('DesktopRoot.vue')
 		expect(root).toContain('\'is-phone\': isPhone')
-		expect(root).toMatch(/\.desktop-root\.is-phone \{\s*inset: 2\.75rem 0 0;/)
+		expect(root).toMatch(/\.desktop-root\.is-phone \{\s*inset: calc\(2\.75rem \+ var\(--demo-banner-height, 0px\)\) 0 0;/)
 		expect(scss).toContain('body:has(.desktop-root.is-phone) .top-bar {')
 	})
 })

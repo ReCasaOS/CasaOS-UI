@@ -61,7 +61,7 @@
 						<!-- Bottom Action Start -->
 						<!-- the transfer between devices, the shares and the trash are the owner's -->
 						<div v-if="!isAccount" class="bottom-area">
-							<drop-entry-button :active="pageType == `drop`" :title="$t('FilesDrop')"
+							<drop-entry-button v-if="!$demo" :active="pageType == `drop`" :title="$t('FilesDrop')"
 								@open="showDropPage"></drop-entry-button>
 							<share-entry-button :active="pageType == `share`"
 								@open="showSharedList"></share-entry-button>
@@ -277,6 +277,7 @@ import { defineAsyncComponent } from 'vue'
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
 import MergeStorages from '@/components/Storage/MergeStorages.vue'
 // Drop
+import { sayNotInDemo } from '@/demo.js'
 import events from '@/events/events'
 import VueBreakpointMixin from '@/mixins/breakpoint'
 import { filterHiddenFiles, sortFiles } from '@/mixins/file_utils'
@@ -1053,7 +1054,17 @@ export default {
 		 * @return {*}
 		 */
 		assignUploadButtons() {
-			this.uploaderInstance.assignDrop(document.getElementById('dropTarget'))
+			const target = document.getElementById('dropTarget')
+			// the public demo has no files to receive, but a dropped file must not make the browser leave the page
+			if (this.$demo) {
+				target?.addEventListener('dragover', e => e.preventDefault())
+				target?.addEventListener('drop', (e) => {
+					e.preventDefault()
+					sayNotInDemo()
+				})
+				return
+			}
+			this.uploaderInstance.assignDrop(target)
 		},
 
 		/*************************************************

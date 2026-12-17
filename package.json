@@ -13,6 +13,7 @@
     "dev:stack": "node dev/stack.mjs",
     "build": "node message_bus.build.cjs && vite build --mode production",
     "lint": "eslint .",
+    "build:demo": "vite build --mode demo",
     "build:messagebus": "node message_bus.build.cjs",
     "generate:app-management": "pnpm dlx @openapitools/openapi-generator-cli@2.5.2 generate -g typescript-axios -i ../CasaOS-AppManagement/api/app_management/openapi.yaml -o src/openapi/app_management --global-property apiDocs=false,modelDocs=false,apiTests=false,modelTests=false",
     "test": "vitest"

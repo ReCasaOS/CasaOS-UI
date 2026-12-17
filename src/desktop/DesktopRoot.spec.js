@@ -29,7 +29,7 @@ const frigate = { name: 'frigate', title: { en_us: 'Frigate' }, app_type: 'v2app
 // each test's desktop is unmounted after it: its window and document listeners go with it
 const mounted = []
 
-function mountDesktop({ grid = [jellyfin, frigate], saved, readFails = false, gridFails = false, read, gridRead, state = {} } = {}) {
+function mountDesktop({ grid = [jellyfin, frigate], saved, readFails = false, gridFails = false, read, gridRead, state = {}, demo = false } = {}) {
 	const store = reactive({ state: { user: { username: 'anna' }, roleConfirmed: true, wallpaperObject: { path: '/img/wallpaper/1.jpg', from: 'Built-in' }, ...state }, getters: { canWrite: true, isAdmin: true, canReadModule: () => true }, commit: vi.fn() })
 	const bus = { $on: vi.fn(), $off: vi.fn(), $emit: vi.fn() }
 	// the box keeps what it is given, as the real one does
@@ -70,6 +70,7 @@ function mountDesktop({ grid = [jellyfin, frigate], saved, readFails = false, gr
 				$EventBus: bus,
 				$buefy: { toast: { open: toast }, modal: { open: vi.fn() } },
 				$router: { push: vi.fn() },
+				$demo: demo,
 			},
 		},
 	})
@@ -370,6 +371,20 @@ describe('the desktop', { timeout: 20000 }, () => {
 		wrapper.vm.openApp(files)
 		wrapper.vm.openApp(files)
 		expect(wrapper.vm.wm.list.filter(win => win.kind === 'files')).toHaveLength(1)
+	})
+
+	it('opens no app in the public demo, and still opens its tools', async () => {
+		const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+		const saved = { ...emptyLayout(), openIn: { default: 'window', apps: { jellyfin: 'self' } } }
+		const { wrapper } = mountDesktop({ saved, demo: true })
+		await flushPromises()
+		wrapper.vm.openApp(wrapper.vm.byRef.jellyfin)
+		wrapper.vm.openApp(wrapper.vm.byRef.frigate)
+		expect(wrapper.vm.wm.list.filter(win => win.kind === 'app')).toHaveLength(0)
+		expect(assign).not.toHaveBeenCalled()
+		wrapper.vm.openApp(wrapper.vm.catalog.find(app => app.ref === 'tool:files'))
+		expect(wrapper.vm.wm.list.filter(win => win.kind === 'files')).toHaveLength(1)
+		assign.mockRestore()
 	})
 
 	it('opens the dashboard\'s settings from Start', async () => {

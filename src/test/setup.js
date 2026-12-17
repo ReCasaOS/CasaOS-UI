@@ -5,6 +5,8 @@ import { assetUrl } from '@/plugins/assetUrl'
 
 // main.js registers $asset on the app; a mounted spec has no app of its own.
 config.global.mocks.$asset = assetUrl
+// and $demo, the public demo's switch (src/demo.js): off, as on a box
+config.global.mocks.$demo = false
 
 // Mock matchMedia for components that use it
 if (typeof window !== 'undefined' && !window.matchMedia) {

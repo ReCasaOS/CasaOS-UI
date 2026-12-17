@@ -330,6 +330,7 @@ import { openSecurity, SECURITY_APP_NAME } from '@/components/Security/entry'
 import { alertBadge } from '@/components/Stats/alertBadge'
 import { openStatistics, STATS_APP_NAME } from '@/components/Stats/entry'
 import { openVirtualMachines, VM_APP_NAME } from '@/components/VirtualMachines/entry'
+import { sayNotInDemo } from '@/demo.js'
 import events from '@/events/events'
 import business_LinkApp from '@/mixins/app/Business_LinkApp'
 import business_OpenThirdApp from '@/mixins/app/Business_OpenThirdApp'
@@ -817,6 +818,9 @@ export default {
 				this.openSystemApps(item)
 			} else if (this.isLinkApp) {
 				if (this.linkUrl) {
+					if (this.$demo) {
+						return sayNotInDemo()
+					}
 					window.open(this.linkUrl, '_blank', 'noreferrer')
 					this.removeIdFromSessionStorage(item.name)
 				} else {
@@ -935,7 +939,9 @@ export default {
 					break
 				default:
 					// a module's tile: its page in a tab of its own, never in the app window, which is not kept apart from the dashboard
-					if (item.moduleLink) {
+					if (item.moduleLink && this.$demo) {
+						sayNotInDemo()
+					} else if (item.moduleLink) {
 						window.open(item.moduleLink, '_blank', 'noopener,noreferrer')
 					}
 					break
@@ -998,13 +1004,19 @@ export default {
 		},
 
 		// the grid moves the card; from the keyboard, the focus goes back to the card, which shows its menu button with it
-		// (the button alone is hidden until then, and takes no focus)
+		// (the button alone is hidden until then, and takes no focus); in a folded group the card is hidden, so the focus
+		// goes to that group's header
 		chooseGroup(id) {
 			const fromMenu = this.$refs.menu?.contains(document.activeElement)
 			this.closeMenu()
 			this.$emit('groupApp', { item: this.item, id })
 			if (fromMenu && id !== 'new') {
-				this.$nextTick(() => document.querySelector(`#app-${CSS.escape(this.item.name)} .app-card`)?.focus())
+				this.$nextTick(() => {
+					const card = document.querySelector(`#app-${CSS.escape(this.item.name)} .app-card`)
+					const list = card?.closest('.app-group-list')
+					const folded = list?.style.display === 'none'
+					;(folded ? list.closest('[data-app-group]')?.querySelector('.app-group-toggle') : card)?.focus()
+				})
 			}
 		},
 

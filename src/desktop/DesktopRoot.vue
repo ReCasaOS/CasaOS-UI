@@ -70,6 +70,7 @@ import { forgetSecurity } from '@/components/Security/entry'
 import { SYSTEM_APP } from '@/components/settings/backupScheduleGroups'
 import { createPoller } from '@/components/Stats/poller'
 import { colourOf } from '@/components/wallpaper/wallpaperUtils'
+import { sayNotInDemo } from '@/demo.js'
 import events from '@/events/events'
 import { pageAddress } from '@/router/pageTabs'
 import { backupStatus, refresh as refreshBackupStatus } from '@/service/backupStatus'
@@ -391,6 +392,9 @@ export default {
 		// whose history the bell writes: the store's user can change under a desktop still open
 		this.noticesOf = this.username
 		window.addEventListener('resize', this.onResize)
+		// the desktop's own box can change without the window: the public demo's banner wraps or unwraps
+		this.rootObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this.onResize()) : null
+		this.rootObserver?.observe(this.$refs.root)
 		// a block that grows or shrinks (a card read, a part of the panel shown) covers other cells
 		this.blockObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this.measureBlocks()) : null
 		this.$nextTick(this.measureBlocks)
@@ -514,6 +518,7 @@ export default {
 		this.appUsage.stop()
 		clearInterval(this.gpuTimer)
 		window.removeEventListener('resize', this.onResize)
+		this.rootObserver?.disconnect()
 		this.blockObserver?.disconnect()
 		this.stopBlockListening()
 		document.removeEventListener('keydown', this.onKeys)
@@ -1229,9 +1234,16 @@ export default {
 			this.change({ ...this.layout, desktop: { items } })
 		},
 		openTab(url) {
+			// the public demo runs no app: only its own pages open
+			if (this.$demo && new URL(url, window.location.href).origin !== window.location.origin) {
+				return sayNotInDemo()
+			}
 			window.open(url, '_blank', 'noreferrer')
 		},
 		openApp(app) {
+			// the public demo runs no app: nothing is behind its address, in a window, a tab or this page
+			if (this.$demo && app.kind !== 'tool')
+				return sayNotInDemo()
 			const result = launch(app, this.layout, {
 				windows: { open: this.openWindow },
 				openTab: this.openTab,
@@ -1550,7 +1562,8 @@ export default {
 
 .desktop-root {
 	position: fixed;
-	inset: 0;
+	/* below the public demo's banner (DemoBanner.vue); 0 on a box */
+	inset: var(--demo-banner-height, 0px) 0 0;
 	z-index: 15;
 	overflow: hidden;
 	user-select: none;
@@ -1558,7 +1571,7 @@ export default {
 
 /* a phone has no taskbar nor Start: the dashboard's bar stays above it (desktop.scss) */
 .desktop-root.is-phone {
-	inset: 2.75rem 0 0;
+	inset: calc(2.75rem + var(--demo-banner-height, 0px)) 0 0;
 }
 
 .dk-clock-place {
