@@ -77,6 +77,8 @@ describe('a failed install or update', () => {
 		expect(wrapper.find('._error-message').text()).toBe(reason)
 		expect(wrapper.find('._error-message').classes()).not.toContain('_nowrap')
 		expect(wrapper.find('b-progress-stub').exists()).toBe(false)
+		// the scrolled-away lines must be reachable without a mouse
+		expect(wrapper.find('._error-message').attributes('tabindex')).toBe('0')
 	})
 
 	it('leaves a progress card on its one line, with its bar', () => {

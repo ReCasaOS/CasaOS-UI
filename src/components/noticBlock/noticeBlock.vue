@@ -54,7 +54,7 @@
 				</div>
 			</div>
 			<!-- error: the whole message, selectable (a drag must not turn the slide) -->
-			<div v-else-if="noticeData.error"
+			<div v-else-if="noticeData.error" tabindex="0"
 				class="info is-flex-grow-1 has-text-grey-200 _is-normal _error-message swiper-no-swiping">
 				{{ noticeData.content.text }}
 			</div>
