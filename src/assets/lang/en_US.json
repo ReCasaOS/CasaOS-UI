@@ -1,4 +1,7 @@
 {
+  "Extended filesystem access": "Extended filesystem access",
+  "This app can read and write the entire DATA folder, including personal files and other apps’ data. Continue only if you trust this application.": "This app can read and write the entire DATA folder, including personal files and other apps’ data. Continue only if you trust this application.",
+  "This app can read the entire DATA folder, including personal files and other apps’ data. Continue only if you trust this application.": "This app can read the entire DATA folder, including personal files and other apps’ data. Continue only if you trust this application.",
   "Clean up…": "Clean up…",
   "Search settings": "Search settings",
   "No setting matches “{query}”.": "No setting matches “{query}”.",
