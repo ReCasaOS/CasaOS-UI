@@ -1,4 +1,7 @@
 {
+  "Extended filesystem access": "Erweiterter Dateisystemzugriff",
+  "This app can read and write the entire DATA folder, including personal files and other apps’ data. Continue only if you trust this application.": "Diese App kann den gesamten DATA-Ordner lesen und beschreiben, einschließlich persönlicher Dateien und Daten anderer Apps. Fahre nur fort, wenn du dieser Anwendung vertraust.",
+  "This app can read the entire DATA folder, including personal files and other apps’ data. Continue only if you trust this application.": "Diese App kann den gesamten DATA-Ordner lesen, einschließlich persönlicher Dateien und Daten anderer Apps. Fahre nur fort, wenn du dieser Anwendung vertraust.",
   "Clean up…": "Bereinigen…",
   "Search settings": "Einstellungen durchsuchen",
   "No setting matches “{query}”.": "Keine Einstellung passt zu „{query}“.",

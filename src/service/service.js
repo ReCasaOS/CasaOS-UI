@@ -1,9 +1,10 @@
 import axios from 'axios'
-import { ToastProgrammatic } from 'buefy'
+import { DialogProgrammatic, ToastProgrammatic } from 'buefy'
 import i18n from '@/plugins/i18n'
 import { languageFromBrowser } from '@/plugins/language'
 import router from '@/router'
 import store from '@/store'
+import { createDataAccessConfirmation, dataAccessWarning } from './appDataAccess'
 
 const axiosBaseURL = ``
 
@@ -83,6 +84,24 @@ const TOAST_QUIET_MS = 3000
 const lastToast = {}
 // the export of Buefy is a class: an instance without an app opens a toast outside any component
 const toaster = new ToastProgrammatic()
+const confirmDataAccess = createDataAccessConfirmation({
+	session: () => localStorage.getItem('refresh_token'),
+	request: config => instance(config),
+	confirm: warning => new Promise(resolve => {
+		const dataDialog = new DialogProgrammatic()
+		dataDialog.confirm({
+			title: i18n.global.t('Extended filesystem access'),
+			message: warning.binds.some(bind => bind?.potential_write !== false)
+				? i18n.global.t('This app can read and write the entire DATA folder, including personal files and other apps’ data. Continue only if you trust this application.')
+				: i18n.global.t('This app can read the entire DATA folder, including personal files and other apps’ data. Continue only if you trust this application.'),
+			type: 'is-warning',
+			confirmText: i18n.global.t('Continue'),
+			cancelText: i18n.global.t('Cancel'),
+			onConfirm: () => resolve(true),
+			onCancel: () => resolve(false),
+		})
+	}),
+})
 
 function refuse(error, sentence) {
 	const now = Date.now()
@@ -118,6 +137,8 @@ instance.interceptors.response.use(
 	},
 	async (error) => {
 		const originalConfig = error?.config
+		if (dataAccessWarning(error))
+			return confirmDataAccess(error)
 		const refresh_token = localStorage.getItem('refresh_token')
 		explainRefusal(error)
 		if (originalConfig?.url !== '/users/register' && error?.response?.status === 401) {
