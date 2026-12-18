@@ -153,12 +153,13 @@ export async function updateApp(vm, app, changed) {
 	if (vm.$store.getters.isAdmin && !item.git && !item.update_without_copy) {
 		let room
 		try {
-			const [{ default: updates }, { renderSize }] = await Promise.all([import('@/service/updates'), import('@/mixins/file_utils')])
+			const [{ default: updates }, { copyRoomSentence }] = await Promise.all([import('@/service/updates'), import('@/components/Apps/updateAll')])
 			room = (await updates.getBeforeUpdate(item.name, true)).data.data?.room
 			if (room && room.fits === false) {
+				const why = copyRoomSentence(room, room.bytes)
 				vm.$buefy.dialog.confirm({
 					title: vm.$t('Attention'),
-					message: escape(vm.$t('Not enough room for the copy before the update ({size} needed). Update without a copy?', { size: renderSize(room.bytes) })),
+					message: escape(`${vm.$t(why.message, why.params)} ${vm.$t('Update without a copy?')}`),
 					type: 'is-warning',
 					confirmText: vm.$t('Update without a copy'),
 					cancelText: vm.$t('Cancel'),

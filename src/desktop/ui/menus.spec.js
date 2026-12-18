@@ -177,6 +177,13 @@ describe('the update choices of an app', () => {
 		expect(rows({ ...v2, before_update: true }, { write: true, admin: false })).toEqual([])
 	})
 
+	it('is reachable from the app\'s menu, running or not', () => {
+		for (const status of ['running', 'stopped', 'unknown']) {
+			const app = { ref: 'jellyfin', title: 'Jellyfin', kind: 'app', status, raw: { ...v2, before_update: true } }
+			expect(appMenu(app, emptyLayout(), { where: 'desktop', owner: true }).map(row => row.action)).toContain('more:app')
+		}
+	})
+
 	it('keeps them from an app git deploys and one ReCasaOS does not run', () => {
 		expect(rows({ ...v2, before_update: true, git: {} })).toEqual([])
 		expect(rows({ app_type: 'v1app', before_update: true })).toEqual([])

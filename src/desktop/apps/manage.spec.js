@@ -5,7 +5,7 @@ import updates from '@/service/updates'
 import { appUpdates, deleteGitApp, openInstall, powerBox, removeLink, setAppState, uninstallApp, updateApp } from './manage'
 
 vi.mock('@/service/vulnScan', () => ({ refresh: vi.fn() }))
-vi.mock('@/service/updates', () => ({ default: { getBeforeUpdate: vi.fn(), restoreBeforeUpdate: vi.fn(async () => ({})), dropBeforeUpdate: vi.fn(async () => ({})), setUpdateChecks: vi.fn(async () => ({})), setUpdateWithoutCopy: vi.fn(async () => ({})) } }))
+vi.mock('@/service/updates', () => ({ default: { getBeforeUpdate: vi.fn(), restoreBeforeUpdate: vi.fn(async () => ({})), dropBeforeUpdate: vi.fn(async () => ({})), setUpdateChecks: vi.fn(async () => ({})), setUpdateWithoutCopy: vi.fn(async () => ({})), rebuild: vi.fn(async () => ({})) } }))
 vi.mock('@/components/Apps/AppPanel.vue', () => ({ default: { name: 'AppPanel' } }))
 
 function desktop({ fails = false } = {}) {
@@ -195,6 +195,27 @@ describe('the copy taken before an app\'s update, from the desktop', () => {
 		await appUpdates(vm, app, 'goBack', changed)
 		expect(vm.$buefy.dialog.confirm).not.toHaveBeenCalled()
 		expect(vm.$buefy.toast.open).toHaveBeenCalledWith(expect.objectContaining({ type: 'is-danger' }))
+	})
+
+	it('opens the release notes, and rebuilds, saying so when the box refuses', async () => {
+		const { vm, changed } = ready()
+		const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+		await appUpdates(vm, { ...app, raw: { name: 'jellyfin', release_notes: 'https://github.com/x/y/releases' } }, 'notes', changed)
+		expect(open).toHaveBeenCalledWith('https://github.com/x/y/releases', '_blank', 'noopener,noreferrer')
+		open.mockRestore()
+		await appUpdates(vm, app, 'rebuild', changed)
+		expect(updates.rebuild).toHaveBeenCalledWith('jellyfin')
+		updates.rebuild.mockRejectedValueOnce({ response: { data: { message: '<b>busy</b>' } } })
+		await appUpdates(vm, app, 'rebuild', changed)
+		expect(vm.$buefy.toast.open).toHaveBeenCalledWith(expect.objectContaining({ message: '&lt;b&gt;busy&lt;/b&gt;', type: 'is-danger' }))
+	})
+
+	it('says which disk has no room for the copy, as the card does', async () => {
+		const { vm } = ready()
+		vm.$store = { getters: { isAdmin: true } }
+		updates.getBeforeUpdate.mockResolvedValue({ data: { data: { room: { fits: false, disk: '/DATA', bytes: 1, free: 2, keep: 3 } } } })
+		await updateApp(vm, app, vi.fn())
+		expect(vm.$buefy.dialog.confirm.mock.calls[0][0].message).toContain('Not enough room on {disk}')
 	})
 
 	it('turns the app\'s two update choices the other way', async () => {
