@@ -21,3 +21,16 @@ export function normalizeLinkAddress(text, page = {}) {
 		return null
 	}
 }
+
+// The watched address that is this link's, or null. Compared as URL reads them: `http://NAS:80` and `http://nas/` are one address.
+export function monitorFor(list, url) {
+	const read = (address) => {
+		try {
+			return new URL(address).href
+		} catch {
+			return null
+		}
+	}
+	const wanted = url ? read(url) : null
+	return (wanted && (list || []).find(monitor => read(monitor?.url) === wanted)) || null
+}

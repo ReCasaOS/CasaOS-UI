@@ -348,7 +348,7 @@ import { APP_VIEWS, isCompact, withAbsent } from '@/components/widgets/widgetOrd
 import events from '@/events/events'
 import breakpoint from '@/mixins/breakpoint'
 import { mixin } from '@/mixins/mixin'
-import { listMonitors } from '@/service/monitors'
+import { monitorsStatus, refresh as refreshMonitors } from '@/service/monitorsStatus'
 import { refreshGuard, shareGuard } from '@/service/shareGuard'
 
 // The classic widgets read these once and then follow the socket; the backup runs and
@@ -1472,11 +1472,9 @@ export default {
 		async readMonitors() {
 			if (this.$store.getters.isAdmin !== true)
 				return
-			try {
-				this.monitorsList = await listMonitors()
-			} catch {
-				this.monitorsList = []
-			}
+			// read through the store the link cards show: this refresh is theirs too
+			await refreshMonitors({ force: true })
+			this.monitorsList = monitorsStatus.list
 		},
 
 		async readBackups() {

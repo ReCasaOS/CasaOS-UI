@@ -5112,5 +5112,8 @@
   "Shared with me": "Shared with me",
   "Hide Shared with me": "Hide Shared with me",
   "Show Shared with me of {account}": "Show Shared with me of {account}",
-  "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown"
+  "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown",
+  "Watch this address": "Nadziraj ta naslov",
+  "Stop watching": "Nehaj nadzirati",
+  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Naslov preverja naprava, ne vaš brskalnik: za VPN ali lokalnim DNS, ob zahtevani prijavi (401/403) ali na sami napravi (localhost) se lahko prikaže kot nedosegljiv."
 }
