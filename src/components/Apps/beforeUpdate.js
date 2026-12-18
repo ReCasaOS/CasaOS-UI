@@ -5,6 +5,19 @@ import escape from 'lodash/escape'
 import { renderSize } from '@/mixins/file_utils'
 import updates from '@/service/updates'
 
+// the apps whose restore or deletion is on its way: a second confirmation meanwhile sends nothing
+const sending = new Set()
+async function send(name, work) {
+	if (sending.has(name))
+		return
+	sending.add(name)
+	try {
+		await work()
+	} finally {
+		sending.delete(name)
+	}
+}
+
 // noCopy: the box said there is no copy, by its answer or a go-back's 404
 function failed(vm, err, noCopy = false) {
 	const fallback = noCopy ? vm.$t('There is no copy from before the last update.') : err?.message || vm.$t('The box did not answer: try again.')
@@ -46,7 +59,7 @@ export async function goBackConfirm(vm, name, title, changed) {
 		confirmText: vm.$t('Go back'),
 		cancelText: vm.$t('Cancel'),
 		// 202: the box goes back in the background, and the app's journal says how it went
-		onConfirm: async () => {
+		onConfirm: () => send(name, async () => {
 			try {
 				await updates.restoreBeforeUpdate(name)
 				vm.$buefy.toast.open({ message: escape(vm.$t('{app} is going back to the version before.', { app: title })), type: 'is-success' })
@@ -54,7 +67,7 @@ export async function goBackConfirm(vm, name, title, changed) {
 			} catch (err) {
 				failed(vm, err, err?.response?.status === 404)
 			}
-		},
+		}),
 	})
 }
 
@@ -68,13 +81,13 @@ export async function dropCopyConfirm(vm, name, title, changed) {
 		type: 'is-danger',
 		confirmText: vm.$t('Delete'),
 		cancelText: vm.$t('Cancel'),
-		onConfirm: async () => {
+		onConfirm: () => send(name, async () => {
 			try {
 				await updates.dropBeforeUpdate(name)
 				changed()
 			} catch (err) {
 				failed(vm, err)
 			}
-		},
+		}),
 	})
 }

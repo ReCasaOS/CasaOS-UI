@@ -189,6 +189,23 @@ describe('the copy taken before an app\'s update, from the desktop', () => {
 		expect(changed).toHaveBeenCalled()
 	})
 
+	it('sends no second request for an app while one is on its way, and takes one again after', async () => {
+		const { vm, changed, confirm } = ready()
+		updates.dropBeforeUpdate.mockClear()
+		let finish
+		updates.dropBeforeUpdate.mockImplementationOnce(() => new Promise((resolve, reject) => {
+			finish = reject
+		}))
+		await appUpdates(vm, app, 'dropCopy', changed)
+		const first = confirm().onConfirm()
+		await confirm().onConfirm()
+		expect(updates.dropBeforeUpdate).toHaveBeenCalledTimes(1)
+		finish(new Error('busy'))
+		await first
+		await confirm().onConfirm()
+		expect(updates.dropBeforeUpdate).toHaveBeenCalledTimes(2)
+	})
+
 	it('asks nothing when the box has no copy any more', async () => {
 		const { vm, changed } = ready()
 		updates.getBeforeUpdate.mockResolvedValue({ data: { data: {} } })
