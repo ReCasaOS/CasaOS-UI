@@ -5129,5 +5129,9 @@
   "The app is busy. Try again in a moment.": "O app está ocupado. Tente de novo em instantes.",
   "Update checked: {date}": "Atualização verificada: {date}",
   "Fixed by the update": "Corrigida pela atualização",
-  "Still in the update": "Ainda na atualização"
+  "Still in the update": "Ainda na atualização",
+  "Shared with me": "Shared with me",
+  "Hide Shared with me": "Hide Shared with me",
+  "Show Shared with me of {account}": "Show Shared with me of {account}",
+  "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown"
 }

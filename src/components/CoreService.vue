@@ -639,6 +639,8 @@ export default {
 			card.follows = res.success === false || res.recreate
 				? undefined
 				: isBackup ? String(res.name).replace(/^[^:]*:/, '') : res.name
+			// an error is shown whole, not on the one line of a progress card
+			card.error = res.success === false
 
 			// The page can load half way through an install, and the first thing it
 			// hears is then a frame of the download: a figure, which went up as the
@@ -788,7 +790,7 @@ export default {
 				// First name. Second app:name.The name from CheckThenUpdate.The app:name from install.
 				name: `${res.Properties['app:name']}error`,
 				success: false,
-				title: `${res.Properties['app:name']}Error Info`,
+				title: `${res.Properties['app:name']} Error Info`,
 				message: res.Properties.message,
 				icon: res.Properties['app:icon'],
 			})

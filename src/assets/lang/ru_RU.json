@@ -5129,5 +5129,9 @@
   "The app is busy. Try again in a moment.": "Приложение занято. Повторите попытку чуть позже.",
   "Update checked: {date}": "Обновление проверено: {date}",
   "Fixed by the update": "Исправлено в обновлении",
-  "Still in the update": "Остаётся в обновлении"
+  "Still in the update": "Остаётся в обновлении",
+  "Shared with me": "Shared with me",
+  "Hide Shared with me": "Hide Shared with me",
+  "Show Shared with me of {account}": "Show Shared with me of {account}",
+  "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown"
 }
