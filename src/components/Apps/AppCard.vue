@@ -69,6 +69,12 @@
 								<b-button v-if="menu.settings" expanded icon-left="cog-outline" type="is-text" @click="configApp()">
 									{{ $t('Setting') }}
 								</b-button>
+								<template v-if="menu.watch">
+									<b-button :icon-left="monitor ? 'eye-off-outline' : 'eye-outline'" :loading="isWatching" data-watch expanded type="is-text" @click="toggleWatch">
+										{{ monitor ? $t('Stop watching') : $t('Watch this address') }}
+									</b-button>
+									<p class="app-menu-hint">{{ $t('The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.') }}</p>
+								</template>
 								<!-- straight to the Containers tab of its settings: what it runs, and what each container uses -->
 								<b-button v-if="menu.containers" data-containers expanded icon-left="cube-outline" type="is-text" @click="configApp('containers')">
 									{{ $t('Containers') }}
@@ -260,7 +266,7 @@
 
 						<!-- beta dashboard: whether the app is up, under its name -->
 						<!-- a link has no state: it says what it is and where it leads -->
-						<p v-if="compact && isLinkApp" class="one-line app-state" data-link-note>
+						<p v-if="compact && isLinkApp" :title="linkNote" class="one-line app-state" data-link-note>
 							{{ linkNote }}
 						</p>
 						<p v-else-if="compact && item.app_type !== 'system'" class="one-line app-state">
@@ -322,6 +328,7 @@ import { copyRoomSentence } from '@/components/Apps/updateAll'
 import BackupBadge from '@/components/backup/BackupBadge.vue'
 import { badgeOfApp } from '@/components/backup/backupStatus'
 import cTooltip from '@/components/basicComponents/tooltip/tooltip.vue'
+import { since } from '@/components/dashboard/healthTiles'
 import { FLEET_APP_NAME, openFleet } from '@/components/Fleet/entry'
 import { hasLogs, LOGS_APP_NAME, openLogs } from '@/components/Logs/entry'
 import ShareAppModal from '@/components/PublicShare/ShareAppModal.vue'
@@ -335,10 +342,11 @@ import events from '@/events/events'
 import business_LinkApp from '@/mixins/app/Business_LinkApp'
 import business_OpenThirdApp from '@/mixins/app/Business_OpenThirdApp'
 import business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
-import { normalizeLinkAddress } from '@/mixins/app/linkAddress'
+import { monitorFor, normalizeLinkAddress } from '@/mixins/app/linkAddress'
 import commonI18n, { ice_i18n } from '@/mixins/base/common-i18n'
 import { renderSize } from '@/mixins/file_utils'
 import { backupStatus, refresh as refreshBackupStatus } from '@/service/backupStatus'
+import { monitorsStatus, refresh as refreshMonitors } from '@/service/monitorsStatus'
 import { publicShare, refresh as refreshPublicShare } from '@/service/publicShare'
 import updates from '@/service/updates'
 import { refresh as refreshVulnScan, vulnScan } from '@/service/vulnScan'
@@ -454,6 +462,7 @@ export default {
 			groupsOpen: false,
 			// whether AppManagement keeps logs: an older one gets no Logs entry
 			logsAvailable: false,
+			isWatching: false,
 		}
 	},
 
@@ -592,8 +601,23 @@ export default {
 		linkUrl() {
 			return this.isLinkApp ? normalizeLinkAddress(this.item.hostname, window.location) : null
 		},
+		// the address monitor of this link, the owner's alone
+		monitor() {
+			return this.isAdmin ? monitorFor(monitorsStatus.list, this.linkUrl) : null
+		},
 		linkNote() {
-			return this.linkUrl ? `${this.$t('Link')} · ${new URL(this.linkUrl).host}` : this.$t('Invalid address, edit it')
+			return this.linkUrl ? `${this.linkState} · ${new URL(this.linkUrl).host}` : this.$t('Invalid address, edit it')
+		},
+		// what the box last read of a watched link; a link it does not watch is only a link
+		linkState() {
+			const { status, since: down } = this.monitor || {}
+			if (status === 'up')
+				return this.$t('Online')
+			if (status === 'down') {
+				const time = since(down, Date.now())
+				return time ? this.$t('Unreachable since {time}', { time }) : this.$t('Unreachable')
+			}
+			return this.monitor ? this.$t('Pending') : this.$t('Link')
 		},
 		// The recreate endpoint takes a raw container ID and knows nothing of compose:
 		// run on a container of a compose app it would clone that container out of the
@@ -659,6 +683,8 @@ export default {
 				backup: w && v2,
 				share: w && v2 && publicShare.ok,
 				deleteLink: w && this.isLinkApp,
+				// not before the list was read: an address already watched would be added twice
+				watch: this.isAdmin && Boolean(this.linkUrl) && monitorsStatus.ok,
 				uninstall: w && !this.isLinkApp && app,
 			}
 		},
@@ -670,7 +696,7 @@ export default {
 		groups() {
 			const m = this.menu
 			return {
-				manage: Boolean(m.settings || m.containers || m.logs || m.security || m.details || m.exportCompose || m.rebuild),
+				manage: Boolean(m.settings || m.watch || m.containers || m.logs || m.security || m.details || m.exportCompose || m.rebuild),
 				updates: Boolean(m.checkUpdate || m.updateChecks || m.goBack || m.dropCopy || m.withoutCopy || m.releaseNotes || m.recreate || m.rebuildImages),
 				data: Boolean(m.backup || m.share),
 			}
@@ -731,6 +757,10 @@ export default {
 		hasLogs().then((available) => {
 			this.logsAvailable = available
 		})
+		if (this.isAdmin && this.isLinkApp) {
+			refreshMonitors()
+			this.$EventBus?.$on?.(events.MONITORS_CHANGED, this.rereadMonitors)
+		}
 	},
 
 	mounted() {
@@ -749,9 +779,35 @@ export default {
 
 	beforeUnmount() {
 		this.withdrawUpdate?.()
+		this.$EventBus?.$off?.(events.MONITORS_CHANGED, this.rereadMonitors)
 	},
 
 	methods: {
+		rereadMonitors() {
+			return refreshMonitors({ force: true })
+		},
+		async toggleWatch() {
+			const watched = this.monitor
+			this.isWatching = true
+			try {
+				const { createMonitor, deleteMonitor } = await import('@/service/monitors')
+				if (watched) {
+					await deleteMonitor(watched.id)
+				} else {
+					// the core takes a name of 60 characters at most
+					const name = [...String(this.containerName).trim()].slice(0, 60).join('') || new URL(this.linkUrl).host
+					await createMonitor({ name, url: this.linkUrl, insecure_tls: false })
+				}
+				await this.rereadMonitors()
+				this.$EventBus.$emit(events.MONITORS_CHANGED)
+				this.closeMenu()
+			} catch (error) {
+				// the box says what it refuses, in its own words
+				this.$buefy.toast.open({ message: this.$t('The change could not be saved: {error}', { error: escape(error.message) }), type: 'is-danger', position: 'is-top', duration: 5000 })
+			} finally {
+				this.isWatching = false
+			}
+		},
 		// the menu may not be there (a card without actions)
 		closeMenu() {
 			if (this.$refs.dro) {
@@ -2129,6 +2185,14 @@ export default {
     .app-menu-more > .button + .button {
       border-top: 1px solid var(--casa-divider-soft) !important;
     }
+  }
+
+  .app-menu-hint {
+    padding: 0 0.625rem 0.5rem 2.25rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--casa-text-hint);
+    white-space: normal;
   }
 
   // the entries under the Update row, a step in
