@@ -60,8 +60,8 @@
 <script>
 import ConnectCloudDrive from '@/components/filebrowser/modals/ConnectCloudDrive.vue'
 import NewNetworkStorage from '@/components/filebrowser/modals/NewNetworkStorage.vue'
-import StorageManagerPanel from '@/components/Storage/StorageManagerPanel.vue'
 import { drivesWithoutSharedView } from '@/components/filebrowser/sidebar/sharedView.js'
+import StorageManagerPanel from '@/components/Storage/StorageManagerPanel.vue'
 import events from '@/events/events'
 
 export default {
