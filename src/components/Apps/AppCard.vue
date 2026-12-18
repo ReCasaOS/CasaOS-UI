@@ -6,7 +6,7 @@
 			A git app's state or new commits first, a failed build mattering more than a newer image. Then a critical
 			vulnerability the update fixes, which says more than "an update" and takes its place -->
 		<span v-if="compact && repoBadge" :class="{ 'is-critical': repoBadge.type === 'is-danger' }" class="update-chip">{{ $t(repoBadge.label) }}</span>
-		<span v-else-if="compact && vulnActionable" class="update-chip is-critical">{{ vuln.exploited > 0 ? $t('{count} exploited · update', { count: vuln.exploited }) : $t('{count} critical · update', { count: vuln.critical }) }}</span>
+		<span v-else-if="compact && vulnActionable" class="update-chip is-critical">{{ vuln.exploited > 0 ? $t(vuln.exploited === 1 ? '{count} exploited · update (one)' : '{count} exploited · update', { count: vuln.exploited }) : $t(vuln.critical === 1 ? '{count} critical · update (one)' : '{count} critical · update', { count: vuln.critical }) }}</span>
 		<span v-else-if="compact && item.update_available" class="update-chip">{{ $t('Available update') }}</span>
 		<!-- Action Button Start -->
 		<div v-if="item.app_type !== 'system' && !isUninstalling && hasActions" :class="{ 'is-open': dropState }" class="action-btn">

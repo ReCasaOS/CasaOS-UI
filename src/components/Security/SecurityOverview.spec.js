@@ -23,6 +23,11 @@ vi.mock('@/assets/lang', () => ({
 		en_us: {
 			'Last scan: {date}': 'Last scan: {date}',
 			'{count} critical · update': '{count} critical · update',
+			'{count} critical · update (one)': '{count} critical · update (one)',
+			'{count} exploited · update (one)': '{count} exploited · update (one)',
+			'{count} critical (one)': '{count} critical (one)',
+			'{count} exploited (one)': '{count} exploited (one)',
+			'{count} high (one)': '{count} high (one)',
 			'{count} critical': '{count} critical',
 			'{count} high': '{count} high',
 			'{count} exploited': '{count} exploited',
@@ -100,11 +105,25 @@ describe('the Security window of the box', () => {
 		const rows = wrapper.findAll('[data-app]')
 		expect(rows).toHaveLength(2)
 		for (const row of rows) {
-			expect(row.text()).toContain('1 exploited · update')
+			// one, in the words that say one
+			expect(row.text()).toContain('1 exploited · update (one)')
 			expect(row.text()).not.toContain('0 critical')
 			expect(row.text()).not.toContain('critical · update')
 			expect(row.text()).not.toContain('Nothing found')
 		}
+	})
+
+	it('says when the updates offered were checked and fix none of the critical vulnerabilities', async () => {
+		vulnScan.apps = {
+			n8n: { app: 'n8n', critical: 1, high: 36, actionable: false, update_fixes_nothing: true },
+			calibre: { app: 'calibre', critical: 0, high: 1, actionable: false },
+		}
+		const wrapper = await open()
+		expect(wrapper.find('[data-state]').text()).toBe('The updates offered for these apps were checked: they do not fix their critical vulnerabilities.')
+		const rows = wrapper.findAll('[data-app]')
+		expect(rows[0].text()).toContain('1 critical (one)')
+		expect(rows[0].text()).not.toContain('update')
+		expect(rows[1].text()).toContain('1 high (one)')
 	})
 
 	it('sorts the apps by real risk', async () => {

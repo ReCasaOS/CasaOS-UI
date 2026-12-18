@@ -44,16 +44,16 @@
 					<button v-for="item in apps" :key="item.app" class="security-overview__app" data-app type="button" @click="open(item.app)">
 						<span class="security-overview__name">{{ item.app }}</span>
 						<b-tag v-if="item.exploited > 0" type="is-danger">
-							{{ $t(item.actionable ? '{count} exploited · update' : '{count} exploited', { count: item.exploited }) }}
+							{{ counted(item.exploited, item.actionable ? ['{count} exploited · update (one)', '{count} exploited · update'] : ['{count} exploited (one)', '{count} exploited']) }}
 						</b-tag>
 						<b-tag v-if="item.actionable && item.critical > 0 && !(item.exploited > 0)" type="is-danger">
-							{{ $t('{count} critical · update', { count: item.critical }) }}
+							{{ counted(item.critical, ['{count} critical · update (one)', '{count} critical · update']) }}
 						</b-tag>
 						<b-tag v-else-if="item.critical > 0 && !item.actionable" type="is-danger is-light">
-							{{ $t('{count} critical', { count: item.critical }) }}
+							{{ counted(item.critical, ['{count} critical (one)', '{count} critical']) }}
 						</b-tag>
 						<b-tag v-if="item.high" type="is-warning is-light">
-							{{ $t('{count} high', { count: item.high }) }}
+							{{ counted(item.high, ['{count} high (one)', '{count} high']) }}
 						</b-tag>
 						<span v-if="!item.critical && !item.high && !(item.exploited > 0)" class="is-size-7 has-text-full-03">{{ $t('Nothing found') }}</span>
 						<b-icon class="ml-2" icon="chevron-right" size="is-small"></b-icon>
@@ -100,7 +100,11 @@ export default {
 			if (!this.status.last_run) {
 				return 'No scan has run yet.'
 			}
-			return this.apps.some(item => item.actionable) ? 'Some apps have a critical vulnerability, or one that attackers already exploit, and an update to check.' : 'No app with a critical vulnerability has an update to check.'
+			if (this.apps.some(item => item.actionable)) {
+				return 'Some apps have a critical vulnerability, or one that attackers already exploit, and an update to check.'
+			}
+			// the updates offered were looked at, and fix none of what matters
+			return this.apps.some(item => item.update_fixes_nothing) ? 'The updates offered for these apps were checked: they do not fix their critical vulnerabilities.' : 'No app with a critical vulnerability has an update to check.'
 		},
 	},
 
@@ -120,6 +124,11 @@ export default {
 			} catch {
 				this.error = true
 			}
+		},
+
+		// one or many, in the words of each language: [one, many]
+		counted(count, [one, many]) {
+			return this.$t(count === 1 ? one : many, { count })
 		},
 
 		open(app) {
