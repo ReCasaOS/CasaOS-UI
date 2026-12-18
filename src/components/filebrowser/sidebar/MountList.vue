@@ -52,8 +52,9 @@
 			<!-- USB List End -->
 
 			<!-- Cloud List Start -->
-			<tree-list-item v-for="item in cloudStorageList" :key="item.path" :icon-type="item.icon_type"
-				:is-active="isActive" :item="item" icon-name="eject" @rightIconClick="umountCloud"></tree-list-item>
+			<tree-list-item v-for="item in cloudStorageList" :key="item.path" :icon-label="item.shared ? $t('Hide Shared with me') : ''"
+				:icon-type="item.icon_type" :is-active="isActive" :is-share="item.shared" :item="item" icon-name="eject"
+				@rightIconClick="umountCloud"></tree-list-item>
 			<!-- Cloud List End -->
 		</div>
 		<b-loading v-model="isLoading" :is-full-page="false"></b-loading>
@@ -66,6 +67,7 @@ import { snapraidHeld } from '@/components/Storage/snapraidPool'
 import events from '@/events/events'
 import { mixin } from '@/mixins/mixin'
 import { apiErrorMessage, emptyCloudOnError } from './apiError.js'
+import { driveOfShared } from './sharedView.js'
 import TreeListItem from './TreeListItem.vue'
 
 // a partition's room as the storage list gives it (byte counts in strings): { free, size }, or null
@@ -296,7 +298,9 @@ export default {
 				this.cloudStorageList = cloudRes.data.data.map((storage) => {
 					return {
 						id: storage.fs,
-						name: storage.name,
+						// a Google Drive's "Shared with me" (CasaOS#372), read only, under the drive's account
+						name: storage.shared ? `${storage.name} · ${this.$t('Shared with me')}` : storage.name,
+						shared: Boolean(storage.shared),
 						icon: storage.icon,
 						icon_type: 'svg',
 						pack: 'casa',
@@ -313,6 +317,20 @@ export default {
 
 		// umount cloud storage
 		umountCloud(item) {
+			// the "Shared with me" is hidden, the drive stays
+			if (item.shared) {
+				this.$api.cloud
+					.shared({ mount_point: driveOfShared(item.path), shown: false })
+					.then(() => {
+						this.getCloudStorage()
+						this.goToDataFolder(item)
+					})
+					.catch((error) => {
+						console.log(apiErrorMessage(error))
+						this.$buefy.toast.open({ message: this.$t('Eject Failed'), type: 'is-danger' })
+					})
+				return
+			}
 			this.$api.cloud
 				.umount({ mount_point: item.path })
 				.then(() => {

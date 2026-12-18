@@ -23,6 +23,12 @@ const cloud = {
 		return api.post(`${PREFIX}`, data, { timeout: 180000 })
 	},
 
+	// shows or hides a Google Drive's "Shared with me", read only: { mount_point: the drive's folder, shown } (CasaOS#372)
+	shared(data) {
+		// the box mounts it: longer than the usual minute on a slow link
+		return api.put(`${PREFIX}/shared`, data, { timeout: 180000 })
+	},
+
 	// delete storage
 	umount(data) {
 		return api.delete(`${PREFIX}`, data)

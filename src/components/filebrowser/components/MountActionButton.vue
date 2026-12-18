@@ -12,7 +12,7 @@
 	<div class="action-btn">
 		<b-dropdown id="location-drop" animation="fade1" append-to-body aria-role="list"
 			class="file-dropdown"
-			close-on-click position="is-bottom-left">
+			close-on-click position="is-bottom-left" @active-change="getDrivesWithoutSharedView">
 			<template #trigger>
 				<p class=" is-clickable" role="button">
 					<b-icon custom-size="mdi-18px" icon="plus"></b-icon>
@@ -35,6 +35,16 @@
 					{{ $t(`Connect ${driver.name}`) }}
 				</div>
 			</b-dropdown-item>
+			<!-- a Google Drive's "Shared with me", read only (CasaOS#372) -->
+			<b-dropdown-item v-for="drive in drivesWithoutShared" :key="`${drive.mount_point}shared`" aria-role="menuitem"
+				@click="showShared(drive)">
+				<div class="is-flex is-align-items-center">
+					<div class="img-container mr-1">
+						<b-image :src="drive.icon" class="is-16x16"></b-image>
+					</div>
+					{{ $t('Show Shared with me of {account}', { account: drive.name }) }}
+				</div>
+			</b-dropdown-item>
 			<hr v-if="platforms.length > 0" class="dropdown-divider">
 			<b-dropdown-item aria-role="menuitem" @click="showNewNetworkStorage">
 				<div class="is-flex is-align-items-center">
@@ -50,12 +60,15 @@
 <script>
 import ConnectCloudDrive from '@/components/filebrowser/modals/ConnectCloudDrive.vue'
 import NewNetworkStorage from '@/components/filebrowser/modals/NewNetworkStorage.vue'
+import { drivesWithoutSharedView } from '@/components/filebrowser/sidebar/sharedView.js'
 import StorageManagerPanel from '@/components/Storage/StorageManagerPanel.vue'
+import events from '@/events/events'
 
 export default {
 	data() {
 		return {
 			platforms: [],
+			drivesWithoutShared: [],
 		}
 	},
 
@@ -96,6 +109,27 @@ export default {
 				}
 			} else {
 				console.log('open config modal')
+			}
+		},
+
+		async getDrivesWithoutSharedView(open) {
+			if (!open) {
+				return
+			}
+			try {
+				const res = await this.$api.cloud.list()
+				this.drivesWithoutShared = drivesWithoutSharedView(res.data.data)
+			} catch {
+				this.drivesWithoutShared = []
+			}
+		},
+
+		async showShared(drive) {
+			try {
+				await this.$api.cloud.shared({ mount_point: drive.mount_point, shown: true })
+				this.$EventBus.$emit(events.RELOAD_MOUNT_LIST)
+			} catch {
+				this.$buefy.toast.open({ message: this.$t('"Shared with me" could not be shown'), type: 'is-danger' })
 			}
 		},
 
