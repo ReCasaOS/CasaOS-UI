@@ -53,6 +53,11 @@
 					</p>
 				</div>
 			</div>
+			<!-- error: the whole message, selectable (a drag must not turn the slide) -->
+			<div v-else-if="noticeData.error" tabindex="0"
+				class="info is-flex-grow-1 has-text-grey-200 _is-normal _error-message swiper-no-swiping">
+				{{ noticeData.content.text }}
+			</div>
 			<!-- progress -->
 			<div v-else-if="noticeData.contentType === 'progress'"
 				class="info is-flex is-flex-direction-column is-justify-content-center is-flex-grow-1">
@@ -65,7 +70,8 @@
 			<!-- end of section body -->
 
 			<!-- start of section footer -->
-			<div :style="{ height: '24px' }"
+			<!-- an error has no button or detail there, and the message needs the room -->
+			<div v-if="!noticeData.error" :style="{ height: '24px' }"
 				class="is-flex is-flex-direction-row-reverse is-flex-shrink-0 is-align-items-end">
 				<template v-if="noticeData.contentType !== 'progress'">
 					<b-button v-if="!noticeData.operate" :disabled="false" class="width" rounded size="is-small"
@@ -208,6 +214,15 @@ export default {
 	margin: 0 2rem;
 	min-width: 0;
 	opacity: 0.65;
+}
+
+.content .info._error-message {
+	margin: 0.75rem 0 0;
+	min-height: 0;
+	overflow-y: auto;
+	overflow-wrap: anywhere;
+	user-select: text;
+	cursor: text;
 }
 
 ._nowrap {
