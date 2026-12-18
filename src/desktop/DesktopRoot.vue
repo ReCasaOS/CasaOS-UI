@@ -1454,7 +1454,7 @@ export default {
 				case 'more':
 					// once the click that chose it is over: that click, reaching the desktop, closes menus
 					setTimeout(async () => {
-						const sub = { app: () => appMoreMenu(target.app, { security: this.scanned(target.app) }), view: () => viewMenu(layout), sort: () => sortMenu() }[arg] || appsMenu
+						const sub = { app: () => appMoreMenu(target.app, { security: this.scanned(target.app), write: this.$store.getters.canWrite, admin: this.$store.getters.isAdmin }), view: () => viewMenu(layout), sort: () => sortMenu() }[arg] || appsMenu
 						const asked = this.menuTurn
 						if (arg === 'app')
 							await this.readScan()
@@ -1464,6 +1464,8 @@ export default {
 						this.menu = { rows: sub(), x, y, target }
 					})
 					return
+				case 'updates':
+					return this.manageWith(m => m.appUpdates(this, target.app, arg, this.reloadCatalog))
 				case 'extra':
 					return this.manageWith(m => m.openAppExtra(this, target.app, arg, this.reloadCatalog))
 				case 'link':

@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
 
 import { describe, expect, it, vi } from 'vitest'
-import { deleteGitApp, openInstall, powerBox, removeLink, setAppState, uninstallApp, updateApp } from './manage'
+import updates from '@/service/updates'
+import { appUpdates, deleteGitApp, openInstall, powerBox, removeLink, setAppState, uninstallApp, updateApp } from './manage'
 
+vi.mock('@/service/vulnScan', () => ({ refresh: vi.fn() }))
+vi.mock('@/service/updates', () => ({ default: { getBeforeUpdate: vi.fn(), restoreBeforeUpdate: vi.fn(async () => ({})), dropBeforeUpdate: vi.fn(async () => ({})), setUpdateChecks: vi.fn(async () => ({})), setUpdateWithoutCopy: vi.fn(async () => ({})) } }))
 vi.mock('@/components/Apps/AppPanel.vue', () => ({ default: { name: 'AppPanel' } }))
 
 function desktop({ fails = false } = {}) {
@@ -155,5 +158,51 @@ describe('what the review of part 4 found', () => {
 		await vm.$buefy.dialog.confirm.mock.calls[0][0].onConfirm()
 		const message = vm.$buefy.toast.open.mock.calls.at(-1)[0].message
 		expect(message).not.toContain('raw')
+	})
+})
+
+describe('the copy taken before an app\'s update, from the desktop', () => {
+	const copy = { from: '1.0<b>', taken_at: '2026-12-01T00:00:00Z', bytes: 2048 }
+
+	function ready() {
+		const { vm } = desktop()
+		updates.getBeforeUpdate.mockReset().mockResolvedValue({ data: { data: { copy } } })
+		return { vm, changed: vi.fn(), confirm: () => vm.$buefy.dialog.confirm.mock.calls[0][0] }
+	}
+
+	it('goes back only once confirmed, and reads the list again', async () => {
+		const { vm, changed, confirm } = ready()
+		await appUpdates(vm, app, 'goBack', changed)
+		expect(updates.restoreBeforeUpdate).not.toHaveBeenCalled()
+		expect(confirm().message).not.toContain('<b>')
+		await confirm().onConfirm()
+		expect(updates.restoreBeforeUpdate).toHaveBeenCalledWith('jellyfin')
+		expect(changed).toHaveBeenCalled()
+	})
+
+	it('deletes the copy only once confirmed, and reads the list again', async () => {
+		const { vm, changed, confirm } = ready()
+		await appUpdates(vm, app, 'dropCopy', changed)
+		expect(updates.dropBeforeUpdate).not.toHaveBeenCalled()
+		await confirm().onConfirm()
+		expect(updates.dropBeforeUpdate).toHaveBeenCalledWith('jellyfin')
+		expect(changed).toHaveBeenCalled()
+	})
+
+	it('asks nothing when the box has no copy any more', async () => {
+		const { vm, changed } = ready()
+		updates.getBeforeUpdate.mockResolvedValue({ data: { data: {} } })
+		await appUpdates(vm, app, 'goBack', changed)
+		expect(vm.$buefy.dialog.confirm).not.toHaveBeenCalled()
+		expect(vm.$buefy.toast.open).toHaveBeenCalledWith(expect.objectContaining({ type: 'is-danger' }))
+	})
+
+	it('turns the app\'s two update choices the other way', async () => {
+		const { vm, changed } = ready()
+		await appUpdates(vm, app, 'checks', changed)
+		await appUpdates(vm, { ...app, raw: { name: 'jellyfin', update_without_copy: true } }, 'withoutCopy', changed)
+		expect(updates.setUpdateChecks).toHaveBeenCalledWith('jellyfin', true)
+		expect(updates.setUpdateWithoutCopy).toHaveBeenCalledWith('jellyfin', false)
+		expect(changed).toHaveBeenCalledTimes(2)
 	})
 })

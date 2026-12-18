@@ -800,6 +800,17 @@ describe('the desktop', { timeout: 20000 }, () => {
 		expect(wrapper.vm.menu.target.app.ref).toBe('jellyfin')
 	})
 
+	it.each([[true, true], [false, false]])('offers the copy\'s entries under More to an owner only (owner: %s)', async (admin, offered) => {
+		const { wrapper, store } = mountDesktop({ grid: [{ ...jellyfin, before_update: true }] })
+		store.getters.isAdmin = admin
+		await settle()
+		wrapper.vm.menu = { rows: [], x: 0, y: 0, target: { app: wrapper.vm.byRef.jellyfin } }
+		wrapper.vm.pick('more:app')
+		// the second menu opens once the scans were read
+		await vi.waitFor(() => expect(wrapper.vm.menu?.rows.some(row => row.action === 'extra:backup')).toBe(true))
+		expect(wrapper.vm.menu.rows.some(row => row.action === 'updates:goBack')).toBe(offered)
+	})
+
 	it('leaves the focus to a dialog a menu opened', async () => {
 		const { wrapper } = mountDesktop()
 		await settle()

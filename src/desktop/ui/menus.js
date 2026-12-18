@@ -118,7 +118,8 @@ export function phoneMenu(look, layout) {
  * @param {{ security?: boolean }} [found] whether the image scan has a report for it
  * @returns {object[]} menu rows
  */
-export function appMoreMenu(app, { security = false } = {}) {
+export function appMoreMenu(app, { security = false, write = false, admin = false } = {}) {
+	const updates = updateRows(app.raw || {}, { write, admin })
 	return [
 		{ kind: 'head', label: 'Manage {app}', params: { app: app.title } },
 		{ kind: 'item', label: 'Containers', action: 'extra:containers' },
@@ -126,6 +127,22 @@ export function appMoreMenu(app, { security = false } = {}) {
 		// as the Classic card: only when the scan module has something to show for the app
 		...(security ? [{ kind: 'item', label: 'Security', action: 'extra:security' }] : []),
 		{ kind: 'item', label: 'Share outside your home…', action: 'extra:share' },
+		...(updates.length ? [{ kind: 'rule' }, { kind: 'head', label: 'Updates' }, ...updates] : []),
+	]
+}
+
+// what the Classic card offers under "Update" besides the check itself, on the same conditions
+// (AppCard.menu): the owner's choices are for an app ReCasaOS runs that no git deployment updates
+function updateRows(item, { write, admin }) {
+	const row = (label, verb) => ({ kind: 'item', label, action: `updates:${verb}` })
+	const v2 = item.app_type === 'v2app'
+	const owner = admin && v2 && !item.git
+	return [
+		...(owner ? [row(item.update_checks_off ? 'Check for updates again' : 'Do not check for updates', 'checks')] : []),
+		...(owner && item.before_update ? [row('Go back to the version before', 'goBack'), row('Delete the copy before the update', 'dropCopy')] : []),
+		...(owner ? [row(item.update_without_copy ? 'Update with a copy again' : 'Update without a copy', 'withoutCopy')] : []),
+		...(item.release_notes ? [row('Release notes', 'notes')] : []),
+		...(write && v2 && item.built && !item.git ? [row('Rebuild images', 'rebuild')] : []),
 	]
 }
 

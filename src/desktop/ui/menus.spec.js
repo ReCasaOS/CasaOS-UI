@@ -166,3 +166,25 @@ describe('the menu of an API widget on the desktop', () => {
 		expect(widgetMenu(false)).toEqual([{ kind: 'item', label: 'Show as a chip', action: 'widgetSize:chip' }])
 	})
 })
+
+describe('the update choices of an app', () => {
+	const rows = (raw, rights = { write: true, admin: true }) => appMoreMenu({ title: 'Jellyfin', raw }, rights).map(row => row.action).filter(action => action?.startsWith('updates:'))
+	const v2 = { app_type: 'v2app' }
+
+	it('offers the copy\'s two entries to an owner, only for an app that has a copy', () => {
+		expect(rows({ ...v2, before_update: true })).toEqual(['updates:checks', 'updates:goBack', 'updates:dropCopy', 'updates:withoutCopy'])
+		expect(rows(v2)).toEqual(['updates:checks', 'updates:withoutCopy'])
+		expect(rows({ ...v2, before_update: true }, { write: true, admin: false })).toEqual([])
+	})
+
+	it('keeps them from an app git deploys and one ReCasaOS does not run', () => {
+		expect(rows({ ...v2, before_update: true, git: {} })).toEqual([])
+		expect(rows({ app_type: 'v1app', before_update: true })).toEqual([])
+	})
+
+	it('says what each choice turns back, and offers release notes and a rebuild when there are any', () => {
+		const labels = raw => appMoreMenu({ title: 'x', raw }, { write: true, admin: true }).map(row => row.label)
+		expect(labels({ ...v2, update_checks_off: true, update_without_copy: true })).toEqual(expect.arrayContaining(['Check for updates again', 'Update with a copy again']))
+		expect(rows({ ...v2, release_notes: 'https://github.com/x/y/releases', built: true }, { write: true, admin: false })).toEqual(['updates:notes', 'updates:rebuild'])
+	})
+})

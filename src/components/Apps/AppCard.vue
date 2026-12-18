@@ -316,6 +316,7 @@ import escape from 'lodash/escape'
 import isNull from 'lodash/isNull'
 import YAML from 'yaml'
 import { AI_ACCESS_APP_NAME, openAIAccess } from '@/components/AIAccess/entry'
+import { dropCopyConfirm, goBackConfirm } from '@/components/Apps/beforeUpdate'
 import { menuPlace, tipSide } from '@/components/Apps/menuSide'
 import tipEditorModal from '@/components/Apps/TipEditorModal.vue'
 import { copyRoomSentence } from '@/components/Apps/updateAll'
@@ -1549,84 +1550,14 @@ export default {
 			}
 		},
 
-		// noCopy: the box said there is no copy, by its answer or a go-back's 404
-		failed(err, noCopy = false) {
-			const fallback = noCopy ? this.$t('There is no copy from before the last update.') : err?.message || this.$t('The box did not answer: try again.')
-			this.$buefy.toast.open({
-				message: escape(err?.response?.data?.message || fallback),
-				type: 'is-danger',
-				duration: 5000,
-			})
-		},
-
-		// The copy as the box has it now: the grid says only that there is one.
-		async readCopy() {
-			try {
-				const copy = (await updates.getBeforeUpdate(this.item.name)).data.data?.copy
-				if (copy)
-					return copy
-				this.failed(null, true)
-			} catch (err) {
-				this.failed(err)
-			}
-			return null
-		},
-
-		async goBackConfirm() {
+		goBackConfirm() {
 			this.closeMenu()
-			const copy = await this.readCopy()
-			if (!copy)
-				return
-			let message = this.$t('Go back to {from}, as it was on {date}? Everything {app} wrote since the update is lost.', {
-				from: copy.from,
-				date: new Date(copy.taken_at).toLocaleString(),
-				app: this.containerName,
-			})
-			if (copy.not_covered?.length)
-				message += this.$t(' Not put back: {paths}.', { paths: copy.not_covered.join(', ') })
-			this.$buefy.dialog.confirm({
-				title: this.$t('Go back to the version before'),
-				message: escape(message),
-				type: 'is-danger',
-				confirmText: this.$t('Go back'),
-				cancelText: this.$t('Cancel'),
-				onConfirm: () => this.goBack(),
-			})
+			return goBackConfirm(this, this.item.name, this.containerName, () => this.$emit('updateState'))
 		},
 
-		// 202: the box goes back in the background, and the app's journal says how it went
-		async goBack() {
-			try {
-				await updates.restoreBeforeUpdate(this.item.name)
-				this.$buefy.toast.open({ message: escape(this.$t('{app} is going back to the version before.', { app: this.containerName })), type: 'is-success' })
-				this.$emit('updateState')
-			} catch (err) {
-				this.failed(err, err?.response?.status === 404)
-			}
-		},
-
-		async dropCopyConfirm() {
+		dropCopyConfirm() {
 			this.closeMenu()
-			const copy = await this.readCopy()
-			if (!copy)
-				return
-			this.$buefy.dialog.confirm({
-				title: this.$t('Delete the copy before the update'),
-				message: escape(this.$t('Delete the copy of {app} taken before its last update ({size})? Going back will no longer be possible.', { app: this.containerName, size: renderSize(copy.bytes) })),
-				type: 'is-danger',
-				confirmText: this.$t('Delete'),
-				cancelText: this.$t('Cancel'),
-				onConfirm: () => this.dropCopy(),
-			})
-		},
-
-		async dropCopy() {
-			try {
-				await updates.dropBeforeUpdate(this.item.name)
-				this.$emit('updateState')
-			} catch (err) {
-				this.failed(err)
-			}
+			return dropCopyConfirm(this, this.item.name, this.containerName, () => this.$emit('updateState'))
 		},
 
 		// The owner's update copies the app's data first: when the copy cannot fit, the
