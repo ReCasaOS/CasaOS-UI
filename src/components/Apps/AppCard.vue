@@ -796,7 +796,7 @@ export default {
 				} else {
 					// the core takes a name of 60 characters at most
 					const name = [...String(this.containerName).trim()].slice(0, 60).join('') || new URL(this.linkUrl).host
-					await createMonitor({ name, url: this.linkUrl, insecure_tls: false })
+					await createMonitor({ name, url: this.linkUrl.split('#')[0], insecure_tls: false })
 				}
 				await this.rereadMonitors()
 				this.$EventBus.$emit(events.MONITORS_CHANGED)
