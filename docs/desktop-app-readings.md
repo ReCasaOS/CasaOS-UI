@@ -4,7 +4,7 @@ Assign a widget to a Compose project in New Dashboard. On Desktop, place that ap
 
 ## Defaults and exceptions
 
-Desktop defaults are available in the desktop menu and from a tile editor. Overhang, Wide and Summary are the initial choices. Each app can inherit or override layout, size and display independently. The bulk reset clears these three overrides and retains field choices.
+Desktop defaults are available in the desktop menu and from a tile editor. Wide and Large tiles use the Overhang layout. The defaults are Wide and Summary. Each app can inherit or override size and display independently. The bulk reset clears both overrides and retains field choices.
 
 The account's desktop layout keeps these preferences under readingTiles. The dashboard owns assignment and visibility in widgets_config. Desktop does not change the dashboard's choice when a tile shrinks or moves into a folder. An absent top-level icon leaves the card or chip separate on PC. Phone has no standalone widget column.
 

@@ -10,11 +10,11 @@ const items = ['net', 'photos', 'files'].map((ref, row) => ({ kind: 'app', ref, 
 describe('desktop widget presentation', () => {
 	it('inherits individual defaults and discards invalid sizes on reload', () => {
 		const layout = emptyLayout()
-		layout.readingTiles = { defaults: { style: 3 }, apps: { net: { size: 3, mode: 2 }, photos: { size: 900 } } }
+		layout.readingTiles = { defaults: { style: 3, size: 1 }, apps: { net: { size: 3, mode: 2 }, photos: { size: 900 } } }
 		const loaded = migrateLayout(JSON.stringify(layout))
 		const result = configuredGroups(groups, loaded.readingTiles)
-		expect(result.get('net').settings).toEqual({ style: 3, size: 3, mode: 2 })
-		expect(result.get('photos').settings).toEqual({ style: 3, size: 2, mode: 1 })
+		expect(result.get('net').settings).toEqual({ size: 3, mode: 2 })
+		expect(result.get('photos').settings).toEqual({ size: 1, mode: 1 })
 	})
 	it('keeps the original source order and never binds an ambiguous label', () => {
 		const source = cards(['Down', 'Up', 'Ping'])

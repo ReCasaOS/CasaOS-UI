@@ -72,7 +72,7 @@ export default {
 			if (!group)
 				return []
 			const size = item.span ?? group.settings?.size ?? 1
-			return ['dk-reading', `dk-size-${size}`, size >= 2 ? `dk-style-${group.settings?.style}` : '']
+			return ['dk-reading', `dk-size-${size}`]
 		},
 		// a folder opens at one click, as on a phone or a Mac's Dock; an app is selected, and opens at two
 		clicked(item) {

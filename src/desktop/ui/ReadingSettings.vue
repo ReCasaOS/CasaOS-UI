@@ -59,7 +59,7 @@ export default {
 	emits: ['save', 'defaults'],
 	data: () => ({
 		options,
-		names: { style: 'Layout', size: 'Size', mode: 'Display' },
+		names: { size: 'Size', mode: 'Display' },
 		fields: { primary: 'Primary value', left: 'Summary left', right: 'Summary right' },
 		draft: {},
 		clear: false,

@@ -1,10 +1,9 @@
 // The dashboard owns assignment and visibility. Only presentation belongs to the desktop.
 export const options = {
-	style: ['Side by side', 'Overhang', 'Side panel', 'Header'],
 	size: ['Icon only', 'Badge', 'Wide', 'Large'],
 	mode: ['Primary value', 'Summary', 'Rows'],
 }
-export const initial = { style: 1, size: 2, mode: 1 }
+export const initial = { size: 2, mode: 1 }
 
 function choices(raw) {
 	return Object.fromEntries(Object.entries(options).filter(([key, values]) =>

@@ -140,7 +140,7 @@ export default {
 			if (!group)
 				return []
 			const size = item.span ?? group.settings?.size ?? 1
-			return ['dk-reading', `dk-size-${size}`, size >= 2 ? `dk-style-${group.settings?.style}` : '']
+			return ['dk-reading', `dk-size-${size}`]
 		},
 		// closes the sheet as the Done button does (the focus goes back to the folder)
 		closeSheet() {

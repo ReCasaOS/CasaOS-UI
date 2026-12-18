@@ -822,7 +822,6 @@ export default {
 				apps[ref] = settings
 			} else if (clear) {
 				for (const app of Object.values(apps)) {
-					delete app.style
 					delete app.mode
 					delete app.size
 				}
