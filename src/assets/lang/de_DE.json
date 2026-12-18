@@ -42,7 +42,7 @@
   "NVIDIA — Docker is not set up for it yet.": "NVIDIA — Docker ist noch nicht aufgesetzt.",
   "Help": "Hilfe",
   "Docker did not answer, or is too old to find the card by itself. Check that Docker runs, and update it if an update is offered.": "Docker did not answer, or is too old to find the card by itself. Check that Docker runs, and update it if an update is offered.",
-  "This box lacks a tool the installation needs: {names}. Install it from the system's packages, then try again.": "This box lacks a tool the installation needs: {names}. Install it from the system's packages, then try again.",
+  "This box lacks a tool the installation needs: {names}. Install it from the system's packages, then try again.": "Dieser Box fehlt ein Werkzeug, welches die Installation benötigt: {names}. Installiere es aus den Systempakten und versuche es dann erneut.",
   "This box lacks a tool the installation needs. Install gnupg and curl from the system's packages, then try again.": "This box lacks a tool the installation needs. Install gnupg and curl from the system's packages, then try again.",
   "The toolkit cannot be installed from here on this system.": "The toolkit cannot be installed from here on this system.",
   "(no log)": "(Kein Log)",
@@ -5108,5 +5108,9 @@
   "Keep waiting": "Keep waiting",
   "The relay cannot renew the fleet's secret": "The relay cannot renew the fleet's secret",
   "{name} keeps a copy of the fleet's secret that still works at the relay: if it comes back, it can still act on the fleet there. Cancel anyway?": "{name} keeps a copy of the fleet's secret that still works at the relay: if it comes back, it can still act on the fleet there. Cancel anyway?",
-  "Cancel anyway": "Cancel anyway"
+  "Cancel anyway": "Cancel anyway",
+  "Shared with me": "Shared with me",
+  "Hide Shared with me": "Hide Shared with me",
+  "Show Shared with me of {account}": "Show Shared with me of {account}",
+  "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown"
 }
