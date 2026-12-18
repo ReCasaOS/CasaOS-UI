@@ -73,3 +73,25 @@ describe('a chip made a card, and a card a chip', () => {
 		expect(combineWidgetSettings([], saved)).toEqual(saved)
 	})
 })
+
+describe('account placements on the desktop and phone', () => {
+	const targets = new Set(['photos'])
+	it('groups cards and chips in saved order and ignores hidden and deleted entries', () => {
+		const saved = [
+			{ name: 'custom:deleted', app: 'photos', view: 'off' },
+			{ name: b.name, app: 'photos', size: 'compact', view: 'compact' },
+			{ name: a.name, app: 'photos' },
+			{ name: c.name, app: 'photos', show: false },
+		]
+		const result = deskWidgets([a, b, c], saved, targets)
+		expect(result.readings.get('photos')).toEqual({ view: 'compact', widgets: [b, a] })
+		expect(result.cards).toEqual([])
+		expect(result.chips).toEqual([])
+		expect(deskWidgets([a, b, c], saved, new Set()).cards).toEqual([a])
+	})
+	it('respects Hide, explicit detachment and a failed account read', () => {
+		const saved = [{ name: a.name, app: 'photos', view: 'off' }, { name: b.name, app: '' }]
+		expect(deskWidgets([a, b], saved, targets)).toEqual({ readings: new Map(), cards: [b], chips: [] })
+		expect(deskWidgets([a], false, targets)).toEqual({ readings: new Map(), cards: [], chips: [] })
+	})
+})

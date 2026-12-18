@@ -2,8 +2,9 @@
 	<div ref="root" class="desktop-root" :class="{ 'is-phone': isPhone, 'is-dragging': wm.dragging, 'is-big-text': look.biggerText, 'is-high-contrast': look.highContrast, 'is-light': isLight, 'is-own-wall': layout.wallpaper === 'mine' }" :data-theme="layout.theme" :style="accentStyle" @click="onClick" @contextmenu.prevent.stop="openDeskMenu" @pointerdown.capture="onPress" @keydown.esc="onEscape">
 		<NightScene v-if="layout.wallpaper === 'scene'" :theme="layout.theme" />
 
-		<PhoneHome v-if="isPhone" ref="phone" :badges="badges" :catalog="byRef" :layout="layout" :locale="dateLocale" :now="now" :running="running" :stats="stats" :total="appCount"
-			@menu="(app, pos) => openAppMenu(app, pos, { where: 'phone' })" @open="openApp" />
+		<ReadingSettings v-if="$store.getters.isAdmin" ref="readingDefaults" :defaults="layout.readingTiles?.defaults" @save="(settings, clear) => saveReadings(null, settings, clear)" />
+		<PhoneHome v-if="isPhone" ref="phone" :readings="visibleReadings" :badges="badges" :catalog="byRef" :layout="layout" :locale="dateLocale" :now="now" :running="running" :stats="stats" :total="appCount"
+			@configure="saveReadings" @defaults="$refs.readingDefaults?.open()" @gone="$refs.widgets?.apiWidgetGone($event)" @menu="(app, pos) => openAppMenu(app, pos, { where: 'phone' })" @open="openApp" />
 
 		<div v-if="!isPhone" :aria-label="$t('Clock')" class="dk-clock-place" role="group" :style="blockStyle('clock')" :tabindex="wide ? 0 : undefined"
 			@contextmenu.stop="openBlockMenu('clock', $event)" @keydown.context-menu.self="openBlockMenu('clock', $event)" @keydown.shift.f10.self="openBlockMenu('clock', $event)" @pointerdown="blockDown('clock', $event)">
@@ -16,14 +17,14 @@
 			:style="blockStyle('thisBox')" :top-apps="topApps" @contextmenu="openBlockMenu('thisBox', $event)" @keydown.context-menu="openBlockMenu('thisBox', $event)" @keydown.shift.f10="openBlockMenu('thisBox', $event)"
 			@open-monitor="openMonitor" @parts="parts => change({ ...layout, panels: { thisBox: { ...layout.panels.thisBox, parts } } })" @pointerdown="blockDown('thisBox', $event)" />
 
-		<DesktopWidgets v-if="!isPhone && $store.getters.isAdmin" ref="widgets" :cards-style="blockStyle('cards')" @count="count => { widgetCount = count }" @menu="openWidgetMenu" @press="event => blockDown('cards', event)" />
+		<DesktopWidgets v-if="$store.getters.isAdmin" :key="isPhone" ref="widgets" :targets="readingTargets" :phone="isPhone" :cards-style="blockStyle('cards')" @readings="appReadings = $event" @count="count => { widgetCount = count }" @menu="openWidgetMenu" @press="event => blockDown('cards', event)" />
 
 		<!-- the box's notices as the Classic dashboard shows them (an install or an update under way, a failure), for an owner -->
 		<div v-if="$store.getters.canWrite" class="dk-core">
 			<CoreService notices-only />
 		</div>
 
-		<DesktopGrid v-if="!isPhone && layout.view.icons" :badges="badges" :catalog="byRef" :folders="layout.folders" :items="shownItems" :blocked="blocked" :cols="columns()" :rows="rows" :selected="selected" :tabs="tabs" @dragging="on => wm.setDragging(on)"
+		<DesktopGrid v-if="!isPhone && layout.view.icons" :badges="badges" :catalog="byRef" :folders="layout.folders" :items="placedItems" :readings="visibleReadings" :blocked="blocked" :cols="columns()" :rows="rows" :selected="selected" :tabs="tabs" @configure="saveReadings" @defaults="$refs.readingDefaults?.open()" @gone="$refs.widgets?.apiWidgetGone($event)" @dragging="on => wm.setDragging(on)"
 			@into="(folderRef, ref) => change(addToFolder(layout, folderRef, ref))" @menu="openItemMenu" @move="moveIcon"
 			@open="openItem" @select="id => { selected = id; closeMenus() }" />
 
@@ -82,6 +83,7 @@ import { openTool } from './apps/tools'
 import { BLOCK_SELECTORS, cellsUnder, onLastColumn, placeAt, placeStyle, RIGHT, shownPlace, WIDE } from './blocks'
 import { exportLayout, importLayout } from './layout/file'
 import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, makeFolder, moveItem, packItems, pin, placeItem, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './layout/ops'
+import { configuredGroups, fitReadings, readPreferences } from './layout/readings'
 import { emptyLayout, pruneLayout } from './layout/schema'
 import { seedLayout } from './layout/seed'
 import { createSaver, flushLayout, loadLayout, newerLayout, sameSave } from './layout/store'
@@ -96,6 +98,7 @@ import DesktopIcon from './ui/DesktopIcon.vue'
 import { accentFrom, averageColour, deviceEnv, lightMode, readLook, saveLook } from './ui/look'
 import { appMenu, appMoreMenu, appsMenu, blockMenu, deskMenu, folderMenu, phoneMenu, powerMenu, sortMenu, viewMenu, widgetMenu } from './ui/menus'
 import NightScene from './ui/NightScene.vue'
+import ReadingSettings from './ui/ReadingSettings.vue'
 import Taskbar from './ui/Taskbar.vue'
 import ThisBoxPanel from './ui/ThisBoxPanel.vue'
 import DesktopWindow from './windows/DesktopWindow.vue'
@@ -119,6 +122,7 @@ export default {
 	components: {
 		DeskClock,
 		DesktopGrid,
+		ReadingSettings,
 		DesktopIcon,
 		DesktopWindow,
 		NightScene,
@@ -167,6 +171,7 @@ export default {
 			appUsage: createAppUsage(this), // what each app uses, and Restart (owners only)
 			updating: new Set(), // names of the apps the box is updating (owners: the socket says)
 			notices: null, // what the desktop saw happen (stats/notices.js), per account
+			appReadings: new Map(),
 			widgetCount: 0, // the owner's API widgets drawn on the desktop: a change is measured again (blockRects)
 			blockRects: {}, // each block's box on the desktop as last measured: { x, y, w, h } from its top left
 			blockDrag: null, // the block being moved, as DesktopGrid's drag
@@ -315,6 +320,19 @@ export default {
 		},
 		// icons a smaller screen would hide are shown on it: for display only, the account's layout keeps
 		// where the person put them
+		visibleReadings() {
+			return this.$store.getters.isAdmin && this.$store.state.roleConfirmed !== false ? configuredGroups(this.appReadings, this.layout.readingTiles) : new Map()
+		},
+		placedItems() {
+			return fitReadings(this.shownItems, this.visibleReadings, this.columns(), this.rows, this.blocked, this.layout.view.autoArrange)
+		},
+		readingTargets() {
+			if (!this.isPhone && !this.layout.view.icons)
+				return new Set()
+			return new Set(this.shownItems
+				.filter(item => item.kind === 'app' && this.byRef[item.ref]?.raw?.app_type === 'v2app')
+				.map(item => item.ref))
+		},
 		shownItems() {
 			if (this.isPhone)
 				return this.layout.desktop.items
@@ -795,6 +813,23 @@ export default {
 			else
 				this.layout = next
 		},
+		saveReadings(ref, settings, clear = false) {
+			if (!this.$store.getters.isAdmin)
+				return
+			const current = this.layout.readingTiles || {}
+			const apps = Object.fromEntries(Object.entries(current.apps || {}).map(([key, value]) => [key, { ...value }]))
+			if (ref) {
+				apps[ref] = settings
+			} else if (clear) {
+				for (const app of Object.values(apps)) {
+					delete app.style
+					delete app.mode
+					delete app.size
+				}
+			}
+			const readingTiles = readPreferences({ defaults: ref ? current.defaults : settings, apps }, key => key && !(key in Object.prototype))
+			this.change({ ...this.layout, readingTiles })
+		},
 		change(next) {
 			// with Auto arrange on, what is saved is what is shown: no gaps, in order
 			if (next.view?.autoArrange && !this.isPhone)
@@ -1205,11 +1240,21 @@ export default {
 				this.openApp(tool)
 		},
 		moveIcon(id, cell) {
-			if (this.layout.view.autoArrange)
-				return this.change(autoMove(this.layout, id, cell, this.rows, this.blocked))
+			// A drop on any part of a tile addresses its anchor. Auto arrange uses the
+			// position in the original one-cell order, not the expanded tile's column.
+			const hit = this.placedItems.find(item => cell.col >= item.col && cell.col <= item.col + Number(item.span >= 2)
+				&& cell.row >= item.row && cell.row <= item.row + Number(item.span === 3))
+			if (hit?.id === id)
+				return
+			if (hit)
+				cell = { col: hit.col, row: hit.row }
+			if (this.layout.view.autoArrange) {
+				const anchor = hit && this.shownItems.find(item => item.id === hit.id)
+				return this.change(autoMove(this.layout, id, anchor || cell, this.rows, this.blocked))
+			}
 			// swapped as drawn: an icon a narrow window shows away from its stored cell trades the cell it is
 			// seen in; the other icons keep their stored cells
-			const shown = this.shownItems
+			const shown = this.placedItems
 			const from = shown.find(item => item.id === id)
 			const there = shown.find(item => item.id !== id && item.col === cell.col && item.row === cell.row)
 			if (!from)
@@ -1381,18 +1426,21 @@ export default {
 			this.closeMenus()
 			this.selected = null
 		},
+		withReadingDefaults(rows) {
+			return this.visibleReadings.size ? [...rows, { kind: 'item', label: 'Desktop defaults', action: 'readingDefaults' }] : rows
+		},
 		openDeskMenu(event) {
 			// only the desktop itself: not the taskbar, a window, Start, the panel or a menu
 			if (event.target?.closest?.('.dk-taskbar, .dk-win, .dk-start, .dk-box, .dk-menu, .dk-icon, .dk-phone-dock, .dk-phone-sheet, .dk-phone-scrim'))
 				return
 			// a phone has no Start: its home screen's own menu holds what Start keeps for this device
 			if (this.isPhone) {
-				this.menu = { rows: phoneMenu(this.look, this.layout), x: event.clientX, y: event.clientY, target: {} }
+				this.menu = { rows: this.withReadingDefaults(phoneMenu(this.look, this.layout)), x: event.clientX, y: event.clientY, target: {} }
 				return
 			}
 			this.startOpen = false
 			this.selected = null
-			this.menu = { rows: deskMenu(this.layout, this.catalog, { panel: this.stats.available, owner: this.$store.getters.canWrite }), x: event.clientX, y: event.clientY, target: { cell: this.cellAt(event) } }
+			this.menu = { rows: this.withReadingDefaults(deskMenu(this.layout, this.catalog, { panel: this.stats.available, owner: this.$store.getters.canWrite })), x: event.clientX, y: event.clientY, target: { cell: this.cellAt(event) } }
 		},
 		// a chip or a card of the owner's widgets: shown as the other
 		openWidgetMenu(widget, { x, y }) {
@@ -1487,6 +1535,8 @@ export default {
 					return layout.folders[target.item?.ref] && this.removeFolder(target.item)
 				case 'newFolder':
 					return this.change(makeFolder(layout, this.$t('New folder'), [], target.cell, this.rows).layout)
+				case 'readingDefaults':
+					return this.$refs.readingDefaults?.open()
 				case 'view':
 					return this.change({ ...layout, view: { ...layout.view, [arg]: !layout.view[arg] } })
 				case 'sort':

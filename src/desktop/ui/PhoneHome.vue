@@ -27,8 +27,9 @@
 		</header>
 
 		<div class="dk-phone-grid">
-			<div v-for="item in items" :key="item.id" @pointercancel="cancelPress" @pointerdown="startPress($event, item)" @pointermove="movePress" @pointerup="endPress">
-				<DesktopIcon :app="item.kind === 'app' ? catalog[item.ref] : null" :badge="badges[item.ref] || null" :folder="folderOf(item)" :size="60" @select="tap(item)" />
+			<div v-for="item in items" :key="item.id" :class="tileClasses(item)" @pointercancel="cancelPress" @pointerdown="startPress($event, item)" @pointermove="movePress" @pointerup="endPress">
+				<DesktopIcon :class="{ 'has-meter': item.kind === 'app' && readings.has(item.ref) }" :app="item.kind === 'app' ? catalog[item.ref] : null" :badge="badges[item.ref] || null" :folder="folderOf(item)" :size="60" @select="tap(item)" />
+				<AppReadingButton v-if="item.kind === 'app' && readings.has(item.ref)" :group="readings.get(item.ref)" :title="catalog[item.ref].title" :size="item.span ?? readings.get(item.ref).settings?.size ?? 1" @configure="$emit('configure', item.ref, $event)" @defaults="$emit('defaults')" @gone="$emit('gone', $event)" />
 			</div>
 		</div>
 
@@ -59,6 +60,7 @@
 </template>
 
 <script>
+import AppReadingButton from './AppReadingButton.vue'
 // Desktop mode on a phone: the clock, the box's figures, the desktop's items as a grid (folders
 // open as a sheet), a dock of four pinned apps. A long press opens an app's menu.
 import AppTile from './AppTile.vue'
@@ -70,8 +72,9 @@ const DOUBLE_TAP_MS = 400
 
 export default {
 	name: 'PhoneHome',
-	components: { AppTile, DesktopIcon },
+	components: { AppReadingButton, AppTile, DesktopIcon },
 	props: {
+		readings: { type: Map, default: () => new Map() },
 		layout: { type: Object, required: true },
 		catalog: { type: Object, required: true }, // ref → DesktopApp
 		badges: { type: Object, default: () => ({}) },
@@ -81,7 +84,7 @@ export default {
 		total: { type: Number, default: 0 },
 		locale: { type: String, default: () => (typeof navigator !== 'undefined' && navigator.language) || 'en-GB' },
 	},
-	emits: ['open', 'menu'],
+	emits: ['configure', 'defaults', 'gone', 'open', 'menu'],
 	data() {
 		// sheetRef: the folder open, kept by reference so its apps follow the catalogue
 		return { sheetRef: null, press: null }
@@ -132,6 +135,13 @@ export default {
 		this.cancelPress()
 	},
 	methods: {
+		tileClasses(item) {
+			const group = item.kind === 'app' && this.readings.get(item.ref)
+			if (!group)
+				return []
+			const size = item.span ?? group.settings?.size ?? 1
+			return ['dk-reading', `dk-size-${size}`, size >= 2 ? `dk-style-${group.settings?.style}` : '']
+		},
 		// closes the sheet as the Done button does (the focus goes back to the folder)
 		closeSheet() {
 			this.sheetRef = null

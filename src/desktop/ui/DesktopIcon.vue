@@ -86,6 +86,15 @@ export default {
 	touch-action: none;
 }
 
+.dk-icon.has-meter {
+	padding-block: 2px;
+	gap: 3px;
+}
+
+.dk-icon.has-meter .dk-icon-label {
+	-webkit-line-clamp: 1;
+}
+
 .dk-icon:hover {
 	background: rgb(var(--dk-ink) / 0.08);
 }
