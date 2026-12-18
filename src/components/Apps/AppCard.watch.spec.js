@@ -56,6 +56,7 @@ describe('monitorFor', () => {
 		for (const url of ['https://nas.local', 'http://nas.local:5000', 'http://nas.local/docs', null, ''])
 			expect(monitorFor(list, url)).toBeNull()
 		expect(monitorFor(undefined, 'http://nas.local')).toBeNull()
+		expect(monitorFor(list, 'http://nas.local/#/home')).toBe(seen)
 	})
 })
 
@@ -86,6 +87,13 @@ describe('a watched external link (CasaOS#320)', () => {
 		expect(createMonitor).toHaveBeenCalledWith({ name: 'Nas', url: 'http://NAS.local:80', insecure_tls: false })
 		expect(bus.$emit).toHaveBeenCalledWith(events.MONITORS_CHANGED)
 		expect(note(wrapper)).toBe('Pending · nas.local')
+	})
+
+	it('leaves the # part out, which the box refuses', async () => {
+		await card(OWNER, { ...LINK, hostname: 'http://ha.lan/#/lovelace' })
+		entry().click()
+		await flushPromises()
+		expect(createMonitor).toHaveBeenCalledWith({ name: 'Nas', url: 'http://ha.lan/', insecure_tls: false })
 	})
 
 	it('deletes the monitor of this address', async () => {

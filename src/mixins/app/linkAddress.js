@@ -26,7 +26,8 @@ export function normalizeLinkAddress(text, page = {}) {
 export function monitorFor(list, url) {
 	const read = (address) => {
 		try {
-			return new URL(address).href
+			// the box takes no # part (it is never sent to the server): compared without it
+			return new URL(address).href.split('#')[0]
 		} catch {
 			return null
 		}
