@@ -70,35 +70,52 @@ describe('the vulnerability scans of this box', () => {
 		}
 	})
 
-	// an update checked and found to fix nothing is no longer offered: the list and the card say only what was found
-	it('stops offering an update its check found to fix nothing, and only then', async () => {
-		const pair = { fixed_ids: [], remaining_ids: ['CVE-1'], verdict: 'not_worse' }
+	// an update checked and found to fix none of the critical ones is no longer offered: the list and the card say only what was found
+	it('stops offering an update its check found to fix none of the critical vulnerabilities, and only then', async () => {
+		const pair = { current_id: 'sha256:old', fixed_ids: [], remaining_ids: ['CVE-1', 'CVE-9'], verdict: 'not_worse' }
 		const checks = {
 			anythingllm: { state: 'done', images: [pair] },
-			n8n: { state: 'done', images: [{ ...pair, fixed_ids: ['CVE-1'] }] },
+			// fixes high ones, not the critical one: still nothing that matters
+			n8n: { state: 'done', images: [{ ...pair, fixed_ids: ['CVE-7'] }] },
+			vaultwarden: { state: 'done', images: [{ ...pair, fixed_ids: ['CVE-1'], remaining_ids: ['CVE-9'] }] },
 			jellyfin: { state: 'running', images: [] },
 		}
+		const detail = { images: [{ image_id: 'sha256:old', findings: [{ id: 'CVE-1', severity: 'CRITICAL' }, { id: 'CVE-7', severity: 'HIGH' }, { id: 'CVE-9', severity: 'HIGH' }] }] }
 		instance.get.mockImplementation((url) => {
 			const app = url.match(/update-check\/(.+)$/)?.[1]
-			return app ? (checks[app] ? body(checks[app]) : gone()) : body(['anythingllm', 'n8n', 'jellyfin', 'calibre'].map(app => ({ app, loose: false, critical: 2, high: 0, actionable: true })))
+			if (app) {
+				return checks[app] ? body(checks[app]) : gone()
+			}
+			if (url.startsWith('/v2/vuln_scan/apps/')) {
+				return body(detail)
+			}
+			return body(['anythingllm', 'n8n', 'vaultwarden', 'jellyfin', 'calibre'].map(app => ({ app, loose: false, critical: 1, high: 2, actionable: true })))
 		})
 		await refresh()
-		expect(vulnScan.apps.anythingllm).toMatchObject({ actionable: false, update_fixes_nothing: true })
-		for (const app of ['n8n', 'jellyfin', 'calibre']) {
+		for (const app of ['anythingllm', 'n8n']) {
+			expect(vulnScan.apps[app]).toMatchObject({ actionable: false, update_fixes_nothing: true })
+		}
+		for (const app of ['vaultwarden', 'jellyfin', 'calibre']) {
 			expect(vulnScan.apps[app]).toMatchObject({ actionable: true })
 		}
 	})
 
-	it('reads a check as fixing nothing only when every image says so', () => {
-		const pair = { fixed_ids: [], remaining_ids: ['CVE-1'] }
-		expect(updateFixesNothing({ state: 'done', images: [pair] })).toBe(true)
-		expect(updateFixesNothing({ state: 'done', images: [pair, { ...pair, fixed_ids: ['CVE-2'] }] })).toBe(false)
-		// an image that could not be compared, or that had nothing left, tells nothing
-		expect(updateFixesNothing({ state: 'done', images: [{ ...pair, reason: 'not enough room' }] })).toBe(false)
-		expect(updateFixesNothing({ state: 'done', images: [{ fixed_ids: [], remaining_ids: [] }] })).toBe(false)
-		expect(updateFixesNothing({ state: 'done', images: [] })).toBe(false)
-		expect(updateFixesNothing({ state: 'failed', images: [pair] })).toBe(false)
-		expect(updateFixesNothing(null)).toBe(false)
+	it('reads a check as fixing nothing only when each critical or exploited vulnerability is said to remain', () => {
+		const pair = { current_id: 'sha256:old', fixed_ids: [], remaining_ids: ['CVE-1', 'CVE-2'] }
+		const detail = { images: [{ image_id: 'sha256:old', findings: [{ id: 'CVE-1', severity: 'CRITICAL' }, { id: 'CVE-2', severity: 'HIGH', exploited: true }, { id: 'CVE-3', severity: 'HIGH' }] }] }
+		const done = images => ({ state: 'done', images })
+		expect(updateFixesNothing(done([pair]), detail)).toBe(true)
+		expect(updateFixesNothing(done([{ ...pair, fixed_ids: ['CVE-3'] }]), detail)).toBe(true)
+		// one fixed, or one the check did not sort, or an image it could not compare: not "fixes nothing"
+		expect(updateFixesNothing(done([{ ...pair, fixed_ids: ['CVE-2'], remaining_ids: ['CVE-1'] }]), detail)).toBe(false)
+		expect(updateFixesNothing(done([{ ...pair, remaining_ids: ['CVE-1'] }]), detail)).toBe(false)
+		expect(updateFixesNothing(done([{ ...pair, reason: 'not enough room' }]), detail)).toBe(false)
+		// an image the update leaves as it is keeps what it has
+		expect(updateFixesNothing({ state: 'done', images: [{ ...pair, current_id: 'sha256:db' }], unchanged_ids: ['sha256:old'] }, detail)).toBe(true)
+		expect(updateFixesNothing(done([]), detail)).toBe(false)
+		expect(updateFixesNothing(done([pair]), { images: [] })).toBe(false)
+		expect(updateFixesNothing({ state: 'failed', images: [pair] }, detail)).toBe(false)
+		expect(updateFixesNothing(null, detail)).toBe(false)
 	})
 
 	it('drops what it showed when the module stops answering', async () => {

@@ -38,12 +38,22 @@ function byName(list) {
 	return apps
 }
 
-// True when the last check of the app's update (AppManagement, owner only) found that every image
-// it would change still has all it had: nothing fixed, and nothing the check could not tell.
-export function updateFixesNothing(check) {
+// True when the last check of the app's update (AppManagement, owner only) found that it fixes none
+// of what the module flags the app for: every critical or exploited vulnerability of its images
+// (detail, the module's answer for the app) is said to remain. Anything the check did not tell is
+// not "fixes nothing". The app's window judges the same way.
+export function updateFixesNothing(check, detail) {
 	const pairs = Array.isArray(check?.images) ? check.images : []
-	return check?.state === 'done' && pairs.length > 0
-		&& pairs.every(pair => !pair.reason && !(pair.fixed_ids || []).length && (pair.remaining_ids || []).length > 0)
+	if (check?.state !== 'done' || !pairs.length || pairs.some(pair => pair.reason)) {
+		return false
+	}
+	const unchanged = check.unchanged_ids || []
+	const first = (Array.isArray(detail?.images) ? detail.images : []).flatMap(image => (image.findings || [])
+		.filter(finding => finding.exploited || finding.severity === 'CRITICAL')
+		.map(finding => ({ image: image.image_id, id: finding.id })))
+
+	return first.length > 0 && first.every(({ image, id }) => unchanged.includes(image)
+		|| pairs.some(pair => pair.current_id === image && (pair.remaining_ids || []).includes(id)))
 }
 
 // An app whose update was checked and fixes nothing has no update to offer: the list, the card and
@@ -52,7 +62,8 @@ async function dropUselessOffers(apps) {
 	const http = await client()
 	await Promise.all(Object.values(apps).filter(item => item.actionable).map(async (item) => {
 		try {
-			if (updateFixesNothing((await http.get(`/v2/app_management/update-check/${encodeURIComponent(item.app)}`)).data?.data)) {
+			const check = (await http.get(`/v2/app_management/update-check/${encodeURIComponent(item.app)}`)).data?.data
+			if (check?.state === 'done' && updateFixesNothing(check, (await http.get(`${PREFIX}/apps/${encodeURIComponent(item.app)}`)).data?.data)) {
 				item.actionable = false
 				item.update_fixes_nothing = true
 			}
