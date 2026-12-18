@@ -38,9 +38,32 @@ function byName(list) {
 	return apps
 }
 
+// True when the last check of the app's update (AppManagement, owner only) found that every image
+// it would change still has all it had: nothing fixed, and nothing the check could not tell.
+export function updateFixesNothing(check) {
+	const pairs = Array.isArray(check?.images) ? check.images : []
+	return check?.state === 'done' && pairs.length > 0
+		&& pairs.every(pair => !pair.reason && !(pair.fixed_ids || []).length && (pair.remaining_ids || []).length > 0)
+}
+
+// An app whose update was checked and fixes nothing has no update to offer: the list, the card and
+// the count stop saying "update". No answer (an older box, not the owner) leaves the offer as it is.
+async function dropUselessOffers(apps) {
+	const http = await client()
+	await Promise.all(Object.values(apps).filter(item => item.actionable).map(async (item) => {
+		try {
+			if (updateFixesNothing((await http.get(`/v2/app_management/update-check/${encodeURIComponent(item.app)}`)).data?.data)) {
+				item.actionable = false
+				item.update_fixes_nothing = true
+			}
+		} catch {}
+	}))
+}
+
 async function read() {
 	try {
 		const apps = byName((await vulnScanApi.apps()).data.data)
+		await dropUselessOffers(apps)
 		// the prototype-less map kept the odd names out; the store holds a plain object
 		vulnScan.apps = Object.fromEntries(Object.entries(apps).filter(([name]) => !(name in Object.prototype)))
 		vulnScan.ok = true

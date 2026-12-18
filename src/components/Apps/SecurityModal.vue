@@ -140,7 +140,7 @@
 <script>
 import scanRun from '@/components/Security/scanRun'
 import updates from '@/service/updates'
-import { vulnScan, vulnScanApi } from '@/service/vulnScan'
+import { refresh, vulnScan, vulnScanApi } from '@/service/vulnScan'
 import { askUpdate, canUpdate, updateAvailable } from './appUpdaters'
 import FoldCard from './FoldCard.vue'
 
@@ -379,7 +379,12 @@ export default {
 			clearTimeout(this.checkTimer)
 			try {
 				const check = (await updates.updateCheck(this.app)).data?.data
+				const ended = this.checking && check?.state === 'done'
 				this.check = typeof check?.state === 'string' ? check : null
+				// the list and the card say again whether an update is worth offering
+				if (ended) {
+					refresh({ force: true })
+				}
 			} catch {
 				// while one is followed, an answer that fails is asked again
 				if (!this.checking) {

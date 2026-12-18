@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { instance } from '@/service/service.js'
-import { followRescan, refresh, resetVulnScan, vulnScan, vulnScanApi } from './vulnScan.js'
+import { followRescan, refresh, resetVulnScan, updateFixesNothing, vulnScan, vulnScanApi } from './vulnScan.js'
 
 vi.mock('@/service/service.js', () => {
 	const answer = () => Promise.resolve({ data: { data: [] } })
@@ -9,6 +9,7 @@ vi.mock('@/service/service.js', () => {
 
 const NOW = Date.parse('2026-11-24T06:00:00Z')
 const body = data => Promise.resolve({ data: { data } })
+const reads = () => instance.get.mock.calls.filter(([url]) => url === '/v2/vuln_scan/apps').length
 const gone = () => Promise.reject(Object.assign(new Error('not found'), { response: { status: 404 } }))
 
 beforeEach(() => {
@@ -29,7 +30,7 @@ describe('the vulnerability scans of this box', () => {
 			{ app: 'mailpit', loose: false, critical: 0, high: 0, actionable: false, os_only: false, skipped: '' },
 		]))
 		await Promise.all([refresh(), refresh()])
-		expect(instance.get).toHaveBeenCalledTimes(1)
+		expect(reads()).toBe(1)
 		expect(instance.get).toHaveBeenCalledWith('/v2/vuln_scan/apps')
 		expect(vulnScan.ok).toBe(true)
 		expect(vulnScan.apps.vaultwarden).toMatchObject({ critical: 4, high: 117, actionable: true })
@@ -37,12 +38,12 @@ describe('the vulnerability scans of this box', () => {
 
 		vi.setSystemTime(NOW + 4 * 60000)
 		await refresh()
-		expect(instance.get).toHaveBeenCalledTimes(1)
+		expect(reads()).toBe(1)
 		vi.setSystemTime(NOW + 5 * 60000)
 		await refresh()
-		expect(instance.get).toHaveBeenCalledTimes(2)
+		expect(reads()).toBe(2)
 		await refresh({ force: true })
-		expect(instance.get).toHaveBeenCalledTimes(3)
+		expect(reads()).toBe(3)
 	})
 
 	it('leaves out a container made by hand: it may carry the name of an app', async () => {
@@ -67,6 +68,37 @@ describe('the vulnerability scans of this box', () => {
 			await refresh()
 			expect(Object.keys(vulnScan.apps)).toEqual([])
 		}
+	})
+
+	// an update checked and found to fix nothing is no longer offered: the list and the card say only what was found
+	it('stops offering an update its check found to fix nothing, and only then', async () => {
+		const pair = { fixed_ids: [], remaining_ids: ['CVE-1'], verdict: 'not_worse' }
+		const checks = {
+			anythingllm: { state: 'done', images: [pair] },
+			n8n: { state: 'done', images: [{ ...pair, fixed_ids: ['CVE-1'] }] },
+			jellyfin: { state: 'running', images: [] },
+		}
+		instance.get.mockImplementation((url) => {
+			const app = url.match(/update-check\/(.+)$/)?.[1]
+			return app ? (checks[app] ? body(checks[app]) : gone()) : body(['anythingllm', 'n8n', 'jellyfin', 'calibre'].map(app => ({ app, loose: false, critical: 2, high: 0, actionable: true })))
+		})
+		await refresh()
+		expect(vulnScan.apps.anythingllm).toMatchObject({ actionable: false, update_fixes_nothing: true })
+		for (const app of ['n8n', 'jellyfin', 'calibre']) {
+			expect(vulnScan.apps[app]).toMatchObject({ actionable: true })
+		}
+	})
+
+	it('reads a check as fixing nothing only when every image says so', () => {
+		const pair = { fixed_ids: [], remaining_ids: ['CVE-1'] }
+		expect(updateFixesNothing({ state: 'done', images: [pair] })).toBe(true)
+		expect(updateFixesNothing({ state: 'done', images: [pair, { ...pair, fixed_ids: ['CVE-2'] }] })).toBe(false)
+		// an image that could not be compared, or that had nothing left, tells nothing
+		expect(updateFixesNothing({ state: 'done', images: [{ ...pair, reason: 'not enough room' }] })).toBe(false)
+		expect(updateFixesNothing({ state: 'done', images: [{ fixed_ids: [], remaining_ids: [] }] })).toBe(false)
+		expect(updateFixesNothing({ state: 'done', images: [] })).toBe(false)
+		expect(updateFixesNothing({ state: 'failed', images: [pair] })).toBe(false)
+		expect(updateFixesNothing(null)).toBe(false)
 	})
 
 	it('drops what it showed when the module stops answering', async () => {
