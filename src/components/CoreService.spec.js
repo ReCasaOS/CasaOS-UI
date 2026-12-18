@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 
-import { flushPromises } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from 'vue'
 import CoreService from '@/components/CoreService.vue'
+import NoticeBlock from '@/components/noticBlock/noticeBlock.vue'
 import { HOSTILE } from '@/components/Stats/__fixtures__/contract'
 import { alertBadge } from '@/components/Stats/alertBadge'
 import * as entry from '@/components/Stats/entry'
@@ -54,6 +55,39 @@ describe('backing up', () => {
 		const card = vm.noticesData['backup:casaos-system']
 		expect(card.prelude.title).toBe('Backing up this box')
 		expect(card.content).toEqual({ text: '40% done', value: 40 })
+	})
+})
+
+// CasaOS#367: a Docker error was cut to one line, so nobody could read which image was wrong
+describe('a failed install or update', () => {
+	const reason = `Error response from daemon: failed to resolve reference "ghcr.io/immich-app/${'x'.repeat(200)}:v9.9.9": not found`
+	const immich = { 'app:name': 'immich', 'message': reason }
+	const render = card => mount(NoticeBlock, {
+		props: { noticeData: card },
+		global: { mocks: { $t: key => key, $asset: path => path }, stubs: ['b-icon', 'b-progress', 'b-button'] },
+	})
+
+	it.each(['app:apply-changes-error', 'app:install-error', 'app:update-error'])('shows the whole message of %s', (event) => {
+		const { vm, fire } = service()
+
+		fire(event, immich)
+		const wrapper = render(vm.noticesData.immicherror)
+
+		expect(vm.noticesData.immicherror.prelude.title).toBe('Installing immich Error Info')
+		expect(wrapper.find('._error-message').text()).toBe(reason)
+		expect(wrapper.find('._error-message').classes()).not.toContain('_nowrap')
+		expect(wrapper.find('b-progress-stub').exists()).toBe(false)
+	})
+
+	it('leaves a progress card on its one line, with its bar', () => {
+		const { vm, fire } = service()
+
+		fire('app:install-begin', immich)
+		const wrapper = render(vm.noticesData.immich)
+
+		expect(wrapper.find('._error-message').exists()).toBe(false)
+		expect(wrapper.find('._nowrap').exists()).toBe(true)
+		expect(wrapper.find('b-progress-stub').exists()).toBe(true)
 	})
 })
 
