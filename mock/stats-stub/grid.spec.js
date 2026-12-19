@@ -272,6 +272,14 @@ describe('the stub of the vulnerability scan module', () => {
 		expect(ask('GET', '/v2/vuln_scan/status').body.data).toMatchObject({ running: false })
 		expect(ask('POST', '/v2/vuln_scan/scan').status).toBe(202)
 	})
+
+	it('checks an update when asked: running, then what it fixes', () => {
+		const box = newGridState()
+		const state = () => ask('GET', '/v2/app_management/update-check/jellyfin', null, box).body.data.state
+		expect(state()).toBe('none')
+		expect(ask('POST', '/v2/app_management/update-check/jellyfin', null, box).status).toBe(202)
+		expect([state(), state()]).toEqual(['running', 'done'])
+	})
 })
 
 describe('the stub of the automatic app updates', () => {

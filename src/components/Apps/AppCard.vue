@@ -6,7 +6,7 @@
 			A git app's state or new commits first, a failed build mattering more than a newer image. Then a critical
 			vulnerability the update fixes, which says more than "an update" and takes its place -->
 		<span v-if="compact && repoBadge" :class="{ 'is-critical': repoBadge.type === 'is-danger' }" class="update-chip">{{ $t(repoBadge.label) }}</span>
-		<span v-else-if="compact && vulnActionable" class="update-chip is-critical">{{ vuln.exploited > 0 ? $t('{count} exploited · update', { count: vuln.exploited }) : $t('{count} critical · update', { count: vuln.critical }) }}</span>
+		<span v-else-if="compact && vulnActionable" class="update-chip is-critical">{{ vuln.exploited > 0 ? $t(vuln.exploited === 1 ? '{count} exploited · update (one)' : '{count} exploited · update', { count: vuln.exploited }) : $t(vuln.critical === 1 ? '{count} critical · update (one)' : '{count} critical · update', { count: vuln.critical }) }}</span>
 		<span v-else-if="compact && item.update_available" class="update-chip">{{ $t('Available update') }}</span>
 		<!-- Action Button Start -->
 		<div v-if="item.app_type !== 'system' && !isUninstalling && hasActions" :class="{ 'is-open': dropState }" class="action-btn">
@@ -228,7 +228,7 @@
 								the image badge, since a failed build matters more than a newer image. -->
 							<CTooltip v-else-if="!compact && repoBadge" :content="repoBadge.label" :modal="repoBadge.type" :title="$t(repoBadge.label)"
 								class="__position __position-wide" data-git-badge />
-							<CTooltip v-else-if="!compact && vulnActionable" :title="vuln.exploited > 0 ? $t('Vulnerabilities that attackers already exploit, which an update of this app fixes. See Security in its menu.') : $t('Critical vulnerabilities that an update of this app fixes. See Security in its menu.')"
+							<CTooltip v-else-if="!compact && vulnActionable" :title="vuln.exploited > 0 ? $t('Vulnerabilities that attackers already exploit, and an update of this app is offered. Security, in its menu, says whether it fixes them.') : $t('Critical vulnerabilities, and an update of this app is offered. Security, in its menu, says whether it fixes them.')"
 								class="__position __position-wide" :content="vuln.exploited > 0 ? $t('{count} exploited', { count: vuln.exploited }) : $t('{count} critical', { count: vuln.critical })" modal="is-danger" data-vuln-badge />
 							<CTooltip v-else-if="!compact && item.update_available" class="__position __position-wide" content="Update available" />
 							<!-- a newer version of an image pinned to one: said, chosen in the settings -->
