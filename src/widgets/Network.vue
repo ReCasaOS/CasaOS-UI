@@ -210,14 +210,14 @@ export default {
 				if (this.networks[index] === undefined || this.networks[index][0].iface !== el.name) {
 					this.networks[index] = [
 						{
-							name: 'Up',
+							name: this.$t('Send'),
 							iface: el.name,
 							data: ['0'],
 							cacheData: 0,
 							cacheTime: 0,
 						},
 						{
-							name: 'Down',
+							name: this.$t('Receive'),
 							iface: el.name,
 							data: ['0'],
 							cacheData: 0,

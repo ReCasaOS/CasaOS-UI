@@ -172,3 +172,11 @@ it('starts a fresh curve when another interface takes a slot, never mixing two i
 	expect(wrapper.vm.currentUpSpeed).toBe('2')
 	expect(wrapper.vm.currentDownSpeed).toBe('4')
 })
+
+// never drawn (no legend, no tooltip), but apexcharts puts the names in the chart's aria-label
+it('names its two series in the user\'s language, sent first', () => {
+	const words = { Send: 'Envoi', Receive: 'Réception' }
+	const wrapper = shallowMount(Network, { global: { mocks: { $t: key => words[key] || key, $store: storeWith(two) } } })
+	wrapper.vm.buildDatas(two)
+	expect(wrapper.vm.networks[0].map(s => s.name)).toEqual(['Envoi', 'Réception'])
+})
