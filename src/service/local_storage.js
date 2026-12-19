@@ -51,5 +51,11 @@ const local_storage = {
 	updateMergerfsInfo(data) {
 		return api.post(`${PREFIX}/merge`, data)
 	},
+	getMergeSettings(id) {
+		return api.get(`${PREFIX}/merge/${id}/settings`)
+	},
+	setMergeSettings(id, bytes) {
+		return api.put(`${PREFIX}/merge/${id}/settings`, { min_free_space_bytes: bytes })
+	},
 }
 export default local_storage
