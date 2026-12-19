@@ -67,8 +67,8 @@
 			</div>
 
 			<div v-if="parts.net" class="dk-box-net">
-				<span><span class="dk-box-dim">{{ $t('Down') }}</span> {{ speed(stats.speed && stats.speed.down) }}</span>
-				<span><span class="dk-box-dim">{{ $t('Up') }}</span> {{ speed(stats.speed && stats.speed.up) }}</span>
+				<span><span class="dk-box-dim">{{ $t('Receive') }}</span> {{ speed(stats.speed && stats.speed.down) }}</span>
+				<span><span class="dk-box-dim">{{ $t('Send') }}</span> {{ speed(stats.speed && stats.speed.up) }}</span>
 			</div>
 
 			<div v-if="parts.top && topApps.length" class="dk-box-top">
