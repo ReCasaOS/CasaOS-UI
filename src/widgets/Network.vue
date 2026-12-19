@@ -184,6 +184,13 @@ export default {
 			this.initNetwork = info.net
 			this.buildDatas(info.net)
 		},
+		// the series keep their names, so a change of language renames them
+		'$i18n.locale': function () {
+			this.networks.forEach(([sent, received]) => {
+				sent.name = this.$t('Send')
+				received.name = this.$t('Receive')
+			})
+		},
 	},
 
 	created() {
