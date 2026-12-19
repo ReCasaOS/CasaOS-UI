@@ -184,7 +184,7 @@ export function fleetPanel(status) {
 }
 
 // When an outage began, as a card says it: the hour, with the day when it is not today's.
-function since(value, now) {
+export function since(value, now) {
 	const date = new Date(value)
 	if (Number.isNaN(date.getTime()))
 		return ''

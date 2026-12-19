@@ -5112,5 +5112,8 @@
   "Shared with me": "Shared with me",
   "Hide Shared with me": "Hide Shared with me",
   "Show Shared with me of {account}": "Show Shared with me of {account}",
-  "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown"
+  "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown",
+  "Watch this address": "Diese Adresse überwachen",
+  "Stop watching": "Nicht mehr überwachen",
+  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Die Box prüft die Adresse, nicht dein Browser: hinter einem VPN oder lokalen DNS, mit Anmeldepflicht (401/403) oder auf der Box selbst (localhost) kann sie als nicht erreichbar erscheinen."
 }
