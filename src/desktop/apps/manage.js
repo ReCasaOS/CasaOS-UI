@@ -3,6 +3,7 @@
 // same windows as the Classic dashboard's app card (components/Apps/AppCard.vue, AppSection.vue),
 // loaded when first used, so the desktop's first load carries none of it.
 import escape from 'lodash/escape'
+import { dropCopyConfirm, goBackConfirm } from '@/components/Apps/beforeUpdate'
 import { DEMO, sayNotInDemo } from '@/demo.js'
 import events from '@/events/events'
 
@@ -152,12 +153,13 @@ export async function updateApp(vm, app, changed) {
 	if (vm.$store.getters.isAdmin && !item.git && !item.update_without_copy) {
 		let room
 		try {
-			const [{ default: updates }, { renderSize }] = await Promise.all([import('@/service/updates'), import('@/mixins/file_utils')])
+			const [{ default: updates }, { copyRoomSentence }] = await Promise.all([import('@/service/updates'), import('@/components/Apps/updateAll')])
 			room = (await updates.getBeforeUpdate(item.name, true)).data.data?.room
 			if (room && room.fits === false) {
+				const why = copyRoomSentence(room, room.bytes)
 				vm.$buefy.dialog.confirm({
 					title: vm.$t('Attention'),
-					message: escape(vm.$t('Not enough room for the copy before the update ({size} needed). Update without a copy?', { size: renderSize(room.bytes) })),
+					message: escape(`${vm.$t(why.message, why.params)} ${vm.$t('Update without a copy?')}`),
 					type: 'is-warning',
 					confirmText: vm.$t('Update without a copy'),
 					cancelText: vm.$t('Cancel'),
@@ -170,6 +172,50 @@ export async function updateApp(vm, app, changed) {
 		}
 	}
 	await run(false)
+}
+
+/**
+ * The choices on an app's updates, as the Classic card's "Update" row offers them (AppCard).
+ * @param {object} vm the desktop
+ * @param {object} app a DesktopApp of kind 'app'
+ * @param {'goBack'|'dropCopy'|'checks'|'withoutCopy'|'rebuild'|'notes'} what which one
+ * @param {() => void} changed called when the box took the request
+ */
+export async function appUpdates(vm, app, what, changed) {
+	const item = app.raw
+	const name = item.name
+	if (what === 'notes') {
+		window.open(item.release_notes, '_blank', 'noopener,noreferrer')
+		return
+	}
+	// the confirmations are the card's own, and so is what they call
+	if (what === 'goBack' || what === 'dropCopy') {
+		const ask = what === 'goBack' ? goBackConfirm : dropCopyConfirm
+		await once(`${name}:copy`, () => ask(vm, name, app.title, changed))
+		return
+	}
+	await once(`${name}:${what}`, async () => {
+		try {
+			const { default: updates } = await import('@/service/updates')
+			if (what === 'checks') {
+				await updates.setUpdateChecks(name, !item.update_checks_off)
+				// the badges are those of before
+				const { refresh } = await import('@/service/vulnScan')
+				refresh({ force: true })
+			} else if (what === 'withoutCopy') {
+				await updates.setUpdateWithoutCopy(name, !item.update_without_copy)
+			} else {
+				await updates.rebuild(name)
+			}
+			changed()
+		} catch (error) {
+			if (what === 'rebuild') {
+				failed(vm, error, vm.$t('Unable to update at the moment!'))
+				return
+			}
+			vm.$buefy.toast.open({ message: vm.$t(what === 'checks' ? 'The update checks could not be changed' : 'How this app is updated could not be changed'), type: 'is-danger' })
+		}
+	})
 }
 
 /**

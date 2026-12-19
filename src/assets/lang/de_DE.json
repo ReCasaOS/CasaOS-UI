@@ -5126,5 +5126,9 @@
   "Summary right": "Kurzinfo rechts",
   "Default": "Standard",
   "Move up": "Nach oben",
-  "Move down": "Nach unten"
+  "Move down": "Nach unten",
+  "Shared with me": "Shared with me",
+  "Hide Shared with me": "Hide Shared with me",
+  "Show Shared with me of {account}": "Show Shared with me of {account}",
+  "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown"
 }

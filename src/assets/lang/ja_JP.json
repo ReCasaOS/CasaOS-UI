@@ -5126,5 +5126,9 @@
   "Summary right": "Summary right",
   "Default": "Default",
   "Move up": "Move up",
-  "Move down": "Move down"
+  "Move down": "Move down",
+  "Shared with me": "Shared with me",
+  "Hide Shared with me": "Hide Shared with me",
+  "Show Shared with me of {account}": "Show Shared with me of {account}",
+  "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown"
 }
