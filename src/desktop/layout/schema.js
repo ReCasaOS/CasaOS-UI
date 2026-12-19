@@ -1,3 +1,5 @@
+import { readPreferences } from './readings'
+
 // The desktop layout of one account, as saved in the account's `desktop` key.
 //
 // item: { id, kind: 'app'|'folder'|'path', ref, col, row }
@@ -128,6 +130,8 @@ export function migrateLayout(raw) {
 	const hasFolder = item => item.kind !== 'folder' || Object.hasOwn(layout.folders, item.ref)
 	layout.desktop.items = layout.desktop.items.filter(hasFolder)
 	layout.phone.items = layout.phone.items.filter(hasFolder)
+	if (isObject(value.readingTiles))
+		layout.readingTiles = readPreferences(value.readingTiles, safeKey)
 	if (isObject(value.openIn)) {
 		if (OPEN_IN.includes(value.openIn.default))
 			layout.openIn.default = value.openIn.default

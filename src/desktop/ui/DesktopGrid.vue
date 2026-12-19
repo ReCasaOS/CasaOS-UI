@@ -1,9 +1,10 @@
 <template>
 	<div ref="grid" :aria-label="$t('Desktop')" class="dk-grid" role="group" tabindex="0" @keydown="onKey">
-		<div v-for="item in shown" :key="item.id" class="dk-cell" :class="{ 'is-dragged': drag && drag.id === item.id && drag.moved }"
+		<div v-for="item in shown" :key="item.id" class="dk-cell" :class="[tileClasses(item), { 'is-dragged': drag && drag.id === item.id && drag.moved }]"
 			:data-id="item.id" :style="cellStyle(item)" @dragstart.prevent @pointerdown="down($event, item)">
-			<DesktopIcon :app="item.kind === 'app' ? catalog[item.ref] : null" :badge="badges[item.ref] || null" :folder="folderOf(item)" :selected="selected === item.id" :tab="item.kind === 'app' && Boolean(tabs[item.ref])"
+			<DesktopIcon :class="{ 'has-meter': item.kind === 'app' && readings.has(item.ref) }" :app="item.kind === 'app' ? catalog[item.ref] : null" :badge="badges[item.ref] || null" :folder="folderOf(item)" :selected="selected === item.id" :tab="item.kind === 'app' && Boolean(tabs[item.ref])"
 				@menu="$emit('menu', item, $event)" @open="$emit('open', item)" @select="clicked(item)" />
+			<AppReadingButton v-if="item.kind === 'app' && readings.has(item.ref)" :group="readings.get(item.ref)" :title="catalog[item.ref].title" :size="item.span ?? readings.get(item.ref).settings?.size ?? 1" @configure="$emit('configure', item.ref, $event)" @defaults="$emit('defaults')" @gone="$emit('gone', $event)" />
 		</div>
 	</div>
 </template>
@@ -11,6 +12,7 @@
 <script>
 // The icons on the desktop, on cells of 100 × 112 px: click, double-click, keyboard, drag to move
 // an icon or drop an app on a folder.
+import AppReadingButton from './AppReadingButton.vue'
 import DesktopIcon from './DesktopIcon.vue'
 
 export const CELL_W = 106 // 100 + 6 gap
@@ -35,8 +37,9 @@ export function dropTarget(items, dragged, cell) {
 
 export default {
 	name: 'DesktopGrid',
-	components: { DesktopIcon },
+	components: { AppReadingButton, DesktopIcon },
 	props: {
+		readings: { type: Map, default: () => new Map() },
 		items: { type: Array, required: true },
 		catalog: { type: Object, required: true }, // ref → DesktopApp
 		folders: { type: Object, required: true },
@@ -47,7 +50,7 @@ export default {
 		badges: { type: Object, default: () => ({}) }, // ref → badge (apps/badges.js)
 		tabs: { type: Object, default: () => ({}) }, // ref → true: it opens in a new tab
 	},
-	emits: ['select', 'open', 'menu', 'move', 'into', 'dragging'],
+	emits: ['configure', 'defaults', 'gone', 'select', 'open', 'menu', 'move', 'into', 'dragging'],
 	data() {
 		return { drag: null }
 	},
@@ -64,6 +67,13 @@ export default {
 		this.stopListening()
 	},
 	methods: {
+		tileClasses(item) {
+			const group = item.kind === 'app' && this.readings.get(item.ref)
+			if (!group)
+				return []
+			const size = item.span ?? group.settings?.size ?? 1
+			return ['dk-reading', `dk-size-${size}`]
+		},
 		// a folder opens at one click, as on a phone or a Mac's Dock; an app is selected, and opens at two
 		clicked(item) {
 			this.$emit('select', item.id)

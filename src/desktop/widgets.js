@@ -1,29 +1,51 @@
 // The owner's API widgets on the desktop (CasaOS#339), by the choice the dashboards keep in `widgets_config`: the same order, the same
 // hidden ones, and the same chip or card (`size: 'compact'`, widgetOrder.isCompact). Nothing new is saved.
-import { isCompact } from '@/components/widgets/widgetOrder'
+import { APP_VIEWS, isCompact } from '@/components/widgets/widgetOrder'
 
 /**
  * The widgets in the saved order, the hidden ones left out, split into chips and cards. `saved` is the list as it was read: anything
  * but a list (not read yet, or its reading failed) shows nothing, as on the new home, which does not show a widget it may have hidden.
  * A widget the list does not name (made after the choice was saved) is a card, after the others.
  */
-export function deskWidgets(apiWidgets, saved) {
+export function deskWidgets(apiWidgets, saved, targets) {
 	if (!Array.isArray(saved))
-		return { chips: [], cards: [] }
+		return targets ? { chips: [], cards: [], readings: new Map() } : { chips: [], cards: [] }
 	const entries = saved.filter(entry => entry && typeof entry.name === 'string')
 	const entryOf = name => entries.find(entry => entry.name === name)
 	const rank = (widget) => {
 		const index = entries.indexOf(entryOf(widget.name))
 		return index < 0 ? entries.length : index
 	}
+	const readings = new Map()
 	const shown = apiWidgets
 		.map((widget, index) => ({ widget, index }))
 		.filter(({ widget }) => entryOf(widget.name)?.show !== false)
 		.sort((a, b) => rank(a.widget) - rank(b.widget) || a.index - b.index)
 		.map(({ widget }) => widget)
+	// Use only placements for widgets still listed by the box. One view applies to the whole app.
+	const views = new Map()
+	for (const entry of entries) {
+		if (targets?.has(entry.app) && !views.has(entry.app) && APP_VIEWS.includes(entry.view)
+			&& apiWidgets.some(widget => widget.name === entry.name)) {
+			views.set(entry.app, entry.view)
+		}
+	}
+	const separate = shown.filter((widget) => {
+		const app = entryOf(widget.name)?.app
+		if (!targets?.has(app))
+			return true
+		const view = views.get(app) ?? 'detail'
+		if (view !== 'off') {
+			if (!readings.has(app))
+				readings.set(app, { view, widgets: [] })
+			readings.get(app).widgets.push(widget)
+		}
+		return false
+	})
 	return {
-		chips: shown.filter(widget => isCompact(entryOf(widget.name))),
-		cards: shown.filter(widget => !isCompact(entryOf(widget.name))),
+		...(targets && { readings }),
+		chips: separate.filter(widget => isCompact(entryOf(widget.name))),
+		cards: separate.filter(widget => !isCompact(entryOf(widget.name))),
 	}
 }
 
