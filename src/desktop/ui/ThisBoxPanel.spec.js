@@ -31,7 +31,7 @@ function panel(props = {}) {
 describe('the This box panel', () => {
 	it('shows every part an account keeps on', () => {
 		const text = panel().text()
-		for (const bit of ['14%', 'GPU', '5.1 GB', '56 GB', '3.2 MB/s', 'Frigate'])
+		for (const bit of ['14%', 'GPU', '5.1 GB', '56 GB', 'Receive 3.2 MB/s', 'Send 410 KB/s', 'Frigate'])
 			expect(text).toContain(bit)
 	})
 
