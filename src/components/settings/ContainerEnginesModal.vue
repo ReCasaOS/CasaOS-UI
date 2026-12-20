@@ -10,7 +10,7 @@
 			<p class="settings-intro mb-3">
 				{{ $t('The software that runs the containers of this box.') }}
 				<template v-if="onlySeen">
-					{{ $t('Podman is only shown here for now: apps are installed on Docker.') }}
+					{{ $t('Apps are installed on Docker, unless you choose Podman in the install window.') }}
 				</template>
 			</p>
 
@@ -74,7 +74,6 @@ const LIMITS = {
 	build_cache: 'Empty the build cache: Podman does not offer it to other programs.',
 	gpu: 'Give a graphics card to an app: Podman ignores the request.',
 	move_data: 'Move its data to another disk: only Docker\'s folders can be moved.',
-	restart_on_boot: 'Start apps again after a reboot: before version 6.2, Podman leaves most of them stopped.',
 }
 
 // Why the job did not start. Any other failure is said by its log.

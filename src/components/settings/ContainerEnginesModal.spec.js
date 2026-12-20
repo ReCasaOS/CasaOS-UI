@@ -38,7 +38,7 @@ describe('the container engines window', () => {
 		expect(wrapper.text()).not.toContain('Podman')
 	})
 
-	it('shows Podman with the limits it knows, and that apps stay on Docker', async () => {
+	it('shows Podman with the limits it knows, and where apps go', async () => {
 		listEngines.mockResolvedValue([docker, podman])
 		const wrapper = await open()
 		const card = wrapper.find('[data-engine="podman"]')
@@ -46,7 +46,7 @@ describe('the container engines window', () => {
 		expect(card.text()).toContain('Podman 5.4.2')
 		expect(card.text()).not.toContain('Runs the apps')
 		expect(card.findAll('li').map(li => li.text())).toEqual(['Give a graphics card to an app: Podman ignores the request.'])
-		expect(wrapper.text()).toContain('apps are installed on Docker')
+		expect(wrapper.text()).toContain('Apps are installed on Docker, unless you choose Podman')
 	})
 
 	it('says an engine that is stopped does not answer', async () => {
