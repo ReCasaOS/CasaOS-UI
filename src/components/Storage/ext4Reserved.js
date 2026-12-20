@@ -15,7 +15,7 @@ export function ext4Reserved(item) {
 	if (!(size > 0) || !(used >= 0) || !(free >= 0))
 		return null
 	// ext4 also keeps 2 % of its blocks, 4096 at most, for itself whatever the reserve: left in, 0 % would read 16 MB, and 2 % on a small stick
-	const own = /4$/.test(item.fsType) ? Math.min(16 * 2 ** 20, size * 0.02) : 0
+	const own = item.fsType.endsWith('4') ? Math.min(16 * 2 ** 20, size * 0.02) : 0
 	const kept = size - used - free
 	if (!(kept >= 0))
 		return null
