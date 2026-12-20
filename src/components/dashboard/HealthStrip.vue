@@ -348,7 +348,7 @@ import { APP_VIEWS, isCompact, withAbsent } from '@/components/widgets/widgetOrd
 import events from '@/events/events'
 import breakpoint from '@/mixins/breakpoint'
 import { mixin } from '@/mixins/mixin'
-import { listMonitors } from '@/service/monitors'
+import { monitorsStatus, refresh as refreshMonitors } from '@/service/monitorsStatus'
 import { refreshGuard, shareGuard } from '@/service/shareGuard'
 
 // The classic widgets read these once and then follow the socket; the backup runs and
@@ -422,8 +422,6 @@ export default {
 			destinations: [],
 			snapraidState: null,
 			fleetState: null,
-			// the addresses the box watches; none for another account than the owner, or on a core without them
-			monitorsList: [],
 			timer: 0,
 			// the choice of the widgets (hidden, order) that was saved: the cards of the modules follow it
 			// null until it is read, and false when it could not be: no card is shown, nor asked for, before the strip knows which are hidden
@@ -833,6 +831,10 @@ export default {
 		fleet() {
 			return fleetPanel(this.fleetState)
 		},
+		// the watched addresses are the owner's; the link cards read the same store
+		monitorsList() {
+			return this.$store.getters.isAdmin === true ? monitorsStatus.list : []
+		},
 		// null while no address is watched
 		monitors() {
 			return monitorsPanel(this.monitorsList, this.translate)
@@ -977,7 +979,7 @@ export default {
 	mounted() {
 		this.refreshSlow()
 		this.timer = setInterval(this.refreshSlow, SLOW_REFRESH)
-		this.$EventBus?.$on?.(events.MONITORS_CHANGED, this.readMonitors)
+		this.$EventBus?.$on?.(events.MONITORS_CHANGED, this.monitorsChanged)
 		this.followHistory()
 		// The saved choice is read with the list of the modules' cards, which is the administrator's alone: another account has a
 		// layout too, and nothing else would read it.
@@ -987,7 +989,7 @@ export default {
 	beforeUnmount() {
 		this.history?.stop()
 		clearInterval(this.timer)
-		this.$EventBus?.$off?.(events.MONITORS_CHANGED, this.readMonitors)
+		this.$EventBus?.$off?.(events.MONITORS_CHANGED, this.monitorsChanged)
 		clearTimeout(this.liveTimer)
 		// a read still on its way must not arm the timer again: -1 says the strip is gone
 		this.liveTimer = -1
@@ -1469,14 +1471,12 @@ export default {
 		},
 
 		// The watched addresses are the owner's. A core without them answers 400, and a box that watches none an empty list: no card.
-		async readMonitors() {
-			if (this.$store.getters.isAdmin !== true)
-				return
-			try {
-				this.monitorsList = await listMonitors()
-			} catch {
-				this.monitorsList = []
-			}
+		async readMonitors(options) {
+			if (this.$store.getters.isAdmin === true)
+				await refreshMonitors(options)
+		},
+		monitorsChanged() {
+			return this.readMonitors({ force: true })
 		},
 
 		async readBackups() {

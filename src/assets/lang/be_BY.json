@@ -5113,6 +5113,10 @@
   "Hide Shared with me": "Hide Shared with me",
   "Show Shared with me of {account}": "Show Shared with me of {account}",
   "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown",
+  "Copy all": "Copy all",
+  "Copy failed: select the text and copy it by hand": "Copy failed: select the text and copy it by hand",
+  "{n} lines: each one may run as a command as soon as it is sent.": "{n} lines: each one may run as a command as soon as it is sent.",
+  "The terminal is not connected: nothing was sent.": "The terminal is not connected: nothing was sent.",
   "Container engines": "Container engines",
   "The software that runs the containers of this box.": "The software that runs the containers of this box.",
   "Podman is only shown here for now: apps are installed on Docker.": "Podman is only shown here for now: apps are installed on Docker.",
@@ -5127,5 +5131,12 @@
   "Add Podman": "Add Podman",
   "Adding Podman...": "Adding Podman...",
   "Adds Podman beside Docker (experimental). Docker and your apps keep running.": "Adds Podman beside Docker (experimental). Docker and your apps keep running.",
-  "Podman was not added.": "Podman was not added."
+  "Podman was not added.": "Podman was not added.",
+  "Watch this address": "Сачыць за гэтым адрасам",
+  "Stop watching": "Спыніць сачэнне",
+  "Pending": "Чаканне",
+  "Unreachable since {time}": "Недаступна з {time}",
+  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Адрас правярае прылада, а не ваш браўзер: за VPN або лакальным DNS, з патрабаваннем уваходу (401/403) або на самой прыладзе (localhost) ён можа здавацца недаступным.",
+  "Watched in Settings": "Сочыцца ў Наладах",
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} усё яшчэ пад наглядам. Выдаліце яго ў «Налады → Маніторынг адрасоў»."
 }

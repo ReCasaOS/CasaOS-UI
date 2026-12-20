@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
+import copy from 'clipboard-copy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { isReactive, reactive } from 'vue'
 import TerminalCard from './TerminalCard.vue'
 import { forgetKey, FULLSCREEN_KEY, keepKey, keptKey, LOGIN_PORT_KEY, LOGIN_USER_KEY } from './terminalLogin'
 
+vi.mock('clipboard-copy', () => ({ default: vi.fn(() => Promise.resolve()) }))
 vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
-vi.mock('@xterm/xterm', () => ({ Terminal: class {} }))
+vi.mock('@xterm/xterm', () => ({ Terminal: class { loadAddon() {} open() {} focus() {} } }))
 const { fit } = vi.hoisted(() => ({ fit: vi.fn() }))
 vi.mock('@xterm/addon-fit', () => ({
 	FitAddon: class {
@@ -604,5 +607,95 @@ describe('the Terminal\'s key file, and the key kept for the tab', () => {
 			globalThis.indexedDB = idb
 			setItem.mockRestore()
 		}
+	})
+})
+
+// CasaOS#373: a finger selects nothing in xterm
+describe('copy and paste on a touch screen', () => {
+	function touchCard() {
+		const vm = {
+			...TerminalCard.data.call({}),
+			term: { paste: vi.fn(), focus: vi.fn() },
+			// the login prompt listens
+			inputHandler: { dispose() {} },
+			$t: s => s,
+			$buefy: { toast: { open: vi.fn() } },
+		}
+		for (const name of ['sendPaste', 'copyAll'])
+			vm[name] = TerminalCard.methods[name].bind(vm)
+		return vm
+	}
+
+	it('hands the text to the terminal as a paste, and closes', () => {
+		const vm = touchCard()
+		vm.pasteDialog = true
+		vm.pasteText = 'ls\npwd'
+		vm.sendPaste()
+		expect(vm.term.paste).toHaveBeenCalledExactlyOnceWith('ls\npwd')
+		expect(vm.term.focus).toHaveBeenCalled()
+		expect(vm.pasteDialog).toBe(false)
+	})
+
+	it.each([
+		['the login is on its way', { inputHandler: null }, false],
+		['the session is open', { inputHandler: null, attach: {}, socket: { readyState: WebSocket.OPEN } }, true],
+		['an app\'s shell has ended', { inputHandler: null, attach: {}, socket: { readyState: WebSocket.CLOSED } }, false],
+	])('when %s, the text is sent or kept, never lost', (_, state, sent) => {
+		const vm = Object.assign(touchCard(), state, { pasteDialog: true, pasteText: 'ls' })
+		vm.sendPaste()
+		expect(vm.term.paste).toHaveBeenCalledTimes(sent ? 1 : 0)
+		expect(vm.pasteDialog).toBe(!sent)
+		expect(vm.pasteFailed).toBe(!sent)
+	})
+
+	it('closes when the login comes back: a text meant for the shell would be typed as the user', () => {
+		const vm = card()
+		vm.pasteDialog = true
+		vm.promptLogin()
+		expect(vm.pasteDialog).toBe(false)
+	})
+
+	// xterm finds the addon to dispose by identity: through a Vue proxy it threw, and the login never came back
+	it('keeps the terminal out of Vue\'s reactivity', () => {
+		const vm = reactive({ term: '', onWindowResize() {} })
+		TerminalCard.methods.createTerm.call(vm)
+		window.removeEventListener('resize', vm.onWindowResize)
+		expect(vm.term).not.toBe('')
+		expect(isReactive(vm.term)).toBe(false)
+	})
+
+	it('keeps nothing of the text once the window closes, however it closes', () => {
+		const vm = { pasteText: 'secret' }
+		TerminalCard.watch.pasteDialog.call(vm, false)
+		expect(vm.pasteText).toBe('')
+	})
+
+	it('hides what is pasted at the password, and only there', () => {
+		const secret = TerminalCard.computed.pasteIsSecret
+		expect(secret.call({ isVaild: false, step: 'user' })).toBe(false)
+		for (const step of ['password', 'key', 'passphrase'])
+			expect(secret.call({ isVaild: false, step })).toBe(true)
+		// the step stays at the last one once the session is open
+		expect(secret.call({ isVaild: true, step: 'password' })).toBe(false)
+	})
+
+	it('copies the whole text and closes', async () => {
+		const vm = touchCard()
+		vm.copyDialog = true
+		vm.copyText = 'a\nb'
+		await vm.copyAll()
+		expect(copy).toHaveBeenCalledWith('a\nb')
+		expect(vm.copyDialog).toBe(false)
+		expect(vm.$buefy.toast.open).toHaveBeenCalledWith(expect.objectContaining({ type: 'is-success' }))
+	})
+
+	it('says to select by hand when the browser refuses, and stays open', async () => {
+		copy.mockRejectedValueOnce(new Error('no'))
+		const vm = touchCard()
+		vm.copyDialog = true
+		await vm.copyAll()
+		expect(vm.copyDialog).toBe(true)
+		expect(vm.copyFailed).toBe(true)
+		expect(vm.$buefy.toast.open).not.toHaveBeenCalled()
 	})
 })
