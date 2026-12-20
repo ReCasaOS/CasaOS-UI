@@ -54,6 +54,11 @@ vi.mock('@/assets/lang', () => ({
 			'Backed up {when} to {destination}': 'Backed up {when} to {destination}',
 			'Backup failed: {reason}': 'Backup failed: {reason}',
 			'{count} critical · update': '{count} critical · update',
+			'{count} critical · update (one)': '{count} critical · update (one)',
+			'{count} exploited · update (one)': '{count} exploited · update (one)',
+			'{count} critical (one)': '{count} critical (one)',
+			'{count} exploited (one)': '{count} exploited (one)',
+			'{count} high (one)': '{count} high (one)',
 			'{count} critical': '{count} critical',
 			'{count} exploited · update': '{count} exploited · update',
 			'{count} exploited': '{count} exploited',
@@ -1439,7 +1444,7 @@ describe('app card vulnerability badge', () => {
 	it('never shows "0 critical" for an app actionable through an exploited high', async () => {
 		found({ critical: 0, exploited: 1, actionable: true })
 		const compact = await compactCard()
-		expect(compact.find('.update-chip').text()).toBe('1 exploited · update')
+		expect(compact.find('.update-chip').text()).toBe('1 exploited · update (one)')
 		expect(compact.text()).not.toContain('0 critical')
 		compact.unmount()
 		const classic = await card({ update_available: true })
