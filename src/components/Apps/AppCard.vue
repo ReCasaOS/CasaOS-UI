@@ -737,6 +737,10 @@ export default {
 	},
 
 	watch: {
+		// the list's word replaces what this card wrote
+		'item.monitor_id': function () {
+			this.savedMonitorId = null
+		},
 		hover(val) {
 			if (!val && this.dropState)
 				this.$refs.dro.toggle()

@@ -111,6 +111,19 @@ describe('a watched external link (CasaOS#320)', () => {
 		expect(entry().textContent.trim()).toBe('Stop watching')
 	})
 
+	it('takes the id the list brings back over the one it wrote itself', async () => {
+		createMonitor.mockResolvedValue({ id: 'n1' })
+		const { wrapper } = await card()
+		entry().click()
+		await flushPromises()
+		// the address was then changed in the link's panel, which watches the new one under a new id
+		listMonitors.mockResolvedValue([{ ...seen, id: 'n2', url: 'http://nas.local:5000' }])
+		await wrapper.setProps({ item: { ...LINK, hostname: 'http://nas.local:5000', monitor_id: 'n2' } })
+		await refresh({ force: true })
+		await flushPromises()
+		expect(entry().textContent.trim()).toBe('Stop watching')
+	})
+
 	it('removes the monitor again when its id cannot be kept', async () => {
 		createMonitor.mockResolvedValue({ id: 'n1' })
 		const { wrapper, buefy } = await card()
