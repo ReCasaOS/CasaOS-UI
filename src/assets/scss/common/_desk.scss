@@ -156,3 +156,8 @@ html[data-desk] .modal-card {
 html[data-desk] .space-left {
 	color: var(--casa-text-secondary) !important;
 }
+
+// a switch that is on, on the look's accent (is-dark has a track of its own: _others.scss)
+html[data-desk] .switch input[type="checkbox"]:checked + .check:not([class*="is-"])::before {
+	background: var(--casa-on-accent);
+}

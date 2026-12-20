@@ -31,7 +31,7 @@ import '@/assets/scss/app.scss'
 // The inline script in public/index.html stamped data-theme before the first
 // paint; from here on the module owns it and follows the OS while on 'system'.
 applyThemePreference(readThemePreference())
-followDesk()
+followDesk(() => router.currentRoute.value.name === 'Home')
 
 const isDev = import.meta.env.DEV
 const protocol = document.location.protocol

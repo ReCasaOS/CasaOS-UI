@@ -528,6 +528,11 @@
 #selection {
     position: absolute;
     background: rgba(34, 118, 243, 0.2);
+
+    html[data-desk] & {
+        background: rgb(var(--casa-accent-rgb) / 0.2);
+    }
+
     border: var(--casa-accent) 1px solid;
     width: 0px;
     height: 0px;
@@ -626,6 +631,7 @@
             width: 72px;
             height: 72px;
             background-color: var(--casa-accent);
+            color: var(--casa-on-accent);
             border-radius: 72px;
             margin: 0 auto 2rem auto;
             display: flex;
@@ -674,6 +680,11 @@
         input[type=checkbox]+.check {
             border: 2px solid var(--casa-accent-mark) !important;
             background: var(--casa-accent-mark) url("data:image/svg+xml;utf8,%3C?xml version='1.0' encoding='UTF-8'?%3E%3C!DOCTYPE svg PUBLIC '-//W3C//DTD SVG 1.1//EN' 'http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd'%3E%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' version='1.1' width='15' height='15' viewBox='0 0 24 24'%3E %3Cpath fill='%23ffffff' d='M19,13H5V11H19V13Z' /%3E%3C/svg%3E") no-repeat center center !important;
+
+            // the same dash, in the colour that reads on the look's accent
+            html[data-desk] & {
+                background: linear-gradient(var(--casa-on-accent) 0 0) center / 9px 1.5px no-repeat var(--casa-accent-mark) !important;
+            }
         }
     }
 

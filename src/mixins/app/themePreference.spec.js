@@ -235,9 +235,9 @@ describe('the look of Desktop mode', () => {
 	})
 
 	it('stays through a change of the OS', () => {
-		const env = dressed({ [DESK_KEY]: 'daylight' })
+		const env = dressed()
 
-		applyThemePreference('system', env)
+		setDesk('daylight', false, env)
 		env.matchMedia.query.matches = true
 		env.matchMedia.query.fire()
 		expect(env.root.dataset).toEqual({ theme: 'light', desk: 'daylight' })
@@ -248,7 +248,7 @@ describe('the look of Desktop mode', () => {
 			expect(readDesk(fakeStorage({ [DESK_KEY]: value }))).toBeNull()
 		const root = { dataset: {} }
 		expect(() => setDesk('aurora', false, { storage: { ...throwingStorage, removeItem: throwingStorage.setItem }, matchMedia: null, root })).not.toThrow()
-		expect(root.dataset).toEqual({ theme: 'light' })
+		expect(root.dataset).toEqual({ theme: 'dark', desk: 'aurora' })
 	})
 
 	it('follows the desktop from the pages in its frames', () => {
@@ -259,7 +259,8 @@ describe('the look of Desktop mode', () => {
 		vi.stubGlobal('localStorage', fakeStorage(entries))
 		vi.stubGlobal('document', { documentElement: root, querySelector: () => null })
 		try {
-			followDesk()
+			let home = false
+			followDesk(() => home)
 			const changed = key => window.dispatchEvent(Object.assign(new Event('storage'), { key }))
 			entries[DESK_KEY] = 'dusk'
 			changed('something-else')
@@ -269,6 +270,12 @@ describe('the look of Desktop mode', () => {
 			delete entries[DESK_KEY]
 			changed(null)
 			expect(root.dataset).toEqual({ theme: 'light' })
+			// a Classic home open in another tab stays as it is, also through a change of its own theme
+			home = true
+			entries[DESK_KEY] = 'dusk'
+			changed(DESK_KEY)
+			setThemePreference('dark')
+			expect(root.dataset).toEqual({ theme: 'dark' })
 		} finally {
 			vi.unstubAllGlobals()
 		}
@@ -280,7 +287,11 @@ describe('the look of Desktop mode', () => {
 		const first = { root: { dataset: {} }, meta: { content: '' } }
 		runInNewContext(script, { localStorage: fakeStorage(entries), matchMedia: fakeMatchMedia(false), document: { documentElement: first.root, querySelector: () => first.meta } })
 		const then = dressed(entries)
-		applyThemePreference(readThemePreference(then.storage), then)
+		const desk = readDesk(then.storage)
+		if (desk)
+			setDesk(desk.look, desk.contrast, then)
+		else
+			applyThemePreference(readThemePreference(then.storage), then)
 		expect(first).toEqual({ root: then.root, meta: then.meta })
 	})
 })

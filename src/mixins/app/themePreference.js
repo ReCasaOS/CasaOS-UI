@@ -52,6 +52,21 @@ export function readDesk(storage) {
 	}
 }
 
+// the look is worn on the root's attributes: the page stamps them for its first paint
+function wear(desk, env) {
+	const { storage, root } = environment(env)
+	if (root) {
+		delete root.dataset.desk
+		delete root.dataset.deskContrast
+		if (desk) {
+			root.dataset.desk = desk.look
+			if (desk.contrast)
+				root.dataset.deskContrast = ''
+		}
+	}
+	applyThemePreference(readThemePreference(storage), env)
+}
+
 /** Collapse a preference to what goes on the attribute: only 'light' | 'dark'. */
 export function resolveTheme(preference, matchMedia) {
 	if (preference === 'light' || preference === 'dark') {
@@ -70,30 +85,22 @@ let unsubscribe = null
 
 /**
  * Stamp data-theme on the root, paint the theme-color meta to match, and follow
- * the OS only while the preference is 'system'. In Desktop mode the theme is the
- * look's own, whatever the preference. Re-applying replaces the
+ * the OS only while the preference is 'system'. Under a look of Desktop mode the theme
+ * is the look's own, whatever the preference. Re-applying replaces the
  * previous subscription. Never throws.
  */
 export function applyThemePreference(preference, env) {
-	const { storage, matchMedia, root, meta } = environment(env)
+	const { matchMedia, root, meta } = environment(env)
 	const stamp = () => {
-		const desk = readDesk(storage)
+		const desk = DESKS[root?.dataset.desk]
 		let theme = resolveTheme(preference, matchMedia)
 		let colour = THEME_COLOR[theme]
 		if (desk) {
 			// high contrast is on dark panels in every look
-			;[theme, colour] = desk.contrast ? ['dark', '#0e141d'] : DESKS[desk.look]
+			;[theme, colour] = 'deskContrast' in root.dataset ? ['dark', '#0e141d'] : desk
 		}
 		if (root) {
 			root.dataset.theme = theme
-			delete root.dataset.desk
-			delete root.dataset.deskContrast
-			if (desk) {
-				root.dataset.desk = desk.look
-				if (desk.contrast) {
-					root.dataset.deskContrast = ''
-				}
-			}
 		}
 		if (meta) {
 			meta.content = colour
@@ -154,18 +161,22 @@ export function setDesk(look, contrast = false, env) {
 			storage?.removeItem(DESK_KEY)
 		}
 	} catch {
-		// Blocked storage: the windows keep the device's theme.
+		// Blocked storage: the look still applies for this page load.
 	}
 
-	applyThemePreference(readThemePreference(storage), env)
+	wear(look ? { look, contrast } : null, env)
 }
 
-/** Follow a change of look made in another document of this browser: the desktop, for the pages in its frames. */
-export function followDesk() {
+/**
+ * Follow a change of look made in another document of this browser: the desktop, for the pages in its frames.
+ * @param {() => boolean} [onHome] whether this document shows the home page: that one is a desktop, which says
+ *   its look itself, or another dashboard, which wears none
+ */
+export function followDesk(onHome = () => false) {
 	window.addEventListener('storage', (event) => {
 		// null: the whole storage was cleared
-		if (event.key === DESK_KEY || event.key === null) {
-			applyThemePreference(readThemePreference())
+		if ((event.key === DESK_KEY || event.key === null) && !onHome()) {
+			wear(readDesk())
 		}
 	})
 }

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { learnGround } from './ground'
 
 function api({ system, desktop, fails = false, never = false } = {}) {
@@ -20,6 +20,19 @@ const store = () => ({ commit: vi.fn() })
 
 // CasaOS#342: what is under the home, known before its first frame
 describe('the ground of an account, learned at sign-in', () => {
+	beforeEach(() => localStorage.clear())
+
+	// a sign-in may lead straight to Files: no desktop is mounted there to dress it
+	it('dresses the pages in the account\'s look, and undresses them for another dashboard', async () => {
+		localStorage.setItem('recasaos.desktop.look', JSON.stringify({ highContrast: true }))
+		await learnGround(api({ system: { dashboard_style: 'desktop' }, desktop: { version: 1, theme: 'dusk' } }), store())
+		expect(localStorage.getItem('recasaos.desktop.skin')).toBe('dusk+contrast')
+		expect(document.documentElement.dataset.desk).toBe('dusk')
+		await learnGround(api({ system: { dashboard_style: 'classic' } }), store())
+		expect(localStorage.getItem('recasaos.desktop.skin')).toBeNull()
+		expect(document.documentElement.dataset.desk).toBeUndefined()
+	})
+
 	it('is Desktop mode\'s scene for an account on Desktop mode with the scene', async () => {
 		const s = store()
 		await learnGround(api({ system: { dashboard_style: 'desktop' }, desktop: { version: 1, wallpaper: 'scene' } }), s)
