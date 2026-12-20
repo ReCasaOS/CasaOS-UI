@@ -39,6 +39,9 @@ describe('the badge on an app\'s icon', () => {
 		const link = { ref: 'link:nas', kind: 'link', title: 'Nas', raw: { name: 'nas', hostname: 'http://NAS:80' } }
 		const seen = extra => badgeFor(link, { ...none, t, monitors: [{ id: 'm1', url: 'http://nas/', checked: '2026-12-20T10:00:00Z', ...extra }] })
 		expect(seen({ status: 'up', code: 200, ms: 5 })).toEqual({ kind: 'link-ok', said: 'Online' })
+		// its own monitor, not an earlier one of the same address made in Settings
+		const twice = [{ id: 'other', url: 'http://nas/', checked: '2026-12-20T10:00:00Z', status: 'down' }, { id: 'm1', url: 'http://nas/', checked: '2026-12-20T10:00:00Z', status: 'up', code: 200 }]
+		expect(badgeFor({ ...link, raw: { ...link.raw, monitor_id: 'm1' } }, { ...none, t, monitors: twice }).kind).toBe('link-ok')
 		expect(seen({ status: 'down', since: '' })).toEqual({ kind: 'link-danger', said: 'Unreachable' })
 		expect(seen({ status: 'up', code: 500, error: 'x' })).toEqual({ kind: 'link-warning', said: 'Answered {code}' })
 		expect(seen({ status: 'pending', checked: '' })).toEqual({ kind: 'link-none', said: 'Pending' })

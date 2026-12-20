@@ -6,6 +6,7 @@
 import { badgeOfApp } from '@/components/backup/backupStatus'
 import { linkReading } from '@/components/dashboard/healthTiles'
 import { monitorFor, normalizeLinkAddress } from '@/mixins/app/linkAddress'
+import { ownMonitor } from '@/service/linkMonitors'
 
 function stateOf(app, { canWrite, updating, restarting }) {
 	if (restarting.has(app.ref))
@@ -20,13 +21,13 @@ function stateOf(app, { canWrite, updating, restarting }) {
 }
 
 /**
- * The monitor watching a link's address, its own or one of the Settings window; null when none does.
+ * The monitor watching a link's address, its own first, else one of the Settings window; null when none does.
  * @param {object} app a DesktopApp of kind 'link'
  * @param {object[]} monitors the addresses the box watches (service/monitorsStatus)
  * @returns {object|null} the monitor
  */
 export function monitorOfLink(app, monitors) {
-	return monitorFor(monitors, normalizeLinkAddress(app.raw?.hostname ?? app.raw?.host, window.location))
+	return ownMonitor(monitors, app.raw) || monitorFor(monitors, normalizeLinkAddress(app.raw?.hostname ?? app.raw?.host, window.location))
 }
 
 /**
