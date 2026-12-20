@@ -681,7 +681,9 @@ export default {
 			})
 		},
 		confirmErase() {
+			// what the person is asked about is what is done, even if the list changes meanwhile
 			const drive = this.unDiskData[this.activeDisk]
+			const name = this.createStorageName
 			this.$buefy.dialog.confirm({
 				title: this.$t('Erase the drive'),
 				message: escape(this.$t('Everything on {disk} is erased.', { disk: `${drive.name} (${drive.model} - ${this.renderSize(drive.size)})` })),
@@ -689,14 +691,14 @@ export default {
 				cancelText: this.$t('Cancel'),
 				type: 'is-danger',
 				trapFocus: true,
-				onConfirm: () => this.submitCreate(true, drive.path), // the drive named above, even if the list changed meanwhile
+				onConfirm: () => this.submitCreate(true, drive.path, name),
 			})
 		},
-		submitCreate(format, path = this.createStoragePath) {
+		submitCreate(format, path = this.createStoragePath, name = this.createStorageName) {
 			this.isCreating = true
 			const data = {
 				path,
-				name: this.createStorageName,
+				name,
 				format,
 			}
 			this.$api.storage.create(data).then((res) => {

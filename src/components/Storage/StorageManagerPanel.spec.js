@@ -83,14 +83,16 @@ describe('storageManagerPanel, the files of a drive that becomes a storage', () 
 
 	it.each([['chosen by the person', { need_format: false }], ['the only way', { need_format: true }]])('asks before it erases: %s', async (_label, drive) => {
 		const { wrapper, create, confirm, submit } = await panel(drive)
+		wrapper.vm.createStorageName = 'Films'
 		wrapper.vm.keepFiles = Boolean(drive.need_format) // the choice is not even shown for a blank drive
 		expect(wrapper.vm.erases).toBe(true)
 		await submit()
 		expect(create).not.toHaveBeenCalled()
 		expect(confirm.mock.calls[0][0].message).toContain('sdb (WD &lt;Red&gt;')
+		wrapper.vm.createStorageName = 'Storage9'
 		wrapper.vm.createStoragePath = '/dev/sdc' // the list changed while the question was open
 		confirm.mock.calls[0][0].onConfirm()
-		expect(create).toHaveBeenCalledWith(expect.objectContaining({ path: '/dev/sdb', format: true }))
+		expect(create).toHaveBeenCalledWith(expect.objectContaining({ path: '/dev/sdb', name: 'Films', format: true }))
 		wrapper.unmount()
 	})
 

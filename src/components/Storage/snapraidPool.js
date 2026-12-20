@@ -111,12 +111,13 @@ export async function createSnapRaid(ctx, { data, parity, taken = [], folder = P
 			throw new Error(res.data.message || drive.path)
 		}
 	}
-	// the storage a drive became is the one on its path; of several, the biggest: the small ones are what a computer starts from
+	// the storage a drive became is the one on its path; of several, the biggest that is mounted: the small ones are what a computer starts from
 	const made = {}
 	if (drives.length) {
 		for (const group of (await $api.storage.list()).data.data) {
-			if (group.children?.length) {
-				made[group.path] = group.children.reduce((a, b) => Number(b.size) > Number(a.size) ? b : a)
+			const mounted = (group.children || []).filter(child => child.mount_point && child.uuid)
+			if (mounted.length) {
+				made[group.path] = mounted.reduce((a, b) => Number(b.size) > Number(a.size) ? b : a)
 			}
 		}
 	}

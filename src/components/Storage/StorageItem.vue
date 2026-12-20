@@ -211,7 +211,7 @@ export default {
 						this.isRemoving = false
 						this.$buefy.toast.open({
 							duration: 3000,
-							message: escape(e.response.data.message),
+							message: escape(e?.response?.data?.message || String(e)),
 							type: 'is-danger',
 						})
 						console.error(e)
