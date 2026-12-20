@@ -103,6 +103,28 @@ describe('the external link panel', () => {
 		wrapper.unmount()
 	})
 
+	it('changes the link known by the name typed, not one renamed to it, and none of several', async () => {
+		const asWiki = { ...nas, label: 'Wiki' }
+		const wiki = { hostname: 'http://wiki', name: 'Wiki', icon: '', app_type: 'LinkApp' }
+		const first = panel([{ ...asWiki }, { ...wiki }])
+		await submit(first.wrapper, 'http://wiki2', 'Wiki')
+		expect(JSON.parse(first.saveLinkAppDetail.mock.calls[0][0])).toEqual([asWiki, { ...wiki, hostname: 'http://wiki2' }])
+		first.wrapper.unmount()
+
+		const both = [asWiki, { ...wiki, name: 'Docs', label: 'Wiki' }]
+		const second = panel(both.map(link => ({ ...link })))
+		await submit(second.wrapper, 'http://wiki2', 'Wiki')
+		expect(JSON.parse(second.saveLinkAppDetail.mock.calls[0][0])).toEqual([...both, { ...wiki, hostname: 'http://wiki2' }])
+		second.wrapper.unmount()
+	})
+
+	it('keeps the name a link is known by when it was deleted in another tab meanwhile', async () => {
+		const { wrapper, saveLinkAppDetail } = panel([], { linkName: 'Nas', linkLabel: 'My NAS', linkHost: nas.hostname })
+		await submit(wrapper, nas.hostname, 'My NAS')
+		expect(JSON.parse(saveLinkAppDetail.mock.calls[0][0])).toEqual([{ hostname: nas.hostname, name: 'Nas', label: 'My NAS', icon: '', app_type: 'LinkApp' }])
+		wrapper.unmount()
+	})
+
 	it('drops the state an older dashboard saved when the link is edited', async () => {
 		const { wrapper, saveLinkAppDetail } = panel([{ hostname: '//nas:5000', name: 'Docs', icon: '', app_type: 'LinkApp', status: 'running' }])
 

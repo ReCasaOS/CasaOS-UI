@@ -19,6 +19,8 @@ describe('the icon of a watched link', () => {
 		expect(up.find('.dk-icon-badge-words').text()).toBe('Online')
 		const down = icon({ app: link, badge: { kind: 'link-danger', said: 'Unreachable' } })
 		expect(down.find('.dk-badge.is-link-danger').text()).toBe('!')
+		const warning = icon({ app: link, badge: { kind: 'link-warning', said: 'Answered 500' } })
+		expect(warning.find('.dk-badge.is-link-warning').text()).toBe('?')
 	})
 })
 

@@ -59,6 +59,7 @@ describe('managing an app from the desktop', () => {
 		await Promise.all([setLinkWatch(vm, link, 'watch', changed), setLinkWatch(vm, link, 'watch', changed)])
 		expect(watchLink.mock.calls).toEqual([[vm, link.raw, 'My NAS']])
 		expect(changed).toHaveBeenCalled()
+		expect(link.raw.monitor_id).toBe('m1')
 		await setLinkWatch(vm, link, 'unwatch', changed)
 		expect(unwatchLink).toHaveBeenCalledWith(vm, link.raw)
 	})

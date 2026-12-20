@@ -362,7 +362,10 @@ export async function setLinkWatch(vm, app, what, changed) {
 			openWindow(vm, MonitorsModal)
 			return
 		}
-		await once(`${app.ref}:watch`, () => what === 'watch' ? watchLink(vm, app.raw, app.title) : unwatchLink(vm, app.raw))
+		const made = await once(`${app.ref}:watch`, () => what === 'watch' ? watchLink(vm, app.raw, app.title) : unwatchLink(vm, app.raw))
+		// its menu says so before the links are read again
+		if (what === 'watch' && made)
+			app.raw.monitor_id = made
 		changed()
 	} catch (error) {
 		failed(vm, error)

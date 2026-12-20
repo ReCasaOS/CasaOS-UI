@@ -11,8 +11,9 @@
 			<!-- a stopped app needs no mark: its tile is grey -->
 			<span v-if="badge?.kind && badge.kind !== 'stopped'" aria-hidden="true" class="dk-badge" :class="`is-${badge.kind}`">
 				<svg v-if="badge.kind === 'update'" height="10" viewBox="0 0 12 12" width="10"><path d="M6 10V2.5M2.8 5.5 6 2.3l3.2 3.2" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" /></svg>
-				<!-- told from the green dot without its color -->
+				<!-- told from the green dot without their color -->
 				<template v-else-if="badge.kind === 'link-danger'">!</template>
+				<template v-else-if="badge.kind === 'link-warning'">?</template>
 			</span>
 			<!-- its backups, said in the button's own words below -->
 			<BackupBadge v-if="badge?.backup" :kind="badge.backup.kind" :title="badge.backup.title" aria-hidden="true" class="dk-backup-mark" />
@@ -160,15 +161,13 @@ export default {
 	background: #2fb463;
 }
 
-.dk-badge.is-link-warning {
-	background: #e8912d;
-}
-
-/* not read yet */
+/* not read yet: a ring */
 .dk-badge.is-link-none {
-	background: #8b93a1;
+	border-color: #8b93a1;
+	background: var(--dk-ground);
 }
 
+.dk-badge.is-link-warning,
 .dk-badge.is-link-danger {
 	top: -5px;
 	right: -5px;
@@ -181,6 +180,11 @@ export default {
 	font-size: 12px;
 	font-weight: 700;
 	line-height: 1;
+}
+
+/* a read failed, the address is not down yet */
+.dk-badge.is-link-warning {
+	background: #b4590a;
 }
 
 .dk-badge.is-busy {

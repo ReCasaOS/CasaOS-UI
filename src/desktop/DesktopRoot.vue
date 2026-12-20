@@ -718,9 +718,9 @@ export default {
 		tellNotKept() {
 			this.$buefy.toast.open({ message: this.$t('Your desktop was read from the box: changes made while it was out of reach were not kept.'), type: 'is-warning', duration: 8000 })
 		},
-		// a folder's window is named as its folder is now (renamed while open)
+		// the window of a folder or of a link is named as it is now (renamed while open)
 		titled(win) {
-			const name = win.kind === 'folder' ? this.layout.folders[win.ref]?.name : null
+			const name = win.kind === 'folder' ? this.layout.folders[win.ref]?.name : win.kind === 'app' ? this.byRef[win.ref]?.title : null
 			if (name && name !== win.title)
 				win.title = name
 			return win

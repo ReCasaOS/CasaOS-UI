@@ -294,6 +294,20 @@ describe('the desktop', { timeout: 20000 }, () => {
 		expect(() => wrapper.vm.pick('removeFolder')).not.toThrow()
 	})
 
+	it('names the window of a link renamed while open as the link is now', async () => {
+		const saved = { ...emptyLayout(), openIn: { default: 'window', apps: { 'link:Nas': 'window' } } }
+		const links = [{ name: 'Nas', hostname: 'http://nas', icon: '', app_type: 'LinkApp' }]
+		const { wrapper } = mountDesktop({ saved, links })
+		await flushPromises()
+		wrapper.vm.openApp(wrapper.vm.byRef['link:Nas'])
+		await flushPromises()
+		expect(wrapper.vm.wm.list[0].title).toBe('Nas')
+		links[0] = { ...links[0], label: 'My NAS' }
+		await wrapper.vm.reloadCatalog()
+		await flushPromises()
+		expect(wrapper.vm.wm.list[0].title).toBe('My NAS')
+	})
+
 	it('minimises the focused window from its taskbar button', async () => {
 		const saved = { ...emptyLayout(), openIn: { default: 'window', apps: {} } }
 		const { wrapper } = mountDesktop({ saved })

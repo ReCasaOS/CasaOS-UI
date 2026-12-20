@@ -173,7 +173,11 @@ export default {
 				this.hostname = hostname
 				let listLinkApp = await this.getLinkAppList()
 				// the link being changed, whatever it is called now; a new one named as a link already there changes that one
-				const found = listLinkApp.find(item => (this.linkName ? item.name === this.linkName : linkTitle(item) === title))
+				// (the one known by that name first: a renamed link may show it too, and of several such links none is taken)
+				const shown = listLinkApp.filter(item => linkTitle(item) === title)
+				const found = this.linkName
+					? listLinkApp.find(item => item.name === this.linkName)
+					: shown.find(item => item.name === title) || (shown.length === 1 ? shown[0] : undefined)
 				const before = found && { ...found }
 				if (found) {
 					found.hostname = hostname
@@ -185,7 +189,7 @@ export default {
 					else
 						found.label = title
 				} else {
-					const name = freeLinkName(listLinkApp, title)
+					const name = freeLinkName(listLinkApp, this.linkName || title)
 					listLinkApp = listLinkApp.concat({
 						hostname,
 						name,
