@@ -25,6 +25,7 @@ export const vulnScan = reactive({ apps: {}, ok: false })
 const EVERY = 5 * 60000
 let readAt = Number.NEGATIVE_INFINITY
 let inFlight = null
+let again = null // the read asked for during one, once it ends
 
 // The summaries by app name. A container made by hand is left out: it has no card of its own,
 // and may carry the name of an app. A name that is not a plain string is no app.
@@ -87,7 +88,17 @@ async function read() {
 
 // At most one read in five minutes whoever asks; `force` skips the wait (after a scan, on opening the window).
 export function refresh({ force = false } = {}) {
-	if (!inFlight && (force || Date.now() - readAt >= EVERY)) {
+	if (inFlight) {
+		// asked during a read, which may have started before what changed: one more read follows
+		if (force && !again) {
+			again = inFlight.then(() => {
+				again = null
+				return refresh({ force: true })
+			})
+		}
+		return again || inFlight
+	}
+	if (force || Date.now() - readAt >= EVERY) {
 		readAt = Date.now()
 		inFlight = read().finally(() => {
 			inFlight = null
@@ -135,6 +146,7 @@ export function resetVulnScan() {
 	following++
 	readAt = Number.NEGATIVE_INFINITY
 	inFlight = null
+	again = null
 	vulnScan.apps = {}
 	vulnScan.ok = false
 }

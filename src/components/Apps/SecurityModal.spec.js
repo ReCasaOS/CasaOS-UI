@@ -477,6 +477,29 @@ describe('the Security window of an app', () => {
 
 		beforeEach(() => cardOf('vaultwarden'))
 
+		// it asks the box by the app's name: a filter of the grid takes nothing from it
+		it('is offered with no card of the app on screen', async () => {
+			withdrawn.splice(0).forEach(back => back())
+			answers('none')
+			const wrapper = await open()
+			expect(button(wrapper).exists()).toBe(true)
+			expect(wrapper.find('[data-action="update"]').exists()).toBe(false)
+			wrapper.unmount()
+		})
+
+		// a box that was slow to answer once can still check: it is asked again
+		it('is asked again after an answer that failed', async () => {
+			vi.useFakeTimers()
+			updates.updateCheck.mockRejectedValueOnce({ response: { status: 503 } })
+			answers('none')
+			const wrapper = await open()
+			expect(button(wrapper).exists()).toBe(false)
+			await vi.advanceTimersByTimeAsync(5000)
+			await flushPromises()
+			expect(button(wrapper).exists()).toBe(true)
+			wrapper.unmount()
+		})
+
 		it('is not offered by a box that cannot do it', async () => {
 			const wrapper = await open()
 			expect(button(wrapper).exists()).toBe(false)

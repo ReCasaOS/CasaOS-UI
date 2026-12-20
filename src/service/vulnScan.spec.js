@@ -24,6 +24,21 @@ afterEach(() => {
 })
 
 describe('the vulnerability scans of this box', () => {
+	// a check that ended during a read may not be in it: the read asked for then follows it
+	it('reads once more when asked to during a read', async () => {
+		const held = {}
+		instance.get.mockImplementationOnce(() => new Promise((resolve) => {
+			held.answer = resolve
+		}))
+		const first = refresh({ force: true })
+		const asked = refresh({ force: true })
+		refresh({ force: true })
+		await vi.waitFor(() => expect(held.answer).toBeDefined())
+		held.answer({ data: { data: [] } })
+		await Promise.all([first, asked])
+		expect(reads()).toBe(2)
+	})
+
 	it('reads the apps once in five minutes at most, whoever asks, and keeps them by name', async () => {
 		instance.get.mockImplementation(() => body([
 			{ app: 'vaultwarden', loose: false, critical: 4, high: 117, actionable: true, os_only: false, skipped: '' },

@@ -244,8 +244,9 @@ export default {
 		canAct() {
 			return this.found && this.updatable && this.updateKnown === 'yes'
 		},
+		// a check needs no card: it asks the box by the app's name
 		canCheck() {
-			return this.canAct && this.check !== null
+			return this.found && this.updateKnown === 'yes' && this.check !== null
 		},
 		checking() {
 			return this.check?.state === 'running'
@@ -385,10 +386,15 @@ export default {
 				if (ended) {
 					refresh({ force: true })
 				}
-			} catch {
-				// while one is followed, an answer that fails is asked again
-				if (!this.checking) {
+			} catch (error) {
+				// a box that does not know the route (it answers 400 or 404) cannot check: no button.
+				// Any other failure is asked again, the button kept as it was
+				const status = error?.response?.status
+				if (status >= 400 && status < 500) {
 					this.check = null
+				} else if (!this.gone) {
+					this.checkTimer = setTimeout(() => this.loadCheck(), CHECK_POLL_MS)
+					return
 				}
 			}
 			if (this.checking && !this.gone) {
