@@ -59,7 +59,7 @@
 					<template #trigger>
 						<b-button :loading="isReserving" rounded size="is-small">{{ $t('Change') }}</b-button>
 					</template>
-					<b-dropdown-item v-for="percent in reservedChoices" :key="percent" aria-role="listitem" :disabled="isReservedNow(percent)" @click="confirmReserved(percent)">
+					<b-dropdown-item v-for="percent in reservedChoices" :key="percent" aria-role="listitem" @click="confirmReserved(percent)">
 						{{ percent }} %<template v-if="isReservedNow(percent)"> · {{ $t('current') }}</template>
 					</b-dropdown-item>
 				</b-dropdown>
@@ -294,9 +294,9 @@ export default {
 			}
 		},
 
-		// a full filesystem shows less than it keeps: no choice is taken for the one in place then
+		// a hint only, worked out from rounded figures: every choice stays open. A full filesystem shows less than it keeps: nothing is marked then
 		isReservedNow(percent) {
-			return !this.reserved.atLeast && this.reserved.percent === percent
+			return !this.reserved.atLeast && this.reserved.percent === percent && (percent > 0 || this.reserved.bytes === 0)
 		},
 
 		confirmReserved(percent) {

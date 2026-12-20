@@ -257,6 +257,8 @@ describe('changing the reserved space', () => {
 
 	it('marks the value in place, and none on a full storage, whose figure is only a minimum', () => {
 		expect([0, 1, 2, 5].filter(mountItem(sda1).wrapper.vm.isReservedNow)).toEqual([5])
+		// 0.4 % is not 0 %
+		expect([0, 1, 2, 5].filter(mountItem({ ...sda1, fsType: 'ext2', size: 1000e9, usedSize: 400e9, availSize: 596e9 }).wrapper.vm.isReservedNow)).toEqual([])
 		expect([0, 1, 2, 5].filter(mountItem({ ...sda1, usedSize: 950e9, availSize: 0 }).wrapper.vm.isReservedNow)).toEqual([])
 	})
 
