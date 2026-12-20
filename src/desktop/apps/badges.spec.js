@@ -50,6 +50,15 @@ describe('the badge on an app\'s icon', () => {
 		expect(badgeFor(link, { ...none, t })).toBe(null)
 	})
 
+	it('says an app is stopped for the backup of another, and only while it is stopped', () => {
+		const t = (text, values = {}) => text.replace('{app}', values.app)
+		const context = { ...none, stoppedFor: { jellyfin: 'redis', frigate: '' }, t }
+		expect(badgeFor(app({ status: 'stopped' }), context)).toEqual({ kind: 'stopped', words: '{app} is stopped', said: 'Stopped during the backup of redis' })
+		expect(badgeFor(app({ ref: 'frigate', status: 'stopped' }), context).said).toBe('Stopped during the backup of another app')
+		expect(badgeFor(app(), context)).toBe(null)
+		expect(badgeFor(app({ ref: 'blog', status: 'stopped' }), context).said).toBeUndefined()
+	})
+
 	it('puts no badge on links and tools', () => {
 		expect(badgeFor({ ref: 'link:wiki', kind: 'link', status: 'stopped', raw: {} }, none)).toBe(null)
 		expect(badgeFor({ ref: 'tool:files', kind: 'tool', status: 'running', raw: {} }, none)).toBe(null)

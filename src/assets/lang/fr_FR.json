@@ -5174,5 +5174,18 @@
   "Unreachable since {time}": "Injoignable depuis {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "La box vérifie l'adresse, pas votre navigateur : derrière un VPN ou un DNS local, avec une connexion demandée (401/403) ou sur la box elle-même (localhost), elle peut paraître injoignable.",
   "Watched in Settings": "Surveillée dans les Paramètres",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} est toujours surveillée. Retirez-la dans Paramètres → Surveillance d'adresses."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} est toujours surveillée. Retirez-la dans Paramètres → Surveillance d'adresses.",
+  "Linked apps": "Apps liées",
+  "Apps that use another one, such as a Redis, log errors while it is stopped for its copy. Say which apps to stop along with it: they stop before it and start again after it.": "Les apps qui en utilisent une autre, un Redis par exemple, notent des erreurs quand celle-ci est arrêtée pour sa copie. Dites lesquelles arrêter avec elle : elles s'arrêtent avant et repartent après.",
+  "This holds for the whole box, whichever schedule or click starts the copy, as long as the copy stops the app. An app that answers DNS is never stopped.": "Cela vaut pour toute la machine, quel que soit le planning ou le clic qui lance la copie, tant que la copie arrête l'app. Une app qui répond au DNS n'est jamais arrêtée.",
+  "While this app is copied": "Pendant la copie de cette app",
+  "Choose an app": "Choisir une app",
+  "Also stop": "Arrêter aussi",
+  "The last copy that stopped {app} took {duration}: the linked apps are off a little longer than that.": "La dernière copie qui a arrêté {app} a duré {duration} : les apps liées sont arrêtées un peu plus longtemps.",
+  "{apps}: what is reached through it, this dashboard from outside included, is cut off for as long as it is stopped.": "{apps} : tout ce qui passe par là, y compris ce tableau de bord depuis l'extérieur, est coupé tant qu'elle est arrêtée.",
+  "The linked apps could not be loaded: {error}": "Les apps liées n'ont pas pu être chargées : {error}",
+  "Stopped during the backup of {app}": "Arrêtée pendant la sauvegarde de {app}",
+  "Stopped during the backup of another app": "Arrêtée pendant la sauvegarde d'une autre app",
+  "Also stopped: {apps}": "Arrêtées aussi : {apps}",
+  "Not stopped by this copy: {apps}": "Non arrêtées par cette copie : {apps}"
 }

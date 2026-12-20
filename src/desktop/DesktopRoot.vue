@@ -291,6 +291,7 @@ export default {
 			const context = { canWrite: this.$store.getters.canWrite, updating: this.updating, restarting: this.appUsage.restarting, t: this.$t }
 			if (this.$store.getters.canReadModule('backups') && backupStatus.ok) {
 				context.backups = backupStatus.states
+				context.stoppedFor = backupStatus.stoppedFor
 			}
 			// the addresses the box watches are the owner's
 			if (this.$store.getters.isAdmin && monitorsStatus.ok)

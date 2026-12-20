@@ -21,6 +21,9 @@
 			<b-table-column v-slot="{ row }" :label="$t('App')" field="app">
 				<span class="has-text-weight-medium">{{ row.app === 'casaos-system' ? $t('This box') : row.app }}</span>
 				<span class="is-hidden-tablet is-block _has-text-gray">{{ row.destination }}</span>
+				<span v-if="row.also_stopped?.length" class="is-block _has-text-gray _linked">{{ $t('Also stopped: {apps}', { apps: row.also_stopped.join(', ') }) }}</span>
+				<!-- busy with something else, or answering DNS: their log may hold the errors the link is there to avoid -->
+				<span v-if="row.not_stopped?.length" class="is-block _has-text-gray _linked">{{ $t('Not stopped by this copy: {apps}', { apps: row.not_stopped.join(', ') }) }}</span>
 			</b-table-column>
 
 			<b-table-column v-slot="{ row }" :label="$t('Destination')" cell-class="is-hidden-mobile" field="destination" header-class="is-hidden-mobile">
@@ -175,6 +178,11 @@ export default {
 		:deep(.table) td:last-child {
 			padding-right: 1rem;
 		}
+	}
+
+	._linked {
+		max-width: 18rem;
+		overflow-wrap: anywhere;
 	}
 
 	._error {

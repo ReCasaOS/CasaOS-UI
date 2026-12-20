@@ -309,6 +309,9 @@
 						<p v-if="!compact && healthWarning" :class="healthWarning.text" class="one-line _facts">
 							{{ $t(healthWarning.label) }}
 						</p>
+						<p v-if="!compact && stoppedForBackup" class="one-line _facts" data-stopped-for-backup>
+							{{ stoppedForBackup }}
+						</p>
 						<p v-if="item.compose_load_error" class="one-line has-text-warning _facts" :title="item.compose_load_error">
 							{{ $t('CasaOS cannot read its compose file.') }}
 						</p>
@@ -332,7 +335,7 @@ import { menuPlace, tipSide } from '@/components/Apps/menuSide'
 import tipEditorModal from '@/components/Apps/TipEditorModal.vue'
 import { copyRoomSentence } from '@/components/Apps/updateAll'
 import BackupBadge from '@/components/backup/BackupBadge.vue'
-import { badgeOfApp } from '@/components/backup/backupStatus'
+import { badgeOfApp, stoppedWords } from '@/components/backup/backupStatus'
 import cTooltip from '@/components/basicComponents/tooltip/tooltip.vue'
 import { linkReading } from '@/components/dashboard/healthTiles'
 import { FLEET_APP_NAME, openFleet } from '@/components/Fleet/entry'
@@ -499,9 +502,13 @@ export default {
 		healthWarning() {
 			return appHealthWarning(this.item)
 		},
+		// off because an app it is linked to is being copied: it comes back by itself, and a start is refused
+		stoppedForBackup() {
+			return backupStatus.ok && this.item.status !== 'running' ? stoppedWords(backupStatus.stoppedFor, this.item.name, this.$t) : ''
+		},
 		// what the compact card says of the app under its name
 		stateWord() {
-			return this.healthWarning ? this.$t(this.healthWarning.label) : this.item.status === 'running' ? this.$t('Running') : this.$t('Stopped')
+			return this.stoppedForBackup || (this.healthWarning ? this.$t(this.healthWarning.label) : this.item.status === 'running' ? this.$t('Running') : this.$t('Stopped'))
 		},
 		// what the state says on hover of where it leads. The number is not on the line: beside the memory it does not fit
 		// the width of a card.
@@ -550,6 +557,8 @@ export default {
 				return this.$t('Restarting')
 			} else if (this.isStarting) {
 				return this.$t('updateState')
+			} else if (this.stoppedForBackup) {
+				return this.stoppedForBackup
 			} else if (!this.canWrite && this.item.status !== 'running' && !this.isLinkApp) {
 				return this.$t('{name} is stopped: only the owner can start it.', { name: this.containerName })
 			} else if (this.isRebuilding) {
@@ -1193,8 +1202,10 @@ export default {
 			this.$openAPI.appManagement.compose.setComposeAppStatus(this.item.name, 'restart').then(() => {
 				this.updateState()
 			}).catch((err) => {
+				// refused (an app held for a copy): the bus says nothing to stop the spinner
+				this.isRestarting = false
 				this.$buefy.toast.open({
-					message: escape(err.response.data.data || err.response.data.message),
+					message: escape(err.response?.data?.data || err.response?.data?.message || err.message || ''),
 					type: 'is-danger',
 					position: 'is-top',
 					duration: 5000,
