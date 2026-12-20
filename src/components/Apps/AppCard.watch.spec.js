@@ -202,6 +202,16 @@ describe('a watched external link (CasaOS#320)', () => {
 		expect(deleteMonitor).toHaveBeenCalledWith('n1')
 	})
 
+	it('takes the monitor of a watch started in another tab, from the entry the list holds', async () => {
+		listMonitors.mockResolvedValue([seen])
+		const { wrapper } = await card()
+		// the card was drawn before that watch: its own entry has no id
+		wrapper.vm.$api.users.getLinkAppDetail.mockResolvedValueOnce({ data: { data: [OWNED] } })
+		wrapper.vm.uninstallApp(true)
+		await flushPromises()
+		expect(deleteMonitor).toHaveBeenCalledWith('n1')
+	})
+
 	it('reads again when the addresses change elsewhere, and stops listening with the card', async () => {
 		const { wrapper, bus } = await card()
 		const [event, reread] = bus.$on.mock.calls.find(call => call[0] === events.MONITORS_CHANGED)
