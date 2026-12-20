@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import business_LinkApp from '@/mixins/app/Business_LinkApp'
 import { linkDeleted, linkSaved, unwatchLink, watchLink } from '@/service/linkMonitors'
 import { createMonitor, deleteMonitor, listMonitors, updateMonitor } from '@/service/monitors'
-import { follow, refresh, resetMonitorsStatus } from '@/service/monitorsStatus'
+import { follow, monitorsStatus, refresh, resetMonitorsStatus, share } from '@/service/monitorsStatus'
 
 vi.mock('@/service/monitors', () => ({ listMonitors: vi.fn(), createMonitor: vi.fn(), deleteMonitor: vi.fn(), updateMonitor: vi.fn() }))
 
@@ -170,6 +170,44 @@ describe('the once-a-minute read', () => {
 		expect(listMonitors).toHaveBeenCalledTimes(3)
 		stop()
 		vi.useRealTimers()
+	})
+})
+
+describe('the shared list of watched addresses', () => {
+	it('is read every ten seconds while an address waits for its first read, then once a minute', async () => {
+		vi.useFakeTimers()
+		monitors({ id: 'n1', url: 'http://nas/' })
+		const stop = follow()
+		await vi.advanceTimersByTimeAsync(20000)
+		expect(listMonitors).toHaveBeenCalledTimes(3)
+		monitors({ id: 'n1', url: 'http://nas/', status: 'up', checked: '2026-12-20T10:00:00Z' })
+		await vi.advanceTimersByTimeAsync(10000)
+		expect(listMonitors).toHaveBeenCalledTimes(4)
+		await vi.advanceTimersByTimeAsync(50000)
+		expect(listMonitors).toHaveBeenCalledTimes(4)
+		await vi.advanceTimersByTimeAsync(10000)
+		expect(listMonitors).toHaveBeenCalledTimes(5)
+		stop()
+		vi.useRealTimers()
+	})
+
+	it('takes a list read by the Settings window, over a read still on its way', async () => {
+		let answer
+		listMonitors.mockImplementation(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		const late = refresh()
+		await vi.waitFor(() => expect(answer).toBeTypeOf('function'))
+		const seen = [{ id: 'n1', url: 'http://nas/', status: 'up', checked: '2026-12-20T10:00:00Z' }]
+		share(seen)
+		expect(monitorsStatus).toMatchObject({ list: seen, ok: true })
+		answer([])
+		await late
+		expect(monitorsStatus.list).toEqual(seen)
+		// and a later read is not stuck behind the one it overtook
+		monitors()
+		await refresh({ force: true })
+		expect(monitorsStatus.list).toEqual([])
 	})
 })
 

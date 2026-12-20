@@ -82,6 +82,7 @@ import escape from 'lodash/escape'
 import { monitorReading } from '@/components/dashboard/healthTiles'
 import events from '@/events/events'
 import { createMonitor, deleteMonitor, listMonitors, updateMonitor } from '@/service/monitors'
+import { share } from '@/service/monitorsStatus'
 
 // the list is read again while the window is open: a new address is read by the box within seconds
 const EVERY_MS = 10 * 1000
@@ -115,6 +116,7 @@ export default {
 		async load() {
 			try {
 				this.list = await listMonitors()
+				share(this.list)
 				this.loaded = true
 			} catch (error) {
 				this.error = this.$t('The addresses could not be loaded: {error}', { error: error.message })
