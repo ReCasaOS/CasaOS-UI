@@ -533,6 +533,7 @@ export default {
 						diskModel: storage.diskModel,
 						disk: storage.disk,
 						persistedIn: storage.persisted_in,
+						reservedSettable: !!storage.reserved_settable,
 						raid: raidOfStorage(raidByPath, raidByMount, storage),
 						lvm: lvmByPath[storage.path],
 						isMergeSource: storage.diskName !== 'System' && mergeConbinations.some(item => item.uuid === storage.uuid),

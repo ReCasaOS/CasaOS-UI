@@ -5139,5 +5139,19 @@
   "Give a graphics card to an app: Podman ignores the request.": "Give a graphics card to an app: Podman ignores the request.",
   "Move its data to another disk: only Docker's folders can be moved.": "Move its data to another disk: only Docker's folders can be moved.",
   "Start apps again after a reboot: before version 6.2, Podman leaves most of them stopped.": "Start apps again after a reboot: before version 6.2, Podman leaves most of them stopped.",
-  "The engines could not be read: {error}": "The engines could not be read: {error}"
+  "The engines could not be read: {error}": "The engines could not be read: {error}",
+  "Reserved for the system: nothing": "Reserved for the system: nothing",
+  "current": "current",
+  "This storage is full, so the space it gains or loses cannot be worked out.": "This storage is full, so the space it gains or loses cannot be worked out.",
+  "About {size} more will be free for your files.": "About {size} more will be free for your files.",
+  "About {size} less will be free for your files.": "About {size} less will be free for your files.",
+  "Nothing is erased and the storage stays usable meanwhile.": "Nothing is erased and the storage stays usable meanwhile.",
+  "With 0 %, nothing is kept back when the disk fills up. That suits a SnapRAID parity disk; 1 % is safer for a data disk.": "With 0 %, nothing is kept back when the disk fills up. That suits a SnapRAID parity disk; 1 % is safer for a data disk.",
+  "Reserve {percent} % on {name}?": "Reserve {percent} % on {name}?",
+  "The system uses this storage: its reserved space is not changed from here.": "The system uses this storage: its reserved space is not changed from here.",
+  "This storage is read-only. Check the disk first.": "This storage is read-only. Check the disk first.",
+  "Two disks have the same identifier (a cloned disk). Unplug one of them first.": "Two disks have the same identifier (a cloned disk). Unplug one of them first.",
+  "SnapRAID is working on this disk. Try again when it is done.": "SnapRAID is working on this disk. Try again when it is done.",
+  "Another operation is running on this disk.": "Another operation is running on this disk.",
+  "{name} now reserves {percent} %.": "{name} now reserves {percent} %."
 }

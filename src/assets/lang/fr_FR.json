@@ -5123,5 +5123,19 @@
   "Give a graphics card to an app: Podman ignores the request.": "Donner une carte graphique à une application : Podman ignore la demande.",
   "Move its data to another disk: only Docker's folders can be moved.": "Déplacer ses données sur un autre disque : seuls les dossiers de Docker peuvent être déplacés.",
   "Start apps again after a reboot: before version 6.2, Podman leaves most of them stopped.": "Relancer les applications après un redémarrage : avant la version 6.2, Podman en laisse la plupart arrêtées.",
-  "The engines could not be read: {error}": "Les moteurs n'ont pas pu être lus : {error}"
+  "The engines could not be read: {error}": "Les moteurs n'ont pas pu être lus : {error}",
+  "Reserved for the system: nothing": "Réservé au système : rien",
+  "current": "actuel",
+  "This storage is full, so the space it gains or loses cannot be worked out.": "Ce stockage est plein : l'espace gagné ou perdu ne peut pas être calculé.",
+  "About {size} more will be free for your files.": "Environ {size} de plus seront libres pour vos fichiers.",
+  "About {size} less will be free for your files.": "Environ {size} de moins seront libres pour vos fichiers.",
+  "Nothing is erased and the storage stays usable meanwhile.": "Rien n'est effacé et le stockage reste utilisable pendant ce temps.",
+  "With 0 %, nothing is kept back when the disk fills up. That suits a SnapRAID parity disk; 1 % is safer for a data disk.": "Avec 0 %, rien n'est gardé en réserve quand le disque se remplit. Cela convient à un disque de parité SnapRAID ; 1 % est plus sûr pour un disque de données.",
+  "Reserve {percent} % on {name}?": "Réserver {percent} % sur {name} ?",
+  "The system uses this storage: its reserved space is not changed from here.": "Le système utilise ce stockage : son espace réservé ne se change pas ici.",
+  "This storage is read-only. Check the disk first.": "Ce stockage est en lecture seule. Vérifiez d'abord le disque.",
+  "Two disks have the same identifier (a cloned disk). Unplug one of them first.": "Deux disques ont le même identifiant (un disque cloné). Débranchez-en un d'abord.",
+  "SnapRAID is working on this disk. Try again when it is done.": "SnapRAID travaille sur ce disque. Réessayez quand il aura fini.",
+  "Another operation is running on this disk.": "Une autre opération est en cours sur ce disque.",
+  "{name} now reserves {percent} %.": "{name} réserve maintenant {percent} %."
 }
