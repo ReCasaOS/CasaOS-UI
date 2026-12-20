@@ -100,7 +100,7 @@ describe('a deleted link', () => {
 	})
 
 	it('says it is still watched when the list cannot be read', async () => {
-		listMonitors.mockRejectedValue(new Error(''))
+		listMonitors.mockRejectedValue(new Error('unreadable'))
 		const vm = box()
 		await linkDeleted(vm, old)
 		expect(toasts(vm)[0]).toContain('is still watched')
