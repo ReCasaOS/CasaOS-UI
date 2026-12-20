@@ -5123,5 +5123,12 @@
   "Give a graphics card to an app: Podman ignores the request.": "Give a graphics card to an app: Podman ignores the request.",
   "Move its data to another disk: only Docker's folders can be moved.": "Move its data to another disk: only Docker's folders can be moved.",
   "Start apps again after a reboot: before version 6.2, Podman leaves most of them stopped.": "Start apps again after a reboot: before version 6.2, Podman leaves most of them stopped.",
-  "The engines could not be read: {error}": "The engines could not be read: {error}"
+  "The engines could not be read: {error}": "The engines could not be read: {error}",
+  "Watch this address": "Sledovat tuto adresu",
+  "Stop watching": "Přestat sledovat",
+  "Pending": "Čeká se",
+  "Unreachable since {time}": "Nedostupné od {time}",
+  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Adresu kontroluje zařízení, ne váš prohlížeč: za VPN nebo místním DNS, při požadavku na přihlášení (401/403) nebo na samotném zařízení (localhost) se může jevit jako nedostupná.",
+  "Watched in Settings": "Sledováno v Nastavení",
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "Adresa {address} je stále sledována. Odeberte ji v Nastavení → Sledování adres."
 }

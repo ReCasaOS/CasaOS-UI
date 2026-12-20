@@ -5123,5 +5123,12 @@
   "Give a graphics card to an app: Podman ignores the request.": "Give a graphics card to an app: Podman ignores the request.",
   "Move its data to another disk: only Docker's folders can be moved.": "Move its data to another disk: only Docker's folders can be moved.",
   "Start apps again after a reboot: before version 6.2, Podman leaves most of them stopped.": "Start apps again after a reboot: before version 6.2, Podman leaves most of them stopped.",
-  "The engines could not be read: {error}": "The engines could not be read: {error}"
+  "The engines could not be read: {error}": "The engines could not be read: {error}",
+  "Watch this address": "このアドレスを監視",
+  "Stop watching": "監視を停止",
+  "Pending": "保留中",
+  "Unreachable since {time}": "{time}から接続できません",
+  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "アドレスを確認するのはブラウザではなく本体です。VPN やローカル DNS の先にある場合、ログインが必要な場合 (401/403)、本体自身 (localhost) の場合は、到達不可と表示されることがあります。",
+  "Watched in Settings": "設定で監視中",
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address}はまだ監視されています。設定 → アドレス監視で削除してください。"
 }
