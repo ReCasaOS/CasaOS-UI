@@ -45,16 +45,22 @@ async function drop(link) {
 	}
 }
 
-// writes (or removes) the id in the link's entry, in the list as it is now
-async function remember(vm, name, id) {
+// Writes (or removes) the id in the link's entry, in the list as it is now. `expected` is the link as the caller knew it: an
+// id is not kept on a link that moved to another address meanwhile, and only the id the caller knew is removed.
+async function remember(vm, expected, id) {
 	const list = (await vm.$api.users.getLinkAppDetail()).data.data || []
-	const link = list.find(item => item.name === name)
+	const link = list.find(item => item.name === expected.name)
 	if (!link)
 		throw new Error('the link is no longer in the list')
-	if (id)
+	if (id) {
+		if (!monitorFor([{ url: addressOf(expected) }], addressOf(link)))
+			throw new Error('the link was changed meanwhile')
 		link.monitor_id = id
-	else
+	} else {
+		if (link.monitor_id !== expected.monitor_id)
+			return
 		delete link.monitor_id
+	}
 	const saved = await vm.$api.users.saveLinkAppDetail(JSON.stringify(list))
 	if (saved?.data?.success !== 200)
 		throw new Error(saved?.data?.message || 'the link list was not saved')
@@ -67,7 +73,7 @@ async function create(vm, link, name) {
 	// the core takes a name of 60 characters at most
 	const made = await createMonitor({ name: [...String(name).trim()].slice(0, 60).join('') || new URL(url).host, url, insecure_tls: false })
 	try {
-		await remember(vm, link.name, made.id)
+		await remember(vm, link, made.id)
 	} catch (error) {
 		await deleteMonitor(made.id).catch(() => stillWatched(vm, link))
 		throw error
@@ -98,7 +104,7 @@ export async function unwatchLink(vm, link) {
 		stillWatched(vm, link)
 	else
 		// a stale id is harmless: it is compared with the address before anything is removed
-		await remember(vm, link.name).catch(() => {})
+		await remember(vm, link).catch(() => {})
 	await reread(vm)
 	return dropped !== 'failed'
 }
@@ -125,10 +131,10 @@ export async function linkSaved(vm, before, after) {
 		if (dropped === 'deleted' && !monitorFor(await (await routes()).listMonitors(), addressOf(after)))
 			made = Boolean(await create(vm, after, after.name))
 		if (!made)
-			await remember(vm, after.name)
+			await remember(vm, before)
 	} catch (error) {
 		refused(vm, error)
-		await remember(vm, after.name).catch(() => {})
+		await remember(vm, before).catch(() => {})
 	}
 	await reread(vm)
 }

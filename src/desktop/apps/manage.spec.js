@@ -54,7 +54,7 @@ describe('managing an app from the desktop', () => {
 
 	it('removes a link from the account\'s list only after the person confirms', async () => {
 		const { vm } = desktop()
-		const saveLinkAppDetail = vi.fn(async () => ({}))
+		const saveLinkAppDetail = vi.fn(async () => ({ data: { success: 200 } }))
 		vm.$api = { users: { getLinkAppDetail: vi.fn(async () => ({ data: { data: [{ name: 'wiki' }, { name: 'bank' }] } })), saveLinkAppDetail } }
 		const changed = vi.fn()
 		removeLink(vm, { title: 'Wiki', kind: 'link', raw: { name: 'wiki' } }, changed)
@@ -64,6 +64,12 @@ describe('managing an app from the desktop', () => {
 		expect(changed).toHaveBeenCalled()
 		// its address monitor goes with it
 		expect(linkDeleted).toHaveBeenCalledWith(vm, { name: 'wiki' })
+		// a list the box did not save keeps the link, and its monitor
+		linkDeleted.mockClear()
+		saveLinkAppDetail.mockResolvedValueOnce({ data: { success: 500, message: 'disk full' } })
+		removeLink(vm, { title: 'Wiki', kind: 'link', raw: { name: 'wiki' } }, changed)
+		await vm.$buefy.dialog.confirm.mock.calls[1][0].onConfirm()
+		expect(linkDeleted).not.toHaveBeenCalled()
 	})
 
 	it('restarts or shuts down the box only after the person confirms', async () => {

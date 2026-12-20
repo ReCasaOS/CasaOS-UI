@@ -809,12 +809,15 @@ export default {
 		},
 		async toggleWatch() {
 			this.isWatching = true
+			const { hostname, monitor_id } = this.item
+			// a link edited during the wait: the list's word is newer than this answer
+			const unchanged = () => this.item.hostname === hostname && this.item.monitor_id === monitor_id
 			if (this.ownMonitor) {
-				if (await unwatchLink(this, this.linkEntry))
+				if (await unwatchLink(this, this.linkEntry) && unchanged())
 					this.savedMonitorId = ''
 			} else {
 				const id = await watchLink(this, this.linkEntry, this.containerName)
-				if (id)
+				if (id && unchanged())
 					this.savedMonitorId = id
 			}
 			this.isWatching = false
@@ -1268,10 +1271,10 @@ export default {
 			this.isUninstalling = true
 			this.removeIdFromSessionStorage(this.item.name)
 			if (this.isLinkApp) {
-				const link = this.linkEntry
 				this.deleteLinkAppByName(this.item.name).then(async (res) => {
 					if (res.data.success === 200) {
-						await linkDeleted(this, link)
+						// the entry as the list had it: another tab may have started watching it
+						await linkDeleted(this, res.removed)
 						this.$EventBus.$emit(events.RELOAD_APP_LIST)
 					}
 				})

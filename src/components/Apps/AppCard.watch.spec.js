@@ -17,7 +17,7 @@ vi.mock('@/components/Logs/entry', async importOriginal => ({ ...await importOri
 vi.mock('@/service/backupStatus', () => ({ backupStatus: { states: [], ok: false }, refresh: vi.fn() }))
 vi.mock('@/service/publicShare', () => ({ publicShare: { status: null, ok: false }, refresh: vi.fn() }))
 vi.mock('@/service/vulnScan', () => ({ vulnScan: { apps: {}, ok: false }, refresh: vi.fn() }))
-vi.mock('@/assets/lang', () => ({ default: { en_us: {} } }))
+vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
 
 const OWNER = { canWrite: true, isAdmin: true }
 const WRITER = { canWrite: true, isAdmin: false }
@@ -82,18 +82,18 @@ describe('a watched external link (CasaOS#320)', () => {
 		['Pending · nas.local', { status: 'pending', checked: undefined }],
 		// one or two failed reads: still 'up', and said as the Addresses panel says it
 		['No answer · nas.local', { code: 0, error: 'no answer in time' }],
-		['Answered {code} · nas.local', { code: 503, error: 'answered 503' }],
+		['Answered 503 · nas.local', { code: 503, error: 'answered 503' }],
 	])('says %s', async (text, read) => {
 		listMonitors.mockResolvedValue([{ ...seen, ...read }])
 		const { wrapper } = await card(OWNER, OWNED)
-		expect(note(wrapper)).toMatch(text.startsWith('Answered') ? /^Answered (503|\{code\}) · nas\.local$/ : new RegExp(`^${text}$`))
+		expect(note(wrapper)).toBe(text)
 		expect(entry().textContent.trim()).toBe('Stop watching')
 	})
 
 	it('says since when it is unreachable', async () => {
 		listMonitors.mockResolvedValue([{ ...seen, status: 'down', since: new Date().toISOString() }])
 		const { wrapper } = await card()
-		expect(note(wrapper)).toMatch(/^Unreachable since (\{time\}|\d)/)
+		expect(note(wrapper)).toMatch(/^Unreachable since \d/)
 	})
 
 	it('creates the monitor from the link, keeps its id with the link, then tells the home card', async () => {
@@ -121,6 +121,20 @@ describe('a watched external link (CasaOS#320)', () => {
 		await wrapper.setProps({ item: { ...LINK, hostname: 'http://nas.local:5000', monitor_id: 'n2' } })
 		await refresh({ force: true })
 		await flushPromises()
+		expect(entry().textContent.trim()).toBe('Stop watching')
+	})
+
+	it('ignores a Watch answer that comes after the link was changed', async () => {
+		let answer
+		createMonitor.mockReturnValue(new Promise(resolve => answer = resolve))
+		const { wrapper, list } = await card()
+		entry().click()
+		await flushPromises()
+		await wrapper.setProps({ item: { ...LINK, hostname: 'http://nas.local:5000', monitor_id: 'n2' } })
+		listMonitors.mockResolvedValue([{ ...seen, id: 'n2', url: 'http://nas.local:5000' }])
+		answer({ id: 'n1' })
+		await flushPromises()
+		expect(list()[0].monitor_id).toBe('n1')
 		expect(entry().textContent.trim()).toBe('Stop watching')
 	})
 
@@ -231,7 +245,7 @@ describe('a watched external link (CasaOS#320)', () => {
 		expect(listMonitors).toHaveBeenCalledTimes(2)
 		// the home card read a moment ago: the tick does not read again
 		await vi.advanceTimersByTimeAsync(59000)
-		await refresh({ force: true })
+		await refresh()
 		await vi.advanceTimersByTimeAsync(1000)
 		expect(listMonitors).toHaveBeenCalledTimes(3)
 		const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)

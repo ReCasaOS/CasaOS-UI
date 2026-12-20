@@ -364,7 +364,10 @@ export function removeLink(vm, app, changed) {
 			try {
 				// the account's links are one list, saved whole (mixins/app/Business_LinkApp.js)
 				const list = (await vm.$api.users.getLinkAppDetail()).data.data || []
-				await vm.$api.users.saveLinkAppDetail(JSON.stringify(list.filter(link => link.name !== app.raw.name)))
+				const saved = await vm.$api.users.saveLinkAppDetail(JSON.stringify(list.filter(link => link.name !== app.raw.name)))
+				// the link is still there: its monitor stays
+				if (saved?.data?.success !== 200)
+					throw new Error(saved?.data?.message || 'the link list was not saved')
 				changed()
 				await linkDeleted(vm, list.find(link => link.name === app.raw.name))
 			} catch (error) {

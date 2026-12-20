@@ -42,7 +42,9 @@ export function refresh({ force = false } = {}) {
 				fresh = false
 			})
 		}
-		readAt = Date.now()
+		// a forced read does not count: the next tick would be skipped, two minutes apart
+		if (!force)
+			readAt = Date.now()
 		const mine = ++reads
 		inFlight = read(mine).finally(() => {
 			if (mine === reads)

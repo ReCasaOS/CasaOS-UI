@@ -3,9 +3,9 @@
 // CasaOS#320: the monitor a link made follows the link when it is changed or deleted.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import business_LinkApp from '@/mixins/app/Business_LinkApp'
-import { linkDeleted, linkSaved } from '@/service/linkMonitors'
+import { linkDeleted, linkSaved, unwatchLink, watchLink } from '@/service/linkMonitors'
 import { createMonitor, deleteMonitor, listMonitors } from '@/service/monitors'
-import { resetMonitorsStatus } from '@/service/monitorsStatus'
+import { follow, refresh, resetMonitorsStatus } from '@/service/monitorsStatus'
 
 vi.mock('@/service/monitors', () => ({ listMonitors: vi.fn(), createMonitor: vi.fn(), deleteMonitor: vi.fn() }))
 
@@ -112,6 +112,40 @@ describe('a deleted link', () => {
 		await linkDeleted(box(), { ...old, monitor_id: undefined })
 		for (const route of [listMonitors, createMonitor, deleteMonitor])
 			expect(route).not.toHaveBeenCalled()
+	})
+})
+
+describe('a link changed by another session meanwhile', () => {
+	it('gets no id for the address it left: the new monitor is removed', async () => {
+		monitors()
+		createMonitor.mockResolvedValue({ id: 'n3' })
+		deleteMonitor.mockResolvedValue()
+		const vm = box({ list: [moved] })
+		expect(await watchLink(vm, { ...old, monitor_id: undefined }, 'Nas')).toBeNull()
+		expect(deleteMonitor).toHaveBeenCalledWith('n3')
+		expect(vm.list()).toEqual([moved])
+	})
+
+	it('keeps the newer id it was given', async () => {
+		monitors(mine)
+		deleteMonitor.mockResolvedValue()
+		const vm = box({ list: [{ ...moved, monitor_id: 'n2' }] })
+		await unwatchLink(vm, old)
+		expect(vm.list()[0].monitor_id).toBe('n2')
+	})
+})
+
+describe('the once-a-minute read', () => {
+	it('is not put off by a forced read', async () => {
+		vi.useFakeTimers()
+		monitors()
+		const stop = follow()
+		await vi.advanceTimersByTimeAsync(30000)
+		await refresh({ force: true })
+		await vi.advanceTimersByTimeAsync(30000)
+		expect(listMonitors).toHaveBeenCalledTimes(3)
+		stop()
+		vi.useRealTimers()
 	})
 })
 
