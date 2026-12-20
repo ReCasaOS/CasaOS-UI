@@ -163,6 +163,7 @@ describe('the windows of the Settings menu', () => {
 		'showAppAutoUpdate',
 		'showDockerCleanup',
 		'showDockerLocation',
+		'showContainerEngines',
 		'showShareAccounts',
 		'showBackupDestinations',
 		'showCloudSync',

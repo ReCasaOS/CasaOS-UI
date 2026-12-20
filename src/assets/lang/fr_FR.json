@@ -5112,5 +5112,16 @@
   "Shared with me": "Partagés avec moi",
   "Hide Shared with me": "Masquer Partagés avec moi",
   "Show Shared with me of {account}": "Afficher Partagés avec moi de {account}",
-  "\"Shared with me\" could not be shown": "« Partagés avec moi » n'a pas pu être affiché"
+  "\"Shared with me\" could not be shown": "« Partagés avec moi » n'a pas pu être affiché",
+  "Container engines": "Moteurs de conteneurs",
+  "The software that runs the containers of this box.": "Les logiciels qui font tourner les conteneurs de cette box.",
+  "Podman is only shown here for now: apps are installed on Docker.": "Podman est seulement affiché ici pour l'instant : les applications s'installent sur Docker.",
+  "Not answering": "Ne répond pas",
+  "Runs the apps": "Fait tourner les applications",
+  "What ReCasaOS cannot do with it:": "Ce que ReCasaOS ne sait pas faire avec lui :",
+  "Empty the build cache: Podman does not offer it to other programs.": "Vider le cache de construction : Podman ne le propose pas aux autres programmes.",
+  "Give a graphics card to an app: Podman ignores the request.": "Donner une carte graphique à une application : Podman ignore la demande.",
+  "Move its data to another disk: only Docker's folders can be moved.": "Déplacer ses données sur un autre disque : seuls les dossiers de Docker peuvent être déplacés.",
+  "Start apps again after a reboot: before version 6.2, Podman leaves most of them stopped.": "Relancer les applications après un redémarrage : avant la version 6.2, Podman en laisse la plupart arrêtées.",
+  "The engines could not be read: {error}": "Les moteurs n'ont pas pu être lus : {error}"
 }

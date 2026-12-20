@@ -642,6 +642,21 @@
 											</div>
 											<!-- Docker cleanup End -->
 
+											<!-- Container engines Start: the box answers the owner only -->
+											<div v-if="$store.getters.isAdmin"
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('containerEngines') }">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="engine-outline" size="is-20" />
+													{{ $t("Container engines") }}
+												</div>
+												<div class="ml-2">
+													<b-button data-container-engines rounded size="is-small" type="is-dark" @click="showContainerEngines">
+														{{ $t("Details") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Container engines End -->
+
 											<!-- Private registries Start -->
 											<div v-if="$store.getters.isAdmin && registriesAvailable"
 												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('registries') }">
@@ -1648,6 +1663,18 @@ export default {
 		showDockerCleanup() {
 			openFromSettings(this, {
 				component: defineAsyncComponent(() => import('./settings/DockerCleanupModal.vue')),
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+			})
+		},
+
+		// Docker, and Podman when it is there: versions and limits.
+		showContainerEngines() {
+			openFromSettings(this, {
+				component: defineAsyncComponent(() => import('./settings/ContainerEnginesModal.vue')),
 				hasModalCard: true,
 				trapFocus: true,
 				canCancel: ['escape'],
