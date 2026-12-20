@@ -1648,6 +1648,17 @@ describe('app card copy before an update', () => {
 		wrapper.unmount()
 	})
 
+	it('names Podman on the tile, and leaves out the copy an update never makes there', async () => {
+		let wrapper = await card({ engine: 'podman', update_without_copy: true }, owner)
+		expect(wrapper.find('[data-engine]').text()).toBe('Podman')
+		expect(document.querySelector('[data-without-copy]')).toBeNull()
+		wrapper.unmount()
+
+		wrapper = await card({}, owner)
+		expect(wrapper.find('[data-engine]').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
 	it('has nothing to go back to nor to delete without a copy', async () => {
 		const wrapper = await card({}, owner)
 		const [back, drop, without] = entries()

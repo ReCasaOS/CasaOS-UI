@@ -266,6 +266,7 @@
 							<BackupBadge v-if="backupBadge" :kind="backupBadge.kind" :title="backupBadge.title" />
 							<!-- the address it answers at on the Internet, as the core sends it -->
 							<span v-if="publicUrl" class="public-badge" :title="publicUrl">{{ $t('Public') }}</span>
+							<span v-if="item.engine === 'podman'" class="public-badge" data-engine>Podman</span>
 						</p>
 
 						<!-- beta dashboard: whether the app is up, under its name -->
@@ -644,7 +645,7 @@ export default {
 		// config_files path this host cannot reach). The project label the container
 		// itself carries is what says otherwise.
 		canRecreate() {
-			return this.isContainerApp && !this.item.compose_project
+			return this.isContainerApp && !this.item.compose_project && this.item.engine !== 'podman'
 		},
 		// Every entry of the menu is for an app CasaOS installed, except the recreate,
 		// which is refused for a container a compose project owns -- so that container
@@ -687,12 +688,13 @@ export default {
 				security: Boolean(this.vuln),
 				details: this.isContainerApp,
 				exportCompose: this.isV1App && w,
-				rebuild: w && this.isV1App,
+				rebuild: w && this.isV1App && this.item.engine !== 'podman',
 				checkUpdate: w && v2,
 				updateChecks: owner,
 				goBack: owner && Boolean(this.item.before_update),
 				dropCopy: owner && Boolean(this.item.before_update),
-				withoutCopy: owner,
+				// on Podman an update makes no copy yet: nothing to choose
+				withoutCopy: owner && this.item.engine !== 'podman',
 				releaseNotes: Boolean(this.item.release_notes),
 				recreate: w && this.canRecreate,
 				rebuildImages: w && v2 && Boolean(this.item.built) && !this.item.git,
