@@ -44,7 +44,7 @@
 									{{ $t('App Name') }}
 									<label style="color:red">*</label>
 								</template>
-								<b-input v-model="name" :disabled="disableEditName"
+								<b-input v-model="name"
 									:placeholder="$t('Customize your APP name')" max-height="120px" />
 							</b-field>
 						</VeeField>
@@ -74,7 +74,7 @@ import escape from 'lodash/escape'
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import Business_LinkApp from '@/mixins/app/Business_LinkApp'
 import Business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
-import { normalizeLinkAddress } from '@/mixins/app/linkAddress'
+import { freeLinkName, linkTitle, normalizeLinkAddress } from '@/mixins/app/linkAddress'
 import smoothReflow from '@/mixins/smoothReflow'
 import { linkSaved } from '@/service/linkMonitors'
 
@@ -83,6 +83,11 @@ export default {
 	mixins: [smoothReflow, Business_ShowNewAppTag, Business_LinkApp],
 	props: {
 		linkName: {
+			type: String,
+			default: '',
+		},
+		// the name shown, when the link was renamed
+		linkLabel: {
 			type: String,
 			default: '',
 		},
@@ -120,14 +125,11 @@ export default {
 				return this.$t('Set External Link/APP')
 			}
 		},
-		disableEditName() {
-			return !!this.linkName
-		},
 	},
 	watch: {},
 	created() {
 		this.hostname = this.linkHost || 'http://'
-		this.name = this.linkName
+		this.name = this.linkLabel || this.linkName
 		this.icon = this.linkIcon
 	},
 
@@ -167,26 +169,31 @@ export default {
 					this.isLoading = false
 					return
 				}
+				const title = this.name.trim()
 				this.hostname = hostname
 				let listLinkApp = await this.getLinkAppList()
-				const found = listLinkApp.find(item => item.name === this.name)
+				// the link being changed, whatever it is called now; a new one named as a link already there changes that one
+				const found = listLinkApp.find(item => (this.linkName ? item.name === this.linkName : linkTitle(item) === title))
 				const before = found && { ...found }
-				if (!listLinkApp.some((item) => {
-					if (item.name === this.name) {
-						item.hostname = hostname
-						item.icon = this.icon
-						delete item.status
-						return true
-					}
-					return false
-				})) {
+				if (found) {
+					found.hostname = hostname
+					found.icon = this.icon
+					delete found.status
+					// its name stays, as its place, its folder and its favorite are kept by it: only what is shown changes
+					if (title === found.name)
+						delete found.label
+					else
+						found.label = title
+				} else {
+					const name = freeLinkName(listLinkApp, title)
 					listLinkApp = listLinkApp.concat({
 						hostname,
-						name: this.name,
+						name,
+						...(name === title ? {} : { label: title }),
 						icon: this.icon,
 						app_type: 'LinkApp',
 					})
-					this.addIdToSessionStorage(this.name)
+					this.addIdToSessionStorage(name)
 				}
 				this.saveLinkApp(listLinkApp, before)
 			})

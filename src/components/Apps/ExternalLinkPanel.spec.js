@@ -10,10 +10,11 @@ import '@/plugins/vee-validate'
 vi.mock('@/service/linkMonitors', () => ({ linkSaved: vi.fn() }))
 
 // CasaOS#320: the address of a link is checked when it is saved, and saved completed, with no state
-function panel(links = []) {
+function panel(links = [], props = {}) {
 	const saveLinkAppDetail = vi.fn(() => Promise.resolve({ data: { success: 200, data: [] } }))
 	const wrapper = mount(ExternalLinkPanel, {
 		attachTo: document.body,
+		props,
 		global: {
 			plugins: [Buefy],
 			mocks: {
@@ -66,6 +67,39 @@ describe('the external link panel', () => {
 		expect(JSON.parse(saveLinkAppDetail.mock.calls[0][0])[0].monitor_id).toBe('n1')
 		expect(linkSaved).toHaveBeenCalledWith(expect.anything(), link, { ...link, hostname: 'http://nas:6000' })
 		expect(wrapper.emitted('close')).toBeTruthy()
+		wrapper.unmount()
+	})
+
+	const nas = { hostname: 'http://nas:5000', name: 'Nas', icon: '', app_type: 'LinkApp', monitor_id: 'n1' }
+
+	it('renames a link: the name it is known by stays, with its place and its monitor', async () => {
+		const { wrapper, saveLinkAppDetail } = panel([{ ...nas }], { linkName: 'Nas', linkHost: nas.hostname })
+
+		await submit(wrapper, nas.hostname, ' My NAS ')
+
+		const renamed = { ...nas, label: 'My NAS' }
+		expect(JSON.parse(saveLinkAppDetail.mock.calls[0][0])).toEqual([renamed])
+		expect(linkSaved).toHaveBeenLastCalledWith(expect.anything(), nas, renamed)
+		wrapper.unmount()
+	})
+
+	it('opens on the new name, and drops it when the first one comes back', async () => {
+		const { wrapper, saveLinkAppDetail } = panel([{ ...nas, label: 'My NAS' }], { linkName: 'Nas', linkLabel: 'My NAS', linkHost: nas.hostname })
+		expect(wrapper.vm.name).toBe('My NAS')
+
+		await submit(wrapper, nas.hostname, 'Nas')
+
+		expect(JSON.parse(saveLinkAppDetail.mock.calls[0][0])).toEqual([nas])
+		wrapper.unmount()
+	})
+
+	it('adds a link under the first name of a renamed one without touching that one', async () => {
+		const renamed = { ...nas, label: 'My NAS' }
+		const { wrapper, saveLinkAppDetail } = panel([{ ...renamed }])
+
+		await submit(wrapper, 'http://other', 'Nas')
+
+		expect(JSON.parse(saveLinkAppDetail.mock.calls[0][0])).toEqual([renamed, { hostname: 'http://other', name: 'Nas (2)', label: 'Nas', icon: '', app_type: 'LinkApp' }])
 		wrapper.unmount()
 	})
 

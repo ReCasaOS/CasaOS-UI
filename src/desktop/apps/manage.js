@@ -6,7 +6,7 @@ import escape from 'lodash/escape'
 import { dropCopyConfirm, goBackConfirm } from '@/components/Apps/beforeUpdate'
 import { DEMO, sayNotInDemo } from '@/demo.js'
 import events from '@/events/events'
-import { linkDeleted } from '@/service/linkMonitors'
+import { linkDeleted, unwatchLink, watchLink } from '@/service/linkMonitors'
 
 // what is being done now, by app and action: a second click while it runs sends nothing (the
 // Classic dashboard's isCheckingImages and its card's busy states)
@@ -342,7 +342,28 @@ export async function openLink(vm, app, changed) {
 	try {
 		const { default: ExternalLinkPanel } = await import('@/components/Apps/ExternalLinkPanel')
 		const link = app?.raw || {}
-		openWindow(vm, ExternalLinkPanel, { linkName: link.name, linkHost: link.hostname ?? link.host, linkIcon: link.icon }, { events: { updateState: changed }, canCancel: [''] })
+		openWindow(vm, ExternalLinkPanel, { linkName: link.name, linkLabel: link.label, linkHost: link.hostname ?? link.host, linkIcon: link.icon }, { events: { updateState: changed }, canCancel: [''] })
+	} catch (error) {
+		failed(vm, error)
+	}
+}
+
+/**
+ * Watching a link's address, as its card on the dashboard does (CasaOS#320).
+ * @param {object} vm the desktop
+ * @param {object} app a DesktopApp of kind 'link'
+ * @param {'watch'|'unwatch'|'monitors'} what start, stop, or open the window of the watched addresses
+ * @param {() => void} changed called when the link may have changed
+ */
+export async function setLinkWatch(vm, app, what, changed) {
+	try {
+		if (what === 'monitors') {
+			const { default: MonitorsModal } = await import('@/components/settings/MonitorsModal.vue')
+			openWindow(vm, MonitorsModal)
+			return
+		}
+		await once(`${app.ref}:watch`, () => what === 'watch' ? watchLink(vm, app.raw, app.title) : unwatchLink(vm, app.raw))
+		changed()
 	} catch (error) {
 		failed(vm, error)
 	}

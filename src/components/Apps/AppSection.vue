@@ -279,6 +279,7 @@ import events from '@/events/events'
 import { APP_STORE_LAUNCH_ID, builtinOpensInNewTab } from '@/mixins/app/appLaunchPreference'
 import business_LinkApp from '@/mixins/app/Business_LinkApp'
 import business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
+import { linkTitle } from '@/mixins/app/linkAddress'
 import { ice_i18n } from '@/mixins/base/common-i18n'
 import { assetUrl } from '@/plugins/assetUrl'
 import { openPage } from '@/router/pageTabs'
@@ -1123,7 +1124,7 @@ export default {
 				listLinkApp.forEach((item) => {
 					// linkApp does not have title.
 					item.title = {
-						en_us: item.name,
+						en_us: linkTitle(item),
 					}
 				})
 				// the virtual machines join Files where the module answers. The grid
@@ -1657,6 +1658,7 @@ export default {
 				},
 				props: {
 					linkName: item.name,
+					linkLabel: item.label,
 					linkHost: item.hostname,
 					linkIcon: item.icon,
 				},

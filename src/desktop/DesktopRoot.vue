@@ -72,9 +72,12 @@ import { createPoller } from '@/components/Stats/poller'
 import { colourOf } from '@/components/wallpaper/wallpaperUtils'
 import { sayNotInDemo } from '@/demo.js'
 import events from '@/events/events'
+import { normalizeLinkAddress } from '@/mixins/app/linkAddress'
 import { pageAddress } from '@/router/pageTabs'
 import { backupStatus, refresh as refreshBackupStatus } from '@/service/backupStatus'
-import { badgeFor } from './apps/badges'
+import { ownMonitor } from '@/service/linkMonitors'
+import { follow as followMonitors, monitorsStatus, refresh as refreshMonitors } from '@/service/monitorsStatus'
+import { badgeFor, monitorOfLink } from './apps/badges'
 import { cachedCatalog, loadCatalog } from './apps/catalog'
 import { launch, opensInTab } from './apps/launch'
 import { forgetRefusal } from './apps/refusals'
@@ -280,11 +283,13 @@ export default {
 		},
 		// the marks on each app's icon: its state and its backups (apps/badges.js)
 		badges() {
-			const context = { canWrite: this.$store.getters.canWrite, updating: this.updating, restarting: this.appUsage.restarting }
+			const context = { canWrite: this.$store.getters.canWrite, updating: this.updating, restarting: this.appUsage.restarting, t: this.$t }
 			if (this.$store.getters.canReadModule('backups') && backupStatus.ok) {
 				context.backups = backupStatus.states
-				context.t = this.$t
 			}
+			// the addresses the box watches are the owner's
+			if (this.$store.getters.isAdmin && monitorsStatus.ok)
+				context.monitors = monitorsStatus.list
 			const badges = {}
 			for (const app of this.catalog) {
 				const badge = badgeFor(app, context)
@@ -292,6 +297,10 @@ export default {
 					badges[app.ref] = badge
 			}
 			return badges
+		},
+		// a link to say the state of, for the owner: the watched addresses are read
+		followsLinks() {
+			return this.$store.getters.isAdmin === true && this.catalog.some(app => app.kind === 'link')
 		},
 		isLight() {
 			return lightMode(this.look, deviceEnv())
@@ -343,6 +352,11 @@ export default {
 		},
 	},
 	watch: {
+		// read once a minute while the page is seen, as the cards do
+		followsLinks(on) {
+			this.unfollowMonitors?.()
+			this.unfollowMonitors = on ? followMonitors() : null
+		},
 		// over the account's own wallpaper the accent follows its colour; over the night scene it is amber
 		'layout.wallpaper': { handler: 'readAccent' },
 		onScene(on) {
@@ -408,6 +422,7 @@ export default {
 		// a module installed or removed, a box that became a master: its tool comes or goes
 		this.$EventBus.$on(events.MODULES_CHANGED, this.findToolsAgain)
 		this.$EventBus.$on(events.FLEET_CHANGED, this.findToolsAgain)
+		this.$EventBus.$on(events.MONITORS_CHANGED, this.rereadMonitors)
 		this.readBackups()
 		this.noticeOsUpdate()
 		this.onResize()
@@ -531,8 +546,19 @@ export default {
 		this.$EventBus.$off(events.RELOAD_APP_LIST, this.reloadCatalog)
 		this.$EventBus.$off(events.MODULES_CHANGED, this.findToolsAgain)
 		this.$EventBus.$off(events.FLEET_CHANGED, this.findToolsAgain)
+		this.$EventBus.$off(events.MONITORS_CHANGED, this.rereadMonitors)
+		this.unfollowMonitors?.()
 	},
 	methods: {
+		rereadMonitors() {
+			return this.followsLinks && refreshMonitors({ force: true })
+		},
+		// who watches a link's address, for its menu; not before the list was read: it would be watched twice
+		watchOf(app) {
+			if (app.kind !== 'link' || !this.followsLinks || !monitorsStatus.ok || !normalizeLinkAddress(app.raw.hostname ?? app.raw.host, window.location))
+				return null
+			return ownMonitor(monitorsStatus.list, app.raw) ? 'own' : monitorOfLink(app, monitorsStatus.list) ? 'settings' : 'none'
+		},
 		addToFolder,
 		moveItem,
 		pruned(layout) {
@@ -1362,7 +1388,7 @@ export default {
 		},
 		openAppMenu(app, pos, { where, folderRef, item } = {}) {
 			this.startOpen = false
-			this.menu = { rows: appMenu(app, this.layout, { where, owner: this.$store.getters.canWrite }), x: pos.x, y: pos.y, target: { app, folderRef, item } }
+			this.menu = { rows: appMenu(app, this.layout, { where, owner: this.$store.getters.canWrite, watch: this.watchOf(app) }), x: pos.x, y: pos.y, target: { app, folderRef, item } }
 		},
 		// a click anywhere but on an icon lets go of the selected icon, as a desktop does
 		// a press outside every window leaves them: none takes the keys or a paste meant for the
@@ -1469,6 +1495,8 @@ export default {
 				case 'extra':
 					return this.manageWith(m => m.openAppExtra(this, target.app, arg, this.reloadCatalog))
 				case 'link':
+					if (['watch', 'unwatch', 'monitors'].includes(arg))
+						return this.manageWith(m => m.setLinkWatch(this, target.app, arg, this.reloadCatalog))
 					return this.manageWith(m => arg === 'remove' ? m.removeLink(this, target.app, this.reloadCatalog) : m.openLink(this, arg === 'edit' ? target.app : null, this.reloadCatalog))
 				case 'install':
 					return this.manageWith(m => m.openInstall(this, arg, this.reloadCatalog))
