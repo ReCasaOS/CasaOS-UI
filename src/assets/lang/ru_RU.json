@@ -5138,5 +5138,11 @@
   "Unreachable since {time}": "Недоступно с {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Адрес проверяет устройство, а не ваш браузер: за VPN или локальным DNS, при требовании входа (401/403) или на самом устройстве (localhost) он может казаться недоступным.",
   "Watched in Settings": "Отслеживается в Настройках",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} всё ещё под наблюдением. Удалите его в «Настройки → Мониторинг адресов»."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} всё ещё под наблюдением. Удалите его в «Настройки → Мониторинг адресов».",
+  "Files startup directory": "Files startup directory",
+  "Default directory": "Default directory",
+  "Selected directory": "Selected directory",
+  "Last opened directory": "Last opened directory",
+  "Could not save Files settings": "Could not save Files settings",
+  "Startup directory unavailable": "Startup directory unavailable"
 }

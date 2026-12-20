@@ -5138,5 +5138,11 @@
   "Unreachable since {time}": "自 {time} 起无法访问",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "检查地址的是设备，而不是您的浏览器：位于 VPN 或本地 DNS 之后、需要登录 (401/403) 或指向设备自身 (localhost) 时，可能显示为无法访问。",
   "Watched in Settings": "在设置中监控",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} 仍在监控中。请在“系统设置 → 地址监控”中删除。"
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} 仍在监控中。请在“系统设置 → 地址监控”中删除。",
+  "Files startup directory": "Files startup directory",
+  "Default directory": "Default directory",
+  "Selected directory": "Selected directory",
+  "Last opened directory": "Last opened directory",
+  "Could not save Files settings": "Could not save Files settings",
+  "Startup directory unavailable": "Startup directory unavailable"
 }

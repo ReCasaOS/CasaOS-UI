@@ -5153,5 +5153,11 @@
   "Unreachable since {time}": "Injoignable depuis {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "La box vérifie l'adresse, pas votre navigateur : derrière un VPN ou un DNS local, avec une connexion demandée (401/403) ou sur la box elle-même (localhost), elle peut paraître injoignable.",
   "Watched in Settings": "Surveillée dans les Paramètres",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} est toujours surveillée. Retirez-la dans Paramètres → Surveillance d'adresses."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} est toujours surveillée. Retirez-la dans Paramètres → Surveillance d'adresses.",
+  "Files startup directory": "Files startup directory",
+  "Default directory": "Default directory",
+  "Selected directory": "Selected directory",
+  "Last opened directory": "Last opened directory",
+  "Could not save Files settings": "Could not save Files settings",
+  "Startup directory unavailable": "Startup directory unavailable"
 }

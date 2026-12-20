@@ -5138,5 +5138,11 @@
   "Unreachable since {time}": "Utilgjengelig siden {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Det er boksen som sjekker adressen, ikke nettleseren din: bak en VPN eller lokal DNS, med krav om innlogging (401/403) eller på selve boksen (localhost) kan den vises som utilgjengelig.",
   "Watched in Settings": "Overvåkes i Innstillinger",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} overvåkes fortsatt. Fjern den under Innstillinger → Adresseovervåking."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} overvåkes fortsatt. Fjern den under Innstillinger → Adresseovervåking.",
+  "Files startup directory": "Files startup directory",
+  "Default directory": "Default directory",
+  "Selected directory": "Selected directory",
+  "Last opened directory": "Last opened directory",
+  "Could not save Files settings": "Could not save Files settings",
+  "Startup directory unavailable": "Startup directory unavailable"
 }

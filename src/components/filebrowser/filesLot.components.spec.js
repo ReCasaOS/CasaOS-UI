@@ -219,7 +219,7 @@ describe('the search of Files (CasaOS#184)', () => {
 		vm.search = { query: 'x' }
 		vm.searchText = 'x'
 		clearSearch.call(vm)
-		expect(vm.getFileList).toHaveBeenCalledWith('/DATA/Media')
+		expect(vm.getFileList).toHaveBeenCalledWith('/DATA/Media', { remember: false })
 		expect(vm.searchText).toBe('')
 
 		const event = { ctrlKey: true, key: 'k', preventDefault: vi.fn() }
