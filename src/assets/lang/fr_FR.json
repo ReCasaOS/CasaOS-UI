@@ -5149,5 +5149,8 @@
   "Unreachable since {time}": "Injoignable depuis {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "La box vérifie l'adresse, pas votre navigateur : derrière un VPN ou un DNS local, avec une connexion demandée (401/403) ou sur la box elle-même (localhost), elle peut paraître injoignable.",
   "Watched in Settings": "Surveillée dans les Paramètres",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} est toujours surveillée. Retirez-la dans Paramètres → Surveillance d'adresses."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} est toujours surveillée. Retirez-la dans Paramètres → Surveillance d'adresses.",
+  "Keep the files on the drive": "Garder les fichiers du disque",
+  "Nothing is erased: the drive becomes a storage as it is.": "Rien n'est effacé : le disque devient un stockage tel quel.",
+  "Erase the drive": "Effacer le disque"
 }

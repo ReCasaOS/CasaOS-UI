@@ -5165,5 +5165,8 @@
   "Unreachable since {time}": "Unreachable since {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.",
   "Watched in Settings": "Watched in Settings",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} is still watched. Remove it in Settings → Address monitoring."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} is still watched. Remove it in Settings → Address monitoring.",
+  "Keep the files on the drive": "Keep the files on the drive",
+  "Nothing is erased: the drive becomes a storage as it is.": "Nothing is erased: the drive becomes a storage as it is.",
+  "Erase the drive": "Erase the drive"
 }

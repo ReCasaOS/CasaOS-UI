@@ -32,8 +32,9 @@
 					rounded size="is-small" @click="renameStorage(item.path, item.name)">
 					{{ $t('Rename') }}
 				</b-button>
+				<!-- an array made outside ReCasaOS is not deleted from here: its storage is unmounted, its files stay -->
 				<b-button :disabled="isFormating || isRenaming || isExtending || isReserving" :loading="isRemoving" :type="isRemoving ? 'is-primary' : ''"
-					rounded size="is-small" @click="item.raid ? deleteRaid(item.raid.name) : removeStorage(item.disk)">
+					rounded size="is-small" @click="item.raid && item.raid.managed !== false ? deleteRaid(item.raid.name) : removeStorage(item.disk)">
 					{{ $t('Remove') }}
 				</b-button>
 			</div>
