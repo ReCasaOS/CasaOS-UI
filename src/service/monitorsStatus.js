@@ -71,8 +71,14 @@ export function follow() {
 	}
 }
 
-// A list read elsewhere (the Settings window reads its own every ten seconds) is the one the dots show at once.
-export function share(list) {
+// where the reads are: taken before a read made elsewhere, given back to share()
+export const readMark = () => reads
+
+// A list read elsewhere (the Settings window reads its own every ten seconds) is the one the dots show at once, unless a
+// read started since its own did: that one knows of a change made meanwhile.
+export function share(list, mark) {
+	if (mark !== reads)
+		return
 	reads++
 	inFlight = null
 	readAt = Date.now()

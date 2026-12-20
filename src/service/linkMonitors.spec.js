@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import business_LinkApp from '@/mixins/app/Business_LinkApp'
 import { linkDeleted, linkSaved, unwatchLink, watchLink } from '@/service/linkMonitors'
 import { createMonitor, deleteMonitor, listMonitors, updateMonitor } from '@/service/monitors'
-import { follow, monitorsStatus, refresh, resetMonitorsStatus, share } from '@/service/monitorsStatus'
+import { follow, monitorsStatus, readMark, refresh, resetMonitorsStatus, share } from '@/service/monitorsStatus'
 
 vi.mock('@/service/monitors', () => ({ listMonitors: vi.fn(), createMonitor: vi.fn(), deleteMonitor: vi.fn(), updateMonitor: vi.fn() }))
 
@@ -199,7 +199,7 @@ describe('the shared list of watched addresses', () => {
 		const late = refresh()
 		await vi.waitFor(() => expect(answer).toBeTypeOf('function'))
 		const seen = [{ id: 'n1', url: 'http://nas/', status: 'up', checked: '2026-12-20T10:00:00Z' }]
-		share(seen)
+		share(seen, readMark())
 		expect(monitorsStatus).toMatchObject({ list: seen, ok: true })
 		answer([])
 		await late
@@ -208,6 +208,16 @@ describe('the shared list of watched addresses', () => {
 		monitors()
 		await refresh({ force: true })
 		expect(monitorsStatus.list).toEqual([])
+	})
+
+	it('does not take a list read before a change made meanwhile', async () => {
+		const mark = readMark()
+		const made = [{ id: 'n2', url: 'http://wiki/' }]
+		monitors(...made)
+		// "Watch this address": the monitor is made, then the list is read again
+		await refresh({ force: true })
+		share([], mark)
+		expect(monitorsStatus.list).toEqual(made)
 	})
 })
 
