@@ -5112,5 +5112,9 @@
   "Shared with me": "Shared with me",
   "Hide Shared with me": "Hide Shared with me",
   "Show Shared with me of {account}": "Show Shared with me of {account}",
-  "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown"
+  "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown",
+  "Copy all": "Copy all",
+  "Copy failed: select the text and copy it by hand": "Copy failed: select the text and copy it by hand",
+  "{n} lines: each one may run as a command as soon as it is sent.": "{n} lines: each one may run as a command as soon as it is sent.",
+  "The terminal is not connected: nothing was sent.": "The terminal is not connected: nothing was sent."
 }

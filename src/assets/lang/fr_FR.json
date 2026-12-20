@@ -5112,5 +5112,9 @@
   "Shared with me": "Partagés avec moi",
   "Hide Shared with me": "Masquer Partagés avec moi",
   "Show Shared with me of {account}": "Afficher Partagés avec moi de {account}",
-  "\"Shared with me\" could not be shown": "« Partagés avec moi » n'a pas pu être affiché"
+  "\"Shared with me\" could not be shown": "« Partagés avec moi » n'a pas pu être affiché",
+  "Copy all": "Tout copier",
+  "Copy failed: select the text and copy it by hand": "Copie impossible : sélectionnez le texte et copiez-le à la main",
+  "{n} lines: each one may run as a command as soon as it is sent.": "{n} lignes : chacune peut s'exécuter comme une commande dès l'envoi.",
+  "The terminal is not connected: nothing was sent.": "Le terminal n'est pas connecté : rien n'a été envoyé."
 }

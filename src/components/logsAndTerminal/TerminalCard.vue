@@ -19,10 +19,58 @@
 			</template>
 			<input ref="keyFile" class="is-hidden" type="file" @change="onKeyFile">
 		</div>
+		<!-- CasaOS#373: a finger selects nothing in xterm, and has no keys to paste with -->
+		<div class="touch-bar">
+			<button class="button is-small is-dark" type="button" @click="openCopy">
+				<b-icon icon="content-copy" size="is-small"></b-icon>
+				<span>{{ $t('Copy') }}</span>
+			</button>
+			<button class="button is-small is-dark" type="button" @click="openPaste">
+				<b-icon icon="content-paste" size="is-small"></b-icon>
+				<span>{{ $t('Paste') }}</span>
+			</button>
+		</div>
 		<!-- As a console, and as ZimaOS: the terminal at once, its login inside -->
 		<div id="terminal" :class="{ 'with-bar': showKeyBar }">
 			<div id="xterm" :class="[fullscreen ? 'fullheight' : 'sheight']" class="xterm"></div>
 		</div>
+
+		<!-- real text fields: the phone's own selection and paste work in them, over plain HTTP too -->
+		<!-- v-if: a b-modal opened again while it still closes stays hidden, and its button dead -->
+		<b-modal v-if="copyDialog" v-model="copyDialog" :can-cancel="['outside']" custom-class="terminal-text-modal" has-modal-card>
+			<div class="modal-card">
+				<header class="modal-card-head b-line">
+					<h3 class="title is-5 has-text-black">{{ $t('Copy') }}</h3>
+				</header>
+				<section class="modal-card-body">
+					<!-- opens on the last lines -->
+					<textarea :aria-label="$t('Terminal')" class="textarea terminal-text" readonly rows="12" :value="copyText"
+						@vue:mounted="({ el }) => { el.scrollTop = el.scrollHeight }"></textarea>
+					<p v-if="copyFailed" class="mt-2 is-size-7 has-text-danger" role="alert">{{ $t('Copy failed: select the text and copy it by hand') }}</p>
+				</section>
+				<footer class="modal-card-foot is-flex is-justify-content-flex-end">
+					<b-button class="mr-2" rounded @click="copyDialog = false">{{ $t('Close') }}</b-button>
+					<b-button :disabled="!copyText" rounded type="is-primary" @click="copyAll">{{ $t('Copy all') }}</b-button>
+				</footer>
+			</div>
+		</b-modal>
+		<b-modal v-if="pasteDialog" v-model="pasteDialog" :can-cancel="['outside']" custom-class="terminal-text-modal" has-modal-card>
+			<div class="modal-card">
+				<header class="modal-card-head b-line">
+					<h3 class="title is-5 has-text-black">{{ $t('Paste') }}</h3>
+				</header>
+				<section class="modal-card-body">
+					<textarea v-model="pasteText" :aria-label="$t('Paste')" autocapitalize="off" autocomplete="off" autocorrect="off"
+						class="textarea terminal-text" :class="{ 'is-secret': pasteIsSecret }" rows="5" spellcheck="false"></textarea>
+					<p v-if="isVaild && pasteLines > 1" class="mt-2 is-size-7" role="status">{{ $t('{n} lines: each one may run as a command as soon as it is sent.', { n: pasteLines }) }}</p>
+					<p v-if="pasteFailed" class="mt-2 is-size-7 has-text-danger" role="alert">{{ $t('The terminal is not connected: nothing was sent.') }}</p>
+				</section>
+				<footer class="modal-card-foot is-flex is-justify-content-flex-end">
+					<b-button class="mr-2" rounded @click="pasteDialog = false">{{ $t('Cancel') }}</b-button>
+					<b-button :disabled="!pasteText" rounded type="is-primary" @click="sendPaste">{{ $t('Paste') }}</b-button>
+				</footer>
+			</div>
+		</b-modal>
 	</fullscreen>
 </template>
 
@@ -30,9 +78,12 @@
 import { AttachAddon } from '@xterm/addon-attach'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
+import copy from 'clipboard-copy'
 import qs from 'qs'
+import { markRaw } from 'vue'
 import { DEMO, sayNotInDemo } from '@/demo.js'
 import { endsKey, forgetKey, keepKey, keptKey, KEY_FILE_MAX_BYTES, keyForgettings, LOGIN_PORT_KEY, LOGIN_USER_KEY, opensFullScreen, parseLogin, startsKey } from './terminalLogin'
+import { pastedLines, terminalText } from './terminalText'
 import '@xterm/xterm/css/xterm.css'
 
 const fitAddon = new FitAddon()
@@ -74,6 +125,12 @@ export default {
 			pendingLogin: null,
 			sshPort: 22,
 			inputHandler: null,
+			copyDialog: false,
+			copyText: '',
+			copyFailed: false,
+			pasteDialog: false,
+			pasteText: '',
+			pasteFailed: false,
 		}
 	},
 	computed: {
@@ -84,6 +141,13 @@ export default {
 		showKeyBar() {
 			return !this.initWsUrl && (Boolean(this.kept) || !this.isVaild)
 		},
+		// a password, a key or its passphrase is asked for: not shown, as the prompt does not
+		pasteIsSecret() {
+			return !this.isVaild && this.step !== 'user'
+		},
+		pasteLines() {
+			return pastedLines(this.pasteText)
+		},
 		buttonIcon() {
 			return this.fullscreen ? 'fullscreen-exit' : 'fullscreen'
 		},
@@ -92,6 +156,12 @@ export default {
 	watch: {
 		showKeyBar() {
 			this.onWindowResize()
+		},
+		// nothing pasted is kept, a password least of all
+		pasteDialog(open) {
+			if (!open) {
+				this.pasteText = ''
+			}
 		},
 	},
 	mounted() {
@@ -149,6 +219,8 @@ export default {
 			this.keyName = ''
 			this.kept = keptKey()
 			this.pendingLogin = null
+			// a text meant for the shell that ended would be typed here, in clear, as the user
+			this.pasteDialog = false
 			// a console's prompt is not translated
 			this.term.write(`\r\n${CONSOLE_NAME} login${last ? ` (${last})` : ''}: `)
 			this.inputHandler?.dispose()
@@ -332,6 +404,37 @@ export default {
 			this.kept = null
 			this.term.focus()
 		},
+		openCopy() {
+			this.copyText = this.term ? terminalText(this.term) : ''
+			this.copyFailed = false
+			this.copyDialog = true
+		},
+		async copyAll() {
+			try {
+				await copy(this.copyText)
+			} catch {
+				this.copyFailed = true
+				return
+			}
+			this.copyDialog = false
+			this.$buefy.toast.open({ message: this.$t('Copied to clipboard'), type: 'is-success' })
+		},
+		openPaste() {
+			this.pasteFailed = false
+			this.pasteDialog = true
+		},
+		// as a paste from the keyboard: the login prompt reads it, then the shell
+		sendPaste() {
+			// nobody reads while a login is on its way, or once an app's shell has ended: the text stays
+			this.pasteFailed = !this.inputHandler && !(this.attach && this.socket?.readyState === WebSocket.OPEN)
+			if (this.pasteFailed) {
+				return
+			}
+			const text = this.pasteText
+			this.pasteDialog = false
+			this.term.paste(text)
+			this.term.focus()
+		},
 		toggleFullScreen() {
 			this.fullscreen = !this.fullscreen
 		},
@@ -349,7 +452,8 @@ export default {
 			term.open(document.getElementById('xterm'))
 			fitAddon.fit()
 			term.focus()
-			this.term = term
+			// raw: xterm finds its addons by identity, and through a proxy cannot dispose one
+			this.term = markRaw(term)
 			window.addEventListener('resize', this.onWindowResize)
 		},
 		// the session: the terminal talks to the socket from now on
@@ -470,6 +574,39 @@ export default {
 	}
 }
 
+.touch-bar {
+	display: none;
+	gap: 0.5rem;
+	// clear of the full screen button, at the top right
+	// a padding, not a margin, below: a tap on the bare full screen wrapper leaves full screen
+	padding: 0 2.5rem 0.5rem 0;
+
+	.button {
+		min-height: 2.75rem;
+	}
+}
+
+// a mouse selects and pastes in the terminal itself
+@media (pointer: coarse) {
+	.touch-bar {
+		display: flex;
+	}
+
+	// the last line stays on screen: the bar takes its share of the height
+	.xterm.sheight {
+		height: calc(35rem - 3.25rem);
+	}
+
+	#terminal {
+		height: calc(100% - 3.25rem);
+		min-height: calc(35rem - 3.25rem);
+
+		&.with-bar {
+			height: calc(100% - 5.5rem);
+		}
+	}
+}
+
 .key-bar {
 	min-height: 1.75rem;
 	// clear of the full screen button, at the top right
@@ -497,6 +634,28 @@ export default {
 
 	&.sheight {
 		height: 35rem;
+	}
+}
+</style>
+
+<style lang="scss">
+// above the full screen button, whose layer is 100
+.terminal-text-modal {
+	z-index: 101;
+
+	// named as deep as the rule that makes every field of a dialog one 14 px line
+	.modal-card .modal-card-body .textarea.terminal-text {
+		height: auto;
+		// a phone on its side: the buttons below stay on screen
+		max-height: calc(100dvh - 12rem);
+		min-height: 0;
+		// under 16 px, iOS zooms the page in on the field
+		font-size: 1rem;
+		font-family: Consolas, Monaco, monospace;
+
+		&.is-secret {
+			-webkit-text-security: disc;
+		}
 	}
 }
 </style>
