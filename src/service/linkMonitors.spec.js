@@ -1,0 +1,157 @@
+// @vitest-environment happy-dom
+
+// CasaOS#320: the monitor a link made follows the link when it is changed or deleted.
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import business_LinkApp from '@/mixins/app/Business_LinkApp'
+import { linkDeleted, linkSaved, unwatchLink, watchLink } from '@/service/linkMonitors'
+import { createMonitor, deleteMonitor, listMonitors } from '@/service/monitors'
+import { follow, refresh, resetMonitorsStatus } from '@/service/monitorsStatus'
+
+vi.mock('@/service/monitors', () => ({ listMonitors: vi.fn(), createMonitor: vi.fn(), deleteMonitor: vi.fn() }))
+
+const old = { name: 'Nas', hostname: 'http://nas.local', monitor_id: 'n1', app_type: 'LinkApp' }
+const moved = { ...old, hostname: 'http://nas.local:5000' }
+const mine = { id: 'n1', url: 'http://nas.local/' }
+
+function box({ isAdmin = true, list = [moved] } = {}) {
+	let saved = JSON.stringify(list)
+	return {
+		$store: { getters: { isAdmin } },
+		$t: (key, params = {}) => key.replace(/\{(\w+)\}/g, (_, name) => params[name]),
+		$buefy: { toast: { open: vi.fn() } },
+		$EventBus: { $emit: vi.fn() },
+		$api: { users: {
+			getLinkAppDetail: () => Promise.resolve({ data: { data: JSON.parse(saved) } }),
+			saveLinkAppDetail: (json) => {
+				saved = json
+				return Promise.resolve({ data: { success: 200 } })
+			},
+		} },
+		list: () => JSON.parse(saved),
+	}
+}
+const toasts = vm => vm.$buefy.toast.open.mock.calls.map(call => call[0].message)
+const monitors = (...list) => listMonitors.mockImplementation(() => Promise.resolve(list))
+
+afterEach(() => {
+	vi.resetAllMocks()
+	resetMonitorsStatus()
+})
+
+describe('a link whose address changes', () => {
+	it('has its monitor deleted and the new address watched', async () => {
+		monitors(mine)
+		deleteMonitor.mockImplementation(() => Promise.resolve(monitors()))
+		createMonitor.mockResolvedValue({ id: 'n2' })
+		const vm = box()
+		await linkSaved(vm, old, moved)
+		expect(deleteMonitor).toHaveBeenCalledWith('n1')
+		expect(createMonitor).toHaveBeenCalledWith({ name: 'Nas', url: 'http://nas.local:5000', insecure_tls: false })
+		expect(vm.list()[0].monitor_id).toBe('n2')
+		expect(toasts(vm)).toEqual([])
+	})
+
+	it('adds no second monitor for an address the Settings window already watches', async () => {
+		monitors(mine, { id: 's', url: 'http://nas.local:5000' })
+		const vm = box()
+		await linkSaved(vm, old, moved)
+		expect(deleteMonitor).toHaveBeenCalledWith('n1')
+		expect(createMonitor).not.toHaveBeenCalled()
+		expect(vm.list()[0]).not.toHaveProperty('monitor_id')
+	})
+
+	it('keeps the change and says the old address is still watched when the delete fails', async () => {
+		monitors(mine)
+		deleteMonitor.mockRejectedValue(new Error('down'))
+		const vm = box()
+		await linkSaved(vm, old, moved)
+		expect(toasts(vm)).toEqual(['http://nas.local is still watched. Remove it in Settings → Address monitoring.'])
+		expect(createMonitor).not.toHaveBeenCalled()
+		expect(vm.list()).toEqual([{ name: 'Nas', hostname: 'http://nas.local:5000', app_type: 'LinkApp' }])
+	})
+
+	it('says why when the new address is refused', async () => {
+		monitors(mine)
+		deleteMonitor.mockImplementation(() => Promise.resolve(monitors()))
+		createMonitor.mockRejectedValue(new Error('20 at most'))
+		const vm = box()
+		await linkSaved(vm, old, moved)
+		expect(toasts(vm)).toEqual(['The change could not be saved: 20 at most'])
+		expect(vm.list()[0]).not.toHaveProperty('monitor_id')
+	})
+
+	it('does nothing when the address is the same', async () => {
+		await linkSaved(box(), old, { ...old, hostname: 'http://NAS.local:80/#/x', icon: 'x' })
+		expect(listMonitors).not.toHaveBeenCalled()
+	})
+})
+
+describe('a deleted link', () => {
+	it('takes its own monitor with it', async () => {
+		monitors(mine)
+		await linkDeleted(box(), old)
+		expect(deleteMonitor).toHaveBeenCalledWith('n1')
+	})
+
+	it.each([['another address', { id: 'n1', url: 'http://else.lan' }], ['another id', { ...mine, id: 's' }]])('leaves a monitor with %s', async (_, monitor) => {
+		monitors(monitor)
+		await linkDeleted(box(), old)
+		expect(deleteMonitor).not.toHaveBeenCalled()
+	})
+
+	it('says it is still watched when the list cannot be read', async () => {
+		listMonitors.mockRejectedValue(new Error('unreadable'))
+		const vm = box()
+		await linkDeleted(vm, old)
+		expect(toasts(vm)[0]).toContain('is still watched')
+	})
+
+	it('calls no monitor route for another account, nor for a link without a monitor', async () => {
+		await linkDeleted(box({ isAdmin: false }), old)
+		await linkSaved(box({ isAdmin: false }), old, moved)
+		await linkDeleted(box(), { ...old, monitor_id: undefined })
+		for (const route of [listMonitors, createMonitor, deleteMonitor])
+			expect(route).not.toHaveBeenCalled()
+	})
+})
+
+describe('a link changed by another session meanwhile', () => {
+	it('gets no id for the address it left: the new monitor is removed', async () => {
+		monitors()
+		createMonitor.mockResolvedValue({ id: 'n3' })
+		deleteMonitor.mockResolvedValue()
+		const vm = box({ list: [moved] })
+		expect(await watchLink(vm, { ...old, monitor_id: undefined }, 'Nas')).toBeNull()
+		expect(deleteMonitor).toHaveBeenCalledWith('n3')
+		expect(vm.list()).toEqual([moved])
+	})
+
+	it('keeps the newer id it was given', async () => {
+		monitors(mine)
+		deleteMonitor.mockResolvedValue()
+		const vm = box({ list: [{ ...moved, monitor_id: 'n2' }] })
+		await unwatchLink(vm, old)
+		expect(vm.list()[0].monitor_id).toBe('n2')
+	})
+})
+
+describe('the once-a-minute read', () => {
+	it('is not put off by a forced read', async () => {
+		vi.useFakeTimers()
+		monitors()
+		const stop = follow()
+		await vi.advanceTimersByTimeAsync(30000)
+		await refresh({ force: true })
+		await vi.advanceTimersByTimeAsync(30000)
+		expect(listMonitors).toHaveBeenCalledTimes(3)
+		stop()
+		vi.useRealTimers()
+	})
+})
+
+describe('the writers of the link list', () => {
+	it('keep monitor_id, also through the former shape', async () => {
+		const links = business_LinkApp.methods.transferLinkAppList([{ name: 'a', type: 'LinkApp', host: 'http://a', monitor_id: 'n1' }, { ...old }])
+		expect(links.map(link => link.monitor_id)).toEqual(['n1', 'n1'])
+	})
+})

@@ -27,6 +27,7 @@ export const SETTINGS_ROWS = [
 	{ id: 'folderSync', category: 'storage', label: 'Folder sync', keywords: 'sync cloud' },
 	{ id: 'dockerData', category: 'docker', label: 'Docker data', keywords: 'docker' },
 	{ id: 'dockerCleanup', category: 'docker', label: 'Docker cleanup', keywords: 'docker prune' },
+	{ id: 'containerEngines', category: 'docker', label: 'Container engines', keywords: 'docker podman' },
 	{ id: 'registries', category: 'docker', label: 'Private registries', keywords: 'docker registry' },
 	{ id: 'globalVariables', category: 'docker', label: 'Global variables', keywords: 'env' },
 	{ id: 'appAutoUpdate', category: 'docker', label: 'Automatic app updates', keywords: 'update' },

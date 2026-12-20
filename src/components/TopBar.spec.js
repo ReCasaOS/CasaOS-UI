@@ -1518,13 +1518,13 @@ describe('the settings categories', () => {
 		}
 	})
 
-	it('keeps all 41 rows, each in one category', () => {
+	it('keeps all 42 rows, each in one category', () => {
 		// the dashboard style row draws its own (DashboardStyleRow.vue)
 		const rows = panel.match(/class="[^"]*\b_row\b[^"]*"/g)
-		expect(rows).toHaveLength(40)
+		expect(rows).toHaveLength(41)
 		expect(panel).toContain('<DashboardStyleRow')
 		const perCategory = Object.fromEntries(sections.map(({ id }) => [id, (sectionText(id).match(/class="[^"]*\b_row\b[^"]*"/g) ?? []).length]))
-		expect(perCategory).toEqual({ display: 13, system: 7, storage: 2, docker: 6, accounts: 4, monitoring: 3, updates: 5 })
+		expect(perCategory).toEqual({ display: 13, system: 7, storage: 2, docker: 7, accounts: 4, monitoring: 3, updates: 5 })
 	})
 
 	it('shows an account only its own rows of Display', () => {
@@ -1591,7 +1591,7 @@ describe('the settings categories', () => {
 			expect(sectionText(category), id).toContain(binding)
 		}
 		// and no row of the panel is left out of the search
-		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(41)
+		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(42)
 	})
 
 	it('shows every category while searching, and no tab as the open one', () => {
