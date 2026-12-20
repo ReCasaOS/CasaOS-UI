@@ -5142,6 +5142,6 @@
   "The engines could not be read: {error}": "The engines could not be read: {error}",
   "Add Podman": "Add Podman",
   "Adding Podman...": "Adding Podman...",
-  "Adds Podman beside Docker (experimental). Docker restarts once: the apps stop for a moment, then run on Docker as before.": "Adds Podman beside Docker (experimental). Docker restarts once: the apps stop for a moment, then run on Docker as before.",
+  "Adds Podman beside Docker (experimental). Docker and your apps keep running.": "Adds Podman beside Docker (experimental). Docker and your apps keep running.",
   "Podman was not added.": "Podman was not added."
 }

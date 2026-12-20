@@ -42,7 +42,7 @@
 			</div>
 
 			<div v-if="podman && (offered || running || failed)" class="settings-card" data-podman>
-				<p class="is-size-7">{{ $t('Adds Podman beside Docker (experimental). Docker restarts once: the apps stop for a moment, then run on Docker as before.') }}</p>
+				<p class="is-size-7">{{ $t('Adds Podman beside Docker (experimental). Docker and your apps keep running.') }}</p>
 				<p v-if="running" class="mt-2" data-podman-running role="status">
 					<b-icon custom-class="mdi-spin" icon="loading" size="is-small" />
 					{{ $t('Adding Podman...') }}
@@ -80,7 +80,6 @@ const LIMITS = {
 // Why the job did not start. Any other failure is said by its log.
 const REFUSALS = {
 	maintenance: 'Another update is running on this box. Try again when it is over.',
-	apps: 'Some apps are busy right now, or ReCasaOS could not check. Try again in a few minutes.',
 }
 const POLL_MS = 2000
 

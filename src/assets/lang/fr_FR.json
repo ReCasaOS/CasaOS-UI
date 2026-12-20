@@ -5126,6 +5126,6 @@
   "The engines could not be read: {error}": "Les moteurs n'ont pas pu être lus : {error}",
   "Add Podman": "Ajouter Podman",
   "Adding Podman...": "Ajout de Podman en cours...",
-  "Adds Podman beside Docker (experimental). Docker restarts once: the apps stop for a moment, then run on Docker as before.": "Ajoute Podman à côté de Docker (expérimental). Docker redémarre une fois : les applications s'arrêtent un instant, puis tournent sur Docker comme avant.",
+  "Adds Podman beside Docker (experimental). Docker and your apps keep running.": "Ajoute Podman à côté de Docker (expérimental). Docker et vos applications continuent de tourner.",
   "Podman was not added.": "Podman n'a pas été ajouté."
 }

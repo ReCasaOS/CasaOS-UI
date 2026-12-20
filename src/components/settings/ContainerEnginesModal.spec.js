@@ -86,7 +86,7 @@ describe('the container engines window', () => {
 			podmanStatus.mockResolvedValueOnce(idle)
 			addPodman.mockResolvedValue(running)
 			const wrapper = await open()
-			expect(wrapper.find('[data-podman]').text()).toContain('Docker restarts once')
+			expect(wrapper.find('[data-podman]').text()).toContain('your apps keep running')
 
 			await wrapper.find('[data-podman-add]').trigger('click')
 			await flushPromises()
@@ -106,11 +106,11 @@ describe('the container engines window', () => {
 
 		it('says why it was refused, and that it failed, with the log', async () => {
 			podmanStatus.mockResolvedValue(idle)
-			addPodman.mockRejectedValue({ response: { status: 409, data: { data: { error_code: 'apps' } } } })
+			addPodman.mockRejectedValue({ response: { status: 409, data: { data: { error_code: 'maintenance' } } } })
 			const wrapper = await open()
 			await wrapper.find('[data-podman-add]').trigger('click')
 			await flushPromises()
-			expect(wrapper.find('[data-podman-failure]').text()).toContain('Some apps are busy')
+			expect(wrapper.find('[data-podman-failure]').text()).toContain('Another update is running')
 
 			podmanStatus.mockResolvedValue({ ...idle, state: 'failed', error_code: 'install', log: 'E: no network' })
 			const again = await open()
