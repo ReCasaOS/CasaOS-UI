@@ -78,7 +78,7 @@
             .more-btn {
                 width: 30px;
                 height: 30px;
-                background-color: $primary;
+                background-color: var(--casa-accent);
                 border-radius: 32px;
                 display: flex;
                 justify-content: center;
@@ -461,7 +461,7 @@
                     transition: color 0.2s, background-color 0.2s;
 
                     &:hover {
-                        color: $primary;
+                        color: var(--casa-accent);
                         border-radius: 4px;
                         background-color: var(--casa-primary-tint);
                     }
@@ -528,7 +528,7 @@
 #selection {
     position: absolute;
     background: rgba(34, 118, 243, 0.2);
-    border: $primary 1px solid;
+    border: var(--casa-accent) 1px solid;
     width: 0px;
     height: 0px;
     overflow: hidden;
@@ -625,7 +625,7 @@
         .upload-icon {
             width: 72px;
             height: 72px;
-            background-color: $primary;
+            background-color: var(--casa-accent);
             border-radius: 72px;
             margin: 0 auto 2rem auto;
             display: flex;
@@ -662,18 +662,18 @@
         transition: all 0.3s !important;
 
         &:hover {
-            border: 2px solid #2276f3 !important;
+            border: 2px solid var(--casa-accent-mark) !important;
         }
     }
 
     input[type=checkbox]:checked+.check {
-        border: 2px solid #2276f3 !important;
+        border: 2px solid var(--casa-accent-mark) !important;
     }
 
     .part {
         input[type=checkbox]+.check {
-            border: 2px solid #2276f3 !important;
-            background: #2276f3 url("data:image/svg+xml;utf8,%3C?xml version='1.0' encoding='UTF-8'?%3E%3C!DOCTYPE svg PUBLIC '-//W3C//DTD SVG 1.1//EN' 'http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd'%3E%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' version='1.1' width='15' height='15' viewBox='0 0 24 24'%3E %3Cpath fill='%23ffffff' d='M19,13H5V11H19V13Z' /%3E%3C/svg%3E") no-repeat center center !important;
+            border: 2px solid var(--casa-accent-mark) !important;
+            background: var(--casa-accent-mark) url("data:image/svg+xml;utf8,%3C?xml version='1.0' encoding='UTF-8'?%3E%3C!DOCTYPE svg PUBLIC '-//W3C//DTD SVG 1.1//EN' 'http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd'%3E%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' version='1.1' width='15' height='15' viewBox='0 0 24 24'%3E %3Cpath fill='%23ffffff' d='M19,13H5V11H19V13Z' /%3E%3C/svg%3E") no-repeat center center !important;
         }
     }
 
@@ -995,7 +995,7 @@
                 }
 
                 &:hover {
-                    color: $primary;
+                    color: var(--casa-accent);
                 }
             }
         }
@@ -1029,7 +1029,7 @@
                         bottom: 4px;
                         height: 2px;
                         width: 100%;
-                        background-color: $primary;
+                        background-color: var(--casa-accent);
                     }
                 }
 

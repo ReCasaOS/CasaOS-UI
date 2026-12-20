@@ -2367,7 +2367,7 @@ export default {
     box-shadow: none;
     padding: 0.375rem 0.75rem;
     border-radius: 0.5rem;
-    font-family: $family-sans-serif;
+    font-family: var(--casa-font);
     font-style: normal;
     line-height: 1.25rem;
     font-feature-settings: 'pnum' on, 'lnum' on;

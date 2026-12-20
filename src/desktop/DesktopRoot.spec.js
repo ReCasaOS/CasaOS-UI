@@ -519,6 +519,25 @@ describe('the desktop', { timeout: 20000 }, () => {
 		expect(root).toEqual(expect.arrayContaining(['is-big-text', 'is-high-contrast', 'is-light']))
 	})
 
+	// CasaOS#342
+	it('dresses the windows and the pages in its look, and keeps it for the next load', async () => {
+		const { wrapper } = mountDesktop({ saved: { ...emptyLayout(), theme: 'dusk' } })
+		expect(localStorage.getItem('recasaos.desktop.skin')).toBeNull()
+		await flushPromises()
+		expect(document.documentElement.dataset.desk).toBe('dusk')
+		wrapper.vm.change({ ...wrapper.vm.layout, theme: 'daylight' })
+		wrapper.vm.setLook({ ...wrapper.vm.look, highContrast: true })
+		await flushPromises()
+		expect(localStorage.getItem('recasaos.desktop.skin')).toBe('daylight+contrast')
+
+		// a tab left open after its account signed out dresses nothing
+		localStorage.setItem('user', JSON.stringify({ username: 'bob' }))
+		localStorage.removeItem('recasaos.desktop.skin')
+		wrapper.vm.change({ ...wrapper.vm.layout, theme: 'aurora' })
+		await flushPromises()
+		expect(localStorage.getItem('recasaos.desktop.skin')).toBeNull()
+	})
+
 	it('opens the account\'s start app once when it signs in', async () => {
 		sessionStorage.clear()
 		const saved = { ...emptyLayout(), startApp: 'jellyfin', openIn: { default: 'window', apps: {} } }

@@ -277,8 +277,8 @@ export default {
 		color: var(--casa-text-hint);
 
 		&.is-success {
-			background: rgba($primary, 0.12);
-			color: $primary;
+			background: rgb(var(--casa-accent-rgb) / 0.12);
+			color: var(--casa-accent);
 		}
 
 		&.is-warning {
@@ -425,8 +425,8 @@ export default {
 		font-weight: 600;
 
 		&.is-open {
-			border-color: $primary;
-			background: rgba($primary, 0.12);
+			border-color: var(--casa-accent);
+			background: rgb(var(--casa-accent-rgb) / 0.12);
 		}
 	}
 
