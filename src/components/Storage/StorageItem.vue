@@ -24,15 +24,15 @@
 
 			<div v-if="!item.isSystem && !item.isMergeSource && !item.snapraid" class="is-flex is-flex-wrap-wrap is-gap-1">
 				<!-- one disk of a Btrfs mirror is never formatted alone: the mirror is deleted whole -->
-				<b-button v-if="item.raid?.engine !== 'btrfs'" :disabled="isRemoving || isRenaming || isExtending" :loading="isFormating" :type="isFormating ? 'is-primary' : ''"
+				<b-button v-if="item.raid?.engine !== 'btrfs'" :disabled="isRemoving || isRenaming || isExtending || isReserving" :loading="isFormating" :type="isFormating ? 'is-primary' : ''"
 					rounded size="is-small" @click="formatStorage(item.path, item.mount_point)">
 					{{ $t('Format') }}
 				</b-button>
-				<b-button :disabled="isFormating || isRemoving || isExtending" :loading="isRenaming" :type="isRenaming ? 'is-primary' : ''"
+				<b-button :disabled="isFormating || isRemoving || isExtending || isReserving" :loading="isRenaming" :type="isRenaming ? 'is-primary' : ''"
 					rounded size="is-small" @click="renameStorage(item.path, item.name)">
 					{{ $t('Rename') }}
 				</b-button>
-				<b-button :disabled="isFormating || isRenaming || isExtending" :loading="isRemoving" :type="isRemoving ? 'is-primary' : ''"
+				<b-button :disabled="isFormating || isRenaming || isExtending || isReserving" :loading="isRemoving" :type="isRemoving ? 'is-primary' : ''"
 					rounded size="is-small" @click="item.raid ? deleteRaid(item.raid.name) : removeStorage(item.disk)">
 					{{ $t('Remove') }}
 				</b-button>
@@ -49,17 +49,26 @@
 				<b>{{ renderSize(item.availSize) }}</b> <span class="_has-text-gray">{{ $t('free of {total}', { total: renderSize(item.size) }) }}</span>
 			</p>
 			<!-- ext4 keeps part of the blocks for root: said from size - used - free, no disk read -->
-			<p v-if="reserved" class="is-size-7 _has-text-gray">
-				{{ reserved.atLeast ? $t('Reserved for the system: at least {size} ({percent} %)', { size: renderSize(reserved.bytes), percent: reserved.percent }) : $t('Reserved for the system: {size} ({percent} %)', { size: renderSize(reserved.bytes), percent: reserved.percent }) }}
+			<div v-if="reserved && (reserved.bytes > 0 || item.reservedSettable)" class="_reserved is-size-7 _has-text-gray is-flex is-align-items-center is-flex-wrap-wrap is-gap-1">
+				{{ !reserved.bytes && !reserved.atLeast ? $t('Reserved for the system: nothing') : reserved.atLeast ? $t('Reserved for the system: at least {size} ({percent} %)', { size: renderSize(reserved.bytes), percent: reserved.percent }) : $t('Reserved for the system: {size} ({percent} %)', { size: renderSize(reserved.bytes), percent: reserved.percent }) }}
 				<b-tooltip :label="$t('Space ext4 keeps for root. Useful on the system disk, often not needed on a data disk.')" append-to-body>
 					<b-icon class="_hint" icon="question-outline" pack="casa" size="is-small" />
 				</b-tooltip>
-			</p>
+				<!-- only where the box says it can be changed: an older LocalStorage does not say it, nor does it for the system disk -->
+				<b-dropdown v-if="item.reservedSettable" :disabled="isReserving || isFormating || isRemoving || isRenaming || isExtending" append-to-body aria-role="list">
+					<template #trigger>
+						<b-button :loading="isReserving" rounded size="is-small">{{ $t('Change') }}</b-button>
+					</template>
+					<b-dropdown-item v-for="percent in reservedChoices" :key="percent" aria-role="listitem" @click="confirmReserved(percent)">
+						{{ percent }} %<template v-if="isReservedNow(percent)"> · {{ $t('current') }}</template>
+					</b-dropdown-item>
+				</b-dropdown>
+			</div>
 			<!-- room left in the LVM volume group of this storage: said even where the box will not take it, then with the reason -->
 			<p v-if="lvmRoom" class="_lvm is-size-7 mt-2 is-flex is-align-items-center is-flex-wrap-wrap is-gap-1">
 				<!-- with nothing left in the group, the room is in the volume itself: an extension that stopped before the filesystem grew -->
 				<span><b>{{ renderSize(item.lvm.room) }}</b> <span class="_has-text-gray">{{ item.lvm.group_free > 0 ? $t('unused in the volume group {group}', { group: item.lvm.group }) : $t('of its volume not used by the filesystem yet') }}</span></span>
-				<b-button v-if="item.lvm.extendable" :disabled="isFormating || isRemoving || isRenaming" :loading="isExtending" class="ml-auto" rounded size="is-small" type="is-link" @click="confirmExtend">{{ $t('Use this space') }}</b-button>
+				<b-button v-if="item.lvm.extendable" :disabled="isFormating || isRemoving || isRenaming || isReserving" :loading="isExtending" class="ml-auto" rounded size="is-small" type="is-link" @click="confirmExtend">{{ $t('Use this space') }}</b-button>
 				<span v-else-if="lvmRefusal(item.lvm.refusal)" class="_has-text-gray">· {{ lvmRefusal(item.lvm.refusal) }}</span>
 			</p>
 			<!-- a logical volume on an array: the array is larger than this filesystem because of the volume group, not after a reshape, and its "use the new space" has nothing to grow -->
@@ -92,6 +101,8 @@ export default {
 			isRemoving: false,
 			isRenaming: false,
 			isExtending: false,
+			isReserving: false,
+			reservedChoices: [0, 1, 2, 5],
 		}
 	},
 	computed: {
@@ -279,6 +290,63 @@ export default {
 			} finally {
 				this.isExtending = false
 				// read again either way: an extension that stopped halfway still has room to show
+				this.$emit('getDiskList')
+			}
+		},
+
+		// a hint only, worked out from rounded figures: every choice stays open. A full filesystem shows less than it keeps: nothing is marked then
+		isReservedNow(percent) {
+			return !this.reserved.atLeast && this.reserved.percent === percent && (percent > 0 || this.reserved.bytes === 0)
+		},
+
+		confirmReserved(percent) {
+			// kept from here on: the list can be read again under the open dialog, and what is confirmed is the disk it names
+			const { uuid, name } = this.item
+			const { bytes, atLeast } = this.reserved
+			const change = bytes - Number(this.item.size) * percent / 100
+			const size = this.renderSize(Math.abs(change))
+			const lines = [
+				atLeast
+					? this.$t('This storage is full, so the space it gains or loses cannot be worked out.')
+					: change > 0 ? this.$t('About {size} more will be free for your files.', { size }) : this.$t('About {size} less will be free for your files.', { size }),
+				this.$t('Nothing is erased and the storage stays usable meanwhile.'),
+			]
+			if (percent === 0)
+				lines.push(this.$t('With 0 %, nothing is kept back when the disk fills up. That suits a SnapRAID parity disk; 1 % is safer for a data disk.'))
+			this.$buefy.dialog.confirm({
+				title: this.$t('Reserve {percent} % on {name}?', { percent, name }), // shown as text, unlike the message
+				message: escape(lines.join(' ')),
+				confirmText: this.$t('Change'),
+				cancelText: this.$t('Cancel'),
+				trapFocus: true,
+				onConfirm: () => this.setReserved(percent, uuid, name),
+			})
+		},
+
+		// why the box leaves the reserve of a filesystem alone (LocalStorage's words), '' for one it gives no reason for
+		reservedRefusal(reason) {
+			return {
+				system: this.$t('The system uses this storage: its reserved space is not changed from here.'),
+				read_only: this.$t('This storage is read-only. Check the disk first.'),
+				ambiguous: this.$t('Two disks have the same identifier (a cloned disk). Unplug one of them first.'),
+				snapraid_job: this.$t('SnapRAID is working on this disk. Try again when it is done.'),
+				busy: this.$t('Another operation is running on this disk.'),
+				not_ext: this.$t('This storage has changed since it was shown. Look at the list again.'),
+				not_data: this.$t('This storage has changed since it was shown. Look at the list again.'),
+				unreadable: this.$t('This storage has changed since it was shown. Look at the list again.'),
+			}[reason] || ''
+		},
+
+		async setReserved(percent, uuid, name) {
+			this.isReserving = true
+			try {
+				await this.$api.storage.setReserved(uuid, percent)
+				this.$buefy.toast.open({ message: escape(this.$t('{name} now reserves {percent} %.', { name, percent })), type: 'is-success' })
+			} catch (e) {
+				const data = e?.response?.data
+				this.$buefy.toast.open({ duration: 5000, message: escape(this.reservedRefusal(e?.response?.status === 400 ? 'unreadable' : data?.data) || data?.message || String(e)), type: 'is-danger' })
+			} finally {
+				this.isReserving = false
 				this.$emit('getDiskList')
 			}
 		},

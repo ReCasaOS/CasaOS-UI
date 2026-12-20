@@ -50,7 +50,7 @@
 								<raid-status :array="array" @changed="getDiskList"></raid-status>
 							</div>
 							<template v-if="storageData.length">
-								<storage-item v-for="(item, index) in storageData" :key="`storage${index}`" :item="item"
+								<storage-item v-for="item in storageData" :key="`${item.path}:${item.mount_point}`" :item="item"
 									@getDiskList="getDiskList"></storage-item>
 							</template>
 							<div v-else-if="!unmountedArrays.length" class="has-text-centered has-text-grey-light mt-6">
@@ -533,6 +533,7 @@ export default {
 						diskModel: storage.diskModel,
 						disk: storage.disk,
 						persistedIn: storage.persisted_in,
+						reservedSettable: !!storage.reserved_settable,
 						raid: raidOfStorage(raidByPath, raidByMount, storage),
 						lvm: lvmByPath[storage.path],
 						isMergeSource: storage.diskName !== 'System' && mergeConbinations.some(item => item.uuid === storage.uuid),
