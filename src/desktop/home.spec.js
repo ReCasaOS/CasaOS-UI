@@ -35,6 +35,17 @@ describe('switching the dashboard', () => {
 	})
 })
 
+describe('leaving Desktop mode', () => {
+	it('gives the windows the device\'s theme again', () => {
+		localStorage.setItem('recasaos.desktop.skin', 'aurora')
+		const $store = { commit: vi.fn() }
+		desktopHome.watch.leftDesktop.call({ $store }, false)
+		expect(localStorage.getItem('recasaos.desktop.skin')).toBe('aurora')
+		desktopHome.watch.leftDesktop.call({ $store }, true)
+		expect(localStorage.getItem('recasaos.desktop.skin')).toBeNull()
+	})
+})
+
 describe('which dashboard the home page shows', () => {
 	it('shows the desktop to a signed-in account that chose it', () => {
 		expect(isDesktop('alice', { dashboard_style: 'desktop' })).toBe(true)

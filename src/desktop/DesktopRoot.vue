@@ -73,6 +73,7 @@ import { colourOf } from '@/components/wallpaper/wallpaperUtils'
 import { sayNotInDemo } from '@/demo.js'
 import events from '@/events/events'
 import { normalizeLinkAddress } from '@/mixins/app/linkAddress'
+import { setDesk } from '@/mixins/app/themePreference'
 import { pageAddress } from '@/router/pageTabs'
 import { backupStatus, refresh as refreshBackupStatus } from '@/service/backupStatus'
 import { ownMonitor } from '@/service/linkMonitors'
@@ -247,6 +248,10 @@ export default {
 		blocked() {
 			return this.wide ? new Set(Object.values(this.blockRects).flatMap(cellsUnder)) : new Set()
 		},
+		// what the windows and the pages in frames wear; null until the layout is read
+		skin() {
+			return this.loaded ? [this.layout.theme, this.look.highContrast] : null
+		},
 		// whether the drawn scene covers the dashboard's wallpaper; null until the layout is read
 		onScene() {
 			return this.loaded ? this.layout.wallpaper === 'scene' : null
@@ -359,6 +364,11 @@ export default {
 		},
 		// over the account's own wallpaper the accent follows its colour; over the night scene it is amber
 		'layout.wallpaper': { handler: 'readAccent' },
+		// the dashboard's windows and the pages in frames wear the desktop's look (CasaOS#342)
+		skin(skin) {
+			if (skin && signedInAs(this.username))
+				setDesk(...skin)
+		},
 		onScene(on) {
 			// not from a tab left open after its account signed out: nothing would forget it again
 			if (on !== null && signedInAs(this.username))

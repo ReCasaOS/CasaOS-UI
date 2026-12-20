@@ -52,6 +52,7 @@ async function needInit() {
 			store.commit('SET_INIT_KEY', userStatusRes.data.data.key)
 			store.commit('SET_FIRST_ADMIN', userStatusRes.data.data.first_admin)
 			forgetTokens()
+			forgetDesktop()
 			return true
 		} else {
 			return false

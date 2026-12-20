@@ -90,8 +90,8 @@ export default {
 		color: var(--casa-text-hint);
 
 		&.is-passed {
-			background: rgba($primary, 0.12);
-			color: $primary;
+			background: rgb(var(--casa-accent-rgb) / 0.12);
+			color: var(--casa-accent);
 		}
 
 		&.is-failed {

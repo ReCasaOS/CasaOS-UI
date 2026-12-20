@@ -141,7 +141,7 @@ export default {
 	}
 
 	&:focus-visible {
-		outline: 2px solid $primary;
+		outline: 2px solid var(--casa-accent);
 	}
 }
 

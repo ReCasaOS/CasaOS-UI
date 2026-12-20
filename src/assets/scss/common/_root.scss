@@ -51,7 +51,7 @@ html[data-theme='dark'] {
 body,
 html {
     overflow: hidden;
-    font-family: $family-sans-serif;
+    font-family: var(--casa-font);
 }
 
 

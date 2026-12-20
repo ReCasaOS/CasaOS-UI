@@ -143,11 +143,11 @@
 }
 
 .tabs li.is-active a {
-	color: #2276f3;
-	border-bottom-color: #2276f3;
+	color: var(--casa-accent-mark);
+	border-bottom-color: var(--casa-accent-mark);
 
 	&:focus {
-		border-bottom-color: #2276f3;
+		border-bottom-color: var(--casa-accent-mark);
 	}
 }
 
@@ -167,16 +167,16 @@
 }
 
 .pagination-link.is-current {
-	background-color: $primary;
-	border-color: $primary;
-	color: #fff;
+	background-color: var(--casa-accent);
+	border-color: var(--casa-accent);
+	color: var(--casa-on-accent);
 }
 
 a.dropdown-item.is-active,
 .dropdown .dropdown-menu .has-link a.is-active,
 button.dropdown-item.is-active {
-	background-color: $primary;
-	color: #fff;
+	background-color: var(--casa-accent);
+	color: var(--casa-on-accent);
 }
 
 // Tooltip
@@ -197,12 +197,12 @@ button.dropdown-item.is-active {
 .v-step {
 	border-radius: 10px !important;
 	box-shadow: 0 0.5em 1em -0.125em rgba(10, 10, 10, 0.1), 0 0px 0 1px rgba(10, 10, 10, 0.02) !important;
-	background-color: $primary !important;
+	background-color: var(--casa-accent) !important;
 
 	.v-step__header {
 		border-top-left-radius: 10px !important;
 		border-top-right-radius: 10px !important;
-		background-color: $primary-dark !important;
+		background-color: var(--casa-accent-strong) !important;
 	}
 
 	.v-step__content {

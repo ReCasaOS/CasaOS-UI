@@ -185,6 +185,7 @@ describe('the update choices of an app', () => {
 	it('offers the copy\'s two entries to an owner, only for an app that has a copy', () => {
 		expect(rows({ ...v2, before_update: true })).toEqual(['updates:checks', 'updates:goBack', 'updates:dropCopy', 'updates:withoutCopy'])
 		expect(rows(v2)).toEqual(['updates:checks', 'updates:withoutCopy'])
+		expect(rows({ ...v2, engine: 'podman', update_without_copy: true })).toEqual(['updates:checks'])
 		expect(rows({ ...v2, before_update: true }, { write: true, admin: false })).toEqual([])
 	})
 

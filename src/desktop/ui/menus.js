@@ -148,7 +148,8 @@ function updateRows(item, { write, admin }) {
 	return [
 		...(owner ? [row(item.update_checks_off ? 'Check for updates again' : 'Do not check for updates', 'checks')] : []),
 		...(owner && item.before_update ? [row('Go back to the version before', 'goBack'), row('Delete the copy before the update', 'dropCopy')] : []),
-		...(owner ? [row(item.update_without_copy ? 'Update with a copy again' : 'Update without a copy', 'withoutCopy')] : []),
+		// on Podman an update makes no copy yet: nothing to choose
+		...(owner && item.engine !== 'podman' ? [row(item.update_without_copy ? 'Update with a copy again' : 'Update without a copy', 'withoutCopy')] : []),
 		...(item.release_notes ? [row('Release notes', 'notes')] : []),
 		...(write && v2 && item.built && !item.git ? [row('Rebuild images', 'rebuild')] : []),
 	]
