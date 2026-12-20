@@ -40,7 +40,8 @@ export default {
 	display: flex;
 	height: 100%;
 
-	:deep(.modal-card) {
+	// the panel's own card, not the dialogs the terminal opens
+	> .modal-card {
 		width: 100%;
 		max-width: none;
 		height: 100%;
@@ -52,6 +53,11 @@ export default {
 	// the terminal takes what the tab leaves it
 	:deep(.xterm.sheight) {
 		height: calc(100vh - 9rem);
+
+		// less the Copy and Paste buttons
+		@media (pointer: coarse) {
+			height: calc(100vh - 12.25rem);
+		}
 	}
 }
 </style>
