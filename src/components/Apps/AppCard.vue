@@ -334,7 +334,7 @@ import { copyRoomSentence } from '@/components/Apps/updateAll'
 import BackupBadge from '@/components/backup/BackupBadge.vue'
 import { badgeOfApp } from '@/components/backup/backupStatus'
 import cTooltip from '@/components/basicComponents/tooltip/tooltip.vue'
-import { monitorReading, since } from '@/components/dashboard/healthTiles'
+import { linkReading } from '@/components/dashboard/healthTiles'
 import { FLEET_APP_NAME, openFleet } from '@/components/Fleet/entry'
 import { hasLogs, LOGS_APP_NAME, openLogs } from '@/components/Logs/entry'
 import ShareAppModal from '@/components/PublicShare/ShareAppModal.vue'
@@ -626,15 +626,7 @@ export default {
 		},
 		// what the box last read of a watched link; a link it does not watch is only a link
 		linkState() {
-			if (!this.monitor)
-				return this.$t('Link')
-			// the level the Addresses panel gives, so both say the same of a failed read
-			const reading = monitorReading(this.monitor, (key, params) => this.$t(key, params))
-			if (reading.level === 'danger') {
-				const time = since(this.monitor.since, Date.now())
-				return time ? this.$t('Unreachable since {time}', { time }) : this.$t('Unreachable')
-			}
-			return reading.level === 'ok' ? this.$t('Online') : reading.level === 'none' ? this.$t('Pending') : reading.text
+			return this.monitor ? linkReading(this.monitor, (key, params) => this.$t(key, params)).text : this.$t('Link')
 		},
 		// The recreate endpoint takes a raw container ID and knows nothing of compose:
 		// run on a container of a compose app it would clone that container out of the

@@ -1,3 +1,5 @@
+// @vitest-environment happy-dom
+
 import { describe, expect, it } from 'vitest'
 import { badgeFor } from './badges'
 
@@ -30,6 +32,22 @@ describe('the badge on an app\'s icon', () => {
 		expect(badgeFor(app(), { ...none, backups })).toEqual({ backup: { kind: 'failed', title: 'Backup failed: disk full' } })
 		expect(badgeFor(app({ status: 'stopped' }), { ...none, backups })).toMatchObject({ kind: 'stopped', backup: { kind: 'failed' } })
 		expect(badgeFor(app({ ref: 'frigate' }), { ...none, backups })).toBe(null)
+	})
+
+	it('says whether the address of a watched link answers, to the owner', () => {
+		const t = key => key
+		const link = { ref: 'link:nas', kind: 'link', title: 'Nas', raw: { name: 'nas', hostname: 'http://NAS:80' } }
+		const seen = extra => badgeFor(link, { ...none, t, monitors: [{ id: 'm1', url: 'http://nas/', checked: '2026-12-20T10:00:00Z', ...extra }] })
+		expect(seen({ status: 'up', code: 200, ms: 5 })).toEqual({ kind: 'link-ok', said: 'Online' })
+		// its own monitor, not an earlier one of the same address made in Settings
+		const twice = [{ id: 'other', url: 'http://nas/', checked: '2026-12-20T10:00:00Z', status: 'down' }, { id: 'm1', url: 'http://nas/', checked: '2026-12-20T10:00:00Z', status: 'up', code: 200 }]
+		expect(badgeFor({ ...link, raw: { ...link.raw, monitor_id: 'm1' } }, { ...none, t, monitors: twice }).kind).toBe('link-ok')
+		expect(seen({ status: 'down', since: '' })).toEqual({ kind: 'link-danger', said: 'Unreachable' })
+		expect(seen({ status: 'up', code: 500, error: 'x' })).toEqual({ kind: 'link-warning', said: 'Answered {code}' })
+		expect(seen({ status: 'pending', checked: '' })).toEqual({ kind: 'link-none', said: 'Pending' })
+		expect(badgeFor(link, { ...none, t, monitors: [] })).toBe(null)
+		// an account that is not the owner's gets no list
+		expect(badgeFor(link, { ...none, t })).toBe(null)
 	})
 
 	it('puts no badge on links and tools', () => {

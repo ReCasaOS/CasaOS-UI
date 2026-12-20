@@ -3,7 +3,7 @@
 // owner's: nothing here calls them for another account. Nothing here throws to a link change.
 import escape from 'lodash/escape'
 import events from '@/events/events'
-import { monitorFor, normalizeLinkAddress } from '@/mixins/app/linkAddress'
+import { linkTitle, monitorFor, normalizeLinkAddress } from '@/mixins/app/linkAddress'
 import { refresh } from './monitorsStatus'
 
 // loaded when a call runs: the service client brings the router and the store with it
@@ -11,6 +11,8 @@ const routes = () => import('./monitors.js')
 
 const isOwner = vm => vm.$store.getters.isAdmin === true
 const addressOf = link => normalizeLinkAddress(link?.hostname ?? link?.host, window.location)
+// the core takes a name of 60 characters at most
+const monitorName = title => [...String(title).trim()].slice(0, 60).join('')
 
 // the link's own monitor in a list, or null
 export function ownMonitor(list, link) {
@@ -70,8 +72,7 @@ async function remember(vm, expected, id) {
 async function create(vm, link, name) {
 	const { createMonitor, deleteMonitor } = await routes()
 	const url = addressOf(link).split('#')[0]
-	// the core takes a name of 60 characters at most
-	const made = await createMonitor({ name: [...String(name).trim()].slice(0, 60).join('') || new URL(url).host, url, insecure_tls: false })
+	const made = await createMonitor({ name: monitorName(name) || new URL(url).host, url, insecure_tls: false })
 	try {
 		await remember(vm, link, made.id)
 	} catch (error) {
@@ -118,10 +119,29 @@ export async function linkDeleted(vm, link) {
 	await reread(vm)
 }
 
+// The monitor of a renamed link takes its new name, which the alerts say; one named otherwise in Settings keeps that name.
+async function rename(vm, before, after) {
+	try {
+		const { listMonitors, updateMonitor } = await routes()
+		const mine = ownMonitor(await listMonitors(), before)
+		if (mine?.name !== monitorName(linkTitle(before)))
+			return
+		await updateMonitor(mine.id, { ...mine, name: monitorName(linkTitle(after)) })
+	} catch (error) {
+		refused(vm, error)
+	}
+	await reread(vm)
+}
+
 // after a link was saved: a watched link whose address changed has its new address watched instead
 export async function linkSaved(vm, before, after) {
-	if (!before?.monitor_id || !isOwner(vm) || monitorFor([{ url: addressOf(before) }], addressOf(after)))
+	if (!before?.monitor_id || !isOwner(vm))
 		return
+	if (monitorFor([{ url: addressOf(before) }], addressOf(after))) {
+		if (linkTitle(before) !== linkTitle(after))
+			await rename(vm, before, after)
+		return
+	}
 	const dropped = await drop(before)
 	if (dropped === 'failed')
 		stillWatched(vm, before)
@@ -129,7 +149,7 @@ export async function linkSaved(vm, before, after) {
 		let made = false
 		// not watched yet by the Settings window: no second monitor for one address
 		if (dropped === 'deleted' && !monitorFor(await (await routes()).listMonitors(), addressOf(after)))
-			made = Boolean(await create(vm, after, after.name))
+			made = Boolean(await create(vm, after, linkTitle(after)))
 		if (!made)
 			await remember(vm, before)
 	} catch (error) {

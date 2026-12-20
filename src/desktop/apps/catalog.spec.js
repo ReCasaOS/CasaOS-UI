@@ -126,6 +126,11 @@ describe('loading the apps', () => {
 		expect((await loadCatalog(vm)).complete).toBe(false)
 	})
 
+	it('shows a renamed link by its new name, and knows it by the one it had', () => {
+		const [link] = buildCatalog({ grid: [], links: [{ name: 'nas', label: 'My NAS', hostname: 'http://nas' }], getters: family, lang: 'en_us', baseIp: 'b' }).filter(app => app.kind === 'link')
+		expect(link).toMatchObject({ ref: 'link:nas', title: 'My NAS' })
+	})
+
 	it('opens a link only at an http or https address', () => {
 		const bad = buildCatalog({ grid: [], links: [{ name: 'x', type: 'LinkApp', host: 'javascript:alert(1)' }, { name: 'y', type: 'LinkApp', host: 'https://ok.example' }], getters: family, lang: 'en_us', baseIp: 'b' })
 		expect(bad.find(app => app.ref === 'link:x').url).toBeNull()
