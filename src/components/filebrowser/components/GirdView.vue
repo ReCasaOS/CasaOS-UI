@@ -71,12 +71,17 @@ import IconContainer from './IconContainer.vue'
 
 export default {
 	name: 'gird-view',
+	mixins: [mixin, ListViewMixin],
 	components: {
 		ActionButton,
 		ContextMenu,
 		IconContainer,
 	},
-	mixins: [mixin, ListViewMixin],
+	computed: {
+		containerHeight() {
+			return this.isMobile ? 'mobile-height' : ''
+		},
+	},
 	data() {
 		return {
 			cols: 1,
@@ -85,11 +90,6 @@ export default {
 			},
 			isGird: true,
 		}
-	},
-	computed: {
-		containerHeight() {
-			return this.isMobile ? 'mobile-height' : ''
-		},
 	},
 	created() {
 		this.CARD_CONTAINER = 'card-container'

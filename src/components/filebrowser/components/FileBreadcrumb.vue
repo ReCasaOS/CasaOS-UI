@@ -85,11 +85,6 @@ export default {
 			copied: false,
 		}
 	},
-	computed: {
-		dropMenu() {
-			return this.$refs.breadDrop[0]
-		},
-	},
 	watch: {
 		'$store.state.currentPath': {
 			handler(val) {
@@ -97,6 +92,11 @@ export default {
 				this.onResize()
 			},
 			deep: true,
+		},
+	},
+	computed: {
+		dropMenu() {
+			return this.$refs.breadDrop[0]
 		},
 	},
 	created() {

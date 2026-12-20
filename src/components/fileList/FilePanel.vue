@@ -69,6 +69,13 @@ export default {
 	components: {
 		ListItem,
 	},
+	data() {
+		return {
+			path: this.initPath,
+			activePath: this.initPath,
+			fileList: [],
+		}
+	},
 	props: {
 		initPath: String,
 		rootPath: String,
@@ -76,13 +83,6 @@ export default {
 			type: Boolean,
 			default: true,
 		},
-	},
-	data() {
-		return {
-			path: this.initPath,
-			activePath: this.initPath,
-			fileList: [],
-		}
 	},
 	computed: {
 		// get Last foler name for breadcrumb

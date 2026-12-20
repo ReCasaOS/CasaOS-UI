@@ -422,7 +422,6 @@ export default {
 			destinations: [],
 			snapraidState: null,
 			fleetState: null,
-			// the addresses the box watches; none for another account than the owner, or on a core without them
 			timer: 0,
 			// the choice of the widgets (hidden, order) that was saved: the cards of the modules follow it
 			// null until it is read, and false when it could not be: no card is shown, nor asked for, before the strip knows which are hidden
@@ -832,11 +831,11 @@ export default {
 		fleet() {
 			return fleetPanel(this.fleetState)
 		},
-		// null while no address is watched
 		// the watched addresses are the owner's; the link cards read the same store
 		monitorsList() {
 			return this.$store.getters.isAdmin === true ? monitorsStatus.list : []
 		},
+		// null while no address is watched
 		monitors() {
 			return monitorsPanel(this.monitorsList, this.translate)
 		},

@@ -2,7 +2,7 @@
 	<div>
 		<div class="ul">
 			<!-- merge fs storage item -->
-			<div v-if="hasMergerFunction" class="li">
+			<div class="li" v-if="hasMergerFunction">
 				<div :class="{ active: isActived }" class="is-flex list-item new-list-item"
 					@click="filePanel.getFileList(filePanel.rootPath)">
 					<div class="cover mr-2 is-flex-shrink-0 is-relative">

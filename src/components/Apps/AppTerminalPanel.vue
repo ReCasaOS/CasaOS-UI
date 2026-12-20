@@ -72,12 +72,6 @@ export default {
 		LogStream: defineAsyncComponent(() => import('@/components/Logs/LogStream.vue')),
 		ContainerFiles: defineAsyncComponent(() => import('./ContainerFiles.vue')),
 	},
-	props: {
-		appid: String,
-		appName: String,
-		serviceName: String,
-		initialTab: { type: String, default: 'terminal' },
-	},
 	data() {
 		return {
 			isLoading: false,
@@ -92,6 +86,12 @@ export default {
 			phone: false,
 			filesOpened: this.initialTab === 'files',
 		}
+	},
+	props: {
+		appid: String,
+		appName: String,
+		serviceName: String,
+		initialTab: { type: String, default: 'terminal' },
 	},
 	computed: {
 		isWholeLog() {
@@ -115,11 +115,6 @@ export default {
 				this.$nextTick(() => this.$refs.logs?.active(this.activeTab === 'logs'))
 			}
 		})
-	},
-	unmounted() {
-		this.closed = true
-		this.narrowQuery?.removeEventListener?.('change', this.onNarrow)
-		clearInterval(this.timer)
 	},
 	methods: {
 		onNarrow(e) {
@@ -161,6 +156,11 @@ export default {
 			this.$refs.terminal.active(e === 'terminal')
 			this.$refs.logs?.active(e === 'logs')
 		},
+	},
+	unmounted() {
+		this.closed = true
+		this.narrowQuery?.removeEventListener?.('change', this.onNarrow)
+		clearInterval(this.timer)
 	},
 }
 </script>

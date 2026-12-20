@@ -1,14 +1,14 @@
 <template>
 	<div v-on-click-outside="onClickOutsideHandler">
 		<Transition mode="out-in" name="management-change" @after-enter="activeInput">
-			<b-button v-if="componentState === 'first_add_state'" icon-pack="casa" icon-left="plus-outline"
-				@click="changeInputState">
+			<b-button v-if="componentState === 'first_add_state'" @click="changeInputState" icon-pack="casa"
+				icon-left="plus-outline">
 				{{ $t("Add Source") }}
 			</b-button>
 			<div v-else-if="componentState === 'second_list_state'" key="2">
 				<!-- no mobile modal: its fixed box inside the store's scrolling body is the likely reason Safari on iPhone cut it (CasaOS#304) -->
-				<b-dropdown ref="sourceDorpRef" aria-role="menu" position="is-bottom-left" class="file-dropdown source-dropdown"
-					:mobile-modal="false" animation="fade1" :close-on-click="false">
+				<b-dropdown aria-role="menu" position="is-bottom-left" class="file-dropdown source-dropdown" :mobile-modal="false"
+					animation="fade1" :close-on-click="false" ref="sourceDorpRef">
 					<template #trigger="{ active }">
 						<b-button icon-pack="casa" :icon-right="active ? 'up-outline' : 'down-outline'">
 							{{ props.totalApps }} apps
@@ -47,7 +47,7 @@
 			</div>
 			<div v-else-if="componentState === 'active_input_state'" key="3" class="is-flex is-align-items-center">
 				<b-field class="mb-0">
-					<b-input ref="inputSourceURL" v-model="url" class="_sources_input" :disabled="addLoadingState"
+					<b-input class="_sources_input" ref="inputSourceURL" v-model="url" :disabled="addLoadingState"
 						@keyup.enter="registerAppStore(url)"></b-input>
 					<b-tooltip label="Get more apps" position="is-bottom" class="add-tooltip" type="is-dark"
 						:class="{ disabled: addLoadingState }">
@@ -55,7 +55,7 @@
 							@click="redirectURL" />
 					</b-tooltip>
 					<p class="control">
-						<b-button class="_sources_input" :loading="addLoadingState" @click="registerAppStore(url)">{{
+						<b-button class="_sources_input" @click="registerAppStore(url)" :loading="addLoadingState">{{
 							$t("Add") }}</b-button>
 					</p>
 				</b-field>

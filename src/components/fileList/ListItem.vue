@@ -18,6 +18,11 @@ import { mixin } from '@/mixins/mixin'
 export default {
 	name: 'list-item',
 	mixins: [mixin],
+	data() {
+		return {
+			isActive: this.state,
+		}
+	},
 	props: {
 		item: {},
 		name: String,
@@ -27,11 +32,6 @@ export default {
 			type: Boolean,
 			default: true,
 		},
-	},
-	data() {
-		return {
-			isActive: this.state,
-		}
 	},
 	computed: {
 		icon() {

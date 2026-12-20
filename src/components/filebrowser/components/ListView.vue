@@ -133,6 +133,13 @@ export default {
 			],
 		}
 	},
+
+	created() {
+		this.SELECT_BOX = 'selection'
+		this.PARENT_BOX = 'select-container'
+		this.SELECT_ITEM = '.tr-wrapper'
+		this.M_WIDTH = 768
+	},
 	computed: {
 		containerHeight() {
 			return this.isMobile ? 'mobile-list-height' : ''
@@ -143,13 +150,6 @@ export default {
 		order() {
 			return this.$store.state.order
 		},
-	},
-
-	created() {
-		this.SELECT_BOX = 'selection'
-		this.PARENT_BOX = 'select-container'
-		this.SELECT_ITEM = '.tr-wrapper'
-		this.M_WIDTH = 768
 	},
 	methods: {
 		onHeaderClick(header) {
