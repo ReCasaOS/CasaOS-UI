@@ -6,7 +6,7 @@
 				<p class="has-text-weight-semibold">{{ $t('Advanced Settings') }}</p>
 				<p class="is-size-7 _has-text-gray">{{ pool.mount_point }}</p>
 			</div>
-			<b-button rounded size="is-small" :disabled="busy" @click="load">{{ $t('Refresh') }}</b-button>
+			<b-button :title="$t('Read the live and saved values again.')" rounded size="is-small" :disabled="busy" @click="load">{{ $t('Refresh') }}</b-button>
 		</div>
 		<p v-if="loading" class="is-size-7">{{ $t('Loading...') }}</p>
 		<p v-else-if="!settings" class="is-size-7 _has-text-gray">
@@ -48,7 +48,7 @@
 					{{ $t('Enter a non-negative whole number within the supported size range.') }}
 				</p>
 				<div class="is-flex is-flex-wrap-wrap is-gap-2">
-					<b-button rounded size="is-small" :disabled="disabled" @click="reset">{{ $t('Reset to default') }}</b-button>
+					<b-button :title="$t('Select the default threshold, then apply to save it.')" rounded size="is-small" :disabled="disabled" @click="reset">{{ $t('Reset to default') }}</b-button>
 					<b-button rounded size="is-small" type="is-link" :disabled="disabled || bytes === null" :loading="saving" @click="save(bytes)">{{ $t('Apply') }}</b-button>
 				</div>
 			</template>

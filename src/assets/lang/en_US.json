@@ -6,6 +6,8 @@
   "Custom value": "Custom value",
   "Amount": "Amount",
   "Reset to default": "Reset to default",
+  "Read the live and saved values again.": "Read the live and saved values again.",
+  "Select the default threshold, then apply to save it.": "Select the default threshold, then apply to save it.",
   "MergerFS settings could not be loaded. An updated storage service may be required.": "MergerFS settings could not be loaded. An updated storage service may be required.",
   "Disks below this threshold are skipped when creating new files. If all eligible disks are below it, file creation fails. Existing files can still grow. This is not a guaranteed space reservation.": "Disks below this threshold are skipped when creating new files. If all eligible disks are below it, file creation fails. Existing files can still grow. This is not a guaranteed space reservation.",
   "The pool is unavailable or this MergerFS version does not expose the runtime setting.": "The pool is unavailable or this MergerFS version does not expose the runtime setting.",
