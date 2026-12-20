@@ -76,6 +76,7 @@
 								</div>
 							</div>
 							<snap-raid-panel v-if="mergeConbinationsStorageData.length" ref="snapraid" :candidates="parityCandidates" :pool="mergeMountPoint"></snap-raid-panel>
+							<merge-settings-panel v-for="pool in (activeTab === 1 ? mergePools : [])" :key="pool.id" :pool="pool" />
 						</b-tab-item>
 						<b-tab-item :label="$t('Drive')" class="scrollbars-light-auto tab-item">
 							<p class="settings-intro mb-3">{{ $t('The physical drives of this box, their SMART health and temperature, and what they carry.') }}</p>
@@ -220,6 +221,7 @@ import events from '@/events/events'
 import { mixin } from '@/mixins/mixin'
 import smoothReflow from '@/mixins/smoothReflow'
 import DriveItem from './DriveItem.vue'
+import MergeSettingsPanel from './MergeSettingsPanel.vue'
 import { raidOfStorage } from './raid'
 import RaidCreate from './RaidCreate.vue'
 import RaidStatus from './RaidStatus.vue'
@@ -241,6 +243,7 @@ export default {
 		DriveItem,
 		StorageItem,
 		StorageCombination,
+		MergeSettingsPanel,
 		RaidStatus,
 		SnapRaidPanel,
 		SpindownPanel,
@@ -268,6 +271,7 @@ export default {
 			raidArrays: [],
 			hasZfs: false,
 			mergeConbinationsStorageData: [],
+			mergePools: [],
 			// the folder the merged storage appears in, read with the merge
 			mergeMountPoint: POOL,
 			hasMergeState: false,
@@ -405,12 +409,14 @@ export default {
 			try {
 				mergeInfo = await this.$api.local_storage.getMergerfsInfo().then((res) => {
 					const data = res.data.data
+					this.mergePools = (Array.isArray(data) ? data : [data]).filter(pool => pool?.id && pool.mount_point)
 					return Array.isArray(data) ? data[0] : data
 				})
 				mergeStorageList = mergeInfo && Array.isArray(mergeInfo.source_volume_uuids)
 					? mergeInfo.source_volume_uuids
 					: []
 			} catch (e) {
+				this.mergePools = []
 				mergeStorageList = []
 				console.log(e)
 			}
