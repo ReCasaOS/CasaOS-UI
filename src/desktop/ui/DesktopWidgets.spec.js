@@ -224,3 +224,12 @@ describe('the API widgets on the desktop', () => {
 		wrapper.unmount()
 	})
 })
+
+it('passes an account placement to the phone without drawing desktop cards or weather', async () => {
+	const { wrapper } = await widgets({ saved: [{ name: name('a'), app: 'photos' }] })
+	await wrapper.setProps({ phone: true, targets: new Set(['photos']) })
+	expect(wrapper.emitted('readings').at(-1)[0].get('photos').widgets[0].name).toBe(name('a'))
+	expect(cardNames(wrapper)).toEqual([])
+	expect(target.querySelector('.weather-stub')).toBeNull()
+	wrapper.unmount()
+})

@@ -1,7 +1,7 @@
 <template>
 	<!-- The small ones (CasaOS#339): the weather and the API widgets made chips, in a row under the big clock (DesktopRoot's #dk-chips).
 		Past the room of the row, the others are behind a "+N". A chip opens its details; its right-click (or the menu key) makes it a card. -->
-	<Teleport defer to="#dk-chips">
+	<Teleport v-if="!phone" defer to="#dk-chips">
 		<div ref="row" :aria-label="$t('Widgets')" class="dk-chips" role="region" @click.stop @contextmenu.stop.prevent>
 			<span ref="weather" class="dk-chips-weather">
 				<WeatherWidget />
@@ -73,7 +73,7 @@
 	</Teleport>
 
 	<!-- the others, as cards in a column beside the This box panel -->
-	<div v-if="split.cards.length" :aria-label="$t('Widgets')" class="dk-widgets" role="region" :style="cardsStyle" @click.stop @contextmenu.stop.prevent @pointerdown="$emit('press', $event)">
+	<div v-if="!phone && split.cards.length" :aria-label="$t('Widgets')" class="dk-widgets" role="region" :style="cardsStyle" @click.stop @contextmenu.stop.prevent @pointerdown="$emit('press', $event)">
 		<div v-for="widget in split.cards" :key="widget.name" :aria-label="widget.title || widget.id" class="dk-widget" role="group" tabindex="0"
 			@contextmenu.prevent.stop="menu(widget, false, $event)" @keydown.shift.f10.prevent.stop="menu(widget, false, $event)"
 			@keydown.context-menu.prevent.stop="menu(widget, false, $event)">
@@ -93,6 +93,7 @@ import { CARD_ICON_FALLBACK } from '@/components/moduleCards/moduleCards'
 import WeatherWidget from '@/components/weather/WeatherWidget.vue'
 import { signedInAs } from '../signedIn'
 import { deskWidgets, fitChips, withSize } from '../widgets'
+import CardSeen from './CardSeen'
 
 // The choice as the box answers it, for the reading and the writing alike: a choice never saved is an empty one (an empty body, or an
 // answer that says success with nothing in it); any other answer, a value that is not a list included, is a failure (false): a size
@@ -108,22 +109,6 @@ function savedChoice(res) {
 	return data === '' || data == null ? [] : false
 }
 
-// what a chip's ModuleCard read, handed up for the "+N" list (that list reads nothing itself)
-const CardSeen = {
-	name: 'CardSeen',
-	props: { card: { type: Object, default: null } },
-	emits: ['seen'],
-	watch: {
-		card: {
-			immediate: true,
-			handler(card) {
-				this.$emit('seen', card)
-			},
-		},
-	},
-	render: () => null,
-}
-
 // shortcut: a chip not measured yet counts as wide as a chip can be (its max-width); a folded chip keeps that guess until it is shown
 const CHIP_MAX = 196
 const MORE_WIDTH = 48
@@ -135,9 +120,11 @@ export default {
 	mixins: [apiWidgetsMixin],
 	props: {
 		// where the person moved the column (DesktopRoot.blockStyle); its own place when null
+		phone: Boolean,
+		targets: { type: Set, default: () => new Set() },
 		cardsStyle: { type: Object, default: null },
 	},
-	emits: ['count', 'menu', 'press'],
+	emits: ['readings', 'count', 'menu', 'press'],
 	data() {
 		return {
 			// the dashboards' choice as it was read: null before, false when it could not be (then nothing is shown)
@@ -157,7 +144,7 @@ export default {
 	},
 	computed: {
 		split() {
-			return deskWidgets(this.apiWidgets, this.saved)
+			return deskWidgets(this.apiWidgets, this.saved, this.targets)
 		},
 		shownChips() {
 			return fitChips(this.split.chips.map(item => this.widths[item.name] ?? CHIP_MAX), this.room, MORE_WIDTH)
@@ -167,6 +154,12 @@ export default {
 		},
 	},
 	watch: {
+		'split.readings': {
+			immediate: true,
+			handler(value) {
+				this.$emit('readings', value)
+			},
+		},
 		// the desktop keeps its icons out from under the cards (the chips are in the clock's place)
 		'split.cards.length': {
 			immediate: true,
@@ -176,6 +169,8 @@ export default {
 		},
 	},
 	mounted() {
+		if (this.phone)
+			return
 		window.addEventListener('resize', this.measure)
 		if (typeof ResizeObserver !== 'undefined') {
 			// the row's room changes with the weather's width and the page's; the chips' with their values
@@ -186,6 +181,7 @@ export default {
 		this.measure()
 	},
 	beforeUnmount() {
+		this.$emit('readings', new Map())
 		window.removeEventListener('resize', this.measure)
 		this.observer?.disconnect()
 		this.savedSerial++

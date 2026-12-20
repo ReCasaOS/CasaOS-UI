@@ -138,3 +138,22 @@ describe('the phone home screen', () => {
 		expect(phone({ stats }).findAll('.dk-phone-stat')).toHaveLength(3)
 	})
 })
+
+vi.mock('@/components/moduleCards/ModuleCard.vue', () => ({ default: { template: '<slot :card="null" />' } }))
+
+it('keeps opening readings separate from launching, dragging or holding an app', async () => {
+	const readings = new Map([['frigate', { view: 'detail', widgets: [{ name: 'custom:aaaaaaaa' }] }]])
+	const wrapper = phone({ readings })
+	const button = wrapper.get('.pill')
+	await button.trigger('pointerdown')
+	vi.advanceTimersByTime(900)
+	await button.trigger('click')
+	expect(wrapper.findAll('.pill')).toHaveLength(1)
+	expect(wrapper.get('dialog').element.open).toBe(true)
+	expect(wrapper.emitted('open')).toBeUndefined()
+	expect(wrapper.emitted('menu')).toBeUndefined()
+	expect(wrapper.emitted('dragging')).toBeUndefined()
+	await wrapper.setProps({ readings: new Map() })
+	expect(wrapper.find('dialog').exists()).toBe(false)
+	wrapper.unmount()
+})
