@@ -49,13 +49,13 @@
 				<b>{{ renderSize(item.availSize) }}</b> <span class="_has-text-gray">{{ $t('free of {total}', { total: renderSize(item.size) }) }}</span>
 			</p>
 			<!-- ext4 keeps part of the blocks for root: said from size - used - free, no disk read -->
-			<div v-if="reserved || item.reservedSettable" class="_reserved is-size-7 _has-text-gray">
+			<div v-if="reserved || item.reservedSettable" class="_reserved is-size-7 _has-text-gray is-flex is-align-items-center is-flex-wrap-wrap is-gap-1">
 				{{ !reserved ? $t('Reserved for the system: nothing') : reserved.atLeast ? $t('Reserved for the system: at least {size} ({percent} %)', { size: renderSize(reserved.bytes), percent: reserved.percent }) : $t('Reserved for the system: {size} ({percent} %)', { size: renderSize(reserved.bytes), percent: reserved.percent }) }}
 				<b-tooltip :label="$t('Space ext4 keeps for root. Useful on the system disk, often not needed on a data disk.')" append-to-body>
 					<b-icon class="_hint" icon="question-outline" pack="casa" size="is-small" />
 				</b-tooltip>
 				<!-- only where the box says it can be changed: an older LocalStorage does not say it, nor does it for the system disk -->
-				<b-dropdown v-if="item.reservedSettable" :disabled="isReserving || isFormating || isRemoving || isRenaming || isExtending" append-to-body aria-role="list" class="ml-1">
+				<b-dropdown v-if="item.reservedSettable" :disabled="isReserving || isFormating || isRemoving || isRenaming || isExtending" append-to-body aria-role="list">
 					<template #trigger>
 						<b-button :loading="isReserving" rounded size="is-small">{{ $t('Change') }}</b-button>
 					</template>
