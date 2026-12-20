@@ -40,6 +40,21 @@
 					</ul>
 				</div>
 			</div>
+
+			<div v-if="podman && (offered || running || failed)" class="settings-card" data-podman>
+				<p class="is-size-7">{{ $t('Adds Podman beside Docker (experimental). Docker restarts once: the apps stop for a moment, then run on Docker as before.') }}</p>
+				<p v-if="running" class="mt-2" data-podman-running role="status">
+					<b-icon custom-class="mdi-spin" icon="loading" size="is-small" />
+					{{ $t('Adding Podman...') }}
+				</p>
+				<p v-if="failed" class="mt-2 has-text-danger" data-podman-failure role="alert">
+					{{ failed }}
+				</p>
+				<pre v-if="podman.log && (running || podman.state === 'failed')" class="podman-log mt-2">{{ podman.log }}</pre>
+				<b-button v-if="offered && !running" :loading="starting" class="mt-3" data-podman-add rounded size="is-small" type="is-primary" @click="add">
+					{{ $t('Add Podman') }}
+				</b-button>
+			</div>
 			<b-loading :is-full-page="false" :model-value="loading" />
 		</section>
 
@@ -50,7 +65,7 @@
 </template>
 
 <script>
-import { listEngines } from '@/service/engines'
+import { addPodman, listEngines, podmanStatus } from '@/service/engines'
 
 const NAMES = { docker: 'Docker', podman: 'Podman' }
 
@@ -62,27 +77,84 @@ const LIMITS = {
 	restart_on_boot: 'Start apps again after a reboot: before version 6.2, Podman leaves most of them stopped.',
 }
 
+// Why the job did not start. Any other failure is said by its log.
+const REFUSALS = {
+	maintenance: 'Another update is running on this box. Try again when it is over.',
+	apps: 'Some apps are busy right now, or ReCasaOS could not check. Try again in a few minutes.',
+}
+const POLL_MS = 2000
+
 export default {
 	name: 'ContainerEnginesModal',
 	emits: ['close'],
 	data() {
-		return { NAMES, engines: [], loading: true, error: '' }
+		return { NAMES, engines: [], loading: true, error: '', podman: null, starting: false, refusal: '', timer: null, gone: false }
 	},
 	computed: {
 		onlySeen() {
 			return this.engines.some(engine => engine.kind === 'podman' && !engine.default)
 		},
+		offered() {
+			return !!this.podman?.supported && !this.podman.added
+		},
+		running() {
+			return this.podman?.state === 'running'
+		},
+		failed() {
+			if (this.refusal) {
+				return this.$t(this.refusal)
+			}
+			return this.podman?.state === 'failed' ? this.$t('Podman was not added.') : ''
+		},
 	},
 	async mounted() {
-		try {
-			this.engines = await listEngines()
-		} catch (error) {
-			this.error = this.$t('The engines could not be read: {error}', { error: error?.response?.data?.message || error?.message || '' })
-		} finally {
-			this.loading = false
-		}
+		// a core without the job does not answer: nothing is offered
+		podmanStatus().then(this.follow, () => {})
+		await this.read()
+		this.loading = false
+	},
+	beforeUnmount() {
+		this.gone = true
+		clearTimeout(this.timer)
 	},
 	methods: {
+		async read() {
+			try {
+				this.engines = await listEngines()
+				this.error = ''
+			} catch (error) {
+				this.error = this.$t('The engines could not be read: {error}', { error: error?.response?.data?.message || error?.message || '' })
+			}
+		},
+		follow(status) {
+			const ended = this.running && status?.state !== 'running'
+			this.podman = status
+			if (ended) {
+				this.read()
+			} else if (this.running && !this.gone) {
+				this.timer = setTimeout(this.poll, POLL_MS)
+			}
+		},
+		async poll() {
+			// an answer that is lost says nothing of the job: it is asked again
+			this.follow(await podmanStatus().catch(() => this.podman))
+		},
+		async add() {
+			this.starting = true
+			this.refusal = ''
+			try {
+				this.follow(await addPodman())
+			} catch (error) {
+				// the job may have started although its answer was lost
+				const status = await podmanStatus().catch(() => this.podman)
+				if (status?.state !== 'running') {
+					this.refusal = REFUSALS[error?.response?.data?.data?.error_code] || 'Podman was not added.'
+				}
+				this.follow(status)
+			} finally {
+				this.starting = false
+			}
+		},
 		limitsOf(engine) {
 			return (engine.lacks || []).map(code => LIMITS[code]).filter(Boolean)
 		},
@@ -94,5 +166,12 @@ export default {
 .engine-limits {
 	list-style: disc;
 	padding-left: 1.25rem;
+}
+
+.podman-log {
+	max-height: 14rem;
+	overflow: auto;
+	white-space: pre-wrap;
+	font-size: 0.75rem;
 }
 </style>

@@ -5139,5 +5139,9 @@
   "Give a graphics card to an app: Podman ignores the request.": "Give a graphics card to an app: Podman ignores the request.",
   "Move its data to another disk: only Docker's folders can be moved.": "Move its data to another disk: only Docker's folders can be moved.",
   "Start apps again after a reboot: before version 6.2, Podman leaves most of them stopped.": "Start apps again after a reboot: before version 6.2, Podman leaves most of them stopped.",
-  "The engines could not be read: {error}": "The engines could not be read: {error}"
+  "The engines could not be read: {error}": "The engines could not be read: {error}",
+  "Add Podman": "Add Podman",
+  "Adding Podman...": "Adding Podman...",
+  "Adds Podman beside Docker (experimental). Docker restarts once: the apps stop for a moment, then run on Docker as before.": "Adds Podman beside Docker (experimental). Docker restarts once: the apps stop for a moment, then run on Docker as before.",
+  "Podman was not added.": "Podman was not added."
 }

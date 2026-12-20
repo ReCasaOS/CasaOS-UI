@@ -142,6 +142,7 @@ const GETS = {
 	'/v2/app_management/engines': () => core([
 		{ kind: 'docker', running: true, default: true, version: '29.1.3', api_version: '1.52', lacks: [] },
 	]),
+	'/v1/sys/podman/status': () => core({ supported: true, added: false, state: 'idle', error_code: '', log: '' }),
 	'/v2/app_management/host/devices': () => core([
 		{ path: '/dev/dri/renderD128', kind: 'render', group: 'render', gid: 105 },
 		{ path: '/dev/ttyUSB0', kind: 'serial', group: 'dialout', gid: 20 },
