@@ -44,8 +44,9 @@ export default {
 
 		async deleteLinkAppByName(name) {
 			let LinkAppList = await this.getLinkAppList()
+			const removed = LinkAppList.find(item => item.name === name)
 			LinkAppList = LinkAppList.filter(item => item.name !== name)
-			return this.setLinkAppList(LinkAppList)
+			return { ...await this.setLinkAppList(LinkAppList), removed }
 		},
 
 		// for former version.

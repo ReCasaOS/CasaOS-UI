@@ -3,8 +3,11 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import Buefy from 'buefy'
 import { describe, expect, it, vi } from 'vitest'
+import { linkSaved } from '@/service/linkMonitors'
 import ExternalLinkPanel from './ExternalLinkPanel.vue'
 import '@/plugins/vee-validate'
+
+vi.mock('@/service/linkMonitors', () => ({ linkSaved: vi.fn() }))
 
 // CasaOS#320: the address of a link is checked when it is saved, and saved completed, with no state
 function panel(links = []) {
@@ -52,6 +55,18 @@ describe('the external link panel', () => {
 			expect(wrapper.vm.isLoading, bad).toBe(false)
 			wrapper.unmount()
 		}
+	})
+
+	it('keeps the id of the link’s address monitor, and moves the monitor when the address changes', async () => {
+		const link = { hostname: 'http://nas:5000', name: 'Docs', icon: '', app_type: 'LinkApp', monitor_id: 'n1' }
+		const { wrapper, saveLinkAppDetail } = panel([{ ...link }])
+
+		await submit(wrapper, 'http://nas:6000')
+
+		expect(JSON.parse(saveLinkAppDetail.mock.calls[0][0])[0].monitor_id).toBe('n1')
+		expect(linkSaved).toHaveBeenCalledWith(expect.anything(), link, { ...link, hostname: 'http://nas:6000' })
+		expect(wrapper.emitted('close')).toBeTruthy()
+		wrapper.unmount()
 	})
 
 	it('drops the state an older dashboard saved when the link is edited', async () => {

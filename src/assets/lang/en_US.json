@@ -5154,5 +5154,12 @@
   "SnapRAID is working on this disk. Try again when it is done.": "SnapRAID is working on this disk. Try again when it is done.",
   "Another operation is running on this disk.": "Another operation is running on this disk.",
   "This storage has changed since it was shown. Look at the list again.": "This storage has changed since it was shown. Look at the list again.",
-  "{name} now reserves {percent} %.": "{name} now reserves {percent} %."
+  "{name} now reserves {percent} %.": "{name} now reserves {percent} %.",
+  "Watch this address": "Watch this address",
+  "Stop watching": "Stop watching",
+  "Pending": "Pending",
+  "Unreachable since {time}": "Unreachable since {time}",
+  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.",
+  "Watched in Settings": "Watched in Settings",
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} is still watched. Remove it in Settings → Address monitoring."
 }

@@ -5123,5 +5123,12 @@
   "Give a graphics card to an app: Podman ignores the request.": "Give a graphics card to an app: Podman ignores the request.",
   "Move its data to another disk: only Docker's folders can be moved.": "Move its data to another disk: only Docker's folders can be moved.",
   "Start apps again after a reboot: before version 6.2, Podman leaves most of them stopped.": "Start apps again after a reboot: before version 6.2, Podman leaves most of them stopped.",
-  "The engines could not be read: {error}": "The engines could not be read: {error}"
+  "The engines could not be read: {error}": "The engines could not be read: {error}",
+  "Watch this address": "Vigilar esta dirección",
+  "Stop watching": "Dejar de vigilar",
+  "Pending": "Pendiente",
+  "Unreachable since {time}": "Inaccesible desde {time}",
+  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Quien comprueba la dirección es el equipo, no tu navegador: tras una VPN o un DNS local, si pide iniciar sesión (401/403) o en el propio equipo (localhost), puede aparecer como inaccesible.",
+  "Watched in Settings": "Vigilada en Ajustes",
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} sigue vigilada. Quítala en Ajustes → Supervisión de direcciones."
 }
