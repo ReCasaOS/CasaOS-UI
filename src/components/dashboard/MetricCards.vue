@@ -22,8 +22,8 @@
 						<template v-else>{{ titles[key] }}</template>
 					</span>
 					<span v-if="hasPicker(key)" class="card-pick" @click.stop>
-						<b-dropdown :mobile-modal="false" :model-value="pick" :trigger-tabindex="-1" aria-role="list" class="iface-picker" @keydown.enter="pickByKey" @keydown.space="pickByKey"
-							position="is-bottom-left" @update:model-value="$emit('pick', $event)">
+						<b-dropdown :mobile-modal="false" :model-value="pick" :trigger-tabindex="-1" aria-role="list" class="iface-picker" position="is-bottom-left" @keydown.enter="pickByKey"
+							@keydown.space="pickByKey" @update:model-value="$emit('pick', $event)">
 							<template #trigger>
 								<button :aria-label="`${$t('Network interface')}: ${iface}`" class="iface-trigger" type="button">
 									<span class="iface-name">{{ iface }}</span><b-icon icon="chevron-down" size="is-small" />

@@ -423,7 +423,6 @@ export default {
 			snapraidState: null,
 			fleetState: null,
 			// the addresses the box watches; none for another account than the owner, or on a core without them
-			monitorsList: [],
 			timer: 0,
 			// the choice of the widgets (hidden, order) that was saved: the cards of the modules follow it
 			// null until it is read, and false when it could not be: no card is shown, nor asked for, before the strip knows which are hidden
@@ -834,6 +833,10 @@ export default {
 			return fleetPanel(this.fleetState)
 		},
 		// null while no address is watched
+		// the watched addresses are the owner's; the link cards read the same store
+		monitorsList() {
+			return this.$store.getters.isAdmin === true ? monitorsStatus.list : []
+		},
 		monitors() {
 			return monitorsPanel(this.monitorsList, this.translate)
 		},
@@ -977,7 +980,7 @@ export default {
 	mounted() {
 		this.refreshSlow()
 		this.timer = setInterval(this.refreshSlow, SLOW_REFRESH)
-		this.$EventBus?.$on?.(events.MONITORS_CHANGED, this.readMonitors)
+		this.$EventBus?.$on?.(events.MONITORS_CHANGED, this.monitorsChanged)
 		this.followHistory()
 		// The saved choice is read with the list of the modules' cards, which is the administrator's alone: another account has a
 		// layout too, and nothing else would read it.
@@ -987,7 +990,7 @@ export default {
 	beforeUnmount() {
 		this.history?.stop()
 		clearInterval(this.timer)
-		this.$EventBus?.$off?.(events.MONITORS_CHANGED, this.readMonitors)
+		this.$EventBus?.$off?.(events.MONITORS_CHANGED, this.monitorsChanged)
 		clearTimeout(this.liveTimer)
 		// a read still on its way must not arm the timer again: -1 says the strip is gone
 		this.liveTimer = -1
@@ -1469,12 +1472,12 @@ export default {
 		},
 
 		// The watched addresses are the owner's. A core without them answers 400, and a box that watches none an empty list: no card.
-		async readMonitors() {
-			if (this.$store.getters.isAdmin !== true)
-				return
-			// read through the store the link cards show: this refresh is theirs too
-			await refreshMonitors({ force: true })
-			this.monitorsList = monitorsStatus.list
+		async readMonitors(options) {
+			if (this.$store.getters.isAdmin === true)
+				await refreshMonitors(options)
+		},
+		monitorsChanged() {
+			return this.readMonitors({ force: true })
 		},
 
 		async readBackups() {

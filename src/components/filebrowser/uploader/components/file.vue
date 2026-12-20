@@ -184,6 +184,62 @@ export default {
 			}
 		},
 	},
+	mounted() {
+		const staticProps = ['paused', 'error', 'averageSpeed', 'currentSpeed']
+		const fnProps = [
+			'isComplete',
+			'isUploading',
+			{
+				key: 'size',
+				fn: 'getSize',
+			},
+			{
+				key: 'formatedSize',
+				fn: 'getFormatSize',
+			},
+			{
+				key: 'uploadedSize',
+				fn: 'sizeUploaded',
+			},
+			'progress',
+			'timeRemaining',
+			{
+				key: 'type',
+				fn: 'getType',
+			},
+			{
+				key: 'extension',
+				fn: 'getExtension',
+			},
+		]
+		staticProps.forEach((prop) => {
+			this[prop] = this.file[prop]
+		})
+		fnProps.forEach((fnProp) => {
+			if (typeof fnProp === 'string') {
+				this[fnProp] = this.file[fnProp]()
+			} else {
+				this[fnProp.key] = this.file[fnProp.fn]()
+			}
+		})
+
+		const handlers = this._handlers = {}
+		const eventHandler = (event) => {
+			handlers[event] = (...args) => {
+				this.fileEventsHandler(event, args)
+			}
+			return handlers[event]
+		}
+		events.forEach((event) => {
+			this.file.uploader.on(event, eventHandler(event))
+		})
+	},
+	unmounted() {
+		events.forEach((event) => {
+			this.file.uploader.off(event, this._handlers[event])
+		})
+		this._handlers = null
+	},
 	methods: {
 		_actionCheck() {
 			this.paused = this.file.paused
@@ -259,62 +315,6 @@ export default {
 			this.isComplete = false
 			this.isUploading = false
 		},
-	},
-	mounted() {
-		const staticProps = ['paused', 'error', 'averageSpeed', 'currentSpeed']
-		const fnProps = [
-			'isComplete',
-			'isUploading',
-			{
-				key: 'size',
-				fn: 'getSize',
-			},
-			{
-				key: 'formatedSize',
-				fn: 'getFormatSize',
-			},
-			{
-				key: 'uploadedSize',
-				fn: 'sizeUploaded',
-			},
-			'progress',
-			'timeRemaining',
-			{
-				key: 'type',
-				fn: 'getType',
-			},
-			{
-				key: 'extension',
-				fn: 'getExtension',
-			},
-		]
-		staticProps.forEach((prop) => {
-			this[prop] = this.file[prop]
-		})
-		fnProps.forEach((fnProp) => {
-			if (typeof fnProp === 'string') {
-				this[fnProp] = this.file[fnProp]()
-			} else {
-				this[fnProp.key] = this.file[fnProp.fn]()
-			}
-		})
-
-		const handlers = this._handlers = {}
-		const eventHandler = (event) => {
-			handlers[event] = (...args) => {
-				this.fileEventsHandler(event, args)
-			}
-			return handlers[event]
-		}
-		events.forEach((event) => {
-			this.file.uploader.on(event, eventHandler(event))
-		})
-	},
-	unmounted() {
-		events.forEach((event) => {
-			this.file.uploader.off(event, this._handlers[event])
-		})
-		this._handlers = null
 	},
 }
 </script>

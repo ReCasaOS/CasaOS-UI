@@ -6,6 +6,7 @@ import escape from 'lodash/escape'
 import { dropCopyConfirm, goBackConfirm } from '@/components/Apps/beforeUpdate'
 import { DEMO, sayNotInDemo } from '@/demo.js'
 import events from '@/events/events'
+import { linkDeleted } from '@/service/linkMonitors'
 
 // what is being done now, by app and action: a second click while it runs sends nothing (the
 // Classic dashboard's isCheckingImages and its card's busy states)
@@ -365,6 +366,7 @@ export function removeLink(vm, app, changed) {
 				const list = (await vm.$api.users.getLinkAppDetail()).data.data || []
 				await vm.$api.users.saveLinkAppDetail(JSON.stringify(list.filter(link => link.name !== app.raw.name)))
 				changed()
+				await linkDeleted(vm, list.find(link => link.name === app.raw.name))
 			} catch (error) {
 				failed(vm, error)
 			}

@@ -32,11 +32,11 @@ import { checkStarred } from './starred.js'
 import TreeListItem from './TreeListItem.vue'
 
 export default {
-	mixins: [mixin],
-	inject: ['filePanel'],
 	components: {
 		TreeListItem,
 	},
+	mixins: [mixin],
+	inject: ['filePanel'],
 	props: {
 		path: {
 			type: String,

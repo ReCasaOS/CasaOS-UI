@@ -138,9 +138,55 @@ export default {
 			default: '/DATA',
 		},
 	},
-	mounted() {
-		this.checkBoxGroup.push(...this.mergeStorageList)
-		this.getDiskList()
+	data() {
+		return {
+			systemStorage: null,
+			systemStorageSelected: false,
+			storageData: [],
+			storageMissData: [],
+			diskData: {},
+			unDiskData: {},
+			checkBoxGroup: [],
+			checkBoxMissGroup: [],
+			isConnecting: false,
+			currentStep: 0,
+			title: 'Merge Storages',
+			affirm: 'Submit',
+			password: '',
+			runName: '',
+			notEmpty: false,
+		}
+	},
+	computed: {
+		isPool() {
+			return this.mountPoint === '/DATA'
+		},
+		extended() {
+			return this.checkBoxGroup.join(':')
+		},
+		externalStorageCount() {
+			return this.storageData.filter(item => !item.isSystem && item.persistedIn === 'casaos').length
+		},
+		isRemovingMerge() {
+			const hasExternalSelection = this.checkBoxGroup.some((uuid) => {
+				const storage = this.storageData.find(item => item.uuid === uuid)
+				return storage ? !storage.isSystem : this.checkBoxMissGroup.includes(uuid)
+			}) || this.checkBoxMissGroup.length > 0
+			return this.mergeStorageList.length > 0 && !hasExternalSelection
+		},
+		// the tile of the head, by step: the merge, a warning, the typed confirmation, the apps to restart
+		stepTile() {
+			return [
+				{ icon: 'call-merge', tone: '' },
+				{ icon: 'alert-outline', tone: 'is-bad' },
+				{ icon: 'lock-outline', tone: 'is-warn' },
+				{ icon: 'restart', tone: 'is-warn' },
+				{ icon: 'restart', tone: 'is-warn' },
+			][this.currentStep]
+		},
+		isSplit() {
+			return !this.mergeStorageList.every(item => this.checkBoxGroup.includes(item) || this.checkBoxMissGroup.includes(item))
+		},
 	},
 	watch: {
 		// 0 default :mainstorage settings
@@ -174,55 +220,9 @@ export default {
 			}
 		},
 	},
-	computed: {
-		isPool() {
-			return this.mountPoint === '/DATA'
-		},
-		extended() {
-			return this.checkBoxGroup.join(':')
-		},
-		externalStorageCount() {
-			return this.storageData.filter(item => !item.isSystem && item.persistedIn === 'casaos').length
-		},
-		isRemovingMerge() {
-			const hasExternalSelection = this.checkBoxGroup.some((uuid) => {
-				const storage = this.storageData.find(item => item.uuid === uuid)
-				return storage ? !storage.isSystem : this.checkBoxMissGroup.includes(uuid)
-			}) || this.checkBoxMissGroup.length > 0
-			return this.mergeStorageList.length > 0 && !hasExternalSelection
-		},
-		// the tile of the head, by step: the merge, a warning, the typed confirmation, the apps to restart
-		stepTile() {
-			return [
-				{ icon: 'call-merge', tone: '' },
-				{ icon: 'alert-outline', tone: 'is-bad' },
-				{ icon: 'lock-outline', tone: 'is-warn' },
-				{ icon: 'restart', tone: 'is-warn' },
-				{ icon: 'restart', tone: 'is-warn' },
-			][this.currentStep]
-		},
-		isSplit() {
-			return !this.mergeStorageList.every(item => this.checkBoxGroup.includes(item) || this.checkBoxMissGroup.includes(item))
-		},
-	},
-	data() {
-		return {
-			systemStorage: null,
-			systemStorageSelected: false,
-			storageData: [],
-			storageMissData: [],
-			diskData: {},
-			unDiskData: {},
-			checkBoxGroup: [],
-			checkBoxMissGroup: [],
-			isConnecting: false,
-			currentStep: 0,
-			title: 'Merge Storages',
-			affirm: 'Submit',
-			password: '',
-			runName: '',
-			notEmpty: false,
-		}
+	mounted() {
+		this.checkBoxGroup.push(...this.mergeStorageList)
+		this.getDiskList()
 	},
 	methods: {
 		/**

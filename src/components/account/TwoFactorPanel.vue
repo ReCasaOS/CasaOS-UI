@@ -90,9 +90,6 @@ export default {
 			busy: false,
 		}
 	},
-	mounted() {
-		this.focusInput()
-	},
 	computed: {
 		// the three steps of the setup, as text keys; turning it off has no steps
 		stepLabels() {
@@ -101,6 +98,9 @@ export default {
 		stepIndex() {
 			return ['password', 'qr', 'codes'].indexOf(this.step)
 		},
+	},
+	mounted() {
+		this.focusInput()
 	},
 	methods: {
 		// A field swapped in after a click never gets the browser's autofocus.

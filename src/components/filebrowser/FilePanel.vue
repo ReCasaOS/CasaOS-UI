@@ -328,15 +328,15 @@ const SHOW_HIDDEN_FILES_STORAGE_KEY = 'casaos-filebrowser-show-hidden-files'
 export default {
 	name: 'file-panel',
 	mixins: [mixin, VueBreakpointMixin],
-	props: {
-		// whether the panel is the one in use: false while its window in Desktop mode is behind
-		// another one or minimised; always true in its own pop-up and on its own tab
-		active: { type: Boolean, default: true },
-	},
 	provide() {
 		return {
 			filePanel: this,
 		}
+	},
+	props: {
+		// whether the panel is the one in use: false while its window in Desktop mode is behind
+		// another one or minimised; always true in its own pop-up and on its own tab
+		active: { type: Boolean, default: true },
 	},
 	components: {
 		NewTabButton,
@@ -434,46 +434,6 @@ export default {
 			compressFormats: [],
 		}
 	},
-	async created() {
-		archiveFormats(this.$api).then((formats) => {
-			this.archiveFormats = formats.extract
-			this.compressFormats = formats.compress
-		})
-		this.options = {
-			target: this.getTargetUrl(),
-			testChunks: false,
-			uploadMethod: 'POST',
-			successStatuses: [200, 201, 202, 2002],
-			// 403: a folder an account may only read, or one it was not given
-			permanentErrors: [403, 404, 409, 415, 500, 501],
-			allowDuplicateUploads: true,
-			headers: {
-				Authorization: this.token,
-			},
-			query: (file) => {
-				return {
-					path: file.targetPath,
-				}
-			},
-			// one name per upload, not the default size and file name: the box keeps an upload's
-			// chunks under it, so a file sent again (or a second one of that name and size) never
-			// counts chunks of another
-			generateUniqueIdentifier: () => nanoid(),
-			// chunkSize: 1024 * 1024 * 1024 * 1024 * 1024,
-			// forceChunkSize: true,
-		}
-		// get merge info: the storage settings are the owner's
-		if (!this.$store.getters.canWrite)
-			return
-		try {
-			const hasMergeState = await this.$api.local_storage
-				.getMergerfsInfo()
-				.then(res => res.status)
-			this.hasMergerFunction = hasMergeState == 200
-		} catch (e) {
-			console.error(e)
-		}
-	},
 
 	computed: {
 		unreadableNames() {
@@ -559,6 +519,46 @@ export default {
 				this.isSideBarOpen = true
 			}
 		},
+	},
+	async created() {
+		archiveFormats(this.$api).then((formats) => {
+			this.archiveFormats = formats.extract
+			this.compressFormats = formats.compress
+		})
+		this.options = {
+			target: this.getTargetUrl(),
+			testChunks: false,
+			uploadMethod: 'POST',
+			successStatuses: [200, 201, 202, 2002],
+			// 403: a folder an account may only read, or one it was not given
+			permanentErrors: [403, 404, 409, 415, 500, 501],
+			allowDuplicateUploads: true,
+			headers: {
+				Authorization: this.token,
+			},
+			query: (file) => {
+				return {
+					path: file.targetPath,
+				}
+			},
+			// one name per upload, not the default size and file name: the box keeps an upload's
+			// chunks under it, so a file sent again (or a second one of that name and size) never
+			// counts chunks of another
+			generateUniqueIdentifier: () => nanoid(),
+			// chunkSize: 1024 * 1024 * 1024 * 1024 * 1024,
+			// forceChunkSize: true,
+		}
+		// get merge info: the storage settings are the owner's
+		if (!this.$store.getters.canWrite)
+			return
+		try {
+			const hasMergeState = await this.$api.local_storage
+				.getMergerfsInfo()
+				.then(res => res.status)
+			this.hasMergerFunction = hasMergeState == 200
+		} catch (e) {
+			console.error(e)
+		}
 	},
 
 	mounted() {

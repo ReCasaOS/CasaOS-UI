@@ -38,8 +38,8 @@ import { renderSize } from '@/mixins/file_utils'
 import { parentOf } from './starred.js'
 
 export default {
-	inject: ['filePanel'],
 	components: {},
+	inject: ['filePanel'],
 	props: {
 		item: {
 			type: Object,

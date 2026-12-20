@@ -70,8 +70,12 @@
 									{{ $t('Setting') }}
 								</b-button>
 								<template v-if="menu.watch">
-									<b-button :icon-left="monitor ? 'eye-off-outline' : 'eye-outline'" :loading="isWatching" data-watch expanded type="is-text" @click="toggleWatch">
-										{{ monitor ? $t('Stop watching') : $t('Watch this address') }}
+									<!-- an address the Settings window watches is changed there, never from a link -->
+									<b-button v-if="monitor && !ownMonitor" data-watched-settings expanded icon-left="eye-check-outline" type="is-text" @click="openMonitors">
+										{{ $t('Watched in Settings') }}
+									</b-button>
+									<b-button v-else :icon-left="ownMonitor ? 'eye-off-outline' : 'eye-outline'" :loading="isWatching" data-watch expanded type="is-text" @click="toggleWatch">
+										{{ ownMonitor ? $t('Stop watching') : $t('Watch this address') }}
 									</b-button>
 									<p class="app-menu-hint">{{ $t('The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.') }}</p>
 								</template>
@@ -329,7 +333,7 @@ import { copyRoomSentence } from '@/components/Apps/updateAll'
 import BackupBadge from '@/components/backup/BackupBadge.vue'
 import { badgeOfApp } from '@/components/backup/backupStatus'
 import cTooltip from '@/components/basicComponents/tooltip/tooltip.vue'
-import { since } from '@/components/dashboard/healthTiles'
+import { monitorReading, since } from '@/components/dashboard/healthTiles'
 import { FLEET_APP_NAME, openFleet } from '@/components/Fleet/entry'
 import { hasLogs, LOGS_APP_NAME, openLogs } from '@/components/Logs/entry'
 import ShareAppModal from '@/components/PublicShare/ShareAppModal.vue'
@@ -347,7 +351,8 @@ import { monitorFor, normalizeLinkAddress } from '@/mixins/app/linkAddress'
 import commonI18n, { ice_i18n } from '@/mixins/base/common-i18n'
 import { renderSize } from '@/mixins/file_utils'
 import { backupStatus, refresh as refreshBackupStatus } from '@/service/backupStatus'
-import { monitorsStatus, refresh as refreshMonitors } from '@/service/monitorsStatus'
+import { linkDeleted, ownMonitor, unwatchLink, watchLink } from '@/service/linkMonitors'
+import { follow as followMonitors, monitorsStatus, refresh as refreshMonitors } from '@/service/monitorsStatus'
 import { publicShare, refresh as refreshPublicShare } from '@/service/publicShare'
 import updates from '@/service/updates'
 import { refresh as refreshVulnScan, vulnScan } from '@/service/vulnScan'
@@ -464,6 +469,8 @@ export default {
 			// whether AppManagement keeps logs: an older one gets no Logs entry
 			logsAvailable: false,
 			isWatching: false,
+			// the id this card just wrote (or '' just removed), until the list brings it back
+			savedMonitorId: null,
 		}
 	},
 
@@ -602,23 +609,31 @@ export default {
 		linkUrl() {
 			return this.isLinkApp ? normalizeLinkAddress(this.item.hostname, window.location) : null
 		},
-		// the address monitor of this link, the owner's alone
+		// this link with the id of the monitor it made
+		linkEntry() {
+			return { name: this.item.name, hostname: this.item.hostname, monitor_id: this.savedMonitorId ?? this.item.monitor_id }
+		},
+		ownMonitor() {
+			return this.isAdmin && this.isLinkApp ? ownMonitor(monitorsStatus.list, this.linkEntry) : null
+		},
+		// what the card says of the address: its own monitor, else one of the Settings window; the owner's alone
 		monitor() {
-			return this.isAdmin ? monitorFor(monitorsStatus.list, this.linkUrl) : null
+			return this.ownMonitor || (this.isAdmin ? monitorFor(monitorsStatus.list, this.linkUrl) : null)
 		},
 		linkNote() {
 			return this.linkUrl ? `${this.linkState} · ${new URL(this.linkUrl).host}` : this.$t('Invalid address, edit it')
 		},
 		// what the box last read of a watched link; a link it does not watch is only a link
 		linkState() {
-			const { status, since: down } = this.monitor || {}
-			if (status === 'up')
-				return this.$t('Online')
-			if (status === 'down') {
-				const time = since(down, Date.now())
+			if (!this.monitor)
+				return this.$t('Link')
+			// the level the Addresses panel gives, so both say the same of a failed read
+			const reading = monitorReading(this.monitor, (key, params) => this.$t(key, params))
+			if (reading.level === 'danger') {
+				const time = since(this.monitor.since, Date.now())
 				return time ? this.$t('Unreachable since {time}', { time }) : this.$t('Unreachable')
 			}
-			return this.monitor ? this.$t('Pending') : this.$t('Link')
+			return reading.level === 'ok' ? this.$t('Online') : reading.level === 'none' ? this.$t('Pending') : reading.text
 		},
 		// The recreate endpoint takes a raw container ID and knows nothing of compose:
 		// run on a container of a compose app it would clone that container out of the
@@ -759,7 +774,7 @@ export default {
 			this.logsAvailable = available
 		})
 		if (this.isAdmin && this.isLinkApp) {
-			refreshMonitors()
+			this.unfollowMonitors = followMonitors()
 			this.$EventBus?.$on?.(events.MONITORS_CHANGED, this.rereadMonitors)
 		}
 	},
@@ -781,6 +796,7 @@ export default {
 	beforeUnmount() {
 		this.withdrawUpdate?.()
 		this.$EventBus?.$off?.(events.MONITORS_CHANGED, this.rereadMonitors)
+		this.unfollowMonitors?.()
 	},
 
 	methods: {
@@ -788,26 +804,25 @@ export default {
 			return refreshMonitors({ force: true })
 		},
 		async toggleWatch() {
-			const watched = this.monitor
 			this.isWatching = true
-			try {
-				const { createMonitor, deleteMonitor } = await import('@/service/monitors')
-				if (watched) {
-					await deleteMonitor(watched.id)
-				} else {
-					// the core takes a name of 60 characters at most
-					const name = [...String(this.containerName).trim()].slice(0, 60).join('') || new URL(this.linkUrl).host
-					await createMonitor({ name, url: this.linkUrl.split('#')[0], insecure_tls: false })
-				}
-				await this.rereadMonitors()
-				this.$EventBus.$emit(events.MONITORS_CHANGED)
-				this.closeMenu()
-			} catch (error) {
-				// the box says what it refuses, in its own words
-				this.$buefy.toast.open({ message: this.$t('The change could not be saved: {error}', { error: escape(error.message) }), type: 'is-danger', position: 'is-top', duration: 5000 })
-			} finally {
-				this.isWatching = false
+			if (this.ownMonitor) {
+				if (await unwatchLink(this, this.linkEntry))
+					this.savedMonitorId = ''
+			} else {
+				const id = await watchLink(this, this.linkEntry, this.containerName)
+				if (id)
+					this.savedMonitorId = id
 			}
+			this.isWatching = false
+			this.closeMenu()
+			// the grid's entry carries the id: another card of this link reads it too
+			this.$EventBus.$emit(events.RELOAD_APP_LIST)
+		},
+		openMonitors() {
+			this.closeMenu()
+			return import('@/components/settings/MonitorsModal.vue').then(({ default: MonitorsModal }) => {
+				this.$buefy.modal.open({ component: MonitorsModal, hasModalCard: true, trapFocus: true, canCancel: ['escape'], scroll: 'keep', animation: 'zoom-in' })
+			})
 		},
 		// the menu may not be there (a card without actions)
 		closeMenu() {
@@ -1249,8 +1264,10 @@ export default {
 			this.isUninstalling = true
 			this.removeIdFromSessionStorage(this.item.name)
 			if (this.isLinkApp) {
-				this.deleteLinkAppByName(this.item.name).then((res) => {
+				const link = this.linkEntry
+				this.deleteLinkAppByName(this.item.name).then(async (res) => {
 					if (res.data.success === 200) {
+						await linkDeleted(this, link)
 						this.$EventBus.$emit(events.RELOAD_APP_LIST)
 					}
 				})

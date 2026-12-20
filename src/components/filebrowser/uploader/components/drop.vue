@@ -17,17 +17,6 @@ export default {
 			dropClass: '',
 		}
 	},
-	methods: {
-		onDragEnter() {
-			this.dropClass = 'uploader-dragover'
-		},
-		onDragLeave() {
-			this.dropClass = ''
-		},
-		onDrop() {
-			this.dropClass = 'uploader-droped'
-		},
-	},
 	mounted() {
 		this.$nextTick(() => {
 			const dropEle = this.$refs.drop
@@ -45,6 +34,17 @@ export default {
 		uploader.off('dragleave', this.onDragLeave)
 		uploader.off('drop', this.onDrop)
 		uploader.unAssignDrop(dropEle)
+	},
+	methods: {
+		onDragEnter() {
+			this.dropClass = 'uploader-dragover'
+		},
+		onDragLeave() {
+			this.dropClass = ''
+		},
+		onDrop() {
+			this.dropClass = 'uploader-droped'
+		},
 	},
 }
 </script>

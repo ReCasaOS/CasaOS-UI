@@ -41,10 +41,10 @@
 							<span class="has-text-weight-semibold">{{ d.name }}</span>
 							<span class="has-text-full-03"> · {{ progressText(d) }}</span>
 						</div>
-						<b-button rounded v-if="d.state === 'done' && selectable(d)" class="ml-1" size="is-small" type="is-primary"
+						<b-button v-if="d.state === 'done' && selectable(d)" rounded class="ml-1" size="is-small" type="is-primary"
 							@click="$emit('select', d.path)">{{ $t('Use') }}</b-button>
-						<b-button rounded v-if="running(d)" class="ml-1" size="is-small" @click="remove(d)">{{ $t('Cancel') }}</b-button>
-						<b-button rounded v-else class="ml-1" size="is-small" :title="$t('Remove from the list; the file stays')"
+						<b-button v-if="running(d)" rounded class="ml-1" size="is-small" @click="remove(d)">{{ $t('Cancel') }}</b-button>
+						<b-button v-else rounded class="ml-1" size="is-small" :title="$t('Remove from the list; the file stays')"
 							:aria-label="$t('Remove from the list; the file stays')"
 							@click="remove(d)">✕</b-button>
 					</div>

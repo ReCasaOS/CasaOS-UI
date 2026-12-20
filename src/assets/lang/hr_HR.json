@@ -5115,5 +5115,6 @@
   "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown",
   "Watch this address": "Nadziri ovu adresu",
   "Stop watching": "Prestani nadzirati",
-  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Adresu provjerava uređaj, a ne vaš preglednik: iza VPN-a ili lokalnog DNS-a, uz traženu prijavu (401/403) ili na samom uređaju (localhost) može se prikazati kao nedostupna."
+  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Adresu provjerava uređaj, a ne vaš preglednik: iza VPN-a ili lokalnog DNS-a, uz traženu prijavu (401/403) ili na samom uređaju (localhost) može se prikazati kao nedostupna.",
+  "Watched in Settings": "Nadzire se u Postavkama"
 }

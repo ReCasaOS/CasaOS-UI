@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 
 import { describe, expect, it, vi } from 'vitest'
+import { linkDeleted } from '@/service/linkMonitors'
 import updates from '@/service/updates'
 import { appUpdates, deleteGitApp, openInstall, powerBox, removeLink, setAppState, uninstallApp, updateApp } from './manage'
 
+vi.mock('@/service/linkMonitors', () => ({ linkDeleted: vi.fn() }))
 vi.mock('@/service/vulnScan', () => ({ refresh: vi.fn() }))
 vi.mock('@/service/updates', () => ({ default: { getBeforeUpdate: vi.fn(), restoreBeforeUpdate: vi.fn(async () => ({})), dropBeforeUpdate: vi.fn(async () => ({})), setUpdateChecks: vi.fn(async () => ({})), setUpdateWithoutCopy: vi.fn(async () => ({})), rebuild: vi.fn(async () => ({})) } }))
 vi.mock('@/components/Apps/AppPanel.vue', () => ({ default: { name: 'AppPanel' } }))
@@ -60,6 +62,8 @@ describe('managing an app from the desktop', () => {
 		await vm.$buefy.dialog.confirm.mock.calls[0][0].onConfirm()
 		expect(JSON.parse(saveLinkAppDetail.mock.calls[0][0])).toEqual([{ name: 'bank' }])
 		expect(changed).toHaveBeenCalled()
+		// its address monitor goes with it
+		expect(linkDeleted).toHaveBeenCalledWith(vm, { name: 'wiki' })
 	})
 
 	it('restarts or shuts down the box only after the person confirms', async () => {

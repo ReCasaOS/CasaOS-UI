@@ -5115,5 +5115,6 @@
   "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown",
   "Watch this address": "Vigila aquesta adreça",
   "Stop watching": "Deixa de vigilar",
-  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "És l'equip qui comprova l'adreça, no el navegador: darrere d'una VPN o d'un DNS local, si demana iniciar sessió (401/403) o al mateix equip (localhost), pot sortir com a inaccessible."
+  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "És l'equip qui comprova l'adreça, no el navegador: darrere d'una VPN o d'un DNS local, si demana iniciar sessió (401/403) o al mateix equip (localhost), pot sortir com a inaccessible.",
+  "Watched in Settings": "Vigilada a Configuració"
 }

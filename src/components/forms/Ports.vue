@@ -57,13 +57,6 @@ export default {
 	components: {
 		VeeField,
 	},
-	data() {
-		return {
-			isLoading: false,
-			min: 0,
-		}
-	},
-	emits: ['update:modelValue'],
 	props: {
 		modelValue: Array,
 		showHostPost: Boolean,
@@ -73,6 +66,13 @@ export default {
 			},
 			type: Object,
 		},
+	},
+	emits: ['update:modelValue'],
+	data() {
+		return {
+			isLoading: false,
+			min: 0,
+		}
 	},
 	computed: {
 		items() {

@@ -44,6 +44,9 @@ import VueOfficePdf from '@vue-office/pdf'
 import { mixin } from '@/mixins/mixin'
 
 export default {
+	components: {
+		VueOfficePdf,
+	},
 	mixins: [mixin],
 	props: {
 		item: {
@@ -55,9 +58,6 @@ export default {
 				}
 			},
 		},
-	},
-	components: {
-		VueOfficePdf,
 	},
 	data() {
 		return {

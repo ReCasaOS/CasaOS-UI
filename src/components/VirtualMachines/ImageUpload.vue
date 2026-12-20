@@ -14,8 +14,8 @@
 			<div class="is-flex is-align-items-center">
 				<span class="vm-upload-name has-text-weight-semibold">{{ file.name }}</span>
 				<span class="vm-upload-dim ml-2">{{ formatBytes(file.size, $i18n.locale) }}</span>
-				<b-button rounded v-if="uploading" class="ml-auto" size="is-small" @click="cancel">{{ $t('Cancel') }}</b-button>
-				<b-button rounded v-else :title="$t('Remove this file')" :aria-label="$t('Remove this file')" class="ml-auto"
+				<b-button v-if="uploading" rounded class="ml-auto" size="is-small" @click="cancel">{{ $t('Cancel') }}</b-button>
+				<b-button v-else rounded :title="$t('Remove this file')" :aria-label="$t('Remove this file')" class="ml-auto"
 					size="is-small" @click="file = null">✕</b-button>
 			</div>
 

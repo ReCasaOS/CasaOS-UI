@@ -5115,5 +5115,6 @@
   "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown",
   "Watch this address": "Monitorizează această adresă",
   "Stop watching": "Oprește monitorizarea",
-  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Adresa este verificată de dispozitiv, nu de browser: în spatele unui VPN sau DNS local, când cere autentificare (401/403) sau pe dispozitivul însuși (localhost), poate apărea inaccesibilă."
+  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Adresa este verificată de dispozitiv, nu de browser: în spatele unui VPN sau DNS local, când cere autentificare (401/403) sau pe dispozitivul însuși (localhost), poate apărea inaccesibilă.",
+  "Watched in Settings": "Monitorizată din Setări"
 }

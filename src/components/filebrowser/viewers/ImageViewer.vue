@@ -90,6 +90,9 @@ import 'viewerjs/dist/viewer.css'
 
 const XIMAGES = ['png', 'jpg', 'jpeg', 'bmp', 'gif', 'webp', 'svg', 'tiff']
 export default {
+	components: {
+		Viewer,
+	},
 	mixins: [mixin],
 	props: {
 		item: {
@@ -103,9 +106,6 @@ export default {
 		},
 
 		list: [],
-	},
-	components: {
-		Viewer,
 	},
 	data() {
 		return {

@@ -44,6 +44,12 @@
 <script>
 export default {
 	name: 'port-panel',
+	props: {
+		initPort: {
+			type: String,
+			default: '0',
+		},
+	},
 	data() {
 		return {
 			timer: 0,
@@ -60,12 +66,6 @@ export default {
 			httpsOff: false,
 			httpsErrors: '',
 		}
-	},
-	props: {
-		initPort: {
-			type: String,
-			default: '0',
-		},
 	},
 
 	computed: {
@@ -93,6 +93,9 @@ export default {
 		this.$nextTick(() => {
 			this.$refs.finput.getElement().select()
 		})
+	},
+	unmounted() {
+		clearInterval(this.timer)
 	},
 
 	methods: {
@@ -180,9 +183,6 @@ export default {
 				})
 			}, 1000)
 		},
-	},
-	unmounted() {
-		clearInterval(this.timer)
 	},
 }
 </script>

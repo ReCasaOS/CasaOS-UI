@@ -5115,5 +5115,6 @@
   "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown",
   "Watch this address": "مراقبة هذا العنوان",
   "Stop watching": "إيقاف المراقبة",
-  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "الجهاز هو من يفحص العنوان، لا متصفحك: خلف VPN أو DNS محلي، أو عند طلب تسجيل الدخول (401/403)، أو على الجهاز نفسه (localhost)، قد يظهر غير قابل للوصول."
+  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "الجهاز هو من يفحص العنوان، لا متصفحك: خلف VPN أو DNS محلي، أو عند طلب تسجيل الدخول (401/403)، أو على الجهاز نفسه (localhost)، قد يظهر غير قابل للوصول.",
+  "Watched in Settings": "مراقَب من الإعدادات"
 }

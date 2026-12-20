@@ -76,6 +76,7 @@ import Business_LinkApp from '@/mixins/app/Business_LinkApp'
 import Business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
 import { normalizeLinkAddress } from '@/mixins/app/linkAddress'
 import smoothReflow from '@/mixins/smoothReflow'
+import { linkSaved } from '@/service/linkMonitors'
 
 export default {
 	components: { VeeField, VeeForm },
@@ -168,6 +169,8 @@ export default {
 				}
 				this.hostname = hostname
 				let listLinkApp = await this.getLinkAppList()
+				const found = listLinkApp.find(item => item.name === this.name)
+				const before = found && { ...found }
 				if (!listLinkApp.some((item) => {
 					if (item.name === this.name) {
 						item.hostname = hostname
@@ -185,15 +188,18 @@ export default {
 					})
 					this.addIdToSessionStorage(this.name)
 				}
-				this.saveLinkApp(listLinkApp)
+				this.saveLinkApp(listLinkApp, before)
 			})
 		},
 
-		saveLinkApp(data) {
+		saveLinkApp(data, before) {
 			const json = JSON.stringify(data)
-			this.$api.users.saveLinkAppDetail(json).then((res) => {
-				this.isLoading = false
+			this.$api.users.saveLinkAppDetail(json).then(async (res) => {
 				if (res.data.success == 200) {
+					// the address monitor follows the link (CasaOS#320); it never holds the change back
+					if (before)
+						await linkSaved(this, before, data.find(item => item.name === before.name))
+					this.isLoading = false
 					let stor = res.data.data
 					if (stor === '') {
 						stor = []
@@ -201,6 +207,7 @@ export default {
 					this.$emit('updateState')
 					this.$emit('close')
 				} else {
+					this.isLoading = false
 					this.$buefy.toast.open({
 						message: escape(res.data.message),
 						type: 'is-warning',

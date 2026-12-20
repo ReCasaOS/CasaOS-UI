@@ -45,6 +45,11 @@ export default {
 			syncId: '',
 		}
 	},
+	computed: {
+		actionText() {
+			return !this.isSyncInstalled ? 'Install' : 'Open'
+		},
+	},
 	created() {
 		this.checkSyncStatus()
 
@@ -54,11 +59,6 @@ export default {
 	},
 	beforeUnmount() {
 		this.$EventBus.$off(events.UPDATE_SYNC_STATUS)
-	},
-	computed: {
-		actionText() {
-			return !this.isSyncInstalled ? 'Install' : 'Open'
-		},
 	},
 
 	methods: {

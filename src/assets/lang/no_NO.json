@@ -5115,5 +5115,6 @@
   "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown",
   "Watch this address": "Overvåk denne adressen",
   "Stop watching": "Slutt å overvåke",
-  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Det er boksen som sjekker adressen, ikke nettleseren din: bak en VPN eller lokal DNS, med krav om innlogging (401/403) eller på selve boksen (localhost) kan den vises som utilgjengelig."
+  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Det er boksen som sjekker adressen, ikke nettleseren din: bak en VPN eller lokal DNS, med krav om innlogging (401/403) eller på selve boksen (localhost) kan den vises som utilgjengelig.",
+  "Watched in Settings": "Overvåkes i Innstillinger"
 }

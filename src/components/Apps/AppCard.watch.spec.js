@@ -9,9 +9,10 @@ import events from '@/events/events'
 import { monitorFor } from '@/mixins/app/linkAddress'
 import i18n from '@/plugins/i18n'
 import { createMonitor, deleteMonitor, listMonitors } from '@/service/monitors'
-import { monitorsStatus, resetMonitorsStatus } from '@/service/monitorsStatus'
+import { monitorsStatus, refresh, resetMonitorsStatus } from '@/service/monitorsStatus'
 
 vi.mock('@/service/monitors', () => ({ listMonitors: vi.fn(() => Promise.resolve([])), createMonitor: vi.fn(() => Promise.resolve({})), deleteMonitor: vi.fn(() => Promise.resolve()) }))
+vi.mock('@/components/settings/MonitorsModal.vue', () => ({ default: { name: 'MonitorsModal', render: () => null } }))
 vi.mock('@/components/Logs/entry', async importOriginal => ({ ...await importOriginal(), openLogs: vi.fn(), hasLogs: vi.fn(() => Promise.resolve(true)) }))
 vi.mock('@/service/backupStatus', () => ({ backupStatus: { states: [], ok: false }, refresh: vi.fn() }))
 vi.mock('@/service/publicShare', () => ({ publicShare: { status: null, ok: false }, refresh: vi.fn() }))
@@ -21,21 +22,35 @@ vi.mock('@/assets/lang', () => ({ default: { en_us: {} } }))
 const OWNER = { canWrite: true, isAdmin: true }
 const WRITER = { canWrite: true, isAdmin: false }
 const LINK = { name: 'Nas', app_type: 'LinkApp', hostname: 'http://NAS.local:80', title: { en_us: 'Nas' } }
-const seen = { id: 'n1', name: 'Nas', url: 'http://nas.local/', status: 'up' }
+const seen = { id: 'n1', name: 'Nas', url: 'http://nas.local/', status: 'up', code: 200, ms: 5, checked: '2026-12-20T10:00:00Z' }
+// the link as it is once it made that monitor
+const OWNED = { ...LINK, monitor_id: 'n1' }
 
 async function card(role = OWNER, item = LINK) {
+	// the account's list, as the box keeps it
+	let saved = JSON.stringify([item])
+	const users = {
+		getLinkAppDetail: vi.fn(() => Promise.resolve({ data: { data: JSON.parse(saved) } })),
+		saveLinkAppDetail: vi.fn((json) => {
+			saved = json
+			return Promise.resolve({ data: { success: 200 } })
+		}),
+	}
+	const buefy = { toast: { open: vi.fn() }, modal: { open: vi.fn() } }
 	const bus = { $on: vi.fn(), $off: vi.fn(), $emit: vi.fn() }
 	const wrapper = mount(AppCard, {
 		props: { item, compact: true },
 		global: {
 			plugins: [Buefy, i18n],
 			provide: { homeShowFiles: () => {}, openAppStore: () => {} },
-			mocks: { $baseIp: 'localhost', $messageBus: () => {}, $EventBus: bus, $store: { getters: { ...role, canReadModule: () => true } } },
+			mocks: { $baseIp: 'localhost', $messageBus: () => {}, $EventBus: bus, $api: { users }, $store: { getters: { ...role, canReadModule: () => true } } },
 		},
 		attachTo: document.body,
 	})
+	// after Buefy installed its own
+	wrapper.vm.$.appContext.config.globalProperties.$buefy = buefy
 	await flushPromises()
-	return { wrapper, bus }
+	return { wrapper, bus, buefy, list: () => JSON.parse(saved) }
 }
 
 const note = wrapper => wrapper.find('[data-link-note]').text()
@@ -62,48 +77,102 @@ describe('monitorFor', () => {
 
 describe('a watched external link (CasaOS#320)', () => {
 	it.each([
-		['Online · nas.local', { status: 'up' }],
+		['Online · nas.local', {}],
 		['Unreachable · nas.local', { status: 'down', since: 'nonsense' }],
-		['Pending · nas.local', { status: 'pending' }],
+		['Pending · nas.local', { status: 'pending', checked: undefined }],
+		// one or two failed reads: still 'up', and said as the Addresses panel says it
+		['No answer · nas.local', { code: 0, error: 'no answer in time' }],
+		['Answered {code} · nas.local', { code: 503, error: 'answered 503' }],
 	])('says %s', async (text, read) => {
 		listMonitors.mockResolvedValue([{ ...seen, ...read }])
-		const { wrapper } = await card()
-		expect(note(wrapper)).toBe(text)
+		const { wrapper } = await card(OWNER, OWNED)
+		expect(note(wrapper)).toMatch(text.startsWith('Answered') ? /^Answered (503|\{code\}) · nas\.local$/ : new RegExp(`^${text}$`))
 		expect(entry().textContent.trim()).toBe('Stop watching')
 	})
 
 	it('says since when it is unreachable', async () => {
 		listMonitors.mockResolvedValue([{ ...seen, status: 'down', since: new Date().toISOString() }])
 		const { wrapper } = await card()
-		expect(note(wrapper)).toMatch(/^Unreachable since \{time\}|^Unreachable since \d/)
+		expect(note(wrapper)).toMatch(/^Unreachable since (\{time\}|\d)/)
 	})
 
-	it('creates the monitor from the link, then tells the home card', async () => {
-		const { wrapper, bus } = await card()
+	it('creates the monitor from the link, keeps its id with the link, then tells the home card', async () => {
+		createMonitor.mockResolvedValue({ id: 'n1' })
+		const { wrapper, bus, list } = await card()
 		expect(note(wrapper)).toBe('Link · nas.local')
-		listMonitors.mockResolvedValue([{ ...seen, status: 'pending' }])
+		listMonitors.mockResolvedValue([{ ...seen, status: 'pending', checked: undefined }])
 		entry().click()
 		await flushPromises()
 		expect(createMonitor).toHaveBeenCalledWith({ name: 'Nas', url: 'http://NAS.local:80', insecure_tls: false })
+		expect(list()[0].monitor_id).toBe('n1')
 		expect(bus.$emit).toHaveBeenCalledWith(events.MONITORS_CHANGED)
+		expect(bus.$emit).toHaveBeenCalledWith(events.RELOAD_APP_LIST)
 		expect(note(wrapper)).toBe('Pending · nas.local')
+		expect(entry().textContent.trim()).toBe('Stop watching')
+	})
+
+	it('removes the monitor again when its id cannot be kept', async () => {
+		createMonitor.mockResolvedValue({ id: 'n1' })
+		const { wrapper, buefy } = await card()
+		wrapper.vm.$api.users.saveLinkAppDetail.mockRejectedValue(new Error('disk full'))
+		entry().click()
+		await flushPromises()
+		expect(deleteMonitor).toHaveBeenCalledWith('n1')
+		expect(buefy.toast.open).toHaveBeenCalled()
 	})
 
 	it('leaves the # part out, which the box refuses', async () => {
+		createMonitor.mockResolvedValue({ id: 'n1' })
 		await card(OWNER, { ...LINK, hostname: 'http://ha.lan/#/lovelace' })
 		entry().click()
 		await flushPromises()
 		expect(createMonitor).toHaveBeenCalledWith({ name: 'Nas', url: 'http://ha.lan/', insecure_tls: false })
 	})
 
-	it('deletes the monitor of this address', async () => {
+	it('stops watching: deletes its own monitor and forgets the id', async () => {
 		listMonitors.mockResolvedValue([seen])
-		const { wrapper } = await card()
-		listMonitors.mockResolvedValue([])
+		const { wrapper, list } = await card(OWNER, OWNED)
+		deleteMonitor.mockImplementation(() => {
+			listMonitors.mockResolvedValue([])
+			return Promise.resolve()
+		})
 		entry().click()
 		await flushPromises()
 		expect(deleteMonitor).toHaveBeenCalledWith('n1')
+		expect(list()[0]).not.toHaveProperty('monitor_id')
 		expect(note(wrapper)).toBe('Link · nas.local')
+	})
+
+	it('deletes nothing when the monitor was given another address since the card read it', async () => {
+		listMonitors.mockResolvedValue([seen])
+		await card(OWNER, OWNED)
+		listMonitors.mockResolvedValue([{ ...seen, url: 'http://elsewhere.lan' }])
+		entry().click()
+		await flushPromises()
+		expect(deleteMonitor).not.toHaveBeenCalled()
+	})
+
+	it.each([['no id', LINK], ['another id', { ...LINK, monitor_id: 'gone' }]])('only shows an address the Settings window watches (%s), and opens that window', async (_, item) => {
+		listMonitors.mockResolvedValue([seen])
+		const { wrapper, buefy } = await card(OWNER, item)
+		expect(note(wrapper)).toBe('Online · nas.local')
+		expect(entry()).toBeNull()
+		const settings = document.body.querySelector('[data-watched-settings]')
+		expect(settings.textContent.trim()).toBe('Watched in Settings')
+		settings.click()
+		await vi.dynamicImportSettled()
+		await flushPromises()
+		expect(buefy.modal.open.mock.calls[0][0].component.name).toBe('MonitorsModal')
+		expect(deleteMonitor).not.toHaveBeenCalled()
+	})
+
+	it('takes its own monitor with it when the link is deleted', async () => {
+		listMonitors.mockResolvedValue([seen])
+		const { wrapper, list } = await card(OWNER, OWNED)
+		wrapper.vm.uninstallApp(true)
+		await flushPromises()
+		expect(list()).toEqual([])
+		expect(deleteMonitor).toHaveBeenCalledWith('n1')
 	})
 
 	it('reads again when the addresses change elsewhere, and stops listening with the card', async () => {
@@ -120,8 +189,9 @@ describe('a watched external link (CasaOS#320)', () => {
 	it('offers nothing to another account, and reads nothing for it', async () => {
 		monitorsStatus.list = [seen]
 		monitorsStatus.ok = true
-		const { wrapper } = await card(WRITER)
+		const { wrapper } = await card(WRITER, OWNED)
 		expect(entry()).toBeNull()
+		expect(document.body.querySelector('[data-watched-settings]')).toBeNull()
 		expect(note(wrapper)).toBe('Link · nas.local')
 		expect(listMonitors).not.toHaveBeenCalled()
 	})
@@ -139,9 +209,26 @@ describe('a watched external link (CasaOS#320)', () => {
 		expect(entry()).toBeNull()
 	})
 
-	it('one read a minute for all the cards', async () => {
-		await card()
-		await card()
+	it('one timer reads once a minute for all the cards, while the page is seen and one is there', async () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+		const first = (await card()).wrapper
+		const second = (await card()).wrapper
 		expect(listMonitors).toHaveBeenCalledTimes(1)
+		await vi.advanceTimersByTimeAsync(60000)
+		expect(listMonitors).toHaveBeenCalledTimes(2)
+		// the home card read a moment ago: the tick does not read again
+		await vi.advanceTimersByTimeAsync(59000)
+		await refresh({ force: true })
+		await vi.advanceTimersByTimeAsync(1000)
+		expect(listMonitors).toHaveBeenCalledTimes(3)
+		const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+		await vi.advanceTimersByTimeAsync(120000)
+		expect(listMonitors).toHaveBeenCalledTimes(3)
+		hidden.mockRestore()
+		first.unmount()
+		second.unmount()
+		await vi.advanceTimersByTimeAsync(120000)
+		expect(listMonitors).toHaveBeenCalledTimes(3)
+		vi.useRealTimers()
 	})
 })

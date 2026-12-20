@@ -5115,5 +5115,6 @@
   "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown",
   "Watch this address": "Стежити за цією адресою",
   "Stop watching": "Припинити стежити",
-  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Адресу перевіряє пристрій, а не ваш браузер: за VPN або локальним DNS, з вимогою входу (401/403) або на самому пристрої (localhost) вона може здаватися недоступною."
+  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Адресу перевіряє пристрій, а не ваш браузер: за VPN або локальним DNS, з вимогою входу (401/403) або на самому пристрої (localhost) вона може здаватися недоступною.",
+  "Watched in Settings": "Відстежується в Налаштуваннях"
 }

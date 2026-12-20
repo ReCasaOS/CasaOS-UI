@@ -71,7 +71,7 @@ export default {
 }
 </script>
 
-<style lang="scss"  scoped>
+<style lang="scss" scoped>
 ._content-title {
 	margin-right: 0.25rem;
 	color: var(--casa-text-lead);

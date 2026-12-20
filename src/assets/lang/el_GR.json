@@ -5115,5 +5115,6 @@
   "\"Shared with me\" could not be shown": "\"Shared with me\" could not be shown",
   "Watch this address": "Παρακολούθηση αυτής της διεύθυνσης",
   "Stop watching": "Διακοπή παρακολούθησης",
-  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Τη διεύθυνση την ελέγχει η συσκευή, όχι το πρόγραμμα περιήγησης: πίσω από VPN ή τοπικό DNS, όταν ζητείται σύνδεση (401/403) ή στην ίδια τη συσκευή (localhost), μπορεί να εμφανίζεται μη προσβάσιμη."
+  "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Τη διεύθυνση την ελέγχει η συσκευή, όχι το πρόγραμμα περιήγησης: πίσω από VPN ή τοπικό DNS, όταν ζητείται σύνδεση (401/403) ή στην ίδια τη συσκευή (localhost), μπορεί να εμφανίζεται μη προσβάσιμη.",
+  "Watched in Settings": "Παρακολουθείται από τις Ρυθμίσεις"
 }
