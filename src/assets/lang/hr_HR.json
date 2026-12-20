@@ -5126,6 +5126,9 @@
   "The engines could not be read: {error}": "The engines could not be read: {error}",
   "Watch this address": "Nadziri ovu adresu",
   "Stop watching": "Prestani nadzirati",
+  "Pending": "Na čekanju",
+  "Unreachable since {time}": "Nedostupno od {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Adresu provjerava uređaj, a ne vaš preglednik: iza VPN-a ili lokalnog DNS-a, uz traženu prijavu (401/403) ili na samom uređaju (localhost) može se prikazati kao nedostupna.",
-  "Watched in Settings": "Nadzire se u Postavkama"
+  "Watched in Settings": "Nadzire se u Postavkama",
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} se još nadzire. Uklonite je u Postavke → Nadzor adresa."
 }

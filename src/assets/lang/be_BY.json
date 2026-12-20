@@ -5126,6 +5126,9 @@
   "The engines could not be read: {error}": "The engines could not be read: {error}",
   "Watch this address": "Сачыць за гэтым адрасам",
   "Stop watching": "Спыніць сачэнне",
+  "Pending": "Чаканне",
+  "Unreachable since {time}": "Недаступна з {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Адрас правярае прылада, а не ваш браўзер: за VPN або лакальным DNS, з патрабаваннем уваходу (401/403) або на самой прыладзе (localhost) ён можа здавацца недаступным.",
-  "Watched in Settings": "Сочыцца ў Наладах"
+  "Watched in Settings": "Сочыцца ў Наладах",
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} усё яшчэ пад наглядам. Выдаліце яго ў «Налады → Маніторынг адрасоў»."
 }
