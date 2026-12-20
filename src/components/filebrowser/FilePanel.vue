@@ -35,6 +35,18 @@
 								</div>
 							</div>
 							<!-- Files End -->
+							<details v-if="startupLoaded" class="mx-3 my-2 files-startup">
+								<summary class="is-clickable">{{ $t('Files startup directory') }}</summary>
+								<p class="is-size-7 mt-1">{{ $t(startup.mode === 'custom' ? 'Selected directory' : startup.mode === 'last' ? 'Last opened directory' : 'Default directory') }}</p>
+								<p v-if="startup.mode === 'custom' || startup.mode === 'last'" class="is-size-7 startup-path">{{ startup.mode === 'custom' ? startup.directory : lastDirectory }}</p>
+								<div class="buttons mt-2">
+									<b-button size="is-small" :disabled="startupSaving" :aria-pressed="startup.mode === 'default'" @click="changeStartup('default')">{{ $t('Default directory') }}</b-button>
+									<b-button size="is-small" :disabled="startupSaving" :aria-pressed="startup.mode === 'custom'" @click="chooseStartupDirectory">{{ $t('Choose a folder') }}</b-button>
+									<b-button size="is-small" :disabled="startupSaving" :aria-pressed="startup.mode === 'last'" @click="changeStartup('last')">{{ $t('Last opened directory') }}</b-button>
+								</div>
+								<p v-if="startupFallback" class="is-size-7" role="status">{{ $t('Startup directory unavailable') }}</p>
+								<p v-if="startupError" class="has-text-danger is-size-7" role="alert">{{ $t('Could not save Files settings') }}</p>
+							</details>
 
 							<!-- Mounted Start: the drives of the box, the owner's -->
 							<div v-if="!isAccount" class="mounted-section">
@@ -282,8 +294,10 @@ import { defineAsyncComponent } from 'vue'
 
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
 import MergeStorages from '@/components/Storage/MergeStorages.vue'
+import PathPicker from '@/components/VirtualMachines/PathPicker.vue'
 // Drop
 import { sayNotInDemo } from '@/demo.js'
+import { currentToken } from '@/desktop/signedIn'
 import events from '@/events/events'
 import VueBreakpointMixin from '@/mixins/breakpoint'
 import { filterHiddenFiles, sortFiles } from '@/mixins/file_utils'
@@ -317,6 +331,7 @@ import ShareListPage from './shared/ShareListPage.vue'
 import MountList from './sidebar/MountList.vue'
 
 import TreeList from './sidebar/TreeList.vue'
+import { DEFAULT_STARTUP, FILES_CONFIG, LAST_DIRECTORY, readSetting, sameAccount, saveStartup, startupChoice, validDirectory, writeSetting } from './startupDirectory.js'
 import TrashEntryButton from './trash/TrashEntryButton.vue'
 import { cancelUploads } from './uploader/common/cancel'
 import UploaderList from './uploader/components/list.vue'
@@ -328,15 +343,15 @@ const SHOW_HIDDEN_FILES_STORAGE_KEY = 'casaos-filebrowser-show-hidden-files'
 export default {
 	name: 'file-panel',
 	mixins: [mixin, VueBreakpointMixin],
-	props: {
-		// whether the panel is the one in use: false while its window in Desktop mode is behind
-		// another one or minimised; always true in its own pop-up and on its own tab
-		active: { type: Boolean, default: true },
-	},
 	provide() {
 		return {
 			filePanel: this,
 		}
+	},
+	props: {
+		// whether the panel is the one in use: false while its window in Desktop mode is behind
+		// another one or minimised; always true in its own pop-up and on its own tab
+		active: { type: Boolean, default: true },
 	},
 	components: {
 		NewTabButton,
@@ -381,7 +396,22 @@ export default {
 			// the room left where the folder shown is: { text, title }, null while unknown
 			space: null,
 			spaceRead: 0,
-			isCreated: false,
+			startup: { ...DEFAULT_STARTUP },
+			startupLoaded: false,
+			startupSaving: false,
+			startupError: false,
+			startupAccount: '',
+			lastDirectory: '',
+			loadedDirectory: '',
+			lastTimer: null,
+			pendingLastDirectory: '',
+			startupFallback: false,
+			fileRoots: [],
+			openTicket: 0,
+			navigationTicket: 0,
+			listTicket: 0,
+			pendingOpen: false,
+			pendingPath: undefined,
 			isUnmounted: false,
 			isLoading: true,
 			isModalOpen: false,
@@ -432,46 +462,6 @@ export default {
 			// what the box extracts and makes; none from an older core (CasaOS#335)
 			archiveFormats: [],
 			compressFormats: [],
-		}
-	},
-	async created() {
-		archiveFormats(this.$api).then((formats) => {
-			this.archiveFormats = formats.extract
-			this.compressFormats = formats.compress
-		})
-		this.options = {
-			target: this.getTargetUrl(),
-			testChunks: false,
-			uploadMethod: 'POST',
-			successStatuses: [200, 201, 202, 2002],
-			// 403: a folder an account may only read, or one it was not given
-			permanentErrors: [403, 404, 409, 415, 500, 501],
-			allowDuplicateUploads: true,
-			headers: {
-				Authorization: this.token,
-			},
-			query: (file) => {
-				return {
-					path: file.targetPath,
-				}
-			},
-			// one name per upload, not the default size and file name: the box keeps an upload's
-			// chunks under it, so a file sent again (or a second one of that name and size) never
-			// counts chunks of another
-			generateUniqueIdentifier: () => nanoid(),
-			// chunkSize: 1024 * 1024 * 1024 * 1024 * 1024,
-			// forceChunkSize: true,
-		}
-		// get merge info: the storage settings are the owner's
-		if (!this.$store.getters.canWrite)
-			return
-		try {
-			const hasMergeState = await this.$api.local_storage
-				.getMergerfsInfo()
-				.then(res => res.status)
-			this.hasMergerFunction = hasMergeState == 200
-		} catch (e) {
-			console.error(e)
 		}
 	},
 
@@ -560,6 +550,46 @@ export default {
 			}
 		},
 	},
+	async created() {
+		archiveFormats(this.$api).then((formats) => {
+			this.archiveFormats = formats.extract
+			this.compressFormats = formats.compress
+		})
+		this.options = {
+			target: this.getTargetUrl(),
+			testChunks: false,
+			uploadMethod: 'POST',
+			successStatuses: [200, 201, 202, 2002],
+			// 403: a folder an account may only read, or one it was not given
+			permanentErrors: [403, 404, 409, 415, 500, 501],
+			allowDuplicateUploads: true,
+			headers: {
+				Authorization: this.token,
+			},
+			query: (file) => {
+				return {
+					path: file.targetPath,
+				}
+			},
+			// one name per upload, not the default size and file name: the box keeps an upload's
+			// chunks under it, so a file sent again (or a second one of that name and size) never
+			// counts chunks of another
+			generateUniqueIdentifier: () => nanoid(),
+			// chunkSize: 1024 * 1024 * 1024 * 1024 * 1024,
+			// forceChunkSize: true,
+		}
+		// get merge info: the storage settings are the owner's
+		if (!this.$store.getters.canWrite)
+			return
+		try {
+			const hasMergeState = await this.$api.local_storage
+				.getMergerfsInfo()
+				.then(res => res.status)
+			this.hasMergerFunction = hasMergeState == 200
+		} catch (e) {
+			console.error(e)
+		}
+	},
 
 	mounted() {
 		// everything that listens is set up now; only the first folder waits for the root
@@ -571,6 +601,7 @@ export default {
 
 		document.addEventListener('contextmenu', this.hideContextMenu)
 		document.addEventListener('keydown', this.onSearchKey)
+		window.addEventListener('pagehide', this.flushLastOnPageHide)
 		this.$EventBus.$on(events.GOTO, this.onGoto)
 
 		this.$EventBus.$on(events.SELECT_SHARE, this.handleSelectShare)
@@ -582,6 +613,8 @@ export default {
 	},
 	unmounted() {
 		document.removeEventListener('keydown', this.onSearchKey)
+		window.removeEventListener('pagehide', this.flushLastOnPageHide)
+		this.flushLastDirectory()
 		this.isUnmounted = true
 		this.$EventBus.$off(events.GOTO, this.onGoto)
 		this.$EventBus.$off(events.SELECT_SHARE, this.handleSelectShare)
@@ -661,42 +694,203 @@ export default {
 
 		async openFirstFolder() {
 			await this.resolveFileRoot()
-			// the panel was closed while the root was being asked
-			if (this.isUnmounted) {
+			if (this.isUnmounted)
 				return
-			}
-			this.init()
 			this.$EventBus.$emit(events.RELOAD_FILE_LIST)
-			// on a tab of its own nobody calls init(path): the folder comes in the
-			// address (#/files?path=/DATA/...)
-			if (this.$route.path == '/files') {
+			if (this.$route.path === '/files')
 				this.init(this.$route.query.path)
-			}
+			else if (this.pendingOpen)
+				this.init(this.pendingPath)
 		},
 
 		async resolveFileRoot() {
 			try {
 				const res = await withTimeout(this.$api.file.getRoots(), FILE_ROOTS_TIMEOUT_MS)
 				this.accountFolders = accountFoldersFrom(res?.data?.data)
-				this.rootPath = this.accountFolders ? (this.accountFolders.folders[0] || '/') : fileRootFrom(res?.data?.data?.roots)
+				this.fileRoots = Array.isArray(res?.data?.data?.roots) ? res.data.data.roots : []
+				this.rootPath = this.accountFolders ? (this.accountFolders.folders[0] || '/') : fileRootFrom(this.fileRoots)
 			} catch {
 				this.rootPath = '/DATA'
 			}
 			this.fileRootReady = true
 		},
 
-		/**
-		 * @description: Init Funtion
-		 * @return {*}
-		 */
-		init(path) {
-			const initPath = path || this.rootPath
-			if (this.isCreated) {
-				this.getFileList(initPath)
-				// this.$refs.mountedList.getStorageList();
-			} else {
-				this.isCreated = true
+		async init(path) {
+			if (!this.fileRootReady) {
+				this.pendingOpen = true
+				this.pendingPath = path
+				return
 			}
+			this.pendingOpen = false
+			const pendingWrite = this.flushLastDirectory()
+			this.listTicket++
+			this.loadedDirectory = ''
+			const ticket = ++this.openTicket
+			const navigation = this.navigationTicket
+			const username = this.$store.state.user?.username
+			this.startupAccount = username
+			this.startupLoaded = false
+			this.startup = { ...DEFAULT_STARTUP }
+			this.lastDirectory = ''
+			this.startupError = false
+			this.startupFallback = false
+			const signedIn = sameAccount(this.$store, username)
+			if (username && !signedIn)
+				return
+			const current = () => !this.isUnmounted && ticket === this.openTicket && (!signedIn || sameAccount(this.$store, username))
+			const stillOpening = () => current() && navigation === this.navigationTicket
+			const explicit = typeof path === 'string' && path
+			// An explicit opening need not wait for account preferences.
+			const explicitList = explicit ? this.getFileList(path, { remember: false, startup: true }) : null
+			if (this.accountFolders && this.openTicket > 1)
+				await this.resolveFileRoot()
+			let loaded = false
+			try {
+				await pendingWrite
+				if (!current())
+					return
+				if (sameAccount(this.$store, username)) {
+					const data = await withTimeout(readSetting(this.$api.users, FILES_CONFIG), FILE_ROOTS_TIMEOUT_MS)
+					if (!current() || !sameAccount(this.$store, username))
+						return
+					this.startup = startupChoice(data)
+					loaded = true
+					if (this.startup.mode === 'last') {
+						const last = await withTimeout(readSetting(this.$api.users, LAST_DIRECTORY), FILE_ROOTS_TIMEOUT_MS)
+						if (!current() || !sameAccount(this.$store, username))
+							return
+						this.lastDirectory = validDirectory(last) ? last : ''
+					}
+				}
+			} catch {
+				// An older or temporarily unavailable account service: use the usual directory.
+			} finally {
+				if (current())
+					this.startupLoaded = loaded
+			}
+			if (!stillOpening())
+				return
+			if (explicit) {
+				if (await explicitList && stillOpening())
+					this.rememberDirectory(path)
+				return
+			}
+			const preferred = this.startup.mode === 'custom' ? this.startup.directory : this.startup.mode === 'last' ? this.lastDirectory : ''
+			if (preferred && preferred !== this.rootPath) {
+				const opened = await this.getFileList(preferred, { quiet: true, remember: false, startup: true })
+				if (opened || !stillOpening())
+					return
+			}
+			this.startupFallback = Boolean(preferred && preferred !== this.rootPath)
+			for (const root of [...new Set([this.rootPath, ...this.fileRoots])]) {
+				const opened = await this.getFileList(root, { remember: false, startup: true })
+				if (opened || !stillOpening())
+					return
+			}
+		},
+
+		async changeStartup(mode, directory = '') {
+			if (this.startupSaving || !sameAccount(this.$store, this.startupAccount))
+				return
+			const choice = startupChoice({ mode, directory })
+			if (choice.mode !== mode || (choice.mode === this.startup.mode && choice.directory === this.startup.directory))
+				return
+			const username = this.startupAccount
+			const current = () => !this.isUnmounted && sameAccount(this.$store, username)
+			this.startupSaving = true
+			this.startupError = false
+			try {
+				await saveStartup(this.$api.users, choice, current)
+				if (current()) {
+					this.startup = choice
+					clearTimeout(this.lastTimer)
+					this.pendingLastDirectory = ''
+					if (mode === 'last' && this.loadedDirectory)
+						this.rememberDirectory(this.loadedDirectory)
+				}
+			} catch {
+				if (current())
+					this.startupError = true
+			} finally {
+				this.startupSaving = false
+			}
+		},
+
+		chooseStartupDirectory() {
+			const roots = this.accountFolders ? this.accountFolders.folders : this.fileRoots.length ? this.fileRoots : [this.rootPath, '/media', '/']
+			const username = this.startupAccount
+			const modal = this.$buefy.modal.open({
+				component: PathPicker,
+				hasModalCard: true,
+				trapFocus: true,
+				props: { folderOnly: true, roots, lazyRoots: true, start: this.startup.directory || this.loadedDirectory || this.rootPath },
+				events: { select: (directory) => {
+					modal.close()
+					if (sameAccount(this.$store, username) && !this.isUnmounted)
+						this.changeStartup('custom', directory)
+				} },
+			})
+		},
+
+		rememberDirectory(path) {
+			if (this.startup?.mode !== 'last' || !validDirectory(path))
+				return
+			clearTimeout(this.lastTimer)
+			this.pendingLastDirectory = ''
+			if (path === this.lastDirectory && !this.lastWriting)
+				return
+			this.pendingLastDirectory = path
+			this.lastTimer = setTimeout(() => this.flushLastDirectory(), 500)
+		},
+
+		// Like the desktop layout, send a small pending value with the current token on page hide.
+		// If a write is already underway, keep the normal serialized queue to avoid reordering it.
+		flushLastOnPageHide() {
+			const path = this.pendingLastDirectory
+			const token = currentToken()
+			if (!path || !token || !sameAccount(this.$store, this.startupAccount))
+				return
+			if (this.lastWriting) {
+				this.flushLastDirectory()
+				return
+			}
+			clearTimeout(this.lastTimer)
+			this.pendingLastDirectory = ''
+			fetch(`/v1/users/current/custom/${LAST_DIRECTORY}`, {
+				method: 'POST',
+				keepalive: true,
+				headers: { 'Authorization': token, 'Content-Type': 'application/json' },
+				body: JSON.stringify(path),
+			}).catch(() => {})
+		},
+
+		flushLastDirectory() {
+			clearTimeout(this.lastTimer)
+			const path = this.pendingLastDirectory
+			this.pendingLastDirectory = ''
+			const username = this.startupAccount
+			if (!path || !sameAccount(this.$store, username))
+				return this.lastWrite
+			// Flush on close and serialize saves in this panel. Across devices the last completed write wins.
+			this.lastWriting = true
+			const write = Promise.resolve(this.lastWrite).then(async () => {
+				if (!sameAccount(this.$store, username) || path === this.lastDirectory)
+					return
+				try {
+					await writeSetting(this.$api.users, LAST_DIRECTORY, path)
+					if (!this.isUnmounted && sameAccount(this.$store, username))
+						this.lastDirectory = path
+				} catch {
+					if (!this.isUnmounted && sameAccount(this.$store, username))
+						this.startupError = true
+				}
+			})
+			this.lastWrite = write
+			write.finally(() => {
+				if (this.lastWrite === write)
+					this.lastWriting = false
+			})
+			return write
 		},
 
 		/**
@@ -704,50 +898,72 @@ export default {
 		 * @param {string} path
 		 * @return {*}
 		 */
-		getFileList(path) {
+		getFileList(path, { quiet = false, remember = true, startup = false } = {}) {
+			if (!startup && remember)
+				this.navigationTicket++
+			const username = this.$store.state.user?.username
+			const signedIn = sameAccount(this.$store, username)
+			const sameUser = () => !username || (signedIn && sameAccount(this.$store, username))
+			if (!sameUser())
+				return Promise.resolve(false)
+			const ticket = this.listTicket = (this.listTicket || 0) + 1
+			this.loadedDirectory = ''
 			this.search = null
 			this.unreadable = []
 			this.isLoading = true
 			// path = path.replace("//", "/")
 			this.pageType = 'file'
-			this.currentPath = path
-			this.$store.commit('SET_CURRENT_PATH', path)
-			this.$api.folder
-				.getList(path)
+			if (!quiet) {
+				this.currentPath = path
+				this.$store.commit('SET_CURRENT_PATH', path)
+			}
+			this.hideMobileSidebar()
+			return (quiet ? this.$api.folder.probe(path) : this.$api.folder.getList(path))
 				.then((res) => {
-					if (res.data.success == 200) {
-						this.isLoading = false
-						this.currentPathName = path.split('/').pop()
-						const fileList = res.data.data.content
-						this.unreadable = res.data.data.unreadable || [] // none from an older core
-						this.allListData = fileList.map((item) => {
-							return {
-								date: item.date,
-								isSelected: false,
-								is_dir: item.is_dir,
-								name: item.name,
-								path: item.path,
-								size: item.size,
-								write: item.write,
-								extensions: item.extensions,
-							}
-						})
-						this.updateVisibleList()
-						this.handelListChange(this.listData)
-						this.errorMsg = ''
-						this.isEmpty = true
+					if (this.isUnmounted || ticket !== this.listTicket || !sameUser())
+						return false
+					if (res.data.success !== 200)
+						throw new Error('Folder unavailable')
+					if (quiet) {
+						this.currentPath = path
+						this.$store.commit('SET_CURRENT_PATH', path)
 					}
+					this.isLoading = false
+					this.currentPathName = path.split('/').pop()
+					const fileList = res.data.data.content
+					this.unreadable = res.data.data.unreadable || [] // none from an older core
+					this.allListData = fileList.map((item) => {
+						return {
+							date: item.date,
+							isSelected: false,
+							is_dir: item.is_dir,
+							name: item.name,
+							path: item.path,
+							size: item.size,
+							write: item.write,
+							extensions: item.extensions,
+						}
+					})
+					this.updateVisibleList()
+					this.handelListChange(this.listData)
+					this.errorMsg = ''
+					this.isEmpty = true
+					this.loadedDirectory = path
+					if (remember)
+						this.rememberDirectory(path)
+					return true
 				})
 				.catch((error) => {
+					if (this.isUnmounted || ticket !== this.listTicket || !sameUser())
+						return false
 					this.isLoading = false
 					this.isEmpty = false
 					this.allListData = []
 					this.listData = []
-					this.errorMsg = error.response.data.data
+					this.errorMsg = error.response?.data?.data || error.message
 					this.handelListChange(this.listData)
+					return false
 				})
-
-			this.hideMobileSidebar()
 		},
 
 		// Searches the folder shown and below, or every root ("/") when everywhere; its hits take the
@@ -786,7 +1002,7 @@ export default {
 		clearSearch() {
 			this.searchText = ''
 			if (this.search) {
-				this.getFileList(this.$store.state.currentPath)
+				this.getFileList(this.$store.state.currentPath, { remember: false })
 			}
 		},
 
@@ -837,7 +1053,7 @@ export default {
 		 * @return {*}
 		 */
 		reload() {
-			this.getFileList(this.$store.state.currentPath)
+			this.getFileList(this.$store.state.currentPath, { remember: false })
 			this.$EventBus.$emit(events.RELOAD_FILE_LIST)
 		},
 
@@ -1050,7 +1266,7 @@ export default {
 			})
 
 			this.uploaderInstance.on('complete', () => {
-				this.getFileList(this.currentPath)
+				this.getFileList(this.currentPath, { remember: false })
 				this.uploaderListHeaderText = 'Completed'
 			})
 		},
@@ -1440,6 +1656,9 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.startup-path {
+	overflow-wrap: anywhere;
+}
 .files-search {
 	max-width: 16rem;
 }

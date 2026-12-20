@@ -71,6 +71,8 @@ export default {
 		folderOnly: { type: Boolean, default: false },
 		// the folder roots to offer instead of the VM disks' two: those the box lists
 		roots: { type: Array, default: null },
+		// Files supplies allowed roots and lists only the root actually selected.
+		lazyRoots: { type: Boolean, default: false },
 	},
 	emits: ['close', 'select'],
 	data() {
@@ -107,10 +109,10 @@ export default {
 		},
 		crumbs() {
 			const parts = this.path.slice(this.root.length).split('/').filter(Boolean)
-			const crumbs = [{ name: this.root.slice(1), path: this.root }]
+			const crumbs = [{ name: this.root === '/' ? '/' : this.root.slice(1), path: this.root }]
 			let path = this.root
 			for (const part of parts) {
-				path = `${path}/${part}`
+				path = `${path === '/' ? '' : path}/${part}`
 				crumbs.push({ name: part, path })
 			}
 			return crumbs
@@ -118,7 +120,11 @@ export default {
 	},
 	async mounted() {
 		// a root the box does not have, or does not let this account list, is not offered
-		if (this.roots) {
+		if (this.roots && this.lazyRoots) {
+			this.listable = this.roots
+			if (!this.listable.length)
+				return
+		} else if (this.roots) {
 			this.loading = true
 			const listed = await Promise.allSettled(this.roots.map(r => this.$api.folder.probe(r)))
 			this.listable = this.roots.filter((r, i) => listed[i].status === 'fulfilled')
@@ -128,8 +134,8 @@ export default {
 			}
 		}
 		const start = this.start || ''
-		this.root = this.choices.find(r => start === r || start.startsWith(`${r}/`)) || this.choices[0]
-		this.open(start.startsWith(this.root) ? start : this.root, true)
+		this.root = this.choices.find(r => start === r || start.startsWith(r === '/' ? '/' : `${r}/`)) || this.choices[0]
+		this.open(start === this.root || start.startsWith(this.root === '/' ? '/' : `${this.root}/`) ? start : this.root, true)
 	},
 	methods: {
 		formatBytes,
@@ -145,6 +151,8 @@ export default {
 				if (ticket !== this.ticket) {
 					return
 				}
+				if (res.data.success !== 200)
+					throw new Error(res.data.message || 'Folder unavailable')
 				const content = res.data.data?.content || []
 				this.path = path
 				this.entries = content

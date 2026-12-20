@@ -5138,5 +5138,11 @@
   "Unreachable since {time}": "Nedostupné od {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Adresu kontroluje zařízení, ne váš prohlížeč: za VPN nebo místním DNS, při požadavku na přihlášení (401/403) nebo na samotném zařízení (localhost) se může jevit jako nedostupná.",
   "Watched in Settings": "Sledováno v Nastavení",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "Adresa {address} je stále sledována. Odeberte ji v Nastavení → Sledování adres."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "Adresa {address} je stále sledována. Odeberte ji v Nastavení → Sledování adres.",
+  "Files startup directory": "Files startup directory",
+  "Default directory": "Default directory",
+  "Selected directory": "Selected directory",
+  "Last opened directory": "Last opened directory",
+  "Could not save Files settings": "Could not save Files settings",
+  "Startup directory unavailable": "Startup directory unavailable"
 }

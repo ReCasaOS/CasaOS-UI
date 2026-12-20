@@ -5138,5 +5138,11 @@
   "Unreachable since {time}": "Onbereikbaar sinds {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Het apparaat controleert het adres, niet je browser: achter een VPN of lokale DNS, met verplichte aanmelding (401/403) of op het apparaat zelf (localhost) kan het onbereikbaar lijken.",
   "Watched in Settings": "Bewaakt via Instellingen",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} wordt nog bewaakt. Verwijder het via Instellingen → Adresbewaking."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} wordt nog bewaakt. Verwijder het via Instellingen → Adresbewaking.",
+  "Files startup directory": "Files startup directory",
+  "Default directory": "Default directory",
+  "Selected directory": "Selected directory",
+  "Last opened directory": "Last opened directory",
+  "Could not save Files settings": "Could not save Files settings",
+  "Startup directory unavailable": "Startup directory unavailable"
 }

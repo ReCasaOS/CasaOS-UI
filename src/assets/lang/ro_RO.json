@@ -5138,5 +5138,11 @@
   "Unreachable since {time}": "Inaccesibilă din {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Adresa este verificată de dispozitiv, nu de browser: în spatele unui VPN sau DNS local, când cere autentificare (401/403) sau pe dispozitivul însuși (localhost), poate apărea inaccesibilă.",
   "Watched in Settings": "Monitorizată din Setări",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} este încă monitorizată. Eliminați-o din Setări → Monitorizarea adreselor."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} este încă monitorizată. Eliminați-o din Setări → Monitorizarea adreselor.",
+  "Files startup directory": "Files startup directory",
+  "Default directory": "Default directory",
+  "Selected directory": "Selected directory",
+  "Last opened directory": "Last opened directory",
+  "Could not save Files settings": "Could not save Files settings",
+  "Startup directory unavailable": "Startup directory unavailable"
 }

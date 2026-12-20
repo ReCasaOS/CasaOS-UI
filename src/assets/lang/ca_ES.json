@@ -5138,5 +5138,11 @@
   "Unreachable since {time}": "Inaccessible des de {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "És l'equip qui comprova l'adreça, no el navegador: darrere d'una VPN o d'un DNS local, si demana iniciar sessió (401/403) o al mateix equip (localhost), pot sortir com a inaccessible.",
   "Watched in Settings": "Vigilada a Configuració",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} encara es vigila. Traieu-la a Configuració → Supervisió d'adreces."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} encara es vigila. Traieu-la a Configuració → Supervisió d'adreces.",
+  "Files startup directory": "Files startup directory",
+  "Default directory": "Default directory",
+  "Selected directory": "Selected directory",
+  "Last opened directory": "Last opened directory",
+  "Could not save Files settings": "Could not save Files settings",
+  "Startup directory unavailable": "Startup directory unavailable"
 }

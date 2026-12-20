@@ -5138,5 +5138,11 @@
   "Unreachable since {time}": "Inacessível desde {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Quem verifica o endereço é o equipamento, não o seu navegador: atrás de uma VPN ou DNS local, pedindo login (401/403) ou no próprio equipamento (localhost), ele pode aparecer como inacessível.",
   "Watched in Settings": "Monitorado nas Configurações",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} ainda está sendo monitorado. Remova-o em Configurações → Monitoramento de endereços."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} ainda está sendo monitorado. Remova-o em Configurações → Monitoramento de endereços.",
+  "Files startup directory": "Files startup directory",
+  "Default directory": "Default directory",
+  "Selected directory": "Selected directory",
+  "Last opened directory": "Last opened directory",
+  "Could not save Files settings": "Could not save Files settings",
+  "Startup directory unavailable": "Startup directory unavailable"
 }

@@ -5138,5 +5138,11 @@
   "Unreachable since {time}": "Không truy cập được từ {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Thiết bị kiểm tra địa chỉ, không phải trình duyệt của bạn: sau VPN hoặc DNS nội bộ, khi yêu cầu đăng nhập (401/403) hoặc ngay trên thiết bị (localhost), địa chỉ có thể hiện là không truy cập được.",
   "Watched in Settings": "Được theo dõi trong Cài đặt",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} vẫn đang được theo dõi. Hãy xóa trong Cài Đặt → Giám sát địa chỉ."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} vẫn đang được theo dõi. Hãy xóa trong Cài Đặt → Giám sát địa chỉ.",
+  "Files startup directory": "Files startup directory",
+  "Default directory": "Default directory",
+  "Selected directory": "Selected directory",
+  "Last opened directory": "Last opened directory",
+  "Could not save Files settings": "Could not save Files settings",
+  "Startup directory unavailable": "Startup directory unavailable"
 }
