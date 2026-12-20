@@ -26,7 +26,7 @@ vi.mock('@/components/Logs/entry', async importOriginal => ({ ...await importOri
 // the service reads the box's backup routes: the card is given its answers instead
 vi.mock('@/service/backupStatus', async () => {
 	const { reactive } = await import('vue')
-	return { backupStatus: reactive({ states: [], ok: false }), refresh: vi.fn(() => Promise.resolve()) }
+	return { backupStatus: reactive({ states: [], stoppedFor: {}, ok: false }), refresh: vi.fn(() => Promise.resolve()) }
 })
 
 // the service reads the box's /v1/share: the card is given its answer instead
@@ -53,6 +53,7 @@ vi.mock('@/assets/lang', () => ({
 			'Updating {name} failed: {reason}': 'Updating {name} failed: {reason}',
 			'Backed up {when} to {destination}': 'Backed up {when} to {destination}',
 			'Backup failed: {reason}': 'Backup failed: {reason}',
+			'Stopped during the backup of {app}': 'Stopped during the backup of {app}',
 			'{count} critical · update': '{count} critical · update',
 			'{count} critical': '{count} critical',
 			'{count} exploited · update': '{count} exploited · update',
@@ -97,6 +98,7 @@ async function card(item, mocks = {}) {
 afterEach(() => {
 	document.body.innerHTML = ''
 	backupStatus.states = []
+	backupStatus.stoppedFor = {}
 	backupStatus.ok = false
 	publicShare.status = null
 	publicShare.ok = false
@@ -1287,6 +1289,16 @@ describe('the backup badge on the tile', () => {
 		const wrapper = await card({})
 		expect(badge(wrapper).props('kind')).toBe('failed')
 		expect(badge(wrapper).props('title')).toContain('disk full')
+		wrapper.unmount()
+	})
+
+	it('says an app is stopped for the backup of another, and no longer once it runs', async () => {
+		backupStatus.stoppedFor = { syncthing: 'redis' }
+		backupStatus.ok = true
+		const wrapper = await card({ status: 'exited' })
+		expect(wrapper.find('[data-stopped-for-backup]').text()).toBe('Stopped during the backup of redis')
+		await wrapper.setProps({ item: { ...wrapper.props('item'), status: 'running' } })
+		expect(wrapper.find('[data-stopped-for-backup]').exists()).toBe(false)
 		wrapper.unmount()
 	})
 

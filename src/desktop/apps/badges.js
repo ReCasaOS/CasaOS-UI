@@ -3,7 +3,7 @@
 // backups, as the card's own badge says it. A link the box watches (CasaOS#320) says whether its
 // address answers. Words come with them, for the title and for people who
 // cannot see the marks.
-import { badgeOfApp } from '@/components/backup/backupStatus'
+import { badgeOfApp, stoppedWords } from '@/components/backup/backupStatus'
 import { linkReading } from '@/components/dashboard/healthTiles'
 import { monitorFor, normalizeLinkAddress } from '@/mixins/app/linkAddress'
 import { ownMonitor } from '@/service/linkMonitors'
@@ -32,9 +32,9 @@ export function monitorOfLink(app, monitors) {
 
 /**
  * @param {object} app a DesktopApp
- * @param {{ canWrite: boolean, updating: Set<string>, restarting: Set<string>, backups?: object[], monitors?: object[], t?: Function }} context
+ * @param {{ canWrite: boolean, updating: Set<string>, restarting: Set<string>, backups?: object[], stoppedFor?: object, monitors?: object[], t?: Function }} context
  *   the account, what the box is doing now (app names), and what it says of its backups
- *   (backupStatus.states, only where the account may read them),
+ *   (backupStatus.states and .stoppedFor, only where the account may read them),
  *   and the addresses it watches (an owner only)
  * @returns {{ kind?: 'busy'|'stopped'|'update'|'link-ok'|'link-warning'|'link-danger'|'link-none', words?: string, said?: string, backup?: { kind: string, title: string } }|null}
  */
@@ -47,6 +47,11 @@ export function badgeFor(app, context) {
 	if (app.kind !== 'app')
 		return null
 	const state = stateOf(app, context)
+	if (state?.kind === 'stopped' && context.stoppedFor) {
+		const said = stoppedWords(context.stoppedFor, app.ref, context.t)
+		if (said)
+			state.said = said
+	}
 	const backup = context.backups ? badgeOfApp(context.backups, app.ref, context.t) : null
 	return backup ? { ...state, backup } : state
 }

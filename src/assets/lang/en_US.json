@@ -5169,5 +5169,18 @@
   "Unreachable since {time}": "Unreachable since {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.",
   "Watched in Settings": "Watched in Settings",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} is still watched. Remove it in Settings → Address monitoring."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} is still watched. Remove it in Settings → Address monitoring.",
+  "Linked apps": "Linked apps",
+  "Apps that use another one, such as a Redis, log errors while it is stopped for its copy. Say which apps to stop along with it: they stop before it and start again after it.": "Apps that use another one, such as a Redis, log errors while it is stopped for its copy. Say which apps to stop along with it: they stop before it and start again after it.",
+  "This holds for the whole box, whichever schedule or click starts the copy, as long as the copy stops the app. An app that answers DNS is never stopped.": "This holds for the whole box, whichever schedule or click starts the copy, as long as the copy stops the app. An app that answers DNS is never stopped.",
+  "While this app is copied": "While this app is copied",
+  "Choose an app": "Choose an app",
+  "Also stop": "Also stop",
+  "The last copy that stopped {app} took {duration}: the linked apps are off a little longer than that.": "The last copy that stopped {app} took {duration}: the linked apps are off a little longer than that.",
+  "{apps}: what is reached through it, this dashboard from outside included, is cut off for as long as it is stopped.": "{apps}: what is reached through it, this dashboard from outside included, is cut off for as long as it is stopped.",
+  "The linked apps could not be loaded: {error}": "The linked apps could not be loaded: {error}",
+  "Stopped during the backup of {app}": "Stopped during the backup of {app}",
+  "Stopped during the backup of another app": "Stopped during the backup of another app",
+  "Also stopped: {apps}": "Also stopped: {apps}",
+  "Not stopped by this copy: {apps}": "Not stopped by this copy: {apps}"
 }

@@ -122,6 +122,7 @@ export function newDemoRoutes() {
 			'/v2/app_management/logs/settings': { retention_days: 7, max_size_mb: 2048, include_others: false, used_mb: 20, oldest_at: at(0), path: '/DATA/AppData/casaos/logs' },
 			'/v2/app_management/auto-heal': { enabled: false },
 			'/v2/app_management/backup/exclusions': { paths: ['/DATA/Media'] },
+			'/v2/app_management/backup/stop-with': { links: { nextcloud: ['immich'] } },
 		})),
 		// compose files and .env files saved from the container settings
 		compose: new Map(),
