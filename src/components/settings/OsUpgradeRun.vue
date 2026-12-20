@@ -1104,7 +1104,7 @@ export default {
 	background: var(--casa-surface-card);
 
 	&.is-info {
-		border-color: $primary;
+		border-color: var(--casa-accent);
 	}
 
 	&.is-success {

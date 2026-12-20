@@ -196,7 +196,7 @@
 									class="drag-mask is-flex is-align-items-flex-end is-flex-direction-row ">
 									<div class="mb-6">
 										<div class="upload-icon">
-											<b-icon icon="arrow-up" size="is-medium" type="is-white"></b-icon>
+											<b-icon icon="arrow-up" size="is-medium"></b-icon>
 										</div>
 										<p class="has-text-primary">
 											{{ $t("Upload to") }} {{ currentPathName }}

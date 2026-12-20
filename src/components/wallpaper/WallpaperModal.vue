@@ -380,11 +380,11 @@ export default {
 	transition: border-color 0.3s ease;
 
 	&.active {
-		border-color: $primary;
+		border-color: var(--casa-accent);
 	}
 
 	&:hover {
-		border-color: $primary;
+		border-color: var(--casa-accent);
 	}
 
 	.image {

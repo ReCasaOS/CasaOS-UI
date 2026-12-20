@@ -413,11 +413,11 @@ export default {
   overflow: hidden;
 
   &._is-open {
-    border-color: $primary;
+    border-color: var(--casa-accent);
 
     ._clock {
-      color: $primary;
-      background: rgba($primary, 0.14);
+      color: var(--casa-accent);
+      background: rgb(var(--casa-accent-rgb) / 0.14);
     }
   }
 
@@ -499,8 +499,8 @@ export default {
     background: var(--casa-hover-tint);
 
     &._is-on {
-      border-color: $primary;
-      background: rgba($primary, 0.12);
+      border-color: var(--casa-accent);
+      background: rgb(var(--casa-accent-rgb) / 0.12);
     }
 
     :deep(.control-label) {

@@ -6,7 +6,7 @@ import { Fullscreen } from 'vue-fullscreen'
 import App from '@/App.vue'
 import createEventBus from '@/events/eventBus.js'
 import messageBus from '@/events/index.js'
-import { applyThemePreference, readThemePreference } from '@/mixins/app/themePreference'
+import { applyThemePreference, followDesk, readThemePreference } from '@/mixins/app/themePreference'
 import VAnimateCss from '@/plugins/animate-css'
 import { assetUrl } from '@/plugins/assetUrl'
 import { dompurifyOptions } from '@/plugins/dompurify.js'
@@ -31,6 +31,7 @@ import '@/assets/scss/app.scss'
 // The inline script in public/index.html stamped data-theme before the first
 // paint; from here on the module owns it and follows the OS while on 'system'.
 applyThemePreference(readThemePreference())
+followDesk(() => router.currentRoute.value.name === 'Home')
 
 const isDev = import.meta.env.DEV
 const protocol = document.location.protocol

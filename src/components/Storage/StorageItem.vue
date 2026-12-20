@@ -424,8 +424,8 @@ export default {
 		width: 2.5rem;
 		height: 2.5rem;
 		border-radius: 0.75rem;
-		background: rgba($primary, 0.12);
-		color: $primary;
+		background: rgb(var(--casa-accent-rgb) / 0.12);
+		color: var(--casa-accent);
 	}
 
 	._text {

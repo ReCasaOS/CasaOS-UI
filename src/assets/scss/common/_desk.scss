@@ -1,0 +1,163 @@
+@use "sass:color";
+@use "sass:math";
+
+// Desktop mode's look outside .desktop-root (CasaOS#342): the dashboard's windows (Settings, Storage...),
+// which open on <body>, and the pages the desktop shows in a frame (App Store, Logs...). <html data-desk>
+// says which look, beside the data-theme it goes with (src/mixins/app/themePreference.js). The colours are
+// those of src/desktop/desktop.scss, solid: a page has no wallpaper to let through, and words stay readable.
+// Nothing here applies without data-desk: the other dashboards do not move.
+
+// a browser downloads them only once something is written in Onest
+@font-face {
+	font-family: 'Onest';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 100 900;
+	src: url('../../../desktop/fonts/onest-latin-wght-normal.woff2') format('woff2-variations');
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Onest';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 100 900;
+	src: url('../../../desktop/fonts/onest-latin-ext-wght-normal.woff2') format('woff2-variations');
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+// $panel, $well, $ink: the look's --dk-panel, --dk-well and --dk-ink. $hsl: the accent, for Bulma.
+@mixin desk($panel, $well, $ink, $text, $text-2, $secondary, $muted, $accent, $accent-strong, $on-accent, $hsl, $edge: 18%, $card: color.mix($ink, $panel, 6%)) {
+	--casa-font: Onest, system-ui, sans-serif;
+	--casa-radius-window: 14px;
+
+	--casa-accent: #{$accent};
+	--casa-accent-strong: #{$accent-strong};
+	--casa-accent-rgb: #{color.channel($accent, "red", $space: rgb)} #{color.channel($accent, "green", $space: rgb)} #{color.channel($accent, "blue", $space: rgb)};
+	--casa-accent-mark: #{$accent};
+	--casa-primary: #{$accent};
+	--casa-on-accent: #{$on-accent};
+	--casa-chart-primary: #{$accent};
+	--casa-selected: #{rgba($accent, 0.2)};
+	--casa-primary-tint: #{rgba($accent, 0.16)};
+	--casa-picker-selected: #{rgba($accent, 0.28)};
+
+	--casa-surface: #{$panel};
+	--casa-surface-raised: #{if($panel == #fff, #fff, $card)};
+	--casa-surface-card: #{$card};
+	--casa-surface-soft: #{$card};
+	--casa-surface-head: #{color.mix($ink, $card, 3%)};
+	--casa-surface-tile: #{color.mix($ink, $card, 3%)};
+	--casa-surface-disabled: #{color.mix($ink, $panel, 4%)};
+	--casa-surface-sunken: #{color.mix($well, $panel, 60%)};
+	--casa-surface-translucent: #{rgba($panel, 0.8)};
+	--casa-surface-glass: #{rgba($panel, 0.92)};
+
+	--casa-text: #{$text};
+	--casa-text-body: #{$text};
+	--casa-text-strong: #{$text};
+	--casa-text-lead: #{$text};
+	--casa-text-emphasis: #{$text};
+	--casa-text-secondary: #{$text-2};
+	--casa-text-hint: #{$secondary};
+	--casa-text-code: #{$secondary};
+	--casa-text-icon: #{$secondary};
+	--casa-text-muted: #{$muted};
+	--casa-text-dim: #{$muted};
+
+	--casa-border: #{color.mix($ink, $panel, $edge)};
+	--casa-border-faint: #{color.mix($ink, $panel, $edge * 0.7)};
+	--casa-border-strong: #{color.mix($ink, $panel, $edge * 1.8)};
+	--casa-border-subtle: #{rgba($ink, 0.1)};
+	--casa-border-hairline: #{rgba($ink, 0.06)};
+	--casa-divider: #{color.mix($ink, $panel, $edge)};
+	--casa-divider-soft: #{rgba($ink, 0.09)};
+	--casa-control-border: #{$muted};
+	--casa-picker-border: #{color.mix($ink, $panel, $edge)};
+	--casa-focus-ring: #{$accent};
+
+	--casa-hover: #{rgba($ink, 0.07)};
+	--casa-hover-tint: #{rgba($ink, 0.07)};
+	--casa-hover-soft: #{rgba($ink, 0.05)};
+	--casa-hover-sunken: #{rgba($ink, 0.07)};
+	--casa-hover-row: #{rgba($ink, 0.05)};
+	--casa-hover-tile: #{rgba($ink, 0.1)};
+	--casa-hover-icon: #{rgba($ink, 0.12)};
+	--casa-picker-hover: #{rgba($ink, 0.1)};
+	--casa-active: #{rgba($ink, 0.13)};
+
+	// Bulma's own parts (fields, menus, buttons) are built from these
+	--bulma-family-primary: var(--casa-font);
+	--bulma-family-secondary: var(--casa-font);
+	--bulma-scheme-h: #{color.channel($panel, "hue", $space: hsl)};
+	--bulma-scheme-s: #{math.min(color.channel($panel, "saturation", $space: hsl), 25%)};
+	--bulma-scheme-main: var(--casa-surface);
+	--bulma-scheme-main-bis: var(--casa-surface-card);
+	--bulma-scheme-main-ter: var(--casa-surface-head);
+	--bulma-background: var(--casa-surface-card);
+	--bulma-border: var(--casa-border);
+	--bulma-border-weak: var(--casa-border-faint);
+	--bulma-text: var(--casa-text);
+	--bulma-text-weak: var(--casa-text-hint);
+	--bulma-text-strong: var(--casa-text-strong);
+
+	@each $name in primary, link {
+		--bulma-#{$name}-h: #{nth($hsl, 1)};
+		--bulma-#{$name}-s: #{nth($hsl, 2)};
+		--bulma-#{$name}-l: #{nth($hsl, 3)};
+		--bulma-#{$name}: #{$accent};
+		--bulma-#{$name}-invert-l: #{if($on-accent == #fff, 100%, 8%)};
+		--bulma-#{$name}-invert: #{$on-accent};
+	}
+
+	--bulma-link-text: #{$accent};
+
+	.loading-overlay {
+		--bulma-loading-background: #{rgba($panel, 0.5)};
+	}
+}
+
+html[data-desk='aurora'] {
+	@include desk(rgb(9, 18, 34), rgb(3, 9, 20), rgb(238, 241, 244), #f2f4f8, #d5dbe8, #aab3c7, #93a0b8, #4fe0c2, #7ceacf, #06121f, (167.6deg, 70%, 59.4%));
+}
+
+html[data-desk='dusk'] {
+	@include desk(rgb(24, 27, 46), rgb(10, 10, 26), rgb(238, 241, 244), #f2f4f8, #d5dbe8, #aab3c7, #93a0b8, #f5b84f, #f8cb7c, #1b1a33, (37.9deg, 89.2%, 63.5%));
+}
+
+html[data-desk='daylight'] {
+	@include desk(#fff, rgb(230, 238, 250), rgb(22, 32, 58), #16203a, #26324f, #4a5670, #5b6780, #1f5fd0, #184ba5, #fff, (218.3deg, 74.1%, 46.9%), $card: #f1f5fc);
+}
+
+// High contrast, the device's choice: the desktop's solid dark panels with white words, in every look
+@mixin desk-contrast($accent, $hsl) {
+	@include desk(#0e141d, #05080d, #fff, #fff, #fff, #e3e9ef, #c9d3dd, $accent, color.mix(#fff, $accent, 25%), #06121f, $hsl, 45%);
+}
+
+html[data-desk='aurora'][data-desk-contrast] {
+	@include desk-contrast(#4fe0c2, (167.6deg, 70%, 59.4%));
+}
+
+html[data-desk='dusk'][data-desk-contrast] {
+	@include desk-contrast(#f5b84f, (37.9deg, 89.2%, 63.5%));
+}
+
+// Daylight's blue would not read on a dark panel
+html[data-desk='daylight'][data-desk-contrast] {
+	@include desk-contrast(#8db4f7, (218deg, 86.9%, 76.1%));
+}
+
+// a window stands out of the dark wallpaper by its edge, as the desktop's own do
+html[data-desk] .modal-card {
+	box-shadow: 0 0 0 1px var(--casa-border), 0 30px 70px rgba(2, 6, 16, 0.45);
+}
+
+// Files: the free space is a fixed light grey, lost on Daylight's white
+html[data-desk] .space-left {
+	color: var(--casa-text-secondary) !important;
+}
+
+// a switch that is on, on the look's accent (is-dark has a track of its own: _others.scss)
+html[data-desk] .switch input[type="checkbox"]:checked + .check:not([class*="is-"])::before {
+	background: var(--casa-on-accent);
+}

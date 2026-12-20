@@ -397,7 +397,7 @@ export default {
 // the card of the guide: the steps between its head and what to do now
 .os-wizard-card {
 	&.is-usable {
-		border-color: $primary;
+		border-color: var(--casa-accent);
 	}
 
 	.os-wizard-nav {
@@ -421,8 +421,8 @@ export default {
 
 	// the current step is told in words and by the frame; the colour is only a help
 	&.is-current {
-		border-color: $primary;
-		background: rgba($primary, 0.08);
+		border-color: var(--casa-accent);
+		background: rgb(var(--casa-accent-rgb) / 0.08);
 	}
 
 	&.is-done .os-wizard-mark,
