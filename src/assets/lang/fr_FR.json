@@ -5137,5 +5137,6 @@
   "Two disks have the same identifier (a cloned disk). Unplug one of them first.": "Deux disques ont le même identifiant (un disque cloné). Débranchez-en un d'abord.",
   "SnapRAID is working on this disk. Try again when it is done.": "SnapRAID travaille sur ce disque. Réessayez quand il aura fini.",
   "Another operation is running on this disk.": "Une autre opération est en cours sur ce disque.",
+  "This storage has changed since it was shown. Look at the list again.": "Ce stockage a changé depuis son affichage. Regardez de nouveau la liste.",
   "{name} now reserves {percent} %.": "{name} réserve maintenant {percent} %."
 }

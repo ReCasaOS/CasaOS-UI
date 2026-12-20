@@ -238,10 +238,21 @@ describe('changing the reserved space', () => {
 	})
 
 	it('can be set again from a storage that keeps nothing', () => {
-		const { wrapper } = mountItem({ ...sda1, availSize: 600e9 })
+		const { wrapper } = mountItem({ ...sda1, availSize: 600e9 - 16 * 2 ** 20 })
 		expect(wrapper.find('._reserved').text()).toContain('Reserved for the system: nothing')
 		expect(wrapper.vm.isReservedNow(0)).toBe(true)
 		expect(wrapper.find('._reserved .dropdown').exists()).toBe(true)
+		// figures missing: nothing is claimed, and nothing is offered on them
+		expect(mountItem({ ...sda1, usedSize: '' }).wrapper.find('._reserved').exists()).toBe(false)
+	})
+
+	it('changes the disk named in the dialog, whatever the list became meanwhile', async () => {
+		const { wrapper, confirm, setReserved, toast } = mountItem(sda1)
+		wrapper.vm.confirmReserved(0)
+		await wrapper.setProps({ item: { ...sda1, uuid: 'u-2', name: 'Films' } })
+		await confirm.mock.calls[0][0].onConfirm()
+		expect(setReserved).toHaveBeenCalledWith('u-1', 0)
+		expect(toast.mock.calls[0][0].message).toBe('Backup now reserves 0 %.')
 	})
 
 	it('marks the value in place, and none on a full storage, whose figure is only a minimum', () => {
@@ -251,7 +262,7 @@ describe('changing the reserved space', () => {
 
 	it('says what is gained or lost, and changes nothing before the confirmation', async () => {
 		const { wrapper, confirm, setReserved, toast } = mountItem(sda1)
-		const gain = wrapper.vm.renderSize(40e9)
+		const gain = wrapper.vm.renderSize(40e9 - 16 * 2 ** 20)
 		wrapper.vm.confirmReserved(1)
 		expect(confirm.mock.calls[0][0].title).toBe('Reserve 1 % on Backup?')
 		expect(confirm.mock.calls[0][0].message).toContain(`About ${gain} more will be free`)
@@ -267,22 +278,22 @@ describe('changing the reserved space', () => {
 
 		const low = mountItem({ ...sda1, availSize: 590e9 })
 		low.wrapper.vm.confirmReserved(5)
-		expect(low.confirm.mock.calls[0][0].message).toContain(`About ${gain} less will be free`)
+		expect(low.confirm.mock.calls[0][0].message).toContain(`About ${low.wrapper.vm.renderSize(40e9 + 16 * 2 ** 20)} less will be free`)
 		low.wrapper.vm.confirmReserved(0)
 		expect(low.confirm.mock.calls[1][0].message).toContain('With 0 %')
 	})
 
-	it('says why the box refuses, and escapes the name in its messages', async () => {
+	it('says why the box refuses, its words escaped where they are shown as HTML', async () => {
 		const answer = data => vi.fn(() => Promise.reject(Object.assign(new Error('x'), { response: { data } })))
 		const known = mountItem(sda1, answer({ data: 'snapraid_job', message: 'raw' }))
-		await known.wrapper.vm.setReserved(1)
+		await known.wrapper.vm.setReserved(1, 'u-1', 'Backup')
 		expect(known.toast.mock.calls[0][0].message).toContain('SnapRAID is working on this disk')
 		expect(known.wrapper.vm.isReserving).toBe(false)
 
-		const other = mountItem({ ...sda1, name: '<b>x</b>' }, answer({ message: 'tune2fs: <i>refused</i>' }))
-		await other.wrapper.vm.setReserved(1)
+		const other = mountItem({ ...sda1, name: 'R&D' }, answer({ message: 'tune2fs: <i>refused</i>' }))
+		await other.wrapper.vm.setReserved(1, 'u-1', 'R&D')
 		expect(other.toast.mock.calls[0][0].message).toBe('tune2fs: &lt;i&gt;refused&lt;/i&gt;')
 		other.wrapper.vm.confirmReserved(1)
-		expect(other.confirm.mock.calls[0][0].title).not.toContain('<b>')
+		expect(other.confirm.mock.calls[0][0].title).toBe('Reserve 1 % on R&D?')
 	})
 })
