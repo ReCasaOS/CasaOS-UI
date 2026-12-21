@@ -337,6 +337,7 @@ import cTooltip from '@/components/basicComponents/tooltip/tooltip.vue'
 import { linkReading } from '@/components/dashboard/healthTiles'
 import { FLEET_APP_NAME, openFleet } from '@/components/Fleet/entry'
 import { hasLogs, LOGS_APP_NAME, openLogs } from '@/components/Logs/entry'
+import { MULTIPASS_APP_NAME, openMultipass } from '@/components/Multipass/entry'
 import ShareAppModal from '@/components/PublicShare/ShareAppModal.vue'
 import { appEntry } from '@/components/PublicShare/shareWords'
 import { openSecurity, SECURITY_APP_NAME } from '@/components/Security/entry'
@@ -1010,6 +1011,9 @@ export default {
 					break
 				case VM_APP_NAME:
 					openVirtualMachines(this.$buefy, this.$store.state)
+					break
+				case MULTIPASS_APP_NAME:
+					openMultipass(this.$buefy)
 					break
 				case STATS_APP_NAME:
 					openStatistics(this.$buefy, this.$store.state)

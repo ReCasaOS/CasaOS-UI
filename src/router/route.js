@@ -82,6 +82,16 @@ export default [
 		},
 	},
 	{
+		path: '/multipass',
+		name: 'Multipass',
+		hidden: true,
+		component: () => import('@/components/Multipass/MultipassTab.vue'),
+		meta: {
+			requireAuth: true,
+			showBackground: true,
+		},
+	},
+	{
 		path: '/stats',
 		name: 'Statistics',
 		hidden: true,

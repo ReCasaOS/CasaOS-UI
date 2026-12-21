@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { findModules, openTool, toolsFor } from './tools'
 
-const answers = vi.hoisted(() => ({ fleet: true, security: true, ai: true }))
+const answers = vi.hoisted(() => ({ fleet: true, security: true, ai: true, multipass: true }))
 vi.mock('@/components/Fleet/entry', () => ({ fleetApplication: () => ({ icon: '/fleet.svg' }), hasFleet: vi.fn(async () => answers.fleet), openFleet: vi.fn() }))
 vi.mock('@/components/Security/entry', () => ({ securityApplication: () => ({ icon: '/security.svg' }), hasSecurity: vi.fn(async () => answers.security), openSecurity: vi.fn() }))
 vi.mock('@/components/AIAccess/entry', () => ({ aiAccessApplication: () => ({ icon: '/ai.svg' }), hasAIAccess: vi.fn(async () => answers.ai), openAIAccess: vi.fn() }))
+vi.mock('@/components/Multipass/entry', () => ({ multipassApplication: () => ({ icon: '/vms.svg' }), hasMultipass: vi.fn(async () => answers.multipass), openMultipass: vi.fn() }))
 
 vi.mock('@/router/pageTabs', () => ({ openPage: vi.fn() }))
 
@@ -27,9 +28,9 @@ describe('opening the dashboard\'s tools', () => {
 describe('a tool with a page of its own', () => {
 	it('opens that page in a desktop window when the desktop offers one', async () => {
 		const openPageWindow = vi.fn()
-		for (const id of ['appstore', 'terminal', 'logs', 'stats', 'vms'])
+		for (const id of ['appstore', 'terminal', 'logs', 'stats', 'vms', 'multipass'])
 			openTool(id, { openPageWindow })
-		expect(openPageWindow.mock.calls.map(call => call[0])).toEqual(['appstore', 'terminal', 'logs', 'stats', 'vms'])
+		expect(openPageWindow.mock.calls.map(call => call[0])).toEqual(['appstore', 'terminal', 'logs', 'stats', 'vms', 'multipass'])
 	})
 
 	it('opens it on a tab without one', async () => {
@@ -47,8 +48,8 @@ describe('the tools of the optional services', () => {
 		answers.ai = null
 		// never answered yet: left out
 		const found = await findModules(owner)
-		expect(found).toEqual({ fleet: true, security: true, ai: false })
-		expect(refs(owner, found)).toEqual(expect.arrayContaining(['tool:backups', 'tool:fleet', 'tool:security']))
+		expect(found).toEqual({ fleet: true, security: true, ai: false, multipass: true })
+		expect(refs(owner, found)).toEqual(expect.arrayContaining(['tool:backups', 'tool:fleet', 'tool:security', 'tool:multipass']))
 		expect(refs(owner, found)).not.toContain('tool:ai')
 		expect(refs(owner)).not.toContain('tool:fleet')
 		expect(await findModules({ canWrite: false })).toEqual({})
@@ -112,7 +113,7 @@ describe('the answers of the optional services', () => {
 		vi.resetModules()
 		const fresh = await import('./tools')
 		Object.assign(answers, { fleet: null, security: null, ai: false })
-		expect(await fresh.findModules(owner, { fleet: true, security: true, ai: true })).toEqual({ fleet: true, security: true, ai: false })
-		Object.assign(answers, { fleet: true, security: true, ai: true })
+		expect(await fresh.findModules(owner, { fleet: true, security: true, ai: true, multipass: true })).toEqual({ fleet: true, security: true, ai: false, multipass: true })
+		Object.assign(answers, { fleet: true, security: true, ai: true, multipass: true })
 	})
 })

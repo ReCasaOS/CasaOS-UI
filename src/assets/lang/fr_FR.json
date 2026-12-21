@@ -5153,5 +5153,21 @@
   "Unreachable since {time}": "Injoignable depuis {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "La box vérifie l'adresse, pas votre navigateur : derrière un VPN ou un DNS local, avec une connexion demandée (401/403) ou sur la box elle-même (localhost), elle peut paraître injoignable.",
   "Watched in Settings": "Surveillée dans les Paramètres",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} est toujours surveillée. Retirez-la dans Paramètres → Surveillance d'adresses."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} est toujours surveillée. Retirez-la dans Paramètres → Surveillance d'adresses.",
+  "Multipass": "Multipass",
+  "Install Multipass": "Installer Multipass",
+  "Multipass is not installed.": "Multipass n'est pas installé.",
+  "Install Multipass to create Ubuntu virtual machines from the dashboard.": "Installez Multipass pour créer des machines virtuelles Ubuntu depuis le tableau de bord.",
+  "Multipass needs a Linux host with /dev/kvm.": "Multipass a besoin d'un hôte Linux avec /dev/kvm.",
+  "This machine has no KVM.": "Cette machine n'a pas KVM.",
+  "Multipass runs on Linux.": "Multipass fonctionne sous Linux.",
+  "New instance": "Nouvelle instance",
+  "Launch": "Lancer",
+  "Launching {name}…": "Lancement de {name}…",
+  "No Multipass instances yet": "Pas encore d'instance Multipass",
+  "Launch an Ubuntu image. The guest is reached at its IP address.": "Lancez une image Ubuntu. L'invité est joignable à son adresse IP.",
+  "Delete {name}? The disk is removed.": "Supprimer {name} ? Le disque est retiré.",
+  "Ubuntu VMs": "VM Ubuntu",
+  "CPUs": "Processeurs",
+  "IPv4": "IPv4"
 }

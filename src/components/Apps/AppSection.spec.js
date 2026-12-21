@@ -33,6 +33,11 @@ vi.mock('@/components/Fleet/entry', async importOriginal => ({
 	forgetFleet: vi.fn(),
 	fleetApplication: () => ({ name: 'Fleet' }),
 }))
+vi.mock('@/components/Multipass/entry', async importOriginal => ({
+	...await importOriginal(),
+	hasMultipass: vi.fn(() => Promise.resolve(false)),
+	multipassApplication: () => ({ name: 'Multipass' }),
+}))
 vi.mock('@/components/Security/entry', () => ({
 	SECURITY_APP_NAME: 'Security',
 	hasSecurity: vi.fn(() => Promise.resolve(false)),
@@ -293,6 +298,7 @@ describe('app section built-in cards', () => {
 			saveSortIfChanged: vi.fn(),
 			addVmCardWhenThere: vi.fn(),
 			addFleetCardWhenThere: vi.fn(),
+			addMultipassCardWhenThere: vi.fn(),
 			addLogsCardWhenThere: vi.fn(),
 			addSecurityCardWhenThere: vi.fn(),
 			addAIAccessCardWhenThere: vi.fn(),
@@ -330,7 +336,7 @@ describe('app section built-in cards', () => {
 			$store: { getters: { canReadModule: () => true } },
 			getList: vi.fn(),
 		}
-		for (const method of ['retryList', 'saveSortIfChanged', 'saveSortData', 'probeCard', 'addVmCardWhenThere', 'addFleetCardWhenThere', 'addLogsCardWhenThere', 'addSecurityCardWhenThere', 'addAIAccessCardWhenThere', 'onSortEnd']) {
+		for (const method of ['retryList', 'saveSortIfChanged', 'saveSortData', 'probeCard', 'addVmCardWhenThere', 'addFleetCardWhenThere', 'addMultipassCardWhenThere', 'addLogsCardWhenThere', 'addSecurityCardWhenThere', 'addAIAccessCardWhenThere', 'onSortEnd']) {
 			vm[method] = AppSection.methods[method].bind(vm)
 		}
 		return { vm, toast, setCustomStorage }
@@ -471,7 +477,7 @@ describe('app section cards whose probes answer one after the other', () => {
 			$store: { getters: { canReadModule: () => true } },
 		}
 		Object.assign(vm, AppSection.data.call(vm), { appList: [], savedOrder: [] })
-		for (const method of ['getList', 'retryList', 'saveSortIfChanged', 'saveSortData', 'probeCard', 'addVmCardWhenThere', 'addFleetCardWhenThere', 'addLogsCardWhenThere', 'addSecurityCardWhenThere', 'addAIAccessCardWhenThere']) {
+		for (const method of ['getList', 'retryList', 'saveSortIfChanged', 'saveSortData', 'probeCard', 'addVmCardWhenThere', 'addFleetCardWhenThere', 'addMultipassCardWhenThere', 'addLogsCardWhenThere', 'addSecurityCardWhenThere', 'addAIAccessCardWhenThere']) {
 			vm[method] = AppSection.methods[method].bind(vm)
 		}
 		return { vm, stored, setCustomStorage }
@@ -540,7 +546,7 @@ describe('app section when the role changes from owner to plain account', () => 
 			$store: { getters: { canReadModule: () => may } },
 		}
 		Object.assign(vm, AppSection.data.call(vm), { appList: vm.appList, savedOrder: [] })
-		for (const method of ['getList', 'retryList', 'saveSortIfChanged', 'saveSortData', 'probeCard', 'addVmCardWhenThere', 'addFleetCardWhenThere', 'addLogsCardWhenThere', 'addSecurityCardWhenThere', 'addAIAccessCardWhenThere', 'pollVms'])
+		for (const method of ['getList', 'retryList', 'saveSortIfChanged', 'saveSortData', 'probeCard', 'addVmCardWhenThere', 'addFleetCardWhenThere', 'addMultipassCardWhenThere', 'addLogsCardWhenThere', 'addSecurityCardWhenThere', 'addAIAccessCardWhenThere', 'pollVms'])
 			vm[method] = AppSection.methods[method].bind(vm)
 		vm.vms = [{ name: 'a vm' }]
 
@@ -579,7 +585,7 @@ describe('app section of an account of role user', () => {
 			$store: { getters: { canReadModule: name => rights.includes(name) } },
 		}
 		Object.assign(vm, AppSection.data.call(vm), { appList: vm.appList, savedOrder: [] })
-		for (const method of ['getList', 'retryList', 'saveSortIfChanged', 'saveSortData', 'probeCard', 'addVmCardWhenThere', 'addFleetCardWhenThere', 'addLogsCardWhenThere', 'addSecurityCardWhenThere', 'addAIAccessCardWhenThere', 'pollVms'])
+		for (const method of ['getList', 'retryList', 'saveSortIfChanged', 'saveSortData', 'probeCard', 'addVmCardWhenThere', 'addFleetCardWhenThere', 'addMultipassCardWhenThere', 'addLogsCardWhenThere', 'addSecurityCardWhenThere', 'addAIAccessCardWhenThere', 'pollVms'])
 			vm[method] = AppSection.methods[method].bind(vm)
 		return vm
 	}

@@ -270,6 +270,7 @@ import { FLEET_APP_NAME, fleetApplication, forgetFleet, hasFleet } from '@/compo
 import { hasLogs, LOGS_APP_NAME, logsApplication } from '@/components/Logs/entry'
 import { cardsMixin } from '@/components/moduleCards/cardsMixin'
 import { CARD_TEXT } from '@/components/moduleCards/moduleCards'
+import { hasMultipass, MULTIPASS_APP_NAME, multipassApplication } from '@/components/Multipass/entry'
 import { forgetSecurity, hasSecurity, SECURITY_APP_NAME, securityApplication } from '@/components/Security/entry'
 import { STATS_APP_NAME } from '@/components/Stats/entry'
 import { createPoller } from '@/components/Stats/poller'
@@ -988,6 +989,8 @@ export default {
 				}
 				case VM_APP_NAME:
 					return this.vms.length > 0 ? this.$t('VMs: {count}', { count: this.vms.length }) : this.$t('Virtual Machines')
+				case MULTIPASS_APP_NAME:
+					return this.$t('Ubuntu VMs')
 				default:
 					// a module tile: who made it, for a module that is not ours
 					return app.moduleOwner ? this.$t(CARD_TEXT.owner, { owner: app.moduleOwner }) : ''
@@ -1137,6 +1140,8 @@ export default {
 				// which is the owner's: the "fleet" module of an account shows the boxes on the dashboard, not this card
 				const hasFleetCard = this.canWrite && this.appList.some(app => app.name === FLEET_APP_NAME)
 				const fleetApps = hasFleetCard ? [fleetApplication()] : []
+				const hasMultipassCard = this.canWrite && this.appList.some(app => app.name === MULTIPASS_APP_NAME)
+				const multipassApps = hasMultipassCard ? [multipassApplication()] : []
 				// the Logs card the same way, where AppManagement keeps logs
 				const hasLogsCard = this.appList.some(app => app.name === LOGS_APP_NAME)
 				const logsApps = hasLogsCard ? [logsApplication()] : []
@@ -1147,7 +1152,7 @@ export default {
 				const hasAIAccessCard = this.canWrite && this.appList.some(app => app.name === AI_ACCESS_APP_NAME)
 				const aiAccessApps = hasAIAccessCard ? [aiAccessApplication()] : []
 				// all app list
-				const casaAppList = concat(this.builtInsOf(builtInApplications), vmApps, fleetApps, logsApps, securityApps, aiAccessApps, orgNewAppList, listLinkApp)
+				const casaAppList = concat(this.builtInsOf(builtInApplications), vmApps, fleetApps, multipassApps, logsApps, securityApps, aiAccessApps, orgNewAppList, listLinkApp)
 				// get app sort info.
 				const lateSortList = await this.$api.users
 					.getCustomStorage(orderConfig)
@@ -1164,7 +1169,7 @@ export default {
 				// a saved order that has the card is saved again only once the probe
 				// has answered, or the card would lose its place; without the grid's
 				// apps, saving would drop them from the order
-				if (!gridFailed && (hasVmCard || !lateSortList.includes(VM_APP_NAME)) && (hasFleetCard || !lateSortList.includes(FLEET_APP_NAME)) && (hasLogsCard || !lateSortList.includes(LOGS_APP_NAME)) && (hasSecurityCard || !lateSortList.includes(SECURITY_APP_NAME)) && (hasAIAccessCard || !lateSortList.includes(AI_ACCESS_APP_NAME)) && hasModuleTiles) {
+				if (!gridFailed && (hasVmCard || !lateSortList.includes(VM_APP_NAME)) && (hasFleetCard || !lateSortList.includes(FLEET_APP_NAME)) && (hasMultipassCard || !lateSortList.includes(MULTIPASS_APP_NAME)) && (hasLogsCard || !lateSortList.includes(LOGS_APP_NAME)) && (hasSecurityCard || !lateSortList.includes(SECURITY_APP_NAME)) && (hasAIAccessCard || !lateSortList.includes(AI_ACCESS_APP_NAME)) && hasModuleTiles) {
 					this.saveSortIfChanged(lateSortList)
 				}
 				// the cards of the modules the account may read: the others are neither probed nor shown
@@ -1173,6 +1178,9 @@ export default {
 				}
 				if (!hasFleetCard && this.canWrite) {
 					this.addFleetCardWhenThere(lateSortList)
+				}
+				if (!hasMultipassCard && this.canWrite) {
+					this.addMultipassCardWhenThere(lateSortList)
 				}
 				if (!hasLogsCard) {
 					this.addLogsCardWhenThere(lateSortList)
@@ -1291,6 +1299,17 @@ export default {
 			this.cardsProbing.push(name)
 			return probe().finally(() => {
 				this.cardsProbing.splice(this.cardsProbing.indexOf(name), 1)
+			})
+		},
+
+		addMultipassCardWhenThere(savedOrder) {
+			return this.probeCard(MULTIPASS_APP_NAME, hasMultipass).then((available) => {
+				if (available && !this.appList.some(app => app.name === MULTIPASS_APP_NAME)) {
+					this.appList = this.sortApps(concat(this.appList, multipassApplication()), savedOrder)
+					this.saveSortIfChanged(savedOrder)
+				} else if (!available && savedOrder.includes(MULTIPASS_APP_NAME)) {
+					this.saveSortIfChanged(savedOrder)
+				}
 			})
 		},
 

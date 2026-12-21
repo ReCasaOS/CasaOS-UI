@@ -9,6 +9,7 @@
 // PUT /v2/virt_management/images/upload takes the raw file: upload.js, kept apart because it needs Node's Buffer and crypto
 // (the demo's service worker is built without it).
 import { journalPage } from './journal.js'
+import { handleMultipass, newMultipass } from './multipass.js'
 import { handleSync, newSyncState } from './sync.js'
 import { upload } from './upload.js'
 import { handleWidgets, newWidgets } from './widgets.js'
@@ -259,6 +260,7 @@ export function newGridState(demo = false) {
 		cleanup: newCleanup(),
 		mcp: newMcp(),
 		widgets: newWidgets(),
+		multipass: newMultipass(),
 		// the state each app was put in by a start, stop or restart (CasaOS#327)
 		status: new Map(),
 	}
@@ -704,6 +706,10 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 	const synced = handleSync({ method, path, query, body }, state.sync)
 	if (synced) {
 		return synced
+	}
+	const multipass = handleMultipass(verb, path, body, state)
+	if (multipass) {
+		return multipass
 	}
 	if (path.startsWith('/v1/share')) {
 		return share(verb, path, query, body, state)

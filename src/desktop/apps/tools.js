@@ -2,6 +2,7 @@
 // (AppSection builtInsOf, TopBar), opened through the same functions it uses.
 import { aiAccessApplication, hasAIAccess, openAIAccess } from '@/components/AIAccess/entry'
 import { fleetApplication, hasFleet, openFleet } from '@/components/Fleet/entry'
+import { hasMultipass, multipassApplication } from '@/components/Multipass/entry'
 import { hasSecurity, openSecurity, securityApplication } from '@/components/Security/entry'
 import { withTimeout } from '@/components/VirtualMachines/entry'
 import { DEMO } from '@/demo.js'
@@ -17,6 +18,7 @@ const TOOLS = [
 	{ id: 'monitor', title: 'Task Manager', glyph: 'chart-line', may: g => g.canReadModule('system') },
 	{ id: 'stats', page: 'stats', title: 'Statistics', icon: () => assetUrl('/img/app/stats.svg'), may: () => true }, // the page reads each source by its own right
 	{ id: 'vms', page: 'vms', title: 'Virtual Machines', icon: () => assetUrl('/img/app/vms.svg'), may: g => g.canReadModule('vm') },
+	{ id: 'multipass', page: 'multipass', title: 'Multipass', icon: () => multipassApplication().icon, may: (g, found) => g.canWrite && found.multipass },
 	{ id: 'backups', title: 'Backups', glyph: 'backup-restore', may: g => g.canWrite }, // the window Settings opens
 	// the owner's, and only where its service answered (findModules), as their Classic cards
 	{ id: 'fleet', title: 'Fleet', icon: () => fleetApplication().icon, may: (g, found) => g.canWrite && found.fleet },
@@ -34,16 +36,16 @@ let readings = 0
 
 /**
  * @param {{ canWrite: boolean }} getters the store's getters
- * @param {{ fleet?: boolean, security?: boolean, ai?: boolean }} [last] what the account's kept list
+ * @param {{ fleet?: boolean, security?: boolean, ai?: boolean, multipass?: boolean }} [last] what the account's kept list
  *   says, for a service that has not answered since the page was loaded
- * @returns {Promise<{ fleet?: boolean, security?: boolean, ai?: boolean }>} which optional services are there
+ * @returns {Promise<{ fleet?: boolean, security?: boolean, ai?: boolean, multipass?: boolean }>} which optional services are there
  */
 export async function findModules(getters, last) {
 	// their routes are the owner's: nobody else asks
 	if (!getters.canWrite)
 		return {}
 	const asked = ++readings
-	const probes = { fleet: hasFleet, security: hasSecurity, ai: hasAIAccess }
+	const probes = { fleet: hasFleet, security: hasSecurity, ai: hasAIAccess, multipass: hasMultipass }
 	await Promise.all(Object.entries(probes).map(([name, probe]) => withTimeout(probe(), FIND_MS).then((there) => {
 		if (there !== null && !(answeredAt[name] > asked)) {
 			known[name] = there
@@ -96,6 +98,7 @@ export function openTool(id, ctx) {
 		case 'logs':
 		case 'stats':
 		case 'vms':
+		case 'multipass':
 			if (ctx.openPageWindow)
 				ctx.openPageWindow(id)
 			else

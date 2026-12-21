@@ -5169,5 +5169,21 @@
   "Unreachable since {time}": "Unreachable since {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.",
   "Watched in Settings": "Watched in Settings",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} is still watched. Remove it in Settings → Address monitoring."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} is still watched. Remove it in Settings → Address monitoring.",
+  "Multipass": "Multipass",
+  "Install Multipass": "Install Multipass",
+  "Multipass is not installed.": "Multipass is not installed.",
+  "Install Multipass to create Ubuntu virtual machines from the dashboard.": "Install Multipass to create Ubuntu virtual machines from the dashboard.",
+  "Multipass needs a Linux host with /dev/kvm.": "Multipass needs a Linux host with /dev/kvm.",
+  "This machine has no KVM.": "This machine has no KVM.",
+  "Multipass runs on Linux.": "Multipass runs on Linux.",
+  "New instance": "New instance",
+  "Launch": "Launch",
+  "Launching {name}…": "Launching {name}…",
+  "No Multipass instances yet": "No Multipass instances yet",
+  "Launch an Ubuntu image. The guest is reached at its IP address.": "Launch an Ubuntu image. The guest is reached at its IP address.",
+  "Delete {name}? The disk is removed.": "Delete {name}? The disk is removed.",
+  "Ubuntu VMs": "Ubuntu VMs",
+  "CPUs": "CPUs",
+  "IPv4": "IPv4"
 }
