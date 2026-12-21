@@ -6,6 +6,7 @@ import { hostForUrl } from '@/mixins/app/hostForUrl'
 import { linkTitle } from '@/mixins/app/linkAddress'
 import { webScheme } from '@/mixins/app/webScheme'
 import { timesForgotten } from '../forget'
+import { metKey } from '../layout/ops'
 import { findModules, TOOL_REFS, toolsFor } from './tools'
 
 /**
@@ -195,6 +196,7 @@ export async function loadCatalog(vm, username) {
 	const apps = buildCatalog({ grid, links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp, legacy: vm.$store.state?.existingAppsSwitch !== false, found })
 	// what still exists, shown or not: an app the "existing apps" switch hides, or a tool the account
 	// may not open now, is not gone, and its places on the desktop stay
-	const present = new Set([...grid.map(item => item.name), ...links.map(link => `link:${link.name}`), ...TOOL_REFS.filter(ref => logs !== false || ref !== 'tool:logs')])
+	// by name, and by what the desktop remembers an app by (placeNew)
+	const present = new Set([...grid.map(item => item.name), ...grid.map(metKey), ...links.map(link => `link:${link.name}`), ...TOOL_REFS.filter(ref => logs !== false || ref !== 'tool:logs')])
 	return { apps: withLogs(apps, logs), complete, present, keep }
 }

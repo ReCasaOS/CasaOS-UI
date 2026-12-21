@@ -528,7 +528,7 @@ export default {
 				return
 			}
 			if (JSON.stringify(next) !== JSON.stringify(layout))
-				this.saver.save(next)
+				this.saver.save(next, { auto: true })
 		}
 	},
 	updated() {
@@ -721,7 +721,8 @@ export default {
 		// (a first desktop made from an incomplete list, untouched, is made again from the whole one)
 		keepFirstDesktop() {
 			this.emptyWaiting = false
-			if (this.partialSeed && this.partialSeed === JSON.stringify(this.layout))
+			// the apps it has counted meanwhile (placeNew) are no change of the person's
+			if (this.partialSeed && this.partialSeed === JSON.stringify({ ...this.layout, known: null }))
 				this.layout = seedLayout(this.catalog, this.rows, { folderName: this.$t('Admin tools') })
 			else
 				this.layout = this.pruned(this.layout)
@@ -830,16 +831,17 @@ export default {
 				return
 			// before the box has answered, tidying is only shown: the box's layout replaces it
 			if (this.boxRead)
-				this.change(next)
+				this.change(next, { auto: true })
 			else
 				this.layout = next
 		},
-		change(next) {
+		// auto: a tidying the desktop made itself, not told as lost when another device saved meanwhile
+		change(next, { auto = false } = {}) {
 			// with Auto arrange on, what is saved is what is shown: no gaps, in order
 			if (next.view?.autoArrange && !this.isPhone)
 				next = { ...next, desktop: { ...next.desktop, items: packItems(next.desktop.items, this.rows, this.blocked) } }
 			this.layout = next
-			this.saver.save(next)
+			this.saver.save(next, { auto })
 		},
 		onResize() {
 			const box = this.$refs.root?.getBoundingClientRect()

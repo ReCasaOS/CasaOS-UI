@@ -194,6 +194,20 @@ describe('a desktop open in two places', () => {
 		expect(api.kept).toEqual({ ...withTooltips(true), rev: 6, nonce: expect.any(String) })
 	})
 
+	it('says a conflict quietly when only the desktop tidied itself (an app gone or come)', async () => {
+		vi.useFakeTimers()
+		const api = box({ ...withTooltips(true), rev: 4 })
+		await loadLayout(api, 'anna')
+		const phone = { ...withTooltips(true), wallpaper: 'mine', rev: 5 }
+		api.put(phone)
+		const onConflict = vi.fn()
+		const saver = createSaver(api, 'anna', { onConflict })
+		saver.markRead()
+		saver.save(withTooltips(false), { auto: true })
+		await vi.advanceTimersByTimeAsync(500)
+		expect(onConflict).toHaveBeenCalledWith(phone, { quiet: true })
+	})
+
 	it('does not save over a desktop saved elsewhere meanwhile, and hands that one over', async () => {
 		vi.useFakeTimers()
 		const api = box({ ...withTooltips(true), rev: 4 })
@@ -208,7 +222,7 @@ describe('a desktop open in two places', () => {
 		saver.save(withTooltips(false))
 		await vi.advanceTimersByTimeAsync(500)
 		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
-		expect(onConflict).toHaveBeenCalledWith(phone)
+		expect(onConflict).toHaveBeenCalledWith(phone, { quiet: false })
 		expect(onRefused).not.toHaveBeenCalled()
 		expect(api.kept).toEqual(phone)
 		// from the layout handed over, saving works again

@@ -387,15 +387,24 @@ export function createSaver(api, username, { onRefused, onConflict } = {}) {
 	let read = false
 	let held = null
 	let told = false
+	// whether a save since the last one that went through was the person's (not a tidying the
+	// desktop made itself): only then is a conflict told, as a change of theirs that was not kept
+	let own = false
+	const conflict = (layout) => {
+		const quiet = !own
+		own = false
+		onConflict?.(layout, { quiet })
+	}
 	// a save the box refuses is told once, until one goes through again
 	const send = (layout) => {
 		const asked = timesForgotten()
-		return saveLayout(api, username, layout, { onConflict }).then((saved) => {
+		return saveLayout(api, username, layout, { onConflict: conflict }).then((saved) => {
 			// a conflict is told by onConflict, in its own words; a save dropped at sign-out was not
 			// refused, and there is nobody left to tell
 			if (saved === 'conflict' || saved === 'superseded' || asked !== timesForgotten())
 				return
 			if (saved) {
+				own = false
 				told = false
 			} else if (!told) {
 				told = true
@@ -404,7 +413,10 @@ export function createSaver(api, username, { onRefused, onConflict } = {}) {
 		})
 	}
 	return {
-		save(layout) {
+		// auto: a tidying the desktop made itself (an app gone, one come)
+		save(layout, { auto = false } = {}) {
+			if (!auto)
+				own = true
 			if (read)
 				send(layout)
 			else

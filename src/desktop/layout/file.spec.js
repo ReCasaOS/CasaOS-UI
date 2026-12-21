@@ -19,6 +19,11 @@ describe('a desktop as a file', () => {
 		expect(result.layout.desktop.items).toHaveLength(2)
 	})
 
+	it('leaves the apps met elsewhere behind: this desktop counts its own', () => {
+		const text = exportLayout({ ...layout, known: ['jellyfin', 'frigate'] }, 'anna').text
+		expect(importLayout(text, null).layout.known).toBe(null)
+	})
+
 	it('is read back without the apps this account does not have', () => {
 		const result = importLayout(exportLayout(layout, 'anna').text, new Set(['jellyfin']))
 		expect(result.ok).toBe(true)

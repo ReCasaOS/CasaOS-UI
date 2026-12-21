@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, inOrder, makeFolder, moveItem, packItems, pin, placeItem, placeNew, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './ops'
+import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, inOrder, makeFolder, metKey, moveItem, packItems, pin, placeItem, placeNew, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './ops'
 import { emptyLayout } from './schema'
 
 const app = ref => ({ kind: 'app', ref })
@@ -201,11 +201,20 @@ describe('an app that came after the desktop was made (CasaOS#384)', () => {
 	const cat = (...refs) => refs.map(ref => ({ ref, kind: ref.startsWith('tool:') ? 'tool' : ref.startsWith('link:') ? 'link' : 'app' }))
 	const present = refs => new Set(refs)
 
-	it('counts the apps of a desktop saved before, and places none of them', () => {
+	it('counts the apps of a desktop saved before, hidden ones too but no tool, and places none of them', () => {
 		const layout = withApps('a')
-		const next = placeNew(layout, cat('a', 'b'), present(['a', 'b']), ROWS)
+		const next = placeNew(layout, cat('a', 'b'), present(['a', 'b', 'docker:hidden', 'tool:logs']), ROWS)
 		expect(cells(next)).toEqual([['a', 0, 0]])
-		expect(next.known).toEqual(['a', 'b'])
+		expect(next.known.sort()).toEqual(['a', 'b', 'docker:hidden'])
+	})
+
+	it('remembers a container by its name, not by its Docker id, which changes when it is made again', () => {
+		expect(metKey({ name: '3f2a', app_type: 'container', title: { en_us: 'it-tools' } })).toBe('docker:it-tools')
+		expect(metKey({ name: 'jellyfin', app_type: 'v2app', title: { en_us: 'Jellyfin' } })).toBe('jellyfin')
+		const made = id => [{ ref: id, kind: 'app', raw: { name: id, app_type: 'container', title: { en_us: 'it-tools' } } }]
+		// taken off the desktop, then made again under a new id: it stays off
+		const layout = { ...emptyLayout(), known: ['docker:it-tools'] }
+		expect(placeNew(layout, made('9b1c'), present(['9b1c', 'docker:it-tools']), ROWS).desktop.items).toEqual([])
 	})
 
 	it('places a new app or link once, in the first free cell, and no tool', () => {

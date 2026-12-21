@@ -31,6 +31,7 @@ export function importLayout(text, knownRefs) {
 		return { ok: false, reason: 'This file is not a desktop.' }
 	// the text, not the value: its length was checked, and a value too deep to be written back
 	// out would be read as an empty desktop
-	const layout = migrateLayout(text)
+	// the apps met on another box or account are not ours: this desktop counts its own (placeNew)
+	const layout = { ...migrateLayout(text), known: null }
 	return { ok: true, layout: knownRefs ? pruneLayout(layout, knownRefs) : layout }
 }
