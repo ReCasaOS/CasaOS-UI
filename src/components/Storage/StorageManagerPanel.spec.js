@@ -52,3 +52,55 @@ describe('storageManagerPanel checkStep', () => {
 		wrapper.unmount()
 	})
 })
+
+describe('storageManagerPanel, the files of a drive that becomes a storage', () => {
+	async function panel(drive) {
+		const create = vi.fn(() => new Promise(() => {}))
+		const $t = (key, values = {}) => key.replace(/\{(\w+)\}/g, (_, name) => values[name])
+		const wrapper = shallowMount(StorageManagerPanel, { global: { mocks: { ...mocks, $t, $messageBus: () => {}, $api: { ...$api, storage: { create }, disks: $api, local_storage: $api } } } })
+		const confirm = vi.fn()
+		wrapper.vm.$buefy.dialog.confirm = confirm
+		await wrapper.setData({ isLoading: false, unDiskData: [{ name: 'sdb', model: 'WD <Red>', size: 1000, path: '/dev/sdb', ...drive }] })
+		wrapper.vm.activeDisk = 0
+		wrapper.vm.onDiskChoose(0)
+		wrapper.vm.checkStep = () => Promise.resolve(true)
+		const submit = async () => {
+			wrapper.vm.createStorge(wrapper.vm.erases)
+			await Promise.resolve()
+			await Promise.resolve()
+		}
+		return { wrapper, create, confirm, submit }
+	}
+
+	it('keeps the files unless told otherwise', async () => {
+		const { wrapper, create, confirm, submit } = await panel({ need_format: false })
+		expect(wrapper.vm.erases).toBe(false)
+		await submit()
+		expect(confirm).not.toHaveBeenCalled()
+		expect(create).toHaveBeenCalledWith(expect.objectContaining({ path: '/dev/sdb', format: false }))
+		wrapper.unmount()
+	})
+
+	it.each([['chosen by the person', { need_format: false }], ['the only way', { need_format: true }]])('asks before it erases: %s', async (_label, drive) => {
+		const { wrapper, create, confirm, submit } = await panel(drive)
+		wrapper.vm.createStorageName = 'Films'
+		wrapper.vm.keepFiles = Boolean(drive.need_format) // the choice is not even shown for a blank drive
+		expect(wrapper.vm.erases).toBe(true)
+		await submit()
+		expect(create).not.toHaveBeenCalled()
+		expect(confirm.mock.calls[0][0].message).toContain('sdb (WD &lt;Red&gt;')
+		wrapper.vm.createStorageName = 'Storage9'
+		wrapper.vm.createStoragePath = '/dev/sdc' // the list changed while the question was open
+		confirm.mock.calls[0][0].onConfirm()
+		expect(create).toHaveBeenCalledWith(expect.objectContaining({ path: '/dev/sdb', name: 'Films', format: true }))
+		wrapper.unmount()
+	})
+
+	it('goes back to keeping the files when another drive is chosen', async () => {
+		const { wrapper } = await panel({ need_format: false })
+		wrapper.vm.keepFiles = false
+		wrapper.vm.onDiskChoose(0)
+		expect(wrapper.vm.erases).toBe(false)
+		wrapper.unmount()
+	})
+})

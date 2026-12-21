@@ -79,6 +79,30 @@ describe('removing a storage', () => {
 	})
 })
 
+describe('a Btrfs made outside ReCasaOS', () => {
+	it('is unmounted, not erased', async () => {
+		const umount = vi.fn(() => Promise.resolve({ data: { success: 200 } }))
+		const deleteRaid = vi.fn()
+		const { prompt, remove } = storageItem({ ...driveItem, raid: { ...array, engine: 'btrfs', managed: false } }, { umount, deleteRaid })
+		await remove()
+		await prompt.mock.calls[0][0].onConfirm('secret')
+		expect(umount).toHaveBeenCalledWith({ path: '/dev/sdb', password: 'secret' })
+		expect(deleteRaid).not.toHaveBeenCalled()
+	})
+})
+
+describe('a removal the box does not answer', () => {
+	it('is told, and can be tried again', async () => {
+		const umount = vi.fn(() => Promise.reject(new Error('Network Error')))
+		const { wrapper, prompt, toast, remove } = storageItem(driveItem, { umount })
+		await remove()
+		prompt.mock.calls[0][0].onConfirm('secret')
+		await flushPromises()
+		expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Error: Network Error', type: 'is-danger' }))
+		expect(wrapper.vm.isRemoving).toBe(false)
+	})
+})
+
 describe('a storage SnapRAID holds', () => {
 	const buttons = wrapper => wrapper.findAll('button').map(b => b.text())
 

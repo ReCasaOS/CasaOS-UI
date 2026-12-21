@@ -86,6 +86,13 @@ describe('making a SnapRAID storage', () => {
 		expect(plain.$api.disks.protectDisks).toHaveBeenCalledWith(['/media/A', '/media/B'], ['/media/P'])
 	})
 
+	it('takes the partition that holds the files of a drive, not the one a computer starts from', async () => {
+		const { ctx } = box()
+		ctx.$api.storage.list.mockResolvedValueOnce({ data: { data: [{ path: '/dev/sdc', children: [{ uuid: 'efi', mount_point: '/media/Parity1_sdc1', size: '104857600' }, { uuid: 'files', mount_point: '/media/Parity1', size: '8000000000000' }, { uuid: 'not-mounted', mount_point: '', size: '9000000000000' }] }] } })
+		await createSnapRaid(ctx, { data, parity: { ...parity, erased: false } }, () => {})
+		expect(ctx.$api.disks.protectDisks).toHaveBeenCalledWith(['/media/A', '/media/B'], ['/media/Parity1'])
+	})
+
 	it('gives the new storages names the box does not use yet', async () => {
 		const { ctx } = box()
 		await createSnapRaid(ctx, { data, parity, taken: ['Parity1', 'Parity2'] }, () => {})

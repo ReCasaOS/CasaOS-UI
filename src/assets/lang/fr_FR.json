@@ -5187,5 +5187,8 @@
   "Stopped during the backup of {app}": "Arrêtée pendant la sauvegarde de {app}",
   "Stopped during the backup of another app": "Arrêtée pendant la sauvegarde d'une autre app",
   "Also stopped: {apps}": "Arrêtées aussi : {apps}",
-  "Not stopped by this copy: {apps}": "Non arrêtées par cette copie : {apps}"
+  "Not stopped by this copy: {apps}": "Non arrêtées par cette copie : {apps}",
+  "Keep the files on the drive": "Garder les fichiers du disque",
+  "Nothing is erased: the drive becomes a storage as it is.": "Rien n'est effacé : le disque devient un stockage tel quel.",
+  "Erase the drive": "Effacer le disque"
 }

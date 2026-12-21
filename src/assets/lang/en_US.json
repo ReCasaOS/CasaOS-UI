@@ -5203,5 +5203,8 @@
   "Stopped during the backup of {app}": "Stopped during the backup of {app}",
   "Stopped during the backup of another app": "Stopped during the backup of another app",
   "Also stopped: {apps}": "Also stopped: {apps}",
-  "Not stopped by this copy: {apps}": "Not stopped by this copy: {apps}"
+  "Not stopped by this copy: {apps}": "Not stopped by this copy: {apps}",
+  "Keep the files on the drive": "Keep the files on the drive",
+  "Nothing is erased: the drive becomes a storage as it is.": "Nothing is erased: the drive becomes a storage as it is.",
+  "Erase the drive": "Erase the drive"
 }

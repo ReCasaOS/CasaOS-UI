@@ -10,7 +10,7 @@ export const POOL_STEPS = ['storages', 'protection', 'merge', 'sync']
 
 // A storage of its own that a merge can take (mounted, CasaOS's, neither the system nor already merged) keeps its files. A drive that is no storage yet is mounted as
 // it is when it holds a filesystem, and erased only when it has to be formatted.
-// A drive is blank when it has no partition and no filesystem the box can mount. The box's own need_format is always false, so it cannot tell.
+// A drive is blank when it has no partition and no filesystem the box can mount. need_format is not used: it also covers a drive whose partitions the box cannot read.
 const isBlank = drive => Number(drive.children_number) === 0 && drive.supported === false
 
 export function poolDisks(storages, drives) {
@@ -111,12 +111,13 @@ export async function createSnapRaid(ctx, { data, parity, taken = [], folder = P
 			throw new Error(res.data.message || drive.path)
 		}
 	}
-	// the storage a drive became is the one on its path
+	// the storage a drive became is the one on its path; of several, the biggest that is mounted: the small ones are what a computer starts from
 	const made = {}
 	if (drives.length) {
 		for (const group of (await $api.storage.list()).data.data) {
-			if (group.children?.length) {
-				made[group.path] = group.children[0]
+			const mounted = (group.children || []).filter(child => child.mount_point && child.uuid)
+			if (mounted.length) {
+				made[group.path] = mounted.reduce((a, b) => Number(b.size) > Number(a.size) ? b : a)
 			}
 		}
 	}

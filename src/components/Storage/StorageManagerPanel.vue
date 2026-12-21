@@ -125,7 +125,17 @@
 
 					</VeeForm>
 
-					<article v-if="createStorageType == 'format'" class="message is-danger mt-5">
+					<div v-if="createStorageType == 'mountable'" class="mt-5">
+						<b-radio v-model="keepFiles" :native-value="true">
+							{{ $t('Keep the files on the drive') }}
+						</b-radio>
+						<p class="is-size-7 has-text-grey mt-1 mb-3">{{ $t('Nothing is erased: the drive becomes a storage as it is.') }}</p>
+						<b-radio v-model="keepFiles" :native-value="false">
+							{{ $t('Erase the drive') }}
+						</b-radio>
+					</div>
+
+					<article v-if="erases" class="message is-danger mt-5">
 						<section class="message-body">
 							<div class="media">
 								<div class="media-left">
@@ -136,38 +146,7 @@
 									<h3 class="is-size-5">{{ $t('Warning') }}</h3>
 									<p class="is-size-14px">
 										{{ $t("The selected drive will be emptied.") }}<br>
-										{{
-											$t(`Please make sure again that there is no important data on the selected drive
-										that needs to be
-										backed up.`)
-										}}
-									</p>
-								</div>
-							</div>
-						</section>
-					</article>
-
-					<article v-else class="message is-danger mt-5">
-						<section class="message-body">
-							<div class="media">
-								<div class="media-left">
-									<span class="icon is-large is-danger"><i
-										class="mdi mdi-alert-circle mdi-48px"></i></span>
-								</div>
-								<div class="media-content">
-									<h3 class="is-size-5">{{ $t('Attention') }}</h3>
-									<p class="is-size-14px">
-										{{ $t("The drive you select can be used directly as storage.") }}<br>
-										{{
-											$t(`You can also choose to create it after formatting. If formatted, the
-										selected drive will be
-										emptied.`)
-										}}<br>
-										{{
-											$t(`Please make sure again that there is no important data on the selected drive
-										that needs to be
-										backed up.`)
-										}}
+										{{ $t('Please make sure again that there is no important data on the selected drive that needs to be backed up.') }}
 									</p>
 								</div>
 							</div>
@@ -195,10 +174,8 @@
 			<div class="is-flex-grow-1"></div>
 			<div>
 				<b-button :label="$t('Cancel')" rounded @click="showDefault" />
-				<b-button :label="$t('Format and Create')" :loading="isValiding"
-					:type="createStorageType == 'format' ? 'is-primary' : ''" rounded @click="createStorge(true)" />
-				<b-button v-if="createStorageType == 'mountable'" :label="$t('Create')" :loading="isValiding" rounded
-					type="is-primary" @click="createStorge(false)" />
+				<b-button :label="erases ? $t('Erase and create') : $t('Create')" :loading="isValiding"
+					:type="erases ? 'is-danger' : 'is-primary'" rounded @click="createStorge(erases)" />
 			</div>
 		</footer>
 		<!-- Modal-Card Footer End -->
@@ -265,6 +242,7 @@ export default {
 			createStoragePath: '',
 			createStorageSeiral: '',
 			createStorageType: '',
+			keepFiles: true, // the choice for a drive that holds files the box can read
 			diskData: [],
 			unDiskData: [],
 			storageData: [],
@@ -279,6 +257,9 @@ export default {
 	},
 
 	computed: {
+		erases() {
+			return this.createStorageType === 'format' || !this.keepFiles
+		},
 		unmountedArrays() {
 			return this.raidArrays.filter(array => !this.storageData.some(storage => storage.raid === array))
 		},
@@ -556,6 +537,7 @@ export default {
 					this.createStoragePath = this.unDiskData[0].path
 					this.createStorageSeiral = this.unDiskData[0].serial
 					this.createStorageType = this.getDiskType(this.unDiskData[0])
+					this.keepFiles = true
 					this.createStorageName = `Storage${nextMaxNum}`
 					this.activeDisk = 0
 				}
@@ -599,6 +581,7 @@ export default {
 			this.createStoragePath = this.unDiskData[index].path
 			this.createStorageSeiral = this.unDiskData[index].serial
 			this.createStorageType = this.getDiskType(this.unDiskData[index])
+			this.keepFiles = true
 		},
 		showDefault() {
 			this.creatIsShow = false
@@ -606,6 +589,7 @@ export default {
 		showCreate() {
 			this.$messageBus('storagemanager_createstorage')
 			this.creatIsShow = true
+			this.keepFiles = true
 			const diskNumArray = this.storageData.map((disk) => {
 				if (disk.name.includes('Storage')) {
 					const diskNum = disk.name.replace('Storage', '')
@@ -681,8 +665,10 @@ export default {
 			this.isValiding = true
 			this.checkStep(this.$refs.ob1).then((val) => {
 				this.isValiding = false
-				if (val) {
-					this.submitCreate(needFormat)
+				if (val && needFormat) {
+					this.confirmErase()
+				} else if (val) {
+					this.submitCreate(false)
 				}
 			}).catch((err) => {
 				this.isValiding = false
@@ -694,11 +680,25 @@ export default {
 				console.error(err)
 			})
 		},
-		submitCreate(format) {
+		confirmErase() {
+			// what the person is asked about is what is done, even if the list changes meanwhile
+			const drive = this.unDiskData[this.activeDisk]
+			const name = this.createStorageName
+			this.$buefy.dialog.confirm({
+				title: this.$t('Erase the drive'),
+				message: escape(this.$t('Everything on {disk} is erased.', { disk: `${drive.name} (${drive.model} - ${this.renderSize(drive.size)})` })),
+				confirmText: this.$t('Erase and create'),
+				cancelText: this.$t('Cancel'),
+				type: 'is-danger',
+				trapFocus: true,
+				onConfirm: () => this.submitCreate(true, drive.path, name),
+			})
+		},
+		submitCreate(format, path = this.createStoragePath, name = this.createStorageName) {
 			this.isCreating = true
 			const data = {
-				path: this.createStoragePath,
-				name: this.createStorageName,
+				path,
+				name,
 				format,
 			}
 			this.$api.storage.create(data).then((res) => {
