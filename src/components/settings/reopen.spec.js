@@ -181,6 +181,7 @@ describe('the windows of the Settings menu', () => {
 		'showRemoteAccess',
 		'showModules',
 		'showPortPanel',
+		'showNetworkAddress',
 		'showTelemetryPreview',
 		'showUpdateModal',
 		'showUpgradeLog',
