@@ -48,6 +48,42 @@ export function placeItem(layout, item, cell, rows) {
 	return { ...layout, desktop: { items: [...items, { id: item.id || newId(), kind: item.kind, ref: item.ref, ...where }] } }
 }
 
+function placed(layout) {
+	const refs = new Set(layout.desktop.items.filter(item => item.kind === 'app').map(item => item.ref))
+	for (const folder of Object.values(layout.folders))
+		folder.items.forEach(ref => refs.add(ref))
+	return refs
+}
+
+/**
+ * An app or link that came after the desktop was made (installed, imported, a container started by
+ * hand) gets an icon, once: one the person took off the desktop stays off. A desktop that never
+ * counted its apps (saved before this) counts them first and places nothing.
+ * @param {object} layout the account's layout, already pruned
+ * @param {object[]} catalog the account's whole DesktopApps list (never an incomplete one)
+ * @param {Set<string>|null} present what still exists, shown or not (loadCatalog)
+ * @param {number} rows rows of the desktop (gridRows)
+ * @returns {object} a new layout, or the one given when nothing changed
+ */
+export function placeNew(layout, catalog, present, rows) {
+	const refs = catalog.filter(app => app.kind === 'app' || app.kind === 'link').map(app => app.ref)
+	const before = layout.known
+	// an app hidden now but still there stays known: shown again, it is not new
+	const known = [...new Set([...refs, ...(before || []).filter(ref => present?.has(ref))])]
+	let next = layout
+	if (before) {
+		const met = new Set(before)
+		const on = placed(layout)
+		for (const ref of refs) {
+			if (!met.has(ref) && !on.has(ref))
+				next = placeItem(next, { kind: 'app', ref }, undefined, rows)
+		}
+	}
+	if (before && before.length === known.length && known.every(ref => before.includes(ref)) && next === layout)
+		return layout
+	return { ...next, known }
+}
+
 export function moveItem(layout, id, cell) {
 	const moving = layout.desktop.items.find(item => item.id === id)
 	if (!moving)

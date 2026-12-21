@@ -18,6 +18,10 @@ describe('the first desktop of an account', () => {
 		expect(folder.items.sort()).toEqual(['tool:appstore', 'tool:logs', 'tool:stats', 'tool:storage', 'tool:terminal', 'tool:vms'])
 	})
 
+	it('counts its apps and links as met, so that none is placed a second time', () => {
+		expect(seedLayout(owner, 6).known).toEqual(['frigate', 'ha', 'jellyfin', 'stremio', 'link:wiki'])
+	})
+
 	it('gives a family account no Admin tools folder', () => {
 		const layout = seedLayout(family, 6)
 		expect(refsOnDesktop(layout)).toEqual(['tool:files', 'jellyfin'])

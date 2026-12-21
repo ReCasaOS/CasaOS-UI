@@ -26,5 +26,6 @@ export function seedLayout(catalog, rows, { folderName = 'Admin tools' } = {}) {
 
 	layout.taskbar = { pinned: files ? [files.ref] : [] }
 	layout.start = { pinned: catalog.slice(0, 12).map(app => app.ref) }
+	layout.known = apps.map(app => app.ref)
 	return layout
 }

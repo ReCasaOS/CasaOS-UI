@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, inOrder, makeFolder, moveItem, packItems, pin, placeItem, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './ops'
+import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, inOrder, makeFolder, moveItem, packItems, pin, placeItem, placeNew, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './ops'
 import { emptyLayout } from './schema'
 
 const app = ref => ({ kind: 'app', ref })
@@ -194,5 +194,42 @@ describe('a grid not measured yet', () => {
 			const layout = placeItem(emptyLayout(), { kind: 'app', ref: 'jellyfin' }, undefined, rows)
 			expect(layout.desktop.items[0]).toMatchObject({ col: 0, row: 0 })
 		}
+	})
+})
+
+describe('an app that came after the desktop was made (CasaOS#384)', () => {
+	const cat = (...refs) => refs.map(ref => ({ ref, kind: ref.startsWith('tool:') ? 'tool' : ref.startsWith('link:') ? 'link' : 'app' }))
+	const present = refs => new Set(refs)
+
+	it('counts the apps of a desktop saved before, and places none of them', () => {
+		const layout = withApps('a')
+		const next = placeNew(layout, cat('a', 'b'), present(['a', 'b']), ROWS)
+		expect(cells(next)).toEqual([['a', 0, 0]])
+		expect(next.known).toEqual(['a', 'b'])
+	})
+
+	it('places a new app or link once, in the first free cell, and no tool', () => {
+		const layout = { ...withApps('a'), known: ['a'] }
+		const next = placeNew(layout, cat('a', 'it-tools', 'link:nas', 'tool:logs'), present(['a', 'it-tools', 'link:nas', 'tool:logs']), ROWS)
+		expect(cells(next)).toEqual([['a', 0, 0], ['it-tools', 0, 1], ['link:nas', 0, 2]])
+		expect(placeNew(next, cat('a', 'it-tools', 'link:nas'), present(['a', 'it-tools', 'link:nas']), ROWS)).toBe(next)
+	})
+
+	it('leaves off an app the person took off the desktop', () => {
+		const layout = { ...emptyLayout(), known: ['a'] }
+		expect(placeNew(layout, cat('a'), present(['a']), ROWS)).toBe(layout)
+	})
+
+	it('does not place again an app already in a folder', () => {
+		const { layout } = makeFolder({ ...emptyLayout(), known: [] }, 'Tools', ['a'], undefined, ROWS)
+		expect(placeNew(layout, cat('a'), present(['a']), ROWS).desktop.items.filter(item => item.kind === 'app')).toEqual([])
+	})
+
+	it('keeps knowing an app hidden now but still there, and forgets one that is gone', () => {
+		const layout = { ...emptyLayout(), known: ['a', 'gone'] }
+		const next = placeNew(layout, cat(), present(['a']), ROWS)
+		expect(next.known).toEqual(['a'])
+		// installed again later: new again
+		expect(cells(placeNew(next, cat('a', 'gone'), present(['a', 'gone']), ROWS))).toEqual([['gone', 0, 0]])
 	})
 })

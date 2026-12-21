@@ -969,7 +969,7 @@ describe('the desktop', { timeout: 20000 }, () => {
 	})
 
 	it('does not put that change over a desktop saved elsewhere meanwhile', async () => {
-		const cached = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', taskbar: { pinned: ['jellyfin', 'frigate'] } }
+		const cached = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', known: ['jellyfin', 'frigate'], taskbar: { pinned: ['jellyfin', 'frigate'] } }
 		localStorage.setItem('recasaos.desktop.layout.anna', JSON.stringify(cached))
 		let answer
 		const { wrapper, toast, setCustomStorage } = mountDesktop({ saved: { ...cached, rev: 4, nonce: 'def' }, gridRead: () => new Promise((resolve) => {
@@ -985,8 +985,26 @@ describe('the desktop', { timeout: 20000 }, () => {
 		expect(toast).toHaveBeenCalled()
 	})
 
+	it('gives an icon to an app installed since the desktop last read its apps, once (CasaOS#384)', async () => {
+		const saved = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', known: ['jellyfin'], desktop: { items: [{ id: 'j', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const { wrapper, setCustomStorage } = mountDesktop({ saved })
+		await settle()
+		await vi.advanceTimersByTimeAsync(600)
+		expect(wrapper.vm.layout.desktop.items.map(item => item.ref)).toEqual(['jellyfin', 'frigate'])
+		expect(desktopSaves(setCustomStorage).at(-1)[1].known.sort()).toEqual(['frigate', 'jellyfin'])
+	})
+
+	it('only counts the apps of a desktop saved before it counted them', async () => {
+		const saved = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', desktop: { items: [{ id: 'j', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const { wrapper } = mountDesktop({ saved })
+		await settle()
+		await vi.advanceTimersByTimeAsync(600)
+		expect(wrapper.vm.layout.desktop.items.map(item => item.ref)).toEqual(['jellyfin'])
+		expect(wrapper.vm.layout.known.sort()).toEqual(['frigate', 'jellyfin'])
+	})
+
 	it('leaves a taskbar the account emptied as it is', async () => {
-		const saved = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc' }
+		const saved = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', known: ['jellyfin', 'frigate'] }
 		const { wrapper, setCustomStorage } = mountDesktop({ saved })
 		await settle()
 		await vi.advanceTimersByTimeAsync(600)

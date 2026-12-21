@@ -16,6 +16,7 @@ describe('the desktop layout of an account', () => {
 			wallpaper: 'scene',
 			theme: 'aurora',
 			seeded: false,
+			known: null,
 			panels: { thisBox: { show: true, parts: { cpu: true, gpu: true, ram: true, disks: true, drives: true, net: true, top: true } } },
 			windows: {},
 			places: {},
@@ -69,6 +70,11 @@ describe('the desktop layout of an account', () => {
 		expect(layout.start.pinned).toEqual([])
 		expect(layout.wallpaper).toBe('mine')
 		expect(layout.seeded).toBe(true)
+	})
+
+	it('keeps the apps the desktop has met, as names only', () => {
+		expect(migrateLayout({ version: 1, known: ['it-tools', 4, 'link:nas'] }).known).toEqual(['it-tools', 'link:nas'])
+		expect(migrateLayout({ version: 1, known: 'x' }).known).toBe(null)
 	})
 
 	it('gives items saved with x and y a cell, in their order', () => {

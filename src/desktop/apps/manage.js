@@ -111,6 +111,45 @@ export async function openAppSettings(vm, app, changed, tab = '') {
 }
 
 /**
+ * A container nothing here manages, made an app of the box: the window its Classic card opens
+ * (AppSection.showContainerPanel).
+ * @param {object} vm the desktop
+ * @param {object} app a DesktopApp of a grid item of app_type 'container'
+ * @param {() => void} changed called when the window changed the app
+ */
+export async function importContainer(vm, app, changed) {
+	const item = app.raw
+	try {
+		const [{ default: AppPanel }, networks, memory, info] = await Promise.all([
+			import('@/components/Apps/AppPanel.vue'),
+			vm.$api.container.getNetworks(),
+			boxMemory(vm),
+			vm.$api.container.getInfo(item.name),
+		])
+		vm.$buefy.modal.open({
+			component: AppPanel,
+			hasModalCard: true,
+			customClass: 'app-panel',
+			trapFocus: true,
+			canCancel: [''],
+			scroll: 'keep',
+			animation: 'zoom-in',
+			events: { updateState: changed },
+			props: {
+				id: item.name,
+				state: 'update',
+				isCasa: false,
+				runningStatus: item.status,
+				configData: { networks: networks.data.data, memory },
+				settingData: info.data.data,
+			},
+		})
+	} catch (error) {
+		failed(vm, error, vm.$t('The settings of {app} could not be opened.', { app: app.title }))
+	}
+}
+
+/**
  * @param {object} vm the desktop
  * @param {object} app a DesktopApp of kind 'app'
  */

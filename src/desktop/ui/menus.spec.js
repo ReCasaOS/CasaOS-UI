@@ -161,8 +161,15 @@ describe('the apps the Classic card manages in its own way', () => {
 	})
 
 	it('offers no compose management for an older app (v1, or a container nothing here manages)', () => {
-		const old = { ref: 'portainer', title: 'Portainer', kind: 'app', status: 'running', raw: { name: 'portainer', app_type: 'container' } }
+		const old = { ref: 'portainer', title: 'Portainer', kind: 'app', status: 'running', raw: { name: 'portainer', app_type: 'v1app' } }
 		expect(appMenu(old, emptyLayout(), { where: 'desktop', owner: true }).some(row => row.action?.startsWith('manage:'))).toBe(false)
+	})
+
+	it('offers to import a container nothing here manages, to an account that may (CasaOS#384)', () => {
+		const loose = { ref: 'it-tools', title: 'it-tools', kind: 'app', status: 'running', raw: { name: 'it-tools', app_type: 'container' } }
+		const manage = owner => appMenu(loose, emptyLayout(), { where: 'desktop', owner }).map(row => row.action).filter(action => action?.startsWith('manage:'))
+		expect(manage(true)).toEqual(['manage:import'])
+		expect(manage(false)).toEqual([])
 	})
 
 	it('offers Security only when the scan has a report for the app', () => {

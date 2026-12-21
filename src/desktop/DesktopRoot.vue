@@ -85,7 +85,7 @@ import { forgetRefusal } from './apps/refusals'
 import { openTool } from './apps/tools'
 import { BLOCK_SELECTORS, cellsUnder, onLastColumn, placeAt, placeStyle, RIGHT, shownPlace, WIDE } from './blocks'
 import { exportLayout, importLayout } from './layout/file'
-import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, makeFolder, moveItem, packItems, pin, placeItem, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './layout/ops'
+import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, makeFolder, moveItem, packItems, pin, placeItem, placeNew, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './layout/ops'
 import { emptyLayout, pruneLayout } from './layout/schema'
 import { seedLayout } from './layout/seed'
 import { createSaver, flushLayout, loadLayout, newerLayout, sameSave } from './layout/store'
@@ -576,7 +576,9 @@ export default {
 			const refs = new Set(this.catalog.map(app => app.ref))
 			this.wm.keepOnly(new Set([...refs, ...Object.keys(layout.folders)]))
 			// only what is gone from the box loses its places: not what is hidden or out of reach now
-			return pruneLayout(layout, new Set([...refs, ...(this.catalogPresent || [])]))
+			const kept = pruneLayout(layout, new Set([...refs, ...(this.catalogPresent || [])]))
+			// what came since the desktop last read its apps gets an icon (CasaOS#384)
+			return placeNew(kept, this.catalog, this.catalogPresent, this.rows)
 		},
 		tellLoading() {
 			this.$buefy.toast.open({ message: this.$t('Your desktop is still loading. Try again in a moment.'), type: 'is-warning' })
@@ -1385,6 +1387,8 @@ export default {
 				const error = this.appUsage.error[app.raw.name]
 				if (error)
 					this.$buefy.toast.open({ message: escape(error), type: 'is-danger', duration: 5000 })
+			} else if (what === 'import') {
+				m.importContainer(this, app, changed)
 			} else if (what === 'deleteGit') {
 				m.deleteGitApp(this, app, changed)
 			} else if (what === 'settings') {
