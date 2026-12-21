@@ -2577,6 +2577,9 @@ export default {
 }
 
 ._settings-tab-name {
+	// the menu's entries do not wrap (_dropdown.scss): a long name ("Almacenamiento y copias de
+	// seguridad") goes on two lines rather than past the column
+	white-space: normal;
 	font-size: 0.875rem;
 	line-height: 1.25rem;
 }

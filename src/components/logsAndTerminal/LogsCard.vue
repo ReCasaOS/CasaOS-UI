@@ -126,6 +126,8 @@ export default {
 	line-height: 1.5em;
 	overflow-y: auto;
 	overflow-x: hidden;
+	// its ground is dark in every look: a light thumb (the desk look would give Daylight's dark ink)
+	scrollbar-color: rgba(255, 255, 255, 0.4) transparent;
 
 	>div {
 		outline: none;
