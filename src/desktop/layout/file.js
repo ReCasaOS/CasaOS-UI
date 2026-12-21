@@ -8,7 +8,8 @@ import { MAX_LAYOUT_CHARS, migrateLayout, pruneLayout } from './schema'
  * @returns {{ name: string, text: string }} the file's name and its JSON, compact: measured as the box measures it
  */
 export function exportLayout(layout, username) {
-	return { name: `desktop-${username || 'account'}.json`, text: JSON.stringify(layout) }
+	// the apps this box has met stay here (placeNew): they are not the desktop's to share
+	return { name: `desktop-${username || 'account'}.json`, text: JSON.stringify({ ...layout, known: null }) }
 }
 
 /**

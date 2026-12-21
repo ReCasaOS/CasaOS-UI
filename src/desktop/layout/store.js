@@ -252,13 +252,16 @@ export function saveLayout(api, username, layout, options = {}) {
 		})
 	}
 	entry.layout = layout
+	// only tidyings the desktop made itself (an app gone or come) while this one waited: a conflict
+	// is then no change of the person's lost, and leaving the page need not send it
+	entry.auto = Boolean(options.auto) && (previous ? previous.auto : true)
 	entry.run = async () => {
 		clearTimeout(entry.timer)
 		pending.delete(username)
 		const before = sending.get(username)
 		const asked = timesForgotten()
 		const conflicted = conflicts.get(username)
-		const carried = { layout }
+		const carried = { layout, auto: entry.auto }
 		const flushed = flushes.get(username)
 		const mine = (async () => {
 			await before
@@ -271,7 +274,8 @@ export function saveLayout(api, username, layout, options = {}) {
 			// the save before this one found the box changed: this change was made on the old layout
 			if (conflicted !== conflicts.get(username))
 				return 'conflict'
-			return sendNow(api, username, layout, { ...options, onWrite: (kept) => {
+			const quiet = entry.auto
+			return sendNow(api, username, layout, { onConflict: newer => options.onConflict?.(newer, { quiet }), onWrite: (kept) => {
 				carried.kept = kept
 			} })
 		})()
@@ -307,7 +311,9 @@ export function flushLayout(username, send = globalThis.fetch?.bind(globalThis))
 	const entry = pending.get(username)
 	const carried = entry ? null : unanswered.get(username)
 	const layout = entry?.layout ?? carried?.layout
-	if (!layout || !send || known.get(username) === NEWER)
+	// a tidying the desktop made itself is made again at the next opening: sent unchecked, it could
+	// cover a desktop saved on another device meanwhile
+	if (!layout || !send || known.get(username) === NEWER || (entry ?? carried).auto)
 		return false
 	let token = ''
 	try {
@@ -386,25 +392,17 @@ export function forgetKnown() {
 export function createSaver(api, username, { onRefused, onConflict } = {}) {
 	let read = false
 	let held = null
+	let heldAuto = true
 	let told = false
-	// whether a save since the last one that went through was the person's (not a tidying the
-	// desktop made itself): only then is a conflict told, as a change of theirs that was not kept
-	let own = false
-	const conflict = (layout) => {
-		const quiet = !own
-		own = false
-		onConflict?.(layout, { quiet })
-	}
 	// a save the box refuses is told once, until one goes through again
-	const send = (layout) => {
+	const send = (layout, auto) => {
 		const asked = timesForgotten()
-		return saveLayout(api, username, layout, { onConflict: conflict }).then((saved) => {
+		return saveLayout(api, username, layout, { onConflict, auto }).then((saved) => {
 			// a conflict is told by onConflict, in its own words; a save dropped at sign-out was not
 			// refused, and there is nobody left to tell
 			if (saved === 'conflict' || saved === 'superseded' || asked !== timesForgotten())
 				return
 			if (saved) {
-				own = false
 				told = false
 			} else if (!told) {
 				told = true
@@ -415,12 +413,12 @@ export function createSaver(api, username, { onRefused, onConflict } = {}) {
 	return {
 		// auto: a tidying the desktop made itself (an app gone, one come)
 		save(layout, { auto = false } = {}) {
-			if (!auto)
-				own = true
-			if (read)
-				send(layout)
-			else
+			if (read) {
+				send(layout, auto)
+			} else {
+				heldAuto = (held === null || heldAuto) && auto
 				held = layout
+			}
 		},
 		// the box answered with the account's layout: what was held was made from the cache
 		discardHeld() {
@@ -431,7 +429,7 @@ export function createSaver(api, username, { onRefused, onConflict } = {}) {
 		markRead() {
 			read = true
 			if (held) {
-				send(held)
+				send(held, heldAuto)
 				held = null
 			}
 		},

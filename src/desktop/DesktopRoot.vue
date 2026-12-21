@@ -723,7 +723,7 @@ export default {
 			this.emptyWaiting = false
 			// the apps it has counted meanwhile (placeNew) are no change of the person's
 			if (this.partialSeed && this.partialSeed === JSON.stringify({ ...this.layout, known: null }))
-				this.layout = seedLayout(this.catalog, this.rows, { folderName: this.$t('Admin tools') })
+				this.layout = this.pruned(seedLayout(this.catalog, this.rows, { folderName: this.$t('Admin tools') }))
 			else
 				this.layout = this.pruned(this.layout)
 			this.partialSeed = null
@@ -1197,7 +1197,8 @@ export default {
 					confirmText: this.$t('Replace'),
 					cancelText: this.$t('Cancel'),
 					onConfirm: () => {
-						this.change(result.layout)
+						// counted against this box's apps at once: one installed before the next reading still gets its icon
+						this.change(this.catalogComplete ? this.pruned(result.layout) : result.layout)
 						// a window of a folder the new desktop does not have closes
 						this.wm.keepOnly(new Set([...this.catalog.map(app => app.ref), ...Object.keys(result.layout.folders)]))
 					},
