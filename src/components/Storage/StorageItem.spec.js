@@ -16,7 +16,7 @@ const driveItem = { name: 'Backup', disk: '/dev/sdb', path: '/dev/sdb1', mount_p
 function storageItem(item, api = {}) {
 	const wrapper = mount(StorageItem, {
 		props: { item },
-		global: { plugins: [Buefy, i18n], mocks: { require: () => '', $api: { disks: { deleteRaid: vi.fn(() => Promise.resolve({})), umount: vi.fn(() => Promise.resolve({ data: { success: 200 } })), ...api } } } },
+		global: { plugins: [Buefy, i18n], mocks: { require: () => '', $api: { disks: { deleteRaid: vi.fn(() => Promise.resolve({})), ...api }, storage: { delete: api.deleteStorage || vi.fn(() => Promise.resolve({ data: { success: 200 } })) } } } },
 	})
 	const prompt = vi.spyOn(wrapper.vm.$buefy.dialog, 'prompt').mockImplementation(() => {})
 	const toast = vi.spyOn(wrapper.vm.$buefy.toast, 'open').mockImplementation(() => {})
@@ -66,35 +66,35 @@ describe('removing a storage', () => {
 		expect(wrapper.vm.isRemoving).toBe(false)
 	})
 
-	it('still unmounts a drive with the password, as it did', async () => {
-		const umount = vi.fn(() => Promise.resolve({ data: { success: 200 } }))
+	it('unmounts this storage only, with the password', async () => {
+		const deleteStorage = vi.fn(() => Promise.resolve({ data: { success: 200 } }))
 		const deleteRaid = vi.fn()
-		const { prompt, remove } = storageItem(driveItem, { umount, deleteRaid })
+		const { prompt, remove } = storageItem(driveItem, { deleteStorage, deleteRaid })
 		await remove()
 		const dialog = prompt.mock.calls[0][0]
 		expect(dialog.title).toBe('Remove')
 		await dialog.onConfirm('secret')
-		expect(umount).toHaveBeenCalledWith({ path: '/dev/sdb', password: 'secret' })
+		expect(deleteStorage).toHaveBeenCalledWith({ path: '/dev/sdb1', volume: '/media/Backup', password: 'secret' })
 		expect(deleteRaid).not.toHaveBeenCalled()
 	})
 })
 
 describe('a Btrfs made outside ReCasaOS', () => {
 	it('is unmounted, not erased', async () => {
-		const umount = vi.fn(() => Promise.resolve({ data: { success: 200 } }))
+		const deleteStorage = vi.fn(() => Promise.resolve({ data: { success: 200 } }))
 		const deleteRaid = vi.fn()
-		const { prompt, remove } = storageItem({ ...driveItem, raid: { ...array, engine: 'btrfs', managed: false } }, { umount, deleteRaid })
+		const { prompt, remove } = storageItem({ ...driveItem, raid: { ...array, engine: 'btrfs', managed: false } }, { deleteStorage, deleteRaid })
 		await remove()
 		await prompt.mock.calls[0][0].onConfirm('secret')
-		expect(umount).toHaveBeenCalledWith({ path: '/dev/sdb', password: 'secret' })
+		expect(deleteStorage).toHaveBeenCalledWith({ path: '/dev/sdb1', volume: '/media/Backup', password: 'secret' })
 		expect(deleteRaid).not.toHaveBeenCalled()
 	})
 })
 
 describe('a removal the box does not answer', () => {
 	it('is told, and can be tried again', async () => {
-		const umount = vi.fn(() => Promise.reject(new Error('Network Error')))
-		const { wrapper, prompt, toast, remove } = storageItem(driveItem, { umount })
+		const deleteStorage = vi.fn(() => Promise.reject(new Error('Network Error')))
+		const { wrapper, prompt, toast, remove } = storageItem(driveItem, { deleteStorage })
 		await remove()
 		prompt.mock.calls[0][0].onConfirm('secret')
 		await flushPromises()
