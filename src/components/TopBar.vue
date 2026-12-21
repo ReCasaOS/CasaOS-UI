@@ -146,7 +146,8 @@
 											<!-- Language End -->
 
 											<!-- Appearance Start -->
-											<div
+											<!-- Desktop mode's look, chosen in Start, decides instead (CasaOS#342) -->
+											<div v-if="$store.state.dashboardStyle !== 'desktop'"
 												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('appearance') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="theme-light-dark" size="is-20" />
@@ -2552,7 +2553,7 @@ export default {
 	}
 
 	&:focus-visible {
-		outline: 2px solid $primary;
+		outline: 2px solid var(--casa-accent);
 		outline-offset: -2px;
 	}
 }
@@ -2655,7 +2656,7 @@ export default {
 	padding: 0.25rem;
 	border: 0;
 	background: none;
-	color: $primary;
+	color: var(--casa-accent);
 	font: inherit;
 	font-size: 0.875rem;
 	cursor: pointer;
@@ -2788,7 +2789,7 @@ export default {
 }
 
 ._title {
-	font-family: $family-sans-serif;
+	font-family: var(--casa-font);
 	font-size: 1rem;
 	font-weight: 500;
 	line-height: 1.5rem;
@@ -2799,7 +2800,7 @@ export default {
 }
 
 ._is-normal {
-	font-family: $family-sans-serif;
+	font-family: var(--casa-font);
 	font-size: 0.875rem;
 	font-weight: 400;
 	line-height: 1.25rem;
@@ -3133,7 +3134,7 @@ export default {
 // TODO
 ._is-normal {
 	/* Text 400Regular/Text03 */
-	font-family: $family-sans-serif;
+	font-family: var(--casa-font);
 	font-style: normal;
 	font-weight: 400;
 	font-size: 0.875rem;
@@ -3169,7 +3170,7 @@ export default {
 
 					color: var(--casa-text);
 
-					font-family: $family-sans-serif;
+					font-family: var(--casa-font);
 					font-size: 1rem;
 					font-weight: 500;
 					line-height: 1.5rem;

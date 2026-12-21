@@ -92,6 +92,16 @@ const backup = {
 		return api.put(`${PREFIX}/backup/exclusions`, { paths })
 	},
 
+	// By app, the apps stopped along with it while it is copied: one setting for the box.
+	// The body and the answer are {links}; an older box answers 404.
+	getStopWith() {
+		return api.get(`${PREFIX}/backup/stop-with`)
+	},
+
+	saveStopWith(links) {
+		return api.put(`${PREFIX}/backup/stop-with`, { links })
+	},
+
 	// What happened, newest first, failures included.
 	getRuns() {
 		return api.get(`${PREFIX}/backup/runs`)

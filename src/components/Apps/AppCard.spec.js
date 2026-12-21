@@ -26,7 +26,7 @@ vi.mock('@/components/Logs/entry', async importOriginal => ({ ...await importOri
 // the service reads the box's backup routes: the card is given its answers instead
 vi.mock('@/service/backupStatus', async () => {
 	const { reactive } = await import('vue')
-	return { backupStatus: reactive({ states: [], ok: false }), refresh: vi.fn(() => Promise.resolve()) }
+	return { backupStatus: reactive({ states: [], stoppedFor: {}, ok: false }), refresh: vi.fn(() => Promise.resolve()) }
 })
 
 // the service reads the box's /v1/share: the card is given its answer instead
@@ -53,7 +53,13 @@ vi.mock('@/assets/lang', () => ({
 			'Updating {name} failed: {reason}': 'Updating {name} failed: {reason}',
 			'Backed up {when} to {destination}': 'Backed up {when} to {destination}',
 			'Backup failed: {reason}': 'Backup failed: {reason}',
+			'Stopped during the backup of {app}': 'Stopped during the backup of {app}',
 			'{count} critical · update': '{count} critical · update',
+			'{count} critical · update (one)': '{count} critical · update (one)',
+			'{count} exploited · update (one)': '{count} exploited · update (one)',
+			'{count} critical (one)': '{count} critical (one)',
+			'{count} exploited (one)': '{count} exploited (one)',
+			'{count} high (one)': '{count} high (one)',
 			'{count} critical': '{count} critical',
 			'{count} exploited · update': '{count} exploited · update',
 			'{count} exploited': '{count} exploited',
@@ -97,6 +103,7 @@ async function card(item, mocks = {}) {
 afterEach(() => {
 	document.body.innerHTML = ''
 	backupStatus.states = []
+	backupStatus.stoppedFor = {}
 	backupStatus.ok = false
 	publicShare.status = null
 	publicShare.ok = false
@@ -1290,6 +1297,16 @@ describe('the backup badge on the tile', () => {
 		wrapper.unmount()
 	})
 
+	it('says an app is stopped for the backup of another, and no longer once it runs', async () => {
+		backupStatus.stoppedFor = { syncthing: 'redis' }
+		backupStatus.ok = true
+		const wrapper = await card({ status: 'exited' })
+		expect(wrapper.find('[data-stopped-for-backup]').text()).toBe('Stopped during the backup of redis')
+		await wrapper.setProps({ item: { ...wrapper.props('item'), status: 'running' } })
+		expect(wrapper.find('[data-stopped-for-backup]').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
 	it('shows grey attention for a late backup', async () => {
 		backupStatus.states = [couple({ state: 'late' })]
 		backupStatus.ok = true
@@ -1439,7 +1456,7 @@ describe('app card vulnerability badge', () => {
 	it('never shows "0 critical" for an app actionable through an exploited high', async () => {
 		found({ critical: 0, exploited: 1, actionable: true })
 		const compact = await compactCard()
-		expect(compact.find('.update-chip').text()).toBe('1 exploited · update')
+		expect(compact.find('.update-chip').text()).toBe('1 exploited · update (one)')
 		expect(compact.text()).not.toContain('0 critical')
 		compact.unmount()
 		const classic = await card({ update_available: true })
@@ -1645,6 +1662,17 @@ describe('app card copy before an update', () => {
 
 		wrapper = await card({ before_update: true, git: { repository: 'https://github.com/x/y' } }, owner)
 		expect(entries().some(Boolean)).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('names Podman on the tile, and leaves out the copy an update never makes there', async () => {
+		let wrapper = await card({ engine: 'podman', update_without_copy: true }, owner)
+		expect(wrapper.find('[data-engine]').text()).toBe('Podman')
+		expect(document.querySelector('[data-without-copy]')).toBeNull()
+		wrapper.unmount()
+
+		wrapper = await card({}, owner)
+		expect(wrapper.find('[data-engine]').exists()).toBe(false)
 		wrapper.unmount()
 	})
 

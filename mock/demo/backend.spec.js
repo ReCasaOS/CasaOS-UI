@@ -62,6 +62,7 @@ export const ANSWERED = [
 	'/v2/app_management/backup/runs',
 	'/v2/app_management/backup/schedules',
 	'/v2/app_management/backup/exclusions',
+	'/v2/app_management/backup/stop-with',
 	'/v2/app_management/backup/destinations',
 	'/v2/app_management/backup/destinations/S3/restic',
 	// VMs and Statistics

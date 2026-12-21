@@ -7,6 +7,7 @@ import en from '@/assets/lang/en_US.json'
 import fr from '@/assets/lang/fr_FR.json'
 import events from '@/events/events'
 import { createMonitor, deleteMonitor, listMonitors, updateMonitor } from '@/service/monitors'
+import { monitorsStatus, resetMonitorsStatus } from '@/service/monitorsStatus'
 import MonitorsModal from './MonitorsModal.vue'
 import source from './MonitorsModal.vue?raw'
 
@@ -59,6 +60,13 @@ describe('the address monitoring settings', () => {
 		expect(reading).toMatch(/^No answer since /)
 		expect(reading).toContain('(no answer in time)')
 		expect(wrapper.find('b').exists()).toBe(false)
+	})
+
+	it('gives what it read to the dots of the links and the home card', async () => {
+		resetMonitorsStatus()
+		await open()
+		expect(monitorsStatus).toMatchObject({ list: [up, down], ok: true })
+		resetMonitorsStatus()
 	})
 
 	it('refuses a form without a name or with what is not an address, before it asks anything of the box', async () => {

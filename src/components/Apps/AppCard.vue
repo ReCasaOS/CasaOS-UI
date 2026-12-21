@@ -6,7 +6,7 @@
 			A git app's state or new commits first, a failed build mattering more than a newer image. Then a critical
 			vulnerability the update fixes, which says more than "an update" and takes its place -->
 		<span v-if="compact && repoBadge" :class="{ 'is-critical': repoBadge.type === 'is-danger' }" class="update-chip">{{ $t(repoBadge.label) }}</span>
-		<span v-else-if="compact && vulnActionable" class="update-chip is-critical">{{ vuln.exploited > 0 ? $t('{count} exploited · update', { count: vuln.exploited }) : $t('{count} critical · update', { count: vuln.critical }) }}</span>
+		<span v-else-if="compact && vulnActionable" class="update-chip is-critical">{{ vuln.exploited > 0 ? $t(vuln.exploited === 1 ? '{count} exploited · update (one)' : '{count} exploited · update', { count: vuln.exploited }) : $t(vuln.critical === 1 ? '{count} critical · update (one)' : '{count} critical · update', { count: vuln.critical }) }}</span>
 		<span v-else-if="compact && item.update_available" class="update-chip">{{ $t('Available update') }}</span>
 		<!-- Action Button Start -->
 		<div v-if="item.app_type !== 'system' && !isUninstalling && hasActions" :class="{ 'is-open': dropState }" class="action-btn">
@@ -238,7 +238,7 @@
 								the image badge, since a failed build matters more than a newer image. -->
 							<CTooltip v-else-if="!compact && repoBadge" :content="repoBadge.label" :modal="repoBadge.type" :title="$t(repoBadge.label)"
 								class="__position __position-wide" data-git-badge />
-							<CTooltip v-else-if="!compact && vulnActionable" :title="vuln.exploited > 0 ? $t('Vulnerabilities that attackers already exploit, which an update of this app fixes. See Security in its menu.') : $t('Critical vulnerabilities that an update of this app fixes. See Security in its menu.')"
+							<CTooltip v-else-if="!compact && vulnActionable" :title="vuln.exploited > 0 ? $t('Vulnerabilities that attackers already exploit, and an update of this app is offered. Security, in its menu, says whether it fixes them.') : $t('Critical vulnerabilities, and an update of this app is offered. Security, in its menu, says whether it fixes them.')"
 								class="__position __position-wide" :content="vuln.exploited > 0 ? $t('{count} exploited', { count: vuln.exploited }) : $t('{count} critical', { count: vuln.critical })" modal="is-danger" data-vuln-badge />
 							<CTooltip v-else-if="!compact && item.update_available" class="__position __position-wide" content="Update available" />
 							<!-- a newer version of an image pinned to one: said, chosen in the settings -->
@@ -266,6 +266,7 @@
 							<BackupBadge v-if="backupBadge" :kind="backupBadge.kind" :title="backupBadge.title" />
 							<!-- the address it answers at on the Internet, as the core sends it -->
 							<span v-if="publicUrl" class="public-badge" :title="publicUrl">{{ $t('Public') }}</span>
+							<span v-if="item.engine === 'podman'" class="public-badge" data-engine>Podman</span>
 						</p>
 
 						<!-- beta dashboard: whether the app is up, under its name -->
@@ -308,6 +309,9 @@
 						<p v-if="!compact && healthWarning" :class="healthWarning.text" class="one-line _facts">
 							{{ $t(healthWarning.label) }}
 						</p>
+						<p v-if="!compact && stoppedForBackup" class="one-line _facts" data-stopped-for-backup>
+							{{ stoppedForBackup }}
+						</p>
 						<p v-if="item.compose_load_error" class="one-line has-text-warning _facts" :title="item.compose_load_error">
 							{{ $t('CasaOS cannot read its compose file.') }}
 						</p>
@@ -331,9 +335,9 @@ import { menuPlace, tipSide } from '@/components/Apps/menuSide'
 import tipEditorModal from '@/components/Apps/TipEditorModal.vue'
 import { copyRoomSentence } from '@/components/Apps/updateAll'
 import BackupBadge from '@/components/backup/BackupBadge.vue'
-import { badgeOfApp } from '@/components/backup/backupStatus'
+import { badgeOfApp, stoppedWords } from '@/components/backup/backupStatus'
 import cTooltip from '@/components/basicComponents/tooltip/tooltip.vue'
-import { monitorReading, since } from '@/components/dashboard/healthTiles'
+import { linkReading } from '@/components/dashboard/healthTiles'
 import { FLEET_APP_NAME, openFleet } from '@/components/Fleet/entry'
 import { hasLogs, LOGS_APP_NAME, openLogs } from '@/components/Logs/entry'
 import ShareAppModal from '@/components/PublicShare/ShareAppModal.vue'
@@ -498,9 +502,13 @@ export default {
 		healthWarning() {
 			return appHealthWarning(this.item)
 		},
+		// off because an app it is linked to is being copied: it comes back by itself, and a start is refused
+		stoppedForBackup() {
+			return backupStatus.ok && this.item.status !== 'running' ? stoppedWords(backupStatus.stoppedFor, this.item.name, this.$t) : ''
+		},
 		// what the compact card says of the app under its name
 		stateWord() {
-			return this.healthWarning ? this.$t(this.healthWarning.label) : this.item.status === 'running' ? this.$t('Running') : this.$t('Stopped')
+			return this.stoppedForBackup || (this.healthWarning ? this.$t(this.healthWarning.label) : this.item.status === 'running' ? this.$t('Running') : this.$t('Stopped'))
 		},
 		// what the state says on hover of where it leads. The number is not on the line: beside the memory it does not fit
 		// the width of a card.
@@ -549,6 +557,8 @@ export default {
 				return this.$t('Restarting')
 			} else if (this.isStarting) {
 				return this.$t('updateState')
+			} else if (this.stoppedForBackup) {
+				return this.stoppedForBackup
 			} else if (!this.canWrite && this.item.status !== 'running' && !this.isLinkApp) {
 				return this.$t('{name} is stopped: only the owner can start it.', { name: this.containerName })
 			} else if (this.isRebuilding) {
@@ -625,15 +635,7 @@ export default {
 		},
 		// what the box last read of a watched link; a link it does not watch is only a link
 		linkState() {
-			if (!this.monitor)
-				return this.$t('Link')
-			// the level the Addresses panel gives, so both say the same of a failed read
-			const reading = monitorReading(this.monitor, (key, params) => this.$t(key, params))
-			if (reading.level === 'danger') {
-				const time = since(this.monitor.since, Date.now())
-				return time ? this.$t('Unreachable since {time}', { time }) : this.$t('Unreachable')
-			}
-			return reading.level === 'ok' ? this.$t('Online') : reading.level === 'none' ? this.$t('Pending') : reading.text
+			return this.monitor ? linkReading(this.monitor, (key, params) => this.$t(key, params)).text : this.$t('Link')
 		},
 		// The recreate endpoint takes a raw container ID and knows nothing of compose:
 		// run on a container of a compose app it would clone that container out of the
@@ -644,7 +646,7 @@ export default {
 		// config_files path this host cannot reach). The project label the container
 		// itself carries is what says otherwise.
 		canRecreate() {
-			return this.isContainerApp && !this.item.compose_project
+			return this.isContainerApp && !this.item.compose_project && this.item.engine !== 'podman'
 		},
 		// Every entry of the menu is for an app CasaOS installed, except the recreate,
 		// which is refused for a container a compose project owns -- so that container
@@ -687,12 +689,13 @@ export default {
 				security: Boolean(this.vuln),
 				details: this.isContainerApp,
 				exportCompose: this.isV1App && w,
-				rebuild: w && this.isV1App,
+				rebuild: w && this.isV1App && this.item.engine !== 'podman',
 				checkUpdate: w && v2,
 				updateChecks: owner,
 				goBack: owner && Boolean(this.item.before_update),
 				dropCopy: owner && Boolean(this.item.before_update),
-				withoutCopy: owner,
+				// on Podman an update makes no copy yet: nothing to choose
+				withoutCopy: owner && this.item.engine !== 'podman',
 				releaseNotes: Boolean(this.item.release_notes),
 				recreate: w && this.canRecreate,
 				rebuildImages: w && v2 && Boolean(this.item.built) && !this.item.git,
@@ -1199,8 +1202,10 @@ export default {
 			this.$openAPI.appManagement.compose.setComposeAppStatus(this.item.name, 'restart').then(() => {
 				this.updateState()
 			}).catch((err) => {
+				// refused (an app held for a copy): the bus says nothing to stop the spinner
+				this.isRestarting = false
 				this.$buefy.toast.open({
-					message: escape(err.response.data.data || err.response.data.message),
+					message: escape(err.response?.data?.data || err.response?.data?.message || err.message || ''),
 					type: 'is-danger',
 					position: 'is-top',
 					duration: 5000,
@@ -2367,7 +2372,7 @@ export default {
     box-shadow: none;
     padding: 0.375rem 0.75rem;
     border-radius: 0.5rem;
-    font-family: $family-sans-serif;
+    font-family: var(--casa-font);
     font-style: normal;
     line-height: 1.25rem;
     font-feature-settings: 'pnum' on, 'lnum' on;

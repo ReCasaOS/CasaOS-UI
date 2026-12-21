@@ -11,9 +11,12 @@ describe('signing out', () => {
 		localStorage.setItem('recasaos.desktop.apps.anna', '{}')
 		localStorage.setItem('recasaos.desktop.notices.anna', '[]')
 		localStorage.setItem('recasaos.desktop.look', '{}')
+		localStorage.setItem('recasaos.desktop.skin', 'aurora')
 		localStorage.setItem('lang', 'en_us')
 		forgetDesktop()
 		expect(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).sort()).toEqual(['lang', 'recasaos.desktop.look'])
+		// the sign-in page is undressed at once
+		expect(document.documentElement.dataset.desk).toBeUndefined()
 	})
 
 	it('lets the start app open again after the next sign-in', () => {

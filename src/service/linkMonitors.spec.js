@@ -4,10 +4,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import business_LinkApp from '@/mixins/app/Business_LinkApp'
 import { linkDeleted, linkSaved, unwatchLink, watchLink } from '@/service/linkMonitors'
-import { createMonitor, deleteMonitor, listMonitors } from '@/service/monitors'
-import { follow, refresh, resetMonitorsStatus } from '@/service/monitorsStatus'
+import { createMonitor, deleteMonitor, listMonitors, updateMonitor } from '@/service/monitors'
+import { follow, monitorsStatus, readMark, refresh, resetMonitorsStatus, share } from '@/service/monitorsStatus'
 
-vi.mock('@/service/monitors', () => ({ listMonitors: vi.fn(), createMonitor: vi.fn(), deleteMonitor: vi.fn() }))
+vi.mock('@/service/monitors', () => ({ listMonitors: vi.fn(), createMonitor: vi.fn(), deleteMonitor: vi.fn(), updateMonitor: vi.fn() }))
 
 const old = { name: 'Nas', hostname: 'http://nas.local', monitor_id: 'n1', app_type: 'LinkApp' }
 const moved = { ...old, hostname: 'http://nas.local:5000' }
@@ -36,6 +36,30 @@ const monitors = (...list) => listMonitors.mockImplementation(() => Promise.reso
 afterEach(() => {
 	vi.resetAllMocks()
 	resetMonitorsStatus()
+})
+
+describe('a link that is renamed', () => {
+	it('has its monitor renamed, and nothing else of it changed', async () => {
+		monitors({ ...mine, name: 'Nas', insecure_tls: true })
+		await linkSaved(box(), old, { ...old, label: 'My NAS' })
+		expect(updateMonitor).toHaveBeenCalledWith('n1', { ...mine, name: 'My NAS', insecure_tls: true })
+		expect(deleteMonitor).not.toHaveBeenCalled()
+		expect(createMonitor).not.toHaveBeenCalled()
+	})
+
+	it('leaves a monitor that was given another name in Settings', async () => {
+		monitors({ ...mine, name: 'The big one' })
+		await linkSaved(box(), old, { ...old, label: 'My NAS' })
+		expect(updateMonitor).not.toHaveBeenCalled()
+	})
+
+	it('has its new address watched under its new name', async () => {
+		monitors(mine)
+		deleteMonitor.mockImplementation(() => Promise.resolve(monitors()))
+		createMonitor.mockResolvedValue({ id: 'n2' })
+		await linkSaved(box(), old, { ...moved, label: 'My NAS' })
+		expect(createMonitor).toHaveBeenCalledWith({ name: 'My NAS', url: 'http://nas.local:5000', insecure_tls: false })
+	})
 })
 
 describe('a link whose address changes', () => {
@@ -146,6 +170,54 @@ describe('the once-a-minute read', () => {
 		expect(listMonitors).toHaveBeenCalledTimes(3)
 		stop()
 		vi.useRealTimers()
+	})
+})
+
+describe('the shared list of watched addresses', () => {
+	it('is read every ten seconds while an address waits for its first read, then once a minute', async () => {
+		vi.useFakeTimers()
+		monitors({ id: 'n1', url: 'http://nas/' })
+		const stop = follow()
+		await vi.advanceTimersByTimeAsync(20000)
+		expect(listMonitors).toHaveBeenCalledTimes(3)
+		monitors({ id: 'n1', url: 'http://nas/', status: 'up', checked: '2026-12-20T10:00:00Z' })
+		await vi.advanceTimersByTimeAsync(10000)
+		expect(listMonitors).toHaveBeenCalledTimes(4)
+		await vi.advanceTimersByTimeAsync(50000)
+		expect(listMonitors).toHaveBeenCalledTimes(4)
+		await vi.advanceTimersByTimeAsync(10000)
+		expect(listMonitors).toHaveBeenCalledTimes(5)
+		stop()
+		vi.useRealTimers()
+	})
+
+	it('takes a list read by the Settings window, over a read still on its way', async () => {
+		let answer
+		listMonitors.mockImplementation(() => new Promise((resolve) => {
+			answer = resolve
+		}))
+		const late = refresh()
+		await vi.waitFor(() => expect(answer).toBeTypeOf('function'))
+		const seen = [{ id: 'n1', url: 'http://nas/', status: 'up', checked: '2026-12-20T10:00:00Z' }]
+		share(seen, readMark())
+		expect(monitorsStatus).toMatchObject({ list: seen, ok: true })
+		answer([])
+		await late
+		expect(monitorsStatus.list).toEqual(seen)
+		// and a later read is not stuck behind the one it overtook
+		monitors()
+		await refresh({ force: true })
+		expect(monitorsStatus.list).toEqual([])
+	})
+
+	it('does not take a list read before a change made meanwhile', async () => {
+		const mark = readMark()
+		const made = [{ id: 'n2', url: 'http://wiki/' }]
+		monitors(...made)
+		// "Watch this address": the monitor is made, then the list is read again
+		await refresh({ force: true })
+		share([], mark)
+		expect(monitorsStatus.list).toEqual(made)
 	})
 })
 

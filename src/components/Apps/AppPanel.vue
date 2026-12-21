@@ -65,7 +65,13 @@
 						<span :aria-label="$t(stateChip.label)" :class="stateChip.tone" class="_dot" data-state-dot role="img" tabindex="0"></span>
 					</b-tooltip>
 				</div>
-				<div class="is-flex is-align-items-center">
+				<div :class="{ 'is-flex-wrap-wrap': podmanHere }" class="is-flex is-align-items-center">
+					<!-- for the store's Install buttons and the form alike; an app keeps the engine it is installed on -->
+					<b-select v-if="podmanHere && currentSlide < 2" v-model="engine" :aria-label="$t('Container engine')" :title="$t('Container engine')"
+						class="mr-2" data-engine-choice rounded size="is-small">
+						<option value="docker">Docker</option>
+						<option value="podman">Podman</option>
+					</b-select>
 					<b-button v-if="currentSlide == 0 && canWrite"
 						:label="$t('Custom Install')"
 						class="mr-2"
@@ -733,6 +739,7 @@ import { categoryMenu } from '@/mixins/app/appStoreCategories'
 import business_OpenThirdApp from '@/mixins/app/Business_OpenThirdApp'
 import business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
 import { ice_i18n } from '@/mixins/base/common-i18n'
+import { listEngines } from '@/service/engines'
 import ImportPanel from '../forms/ImportPanel.vue'
 import { withInstallEnv } from '../forms/installEnv'
 import AppSideBar from './AppSideBar.vue'
@@ -851,6 +858,9 @@ export default {
 			// Every panel open, in any tab, hears every install on the message bus:
 			// this one follows only the install it asked for.
 			installStarted: false,
+			// the engine of the next install; asked only when the box has Podman (the owner is told)
+			podmanHere: false,
+			engine: 'docker',
 			// the .env imported with a compose, sent with the install of the form (see installEnv.js)
 			importedEnv: '',
 			currentInstallAppError: false,
@@ -992,6 +1002,9 @@ export default {
 		// the footer of the settings form of an installed app: its status, Discard and Save
 		saveBar() {
 			return this.isCasa && this.currentSlide == 1 && this.state == 'update' && this.editorTab === 'settings' && !this.gitApp
+		},
+		engineOption() {
+			return this.engine === 'docker' ? undefined : { params: { engine: this.engine } }
 		},
 		isAdmin() {
 			return this.$store.getters.isAdmin
@@ -1141,6 +1154,11 @@ export default {
 	},
 
 	created() {
+		if (this.state === 'install' && this.isAdmin) {
+			listEngines().then((engines) => {
+				this.podmanHere = engines.some(e => e.kind === 'podman' && e.running && !e.default)
+			}, () => {})
+		}
 		window.addEventListener('resize', this.setCSSVHVar)
 		this.setCSSVHVar()
 
@@ -1532,7 +1550,7 @@ export default {
 			// request answers.
 			this.installStarted = true
 			return this.$openAPI.appManagement.compose
-				.installComposeApp(dockerComposeCommands, false, true)
+				.installComposeApp(dockerComposeCommands, false, true, undefined, this.engineOption)
 				.then((res) => {
 					if (res.status !== 200) {
 						this.installStarted = false
@@ -1567,7 +1585,7 @@ export default {
 			this.installStarted = true
 			this.isLoading = true
 			try {
-				await this.$openAPI.appManagement.compose.installComposeApp(text, false, true)
+				await this.$openAPI.appManagement.compose.installComposeApp(text, false, true, undefined, this.engineOption)
 			} catch (e) {
 				this.installStarted = false
 				const data = e?.response?.data

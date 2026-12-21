@@ -3,6 +3,7 @@
 // ref: an app's name, `link:<name>`, `tool:<id>`. The same apps as the Classic dashboard
 // (AppSection.getList): v2 apps of the app grid, the account's link apps, the built-in tools.
 import { hostForUrl } from '@/mixins/app/hostForUrl'
+import { linkTitle } from '@/mixins/app/linkAddress'
 import { webScheme } from '@/mixins/app/webScheme'
 import { timesForgotten } from '../forget'
 import { findModules, TOOL_REFS, toolsFor } from './tools'
@@ -52,7 +53,7 @@ function linkApps(links) {
 		const url = safeLink(link.hostname ?? link.host ?? '')
 		return {
 			ref: `link:${link.name}`,
-			title: link.name,
+			title: linkTitle(link),
 			icon: link.icon || '',
 			glyph: '',
 			kind: 'link',

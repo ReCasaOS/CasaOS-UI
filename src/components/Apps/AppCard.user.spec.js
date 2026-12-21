@@ -133,3 +133,17 @@ describe('a stopped app clicked by the owner', () => {
 		wrapper.unmount()
 	})
 })
+
+describe('a restart the box refuses', () => {
+	it('stops the spinner and says why: an app held for a copy sends nothing on the bus', async () => {
+		setComposeAppStatus.mockReturnValue(Promise.reject(Object.assign(new Error('409'), { response: { data: { message: 'app is busy' } } })))
+		const wrapper = await card('admin', { status: 'running' })
+		wrapper.vm.restartApp()
+		expect(wrapper.vm.isRestarting).toBe(true)
+		await flushPromises()
+
+		expect(wrapper.vm.isRestarting).toBe(false)
+		expect(toast.mock.calls[0][0].message).toBe('app is busy')
+		wrapper.unmount()
+	})
+})

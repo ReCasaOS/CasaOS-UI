@@ -104,6 +104,7 @@
 					<div>
 						<b-switch v-model="schedule.hold_still" size="is-small">{{ $t('Stop the apps during the copy') }}</b-switch>
 						<p class="_has-text-gray is-size-7 mt-1">{{ $t('A consistent copy; each app is unavailable for a few minutes.') }}</p>
+						<b-button v-if="schedule.hold_still" class="mt-2" icon-left="link-variant" rounded size="is-small" @click="openLinks">{{ $t('Linked apps') }}</b-button>
 					</div>
 
 					<p class="_has-text-gray is-size-7 mt-auto">{{ runsText(schedule) }}</p>
@@ -129,6 +130,7 @@
 import escape from 'lodash/escape'
 import { ice_i18n } from '@/mixins/base/common-i18n'
 import { renderSize } from '@/mixins/file_utils'
+import BackupLinksModal from './BackupLinksModal.vue'
 import { backupRunning, DUE_GRACE, durationText, groupSchedules, longestRun, nextRun, sharedTargets, spreadGroups, SYSTEM_APP, whenOf } from './backupScheduleGroups.js'
 
 const KEEP_CHOICES = [0, 3, 7, 14, 30, 90]
@@ -203,6 +205,19 @@ export default {
 			const gone = schedule.apps.filter(name => name !== SYSTEM_APP && !known.includes(name))
 
 			return [...this.apps, ...gone.map(name => ({ name, title: name, icon: '' }))]
+		},
+
+		// the apps to stop along with another: one setting for the box, saved by its own window
+		openLinks() {
+			this.$buefy.modal.open({
+				component: BackupLinksModal,
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+				props: { apps: this.apps, runs: this.runs },
+			})
 		},
 
 		chosen(schedule) {
@@ -413,11 +428,11 @@ export default {
   overflow: hidden;
 
   &._is-open {
-    border-color: $primary;
+    border-color: var(--casa-accent);
 
     ._clock {
-      color: $primary;
-      background: rgba($primary, 0.14);
+      color: var(--casa-accent);
+      background: rgb(var(--casa-accent-rgb) / 0.14);
     }
   }
 
@@ -499,8 +514,8 @@ export default {
     background: var(--casa-hover-tint);
 
     &._is-on {
-      border-color: $primary;
-      background: rgba($primary, 0.12);
+      border-color: var(--casa-accent);
+      background: rgb(var(--casa-accent-rgb) / 0.12);
     }
 
     :deep(.control-label) {

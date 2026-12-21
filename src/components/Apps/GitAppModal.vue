@@ -516,8 +516,8 @@ export default {
 		font-weight: 600;
 
 		._mark {
-			background: $primary;
-			color: #fff;
+			background: var(--casa-accent);
+			color: var(--casa-on-accent);
 		}
 	}
 

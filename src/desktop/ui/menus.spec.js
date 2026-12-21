@@ -107,6 +107,17 @@ describe('the menu of the desktop', () => {
 		expect(manages({ ref: 'tool:files', title: 'Files', kind: 'tool', status: 'running' }, true)).toBe(false)
 	})
 
+	it('offers to watch a link, to stop, or the Settings window, as its address is watched', () => {
+		const link = { ref: 'link:wiki', title: 'Wiki', kind: 'link', status: 'running' }
+		const watching = context => appMenu(link, emptyLayout(), { where: 'desktop', owner: true, ...context }).map(row => row.action).filter(action => /^link:(?:un)?watch|^link:monitors/.test(action))
+		expect(watching({ watch: 'none' })).toEqual(['link:watch'])
+		expect(watching({ watch: 'own' })).toEqual(['link:unwatch'])
+		expect(watching({ watch: 'settings' })).toEqual(['link:monitors'])
+		// the list of the watched addresses could not be read
+		expect(watching({ watch: null })).toEqual([])
+		expect(watching({ watch: 'none', owner: false })).toEqual([])
+	})
+
 	it('lets an owner change or remove a link, and nobody else', () => {
 		const layout = emptyLayout()
 		const link = { ref: 'link:wiki', title: 'Wiki', kind: 'link', status: 'running' }
@@ -174,6 +185,7 @@ describe('the update choices of an app', () => {
 	it('offers the copy\'s two entries to an owner, only for an app that has a copy', () => {
 		expect(rows({ ...v2, before_update: true })).toEqual(['updates:checks', 'updates:goBack', 'updates:dropCopy', 'updates:withoutCopy'])
 		expect(rows(v2)).toEqual(['updates:checks', 'updates:withoutCopy'])
+		expect(rows({ ...v2, engine: 'podman', update_without_copy: true })).toEqual(['updates:checks'])
 		expect(rows({ ...v2, before_update: true }, { write: true, admin: false })).toEqual([])
 	})
 

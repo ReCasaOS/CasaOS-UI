@@ -10,6 +10,12 @@ export function managesState(app) {
 }
 
 const OPEN_IN_ROWS = [['window', 'A window here'], ['tab', 'A new browser tab'], ['self', 'This tab']]
+// watching a link's address, as on its card; an address the Settings window watches is changed there
+const WATCH_ROWS = {
+	none: { kind: 'item', label: 'Watch this address', action: 'link:watch' },
+	own: { kind: 'item', label: 'Stop watching', action: 'link:unwatch' },
+	settings: { kind: 'item', label: 'Watched in Settings', action: 'link:monitors' },
+}
 // the desktop's looks by name (layout/schema.js THEMES)
 export const THEME_ROWS = [['aurora', 'Aurora'], ['dusk', 'Dusk'], ['daylight', 'Daylight']]
 function themeRows(layout) {
@@ -22,11 +28,12 @@ function themeRows(layout) {
 /**
  * @param {object} app a DesktopApp
  * @param {object} layout the account's layout
- * @param {{ where: 'desktop'|'folder'|'start'|'taskbar'|'phone', owner?: boolean }} context where the menu
- *   was opened, and whether the account may choose who sees an app
+ * @param {{ where: 'desktop'|'folder'|'start'|'taskbar'|'phone', owner?: boolean, watch?: 'none'|'own'|'settings'|null }} context
+ *   where the menu was opened, whether the account may choose who sees an app, and for a link who watches its
+ *   address: nobody, the link itself, or the Settings window (null: unknown, nothing is offered)
  * @returns {object[]} menu rows
  */
-export function appMenu(app, layout, { where, owner = false }) {
+export function appMenu(app, layout, { where, owner = false, watch = null }) {
 	const rows = [{ kind: 'item', label: 'Open', action: 'open' }]
 	if (app.kind !== 'tool') {
 		const current = openMode(layout, app)
@@ -84,6 +91,7 @@ export function appMenu(app, layout, { where, owner = false }) {
 		rows.push(
 			{ kind: 'rule' },
 			{ kind: 'item', label: 'Edit link…', action: 'link:edit' },
+			...(WATCH_ROWS[watch] ? [WATCH_ROWS[watch]] : []),
 			{ kind: 'item', label: 'Remove link…', action: 'link:remove' },
 			{ kind: 'rule' },
 		)
@@ -140,7 +148,8 @@ function updateRows(item, { write, admin }) {
 	return [
 		...(owner ? [row(item.update_checks_off ? 'Check for updates again' : 'Do not check for updates', 'checks')] : []),
 		...(owner && item.before_update ? [row('Go back to the version before', 'goBack'), row('Delete the copy before the update', 'dropCopy')] : []),
-		...(owner ? [row(item.update_without_copy ? 'Update with a copy again' : 'Update without a copy', 'withoutCopy')] : []),
+		// on Podman an update makes no copy yet: nothing to choose
+		...(owner && item.engine !== 'podman' ? [row(item.update_without_copy ? 'Update with a copy again' : 'Update without a copy', 'withoutCopy')] : []),
 		...(item.release_notes ? [row('Release notes', 'notes')] : []),
 		...(write && v2 && item.built && !item.git ? [row('Rebuild images', 'rebuild')] : []),
 	]

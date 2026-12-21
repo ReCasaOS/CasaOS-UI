@@ -207,6 +207,16 @@ export function monitorReading(monitor, t, now = Date.now()) {
 	return { level: 'ok', text: `${code} · ${Number.isFinite(monitor.ms) ? Math.round(monitor.ms) : 0} ms` }
 }
 
+// The same reading in a word, as a link's card and its icon on the desktop say it: { level, text }.
+export function linkReading(monitor, t, now = Date.now()) {
+	const reading = monitorReading(monitor, t, now)
+	if (reading.level === 'danger') {
+		const time = since(monitor.since, now)
+		return { level: 'danger', text: time ? t('Unreachable since {time}', { time }) : t('Unreachable') }
+	}
+	return { level: reading.level, text: reading.level === 'ok' ? t('Online') : reading.level === 'none' ? t('Pending') : reading.text }
+}
+
 // The card of the watched addresses: null when none is watched.
 export function monitorsPanel(list, t, now = Date.now()) {
 	const rows = (Array.isArray(list) ? list : [])
