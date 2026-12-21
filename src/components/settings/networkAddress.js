@@ -155,7 +155,7 @@ export function applyProblem(error) {
 			return { key: REASONS.trial_open }
 		case 'busy':
 			return data.reason
-				? { key: 'The box is busy with {reason}. Try again when it is done.', params: { reason: data.reason } }
+				? { key: 'Another job is changing the box: {reason}. Try again when it is done.', params: { reason: data.reason } }
 				: { key: 'The box is busy with another job. Try again when it is done.' }
 		case 'not_editable':
 			return { key: reasonKey(data.reason), params: { name: data.iface ?? '' }, reason: data.reason }

@@ -5281,7 +5281,7 @@
   "The box did not accept this method.": "The box did not accept this method.",
   "The box could not read the request.": "The box could not read the request.",
   "This card is not on the box any more. Close this window and open it again.": "This card is not on the box any more. Close this window and open it again.",
-  "The box is busy with {reason}. Try again when it is done.": "The box is busy with {reason}. Try again when it is done.",
+  "Another job is changing the box: {reason}. Try again when it is done.": "Another job is changing the box: {reason}. Try again when it is done.",
   "The box is busy with another job. Try again when it is done.": "The box is busy with another job. Try again when it is done.",
   "Another device on your network already answers at this address.": "Another device on your network already answers at this address.",
   "This network overlaps one the box already uses: {network}.": "This network overlaps one the box already uses: {network}.",

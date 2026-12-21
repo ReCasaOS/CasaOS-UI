@@ -183,15 +183,15 @@ describe('the address form', () => {
 		expect(q(wrapper, 'error').text()).toBe('The change could not be applied, and the box went back to its old setting. timeout')
 	})
 
-	it('says what the box is busy with', async () => {
-		const apply = vi.fn(() => refused(409, { error_code: 'busy', reason: 'an OS upgrade' }))
+	it('gives the reason another job is changing the box', async () => {
+		const apply = vi.fn(() => refused(409, { error_code: 'busy', reason: 'a package update is running' }))
 		const { wrapper } = await open({ apply })
 		await toConfirm(wrapper)
 		await q(wrapper, 'understood').find('input').setValue(true)
 		await q(wrapper, 'go').trigger('click')
 		await flushPromises()
 
-		expect(q(wrapper, 'error').text()).toBe('The box is busy with an OS upgrade. Try again when it is done.')
+		expect(q(wrapper, 'error').text()).toBe('Another job is changing the box: a package update is running. Try again when it is done.')
 	})
 })
 

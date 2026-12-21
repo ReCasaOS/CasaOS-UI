@@ -5265,7 +5265,7 @@
   "The box did not accept this method.": "La box n'a pas accepté cette méthode.",
   "The box could not read the request.": "La box n'a pas pu lire la demande.",
   "This card is not on the box any more. Close this window and open it again.": "Cette carte n'est plus sur la box. Fermez cette fenêtre et rouvrez-la.",
-  "The box is busy with {reason}. Try again when it is done.": "La box est occupée par {reason}. Réessayez quand c'est fini.",
+  "Another job is changing the box: {reason}. Try again when it is done.": "Une autre tâche modifie la box : {reason}. Réessayez quand elle sera finie.",
   "The box is busy with another job. Try again when it is done.": "La box est occupée par une autre tâche. Réessayez quand elle est finie.",
   "Another device on your network already answers at this address.": "Un autre appareil de votre réseau répond déjà à cette adresse.",
   "This network overlaps one the box already uses: {network}.": "Ce réseau en recoupe un que la box utilise déjà : {network}.",
