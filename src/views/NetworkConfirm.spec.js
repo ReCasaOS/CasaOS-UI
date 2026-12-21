@@ -208,4 +208,21 @@ describe('the page that confirms a new IP address', () => {
 
 		expect(q(wrapper, 'kept').exists()).toBe(true)
 	})
+
+	it('goes on saying the time is up when a later answer is a rate limit', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		let refuse
+		const status = vi.fn()
+			.mockImplementationOnce(() => open({ seconds_left: 1 }))
+			.mockImplementationOnce(() => new Promise((_, reject) => (refuse = reject)))
+			.mockImplementation(() => Promise.reject(new Error('Network Error')))
+		const { wrapper } = mountPage({ status })
+		await vi.advanceTimersByTimeAsync(5000)
+		refuse(Object.assign(new Error('HTTP 429'), { response: { status: 429 } }))
+		await vi.advanceTimersByTimeAsync(5000)
+		expect(status).toHaveBeenCalledTimes(2)
+		await vi.advanceTimersByTimeAsync(10000)
+
+		expect(q(wrapper, 'expired').exists()).toBe(true)
+	})
 })

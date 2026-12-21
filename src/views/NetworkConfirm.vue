@@ -112,7 +112,7 @@ export default {
 				}
 				// the box is not up at this address yet: go on asking
 				if (status === 429) {
-					this.state = this.state === 'open' ? 'open' : 'limited'
+					this.state = ['open', 'expired'].includes(this.state) ? this.state : 'limited'
 					wait = SLOW_MS
 				}
 			}
