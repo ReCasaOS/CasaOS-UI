@@ -34,7 +34,7 @@
 				</b-button>
 				<!-- an array made outside ReCasaOS is not deleted from here: its storage is unmounted, its files stay -->
 				<b-button :disabled="isFormating || isRenaming || isExtending || isReserving" :loading="isRemoving" :type="isRemoving ? 'is-primary' : ''"
-					rounded size="is-small" @click="item.raid && item.raid.managed !== false ? deleteRaid(item.raid.name) : removeStorage(item.disk)">
+					rounded size="is-small" @click="item.raid && item.raid.managed !== false ? deleteRaid(item.raid.name) : removeStorage(item.path, item.mount_point)">
 					{{ $t('Remove') }}
 				</b-button>
 			</div>
@@ -169,7 +169,8 @@ export default {
 			})
 		},
 
-		removeStorage(path) {
+		// this storage only: the other storages of its disk stay mounted and shared
+		removeStorage(path, volume) {
 			this.isRemoving = true
 
 			this.$buefy.dialog.prompt({
@@ -187,10 +188,11 @@ export default {
 				onConfirm: (value) => {
 					const data = {
 						path,
+						volume,
 						password: value,
 					}
 
-					this.$api.disks.umount(data).then((res) => {
+					this.$api.storage.delete(data).then((res) => {
 						if (res.data.success != 200) {
 							this.isRemoving = false
 							this.$buefy.toast.open({
