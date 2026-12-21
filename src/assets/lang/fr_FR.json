@@ -5285,5 +5285,7 @@
   "Method": "Méthode",
   "Mask": "Masque",
   "Gateway": "Passerelle",
-  "The new address is {address}. This page reaches the box another way: open it from the link, or confirm here.": "La nouvelle adresse est {address}. Cette page joint la box par un autre chemin : ouvrez le lien, ou confirmez ici."
+  "The new address is {address}. This page reaches the box another way: open it from the link, or confirm here.": "La nouvelle adresse est {address}. Cette page joint la box par un autre chemin : ouvrez le lien, ou confirmez ici.",
+  "IPv4 address": "Adresse IPv4",
+  "Current setting": "Réglage actuel"
 }
