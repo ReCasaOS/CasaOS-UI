@@ -2577,6 +2577,9 @@ export default {
 }
 
 ._settings-tab-name {
+	// the menu's entries do not wrap (_dropdown.scss): a long name ("Almacenamiento y copias de
+	// seguridad") goes on two lines rather than past the column
+	white-space: normal;
 	font-size: 0.875rem;
 	line-height: 1.25rem;
 }
@@ -2742,6 +2745,9 @@ export default {
 		height: min(36rem, calc(100vh - 13rem));
 
 		._settings-nav {
+			// overflow-y alone makes the other axis scroll too, and the vertical bar takes its width from the
+			// rows: the list never scrolls sideways (CasaOS#342)
+			overflow-x: hidden;
 			overflow-y: auto;
 			border-right: 1px solid var(--casa-divider);
 		}

@@ -334,6 +334,8 @@ export const monokaiTheme = [
 	EditorView.theme(
 		{
 			'&': { color: '#f8f8f2', backgroundColor: '#272822' },
+			// its dark ground in every look: a light thumb, on the box that scrolls (the desk look sets one on each element)
+			'.cm-scroller': { scrollbarColor: 'rgba(255, 255, 255, 0.35) transparent' },
 			'.cm-content': { caretColor: '#f8f8f0' },
 			'&.cm-focused .cm-cursor': { borderLeftColor: '#f8f8f0' },
 			'&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: '#49483e' },

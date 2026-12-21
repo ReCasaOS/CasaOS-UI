@@ -27,7 +27,7 @@
 }
 
 // $panel, $well, $ink: the look's --dk-panel, --dk-well and --dk-ink. $hsl: the accent, for Bulma.
-@mixin desk($panel, $well, $ink, $text, $text-2, $secondary, $muted, $accent, $accent-strong, $on-accent, $hsl, $edge: 18%, $card: color.mix($ink, $panel, 6%)) {
+@mixin desk($panel, $well, $ink, $text, $text-2, $secondary, $muted, $accent, $accent-strong, $on-accent, $hsl, $edge: 18%, $card: color.mix($ink, $panel, 6%), $thumb: 0.35) {
 	--casa-font: Onest, system-ui, sans-serif;
 	--casa-radius-window: 14px;
 
@@ -75,6 +75,9 @@
 	--casa-control-border: #{$muted};
 	--casa-picker-border: #{color.mix($ink, $panel, $edge)};
 	--casa-focus-ring: #{$accent};
+
+	--casa-scrollbar-thumb: #{rgba($ink, $thumb)};
+	--casa-scrollbar-thumb-soft: #{rgba($ink, $thumb * 0.7)};
 
 	--casa-hover: #{rgba($ink, 0.07)};
 	--casa-hover-tint: #{rgba($ink, 0.07)};
@@ -131,7 +134,7 @@ html[data-desk='daylight'] {
 
 // High contrast, the device's choice: the desktop's solid dark panels with white words, in every look
 @mixin desk-contrast($accent, $hsl) {
-	@include desk(#0e141d, #05080d, #fff, #fff, #fff, #e3e9ef, #c9d3dd, $accent, color.mix(#fff, $accent, 25%), #06121f, $hsl, 45%);
+	@include desk(#0e141d, #05080d, #fff, #fff, #fff, #e3e9ef, #c9d3dd, $accent, color.mix(#fff, $accent, 25%), #06121f, $hsl, 45%, $thumb: 0.6);
 }
 
 html[data-desk='aurora'][data-desk-contrast] {
@@ -145,6 +148,16 @@ html[data-desk='dusk'][data-desk-contrast] {
 // Daylight's blue would not read on a dark panel
 html[data-desk='daylight'][data-desk-contrast] {
 	@include desk-contrast(#8db4f7, (218deg, 86.9%, 76.1%));
+}
+
+// Every scrollbar in the look's colours, thin, on no track (CasaOS#342): the browser's own grey bar
+// showed on the Start menu and on the windows. Chrome, Edge, Opera and Firefox read these two. A
+// part's own rule still wins (:where weighs nothing), as the taskbar's scrollbar-width: none, but
+// only on that element: it is not inherited, so it goes on the box that scrolls itself.
+:where(html[data-desk]),
+:where(html[data-desk]) * {
+	scrollbar-color: var(--casa-scrollbar-thumb) transparent;
+	scrollbar-width: thin;
 }
 
 // a window stands out of the dark wallpaper by its edge, as the desktop's own do
