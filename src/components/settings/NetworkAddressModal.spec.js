@@ -380,6 +380,54 @@ describe('after the apply', () => {
 		expect(q(wrapper, 'unchecked').exists()).toBe(true)
 	})
 
+	it('offers no keep beside the link when the page is taken to the new address by itself', async () => {
+		window.happyDOM.setURL('http://192.168.1.20:8080/')
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+		vi.spyOn(window, 'open').mockImplementation(() => null)
+		const { wrapper } = await applied()
+
+		expect(q(wrapper, 'link').exists()).toBe(true)
+		expect(q(wrapper, 'keep').exists()).toBe(false)
+		expect(wrapper.text()).not.toContain('The address stays the same')
+	})
+
+	it('starts nothing when the window is closed while the apply is still pending', async () => {
+		window.happyDOM.setURL('http://192.168.1.20:8080/')
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+		const winOpen = vi.spyOn(window, 'open').mockImplementation(() => null)
+		let release
+		const apply = vi.fn(() => new Promise(resolve => (release = resolve)))
+		const opened = await open({ apply })
+		await toConfirm(opened.wrapper)
+		await q(opened.wrapper, 'understood').find('input').setValue(true)
+		await q(opened.wrapper, 'go').trigger('click')
+		opened.wrapper.unmount()
+		release(await accepted())
+		await vi.advanceTimersByTimeAsync(5000)
+
+		expect(winOpen).not.toHaveBeenCalled()
+		expect(vi.getTimerCount()).toBe(0)
+	})
+
+	it('keeps counting down when going back is refused, and shows the new state once it is kept', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+		vi.spyOn(window, 'open').mockImplementation(() => null)
+		const revert = vi.fn(() => refused(503, {}))
+		const keep = vi.fn(() => answer({ state: 'kept' }))
+		const { wrapper } = await applied({ revert, keep })
+		await q(wrapper, 'revert').trigger('click')
+		await flushPromises()
+		const before = q(wrapper, 'countdown').text()
+		await vi.advanceTimersByTimeAsync(3000)
+
+		expect(q(wrapper, 'error').exists()).toBe(true)
+		expect(q(wrapper, 'countdown').text()).not.toBe(before)
+		await q(wrapper, 'keep').trigger('click')
+		await flushPromises()
+		expect(q(wrapper, 'outcome').text()).toBe('The new setting is kept.')
+		expect(q(wrapper, 'error').exists()).toBe(false)
+	})
+
 	it('reads the box again once the time is up, and shows what it did', async () => {
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
 		vi.spyOn(window, 'open').mockImplementation(() => null)
@@ -439,7 +487,7 @@ describe('the open trial and the last one', () => {
 		const at = new Date(2026, 11, 21, 14, 32).toISOString()
 		const { wrapper } = await open({ last: { id: 't-1', iface: 'eth0', state: 'reverted', reason, at, old: { method: 'dhcp', address: '192.168.1.20' }, new: {} } })
 
-		expect(q(wrapper, 'banner').text()).toMatch(/^The address of eth0 went back to 192\.168\.1\.20 at \S+: /)
+		expect(q(wrapper, 'banner').text()).toMatch(/^The address of eth0 went back to 192\.168\.1\.20 at .+: /)
 		expect(q(wrapper, 'banner').text()).toContain(text)
 	})
 

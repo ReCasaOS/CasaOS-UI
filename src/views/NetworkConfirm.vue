@@ -49,7 +49,7 @@ const SLOW_MS = 10000
 export default {
 	name: 'NetworkConfirm',
 	data() {
-		return { state: 'waiting', open: { seconds_left: 0, old_address: '', new_address: '' }, busy: false, limited: false, timer: null }
+		return { state: 'waiting', open: { seconds_left: 0, old_address: '', new_address: '' }, busy: false, limited: false, timer: null, round: 0 }
 	},
 	mounted() {
 		// the code is in the fragment of the link: it is kept here, and the address bar is cleaned of it first
@@ -64,13 +64,18 @@ export default {
 		this.poll()
 	},
 	unmounted() {
+		this.round++
 		clearTimeout(this.timer)
 	},
 	methods: {
 		async poll() {
 			let wait = EVERY_MS
+			const round = this.round
 			try {
 				const res = await this.$api.networkAddress.status(this.id, this.code)
+				if (round !== this.round) {
+					return
+				}
 				const data = res.data?.data ?? res.data ?? {}
 				this.limited = false
 				if (data.state === 'open') {
@@ -81,6 +86,9 @@ export default {
 					return
 				}
 			} catch (err) {
+				if (round !== this.round) {
+					return
+				}
 				const status = err?.response?.status
 				if (status === 404) {
 					this.state = 'none'
@@ -113,6 +121,8 @@ export default {
 			}
 		},
 		end(state) {
+			// an answer still on its way must not undo this result
+			this.round++
 			clearTimeout(this.timer)
 			this.state = state
 		},

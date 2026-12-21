@@ -61,7 +61,7 @@
 						<b-button v-if="trial.mode === 'moved' && !trial.byOldAddress" class="mt-2" data-na-keep rounded type="is-primary" @click="keepHere">
 							{{ $t('Keep this setting') }}
 						</b-button>
-						<template v-else>
+						<template v-else-if="trial.mode !== 'moved'">
 							<p v-if="trial.mode === 'dhcp'" class="mt-1" data-na-dhcp>
 								{{ $t('The new address is given by your router, so it is not known yet.') }}
 								<span v-if="view.mdns"><a :href="trial.link" data-na-link>{{ $t('Try {name}', { name: view.mdns }) }}</a>.</span>
@@ -340,6 +340,7 @@ export default {
 		}).catch(() => {})
 	},
 	unmounted() {
+		this.gone = true
 		this.stopTimers()
 	},
 	methods: {
@@ -411,6 +412,9 @@ export default {
 			this.error = ''
 			try {
 				const res = await this.$api.networkAddress.apply(this.iface.name, applyBody(this.form))
+				if (this.gone) {
+					return
+				}
 				this.begin(res.data?.data ?? res.data)
 			} catch (err) {
 				const problem = applyProblem(err)
@@ -477,6 +481,7 @@ export default {
 			this.stopTimers()
 			this.trial = null
 			this.waited = 0
+			this.error = ''
 			this.outcome = outcome
 			this.stage = 'form'
 		},
@@ -502,7 +507,8 @@ export default {
 			}
 		},
 		async goBack() {
-			this.stopTimers()
+			// only the jump to the new address is cancelled: the countdown goes on if the box does not answer
+			clearTimeout(this.openTimer)
 			try {
 				await this.$api.networkAddress.revert()
 				this.finish(this.$t('The box is going back to the old address.'))

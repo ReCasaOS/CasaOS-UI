@@ -135,4 +135,37 @@ describe('the page that confirms a new IP address', () => {
 
 		expect(networkAddress.status).toHaveBeenCalledTimes(1)
 	})
+
+	it('does not ask again when the page is left while an answer is pending', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		let release
+		const status = vi.fn(() => new Promise(resolve => (release = resolve)))
+		const { wrapper } = mountPage({ status })
+		await vi.advanceTimersByTimeAsync(0)
+		wrapper.unmount()
+		release(await open())
+		await vi.advanceTimersByTimeAsync(10000)
+
+		expect(status).toHaveBeenCalledTimes(1)
+	})
+
+	it('keeps what a kept setting shows when an older answer arrives after it', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		let release
+		const status = vi.fn()
+			.mockImplementationOnce(open)
+			.mockImplementationOnce(() => new Promise(resolve => (release = resolve)))
+			.mockImplementation(open)
+		const { wrapper } = mountPage({ status })
+		await vi.advanceTimersByTimeAsync(2100)
+		await q(wrapper, 'keep').trigger('click')
+		await flushPromises()
+		expect(q(wrapper, 'kept').exists()).toBe(true)
+		release(await open())
+		await vi.advanceTimersByTimeAsync(10000)
+
+		expect(q(wrapper, 'kept').exists()).toBe(true)
+		expect(q(wrapper, 'keep').exists()).toBe(false)
+		expect(status).toHaveBeenCalledTimes(2)
+	})
 })
