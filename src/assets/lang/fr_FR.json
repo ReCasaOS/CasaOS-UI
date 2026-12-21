@@ -5301,5 +5301,7 @@
   "Method": "Method",
   "Mask": "Mask",
   "Gateway": "Gateway",
-  "The new address is {address}. This page reaches the box another way: open it from the link, or confirm here.": "The new address is {address}. This page reaches the box another way: open it from the link, or confirm here."
+  "The new address is {address}. This page reaches the box another way: open it from the link, or confirm here.": "The new address is {address}. This page reaches the box another way: open it from the link, or confirm here.",
+  "IPv4 address": "IPv4 address",
+  "Current setting": "Current setting"
 }
