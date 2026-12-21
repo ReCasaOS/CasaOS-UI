@@ -85,7 +85,7 @@ import { forgetRefusal } from './apps/refusals'
 import { openTool } from './apps/tools'
 import { BLOCK_SELECTORS, cellsUnder, onLastColumn, placeAt, placeStyle, RIGHT, shownPlace, WIDE } from './blocks'
 import { exportLayout, importLayout } from './layout/file'
-import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, makeFolder, moveItem, packItems, pin, placeItem, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './layout/ops'
+import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, makeFolder, moveItem, packItems, pin, placeItem, placeNew, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './layout/ops'
 import { emptyLayout, pruneLayout } from './layout/schema'
 import { seedLayout } from './layout/seed'
 import { createSaver, flushLayout, loadLayout, newerLayout, sameSave } from './layout/store'
@@ -453,7 +453,7 @@ export default {
 			this.catalogCached = true
 		}
 		let painted = null
-		const [{ apps, complete: read, present, keep }, { layout, source }] = await Promise.all([
+		const [{ apps, complete: read, present, met, keep }, { layout, source }] = await Promise.all([
 			loadCatalog(this, this.username),
 			loadLayout(this.$api, this.username, { onCached: (cached) => {
 				if (!this.loaded)
@@ -470,6 +470,7 @@ export default {
 				this.catalog = apps
 				this.catalogCached = false
 				this.catalogPresent = present
+				this.catalogMet = met
 			}
 			keep?.()
 			this.catalogComplete = read
@@ -528,7 +529,7 @@ export default {
 				return
 			}
 			if (JSON.stringify(next) !== JSON.stringify(layout))
-				this.saver.save(next)
+				this.saver.save(next, { auto: true })
 		}
 	},
 	updated() {
@@ -576,7 +577,9 @@ export default {
 			const refs = new Set(this.catalog.map(app => app.ref))
 			this.wm.keepOnly(new Set([...refs, ...Object.keys(layout.folders)]))
 			// only what is gone from the box loses its places: not what is hidden or out of reach now
-			return pruneLayout(layout, new Set([...refs, ...(this.catalogPresent || [])]))
+			const kept = pruneLayout(layout, new Set([...refs, ...(this.catalogPresent || [])]))
+			// what came since the desktop last read its apps gets an icon (CasaOS#384)
+			return placeNew(kept, this.catalog, this.catalogMet, this.rows)
 		},
 		tellLoading() {
 			this.$buefy.toast.open({ message: this.$t('Your desktop is still loading. Try again in a moment.'), type: 'is-warning' })
@@ -719,8 +722,9 @@ export default {
 		// (a first desktop made from an incomplete list, untouched, is made again from the whole one)
 		keepFirstDesktop() {
 			this.emptyWaiting = false
-			if (this.partialSeed && this.partialSeed === JSON.stringify(this.layout))
-				this.layout = seedLayout(this.catalog, this.rows, { folderName: this.$t('Admin tools') })
+			// the apps it has counted meanwhile (placeNew) are no change of the person's
+			if (this.partialSeed && this.partialSeed === JSON.stringify({ ...this.layout, known: null }))
+				this.layout = this.pruned(seedLayout(this.catalog, this.rows, { folderName: this.$t('Admin tools') }))
 			else
 				this.layout = this.pruned(this.layout)
 			this.partialSeed = null
@@ -782,7 +786,7 @@ export default {
 			// several readings may be under way (the poller, an update that ended): only the one asked
 			// last counts, whichever answers last
 			const asked = (this.catalogAsked = (this.catalogAsked || 0) + 1)
-			let { apps, complete, present, keep } = await loadCatalog(this, this.username)
+			let { apps, complete, present, met, keep } = await loadCatalog(this, this.username)
 			if (this.$.isUnmounted || asked !== this.catalogAsked)
 				return
 			// the reading used is the one kept for the next first paint: not an older one answering last
@@ -805,6 +809,7 @@ export default {
 			this.catalogCached = false
 			this.catalogComplete = complete
 			this.catalogPresent = complete ? present : null
+			this.catalogMet = complete ? met : null
 			// a start app missing from an earlier list opens once it is there (still once per sign-in)
 			if (this.loaded)
 				this.openStartApp()
@@ -828,16 +833,17 @@ export default {
 				return
 			// before the box has answered, tidying is only shown: the box's layout replaces it
 			if (this.boxRead)
-				this.change(next)
+				this.change(next, { auto: true })
 			else
 				this.layout = next
 		},
-		change(next) {
+		// auto: a tidying the desktop made itself, not told as lost when another device saved meanwhile
+		change(next, { auto = false } = {}) {
 			// with Auto arrange on, what is saved is what is shown: no gaps, in order
 			if (next.view?.autoArrange && !this.isPhone)
 				next = { ...next, desktop: { ...next.desktop, items: packItems(next.desktop.items, this.rows, this.blocked) } }
 			this.layout = next
-			this.saver.save(next)
+			this.saver.save(next, { auto })
 		},
 		onResize() {
 			const box = this.$refs.root?.getBoundingClientRect()
@@ -1193,7 +1199,8 @@ export default {
 					confirmText: this.$t('Replace'),
 					cancelText: this.$t('Cancel'),
 					onConfirm: () => {
-						this.change(result.layout)
+						// counted against this box's apps at once: one installed before the next reading still gets its icon
+						this.change(this.catalogComplete ? this.pruned(result.layout) : result.layout)
 						// a window of a folder the new desktop does not have closes
 						this.wm.keepOnly(new Set([...this.catalog.map(app => app.ref), ...Object.keys(result.layout.folders)]))
 					},
@@ -1385,6 +1392,8 @@ export default {
 				const error = this.appUsage.error[app.raw.name]
 				if (error)
 					this.$buefy.toast.open({ message: escape(error), type: 'is-danger', duration: 5000 })
+			} else if (what === 'import') {
+				m.importContainer(this, app, changed)
 			} else if (what === 'deleteGit') {
 				m.deleteGitApp(this, app, changed)
 			} else if (what === 'settings') {

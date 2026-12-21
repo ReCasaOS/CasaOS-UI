@@ -144,9 +144,11 @@ describe('loading the apps', () => {
 			$store: { getters: family, state: { roleConfirmed: true, existingAppsSwitch: false } },
 			$baseIp: '10.0.0.2',
 		}
-		const { apps, present } = await loadCatalog(vm)
+		const { apps, present, met } = await loadCatalog(vm)
 		expect(apps.map(app => app.ref)).not.toContain('bare')
 		expect([...present]).toEqual(expect.arrayContaining(['jellyfin', 'bare', 'link:wiki', 'tool:terminal', 'tool:logs']))
+		// one key per app, a container by its name only: the desktop's count does not hold it twice
+		expect([...met].sort()).toEqual(['docker:Bare', 'jellyfin', 'link:wiki'])
 	})
 
 	it('offers Logs only where the box keeps logs, as the Classic card', async () => {

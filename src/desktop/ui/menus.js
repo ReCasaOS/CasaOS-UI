@@ -86,6 +86,9 @@ export function appMenu(app, layout, { where, owner = false, watch = null }) {
 			{ kind: 'rule' },
 		)
 	}
+	// a container nothing here manages, as its Classic card: made an app of the box (CasaOS#384)
+	if (owner && app.kind === 'app' && app.raw?.app_type === 'container')
+		rows.push({ kind: 'rule' }, { kind: 'item', label: 'Import to CasaOS', action: 'manage:import' }, { kind: 'rule' })
 	// a link is the account's own: changed or removed by whoever may manage apps
 	if (owner && app.kind === 'link') {
 		rows.push(

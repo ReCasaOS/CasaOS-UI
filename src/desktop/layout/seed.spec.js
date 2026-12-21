@@ -18,6 +18,10 @@ describe('the first desktop of an account', () => {
 		expect(folder.items.sort()).toEqual(['tool:appstore', 'tool:logs', 'tool:stats', 'tool:storage', 'tool:terminal', 'tool:vms'])
 	})
 
+	it('leaves the apps to count to the desktop, which sees the hidden ones too', () => {
+		expect(seedLayout(owner, 6).known).toBe(null)
+	})
+
 	it('gives a family account no Admin tools folder', () => {
 		const layout = seedLayout(family, 6)
 		expect(refsOnDesktop(layout)).toEqual(['tool:files', 'jellyfin'])

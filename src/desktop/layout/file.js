@@ -8,7 +8,8 @@ import { MAX_LAYOUT_CHARS, migrateLayout, pruneLayout } from './schema'
  * @returns {{ name: string, text: string }} the file's name and its JSON, compact: measured as the box measures it
  */
 export function exportLayout(layout, username) {
-	return { name: `desktop-${username || 'account'}.json`, text: JSON.stringify(layout) }
+	// the apps this box has met stay here (placeNew): they are not the desktop's to share
+	return { name: `desktop-${username || 'account'}.json`, text: JSON.stringify({ ...layout, known: null }) }
 }
 
 /**
@@ -31,6 +32,7 @@ export function importLayout(text, knownRefs) {
 		return { ok: false, reason: 'This file is not a desktop.' }
 	// the text, not the value: its length was checked, and a value too deep to be written back
 	// out would be read as an empty desktop
-	const layout = migrateLayout(text)
+	// the apps met on another box or account are not ours: this desktop counts its own (placeNew)
+	const layout = { ...migrateLayout(text), known: null }
 	return { ok: true, layout: knownRefs ? pruneLayout(layout, knownRefs) : layout }
 }
