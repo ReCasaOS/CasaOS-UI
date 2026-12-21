@@ -18,6 +18,7 @@ vi.mock('@/service/api', () => ({
 }))
 vi.mock('@/views/Login.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/views/Welcome.vue', () => ({ default: { render: () => null } }))
+vi.mock('@/views/NetworkConfirm.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/views/Home.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/views/FilesTab.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/components/Stats/StatsTab.vue', () => ({ default: { render: () => null } }))
@@ -203,6 +204,14 @@ describe('a link opened signed out', () => {
 
 		expect(router.currentRoute.value.path).toBe('/login')
 		expect(router.currentRoute.value.query.redirect).toBe('/terminal')
+	})
+
+	// the page that confirms a new IP address opens on an origin with no session
+	it('loads the confirmation of a new IP address without a token', async () => {
+		await router.push('/network-confirm?id=t-1&code=c')
+
+		expect(router.currentRoute.value.path).toBe('/network-confirm')
+		expect(router.currentRoute.value.query).toEqual({ id: 't-1', code: 'c' })
 	})
 
 	it('adds nothing for the dashboard itself', async () => {
