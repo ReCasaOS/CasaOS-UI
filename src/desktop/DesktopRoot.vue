@@ -453,7 +453,7 @@ export default {
 			this.catalogCached = true
 		}
 		let painted = null
-		const [{ apps, complete: read, present, keep }, { layout, source }] = await Promise.all([
+		const [{ apps, complete: read, present, met, keep }, { layout, source }] = await Promise.all([
 			loadCatalog(this, this.username),
 			loadLayout(this.$api, this.username, { onCached: (cached) => {
 				if (!this.loaded)
@@ -470,6 +470,7 @@ export default {
 				this.catalog = apps
 				this.catalogCached = false
 				this.catalogPresent = present
+				this.catalogMet = met
 			}
 			keep?.()
 			this.catalogComplete = read
@@ -578,7 +579,7 @@ export default {
 			// only what is gone from the box loses its places: not what is hidden or out of reach now
 			const kept = pruneLayout(layout, new Set([...refs, ...(this.catalogPresent || [])]))
 			// what came since the desktop last read its apps gets an icon (CasaOS#384)
-			return placeNew(kept, this.catalog, this.catalogPresent, this.rows)
+			return placeNew(kept, this.catalog, this.catalogMet, this.rows)
 		},
 		tellLoading() {
 			this.$buefy.toast.open({ message: this.$t('Your desktop is still loading. Try again in a moment.'), type: 'is-warning' })
@@ -785,7 +786,7 @@ export default {
 			// several readings may be under way (the poller, an update that ended): only the one asked
 			// last counts, whichever answers last
 			const asked = (this.catalogAsked = (this.catalogAsked || 0) + 1)
-			let { apps, complete, present, keep } = await loadCatalog(this, this.username)
+			let { apps, complete, present, met, keep } = await loadCatalog(this, this.username)
 			if (this.$.isUnmounted || asked !== this.catalogAsked)
 				return
 			// the reading used is the one kept for the next first paint: not an older one answering last
@@ -808,6 +809,7 @@ export default {
 			this.catalogCached = false
 			this.catalogComplete = complete
 			this.catalogPresent = complete ? present : null
+			this.catalogMet = complete ? met : null
 			// a start app missing from an earlier list opens once it is there (still once per sign-in)
 			if (this.loaded)
 				this.openStartApp()

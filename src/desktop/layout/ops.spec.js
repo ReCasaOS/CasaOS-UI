@@ -203,7 +203,7 @@ describe('an app that came after the desktop was made (CasaOS#384)', () => {
 
 	it('counts the apps of a desktop saved before, hidden ones too but no tool, and places none of them', () => {
 		const layout = withApps('a')
-		const next = placeNew(layout, cat('a', 'b'), present(['a', 'b', 'docker:hidden', 'tool:logs']), ROWS)
+		const next = placeNew(layout, cat('a', 'b'), present(['a', 'b', 'docker:hidden']), ROWS)
 		expect(cells(next)).toEqual([['a', 0, 0]])
 		expect(next.known.sort()).toEqual(['a', 'b', 'docker:hidden'])
 	})

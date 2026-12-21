@@ -152,7 +152,7 @@ export function cachedCatalog(vm, username) {
  * Reads the apps and links from the box; either read failing still gives the other and the tools.
  * @param {object} vm a component with $openAPI, $api, $store and $baseIp
  * @param {string} username the account (its list is kept for the next first paint)
- * @returns {Promise<{ apps: object[], complete: boolean, present: Set<string>, keep: () => void }>} the DesktopApps; complete
+ * @returns {Promise<{ apps: object[], complete: boolean, present: Set<string>, met: Set<string>, keep: () => void }>} the DesktopApps; complete
  *   only when both reads answered and the account's rights are confirmed. keep() stores the list for
  *   the next first paint: called by the desktop only for the reading it uses, so an older answer
  *   that came last does not bring a removed app back. An incomplete list must not be used to
@@ -197,6 +197,8 @@ export async function loadCatalog(vm, username) {
 	// what still exists, shown or not: an app the "existing apps" switch hides, or a tool the account
 	// may not open now, is not gone, and its places on the desktop stay
 	// by name, and by what the desktop remembers an app by (placeNew)
-	const present = new Set([...grid.map(item => item.name), ...grid.map(metKey), ...links.map(link => `link:${link.name}`), ...TOOL_REFS.filter(ref => logs !== false || ref !== 'tool:logs')])
-	return { apps: withLogs(apps, logs), complete, present, keep }
+	// met: one key per app or link that exists, shown or not, as the desktop remembers it (placeNew)
+	const met = new Set([...grid.map(metKey), ...links.map(link => `link:${link.name}`)])
+	const present = new Set([...grid.map(item => item.name), ...met, ...TOOL_REFS.filter(ref => logs !== false || ref !== 'tool:logs')])
+	return { apps: withLogs(apps, logs), complete, present, met, keep }
 }

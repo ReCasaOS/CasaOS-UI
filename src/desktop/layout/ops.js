@@ -78,22 +78,23 @@ const keyOf = app => (app.kind === 'app' ? metKey(app.raw || { name: app.ref }) 
  * places nothing.
  * @param {object} layout the account's layout, already pruned
  * @param {object[]} catalog the account's whole DesktopApps list (never an incomplete one)
- * @param {Set<string>|null} present what still exists, shown or not, by ref and by metKey (loadCatalog)
+ * @param {Set<string>|null} met one key per app or link that exists, shown or not (loadCatalog): a
+ *   container by its name only, so the count holds one entry per app
  * @param {number} rows rows of the desktop (gridRows)
  * @returns {object} a new layout, or the one given when nothing changed
  */
-export function placeNew(layout, catalog, present, rows) {
+export function placeNew(layout, catalog, met, rows) {
 	const shown = catalog.filter(app => app.kind === 'app' || app.kind === 'link')
 	const before = layout.known
 	// an app hidden now but still there stays known: shown again, it is not new
-	const kept = before ? before.filter(key => present?.has(key)) : [...(present || [])].filter(key => !key.startsWith('tool:'))
+	const kept = before ? before.filter(key => met?.has(key)) : [...(met || [])]
 	const known = [...new Set([...shown.map(keyOf), ...kept])]
 	let next = layout
 	if (before) {
-		const met = new Set(before)
+		const seen = new Set(before)
 		const on = placed(layout)
 		for (const app of shown) {
-			if (!met.has(keyOf(app)) && !on.has(app.ref))
+			if (!seen.has(keyOf(app)) && !on.has(app.ref))
 				next = placeItem(next, { kind: 'app', ref: app.ref }, undefined, rows)
 		}
 	}
