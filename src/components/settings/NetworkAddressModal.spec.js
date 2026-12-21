@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import en from '@/assets/lang/en_US.json'
+import fr from '@/assets/lang/fr_FR.json'
 import { REASONS } from './networkAddress.js'
 import NetworkAddressModal from './NetworkAddressModal.vue'
 
@@ -31,7 +33,7 @@ const stubs = {
 	'b-checkbox': { props: ['modelValue'], emits: ['update:modelValue'], template: '<label><input type="checkbox" :checked="modelValue" @change="$emit(\'update:modelValue\', $event.target.checked)"><slot /></label>' },
 }
 
-async function open({ interfaces = [eth0], trial = null, mdns = '', last = null, domains = [], apply, keep, revert } = {}) {
+async function open({ interfaces = [eth0], trial = null, mdns = '', last = null, domains = [], apply, keep, revert, words } = {}) {
 	const networkAddress = {
 		list: vi.fn(() => answer({ interfaces, trial, mdns })),
 		last: vi.fn(() => answer(last)),
@@ -40,7 +42,7 @@ async function open({ interfaces = [eth0], trial = null, mdns = '', last = null,
 		revert: revert ?? vi.fn(() => answer({ state: 'reverted' })),
 	}
 	const wrapper = mount(NetworkAddressModal, {
-		global: { mocks: { $t: t, $api: { networkAddress, domains: { list: vi.fn(() => answer({ domains })) } } }, stubs },
+		global: { mocks: { $t: words ? (key, params) => t(words[key] ?? key, params) : t, $api: { networkAddress, domains: { list: vi.fn(() => answer({ domains })) } } }, stubs },
 	})
 	await flushPromises()
 	return { wrapper, networkAddress }
@@ -494,5 +496,19 @@ describe('the open trial and the last one', () => {
 	it('shows no banner for a kept trial, or none at all', async () => {
 		expect((await open({ last: { id: 't-1', iface: 'eth0', state: 'kept', reason: '', at: new Date().toISOString(), old: {}, new: {} } })).wrapper.find('[data-na-banner]').exists()).toBe(false)
 		expect((await open()).wrapper.find('[data-na-banner]').exists()).toBe(false)
+	})
+})
+
+// with the real words of a language: a key can carry the words of another screen
+describe('the words of the window', () => {
+	it.each([
+		['English', en, 'Current setting: ', ['Network card', 'IPv4 address', 'Mask', 'Gateway', 'DNS servers']],
+		['French', fr, 'Réglage actuel: ', ['Carte réseau', 'Adresse IPv4', 'Masque', 'Passerelle', 'Serveurs DNS']],
+	])('names its fields in %s', async (_, words, now, labels) => {
+		const { wrapper } = await open({ words })
+		await wrapper.find('[data-na-static-radio]').setValue(true)
+
+		expect(wrapper.findAll('label.label').map(l => l.text())).toEqual(labels)
+		expect(wrapper.find('[data-na-state] dt').element.textContent).toBe(now)
 	})
 })

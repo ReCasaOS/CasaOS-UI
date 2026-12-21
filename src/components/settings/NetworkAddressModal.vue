@@ -123,7 +123,7 @@
 					</div>
 
 					<dl v-if="iface" class="is-size-7 mb-3" data-na-state>
-						<div><dt class="is-inline has-text-weight-semibold">{{ $t('Now') }}: </dt><dd class="is-inline">{{ nowText }}</dd></div>
+						<div><dt class="is-inline has-text-weight-semibold">{{ $t('Current setting') }}: </dt><dd class="is-inline">{{ nowText }}</dd></div>
 						<div><dt class="is-inline has-text-weight-semibold">{{ $t('Gateway') }}: </dt><dd class="is-inline">{{ iface.gateway || $t('unknown') }}</dd></div>
 						<div><dt class="is-inline has-text-weight-semibold">DNS: </dt><dd class="is-inline">{{ iface.dns && iface.dns.length ? iface.dns.join(', ') : $t('unknown') }}</dd></div>
 						<div><dt class="is-inline has-text-weight-semibold">{{ $t('Managed by') }}: </dt><dd class="is-inline">{{ managerText }}</dd></div>
@@ -159,7 +159,7 @@
 							</b-button>
 
 							<div class="field">
-								<label class="label" for="na-address">{{ $t('Address') }}</label>
+								<label class="label" for="na-address">{{ $t('IPv4 address') }}</label>
 								<input id="na-address" v-model="form.address" :aria-describedby="errors.address ? 'na-address-err' : null" :aria-invalid="!!errors.address" autocomplete="off" class="input" :class="{ 'is-danger': errors.address }" data-na-address inputmode="decimal">
 								<p v-if="errors.address" id="na-address-err" class="help is-danger">{{ text(errors.address) }}</p>
 							</div>
