@@ -2742,6 +2742,9 @@ export default {
 		height: min(36rem, calc(100vh - 13rem));
 
 		._settings-nav {
+			// overflow-y alone makes the other axis scroll too, and the vertical bar takes its width from the
+			// rows: the list never scrolls sideways (CasaOS#342)
+			overflow-x: hidden;
 			overflow-y: auto;
 			border-right: 1px solid var(--casa-divider);
 		}
