@@ -21,6 +21,11 @@
 				</b-button>
 			</template>
 
+			<p v-else-if="state === 'expired'" data-nc-expired role="status">
+				{{ open.old_address
+					? $t('Time is up. The box goes back to {address} by itself, which takes a few seconds.', { address: open.old_address })
+					: $t('Time is up. The box goes back to the old address.') }}
+			</p>
 			<p v-else-if="state === 'kept'" data-nc-kept role="status">
 				{{ $t('The new address is kept.') }}
 				<a href="#/">{{ $t('Open the dashboard') }}</a>
@@ -45,11 +50,13 @@
 const EVERY_MS = 2000
 // after the box said "too many", gentler
 const SLOW_MS = 10000
+// how long after the time is up the page waits for the box to say how the trial ended
+const GRACE_MS = 3000
 
 export default {
 	name: 'NetworkConfirm',
 	data() {
-		return { state: 'waiting', open: { seconds_left: 0, old_address: '', new_address: '' }, busy: false, limited: false, timer: null, round: 0 }
+		return { state: 'waiting', open: { seconds_left: 0, old_address: '', new_address: '' }, busy: false, limited: false, timer: null, endTimer: null, round: 0 }
 	},
 	mounted() {
 		// the code is in the fragment of the link: it is kept here, and the address bar is cleaned of it first
@@ -65,9 +72,13 @@ export default {
 	},
 	unmounted() {
 		this.round++
-		clearTimeout(this.timer)
+		this.stop()
 	},
 	methods: {
+		stop() {
+			clearTimeout(this.timer)
+			clearTimeout(this.endTimer)
+		},
 		async poll() {
 			let wait = EVERY_MS
 			const round = this.round
@@ -78,9 +89,13 @@ export default {
 				}
 				const data = res.data?.data ?? res.data ?? {}
 				this.limited = false
+				clearTimeout(this.endTimer)
 				if (data.state === 'open') {
+					const left = data.seconds_left ?? 0
 					this.state = 'open'
-					this.open = data
+					this.open = { ...data, seconds_left: left }
+					// the box may leave this address before it can say so; the page still asks, in case it answers again
+					this.endTimer = setTimeout(() => (this.state = 'expired'), left * 1000 + GRACE_MS)
 				} else {
 					this.state = data.state === 'kept' ? 'kept' : 'reverted'
 					return
@@ -91,6 +106,7 @@ export default {
 				}
 				const status = err?.response?.status
 				if (status === 404) {
+					clearTimeout(this.endTimer)
 					this.state = 'none'
 					return
 				}
@@ -123,7 +139,7 @@ export default {
 		end(state) {
 			// an answer still on its way must not undo this result
 			this.round++
-			clearTimeout(this.timer)
+			this.stop()
 			this.state = state
 		},
 	},
