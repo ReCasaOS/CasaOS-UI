@@ -168,4 +168,61 @@ describe('the page that confirms a new IP address', () => {
 		expect(q(wrapper, 'keep').exists()).toBe(false)
 		expect(status).toHaveBeenCalledTimes(2)
 	})
+
+	it('says the box goes back when the time is up and the new address stops answering', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		const status = vi.fn()
+			.mockImplementationOnce(() => open({ seconds_left: 1 }))
+			.mockImplementation(() => new Promise(() => {}))
+		const { wrapper } = mountPage({ status })
+		await vi.advanceTimersByTimeAsync(3500)
+		expect(q(wrapper, 'keep').exists()).toBe(true)
+		await vi.advanceTimersByTimeAsync(1000)
+
+		expect(q(wrapper, 'expired').text()).toContain('The box goes back to 192.168.1.20 by itself')
+		expect(q(wrapper, 'keep').exists()).toBe(false)
+	})
+
+	it('shows how the trial ended when the box answers again after the time is up', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		let release
+		const status = vi.fn()
+			.mockImplementationOnce(() => open({ seconds_left: 1 }))
+			.mockImplementationOnce(() => new Promise(resolve => (release = resolve)))
+		const { wrapper } = mountPage({ status })
+		await vi.advanceTimersByTimeAsync(5000)
+		expect(q(wrapper, 'expired').exists()).toBe(true)
+		release(await answer({ state: 'kept' }))
+		await vi.advanceTimersByTimeAsync(10000)
+
+		expect(q(wrapper, 'kept').exists()).toBe(true)
+		expect(q(wrapper, 'expired').exists()).toBe(false)
+	})
+
+	it('does not say the time is up once the setting is kept', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		const { wrapper } = mountPage({ status: vi.fn(() => open({ seconds_left: 1 })) })
+		await vi.advanceTimersByTimeAsync(0)
+		await q(wrapper, 'keep').trigger('click')
+		await vi.advanceTimersByTimeAsync(10000)
+
+		expect(q(wrapper, 'kept').exists()).toBe(true)
+	})
+
+	it('goes on saying the time is up when a later answer is a rate limit', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		let refuse
+		const status = vi.fn()
+			.mockImplementationOnce(() => open({ seconds_left: 1 }))
+			.mockImplementationOnce(() => new Promise((_, reject) => (refuse = reject)))
+			.mockImplementation(() => Promise.reject(new Error('Network Error')))
+		const { wrapper } = mountPage({ status })
+		await vi.advanceTimersByTimeAsync(5000)
+		refuse(Object.assign(new Error('HTTP 429'), { response: { status: 429 } }))
+		await vi.advanceTimersByTimeAsync(5000)
+		expect(status).toHaveBeenCalledTimes(2)
+		await vi.advanceTimersByTimeAsync(10000)
+
+		expect(q(wrapper, 'expired').exists()).toBe(true)
+	})
 })
