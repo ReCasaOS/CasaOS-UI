@@ -447,6 +447,21 @@
 											</div>
 											<!-- Domains End -->
 
+											<!-- IP address Start: a fixed IPv4 address for a network card, with a way back (CasaOS#387) -->
+											<div v-if="$store.getters.canWrite"
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('ipAddress') }">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="ip-network-outline" size="is-20" />
+													{{ $t("IP address") }}
+												</div>
+												<div class="ml-2">
+													<b-button data-ip-address-configure rounded size="is-small" type="is-dark" @click="showNetworkAddress">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- IP address End -->
+
 											<!-- Beta login page Switch Start: for the whole box, not this user -->
 											<div v-if="$store.getters.canWrite"
 												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('loginBeta') }">
@@ -1184,6 +1199,7 @@ import GlobalVariablesModal from './settings/GlobalVariablesModal.vue'
 import HttpsCertificateModal from './settings/HttpsCertificateModal.vue'
 import ModulesModal from './settings/ModulesModal.vue'
 import MonitorsModal from './settings/MonitorsModal.vue'
+import NetworkAddressModal from './settings/NetworkAddressModal.vue'
 import { listView } from './settings/osModules'
 import { osBadge } from './settings/osSupport'
 import OsSupportModal from './settings/OsSupportModal.vue'
@@ -2065,6 +2081,16 @@ export default {
 		showHttpsCertificate() {
 			openFromSettings(this, {
 				component: HttpsCertificateModal,
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+			})
+		},
+		showNetworkAddress() {
+			openFromSettings(this, {
+				component: NetworkAddressModal,
 				hasModalCard: true,
 				trapFocus: true,
 				canCancel: ['escape'],

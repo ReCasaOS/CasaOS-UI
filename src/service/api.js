@@ -16,6 +16,7 @@ import gpu from './gpu.js'
 import hostDevices from './hostDevices.js'
 import image from './image.js'
 import local_storage from './local_storage.js'
+import networkAddress from './networkAddress.js'
 import port from './port.js'
 import samba from './samba.js'
 import storage from './storage.js'
@@ -53,6 +54,7 @@ export default {
 	// System
 	sys,
 	domains,
+	networkAddress,
 	port,
 	// User
 	users,

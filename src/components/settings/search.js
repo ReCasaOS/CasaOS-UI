@@ -19,6 +19,7 @@ export const SETTINGS_ROWS = [
 	{ id: 'port', category: 'system', label: 'WebUI Port', keywords: 'http' },
 	{ id: 'certificate', category: 'system', label: 'HTTPS certificate', keywords: 'https ssl tls certificate' },
 	{ id: 'domains', category: 'system', label: 'Domains', keywords: 'domain dns https letsencrypt certificate' },
+	{ id: 'ipAddress', category: 'system', label: 'IP address', keywords: 'ip ipv4 static dhcp network ethernet gateway dns netmask' },
 	{ id: 'loginBeta', category: 'system', label: 'New login page (beta)', keywords: 'login' },
 	{ id: 'power', category: 'system', label: 'Power saving', keywords: 'cpu' },
 	{ id: 'usb', category: 'system', label: 'Automount USB Drive', keywords: 'usb' },

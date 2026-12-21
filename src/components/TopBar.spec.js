@@ -21,6 +21,7 @@ import FleetModal from './settings/FleetModal.vue'
 import LogsSettingsModal from './settings/LogsSettingsModal.vue'
 import ModulesModal from './settings/ModulesModal.vue'
 import MonitorsModal from './settings/MonitorsModal.vue'
+import NetworkAddressModal from './settings/NetworkAddressModal.vue'
 import OsSupportModal from './settings/OsSupportModal.vue'
 import RegistriesModal from './settings/RegistriesModal.vue'
 import RemoteAccessModal from './settings/RemoteAccessModal.vue'
@@ -1327,6 +1328,15 @@ describe('the domains row of the settings', () => {
 	})
 })
 
+describe('the IP address row of the settings', () => {
+	it('opens the window from the settings menu, for the owner only', () => {
+		const open = vi.fn()
+		TopBar.methods.showNetworkAddress.call({ $refs: { settingsDrop: { toggle: vi.fn() } }, $buefy: { modal: { open } } })
+		expect(open.mock.calls[0][0]).toMatchObject({ component: NetworkAddressModal, hasModalCard: true, trapFocus: true })
+		expect(source).toMatch(/<div v-if="\$store\.getters\.canWrite"\s+class="[^"]*" :class="\{ 'is-out': settingsRowOut\('ipAddress'\) \}">/)
+	})
+})
+
 describe('the dashboard settings saved from the bar', () => {
 	const never = () => new Promise(() => {})
 	const waiting = new Proxy({}, { get: () => never })
@@ -1518,13 +1528,13 @@ describe('the settings categories', () => {
 		}
 	})
 
-	it('keeps all 42 rows, each in one category', () => {
+	it('keeps all 43 rows, each in one category', () => {
 		// the dashboard style row draws its own (DashboardStyleRow.vue)
 		const rows = panel.match(/class="[^"]*\b_row\b[^"]*"/g)
-		expect(rows).toHaveLength(41)
+		expect(rows).toHaveLength(42)
 		expect(panel).toContain('<DashboardStyleRow')
 		const perCategory = Object.fromEntries(sections.map(({ id }) => [id, (sectionText(id).match(/class="[^"]*\b_row\b[^"]*"/g) ?? []).length]))
-		expect(perCategory).toEqual({ display: 13, system: 7, storage: 2, docker: 7, accounts: 4, monitoring: 3, updates: 5 })
+		expect(perCategory).toEqual({ display: 13, system: 8, storage: 2, docker: 7, accounts: 4, monitoring: 3, updates: 5 })
 	})
 
 	it('shows an account only its own rows of Display', () => {
@@ -1591,7 +1601,7 @@ describe('the settings categories', () => {
 			expect(sectionText(category), id).toContain(binding)
 		}
 		// and no row of the panel is left out of the search
-		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(42)
+		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(43)
 	})
 
 	it('shows every category while searching, and no tab as the open one', () => {
