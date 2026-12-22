@@ -301,6 +301,8 @@
 												</span>
 											</li>
 										</ul>
+										<HistorySpark v-if="block.item.id && block.item.source" :id="block.item.id" :card="card" />
+										<HistoryAccess v-if="block.item.id && block.item.source" :id="block.item.id" :card="card" />
 										<p v-if="state !== 'unavailable' && card.more > 0" class="module-more">+{{ card.more }}</p>
 										<div v-if="state !== 'unavailable' && (card.actions.length > 0 || card.link)" class="panel-foot">
 											<button v-for="(action, index) in card.actions" :key="`action${index}`" :disabled="busy" class="panel-action"
@@ -329,6 +331,8 @@ import escape from 'lodash/escape'
 import { defineAsyncComponent, markRaw } from 'vue'
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { chipLevel, chipTitle, chipValue } from '@/components/apiWidgets/chip'
+import HistoryAccess from '@/components/apiWidgets/HistoryAccess.vue'
+import HistorySpark from '@/components/apiWidgets/HistorySpark.vue'
 import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
 import { attentionItems, backupTile, cpuFrequency, cpuWatts, createRates, diskRows, fleetPanel, followedInterface, monitorsPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
 import { browserTargets, browserView, cardRules, forgetBrowserChoice, homeLayout, oneViewPerApp, savedLayout } from '@/components/dashboard/homeLayout'
@@ -362,7 +366,7 @@ const gpuList = value => (Array.isArray(value) ? value : [])
 
 export default {
 	name: 'HealthStrip',
-	components: { MetricCards, ModuleCard },
+	components: { HistoryAccess, HistorySpark, MetricCards, ModuleCard },
 	mixins: [mixin, cardsMixin, apiWidgetsMixin, breakpoint],
 	// the card of an app (AppReadings, in the slot) says here how it shows the widgets placed on it
 	provide() {

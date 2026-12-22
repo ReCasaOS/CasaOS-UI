@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReCasaOS · Verlaufslabor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;--bg:#06121f;--panel:9 18 34;--ink:#f2f4f8;--dim:#b7c8db;--a:#4fe0c2;--b:#aabaff;--haze:#146765;--sky:#273a74;color:var(--ink);background:var(--bg);font:15px/1.45 "Segoe UI",sans-serif;min-height:100vh}
+body.dusk{--bg:#1b1a33;--panel:24 27 46;--a:#ffca73;--b:#dfaaff;--sky:#663a62;--haze:#923f42}
+body.day{--bg:#dcebf9;--panel:255 255 255;--a:#00559b;--b:#80309c;--ink:#16203a;--dim:#344866;--sky:#b3caec;--haze:#9cd9df}
+body.hc{--bg:#000;--panel:0 0 0;--a:#ff0;--b:#0ff;--ink:#fff;--dim:#fff;--sky:#000;--haze:#000}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse 75% 55% at 20% 5%,var(--haze),transparent),radial-gradient(ellipse 80% 75% at 95% 35%,var(--sky),transparent)}
+main{max-width:1090px;margin:auto;padding:28px 4% 60px}main.phone{max-width:416px;padding:22px 14px}
+header,nav,.line,.row,.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.line,.row{justify-content:space-between}header{margin-bottom:28px}h1,h2,p{margin:0}h1{font-size:clamp(23px,4vw,34px);letter-spacing:-.04em}h2{font-size:19px}small,.sub{color:var(--dim);font-size:13px}strong{font-size:23px;letter-spacing:-.04em}button,select,label{font:inherit;color:inherit;background:rgb(var(--panel)/.82);border-radius:13px;padding:9px 13px;border:1px solid #8094aa65;cursor:pointer;min-height:44px}label{display:inline-flex;align-items:center;gap:5px}input{accent-color:var(--a);width:16px;height:16px}button:hover,select:hover{border-color:var(--a)}[aria-pressed=true]{color:var(--bg);background:var(--a);font-weight:600}.day [aria-pressed=true]{color:white}:focus-visible{outline:3px solid var(--a);outline-offset:3px}
+section,article{background:rgb(var(--panel)/.86);border:1px solid #8da7c652;border-radius:22px;box-shadow:0 14px 40px #02061720;padding:20px;min-width:0}.hc :is(section,article,button,label,select){border-color:white}.cards{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:16px;margin:36px 0 20px}.tile{position:relative;padding-top:33px;text-align:center}.icon{position:absolute;top:-23px;left:calc(50% - 27px);width:54px;height:54px;border-radius:17px;background:linear-gradient(140deg,#4778ff,#35218b);color:white;box-shadow:0 6px 16px #0004;font-size:23px}.read{display:block;width:100%;padding:6px 0;border:none;background:transparent}.row{font-size:14px;padding:7px 0;border-bottom:1px solid #8094aa39;flex-wrap:nowrap}.row b{white-space:nowrap}svg{display:block;width:100%;overflow:visible}.spark{width:82px;height:26px;flex-shrink:1}.big{width:100%;height:44px;margin:12px 0}.trend{color:var(--a)}.plot{margin:18px 0 10px;display:grid;grid-template-columns:44px 1fr;gap:6px}.axis{display:flex;flex-direction:column;justify-content:space-between;text-align:right;font-size:12px;color:var(--dim)}.plot svg{height:172px}.times{margin-left:50px;display:flex;justify-content:space-between;color:var(--dim);font-size:12px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:18px}.metric{border-left:3px solid var(--a);padding-left:12px}.metric b{display:block;font-size:17px}.tools{margin-top:14px}#hint{margin-top:10px;min-height:22px}#status{margin-top:12px;color:var(--a)}.phone .cards{grid-template-columns:1fr;gap:19px}.phone article,.phone section{padding:15px}.phone .tile{padding-top:32px}.phone .tools{gap:5px}.phone button{font-size:14px}details{margin-top:18px}summary{cursor:pointer}table{width:100%;text-align:left;font-variant-numeric:tabular-nums;font-size:13px}.scroll{max-height:180px;overflow:auto}footer{margin-top:16px}
+@media(max-width:800px){.cards{grid-template-columns:1fr}.tile{margin-top:12px}section,article{padding:14px}.tile{padding-top:33px}main{padding:18px 12px}.tools{gap:5px}button,select,label{font-size:14px;padding:8px 10px}.row{font-size:13px}}
+</style>
+<main id="lab">
+<header><div><small>ReCasaOS　/　Desktop　 ·　 Designstudie</small><h1>Messwerte im Verlauf</h1></div>
+<nav><select id="theme" aria-label="Farbschema"><option value="">Aurora</option><option value="dusk">Dusk</option><option value="day">Daylight</option><option value="hc">High Contrast</option></select><button id="phone" aria-pressed="false">Telefon</button></nav></header>
+<nav id="modes"><button>A · Nur Details</button><button>B · Wert + Trend</button><button>C · Je Zeile</button></nav>
+<p class="sub" id="hint"></p>
+<div class="cards">
+<article class="tile"><button class="icon" id="launch" aria-label="MySpeed starten (Simulation)">↗</button><small>MySpeed · Overhang</small><button class="read" id="speed"></button></article>
+<article><div class="line"><b>Paperless-ngx</b><small>Karte</small></div><button class="read" id="paper"></button></article>
+<article><div class="line"><b>Syncthing</b><small>Zeilen</small></div><button class="read" id="sync"></button></article>
+</div>
+<section id="detail" tabindex="-1"><div class="line"><h2 id="title"></h2><nav id="ranges"><button>1 h</button><button>24 h</button><button>7 T</button><button>30 T</button></nav></div>
+<div class="tools" id="series"></div><div id="charts"></div>
+<div class="tools"><label><input id="gap" type="checkbox" checked>Messlücke</label><label><input id="empty" type="checkbox">Keine Historie</label><button id="config">Aufzeichnung …</button></div>
+<div id="status" role="status"></div>
+<details id="settings"><summary>Globale Auswahl simulieren</summary><p class="sub">Nur der Owner. Hintergrundabrufe können Festplatten aufwecken. Die Auswahl gilt unabhängig von der Kachel.</p><div id="fields" class="tools"></div><div class="tools"><select aria-label="Intervall"><option>5 Minuten</option><option>15 Minuten</option><option>60 Minuten</option></select><button id="apply">Auswahl übernehmen</button></div></details>
+<details><summary>Messwerte als Tabelle</summary><div class="scroll" id="table"></div></details>
+</section>
+<footer class="sub">Synthetische Daten · 22.12.2026, 12 Uhr MEZ · 30 Tage als Ausblick · Keine Verbindung zu Apps oder NAS. Alle Änderungen verfallen beim Neuladen.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), groups=[['MySpeed',['Download','Upload','Latenz'],['Mbit/s','Mbit/s','ms'],[246,48,14]],['Paperless-ngx',['Dokumente'],['Stück'],[1842]],['Syncthing',['Fortschritt','Eingang'],['%','MiB/s'],[94,18]]]
+let mode=1,group=0,range=1,enabled=groups.map(g=>g[1].map(()=>true)),shown=enabled.map(a=>a.slice())
+const fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:1}),color=j=>j%2?'var(--b)':'var(--a)'
+function data(g,j){let base=groups[g][3][j];return Array.from({length:37},(_,i)=>$('empty').checked||$('gap').checked&&i>=15&&i<=18?null:i===36?base:g===1?base-Math.floor((36-i)*[.2,1.3,4,12][range]):g===2&&!j?Math.round(35+59*i/36):Math.round(base*(.87+.09*Math.sin(i*.48+range+j)+.046*Math.sin(i*2.7+j)+.035*Math.cos(i*.93))*10)/10)}
+function svg(lines,cls){let vals=lines.flatMap(l=>l[0]).filter(v=>v!==null),lo=Math.floor(Math.min(...vals)*.97),hi=Math.ceil(Math.max(...vals)*1.03)
+if(!vals.length)return ''
+let path=lines.map(([arr,j])=>'<path fill="none" stroke="'+color(j)+'" stroke-width="'+(cls?2:2.6)+'" vector-effect="non-scaling-stroke" '+(j%2?'stroke-dasharray="7 4"':'')+' d="'+arr.map((v,i)=>v===null?'':(i&&arr[i-1]!==null?'L':'M')+(i*10)+' '+(98-96*(v-lo)/(hi-lo))).join(' ')+'"/>').join('')
+let grid=cls?'':[0,25,50,75,100].map(y=>'<path stroke="currentColor" opacity=".17" vector-effect="non-scaling-stroke" d="M0 '+y+'H360"/>').join('')
+let chart='<svg aria-hidden="true" class="'+cls+'" viewBox="0 0 360 100" preserveAspectRatio="none">'+grid+path+'</svg>'
+return cls?chart:'<div class="plot"><div class="axis"><span>'+fmt(hi)+'</span><span>'+fmt((hi+lo)/2)+'</span><span>'+fmt(lo)+'</span></div>'+chart+'</div>'}
+function time(i){let d=new Date(Date.UTC(2026,11,22,12)-[1,24,168,720][range]*3600000*(36-i)/36);return d.toISOString().slice(5,16).replace('T',' ').replace(/^(..)-(..)/,'$2.$1.')}
+function render(){
+$('hint').textContent=['Die Karten bleiben unverändert. Messwerte öffnen den Verlauf.','Empfehlung · Eine Linie pro Karte. Messwert auswählen, um alle Reihen zu sehen.','Vergleich · Jede geeignete Zeile zeigt ihren eigenen Trend.'][mode]
+for(let [id,i] of [['modes',mode],['ranges',range]])Array.from($(id).children).forEach((b,k)=>b.setAttribute('aria-pressed',k===i))
+groups.forEach(([name,labels,units,base],g)=>{
+let primary=shown[g].findIndex(Boolean)
+let s=mode===1&&primary>=0?svg([[data(g,primary),primary]],'big')+'<small>'+labels[primary]+' · '+$('ranges').children[range].textContent+'</small>':''
+let rows=labels.map((l,j)=>'<span class="row">'+l+(mode===2&&shown[g][j]?svg([[data(g,j),j]],'spark'):'')+'<b>'+fmt(base[j])+' '+units[j]+'</b></span>').join('')
+$(['speed','paper','sync'][g]).innerHTML=(g===1?'<strong>1.842</strong><br><small>Dokumente</small>'+(mode===2&&shown[g][0]?svg([[data(g,0),0]],'big'):''):rows)+s+(g===2?'<span class="row">Ordner <b>Synchronisiert …</b></span>':g===1?'<span class="row">Posteingang <b>Leer</b></span>':'')})
+let [name,labels,units,base]=groups[group],sel=shown[group]
+$('title').textContent=name+' · Verlauf'
+$('series').innerHTML=labels.map((l,j)=>enabled[group][j]?'<button aria-pressed="'+sel[j]+'">'+(j%2?'┄ ':'━ ')+l+'</button>':'<button disabled>'+l+' · aus</button>').join('')
+$('fields').innerHTML=labels.map((l,j)=>'<label><input type="checkbox" '+(enabled[group][j]?'checked':'')+'>'+l+'</label>').join('')
+let html='',cols=labels.map((_,j)=>j).filter(j=>sel[j])
+if(!$('empty').checked)for(let u of new Set(cols.map(j=>units[j]))){
+let js=cols.filter(j=>units[j]===u)
+html+='<h3>'+js.map(j=>labels[j]).join(' / ')+' · '+u+'</h3>'+svg(js.map(j=>[data(group,j),j]),'')+'<div class="times">'+[0,18,36].map(i=>'<span>'+time(i).slice(range<2?7:0,range<2?12:6)+'</span>').join('')+'</div>'
+for(let j of js){let a=data(group,j).filter(v=>v!==null);html+='<div class="metrics">'+[['Aktuell · '+labels[j],base[j]],['Minimum',Math.min(...a)],['Ø Stichprobe',a.reduce((x,y)=>x+y)/a.length],['Maximum',Math.max(...a)]].map(([l,n])=>'<div class="metric" style="border-color:'+color(j)+'"><small>'+l+'</small><b>'+fmt(n)+' '+u+'</b></div>').join('')+'</div>'}}
+$('charts').innerHTML=html||'<p>'+(cols.length?'Noch keine Messwerte im Zeitraum.':'Eine aufgezeichnete Reihe auswählen.')+'</p>'
+$('status').textContent=html&&$('gap').checked?'Unterbrechung · '+time(15)+' – '+time(18)+' MEZ':''
+$('table').innerHTML='<table><tr><th>MEZ</th>'+cols.map(j=>'<th>'+labels[j]+' ('+units[j]+')</th>').join('')+'</tr>'+Array.from({length:37},(_,i)=>'<tr><td>'+time(i)+'</td>'+cols.map(j=>'<td>'+(data(group,j)[i]===null?'—':fmt(data(group,j)[i]))+'</td>').join('')+'</tr>').join('')+'</table>'
+}
+$('theme').onchange=e=>document.body.className=e.target.value
+$('phone').onclick=()=>$('phone').setAttribute('aria-pressed',$('lab').classList.toggle('phone'))
+for(let id of ['modes','ranges','series'])$(id).onclick=e=>{let k=[...$(id).children].indexOf(e.target);if(k<0)return;if(id==='modes')mode=k;else if(id==='ranges')range=k;else shown[group][k]=!shown[group][k];render();$(id).children[k].focus()}
+;['speed','paper','sync'].forEach((id,i)=>$(id).onclick=()=>{group=i;render();$('detail').focus();$('detail').scrollIntoView()})
+$('launch').onclick=()=>$('hint').textContent='App-Start simuliert · Nur die Messwerte öffnen den Verlauf.'
+$('config').onclick=()=>{$('settings').open=true;$('settings').scrollIntoView()}
+$('apply').onclick=()=>{enabled[group]=[...$('fields').querySelectorAll('input')].map(e=>e.checked);shown[group]=enabled[group].slice();render();$('settings').open=false;$('status').textContent='Auswahl simuliert · keine Daten gespeichert.'}
+$('gap').onchange=$('empty').onchange=render
+render()
+</script></html>

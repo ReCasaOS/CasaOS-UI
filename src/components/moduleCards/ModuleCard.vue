@@ -48,12 +48,18 @@
 				<a v-if="card.link" :href="card.link.url" class="module-card-link is-block mt-2 is-size-7" rel="noopener noreferrer"
 					target="_blank">{{ card.link.label }}</a>
 			</template>
+			<template v-if="historyId">
+				<HistorySpark :id="historyId" :card="card" />
+				<HistoryAccess :id="historyId" :card="card" />
+			</template>
 		</div>
 	</div>
 </template>
 
 <script>
 import escape from 'lodash/escape'
+import HistoryAccess from '@/components/apiWidgets/HistoryAccess.vue'
+import HistorySpark from '@/components/apiWidgets/HistorySpark.vue'
 import { actUrl, getCard, GONE } from '@/service/moduleCards'
 import { actionNote, CARD_ICON_FALLBACK, CARD_TEXT, cardView } from './moduleCards'
 
@@ -72,6 +78,7 @@ function sourceView(view) {
 // The variant `panel` is drawn by the home that holds it, in its own markup and styles (the default slot gets the state, the card and `run`).
 export default {
 	name: 'ModuleCard',
+	components: { HistoryAccess, HistorySpark },
 	props: {
 		// an entry of cardList
 		module: { type: Object, required: true },
@@ -102,6 +109,9 @@ export default {
 		}
 	},
 	computed: {
+		historyId() {
+			return this.source && /^custom:[a-z0-9]{8}$/.test(this.module.name) ? this.module.name.slice(7) : ''
+		},
 		busy() {
 			return this.sending || this.confirming
 		},

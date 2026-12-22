@@ -18,6 +18,8 @@
 							<progress v-if="typeof row.bar === 'number'" :aria-label="row.label" :value="row.bar" max="100"></progress>
 						</div>
 					</dl>
+					<HistorySpark v-if="mode === 'detail' && widget.id" :id="widget.id" :card="card" />
+					<HistoryAccess v-if="widget.id" :id="widget.id" :card="card" />
 				</template>
 			</ModuleCard>
 		</template>
@@ -26,6 +28,8 @@
 
 <script setup>
 import { computed, inject } from 'vue'
+import HistoryAccess from '@/components/apiWidgets/HistoryAccess.vue'
+import HistorySpark from '@/components/apiWidgets/HistorySpark.vue'
 import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
 
 const props = defineProps({

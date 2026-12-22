@@ -8,6 +8,7 @@
 
 		<!-- every text here may come from a recipe, from an address or from the core: text only, never markup -->
 		<section class="modal-card-body">
+			<HistoryAccess v-if="editing" :id="widget.id" :refresh="widget.recipe?.refresh || 300" :insecure="widget.insecure_tls === true" manage />
 			<div class="is-flex is-flex-wrap-wrap is-gap-1">
 				<b-field :label="$t('Name')" class="grows">
 					<b-input v-model="form.name" :aria-label="$t('Name')" :has-counter="false" :maxlength="MAX_TEXT" data-editor-name />
@@ -189,6 +190,8 @@ import events from '@/events/events'
 import { createWidget, previewWidget, testWidget, updateWidget } from '@/service/apiWidgets'
 import ApiWidgetRow from './ApiWidgetRow.vue'
 import { widgetView } from './format'
+import HistoryAccess from './HistoryAccess.vue'
+import { invalidateHistory } from './historyPreferences'
 import { isWidgetId } from './ids'
 import JsonTree from './JsonTree.vue'
 import { blankPair, blankRow, blankStatus, countRow, emptyInputs, formOf, isSecretName, leafRow, listRow, MAX_PAIRS, MAX_ROWS, MAX_TEXT, pointerOf, recipeOf, requestOf, secretsOf, sentParts, splitBase, splitPath } from './recipe'
@@ -208,7 +211,7 @@ const PREVIEW_AFTER_MS = 500
  */
 export default {
 	name: 'ApiWidgetEditor',
-	components: { ApiWidgetRow, JsonTree, ModuleCard },
+	components: { ApiWidgetRow, HistoryAccess, JsonTree, ModuleCard },
 	props: {
 		widget: { type: Object, default: null },
 		recipe: { type: Object, default: null },
@@ -445,6 +448,8 @@ export default {
 				this.saving = false
 				return
 			}
+			if (this.editing)
+				invalidateHistory(this.widget.id)
 			// the window of the widgets and the two homes read again when they hear it
 			this.$EventBus.$emit(events.API_WIDGETS_CHANGED)
 			this.$emit('close')
