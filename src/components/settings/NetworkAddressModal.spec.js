@@ -123,6 +123,15 @@ describe('the address window, read mode', () => {
 		const { wrapper } = await open({ interfaces: [{ ...eth0, method: 'static', can_dhcp: false }] })
 
 		expect(q(wrapper, 'dhcp-radio').element.disabled).toBe(true)
+		expect(wrapper.text()).toContain('a file that ReCasaOS does not own')
+	})
+
+	it('says that a card of ifupdown has no DHCP client to go back to', async () => {
+		const { wrapper } = await open({ interfaces: [{ ...eth0, manager: 'ifupdown', method: 'static', can_dhcp: false }] })
+
+		expect(q(wrapper, 'state').text()).toContain('ifupdown')
+		expect(q(wrapper, 'dhcp-radio').element.disabled).toBe(true)
+		expect(wrapper.text()).toContain('This box has no DHCP client')
 	})
 })
 
@@ -198,6 +207,16 @@ describe('the address form', () => {
 })
 
 describe('the confirmation before the change', () => {
+	it('warns that the card is off during the change with ifupdown, and only then', async () => {
+		const { wrapper } = await open({ interfaces: [{ ...eth0, manager: 'ifupdown' }] })
+		await toConfirm(wrapper)
+		expect(q(wrapper, 'warnings').text()).toContain('off for a few seconds')
+
+		const other = await open()
+		await toConfirm(other.wrapper)
+		expect(q(other.wrapper, 'warnings').text()).not.toContain('off for a few seconds')
+	})
+
 	it('shows old to new, the warnings that apply and the delay, and asks for the tick', async () => {
 		const { wrapper, networkAddress } = await open({ interfaces: [{ ...eth0, cloud_init: true }], domains: [{ host: 'a.example.com' }] })
 		await toConfirm(wrapper)

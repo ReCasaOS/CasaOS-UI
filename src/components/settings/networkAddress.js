@@ -13,6 +13,10 @@ export const REASONS = {
 	profile_not_bound: 'The profile in use is not tied to the card {name} alone, so a change would reach other cards too.',
 	several_netplan_ids: 'More than one netplan entry takes the card {name}, so ReCasaOS cannot tell which one to change.',
 	netplan_nm_profile: 'The card {name} is a NetworkManager profile written by netplan: ReCasaOS cannot yet change it safely.',
+	ifupdown_variant: 'The card {name} is managed by ifupdown2 or ifupdown-ng, which ReCasaOS cannot change. Its address is set from the command line.',
+	interfaces_complex: 'The card {name} has settings in /etc/network/interfaces that this screen cannot keep, so it leaves the card alone.',
+	interfaces_cloud_init: 'cloud-init writes the network file of the card {name} and may write it again, so this screen leaves the card alone.',
+	dns_tool: 'Another tool, such as systemd-resolved, manages the DNS servers of this box. This screen cannot set them for the card {name}, so it leaves the card alone.',
 	trial_open: 'A change of address is waiting for confirmation. Confirm it or go back to the old address first.',
 }
 

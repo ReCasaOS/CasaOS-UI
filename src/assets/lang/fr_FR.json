@@ -5287,5 +5287,11 @@
   "Gateway": "Passerelle",
   "The new address is {address}. This page reaches the box another way: open it from the link, or confirm here.": "La nouvelle adresse est {address}. Cette page joint la box par un autre chemin : ouvrez le lien, ou confirmez ici.",
   "IPv4 address": "Adresse IPv4",
-  "Current setting": "Réglage actuel"
+  "Current setting": "Réglage actuel",
+  "The card {name} is managed by ifupdown2 or ifupdown-ng, which ReCasaOS cannot change. Its address is set from the command line.": "La carte {name} est gérée par ifupdown2 ou ifupdown-ng, que ReCasaOS ne sait pas modifier. Son adresse se règle en ligne de commande.",
+  "The card {name} has settings in /etc/network/interfaces that this screen cannot keep, so it leaves the card alone.": "La carte {name} a dans /etc/network/interfaces des réglages que cet écran ne saurait pas garder : il la laisse telle quelle.",
+  "cloud-init writes the network file of the card {name} and may write it again, so this screen leaves the card alone.": "cloud-init écrit le fichier réseau de la carte {name} et peut le réécrire : cet écran la laisse telle quelle.",
+  "Another tool, such as systemd-resolved, manages the DNS servers of this box. This screen cannot set them for the card {name}, so it leaves the card alone.": "Un autre outil, comme systemd-resolved, gère les serveurs DNS de cette box. Cet écran ne peut pas les régler pour la carte {name} : il la laisse telle quelle.",
+  "The network card is off for a few seconds during the change, IPv6 included.": "La carte réseau est coupée quelques secondes pendant le changement, IPv6 compris.",
+  "This box has no DHCP client, so this card cannot go back to DHCP.": "Cette box n'a pas de client DHCP : cette carte ne peut pas revenir en DHCP."
 }
