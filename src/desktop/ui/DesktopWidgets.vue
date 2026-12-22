@@ -14,7 +14,7 @@
 					<template #default="{ card }">
 						<CardSeen :card="card" @seen="seen = { ...seen, [item.name]: $event }" />
 						<b-dropdown :aria-hidden="index >= shownChips ? 'true' : undefined" :class="{ 'is-folded': index >= shownChips }" :data-chip="item.name"
-							:mobile-modal="false" :trigger-tabindex="-1" aria-role="dialog" class="dk-chip-drop" position="is-bottom-left">
+							:mobile-modal="false" :trigger-tabindex="-1" aria-role="dialog" class="dk-chip-drop" position="is-bottom-left" @active-change="activeChips[item.name] = $event">
 							<template #trigger>
 								<button :aria-label="`${chipTitle(card, item)}: ${chipValue(card)}`" :title="chipTitle(card, item)" class="dk-chip" type="button"
 									@contextmenu.prevent.stop="menu(item, true, $event)" @keydown.shift.f10.prevent.stop="menu(item, true, $event)"
@@ -35,13 +35,14 @@
 										<span :class="`is-${row.level || 'none'}`" class="dk-chip-value">{{ row.value }}</span>
 									</li>
 								</ul>
+								<HistoryAccess v-if="activeChips[item.name]" :id="item.id" :card="card" />
 								<a v-if="card && card.link" :href="card.link.url" class="dk-chip-link" rel="noopener noreferrer" target="_blank">{{ card.link.label }}</a>
 							</b-dropdown-item>
 						</b-dropdown>
 					</template>
 				</ModuleCard>
 			</span>
-			<b-dropdown v-if="foldedChips.length" :mobile-modal="false" :trigger-tabindex="-1" aria-role="list" class="dk-chip-drop" position="is-bottom-left">
+			<b-dropdown v-if="foldedChips.length" :mobile-modal="false" :trigger-tabindex="-1" aria-role="list" class="dk-chip-drop" position="is-bottom-left" @active-change="moreOpen = $event">
 				<template #trigger>
 					<button :aria-label="$t('{n} more', { n: foldedChips.length })" class="dk-chip is-more" type="button">
 						+{{ foldedChips.length }}
@@ -49,7 +50,7 @@
 				</template>
 				<b-dropdown-item :focusable="false" class="dk-chip-card" custom>
 					<!-- each folded chip opens in place, with the same details as a chip of the row -->
-					<details v-for="item in foldedChips" :key="item.name" class="dk-chip-fold">
+					<details v-for="item in foldedChips" :key="item.name" class="dk-chip-fold" @toggle="foldOpen[item.name] = $event.target.open">
 						<summary :title="chipTitle(seen[item.name], item)" class="dk-chip-row" @contextmenu.prevent.stop="menu(item, true, $event)"
 							@keydown.context-menu.prevent.stop="menu(item, true, $event)" @keydown.shift.f10.prevent.stop="menu(item, true, $event)">
 							<b-icon :icon="seen[item.name] ? seen[item.name].icon : fallbackIcon" pack="casa" size="is-small" />
@@ -64,6 +65,7 @@
 									<span :class="`is-${row.level || 'none'}`" class="dk-chip-value">{{ row.value }}</span>
 								</li>
 							</ul>
+							<HistoryAccess v-if="moreOpen && foldOpen[item.name]" :id="item.id" :card="seen[item.name]" />
 							<a v-if="seen[item.name].link" :href="seen[item.name].link.url" class="dk-chip-link" rel="noopener noreferrer" target="_blank">{{ seen[item.name].link.label }}</a>
 						</template>
 					</details>
@@ -88,6 +90,7 @@
 // are chips are the account's choice of the dashboards (`widgets_config`, ../widgets.js): changed here, it changes there too.
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { chipLevel, chipName, chipTitle, chipValue } from '@/components/apiWidgets/chip'
+import HistoryAccess from '@/components/apiWidgets/HistoryAccess.vue'
 import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
 import { CARD_ICON_FALLBACK } from '@/components/moduleCards/moduleCards'
 import WeatherWidget from '@/components/weather/WeatherWidget.vue'
@@ -131,7 +134,7 @@ const GAP = 6
 
 export default {
 	name: 'DesktopWidgets',
-	components: { CardSeen, ModuleCard, WeatherWidget },
+	components: { CardSeen, HistoryAccess, ModuleCard, WeatherWidget },
 	mixins: [apiWidgetsMixin],
 	props: {
 		// where the person moved the column (DesktopRoot.blockStyle); its own place when null
@@ -143,6 +146,9 @@ export default {
 			// the dashboards' choice as it was read: null before, false when it could not be (then nothing is shown)
 			saved: null,
 			savedSerial: 0,
+			activeChips: {},
+			foldOpen: {},
+			moreOpen: false,
 			// the width of each chip once drawn, and the room of the row for them
 			widths: {},
 			room: Number.POSITIVE_INFINITY,
