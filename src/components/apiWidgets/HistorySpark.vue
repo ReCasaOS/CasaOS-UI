@@ -74,7 +74,7 @@ export default {
 </script>
 
 <style scoped>
-.history-spark { display: flex; align-items: center; gap: .3rem; max-width: 140px; min-width: 72px; min-height: 22px; color: var(--dk-accent, currentColor); margin: 0 auto; }
-.history-spark svg { display: block; min-width: 44px; height: 22px; flex: 1; }
+.history-spark { display: flex; align-items: center; gap: .3rem; width: 100%; max-width: 140px; min-width: 0; min-height: 22px; color: var(--dk-accent, currentColor); margin: 0 auto; }
+.history-spark svg { display: block; width: 0; min-width: 32px; height: 22px; flex: 1 1 0; }
 .history-spark small { flex: 0 0 auto; font-size: 10px; white-space: nowrap; }
 </style>

@@ -126,7 +126,14 @@ export function savePreference(scope, users, name, change) {
 			throw new Error('session changed')
 		const entry = { ...data.widgets[name], ...change }
 		const validated = preference({ widgets: { [name]: entry } }, name)
-		const widgets = { ...data.widgets, [name]: { ...entry, ...validated } }
+		const widgets = { ...data.widgets }
+		if (change === null) {
+			if (!Object.hasOwn(widgets, name))
+				return
+			delete widgets[name]
+		} else {
+			widgets[name] = { ...entry, ...validated }
+		}
 		if (Object.keys(widgets).length > 12)
 			throw new Error('too many preferences')
 		const body = { ...data, widgets }

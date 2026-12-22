@@ -82,7 +82,7 @@
 import escape from 'lodash/escape'
 import { widgetKey } from '@/components/apiWidgets/format'
 import HistoryAccess from '@/components/apiWidgets/HistoryAccess.vue'
-import { invalidateHistory } from '@/components/apiWidgets/historyPreferences'
+import { historySession, invalidateHistory, savePreference } from '@/components/apiWidgets/historyPreferences'
 import { listedWidgets } from '@/components/apiWidgets/ids'
 import events from '@/events/events'
 import { deleteWidget, listWidgets } from '@/service/apiWidgets'
@@ -218,6 +218,9 @@ export default {
 					}
 				}
 				invalidateHistory(widget.id)
+				const scope = historySession(this.$store)
+				if (scope)
+					await savePreference(scope, this.$api.users, key, null).catch(() => {})
 				this.widgets = this.widgets.filter(known => known.id !== widget.id)
 				// the widget is gone whatever comes of this: an entry left behind is one the homes neither show nor offer
 				await this.writeConfig(list => list.filter(item => item?.name !== key)).catch(() => {})

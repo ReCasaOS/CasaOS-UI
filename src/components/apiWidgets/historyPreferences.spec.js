@@ -49,6 +49,15 @@ describe('server account chart preferences', () => {
 		await expect(savePreference(scope, users, name, {})).rejects.toThrow()
 		expect(users.setCustomStorage).not.toHaveBeenCalled()
 	})
+	it('releases the deleted widget preference without touching other entries', async () => {
+		const other = { 'custom:zz99zz99': { range: '7d' } }
+		const users = {
+			getCustomStorage: vi.fn(async () => reply({ version: 1, widgets: { ...other, [name]: { range: '1h' } } })),
+			setCustomStorage: vi.fn(async (_, value) => reply(value)),
+		}
+		await savePreference(historySession(store), users, name, null)
+		expect(users.setCustomStorage).toHaveBeenCalledWith(CHART_KEY, { version: 1, widgets: other })
+	})
 	it('shares matching requests and discards results after logout', async () => {
 		let done
 		widgetHistory.mockImplementation(() => new Promise((resolve) => {
