@@ -149,7 +149,9 @@
 								{{ $t('Fixed address') }}
 							</label>
 							<p v-if="iface.can_dhcp === false" class="help">
-								{{ $t('This card cannot go back to DHCP from here: its fixed setting is in a file that ReCasaOS does not own.') }}
+								{{ iface.manager === 'ifupdown'
+									? $t('This box has no DHCP client, so this card cannot go back to DHCP.')
+									: $t('This card cannot go back to DHCP from here: its fixed setting is in a file that ReCasaOS does not own.') }}
 							</p>
 						</fieldset>
 
@@ -287,6 +289,9 @@ export default {
 			const list = []
 			if (this.iface.cloud_init) {
 				list.push({ key: 'cloud-init set this card up. ReCasaOS saves its own setting beside it and leaves cloud-init alone.' })
+			}
+			if (this.iface.manager === 'ifupdown') {
+				list.push({ key: 'The network card is off for a few seconds during the change, IPv6 included.' })
 			}
 			if (this.moves) {
 				if (this.hasDomains) {
