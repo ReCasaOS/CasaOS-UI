@@ -93,6 +93,22 @@ describe.each(['beta', 'classic'])('the choice, on the %s page', (style) => {
 		wrapper.unmount()
 	})
 
+	// what the request said is where the session goes: the box cannot change while the box answers
+	it('cannot change while a sign-in is on its way', async () => {
+		let answer
+		const login = vi.fn(() => new Promise((resolve) => { answer = resolve }))
+		const { wrapper } = mountStyled(style, { login })
+		await box(wrapper).setValue(false)
+		await fill(wrapper)
+		await go(wrapper, style).trigger('click')
+		await flushPromises()
+		expect(box(wrapper).element.disabled).toBe(true)
+		answer({ data: { success: 200, data: session } })
+		await flushPromises()
+		expect(sessionStorage.getItem('access_token')).toBe('a')
+		wrapper.unmount()
+	})
+
 	// the box ends every session with the browser: there is nothing to choose
 	it('is not offered when the box ends every session with the browser', async () => {
 		const { wrapper, users } = mountStyled(style, {}, { sessionEndsWithBrowser: true })

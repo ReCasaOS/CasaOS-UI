@@ -43,7 +43,7 @@
 									@keyup.enter="handleSubmit(submit)"></b-input>
 							</b-field>
 						</VeeField>
-						<b-checkbox v-if="!endsWithBrowser" v-model="keepSignedIn" class="keep-signed-in">{{ $t('Keep me signed in on this device') }}</b-checkbox>
+						<b-checkbox v-if="!endsWithBrowser" v-model="keepSignedIn" :disabled="signingIn" class="keep-signed-in">{{ $t('Keep me signed in on this device') }}</b-checkbox>
 					</div>
 					<b-button :aria-label="$t('Login')" :disabled="!username || !(recoveryLogin ? recoveryCode : password)" :loading="signingIn" :title="$t('Login')"
 						class="login-go" icon-left="chevron-right" rounded @click="handleSubmit(submit)" />
@@ -107,7 +107,7 @@
 							type="password" @keyup.enter="handleSubmit(submit)"></b-input>
 					</b-field>
 				</VeeField>
-				<b-checkbox v-if="!endsWithBrowser" v-model="keepSignedIn" class="keep-signed-in mt-4">{{ $t('Keep me signed in on this device') }}</b-checkbox>
+				<b-checkbox v-if="!endsWithBrowser" v-model="keepSignedIn" :disabled="signingIn" class="keep-signed-in mt-4">{{ $t('Keep me signed in on this device') }}</b-checkbox>
 				<b-button class="mt-5" expanded rounded type="is-primary" @click="handleSubmit(submit)">{{ $t('Login') }}
 				</b-button>
 				<b-button v-if="passkeyOk" :disabled="signingIn" native-type="button" class="passkey-login mt-3" expanded icon-left="key" rounded
