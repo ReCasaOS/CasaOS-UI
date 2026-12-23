@@ -97,6 +97,7 @@ import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import { markRaw } from 'vue'
 import doneAnimation from '@/assets/ani/done.json'
 import smoothReflow from '@/mixins/smoothReflow'
+import { startSession } from '@/service/session'
 
 export default {
 
@@ -188,10 +189,8 @@ export default {
 		async login() {
 			const userRes = await this.$api.users.login(this.username, this.password)
 			if (userRes.data.success == 200) {
-				localStorage.setItem('access_token', userRes.data.data.token.access_token)
-				localStorage.setItem('refresh_token', userRes.data.data.token.refresh_token)
-				localStorage.setItem('expires_at', userRes.data.data.token.expires_at)
-				localStorage.setItem('user', JSON.stringify(userRes.data.data.user))
+				// the installer's own session: kept on this device (CasaOS#394)
+				startSession(userRes.data.data.token, userRes.data.data.user, true)
 
 				this.$store.commit('SET_NEED_INITIALIZATION', false)
 				this.$store.commit('SET_INIT_KEY', '')

@@ -88,6 +88,7 @@
 <script>
 import escape from 'lodash/escape'
 import Uploader from 'simple-uploader.js'
+import { getAccessToken } from '@/service/session'
 import { findLoginWallpaper, LOGIN_WALLPAPER_KEY, LOGIN_WALLPAPER_NAME, LOGIN_WALLPAPER_USER, loginWallpaperPath, plainJPEG, toJPEG } from './loginWallpaper'
 import { colourOf, DEFAULT_PLAIN_COLOUR, getBuiltinWallpapers, getDefaultWallpaperPath, normalizeWallpaperPath, plainColourWallpaper } from './wallpaperUtils'
 
@@ -155,7 +156,7 @@ export default {
 			this.isUpLoading = true
 			// a call of the account's own first: an expired token is renewed before the upload takes it (the box's version is not the account's to read)
 			this.$api.users.getUserInfo().then(() => {
-				this.uploader.opts.headers.Authorization = this.$store.state.access_token || localStorage.getItem('access_token')
+				this.uploader.opts.headers.Authorization = this.$store.state.access_token || getAccessToken()
 				this.uploader.upload()
 			}).catch(() => {
 				this.isUpLoading = false
@@ -311,7 +312,7 @@ export default {
 			return this.from == from
 		},
 		getTargetUrl(key) {
-			const accessToken = localStorage.getItem('access_token')
+			const accessToken = getAccessToken()
 			return `${this.$protocol}//${this.$baseURL}/v1/users/current/image/${key}?token=${accessToken}&type=wallpaper`
 		},
 		parseUrl(serverUrl) {

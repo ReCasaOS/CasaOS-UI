@@ -1,5 +1,6 @@
 // Loading and saving an account's desktop layout: the box keeps it (the account's `desktop`
 // key), the browser keeps a copy only to paint the desktop before the box answers.
+import { getAccessToken } from '@/service/session'
 import { onForget, timesForgotten } from '../forget'
 import { signedInAs } from '../signedIn'
 import { emptyLayout, LAYOUT_VERSION, MAX_LAYOUT_CHARS, migrateLayout } from './schema'
@@ -317,7 +318,7 @@ export function flushLayout(username, send = globalThis.fetch?.bind(globalThis))
 		return false
 	let token = ''
 	try {
-		token = localStorage.getItem('access_token') || ''
+		token = getAccessToken() || ''
 	} catch {}
 	const rev = Number.parseInt(known.get(username), 10) + 1 || 1
 	// a write already asked for goes again as it was: the box keeps one stamp, whichever lands last

@@ -27,6 +27,7 @@ const stubs = {
 	PasswordlessPanel: stub('PasswordlessPanel', `<div>
 		<button class="go" @click="$emit('token', tok); $emit('done')" />
 		<button class="only-token" @click="$emit('token', tok)" />
+		<button class="late-token" @click="$emit('token', tok, -1)" />
 		<button class="codes-on" @click="$emit('codes', true)" />
 		<button class="saved" @click="$emit('done')" />
 		<button class="busy-on" @click="$emit('busy', true)" />
@@ -213,6 +214,22 @@ describe('accountPanel while the passwordless panel works', () => {
 		expect(wrapper.find('input[type=password]').exists()).toBe(false)
 		expect(wrapper.findAll('footer button').map(b => b.text())).not.toContain('Submit')
 		expect(wrapper.find('.title').text()).toBe('Set a password')
+	})
+
+	it('keeps no pair a child panel hands on after the session it asked under has ended', async () => {
+		localStorage.setItem('access_token', 'b1')
+		localStorage.setItem('refresh_token', 'rb')
+		const seen = []
+		const getUserInfo = () => {
+			seen.push(1)
+			return Promise.resolve({ data: { data: noPassword } })
+		}
+		const { wrapper } = mountPanel({ ...noPassword, has_password: true }, { getUserInfo })
+		await edit(wrapper, 'Password').trigger('click')
+		await wrapper.find('.late-token').trigger('click')
+		await flushPromises()
+		expect(localStorage.getItem('access_token')).toBe('b1')
+		expect(localStorage.getItem('refresh_token')).toBe('rb')
 	})
 
 	it('titles the screen "Recovery codes" while the new codes are shown, even once the account has no password', async () => {

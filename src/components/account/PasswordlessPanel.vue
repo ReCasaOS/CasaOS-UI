@@ -65,6 +65,7 @@
 <script>
 import { Field as VeeField } from 'vee-validate'
 import { passkeyUnavailable } from '@/service/passkey'
+import { sessionMark } from '@/service/session'
 import ConfirmIdentity from './ConfirmIdentity.vue'
 import RecoveryCodesList from './RecoveryCodesList.vue'
 
@@ -117,13 +118,14 @@ export default {
 			}
 			this.setBusy(true)
 			this.error = ''
+			const from = sessionMark()
 			try {
 				const res = await this.$api.users.goPasswordless({ confirmation })
 				this.codes = res.data.data.recovery_codes
 				this.step = 'codes'
 				this.$emit('codes', true)
 				// the old pair is dead: it goes up before anything else is asked of the box
-				this.$emit('token', res.data.data.token)
+				this.$emit('token', res.data.data.token, from)
 			} catch (err) {
 				this.step = 'intro'
 				this.error = err.response?.data?.message || err.message
@@ -136,9 +138,10 @@ export default {
 			}
 			this.setBusy(true)
 			this.error = ''
+			const from = sessionMark()
 			try {
 				const res = await this.$api.users.changePassword({ confirmation, password: this.password })
-				this.$emit('token', res?.data?.data?.token)
+				this.$emit('token', res?.data?.data?.token, from)
 				this.$emit('done')
 			} catch (err) {
 				this.error = err.response?.data?.message || err.message

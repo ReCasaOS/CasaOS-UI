@@ -1,4 +1,5 @@
 import { clean } from '@/components/settings/osPlan'
+import { getAccessToken } from '@/service/session'
 
 // The client of the cards that modules show on the home screens. A module is not trusted as the core is: its answer is read within 16 KiB (of
 // bytes) and 5 s, and a 401, 403 or 404 of its own is its business, so none of the shared client's interceptors (token refresh, sign-out,
@@ -62,7 +63,7 @@ const failure = (message, status, data = null) => Object.assign(new Error(messag
 async function call(method, url, body, timeout = TIMEOUT) {
 	const headers = { 'Content-Type': 'application/json' }
 	// the same header as the shared client's, read when the call is made
-	const token = localStorage.getItem('access_token')
+	const token = getAccessToken()
 	if (token)
 		headers.Authorization = token
 	const controller = new AbortController()

@@ -171,6 +171,7 @@
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import { Cropper, Preview } from 'vue-advanced-cropper'
 import { currentToken, keepUser } from '@/desktop/signedIn'
+import { getAccessToken, sameSession, saveTokens, saveUser, sessionMark } from '@/service/session'
 import ConfirmIdentity from './ConfirmIdentity.vue'
 import PasskeyPanel from './PasskeyPanel.vue'
 import PasswordlessPanel from './PasswordlessPanel.vue'
@@ -219,12 +220,13 @@ export default {
 	data() {
 		return {
 			isLoading: false,
+			gone: false,
 			// the new recovery codes are on screen (the title says so, whatever the account has now)
 			codesShown: false,
 			state: 1,
 			user: this.$store.state.user,
 			username: this.$store.state.user.username,
-			avatarUrl: `${avatarUrlPrefix}${this.$store.state.token || localStorage.getItem('access_token')}`,
+			avatarUrl: `${avatarUrlPrefix}${this.$store.state.token || getAccessToken()}`,
 			oriPassword: '',
 			password: '',
 			confirmation: '',
@@ -308,6 +310,7 @@ export default {
 		},
 	},
 	unmounted() {
+		this.gone = true
 		if (this.image.src) {
 			URL.revokeObjectURL(this.image.src)
 		}
@@ -329,11 +332,11 @@ export default {
 		},
 		setTotp(on) {
 			this.$store.commit('SET_TOTP_ENABLED', on)
-			localStorage.setItem('user', JSON.stringify(this.$store.state.user))
+			saveUser(this.$store.state.user)
 		},
 		setPasskeyCount(count) {
 			this.$store.commit('SET_PASSKEY_COUNT', count)
-			localStorage.setItem('user', JSON.stringify(this.$store.state.user))
+			saveUser(this.$store.state.user)
 		},
 		onChange({ coordinates, image, canvas }) {
 			this.result = {
@@ -386,8 +389,8 @@ export default {
 			}
 		},
 		// the old pair is dead: the new one is kept first, then the account is read again (the screen stays: the codes may be on it)
-		onToken(token) {
-			this.keepSession(token)
+		onToken(token, from) {
+			this.keepSession(token, from)
 			return this.refreshUser()
 		},
 		async saveUser() {
@@ -407,6 +410,7 @@ export default {
 
 		async savePassword() {
 			this.isLoading = true
+			const from = sessionMark()
 			try {
 				const res = await this.$api.users.changePassword({
 					old_password: this.oriPassword,
@@ -414,7 +418,7 @@ export default {
 				})
 				// The change ends every session of the account, this one too, and answers with the
 				// tokens this one goes on with. An older user service answers with the user alone.
-				this.keepSession(res?.data?.data?.token)
+				this.keepSession(res?.data?.data?.token, from)
 				this.oriPassword = ''
 				this.password = ''
 				this.confirmation = ''
@@ -428,13 +432,13 @@ export default {
 		},
 
 		// the tokens this session goes on with, once the others have ended
-		keepSession(token) {
-			if (!token) {
+		// `from`: the session mark the request began under; an answer that finds another (a sign-out, and perhaps a sign-in, in between) is not this session's
+		keepSession(token, from) {
+			// the panel is gone with the session it was opened in (a sign-out closes it): what a child panel answers late is not for the next one
+			if (!token || this.gone || (from !== undefined && !sameSession(from))) {
 				return
 			}
-			localStorage.setItem('access_token', token.access_token)
-			localStorage.setItem('refresh_token', token.refresh_token)
-			localStorage.setItem('expires_at', token.expires_at)
+			saveTokens(token)
 			this.$store.commit('SET_ACCESS_TOKEN', token.access_token)
 			this.$store.commit('SET_REFRESH_TOKEN', token.refresh_token)
 		},
@@ -445,9 +449,10 @@ export default {
 				return
 			}
 			this.isLoading = true
+			const from = sessionMark()
 			try {
 				const res = await this.$api.users.endSessions(proof)
-				this.keepSession(res?.data?.data?.token)
+				this.keepSession(res?.data?.data?.token, from)
 				this.oriPassword = ''
 				this.isLoading = false
 				this.$buefy.toast.open({ message: this.$t('The other sessions are signed out.'), type: 'is-success' })

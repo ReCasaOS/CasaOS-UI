@@ -11,6 +11,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import { forgetKey, LOGIN_PORT_KEY, LOGIN_USER_KEY } from '@/components/logsAndTerminal/terminalLogin'
 import { forgetDesktop } from '@/desktop/forget'
 import api from '@/service/api'
+import { clearSession, clearTokens, getAccessToken } from '@/service/session'
 import store from '@/store'
 import { loginStyleOf } from '@/views/loginStyle'
 import route from './route.js'
@@ -33,8 +34,7 @@ const router = createRouter({
 // The store too, not only localStorage: the message bus socket follows the
 // store's token, and one left there would keep it connected after a logout.
 function forgetTokens() {
-	localStorage.removeItem('access_token')
-	localStorage.removeItem('refresh_token')
+	clearTokens()
 	store.commit('SET_ACCESS_TOKEN', '')
 	store.commit('SET_REFRESH_TOKEN', '')
 }
@@ -83,7 +83,7 @@ router.beforeEach(async (to, from, next) => {
 		forgetTokens()
 		store.commit('CLEAR_USER')
 		localStorage.removeItem('wallpaper')
-		localStorage.removeItem('user')
+		clearSession()
 		forgetDesktop()
 		// the Terminal's last login is the signed-in person's, not the next one's
 		localStorage.removeItem(LOGIN_USER_KEY)
@@ -93,7 +93,7 @@ router.beforeEach(async (to, from, next) => {
 		return next('/login')
 	}
 
-	const accessToken = localStorage.getItem('access_token')
+	const accessToken = getAccessToken()
 	const requireAuth = to.matched.some(record => record.meta.requireAuth)
 
 	// 判断是否需要初始化

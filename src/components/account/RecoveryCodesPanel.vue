@@ -15,6 +15,7 @@
 </template>
 
 <script>
+import { sessionMark } from '@/service/session'
 import ConfirmIdentity from './ConfirmIdentity.vue'
 import RecoveryCodesList from './RecoveryCodesList.vue'
 
@@ -45,13 +46,14 @@ export default {
 			}
 			this.setBusy(true)
 			this.error = ''
+			const from = sessionMark()
 			try {
 				const res = await this.$api.users.newRecoveryCodes(proof)
 				this.codes = res.data.data.recovery_codes
 				this.$emit('codes', true)
 				// without a password the codes were the password: the other sessions ended, this one too, and goes on with this pair
 				if (res.data.data.token) {
-					this.$emit('token', res.data.data.token)
+					this.$emit('token', res.data.data.token, from)
 				}
 				this.password = ''
 			} catch (err) {

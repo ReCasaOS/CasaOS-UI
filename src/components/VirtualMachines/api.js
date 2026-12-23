@@ -1,4 +1,5 @@
 import { api } from '@/service/service.js'
+import { getAccessToken } from '@/service/session'
 // The virtual machine API (CasaOS-VirtManagement). Hand-written: a dozen routes
 // do not need a generated client.
 import { isDots } from './vms'
@@ -134,7 +135,7 @@ const vmApi = {
 	// It goes to the page's own host: in development that is the dev server,
 	// whose proxy forwards it to the box (vue.config.js).
 	consoleURL(wsProtocol, id) {
-		const token = localStorage.getItem('access_token') || ''
+		const token = getAccessToken() || ''
 		return `${wsProtocol}//${window.location.host}${PREFIX}/vms/${seg(id)}/console?token=${encodeURIComponent(token)}`
 	},
 }

@@ -357,6 +357,18 @@ describe('the desktop', { timeout: 20000 }, () => {
 		open.mockRestore()
 	})
 
+	it('opens a page of the dashboard in a tab that inherits the session', async () => {
+		const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		wrapper.vm.openTab(`${window.location.pathname}#/files`, true)
+		expect(open).toHaveBeenCalledWith(`${window.location.pathname}#/files`, '_blank')
+		// an app, even one served from the dashboard's own origin, gets no opener
+		wrapper.vm.openTab(`${window.location.origin}/docs`)
+		expect(open).toHaveBeenLastCalledWith(`${window.location.origin}/docs`, '_blank', 'noreferrer')
+		open.mockRestore()
+	})
+
 	it('opens an app in a window on the desktop', async () => {
 		const saved = { ...emptyLayout(), desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
 		const { wrapper } = mountDesktop({ saved })

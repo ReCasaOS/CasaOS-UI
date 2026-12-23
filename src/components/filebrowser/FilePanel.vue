@@ -279,16 +279,17 @@ import dropRight from 'lodash/dropRight'
 import escape from 'lodash/escape'
 import { nanoid } from 'nanoid'
 import { defineAsyncComponent } from 'vue'
-
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
+
 import MergeStorages from '@/components/Storage/MergeStorages.vue'
 // Drop
 import { sayNotInDemo } from '@/demo.js'
 import events from '@/events/events'
 import VueBreakpointMixin from '@/mixins/breakpoint'
 import { filterHiddenFiles, sortFiles } from '@/mixins/file_utils'
-
 import { mixin } from '@/mixins/mixin'
+
+import { getAccessToken } from '@/service/session'
 import { archiveFormats } from './archives'
 import EmptyHolder from './components/EmptyHolder.vue'
 
@@ -510,7 +511,7 @@ export default {
 		},
 		token() {
 			return (
-				this.$store.state.access_token || localStorage.getItem('access_token')
+				this.$store.state.access_token || getAccessToken()
 			)
 		},
 	},

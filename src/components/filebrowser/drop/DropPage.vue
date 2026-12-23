@@ -47,6 +47,7 @@ import { saveAs } from 'file-saver'
 import escape from 'lodash/escape'
 import { defineAsyncComponent } from 'vue'
 import VueBreakpointMixin from '@/mixins/breakpoint'
+import { getAccessToken } from '@/service/session'
 import { PeersManager, ServerConnection } from './Network.js'
 // import { v4 as uuidv4 } from "uuid";
 
@@ -147,7 +148,7 @@ export default {
 	methods: {
 		// Init Ws Server
 		initServer() {
-			const access_token = localStorage.getItem('access_token')
+			const access_token = getAccessToken()
 			const url = `${this.$wsProtocol}//${this.$baseURL}/v1/file/ws?token=${access_token}&peer=${this.selfId}`
 			console.log(url)
 

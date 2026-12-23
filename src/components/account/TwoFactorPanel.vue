@@ -71,6 +71,7 @@
 
 <script>
 import copy from 'clipboard-copy'
+import { sessionMark } from '@/service/session'
 import ConfirmIdentity from './ConfirmIdentity.vue'
 
 export default {
@@ -143,10 +144,11 @@ export default {
 				return
 			}
 			this.busy = true
+			const from = sessionMark()
 			try {
 				const res = await this.$api.users.enable2FA({ code: this.code })
 				this.recoveryCodes = res.data.data.recovery_codes
-				this.handOn(res)
+				this.handOn(res, from)
 				this.error = ''
 				this.$emit('change', true)
 				this.step = 'codes'
@@ -165,9 +167,10 @@ export default {
 				return
 			}
 			this.busy = true
+			const from = sessionMark()
 			try {
 				const res = await this.$api.users.disable2FA(proof)
-				this.handOn(res)
+				this.handOn(res, from)
 				this.$emit('change', false)
 				this.$emit('done')
 			} catch (err) {
@@ -181,10 +184,10 @@ export default {
 		},
 		// Turning the second factor on or off ends the other sessions, and this one goes on
 		// with the tokens of the answer. An older user service answers with none.
-		handOn(res) {
+		handOn(res, from) {
 			const token = res?.data?.data?.token
 			if (token) {
-				this.$emit('token', token)
+				this.$emit('token', token, from)
 			}
 		},
 		fail(err) {
