@@ -220,6 +220,7 @@ export default {
 	data() {
 		return {
 			isLoading: false,
+			gone: false,
 			// the new recovery codes are on screen (the title says so, whatever the account has now)
 			codesShown: false,
 			state: 1,
@@ -309,6 +310,7 @@ export default {
 		},
 	},
 	unmounted() {
+		this.gone = true
 		if (this.image.src) {
 			URL.revokeObjectURL(this.image.src)
 		}
@@ -432,7 +434,8 @@ export default {
 		// the tokens this session goes on with, once the others have ended
 		// `from`: the refresh token the request was made under; an answer that finds another one (a sign-out, and perhaps a sign-in, in between) is not this session's
 		keepSession(token, from) {
-			if (!token || (from !== undefined && getRefreshToken() !== from)) {
+			// the panel is gone with the session it was opened in (a sign-out closes it): what a child panel answers late is not for the next one
+			if (!token || this.gone || (from !== undefined && getRefreshToken() !== from)) {
 				return
 			}
 			saveTokens(token)

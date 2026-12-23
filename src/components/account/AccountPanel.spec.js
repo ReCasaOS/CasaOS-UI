@@ -62,6 +62,14 @@ describe('changing the password', () => {
 		expect(commits).toEqual([])
 	})
 
+	it('drops the tokens a child panel hands on once this panel is gone', () => {
+		const { ctx, commits } = panel(vi.fn())
+		ctx.gone = true
+		ctx.keepSession({ access_token: 'a2', refresh_token: 'r2', expires_at: 2 })
+		expect(localStorage.getItem('refresh_token')).toBe('r1')
+		expect(commits).toEqual([])
+	})
+
 	it('leaves the session as it is when an older user service answers with the user alone', async () => {
 		const { ctx, commits, save } = panel(vi.fn(() => Promise.resolve({ data: { success: 200, data: { id: 1, username: 'root' } } })))
 
