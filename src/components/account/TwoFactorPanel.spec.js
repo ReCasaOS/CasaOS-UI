@@ -111,7 +111,7 @@ describe('twoFactorPanel', () => {
 		const disable2FA = () => Promise.resolve({ data: { success: 200, data: { token } } })
 		const off = mountPanel(true, { disable2FA })
 		await fill(off, 'secret')
-		expect(off.emitted('token')).toEqual([[token, null]])
+		expect(off.emitted('token')).toEqual([[token, 0]])
 		off.unmount()
 
 		const setup2FA = () => Promise.resolve({ data: { success: 200, data: { secret: 'ABC', otpauth_url: 'otpauth://x' } } })
@@ -119,7 +119,7 @@ describe('twoFactorPanel', () => {
 		const on = mountPanel(false, { setup2FA, enable2FA })
 		await fill(on, 'secret')
 		await fill(on, '123456')
-		expect(on.emitted('token')).toEqual([[token, null]])
+		expect(on.emitted('token')).toEqual([[token, 0]])
 		on.unmount()
 	})
 

@@ -26,6 +26,20 @@ function forget(storage, keys) {
 	} catch {}
 }
 
+// Which session this page is in: it moves on at a sign-in and at a sign-out (here, or in another tab
+// of the device), never at a refresh. A request keeps the mark it began under, and its answer is the
+// session's only if the mark is still the same (a refresh in between moves the tokens, not the session).
+let mark = 0
+export const sessionMark = () => mark
+export const sameSession = from => from === mark
+try {
+	globalThis.addEventListener?.('storage', (event) => {
+		// another tab signed out (its tokens went): whoever signs in next is another session
+		if (event.storageArea === globalThis.localStorage && ['access_token', 'refresh_token'].includes(event.key) && event.newValue === null)
+			mark++
+	})
+} catch {}
+
 export const getAccessToken = () => home().getItem('access_token')
 export const getRefreshToken = () => home().getItem('refresh_token')
 
@@ -41,6 +55,7 @@ export function getUser() {
 // A new sign-in. `keep` false puts it in this tab only, and a session kept before on this device is
 // ended, so the one that is read is the one just made.
 export function startSession(token, user, keep = true) {
+	mark++
 	const [to, other] = keep ? [globalThis.localStorage, globalThis.sessionStorage] : [globalThis.sessionStorage, globalThis.localStorage]
 	forget(other, KEYS)
 	TOKENS.forEach(key => to.setItem(key, token[key]))
@@ -67,16 +82,19 @@ export function saveUser(user) {
 
 // the tokens only: the account stays, the login page offers its name again
 export function clearTokens() {
+	mark++
 	forget(globalThis.sessionStorage, TOKENS)
 	forget(globalThis.localStorage, TOKENS)
 }
 
 // the tab's own session only: the device's belongs to the other tabs too
 export function clearTabSession() {
+	mark++
 	forget(globalThis.sessionStorage, KEYS)
 }
 
 export function clearSession() {
+	mark++
 	forget(globalThis.sessionStorage, KEYS)
 	forget(globalThis.localStorage, KEYS)
 }

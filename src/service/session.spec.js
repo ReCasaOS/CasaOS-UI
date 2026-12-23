@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { clearSession, clearTabSession, clearTokens, getAccessToken, getRefreshToken, getUser, saveTokens, saveUser, startSession } from '@/service/session'
+import { clearSession, clearTabSession, clearTokens, getAccessToken, getRefreshToken, getUser, sameSession, saveTokens, saveUser, sessionMark, startSession } from '@/service/session'
 
 const token = { access_token: 'a', refresh_token: 'r', expires_at: 1 }
 const user = { username: 'root' }
@@ -50,6 +50,24 @@ describe('the sign-in session', () => {
 		saveTokens({ access_token: 'a3', refresh_token: 'r3', expires_at: 3 })
 		expect(localStorage.getItem('access_token')).toBe('a3')
 		expect(sessionStorage.length).toBe(0)
+	})
+
+	it('tells a refresh from a change of session', () => {
+		startSession(token, user)
+		const from = sessionMark()
+		saveTokens({ access_token: 'a2', refresh_token: 'r2', expires_at: 2 })
+		expect(sameSession(from)).toBe(true)
+		clearSession()
+		expect(sameSession(from)).toBe(false)
+		const again = sessionMark()
+		startSession(token, user)
+		expect(sameSession(again)).toBe(false)
+	})
+
+	it('moves on when another tab signs out', () => {
+		const from = sessionMark()
+		window.dispatchEvent(Object.assign(new Event('storage'), { storageArea: localStorage, key: 'refresh_token', newValue: null }))
+		expect(sameSession(from)).toBe(false)
 	})
 
 	it('takes no late answer of a session that has ended', () => {

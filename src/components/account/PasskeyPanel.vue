@@ -71,7 +71,7 @@
 
 <script>
 import { createPasskey, isBrowserError, isCancel, passkeyUnavailable } from '@/service/passkey'
-import { getRefreshToken } from '@/service/session'
+import { sessionMark } from '@/service/session'
 import ConfirmIdentity from './ConfirmIdentity.vue'
 
 export default {
@@ -231,7 +231,7 @@ export default {
 				return
 			}
 			this.busy = true
-			const from = getRefreshToken()
+			const from = sessionMark()
 			try {
 				const res = await this.$api.users.deletePasskey(this.target.id, proof)
 				this.passkeys = this.passkeys.filter(p => p.id !== this.target.id)

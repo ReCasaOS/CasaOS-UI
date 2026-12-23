@@ -4,6 +4,7 @@ import Buefy from 'buefy'
 import { describe, expect, it, vi } from 'vitest'
 import RecoveryCodesPanel from '@/components/account/RecoveryCodesPanel.vue'
 import i18n from '@/plugins/i18n'
+import { clearSession, sameSession, saveTokens, startSession } from '@/service/session'
 
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
 
@@ -36,8 +37,29 @@ describe('recoveryCodesPanel', () => {
 		const wrapper = mountPanel(newRecoveryCodes)
 		await wrapper.find('.stub-confirm').trigger('click')
 		await flushPromises()
-		expect(wrapper.emitted('token')).toEqual([[token, null]])
+		expect(wrapper.emitted('token')).toEqual([[token, 0]])
 		expect(wrapper.find('pre').text()).toBe(codes.join('\n'))
+	})
+
+	// the answer is told with the session mark its request began under: the account panel keeps the pair only if the mark is still the page's
+	it('marks the pair with the session the request began under', async () => {
+		const token = { access_token: 'a2', refresh_token: 'r2', expires_at: 2 }
+		const run = async (during) => {
+			const wrapper = mountPanel(vi.fn(() => {
+				during()
+				return Promise.resolve({ data: { data: { recovery_codes: codes, token } } })
+			}))
+			await wrapper.find('.stub-confirm').trigger('click')
+			await flushPromises()
+			return wrapper.emitted('token').at(-1)[1]
+		}
+		const refreshed = await run(() => saveTokens({ access_token: 'ar', refresh_token: 'rr', expires_at: 9 }))
+		expect(sameSession(refreshed)).toBe(true)
+		const replaced = await run(() => {
+			clearSession()
+			startSession({ access_token: 'b1', refresh_token: 'rb', expires_at: 1 }, { username: 'b' })
+		})
+		expect(sameSession(replaced)).toBe(false)
 	})
 
 	it('confirms, then shows the new codes once', async () => {

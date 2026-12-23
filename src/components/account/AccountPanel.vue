@@ -171,7 +171,7 @@
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import { Cropper, Preview } from 'vue-advanced-cropper'
 import { currentToken, keepUser } from '@/desktop/signedIn'
-import { getAccessToken, getRefreshToken, saveTokens, saveUser } from '@/service/session'
+import { getAccessToken, sameSession, saveTokens, saveUser, sessionMark } from '@/service/session'
 import ConfirmIdentity from './ConfirmIdentity.vue'
 import PasskeyPanel from './PasskeyPanel.vue'
 import PasswordlessPanel from './PasswordlessPanel.vue'
@@ -410,7 +410,7 @@ export default {
 
 		async savePassword() {
 			this.isLoading = true
-			const from = getRefreshToken()
+			const from = sessionMark()
 			try {
 				const res = await this.$api.users.changePassword({
 					old_password: this.oriPassword,
@@ -432,10 +432,10 @@ export default {
 		},
 
 		// the tokens this session goes on with, once the others have ended
-		// `from`: the refresh token the request was made under; an answer that finds another one (a sign-out, and perhaps a sign-in, in between) is not this session's
+		// `from`: the session mark the request began under; an answer that finds another (a sign-out, and perhaps a sign-in, in between) is not this session's
 		keepSession(token, from) {
 			// the panel is gone with the session it was opened in (a sign-out closes it): what a child panel answers late is not for the next one
-			if (!token || this.gone || (from !== undefined && getRefreshToken() !== from)) {
+			if (!token || this.gone || (from !== undefined && !sameSession(from))) {
 				return
 			}
 			saveTokens(token)
@@ -449,7 +449,7 @@ export default {
 				return
 			}
 			this.isLoading = true
-			const from = getRefreshToken()
+			const from = sessionMark()
 			try {
 				const res = await this.$api.users.endSessions(proof)
 				this.keepSession(res?.data?.data?.token, from)

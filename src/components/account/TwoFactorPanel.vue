@@ -71,7 +71,7 @@
 
 <script>
 import copy from 'clipboard-copy'
-import { getRefreshToken } from '@/service/session'
+import { sessionMark } from '@/service/session'
 import ConfirmIdentity from './ConfirmIdentity.vue'
 
 export default {
@@ -144,7 +144,7 @@ export default {
 				return
 			}
 			this.busy = true
-			const from = getRefreshToken()
+			const from = sessionMark()
 			try {
 				const res = await this.$api.users.enable2FA({ code: this.code })
 				this.recoveryCodes = res.data.data.recovery_codes
@@ -167,7 +167,7 @@ export default {
 				return
 			}
 			this.busy = true
-			const from = getRefreshToken()
+			const from = sessionMark()
 			try {
 				const res = await this.$api.users.disable2FA(proof)
 				this.handOn(res, from)

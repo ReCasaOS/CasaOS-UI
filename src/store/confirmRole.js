@@ -1,12 +1,12 @@
-import { getRefreshToken, saveUser } from '@/service/session'
+import { sameSession, saveUser, sessionMark } from '@/service/session'
 // A page on a tab of its own has no top bar to ask who the account is: it asks the server, as the top bar does, and the
 // store follows the answer. No answer leaves the role stored at sign-in, unconfirmed.
 export async function confirmRole(api, store) {
-	const from = getRefreshToken()
+	const from = sessionMark()
 	try {
 		const user = (await api.users.getUserInfo()).data.data
 		// the answer of a session that has ended, or been replaced, is not this one's
-		if (getRefreshToken() !== from)
+		if (!sameSession(from))
 			return
 		store.commit('SET_USER', user)
 		saveUser(user)

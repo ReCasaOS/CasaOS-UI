@@ -15,7 +15,7 @@
 </template>
 
 <script>
-import { getRefreshToken } from '@/service/session'
+import { sessionMark } from '@/service/session'
 import ConfirmIdentity from './ConfirmIdentity.vue'
 import RecoveryCodesList from './RecoveryCodesList.vue'
 
@@ -46,7 +46,7 @@ export default {
 			}
 			this.setBusy(true)
 			this.error = ''
-			const from = getRefreshToken()
+			const from = sessionMark()
 			try {
 				const res = await this.$api.users.newRecoveryCodes(proof)
 				this.codes = res.data.data.recovery_codes
