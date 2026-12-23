@@ -187,7 +187,7 @@ describe('passkeyPanel', () => {
 		await wrapper.findAll('button.button').at(-1).trigger('click')
 		await flushPromises()
 		expect(deletePasskey).toHaveBeenCalledWith(1, { password: 'secret' })
-		expect(wrapper.emitted('token')).toEqual([[token]])
+		expect(wrapper.emitted('token')).toEqual([[token, null]])
 		expect(wrapper.findAll('.passkey-item')).toHaveLength(1)
 		expect(wrapper.emitted('change').at(-1)).toEqual([1])
 	})

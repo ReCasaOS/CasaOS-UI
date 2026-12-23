@@ -71,6 +71,7 @@
 
 <script>
 import { createPasskey, isBrowserError, isCancel, passkeyUnavailable } from '@/service/passkey'
+import { getRefreshToken } from '@/service/session'
 import ConfirmIdentity from './ConfirmIdentity.vue'
 
 export default {
@@ -230,6 +231,7 @@ export default {
 				return
 			}
 			this.busy = true
+			const from = getRefreshToken()
 			try {
 				const res = await this.$api.users.deletePasskey(this.target.id, proof)
 				this.passkeys = this.passkeys.filter(p => p.id !== this.target.id)
@@ -237,7 +239,7 @@ export default {
 				// deleting a way in ends the other sessions; this one goes on with the new pair
 				const token = res?.data?.data?.token
 				if (token) {
-					this.$emit('token', token)
+					this.$emit('token', token, from)
 				}
 				this.backToList()
 			} catch (err) {

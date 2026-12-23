@@ -36,7 +36,7 @@ describe('recoveryCodesPanel', () => {
 		const wrapper = mountPanel(newRecoveryCodes)
 		await wrapper.find('.stub-confirm').trigger('click')
 		await flushPromises()
-		expect(wrapper.emitted('token')).toEqual([[token]])
+		expect(wrapper.emitted('token')).toEqual([[token, null]])
 		expect(wrapper.find('pre').text()).toBe(codes.join('\n'))
 	})
 

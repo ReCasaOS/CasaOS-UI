@@ -389,8 +389,8 @@ export default {
 			}
 		},
 		// the old pair is dead: the new one is kept first, then the account is read again (the screen stays: the codes may be on it)
-		onToken(token) {
-			this.keepSession(token)
+		onToken(token, from) {
+			this.keepSession(token, from)
 			return this.refreshUser()
 		},
 		async saveUser() {
