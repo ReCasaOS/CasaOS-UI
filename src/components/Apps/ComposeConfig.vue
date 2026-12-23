@@ -1030,8 +1030,9 @@ export default {
 			if (given)
 				return this.$t('Given by the file ({path})', { path: given })
 			let name = (info.cards || []).map(card => card.name).join(', ') || 'GPU'
-			if (service.gpu && service.nvidiaCard) {
-				const chosen = info.nvidia?.cards?.find(card => card.uuid === service.nvidiaCard)
+			// no list (older box, silent driver) says nothing about the chosen card
+			if (service.gpu && service.nvidiaCard && Array.isArray(info.nvidia?.cards)) {
+				const chosen = info.nvidia.cards.find(card => card.uuid === service.nvidiaCard)
 				if (!chosen)
 					return this.$t('The chosen NVIDIA card is not on this box. The app runs without it.')
 				name = this.nvidiaCardLabel(chosen)

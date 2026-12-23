@@ -237,8 +237,14 @@ describe('the "Use the GPU" switch of a service', () => {
 			expect(select().element.value).toBe('GPU-zzzz')
 			expect(options()).toContain('GPU-zzzz — not on this box')
 			expect(status().text()).toBe('The chosen NVIDIA card is not on this box. The app runs without it.')
-			await wrapper.setProps({ gpuInfo: box({ cards: undefined, choosable: undefined }) })
-			expect(status().text()).toBe('The chosen NVIDIA card is not on this box. The app runs without it.')
+		})
+
+		it('keeps the line of the box when the answer has no card list', async () => {
+			await open(box({ cards: undefined, choosable: undefined }, { jellyfin: { state: 'active' } }), chosen('GPU-bbbb'))
+			expect(status().text()).toBe('Intel UHD 630 — in use')
+			expect(select().exists()).toBe(false)
+			await wrapper.setProps({ gpuInfo: { cards: [card], usable: true } })
+			expect(status().text()).toBe('Intel UHD 630')
 		})
 
 		it('names the chosen card on the status line', async () => {
