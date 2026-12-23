@@ -47,6 +47,8 @@ async function needInit() {
 		const userStatusRes = await api.users.getUserStatus()
 		// the status says which login page to show, so the login page needs no call of its own
 		store.commit('SET_LOGIN_STYLE', loginStyleOf(userStatusRes))
+		// and whether the login page offers to keep the session (CasaOS#394)
+		store.commit('SET_SESSION_ENDS_WITH_BROWSER', userStatusRes?.data?.data?.session_ends_with_browser === true)
 		if (userStatusRes.data.success === 200 && !userStatusRes.data.data.initialized) {
 			store.commit('SET_NEED_INITIALIZATION', true)
 			store.commit('SET_INIT_KEY', userStatusRes.data.data.key)

@@ -43,7 +43,7 @@
 									@keyup.enter="handleSubmit(submit)"></b-input>
 							</b-field>
 						</VeeField>
-						<b-checkbox v-model="keepSignedIn" class="keep-signed-in">{{ $t('Keep me signed in on this device') }}</b-checkbox>
+						<b-checkbox v-if="!endsWithBrowser" v-model="keepSignedIn" class="keep-signed-in">{{ $t('Keep me signed in on this device') }}</b-checkbox>
 					</div>
 					<b-button :aria-label="$t('Login')" :disabled="!username || !(recoveryLogin ? recoveryCode : password)" :loading="signingIn" :title="$t('Login')"
 						class="login-go" icon-left="chevron-right" rounded @click="handleSubmit(submit)" />
@@ -107,7 +107,7 @@
 							type="password" @keyup.enter="handleSubmit(submit)"></b-input>
 					</b-field>
 				</VeeField>
-				<b-checkbox v-model="keepSignedIn" class="keep-signed-in mt-4">{{ $t('Keep me signed in on this device') }}</b-checkbox>
+				<b-checkbox v-if="!endsWithBrowser" v-model="keepSignedIn" class="keep-signed-in mt-4">{{ $t('Keep me signed in on this device') }}</b-checkbox>
 				<b-button class="mt-5" expanded rounded type="is-primary" @click="handleSubmit(submit)">{{ $t('Login') }}
 				</b-button>
 				<b-button v-if="passkeyOk" :disabled="signingIn" native-type="button" class="passkey-login mt-3" expanded icon-left="key" rounded
@@ -189,6 +189,14 @@ export default {
 		loginStyle() {
 			return this.$store?.state?.loginStyle || 'classic'
 		},
+		// the box ends every session with the browser: there is nothing to choose
+		endsWithBrowser() {
+			return this.$store?.state?.sessionEndsWithBrowser === true
+		},
+		// what every sign-in tells the box, and where the session is kept
+		remember() {
+			return this.keepSignedIn && !this.endsWithBrowser
+		},
 	},
 	beforeMount() {
 		this.username = getUser()?.username || ''
@@ -218,7 +226,7 @@ export default {
 		async signInWithRecoveryCode() {
 			this.signingIn = true
 			try {
-				const res = await this.$api.users.recoveryLogin({ username: this.username, recovery_code: this.recoveryCode })
+				const res = await this.$api.users.recoveryLogin({ username: this.username, recovery_code: this.recoveryCode, remember: this.remember })
 				const data = res.data.data
 				if (data.recovery_codes) {
 					// the session is kept first: a tab closed over the codes loses no sign-in
@@ -241,7 +249,7 @@ export default {
 		async login() {
 			this.signingIn = true
 			try {
-				const userRes = await this.$api.users.login(this.username, this.password)
+				const userRes = await this.$api.users.login(this.username, this.password, this.remember)
 				if (userRes.data.success === 10014) {
 					this.preAuth = userRes.data.data
 					this.code = ''
@@ -272,7 +280,7 @@ export default {
 				const begin = await this.$api.users.passkeyLoginBegin()
 				const { ceremony, options } = begin.data.data
 				const credential = await getPasskey(options)
-				const res = await this.$api.users.passkeyLoginFinish({ ceremony, credential })
+				const res = await this.$api.users.passkeyLoginFinish({ ceremony, credential, remember: this.remember })
 				await this.finishLogin(res.data.data)
 			} catch (err) {
 				if (isCancel(err)) {
@@ -309,6 +317,7 @@ export default {
 			}
 			const body = { pre_auth_token: this.preAuth.pre_auth_token }
 			body[this.useRecovery ? 'recovery_code' : 'code'] = this.code
+			body.remember = this.remember
 			this.signingIn = true
 			try {
 				const res = await this.$api.users.verify2FA(body)
@@ -350,7 +359,7 @@ export default {
 		},
 		keepSignIn(data) {
 			// one box for password, passkey and 2FA: they all end here
-			startSession(data.token, data.user, this.keepSignedIn)
+			startSession(data.token, data.user, this.remember)
 
 			this.$store.commit('SET_USER', data.user)
 			this.$store.commit('SET_ACCESS_TOKEN', data.token.access_token)

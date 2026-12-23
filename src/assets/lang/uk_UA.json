@@ -5159,5 +5159,6 @@
   "Unreachable since {time}": "Недоступно з {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Адресу перевіряє пристрій, а не ваш браузер: за VPN або локальним DNS, з вимогою входу (401/403) або на самому пристрої (localhost) вона може здаватися недоступною.",
   "Watched in Settings": "Відстежується в Налаштуваннях",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} досі під наглядом. Видаліть її в «Налаштування → Моніторинг адрес»."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} досі під наглядом. Видаліть її в «Налаштування → Моніторинг адрес».",
+  "End the session when the browser closes": "Завершувати сеанс під час закриття браузера"
 }

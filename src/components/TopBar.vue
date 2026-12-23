@@ -480,6 +480,25 @@
 												</div>
 											</div>
 											<!-- Beta login page Switch End -->
+
+											<!-- Session ends with the browser Switch Start: for the whole box, the admin's as the box refuses it to the others -->
+											<div v-if="$store.getters.isAdmin"
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('sessionEndsWithBrowser') }">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="logout-variant" size="is-20" />
+													{{ $t("End the session when the browser closes") }}
+												</div>
+												<div>
+													<b-field>
+														<b-switch v-model="sessionEndsWithBrowser"
+															:disabled="sessionEndsWithBrowserSaving"
+															class="is-flex-direction-row-reverse mr-0 _small"
+															type="is-dark"
+															@update:model-value="setSessionEndsWithBrowser" />
+													</b-field>
+												</div>
+											</div>
+											<!-- Session ends with the browser Switch End -->
 										</div>
 									</div>
 									<div class="_settings-card">
@@ -1308,6 +1327,9 @@ export default {
 			// to read barData with); the router read it from the status already
 			loginBeta: this.$store.state.loginStyle === 'beta',
 			loginBetaSaving: false,
+			// the box's: GET /v1/users/status said it before this page opened
+			sessionEndsWithBrowser: this.$store.state.sessionEndsWithBrowser === true,
+			sessionEndsWithBrowserSaving: false,
 			// Appearance: kept in localStorage, never in barData - the login page
 			// needs it before any user exists, and the server copy would overwrite it.
 			theme: readThemePreference(),
@@ -1534,6 +1556,23 @@ export default {
 				})
 			} finally {
 				this.loginBetaSaving = false
+			}
+		},
+		// Whether the box ends every session it opens with the browser (CasaOS#394); a box that
+		// refuses keeps the switch where it was. The sessions already open go on as they were.
+		async setSessionEndsWithBrowser(value) {
+			this.sessionEndsWithBrowserSaving = true
+			try {
+				await this.$api.users.setSessionEndsWithBrowser(value)
+				this.$store.commit('SET_SESSION_ENDS_WITH_BROWSER', value)
+			} catch {
+				this.sessionEndsWithBrowser = !value
+				this.$buefy.toast.open({
+					message: this.$t('The setting could not be changed'),
+					type: 'is-danger',
+				})
+			} finally {
+				this.sessionEndsWithBrowserSaving = false
 			}
 		},
 		async saveData() {
