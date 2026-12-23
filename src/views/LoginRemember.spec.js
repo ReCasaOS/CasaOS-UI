@@ -111,6 +111,29 @@ describe.each(['beta', 'classic'])('the choice, on the %s page', (style) => {
 		wrapper.unmount()
 	})
 
+	// two sign-ins at once: each one's session goes where its own request said
+	it('keeps the choice of each sign-in, even when two overlap', async () => {
+		const answers = []
+		const login = vi.fn(() => new Promise((resolve, reject) => {
+			answers.push({ resolve, reject })
+		}))
+		const { wrapper } = mountStyled(style, { login })
+		await box(wrapper).setValue(false)
+		await fill(wrapper)
+		const first = wrapper.vm.login()
+		const second = wrapper.vm.login()
+		answers[0].reject(new Error('502'))
+		await first
+		await box(wrapper).setValue(true)
+		answers[1].resolve({ data: { success: 200, data: session } })
+		await second
+		await flushPromises()
+		expect(login).toHaveBeenNthCalledWith(2, 'root', 'secret', false)
+		expect(sessionStorage.getItem('access_token')).toBe('a')
+		expect(localStorage.getItem('access_token')).toBe(null)
+		wrapper.unmount()
+	})
+
 	// the box ends every session with the browser: there is nothing to choose
 	it('is not offered when the box ends every session with the browser', async () => {
 		const { wrapper, users } = mountStyled(style, {}, { sessionEndsWithBrowser: true })
