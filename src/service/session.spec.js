@@ -70,6 +70,35 @@ describe('the sign-in session', () => {
 		expect(sameSession(from)).toBe(false)
 	})
 
+	const otherTab = (key, newValue) => window.dispatchEvent(Object.assign(new Event('storage'), { storageArea: localStorage, key, newValue }))
+
+	it('does not move for another tab\'s sign-out when this tab\'s session is its own', () => {
+		sessionStorage.setItem('access_token', 'tab')
+		const from = sessionMark()
+		otherTab('refresh_token', null)
+		expect(sameSession(from)).toBe(true)
+	})
+
+	it('moves when another tab signs in and overwrites the device\'s tokens, not when it only refreshes them', () => {
+		startSession(token, user)
+		const from = sessionMark()
+		otherTab('refresh_token', 'r-refreshed')
+		otherTab('access_token', 'a-refreshed')
+		expect(sameSession(from)).toBe(true)
+		otherTab('session_gen', 'x1')
+		expect(sameSession(from)).toBe(false)
+	})
+
+	it('writes a new generation at each sign-in kept on the device, and none for a tab\'s own', () => {
+		startSession(token, user)
+		const first = localStorage.getItem('session_gen')
+		startSession(token, user)
+		expect(localStorage.getItem('session_gen')).not.toBe(first)
+		localStorage.clear()
+		startSession(token, user, false)
+		expect(localStorage.getItem('session_gen')).toBeNull()
+	})
+
 	it('takes no late answer of a session that has ended', () => {
 		startSession(token, user, false)
 		clearSession()

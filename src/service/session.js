@@ -5,7 +5,8 @@
 // Nothing else of this app goes through here (language, wallpaper... stay in localStorage).
 
 const TOKENS = ['access_token', 'refresh_token', 'expires_at']
-const KEYS = [...TOKENS, 'user']
+// session_gen: written at each sign-in kept on the device, so another tab can tell a sign-in from a refresh
+const KEYS = [...TOKENS, 'user', 'session_gen']
 
 function has(storage) {
 	try {
@@ -34,8 +35,11 @@ export const sessionMark = () => mark
 export const sameSession = from => from === mark
 try {
 	globalThis.addEventListener?.('storage', (event) => {
-		// another tab signed out (its tokens went): whoever signs in next is another session
-		if (event.storageArea === globalThis.localStorage && ['access_token', 'refresh_token'].includes(event.key) && event.newValue === null)
+		// A tab with a session of its own is not concerned by the device's. For the device's: another tab
+		// signed out (its tokens went) or signed in (a new generation; a refresh rewrites the tokens only).
+		if (event.storageArea !== globalThis.localStorage || has(globalThis.sessionStorage))
+			return
+		if (event.key === 'session_gen' || (['access_token', 'refresh_token'].includes(event.key) && event.newValue === null))
 			mark++
 	})
 } catch {}
@@ -58,6 +62,8 @@ export function startSession(token, user, keep = true) {
 	mark++
 	const [to, other] = keep ? [globalThis.localStorage, globalThis.sessionStorage] : [globalThis.sessionStorage, globalThis.localStorage]
 	forget(other, KEYS)
+	if (keep)
+		to.setItem('session_gen', `${Date.now()}-${Math.random()}`)
 	TOKENS.forEach(key => to.setItem(key, token[key]))
 	to.setItem('user', JSON.stringify(user))
 }
