@@ -361,8 +361,11 @@ describe('the desktop', { timeout: 20000 }, () => {
 		const open = vi.spyOn(window, 'open').mockImplementation(() => null)
 		const { wrapper } = mountDesktop()
 		await flushPromises()
-		wrapper.vm.openTab(`${window.location.pathname}#/files`)
+		wrapper.vm.openTab(`${window.location.pathname}#/files`, true)
 		expect(open).toHaveBeenCalledWith(`${window.location.pathname}#/files`, '_blank')
+		// an app, even one served from the dashboard's own origin, gets no opener
+		wrapper.vm.openTab(`${window.location.origin}/docs`)
+		expect(open).toHaveBeenLastCalledWith(`${window.location.origin}/docs`, '_blank', 'noreferrer')
 		open.mockRestore()
 	})
 

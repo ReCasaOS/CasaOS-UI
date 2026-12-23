@@ -1277,21 +1277,15 @@ export default {
 			})
 			this.change({ ...this.layout, desktop: { items } })
 		},
-		isOwnPage(url) {
-			try {
-				return new URL(url, window.location.href).origin === window.location.origin
-			} catch {
-				return false
-			}
-		},
-		openTab(url) {
+		// page: one of the dashboard's own pages (never an app, whatever its address)
+		openTab(url, page = false) {
 			// the public demo runs no app: only its own pages open
 			if (this.$demo && new URL(url, window.location.href).origin !== window.location.origin) {
 				return sayNotInDemo()
 			}
 			// The dashboard's own pages keep the opener, so the browser copies the tab's session into the new tab (a session
 			// not kept on this device lives there); an app, from another origin, gets nothing of it.
-			if (this.isOwnPage(url)) {
+			if (page) {
 				return window.open(url, '_blank')
 			}
 			window.open(url, '_blank', 'noreferrer')

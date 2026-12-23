@@ -16,7 +16,7 @@ import socketPlugin, { connectBus } from '@/plugins/socket.js'
 import router from '@/router'
 import api from '@/service/api.js'
 import openAPI from '@/service/index.js'
-import { getUser } from '@/service/session'
+import { clearSession, getUser } from '@/service/session'
 import store from '@/store'
 import { clearMockSession, seedMockSession } from '../mock/session.js'
 import { DEMO } from './demo.js'
@@ -69,12 +69,15 @@ app.config.globalProperties.$messageBus = messageBus
 // bus: the socket.io client of the box's message bus, or the demo's stand-in
 function start(bus) {
 	if (import.meta.env.VUE_APP_MOCK === '1') {
+		// a real session of this tab would be read before the mock one
+		clearSession()
 		seedMockSession()
 		// the store read the account before the session was seeded: the router's guards read it from there
 		const user = getUser()
 		user && store.commit('SET_USER', user)
 	} else {
 		clearMockSession()
+		clearMockSession(sessionStorage)
 	}
 	app.use(socketPlugin, bus)
 	app.use(router)

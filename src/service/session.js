@@ -47,13 +47,21 @@ export function startSession(token, user, keep = true) {
 	to.setItem('user', JSON.stringify(user))
 }
 
+// A late answer of a session that has ended (a logout in between) writes nothing: it would bring
+// back, on the device, a session the person chose not to keep.
+const signedIn = () => Boolean(getAccessToken() || getRefreshToken())
+
 // A refresh: the new tokens go where the session already is.
 export function saveTokens(token) {
+	if (!signedIn())
+		return
 	const storage = home()
 	TOKENS.forEach(key => storage.setItem(key, token[key]))
 }
 
 export function saveUser(user) {
+	if (!signedIn())
+		return
 	home().setItem('user', JSON.stringify(user))
 }
 

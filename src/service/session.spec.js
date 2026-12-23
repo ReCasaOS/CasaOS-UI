@@ -52,6 +52,14 @@ describe('the sign-in session', () => {
 		expect(sessionStorage.length).toBe(0)
 	})
 
+	it('takes no late answer of a session that has ended', () => {
+		startSession(token, user, false)
+		clearSession()
+		saveTokens({ access_token: 'late', refresh_token: 'late', expires_at: 9 })
+		saveUser({ username: 'late' })
+		expect(localStorage.length + sessionStorage.length).toBe(0)
+	})
+
 	it('is cleared from both storages', () => {
 		localStorage.setItem('access_token', 'a')
 		localStorage.setItem('user', '{}')
