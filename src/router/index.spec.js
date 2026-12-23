@@ -51,6 +51,20 @@ describe('forgetting the session', () => {
 		expect(store.state.refresh_token).toBe('')
 	})
 
+	it('clears a session that was not kept, in the tab, as well', async () => {
+		signedIn()
+		sessionStorage.setItem('access_token', 'tab')
+		sessionStorage.setItem('refresh_token', 'tab')
+		sessionStorage.setItem('user', '{}')
+
+		await router.push('/logout')
+
+		for (const key of ['access_token', 'refresh_token', 'user'])
+			expect(sessionStorage.getItem(key)).toBeNull()
+		expect(localStorage.getItem('access_token')).toBeNull()
+		expect(localStorage.getItem('user')).toBeNull()
+	})
+
 	it('forgets the key the Terminal kept for this tab', async () => {
 		signedIn()
 		keepKey({ user: 'ubuntu', port: 22, privateKey: 'k', passphrase: 'p', name: 'id.ppk' })

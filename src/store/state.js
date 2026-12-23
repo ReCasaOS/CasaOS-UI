@@ -2,6 +2,7 @@ import { readNetInterface } from '@/components/dashboard/netInterface'
 import { getDefaultWallpaperPath } from '@/components/wallpaper/wallpaperUtils'
 import { desktopSceneKey } from '@/desktop/forget'
 import { readAppLaunchPreference } from '@/mixins/app/appLaunchPreference'
+import { getUser } from '@/service/session'
 import { cachedLoginStyle } from '@/views/loginStyle'
 
 const appLaunch = readAppLaunchPreference()
@@ -9,7 +10,7 @@ const appLaunch = readAppLaunchPreference()
 // The account stored at sign-in, so the role is known before the first render. Anything unreadable is no role at all.
 function storedUser() {
 	try {
-		const user = JSON.parse(localStorage.getItem('user'))
+		const user = getUser()
 		return user && typeof user === 'object' && !Array.isArray(user) ? user : {}
 	} catch {
 		return {}

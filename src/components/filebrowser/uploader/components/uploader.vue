@@ -15,6 +15,7 @@
 <script>
 import escape from 'lodash/escape'
 import Uploader from 'simple-uploader.js'
+import { getAccessToken } from '@/service/session'
 import { kebabCase } from '../common/utils'
 import UploaderBtn from './btn.vue'
 import UploaderDrop from './drop.vue'
@@ -93,7 +94,7 @@ export default {
 			this.fileList = this.uploader.fileList
 			this.$api.sys.getVersion().then((res) => {
 				if (this.autoStart && res.status === 200) {
-					this.uploader.opts.headers.Authorization = this.$store.state.access_token || localStorage.getItem('access_token')
+					this.uploader.opts.headers.Authorization = this.$store.state.access_token || getAccessToken()
 					this.uploader.upload()
 				}
 			})

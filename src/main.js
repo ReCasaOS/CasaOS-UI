@@ -16,6 +16,7 @@ import socketPlugin, { connectBus } from '@/plugins/socket.js'
 import router from '@/router'
 import api from '@/service/api.js'
 import openAPI from '@/service/index.js'
+import { getUser } from '@/service/session'
 import store from '@/store'
 import { clearMockSession, seedMockSession } from '../mock/session.js'
 import { DEMO } from './demo.js'
@@ -70,7 +71,7 @@ function start(bus) {
 	if (import.meta.env.VUE_APP_MOCK === '1') {
 		seedMockSession()
 		// the store read the account before the session was seeded: the router's guards read it from there
-		const user = JSON.parse(localStorage.getItem('user') || 'null')
+		const user = getUser()
 		user && store.commit('SET_USER', user)
 	} else {
 		clearMockSession()

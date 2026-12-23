@@ -1,0 +1,69 @@
+// The sign-in session (access_token, refresh_token, expires_at, user): the one place that reads,
+// writes and clears it. A kept session lives in localStorage (it outlives the browser); one the
+// person chose not to keep lives in sessionStorage (closing the tab or window ends it, a reload
+// does not). The session is wherever the tokens are: sessionStorage first, then localStorage.
+// Nothing else of this app goes through here (language, wallpaper... stay in localStorage).
+
+const TOKENS = ['access_token', 'refresh_token', 'expires_at']
+const KEYS = [...TOKENS, 'user']
+
+function has(storage) {
+	try {
+		return Boolean(storage.getItem('access_token') || storage.getItem('refresh_token'))
+	} catch {
+		return false
+	}
+}
+
+// where the session is now: the tab's own when it holds one, else the device's
+function home() {
+	return has(globalThis.sessionStorage) ? globalThis.sessionStorage : globalThis.localStorage
+}
+
+function forget(storage, keys) {
+	try {
+		keys.forEach(key => storage.removeItem(key))
+	} catch {}
+}
+
+export const getAccessToken = () => home().getItem('access_token')
+export const getRefreshToken = () => home().getItem('refresh_token')
+
+// the account stored at sign-in; null when there is none or it is unreadable
+export function getUser() {
+	try {
+		return JSON.parse(home().getItem('user'))
+	} catch {
+		return null
+	}
+}
+
+// A new sign-in. `keep` false puts it in this tab only, and a session kept before on this device is
+// ended, so the one that is read is the one just made.
+export function startSession(token, user, keep = true) {
+	const [to, other] = keep ? [globalThis.localStorage, globalThis.sessionStorage] : [globalThis.sessionStorage, globalThis.localStorage]
+	forget(other, KEYS)
+	TOKENS.forEach(key => to.setItem(key, token[key]))
+	to.setItem('user', JSON.stringify(user))
+}
+
+// A refresh: the new tokens go where the session already is.
+export function saveTokens(token) {
+	const storage = home()
+	TOKENS.forEach(key => storage.setItem(key, token[key]))
+}
+
+export function saveUser(user) {
+	home().setItem('user', JSON.stringify(user))
+}
+
+// the tokens only: the account stays, the login page offers its name again
+export function clearTokens() {
+	forget(globalThis.sessionStorage, TOKENS)
+	forget(globalThis.localStorage, TOKENS)
+}
+
+export function clearSession() {
+	forget(globalThis.sessionStorage, KEYS)
+	forget(globalThis.localStorage, KEYS)
+}

@@ -43,6 +43,7 @@
 									@keyup.enter="handleSubmit(submit)"></b-input>
 							</b-field>
 						</VeeField>
+						<b-checkbox v-model="keepSignedIn" class="keep-signed-in">{{ $t('Keep me signed in on this device') }}</b-checkbox>
 					</div>
 					<b-button :aria-label="$t('Login')" :disabled="!username || !(recoveryLogin ? recoveryCode : password)" :loading="signingIn" :title="$t('Login')"
 						class="login-go" icon-left="chevron-right" rounded @click="handleSubmit(submit)" />
@@ -106,6 +107,7 @@
 							type="password" @keyup.enter="handleSubmit(submit)"></b-input>
 					</b-field>
 				</VeeField>
+				<b-checkbox v-model="keepSignedIn" class="keep-signed-in mt-4">{{ $t('Keep me signed in on this device') }}</b-checkbox>
 				<b-button class="mt-5" expanded rounded type="is-primary" @click="handleSubmit(submit)">{{ $t('Login') }}
 				</b-button>
 				<b-button v-if="passkeyOk" :disabled="signingIn" native-type="button" class="passkey-login mt-3" expanded icon-left="key" rounded
@@ -136,6 +138,7 @@ import RecoveryCodesList from '@/components/account/RecoveryCodesList.vue'
 import { learnGround } from '@/desktop/ground'
 import { afterLogin } from '@/router/afterLogin'
 import { getPasskey, isBrowserError, isCancel, passkeyUnavailable } from '@/service/passkey'
+import { getUser, startSession } from '@/service/session'
 
 // what the box says about an address it refuses (10018)
 const PASSKEY_REASONS = {
@@ -155,6 +158,8 @@ export default {
 	data() {
 		return {
 			username: '',
+			// ticked: the session stays on this device; not ticked: it ends with the tab (CasaOS#394)
+			keepSignedIn: true,
 			password: '',
 			// an account with no password: a recovery code takes the place of the password
 			recoveryLogin: false,
@@ -186,11 +191,7 @@ export default {
 		},
 	},
 	beforeMount() {
-		const userString = localStorage.getItem('user')
-		if (userString) {
-			const name = JSON.parse(userString).username || ''
-			this.username = name
-		}
+		this.username = getUser()?.username || ''
 	},
 	mounted() {
 		document.querySelector('.modal.is-active ')?.remove()
@@ -348,10 +349,8 @@ export default {
 			await this.enter()
 		},
 		keepSignIn(data) {
-			localStorage.setItem('access_token', data.token.access_token)
-			localStorage.setItem('refresh_token', data.token.refresh_token)
-			localStorage.setItem('expires_at', data.token.expires_at)
-			localStorage.setItem('user', JSON.stringify(data.user))
+			// one box for password, passkey and 2FA: they all end here
+			startSession(data.token, data.user, this.keepSignedIn)
 
 			this.$store.commit('SET_USER', data.user)
 			this.$store.commit('SET_ACCESS_TOKEN', data.token.access_token)
@@ -538,6 +537,12 @@ export default {
 		// room for a field's message under it
 		&.login-credentials {
 			gap: 2.5rem;
+		}
+
+		// closer to the password than the room a message needs
+		.keep-signed-in {
+			margin-top: -1.5rem;
+			font-size: 0.875rem;
 		}
 
 		.field {

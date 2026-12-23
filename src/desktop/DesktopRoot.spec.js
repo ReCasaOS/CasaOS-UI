@@ -357,6 +357,15 @@ describe('the desktop', { timeout: 20000 }, () => {
 		open.mockRestore()
 	})
 
+	it('opens a page of the dashboard in a tab that inherits the session', async () => {
+		const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		wrapper.vm.openTab(`${window.location.pathname}#/files`)
+		expect(open).toHaveBeenCalledWith(`${window.location.pathname}#/files`, '_blank')
+		open.mockRestore()
+	})
+
 	it('opens an app in a window on the desktop', async () => {
 		const saved = { ...emptyLayout(), desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
 		const { wrapper } = mountDesktop({ saved })

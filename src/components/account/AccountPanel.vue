@@ -171,6 +171,7 @@
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import { Cropper, Preview } from 'vue-advanced-cropper'
 import { currentToken, keepUser } from '@/desktop/signedIn'
+import { getAccessToken, saveTokens, saveUser } from '@/service/session'
 import ConfirmIdentity from './ConfirmIdentity.vue'
 import PasskeyPanel from './PasskeyPanel.vue'
 import PasswordlessPanel from './PasswordlessPanel.vue'
@@ -224,7 +225,7 @@ export default {
 			state: 1,
 			user: this.$store.state.user,
 			username: this.$store.state.user.username,
-			avatarUrl: `${avatarUrlPrefix}${this.$store.state.token || localStorage.getItem('access_token')}`,
+			avatarUrl: `${avatarUrlPrefix}${this.$store.state.token || getAccessToken()}`,
 			oriPassword: '',
 			password: '',
 			confirmation: '',
@@ -329,11 +330,11 @@ export default {
 		},
 		setTotp(on) {
 			this.$store.commit('SET_TOTP_ENABLED', on)
-			localStorage.setItem('user', JSON.stringify(this.$store.state.user))
+			saveUser(this.$store.state.user)
 		},
 		setPasskeyCount(count) {
 			this.$store.commit('SET_PASSKEY_COUNT', count)
-			localStorage.setItem('user', JSON.stringify(this.$store.state.user))
+			saveUser(this.$store.state.user)
 		},
 		onChange({ coordinates, image, canvas }) {
 			this.result = {
@@ -432,9 +433,7 @@ export default {
 			if (!token) {
 				return
 			}
-			localStorage.setItem('access_token', token.access_token)
-			localStorage.setItem('refresh_token', token.refresh_token)
-			localStorage.setItem('expires_at', token.expires_at)
+			saveTokens(token)
 			this.$store.commit('SET_ACCESS_TOKEN', token.access_token)
 			this.$store.commit('SET_REFRESH_TOKEN', token.refresh_token)
 		},
