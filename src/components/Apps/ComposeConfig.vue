@@ -205,7 +205,7 @@
 									</b-switch>
 									<p class="help" data-gpu-help>{{ $t('Exposes the GPU to the container.') }}</p>
 									<!-- one card alone needs a box that can give it; a card already chosen stays visible so it can be changed -->
-									<div v-if="service.gpu && Array.isArray(gpuInfo.nvidia?.cards) && (service.nvidiaCard || (gpuInfo.nvidia.choosable && gpuInfo.nvidia.cards.length > 1))" data-gpu-card>
+									<div v-if="service.gpu && Array.isArray(gpuInfo.nvidia?.cards) && (service.nvidiaCard || (!service.asksNvidiaItself && gpuInfo.nvidia.choosable && gpuInfo.nvidia.cards.length > 1))" data-gpu-card>
 										<b-field :label="$t('NVIDIA card')">
 											<b-select v-model="service.nvidiaCard" :aria-label="$t('NVIDIA card')" expanded>
 												<option value="">{{ $t('All NVIDIA cards') }}</option>
@@ -378,6 +378,14 @@ function parseDeviceItem(item) {
 	return permissions
 		? { host, container, permissions }
 		: { host, container: container || host }
+}
+
+// whether the file asks for the NVIDIA card itself, by AppManagement's rule (asksNVIDIAItself)
+function asksNvidiaItself(service) {
+	return [].concat(service.gpus ?? []).length > 0
+		|| service.runtime === 'nvidia'
+		|| [].concat(service.devices ?? []).some(d => scalarToString(d?.source ?? d).startsWith('nvidia.com/gpu='))
+		|| [].concat(service.deploy?.resources?.reservations?.devices ?? []).some(d => d?.driver === 'nvidia' || [].concat(d?.capabilities ?? []).includes('gpu'))
 }
 
 const data = [
@@ -1031,11 +1039,15 @@ export default {
 				return this.$t('Given by the file ({path})', { path: given })
 			let name = (info.cards || []).map(card => card.name).join(', ') || 'GPU'
 			// no list (older box, silent driver) says nothing about the chosen card
-			if (service.gpu && service.nvidiaCard && Array.isArray(info.nvidia?.cards)) {
+			if (service.gpu && service.nvidiaCard && !service.asksNvidiaItself && Array.isArray(info.nvidia?.cards)) {
 				const chosen = info.nvidia.cards.find(card => card.uuid === service.nvidiaCard)
 				if (!chosen)
 					return this.$t('The chosen NVIDIA card is not on this box. The app runs without it.')
-				name = this.nvidiaCardLabel(chosen)
+				if (chosen.alone === false && info.nvidia.state === 'ready')
+					return this.$t('{name} — Docker on this box cannot give this card alone. The app runs without it.', { name: this.nvidiaCardLabel(chosen) })
+				// otherwise the box's names stay: the NVIDIA line explains
+				if (chosen.alone === true)
+					name = this.nvidiaCardLabel(chosen)
 			}
 			// a service that has the card uses it, whatever the box lacks for others
 			if (info.services?.[key]?.state === 'active')
@@ -1131,6 +1143,8 @@ export default {
 			composeServicesItem.gpu = composeServicesItemInput['x-casaos']?.gpu === true
 			const nvidiaCard = composeServicesItemInput['x-casaos']?.nvidia_card
 			composeServicesItem.nvidiaCard = typeof nvidiaCard === 'string' ? nvidiaCard : ''
+			// AppManagement ignores nvidia_card for such a file (its asksNVIDIAItself)
+			composeServicesItem.asksNvidiaItself = asksNvidiaItself(composeServicesItemInput)
 			// Envs
 			if (composeServicesItemInput.environment) {
 				const envArray = Array.isArray(composeServicesItemInput.environment)
@@ -1376,6 +1390,7 @@ export default {
 				// asked stays as it was
 				delete outputService.gpu
 				delete outputService.nvidiaCard
+				delete outputService.asksNvidiaItself
 				if (service.gpu)
 					outputService['x-casaos'] = { gpu: true, ...(service.nvidiaCard && { nvidia_card: service.nvidiaCard }) }
 				// memory

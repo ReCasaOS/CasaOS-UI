@@ -45,6 +45,7 @@
   "GPU {index} · {name}": "GPU {index} · {name}",
   "{card} — not on this box": "{card} — not on this box",
   "The chosen NVIDIA card is not on this box. The app runs without it.": "The chosen NVIDIA card is not on this box. The app runs without it.",
+  "{name} — Docker on this box cannot give this card alone. The app runs without it.": "{name} — Docker on this box cannot give this card alone. The app runs without it.",
   "Help": "帮助",
   "Docker did not answer, or is too old to find the card by itself. Check that Docker runs, and update it if an update is offered.": "Docker没有回答，或者太老了，无法自行查找卡片。 检查Docker是否运行，并在提供更新时更新。",
   "This box lacks a tool the installation needs: {names}. Install it from the system's packages, then try again.": "This box lacks a tool the installation needs: {names}. Install it from the system's packages, then try again.",

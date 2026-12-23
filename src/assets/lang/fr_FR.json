@@ -45,6 +45,7 @@
   "GPU {index} · {name}": "GPU {index} · {name}",
   "{card} — not on this box": "{card} — absente de cette box",
   "The chosen NVIDIA card is not on this box. The app runs without it.": "La carte NVIDIA choisie n'est pas sur cette box. L'app tourne sans elle.",
+  "{name} — Docker on this box cannot give this card alone. The app runs without it.": "{name} — Docker sur cette box ne peut pas donner cette carte seule. L'app tourne sans elle.",
   "Help": "Aide",
   "Docker did not answer, or is too old to find the card by itself. Check that Docker runs, and update it if an update is offered.": "Docker n'a pas répondu, ou il est trop ancien pour trouver la carte tout seul. Vérifiez que Docker tourne, et mettez-le à jour si une mise à jour est proposée.",
   "This box lacks a tool the installation needs: {names}. Install it from the system's packages, then try again.": "Il manque à cette box un outil dont l'installation a besoin : {names}. Installez-le depuis les paquets du système, puis réessayez.",
