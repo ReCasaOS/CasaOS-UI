@@ -5310,5 +5310,7 @@
   "Another tool, such as systemd-resolved, manages the DNS servers of this box. This screen cannot set them for the card {name}, so it leaves the card alone.": "Another tool, such as systemd-resolved, manages the DNS servers of this box. This screen cannot set them for the card {name}, so it leaves the card alone.",
   "The network card is off for a few seconds during the change, IPv6 included.": "The network card is off for a few seconds during the change, IPv6 included.",
   "This box has no DHCP client, so this card cannot go back to DHCP.": "This box has no DHCP client, so this card cannot go back to DHCP.",
-  "Keep me signed in on this device": "Keep me signed in on this device"
+  "Keep me signed in on this device": "Keep me signed in on this device",
+  "End the session when the browser closes": "End the session when the browser closes",
+  "The setting could not be changed": "The setting could not be changed"
 }
