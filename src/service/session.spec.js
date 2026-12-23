@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { clearSession, clearTokens, getAccessToken, getRefreshToken, getUser, saveTokens, saveUser, startSession } from '@/service/session'
+import { clearSession, clearTabSession, clearTokens, getAccessToken, getRefreshToken, getUser, saveTokens, saveUser, startSession } from '@/service/session'
 
 const token = { access_token: 'a', refresh_token: 'r', expires_at: 1 }
 const user = { username: 'root' }
@@ -58,6 +58,14 @@ describe('the sign-in session', () => {
 		saveTokens({ access_token: 'late', refresh_token: 'late', expires_at: 9 })
 		saveUser({ username: 'late' })
 		expect(localStorage.length + sessionStorage.length).toBe(0)
+	})
+
+	it('clears the tab alone, and leaves the device to the other tabs', () => {
+		startSession(token, user, true)
+		sessionStorage.setItem('access_token', 'tab')
+		clearTabSession()
+		expect(sessionStorage.length).toBe(0)
+		expect(localStorage.getItem('access_token')).toBe('a')
 	})
 
 	it('is cleared from both storages', () => {

@@ -171,7 +171,7 @@
 import { Field as VeeField, Form as VeeForm } from 'vee-validate'
 import { Cropper, Preview } from 'vue-advanced-cropper'
 import { currentToken, keepUser } from '@/desktop/signedIn'
-import { getAccessToken, saveTokens, saveUser } from '@/service/session'
+import { getAccessToken, getRefreshToken, saveTokens, saveUser } from '@/service/session'
 import ConfirmIdentity from './ConfirmIdentity.vue'
 import PasskeyPanel from './PasskeyPanel.vue'
 import PasswordlessPanel from './PasswordlessPanel.vue'
@@ -408,6 +408,7 @@ export default {
 
 		async savePassword() {
 			this.isLoading = true
+			const from = getRefreshToken()
 			try {
 				const res = await this.$api.users.changePassword({
 					old_password: this.oriPassword,
@@ -415,7 +416,7 @@ export default {
 				})
 				// The change ends every session of the account, this one too, and answers with the
 				// tokens this one goes on with. An older user service answers with the user alone.
-				this.keepSession(res?.data?.data?.token)
+				this.keepSession(res?.data?.data?.token, from)
 				this.oriPassword = ''
 				this.password = ''
 				this.confirmation = ''
@@ -429,8 +430,9 @@ export default {
 		},
 
 		// the tokens this session goes on with, once the others have ended
-		keepSession(token) {
-			if (!token) {
+		// `from`: the refresh token the request was made under; an answer that finds another one (a sign-out, and perhaps a sign-in, in between) is not this session's
+		keepSession(token, from) {
+			if (!token || (from !== undefined && getRefreshToken() !== from)) {
 				return
 			}
 			saveTokens(token)
@@ -444,9 +446,10 @@ export default {
 				return
 			}
 			this.isLoading = true
+			const from = getRefreshToken()
 			try {
 				const res = await this.$api.users.endSessions(proof)
-				this.keepSession(res?.data?.data?.token)
+				this.keepSession(res?.data?.data?.token, from)
 				this.oriPassword = ''
 				this.isLoading = false
 				this.$buefy.toast.open({ message: this.$t('The other sessions are signed out.'), type: 'is-success' })

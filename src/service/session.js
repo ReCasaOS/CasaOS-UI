@@ -71,6 +71,11 @@ export function clearTokens() {
 	forget(globalThis.localStorage, TOKENS)
 }
 
+// the tab's own session only: the device's belongs to the other tabs too
+export function clearTabSession() {
+	forget(globalThis.sessionStorage, KEYS)
+}
+
 export function clearSession() {
 	forget(globalThis.sessionStorage, KEYS)
 	forget(globalThis.localStorage, KEYS)

@@ -45,6 +45,23 @@ describe('changing the password', () => {
 		expect(ctx.password).toBe('')
 	})
 
+	it('drops the answer when the session it was asked under ended meanwhile, a new sign-in included', async () => {
+		const token = { access_token: 'a2', refresh_token: 'r2', expires_at: 2 }
+		const change = vi.fn(() => {
+			// logout, then another sign-in, while the change is on its way
+			localStorage.setItem('access_token', 'b1')
+			localStorage.setItem('refresh_token', 'rb')
+			return Promise.resolve({ data: { success: 200, data: { token } } })
+		})
+		const { commits, save } = panel(change)
+
+		await save()
+
+		expect(localStorage.getItem('refresh_token')).toBe('rb')
+		expect(localStorage.getItem('access_token')).toBe('b1')
+		expect(commits).toEqual([])
+	})
+
 	it('leaves the session as it is when an older user service answers with the user alone', async () => {
 		const { ctx, commits, save } = panel(vi.fn(() => Promise.resolve({ data: { success: 200, data: { id: 1, username: 'root' } } })))
 
