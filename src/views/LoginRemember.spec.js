@@ -96,7 +96,9 @@ describe.each(['beta', 'classic'])('the choice, on the %s page', (style) => {
 	// what the request said is where the session goes: the box cannot change while the box answers
 	it('cannot change while a sign-in is on its way', async () => {
 		let answer
-		const login = vi.fn(() => new Promise((resolve) => { answer = resolve }))
+		const login = vi.fn(() => new Promise((resolve) => {
+			answer = resolve
+		}))
 		const { wrapper } = mountStyled(style, { login })
 		await box(wrapper).setValue(false)
 		await fill(wrapper)
