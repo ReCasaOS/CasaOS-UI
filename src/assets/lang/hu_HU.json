@@ -5159,5 +5159,6 @@
   "Unreachable since {time}": "Nem elérhető {time} óta",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "A címet az eszköz ellenőrzi, nem a böngésző: VPN vagy helyi DNS mögött, bejelentkezést kérve (401/403) vagy magán az eszközön (localhost) elérhetetlennek tűnhet.",
   "Watched in Settings": "A Beállításokban figyelve",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "A(z) {address} címet még figyeli a rendszer. Távolítsa el itt: Beállítások → Címfigyelés."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "A(z) {address} címet még figyeli a rendszer. Távolítsa el itt: Beállítások → Címfigyelés.",
+  "End the session when the browser closes": "A munkamenet befejezése a böngésző bezárásakor"
 }

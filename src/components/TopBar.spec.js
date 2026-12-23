@@ -1216,6 +1216,54 @@ describe('the new login page switch', () => {
 	})
 })
 
+// The box can end every session it opens with the browser (CasaOS#394): the admin's, as the box refuses it to the others.
+describe('the switch that ends every session with the browser', () => {
+	function bar(setSessionEndsWithBrowser) {
+		return {
+			sessionEndsWithBrowser: true,
+			sessionEndsWithBrowserSaving: false,
+			$api: { users: { setSessionEndsWithBrowser } },
+			$buefy: { toast: { open: vi.fn() } },
+			$store: { commit: vi.fn() },
+			$t: s => s,
+		}
+	}
+
+	it('sits under the login page switch, for the admin only', () => {
+		const start = source.indexOf('<!-- Session ends with the browser Switch Start')
+		const row = source.slice(start, source.indexOf('<!-- Session ends with the browser Switch End -->'))
+		expect(start).toBeGreaterThan(source.indexOf('<!-- Beta login page Switch End -->'))
+		expect(row).toMatch(/v-if="\$store.getters.isAdmin"/)
+		expect(row).toMatch(/settingsRowOut\('sessionEndsWithBrowser'\)/)
+		expect(row).toMatch(/\$t\("End the session when the browser closes"\)/)
+	})
+
+	it('starts from the store', () => {
+		expect(TopBar.data.call({ $store: { state: { sessionEndsWithBrowser: true } }, getInitLang: () => 'en_us' }).sessionEndsWithBrowser).toBe(true)
+		expect(TopBar.data.call({ $store: { state: {} }, getInitLang: () => 'en_us' }).sessionEndsWithBrowser).toBe(false)
+	})
+
+	it('tells the box, and the store follows', async () => {
+		const set = vi.fn(() => Promise.resolve({ data: { success: 200 } }))
+		const vm = bar(set)
+		await TopBar.methods.setSessionEndsWithBrowser.call(vm, true)
+		expect(set).toHaveBeenCalledWith(true)
+		expect(vm.$store.commit).toHaveBeenCalledWith('SET_SESSION_ENDS_WITH_BROWSER', true)
+		expect(vm.sessionEndsWithBrowserSaving).toBe(false)
+		await TopBar.methods.setSessionEndsWithBrowser.call(vm, false)
+		expect(set).toHaveBeenLastCalledWith(false)
+	})
+
+	it('goes back where it was when the box refuses, and says so', async () => {
+		const vm = bar(() => Promise.reject(new Error('500')))
+		await TopBar.methods.setSessionEndsWithBrowser.call(vm, true)
+		expect(vm.sessionEndsWithBrowser).toBe(false)
+		expect(vm.$buefy.toast.open).toHaveBeenCalledWith(expect.objectContaining({ message: 'The setting could not be changed', type: 'is-danger' }))
+		expect(vm.$store.commit).not.toHaveBeenCalled()
+		expect(vm.sessionEndsWithBrowserSaving).toBe(false)
+	})
+})
+
 describe('top bar dropdown widths (#106)', () => {
 	const styles = source.slice(source.indexOf('<style'))
 
@@ -1528,13 +1576,13 @@ describe('the settings categories', () => {
 		}
 	})
 
-	it('keeps all 43 rows, each in one category', () => {
+	it('keeps all 44 rows, each in one category', () => {
 		// the dashboard style row draws its own (DashboardStyleRow.vue)
 		const rows = panel.match(/class="[^"]*\b_row\b[^"]*"/g)
-		expect(rows).toHaveLength(42)
+		expect(rows).toHaveLength(43)
 		expect(panel).toContain('<DashboardStyleRow')
 		const perCategory = Object.fromEntries(sections.map(({ id }) => [id, (sectionText(id).match(/class="[^"]*\b_row\b[^"]*"/g) ?? []).length]))
-		expect(perCategory).toEqual({ display: 13, system: 8, storage: 2, docker: 7, accounts: 4, monitoring: 3, updates: 5 })
+		expect(perCategory).toEqual({ display: 13, system: 9, storage: 2, docker: 7, accounts: 4, monitoring: 3, updates: 5 })
 	})
 
 	it('shows an account only its own rows of Display', () => {
@@ -1601,7 +1649,7 @@ describe('the settings categories', () => {
 			expect(sectionText(category), id).toContain(binding)
 		}
 		// and no row of the panel is left out of the search
-		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(43)
+		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(44)
 	})
 
 	it('shows every category while searching, and no tab as the open one', () => {

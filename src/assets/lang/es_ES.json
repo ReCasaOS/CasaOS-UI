@@ -5159,5 +5159,6 @@
   "Unreachable since {time}": "Inaccesible desde {time}",
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Quien comprueba la dirección es el equipo, no tu navegador: tras una VPN o un DNS local, si pide iniciar sesión (401/403) o en el propio equipo (localhost), puede aparecer como inaccesible.",
   "Watched in Settings": "Vigilada en Ajustes",
-  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} sigue vigilada. Quítala en Ajustes → Supervisión de direcciones."
+  "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} sigue vigilada. Quítala en Ajustes → Supervisión de direcciones.",
+  "End the session when the browser closes": "Cerrar la sesión al cerrar el navegador"
 }

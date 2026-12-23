@@ -88,6 +88,8 @@ const state = {
 	needInitialization: false,
 	// the login page the box shows: GET /v1/users/status says it, this browser the last answer
 	loginStyle: cachedLoginStyle(),
+	// whether the box ends every session it opens with the browser: GET /v1/users/status says it
+	sessionEndsWithBrowser: false,
 	hardwareInfo: {},
 	isMobile: false,
 

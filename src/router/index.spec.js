@@ -255,6 +255,17 @@ describe('the login style', () => {
 		expect(store.state.loginStyle).toBe('classic')
 	})
 
+	// and whether the box ends every session with the browser (CasaOS#394); a box of before says nothing
+	it('says whether the box ends every session with the browser', async () => {
+		api.users.getUserStatus.mockResolvedValue({ data: { success: 200, data: { initialized: true, session_ends_with_browser: true } } })
+		await router.push('/login?x=4')
+		expect(store.state.sessionEndsWithBrowser).toBe(true)
+
+		api.users.getUserStatus.mockResolvedValue({ data: { success: 200, data: { initialized: true } } })
+		await router.push('/login?x=5')
+		expect(store.state.sessionEndsWithBrowser).toBe(false)
+	})
+
 	it('stays what it was when the box does not answer', async () => {
 		store.commit('SET_LOGIN_STYLE', 'beta')
 		api.users.getUserStatus.mockRejectedValue(new Error('502'))

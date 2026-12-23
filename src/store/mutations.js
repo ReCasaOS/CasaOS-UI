@@ -95,6 +95,10 @@ const mutations = {
 		cacheLoginStyle(state.loginStyle)
 	},
 
+	SET_SESSION_ENDS_WITH_BROWSER(state, on) {
+		state.sessionEndsWithBrowser = on === true
+	},
+
 	SET_NEED_INITIALIZATION(state, need) {
 		state.needInitialization = need
 	},

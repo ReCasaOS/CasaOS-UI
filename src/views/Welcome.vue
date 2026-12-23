@@ -187,7 +187,7 @@ export default {
 		 * @return {*}
 		 */
 		async login() {
-			const userRes = await this.$api.users.login(this.username, this.password)
+			const userRes = await this.$api.users.login(this.username, this.password, true)
 			if (userRes.data.success == 200) {
 				// the installer's own session: kept on this device (CasaOS#394)
 				startSession(userRes.data.data.token, userRes.data.data.user, true)

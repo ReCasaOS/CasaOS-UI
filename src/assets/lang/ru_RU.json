@@ -5161,5 +5161,6 @@
   "Watched in Settings": "Отслеживается в Настройках",
   "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} всё ещё под наблюдением. Удалите его в «Настройки → Мониторинг адресов».",
   "IPv4 address": "IPv4-адрес",
-  "Current setting": "Текущая настройка"
+  "Current setting": "Текущая настройка",
+  "End the session when the browser closes": "Завершать сеанс при закрытии браузера"
 }
