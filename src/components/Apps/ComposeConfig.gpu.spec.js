@@ -189,6 +189,7 @@ describe('the "Use the GPU" switch of a service', () => {
 		it('lists all cards, then each card by its index and name', async () => {
 			await open(box(), withIntent(['gpu: true']))
 			expect(options()).toEqual(['All NVIDIA cards', 'GPU 0 · NVIDIA GeForce GTX 1080', 'GPU 1 · Quadro P6000'])
+			expect(select().attributes('aria-label')).toBe('NVIDIA card')
 		})
 
 		it('tells two cards of the same model apart', async () => {
