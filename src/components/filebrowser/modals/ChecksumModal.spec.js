@@ -35,6 +35,16 @@ describe('the checksum of a file in Files (CasaOS#325)', () => {
 		expect(toast).toHaveBeenCalled()
 	})
 
+	it('does not say it copied when the clipboard refuses', async () => {
+		copy.mockRejectedValueOnce(new Error('denied'))
+		const { wrapper, toast } = modal(() => Promise.resolve({ data: { data: { checksum: SUM } } }))
+		await flushPromises()
+		await wrapper.findAll('button').find(b => b.text() === 'Copy').trigger('click')
+		await flushPromises()
+		expect(toast).toHaveBeenCalledWith(expect.objectContaining({ type: 'is-danger' }))
+		expect(toast).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'is-success' }))
+	})
+
 	it('says so when the box cannot calculate it', async () => {
 		const { wrapper } = modal(() => Promise.reject(new Error('refused')))
 		await flushPromises()

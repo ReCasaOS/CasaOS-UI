@@ -5188,5 +5188,6 @@
   "A drive that reports a fault is shown even when hidden.": "A drive that reports a fault is shown even when hidden.",
   "Checksum (SHA-256)": "Checksum (SHA-256)",
   "Calculating the checksum…": "Calculating the checksum…",
-  "The checksum could not be calculated": "The checksum could not be calculated"
+  "The checksum could not be calculated": "The checksum could not be calculated",
+  "Copy failed": "Copy failed"
 }

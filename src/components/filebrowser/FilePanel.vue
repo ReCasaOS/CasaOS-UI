@@ -1180,6 +1180,8 @@ export default {
 
 		// The SHA-256 of a file, calculated on the box (CasaOS#325)
 		showChecksumModal(item) {
+			// as for the other windows: no paste, no Backspace behind it
+			this.isModalOpen = true
 			this.$buefy.modal.open({
 				component: ChecksumModal,
 				hasModalCard: true,
@@ -1189,6 +1191,14 @@ export default {
 				scroll: 'keep',
 				animation: 'zoom-in',
 				props: { item },
+				events: {
+					close: () => {
+						this.isModalOpen = false
+					},
+				},
+				onCancel: () => {
+					this.isModalOpen = false
+				},
 			})
 		},
 

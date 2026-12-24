@@ -57,9 +57,14 @@ export default {
 		this.controller.abort()
 	},
 	methods: {
-		copyChecksum() {
-			copy(this.checksum)
-			this.$buefy.toast.open({ message: this.$t('Copied to clipboard'), type: 'is-success' })
+		async copyChecksum() {
+			try {
+				await copy(this.checksum)
+				this.$buefy.toast.open({ message: this.$t('Copied to clipboard'), type: 'is-success' })
+			} catch {
+				// the value stays selectable in the field
+				this.$buefy.toast.open({ message: this.$t('Copy failed'), type: 'is-danger' })
+			}
 		},
 	},
 }
