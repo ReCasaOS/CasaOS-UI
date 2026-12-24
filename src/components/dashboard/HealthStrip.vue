@@ -336,7 +336,7 @@ import { createHostHistory } from '@/components/dashboard/hostHistory'
 import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
 import MetricCards from '@/components/dashboard/MetricCards.vue'
 import { migrateNetPick, pickByKey, pickNetInterface } from '@/components/dashboard/netInterface'
-import { driveIds, driveKey, driveLabel, duplicateSerials, saveDriveChoices, shownDrives } from '@/components/dashboard/shownDevices'
+import { driveIds, driveKey, driveLabel, duplicateSerials, isSystemDrive, saveDriveChoices, shownDrives } from '@/components/dashboard/shownDevices'
 import { openFleet } from '@/components/Fleet/entry'
 import { cardsMixin } from '@/components/moduleCards/cardsMixin'
 import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
@@ -887,6 +887,7 @@ export default {
 			return this.driveList.map(drive => ({
 				id: driveKey(drive, shared),
 				ids: driveIds(drive, shared),
+				system: isSystemDrive(drive),
 				// what shows now, and what would show without the name the account typed
 				label: driveLabel(drive, names, shared),
 				automatic: driveLabel(drive, {}, shared),

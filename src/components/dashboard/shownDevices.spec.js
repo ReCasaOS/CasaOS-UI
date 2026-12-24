@@ -81,6 +81,7 @@ describe('the name of a drive', () => {
 
 	it('keeps the system drive\'s own name', () => {
 		expect(driveLabel({ role: 'system', name: 'System drive', label: 'root' }, { x: 'y' })).toBe('System drive')
+		expect(driveLabel({ model: 'System', name: 'sda', serial: 'S', label: 'root' }, { S: 'Mine' })).toBe('System')
 	})
 
 	it('shows the real device beside a chosen name in the pickers', () => {

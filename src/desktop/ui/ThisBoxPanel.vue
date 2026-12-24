@@ -29,7 +29,7 @@
 						<template v-if="editing !== disk.name">{{ nameOf(disk) }}</template>
 					</label>
 					<input v-if="editing === disk.name" v-model="draft" :aria-label="$t('Name of this drive')" data-drive-name :maxlength="DRIVE_NAME_MAX" :placeholder="driveLabel(disk, {}, shared)" type="text" @blur="nameDrive(disk)" @keydown.enter.prevent="nameDrive(disk)" @keydown.esc.stop.prevent="editing = ''">
-					<button v-else :aria-label="$t('Rename {name}', { name: nameOf(disk) })" :title="$t('Rename')" data-drive-edit type="button" @click="editDrive(disk)">
+					<button v-else-if="!isSystemDrive(disk)" :aria-label="$t('Rename {name}', { name: nameOf(disk) })" :title="$t('Rename')" data-drive-edit type="button" @click="editDrive(disk)">
 						<b-icon icon="pencil-outline" size="is-small" />
 					</button>
 				</div>
@@ -109,7 +109,7 @@
 
 <script>
 // The "This box" panel of the desktop: the parts each account chose, from the stats source.
-import { cleanDriveName, DRIVE_NAME_MAX, driveIds, driveKey, driveLabel, duplicateSerials, shownDrives } from '@/components/dashboard/shownDevices'
+import { cleanDriveName, DRIVE_NAME_MAX, driveIds, driveKey, driveLabel, duplicateSerials, isSystemDrive, shownDrives } from '@/components/dashboard/shownDevices'
 import { formatBytes, formatSpeed } from '../stats/format'
 import HealthDot from './HealthDot.vue'
 import NetCardSelect from './NetCardSelect.vue'
@@ -198,6 +198,7 @@ export default {
 			return Math.max(0, Math.min(100, Number(value) || 0))
 		},
 		driveLabel,
+		isSystemDrive,
 		nameOf(disk) {
 			return driveLabel(disk, this.driveNames, this.shared)
 		},
@@ -322,10 +323,14 @@ export default {
 	accent-color: var(--dk-accent);
 }
 
-// the checkbox and the name share a label; the pencil and the field of a new name sit beside it
+/* a drive takes the whole row of the parts' grid: the checkbox and the name share a label, the pencil and the field of a new name sit beside it */
+.dk-box-drive-edit {
+	grid-column: 1 / -1;
+}
+
 .dk-box-drive-edit label {
 	display: flex;
-	flex: 1;
+	flex: 0 1 auto;
 	align-items: center;
 	gap: 8px;
 	min-width: 0;
@@ -338,6 +343,7 @@ export default {
 }
 
 .dk-box-drive-edit button {
+	margin-left: auto;
 	flex: none;
 	padding: 2px 4px;
 	border: 0;

@@ -91,7 +91,7 @@
 							<input :id="`drive-${drive.id}`" :aria-label="driveName(drive)" :checked="!hide.includes(drive.id)" data-drive type="checkbox" :value="drive.id" @change="shownDrive(drive.id, $event.target.checked)">
 							<input v-if="editing === drive.id" v-model="draft" :aria-label="$t('Name of this drive')" class="input is-small _grow" data-drive-name :maxlength="DRIVE_NAME_MAX" :placeholder="drive.automatic" type="text" @blur="nameDrive(drive)" @keydown.enter.prevent="nameDrive(drive)" @keydown.esc.stop.prevent="editing = ''">
 							<label v-else :for="`drive-${drive.id}`" class="_grow layout-name">{{ driveName(drive) }}</label>
-							<button v-if="editing !== drive.id" :aria-label="$t('Rename {name}', { name: driveName(drive) })" :title="$t('Rename')" class="button is-small is-ghost" data-drive-edit type="button" @click="editDrive(drive)">
+							<button v-if="editing !== drive.id && !drive.system" :aria-label="$t('Rename {name}', { name: driveName(drive) })" :title="$t('Rename')" class="button is-small is-ghost" data-drive-edit type="button" @click="editDrive(drive)">
 								<b-icon icon="pencil-outline" size="is-small" />
 							</button>
 						</div>

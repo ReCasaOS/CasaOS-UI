@@ -4,6 +4,10 @@
 // written on the disk, and the alerts keep the model.
 export const SHOWN_DEVICES_KEY = 'shown_devices'
 export const DRIVE_NAME_MAX = 32
+export const SYSTEM_MODEL = 'System'
+
+// the system drive keeps its own name: it takes no typed name and no volume label
+export const isSystemDrive = drive => drive.role === 'system' || drive.model === SYSTEM_MODEL
 
 // A drive by its model and kernel name: what every list of drives has in common. The id v0.5.348 wrote in the hide list.
 export const driveId = drive => `${drive.model || ''}|${drive.name || ''}`
@@ -62,7 +66,7 @@ export function volumeLabel(drive) {
 
 /** What names the drive beyond its model: what the account typed, else its volume label; '' when neither. */
 export function chosenName(drive, names, shared) {
-	if (drive.role === 'system')
+	if (isSystemDrive(drive))
 		return ''
 	return driveIds(drive, shared).map(id => names?.[id]).find(Boolean) || volumeLabel(drive)
 }
