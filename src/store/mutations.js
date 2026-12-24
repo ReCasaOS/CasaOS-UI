@@ -25,6 +25,10 @@ const mutations = {
 		localStorage.setItem(APP_LAUNCH_EXCEPTIONS_KEY, JSON.stringify(val))
 	},
 
+	SET_HIDDEN_DRIVES(state, ids) {
+		state.hiddenDrives = ids
+	},
+
 	// the network card the dashboard follows (CasaOS#291), '' for Automatic: this browser's copy
 	SET_NETWORK_INTERFACE(state, val) {
 		state.networkInterface = val

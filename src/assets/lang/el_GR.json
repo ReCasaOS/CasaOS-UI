@@ -5167,5 +5167,7 @@
   "Watched in Settings": "Παρακολουθείται από τις Ρυθμίσεις",
   "{address} is still watched. Remove it in Settings → Address monitoring.": "Η διεύθυνση {address} παρακολουθείται ακόμη. Αφαιρέστε την από Ρυθμίσεις → Παρακολούθηση διευθύνσεων.",
   "End the session when the browser closes": "Τερματισμός της συνεδρίας με το κλείσιμο του προγράμματος περιήγησης",
-  "Back up this box now": "Back up this box now"
+  "Back up this box now": "Back up this box now",
+  "Drives shown": "Drives shown",
+  "A drive that reports a fault is shown even when hidden.": "A drive that reports a fault is shown even when hidden."
 }

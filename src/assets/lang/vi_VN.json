@@ -5167,5 +5167,7 @@
   "Watched in Settings": "Được theo dõi trong Cài đặt",
   "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} vẫn đang được theo dõi. Hãy xóa trong Cài Đặt → Giám sát địa chỉ.",
   "End the session when the browser closes": "Kết thúc phiên khi đóng trình duyệt",
-  "Back up this box now": "Back up this box now"
+  "Back up this box now": "Back up this box now",
+  "Drives shown": "Drives shown",
+  "A drive that reports a fault is shown even when hidden.": "A drive that reports a fault is shown even when hidden."
 }

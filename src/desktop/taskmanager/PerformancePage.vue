@@ -18,6 +18,7 @@
 			<header class="tm-detail-head">
 				<h2>{{ $t(chosen.label, chosen.params || {}) }}</h2>
 				<span class="tm-detail-name">{{ chosen.name }}</span>
+				<NetCardSelect v-if="chosen.id === 'network'" :net="sample.net" />
 			</header>
 			<template v-if="chosen.series">
 				<div class="tm-axis">
@@ -43,14 +44,14 @@
 					</dd>
 				</div>
 			</dl>
-			<table v-if="chosen.id === 'storage' && disks.length" class="tm-disks">
+			<table v-if="chosen.id === 'storage' && listedDisks.length" class="tm-disks">
 				<thead>
 					<tr>
 						<th>{{ $t('Disk') }}</th><th>{{ $t('Size') }}</th><th>{{ $t('Health') }}</th><th>{{ $t('Temperature') }}</th>
 					</tr>
 				</thead>
 				<tbody>
-					<tr v-for="disk in disks" :key="disk.name">
+					<tr v-for="disk in listedDisks" :key="disk.name">
 						<td>{{ disk.model || disk.name }}</td>
 						<td>{{ bytes(disk.size) }}</td>
 						<td :class="{ 'is-bad': disk.status === 'failed' }">
@@ -70,7 +71,9 @@
 <script>
 // The Performance page: each part of the box in a list with a small graph, and the chosen part
 // large with its figures, as the Windows Task Manager shows them.
+import { shownDrives } from '@/components/dashboard/shownDevices'
 import { formatBytes, formatSpeed } from '../stats/format'
+import NetCardSelect from '../ui/NetCardSelect.vue'
 import { niceTop } from './model'
 import TmGraph from './TmGraph.vue'
 
@@ -81,12 +84,13 @@ const GPU = '#4cc38a'
 
 export default {
 	name: 'PerformancePage',
-	components: { TmGraph },
+	components: { NetCardSelect, TmGraph },
 	props: {
 		sample: { type: Object, default: null },
 		speed: { type: Object, default: null }, // { up, down } bytes per second
 		iface: { type: String, default: '' }, // the card the speed is measured on
 		disks: { type: Array, default: () => [] },
+		hiddenDrives: { type: Array, default: () => [] }, // the ids the account hides (CasaOS#354)
 		history: { type: Object, required: true }, // TaskManager's points: cpu, mem, down, up, gpu[]
 	},
 	data() {
@@ -179,6 +183,10 @@ export default {
 				})
 			})
 			return parts
+		},
+		// the totals above keep every drive; the table leaves out the hidden ones that are well
+		listedDisks() {
+			return shownDrives(this.disks, this.hiddenDrives)
 		},
 		chosen() {
 			return this.parts.find(part => part.id === this.pick) || this.parts[0] || null

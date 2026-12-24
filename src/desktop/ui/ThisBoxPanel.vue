@@ -18,6 +18,19 @@
 				<input :checked="parts[part.key]" type="checkbox" @change="toggle(part.key, $event.target.checked)">
 				{{ $t(part.label) }}
 			</label>
+			<!-- the drives to show, for the desktop and the dashboard alike; a drive that reports a fault is shown whatever is ticked here -->
+			<template v-if="stats.disks && stats.disks.length">
+				<div class="dk-box-custom-title dk-box-custom-sub">
+					{{ $t('Drives shown') }}
+				</div>
+				<label v-for="disk in stats.disks" :key="disk.name" class="dk-box-check">
+					<input :checked="!hiddenDrives.includes(driveId(disk))" data-drive type="checkbox" @change="showDrive(disk, $event.target.checked)">
+					{{ disk.model || disk.name }}
+				</label>
+				<div class="dk-box-custom-title">
+					{{ $t('A drive that reports a fault is shown even when hidden.') }}
+				</div>
+			</template>
 		</div>
 
 		<HealthDot v-if="health" :health="health" />
@@ -57,8 +70,8 @@
 				{{ $t('GPU, used by {apps}', { apps: gpuApps.join(', ') }) }}
 			</div>
 
-			<div v-if="parts.drives && stats.disks && stats.disks.length" class="dk-box-drives">
-				<div v-for="disk in stats.disks" :key="disk.name" class="dk-box-row">
+			<div v-if="parts.drives && drives.length" class="dk-box-drives">
+				<div v-for="disk in drives" :key="disk.name" class="dk-box-row">
 					<span class="dk-box-drive-name">{{ disk.model || disk.name }}</span>
 					<span :class="disk.status === 'failed' ? 'dk-box-bad' : 'dk-box-dim'">
 						{{ $t(DRIVE_WORDS[disk.status] || DRIVE_WORDS.unavailable) }}<template v-if="disk.temperature != null">, {{ Math.round(disk.temperature) }} °C</template>
@@ -67,6 +80,7 @@
 			</div>
 
 			<div v-if="parts.net" class="dk-box-net">
+				<NetCardSelect :net="sample.net" />
 				<span><span class="dk-box-dim">{{ $t('Receive') }}</span> {{ speed(stats.speed && stats.speed.down) }}</span>
 				<span><span class="dk-box-dim">{{ $t('Send') }}</span> {{ speed(stats.speed && stats.speed.up) }}</span>
 			</div>
@@ -89,8 +103,10 @@
 
 <script>
 // The "This box" panel of the desktop: the parts each account chose, from the stats source.
+import { driveId, shownDrives } from '@/components/dashboard/shownDevices'
 import { formatBytes, formatSpeed } from '../stats/format'
 import HealthDot from './HealthDot.vue'
+import NetCardSelect from './NetCardSelect.vue'
 
 const PARTS = [
 	{ key: 'cpu', label: 'CPU' },
@@ -106,15 +122,16 @@ const DRIVE_WORDS = { passed: 'Healthy', failed: 'Replace soon', unavailable: 'N
 
 export default {
 	name: 'ThisBoxPanel',
-	components: { HealthDot },
+	components: { HealthDot, NetCardSelect },
 	props: {
 		stats: { type: Object, required: true },
 		parts: { type: Object, required: true },
+		hiddenDrives: { type: Array, default: () => [] }, // the ids the account hides (CasaOS#354)
 		topApps: { type: Array, default: () => [] }, // [{ name, title, memory }]
 		gpuApps: { type: Array, default: () => [] },
 		health: { type: Object, default: null }, // stats/health.js // titles of the apps given the graphics card
 	},
-	emits: ['parts', 'openMonitor'],
+	emits: ['parts', 'hiddenDrives', 'openMonitor'],
 	data() {
 		return { customizing: false, partList: PARTS, DRIVE_WORDS }
 	},
@@ -140,6 +157,10 @@ export default {
 		sample() {
 			return this.stats.sample
 		},
+		// the totals and the health dot keep every drive; the list leaves out the hidden ones that are well
+		drives() {
+			return shownDrives(this.stats.disks || [], this.hiddenDrives)
+		},
 		shownGpus() {
 			return this.parts.gpu ? this.sample.gpus : []
 		},
@@ -164,6 +185,11 @@ export default {
 		speed: formatSpeed,
 		clamp(value) {
 			return Math.max(0, Math.min(100, Number(value) || 0))
+		},
+		driveId,
+		showDrive(disk, on) {
+			const id = driveId(disk)
+			this.$emit('hiddenDrives', on ? this.hiddenDrives.filter(one => one !== id) : [...this.hiddenDrives, id])
 		},
 		toggle(key, on) {
 			this.$emit('parts', { ...this.parts, [key]: on })
@@ -243,6 +269,10 @@ export default {
 	grid-column: 1 / -1;
 	font-size: 12.5px;
 	color: var(--dk-secondary);
+}
+
+.dk-box-custom-sub {
+	margin-top: 4px;
 }
 
 .dk-box-check {

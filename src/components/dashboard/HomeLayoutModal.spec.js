@@ -28,6 +28,24 @@ const row = (wrapper, name) => wrapper.find(`[data-card="${name}"]`)
 const saved = wrapper => wrapper.emitted('save').at(-1)[0]
 
 describe('the window of the home layout', () => {
+	it('lists the drives to show, and hands back the ones hidden only when they changed (CasaOS#354)', async () => {
+		const drives = [{ id: 'RTL9210|sda', label: 'RTL9210' }, { id: 'WD Red|sdb', label: 'WD Red' }]
+		const wrapper = open([], { drives, hiddenDrives: ['RTL9210|sda'] })
+		const boxes = wrapper.findAll('input[data-drive]')
+		expect(boxes.map(box => box.element.checked)).toEqual([false, true])
+		await wrapper.get('[data-save]').trigger('click')
+		expect(saved(wrapper).hiddenDrives).toBeUndefined()
+		await boxes[0].setValue(true)
+		await boxes[1].setValue(false)
+		await wrapper.get('[data-save]').trigger('click')
+		expect(saved(wrapper).hiddenDrives).toEqual(['WD Red|sdb'])
+		wrapper.unmount()
+	})
+
+	it('has no list of drives for a box that lists none', () => {
+		expect(open().find('[data-drives]').exists()).toBe(false)
+	})
+
 	it('skips assigned widgets when moving one visible card up', async () => {
 		const order = ['home:attention', 'custom:ab12cd34', 'home:fleet'].map(name => ({ name, show: true }))
 		const wrapper = open(order, { targets: { 'custom:ab12cd34': 'photos' } })

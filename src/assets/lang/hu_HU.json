@@ -5167,5 +5167,7 @@
   "Watched in Settings": "A Beállításokban figyelve",
   "{address} is still watched. Remove it in Settings → Address monitoring.": "A(z) {address} címet még figyeli a rendszer. Távolítsa el itt: Beállítások → Címfigyelés.",
   "End the session when the browser closes": "A munkamenet befejezése a böngésző bezárásakor",
-  "Back up this box now": "Back up this box now"
+  "Back up this box now": "Back up this box now",
+  "Drives shown": "Drives shown",
+  "A drive that reports a fault is shown even when hidden.": "A drive that reports a fault is shown even when hidden."
 }

@@ -5183,5 +5183,7 @@
   "Watched in Settings": "In den Einstellungen überwacht",
   "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} wird noch überwacht. Entferne sie unter Einstellungen → Adressüberwachung.",
   "End the session when the browser closes": "Sitzung beim Schließen des Browsers beenden",
-  "Back up this box now": "Back up this box now"
+  "Back up this box now": "Back up this box now",
+  "Drives shown": "Drives shown",
+  "A drive that reports a fault is shown even when hidden.": "A drive that reports a fault is shown even when hidden."
 }

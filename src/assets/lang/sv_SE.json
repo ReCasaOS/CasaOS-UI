@@ -5167,5 +5167,7 @@
   "Watched in Settings": "Övervakas i Inställningar",
   "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} övervakas fortfarande. Ta bort den under Inställningar → Adressövervakning.",
   "End the session when the browser closes": "Avsluta sessionen när webbläsaren stängs",
-  "Back up this box now": "Back up this box now"
+  "Back up this box now": "Back up this box now",
+  "Drives shown": "Drives shown",
+  "A drive that reports a fault is shown even when hidden.": "A drive that reports a fault is shown even when hidden."
 }

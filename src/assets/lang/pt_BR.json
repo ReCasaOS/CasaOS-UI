@@ -5169,5 +5169,7 @@
   "IPv4 address": "Endereço IPv4",
   "Current setting": "Configuração atual",
   "End the session when the browser closes": "Encerrar a sessão ao fechar o navegador",
-  "Back up this box now": "Back up this box now"
+  "Back up this box now": "Back up this box now",
+  "Drives shown": "Drives shown",
+  "A drive that reports a fault is shown even when hidden.": "A drive that reports a fault is shown even when hidden."
 }

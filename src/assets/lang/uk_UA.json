@@ -5167,5 +5167,7 @@
   "Watched in Settings": "Відстежується в Налаштуваннях",
   "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} досі під наглядом. Видаліть її в «Налаштування → Моніторинг адрес».",
   "End the session when the browser closes": "Завершувати сеанс під час закриття браузера",
-  "Back up this box now": "Back up this box now"
+  "Back up this box now": "Back up this box now",
+  "Drives shown": "Drives shown",
+  "A drive that reports a fault is shown even when hidden.": "A drive that reports a fault is shown even when hidden."
 }

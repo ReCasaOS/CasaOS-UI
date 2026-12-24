@@ -5167,5 +5167,7 @@
   "Watched in Settings": "설정에서 감시 중",
   "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} 주소는 아직 감시 중입니다. 설정 → 주소 모니터링에서 제거하세요.",
   "End the session when the browser closes": "브라우저를 닫으면 세션 종료",
-  "Back up this box now": "Back up this box now"
+  "Back up this box now": "Back up this box now",
+  "Drives shown": "Drives shown",
+  "A drive that reports a fault is shown even when hidden.": "A drive that reports a fault is shown even when hidden."
 }

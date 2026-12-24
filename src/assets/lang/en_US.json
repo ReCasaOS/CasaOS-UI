@@ -5319,5 +5319,7 @@
   "Keep me signed in on this device": "Keep me signed in on this device",
   "End the session when the browser closes": "End the session when the browser closes",
   "The setting could not be changed": "The setting could not be changed",
-  "Back up this box now": "Back up this box now"
+  "Back up this box now": "Back up this box now",
+  "Drives shown": "Drives shown",
+  "A drive that reports a fault is shown even when hidden.": "A drive that reports a fault is shown even when hidden."
 }

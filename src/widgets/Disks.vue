@@ -49,11 +49,11 @@
 		</div>
 		<!-- Disk Info End -->
 		<!-- Usb Disk List Start -->
-		<div v-if="usbDisks.length > 0" class="widget has-text-white disk is-relative">
+		<div v-if="shownUsbDisks.length > 0" class="widget has-text-white disk is-relative">
 			<div class="blur-background"></div>
 			<div class="widget-content">
 				<div class="columns is-mobile is-multiline pt-2 ">
-					<div v-for="(item) in usbDisks" :key="`usb_${item.name}`" class="column is-full pb-0">
+					<div v-for="(item) in shownUsbDisks" :key="`usb_${item.name}`" class="column is-full pb-0">
 						<div class="is-flex">
 							<div class="header-icon is-flex-shrink-0">
 								<b-image :src="$asset('/img/storage/USB.svg')" class="is-64x64"></b-image>
@@ -82,6 +82,7 @@
 
 <script>
 import escape from 'lodash/escape'
+import { shownDrives } from '@/components/dashboard/shownDevices'
 import { raidNeedsAttention, raidTag } from '@/components/Storage/raid'
 import StorageManagerPanel from '@/components/Storage/StorageManagerPanel.vue'
 import { mixin } from '@/mixins/mixin'
@@ -129,6 +130,10 @@ export default {
 		clearInterval(this.raidTimer)
 	},
 	computed: {
+		// the USB disks the account did not hide (CasaOS#354); the totals above keep them
+		shownUsbDisks() {
+			return shownDrives(this.usbDisks || [], this.$store.state.hiddenDrives)
+		},
 		// the first array that needs someone (a disk missing or failed, a rebuild, an array stopped); none when all are fine
 		raidTag() {
 			const array = this.raidArrays.find(raidNeedsAttention)

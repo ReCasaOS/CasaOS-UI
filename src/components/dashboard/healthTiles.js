@@ -5,6 +5,7 @@
 import { wasStopped } from '@/components/backup/liveBackup.js'
 import { snapraidTag, snapraidWhen } from '@/components/Storage/snapraid'
 import { lastRunsByDay } from './metricCards.js'
+import { driveId } from './shownDevices.js'
 
 export function percent(used, total) {
 	const u = Number(used)
@@ -359,6 +360,8 @@ export function diskRows(storages, drives, held) {
 		const system = disk.disk_name === 'System'
 		return {
 			key: disk.path,
+			// the drive as the other lists name it (shownDevices.driveId); `disk_name` here is the storage's label, not the kernel name
+			id: driveId({ model: byPath.get(disk.path)?.model ?? disk.disk_model, name: String(disk.path || '').split('/').pop() }),
 			name: disk.disk_model || disk.disk_name || disk.path,
 			role: system ? 'system' : (volumes.map(volume => held[volume.mount_point]).find(Boolean) || ''),
 			size: sum('size'),

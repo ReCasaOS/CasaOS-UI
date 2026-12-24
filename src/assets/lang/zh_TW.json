@@ -5167,5 +5167,7 @@
   "Watched in Settings": "在設定中監控",
   "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} 仍在監控中。請在「設定 → 位址監控」中移除。",
   "End the session when the browser closes": "關閉瀏覽器時結束工作階段",
-  "Back up this box now": "Back up this box now"
+  "Back up this box now": "Back up this box now",
+  "Drives shown": "Drives shown",
+  "A drive that reports a fault is shown even when hidden.": "A drive that reports a fault is shown even when hidden."
 }

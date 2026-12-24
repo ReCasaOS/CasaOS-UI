@@ -77,6 +77,9 @@ const state = {
 	// the network card the dashboard follows (CasaOS#291), '' for Automatic: this browser's copy until the account's is read
 	networkInterface: readNetInterface(),
 
+	// the drives the account hides (CasaOS#354): their ids, see components/dashboard/shownDevices.js
+	hiddenDrives: [],
+
 	searchEngine: '',
 	searchEngineSwitch: true,
 	existingAppsSwitch: true,
