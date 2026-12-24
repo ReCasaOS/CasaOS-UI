@@ -101,6 +101,15 @@ export function appMenu(app, layout, { where, owner = false, watch = null }) {
 	}
 	if (where === 'desktop')
 		rows.push({ kind: 'item', label: 'Remove from desktop', action: 'remove' })
+	// from Start and the taskbar too: an app in a folder is already on the desktop, nothing to offer
+	if (where === 'start' || where === 'taskbar') {
+		const icon = layout.desktop.items.some(item => item.kind === 'app' && item.ref === app.ref)
+		const inFolder = Object.values(layout.folders).some(folder => folder.items.includes(app.ref))
+		if (icon)
+			rows.push({ kind: 'item', label: 'Remove from desktop', action: 'removeFromDesk' })
+		else if (!inFolder)
+			rows.push({ kind: 'item', label: 'Add to the desktop', action: 'addToDesk' })
+	}
 	if (where === 'folder')
 		rows.push({ kind: 'item', label: 'Take out of the folder', action: 'takeOut' })
 	return rows
