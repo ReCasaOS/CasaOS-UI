@@ -73,8 +73,8 @@
 // large with its figures, as the Windows Task Manager shows them.
 import { shownDrives } from '@/components/dashboard/shownDevices'
 import { formatBytes, formatSpeed } from '../stats/format'
-import { niceTop } from './model'
 import NetCardSelect from '../ui/NetCardSelect.vue'
+import { niceTop } from './model'
 import TmGraph from './TmGraph.vue'
 
 const CPU = '#3ea6ff'

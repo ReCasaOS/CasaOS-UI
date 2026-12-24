@@ -2,8 +2,8 @@
 
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import NetCardSelect from './NetCardSelect.vue'
 import i18n from '@/plugins/i18n'
+import NetCardSelect from './NetCardSelect.vue'
 
 const net = [{ name: 'eth0' }, { name: 'wlan0' }]
 

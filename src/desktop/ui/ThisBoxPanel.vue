@@ -103,8 +103,8 @@
 
 <script>
 // The "This box" panel of the desktop: the parts each account chose, from the stats source.
-import { formatBytes, formatSpeed } from '../stats/format'
 import { driveId, shownDrives } from '@/components/dashboard/shownDevices'
+import { formatBytes, formatSpeed } from '../stats/format'
 import HealthDot from './HealthDot.vue'
 import NetCardSelect from './NetCardSelect.vue'
 
