@@ -5166,5 +5166,6 @@
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Τη διεύθυνση την ελέγχει η συσκευή, όχι το πρόγραμμα περιήγησης: πίσω από VPN ή τοπικό DNS, όταν ζητείται σύνδεση (401/403) ή στην ίδια τη συσκευή (localhost), μπορεί να εμφανίζεται μη προσβάσιμη.",
   "Watched in Settings": "Παρακολουθείται από τις Ρυθμίσεις",
   "{address} is still watched. Remove it in Settings → Address monitoring.": "Η διεύθυνση {address} παρακολουθείται ακόμη. Αφαιρέστε την από Ρυθμίσεις → Παρακολούθηση διευθύνσεων.",
-  "End the session when the browser closes": "Τερματισμός της συνεδρίας με το κλείσιμο του προγράμματος περιήγησης"
+  "End the session when the browser closes": "Τερματισμός της συνεδρίας με το κλείσιμο του προγράμματος περιήγησης",
+  "Back up this box now": "Back up this box now"
 }

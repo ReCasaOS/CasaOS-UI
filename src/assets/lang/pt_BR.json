@@ -5168,5 +5168,6 @@
   "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} ainda está sendo monitorado. Remova-o em Configurações → Monitoramento de endereços.",
   "IPv4 address": "Endereço IPv4",
   "Current setting": "Configuração atual",
-  "End the session when the browser closes": "Encerrar a sessão ao fechar o navegador"
+  "End the session when the browser closes": "Encerrar a sessão ao fechar o navegador",
+  "Back up this box now": "Back up this box now"
 }

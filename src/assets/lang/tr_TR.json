@@ -5166,5 +5166,6 @@
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Adresi tarayıcınız değil, cihaz denetler: VPN veya yerel DNS arkasında, oturum açma istendiğinde (401/403) ya da cihazın kendisinde (localhost) erişilemiyor görünebilir.",
   "Watched in Settings": "Ayarlar'da izleniyor",
   "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} hâlâ izleniyor. Ayarlar → Adres izleme bölümünden kaldırın.",
-  "End the session when the browser closes": "Tarayıcı kapandığında oturumu sonlandır"
+  "End the session when the browser closes": "Tarayıcı kapandığında oturumu sonlandır",
+  "Back up this box now": "Back up this box now"
 }

@@ -35,7 +35,11 @@
 		<footer class="modal-card-foot is-justify-content-flex-end">
 			<!-- read-only, on the log: one neutral way out -->
 			<b-button v-if="logOnly" :label="$t('Close')" rounded @click="$emit('close')" />
-			<b-button v-else :label="$t('Upgrade Now')" :loading="isUpdating" rounded type="is-primary" @click="updateSystem" />
+			<template v-else>
+				<!-- the update is neither held back for it nor started by it -->
+				<b-button v-if="backupTo && !isUpdating" class="mr-auto" :label="$t('Back up this box now')" rounded @click="backupBox" />
+				<b-button :label="$t('Upgrade Now')" :loading="isUpdating" rounded type="is-primary" @click="updateSystem" />
+			</template>
 		</footer>
 		<!-- Modal-Card Footer End -->
 	</div>
@@ -44,6 +48,8 @@
 <script>
 import escape from 'lodash/escape'
 import { marked } from 'marked'
+import { defineAsyncComponent } from 'vue'
+import { backupTarget, backupTile } from '@/components/dashboard/healthTiles'
 
 export default {
 	props: {
@@ -76,9 +82,13 @@ export default {
 			markdown: ``,
 			updateLogs: ``,
 			noteTab: 0,
+			// the destination the box backup goes to; '' when none is set up (or an older box), and the button stays out
+			backupTo: '',
 		}
 	},
 	mounted() {
+		if (!this.logOnly)
+			this.readBackupTarget()
 		if (this.logOnly) {
 			this.$api.file.getContent(`/var/log/casaos/upgrade.log`).then((res) => {
 				this.updateLogs = res.data.data
@@ -148,6 +158,45 @@ export default {
 		},
 	},
 	methods: {
+		// where the last backup went, else the first destination, as the dashboard's Back up does
+		async readBackupTarget() {
+			try {
+				const [destinations, runs] = await Promise.all([this.$api.backup.getDestinations(), this.$api.backup.getRuns()])
+				this.backupTo = backupTarget(destinations.data.data || [], backupTile(runs.data.data || []).destination)
+			} catch {
+				this.backupTo = ''
+			}
+		},
+		// the box itself, said first: the services holding its files are stopped for the copy. Its progress is the Backups dialog's.
+		backupBox() {
+			const name = this.backupTo
+			this.$buefy.dialog.confirm({
+				title: this.$t('Back up this box to {name}?', { name }),
+				message: this.$t('The services holding its files are stopped for the length of the copy, so the dashboard is unreachable for a few seconds. The backup shows in History as "This box".'),
+				confirmText: this.$t('Back up'),
+				cancelText: this.$t('Cancel'),
+				onConfirm: async () => {
+					try {
+						await this.$api.backup.backupSystem(name, true)
+					} catch (error) {
+						const detail = error?.response?.data?.message
+						this.$buefy.toast.open({ message: escape(detail || error.message), type: 'is-danger', duration: 6000 })
+						return
+					}
+					this.$buefy.toast.open({ message: this.$t('Backup of this box started.'), type: 'is-success', duration: 5000 })
+					this.$buefy.modal.open({
+						component: defineAsyncComponent(() => import('@/components/settings/BackupDestinations.vue')),
+						props: { initialTab: 'running' },
+						hasModalCard: true,
+						customClass: 'backup-modal',
+						trapFocus: true,
+						canCancel: ['escape'],
+						scroll: 'keep',
+						animation: 'zoom-in',
+					})
+				},
+			})
+		},
 		/**
 		 * @description: Update System Version and check update state
 		 * @return {*} void
