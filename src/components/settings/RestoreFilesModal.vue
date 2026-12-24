@@ -20,7 +20,7 @@
 					<b-radio v-model="into" name="into" native-value="aside">{{ $t('Put aside') }}</b-radio>
 					<p class="_has-text-gray is-size-7">{{ $t('Into a new folder under /var/lib/casaos/restored, readable by root only, at their original path. Nothing on the box is written over.') }}</p>
 					<b-radio v-model="into" name="into" native-value="in_place">{{ $t('Put back in place') }}</b-radio>
-					<p class="_has-text-gray is-size-7">{{ $t('Over the files that are there now, only where the list of System files still names them. A wrong /etc/fstab, network or systemd file can keep the box from starting or from being reached.') }}</p>
+					<p class="_has-text-gray is-size-7">{{ $t('Over the files that are there now, only where the list of System files still names them. A wrong /etc/fstab, network or systemd file can keep the box from starting or from being reached.') }} {{ $t('A folder goes back in place only where there is none now: put it aside, or choose the files in it.') }}</p>
 				</div>
 			</section>
 

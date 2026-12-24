@@ -5205,5 +5205,6 @@
   "Delete what was put aside…": "Delete what was put aside…",
   "Delete what was put aside?": "Delete what was put aside?",
   "Every file that restores put aside in /var/lib/casaos/restored is deleted. The backups and the files of the box are not touched. This cannot be undone.": "Every file that restores put aside in /var/lib/casaos/restored is deleted. The backups and the files of the box are not touched. This cannot be undone.",
-  "Deleted": "Deleted"
+  "Deleted": "Deleted",
+  "A folder goes back in place only where there is none now: put it aside, or choose the files in it.": "A folder goes back in place only where there is none now: put it aside, or choose the files in it."
 }
