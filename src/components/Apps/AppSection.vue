@@ -293,7 +293,7 @@ import AppSectionTitleTip from './AppSectionTitleTip.vue'
 import { savedSort, saveSort, SORT_LABELS, sortApps, SORTS } from './appSort'
 import { isHiddenApp, shownApps, withHiddenApps } from './dashboardHidden'
 import GroupActionModal from './GroupActionModal.vue'
-import { actionPlan, reached, runGroupAction } from './groupActions'
+import { actionPlan, reached, recreateReason, runGroupAction } from './groupActions'
 import { groupLegacyApps } from './legacyApps'
 
 // Syncthing in the app store: the old store numbered its apps, the v2 one names
@@ -477,7 +477,7 @@ export default {
 			groupRuns: {},
 			// what the box said of a restart it was asked here, by app name: { ended, error } (CasaOS#327)
 			restartNews: {},
-			groupActions: [{ id: 'start', label: 'Start all' }, { id: 'stop', label: 'Stop all' }, { id: 'restart', label: 'Restart all' }],
+			groupActions: [{ id: 'start', label: 'Start all' }, { id: 'stop', label: 'Stop all' }, { id: 'restart', label: 'Restart all' }, { id: 'recreate', label: 'Recreate all' }],
 			// compact grid: the bytes each app's containers use, by app name
 			memory: {},
 			// how many containers each app has, from the same reading (compact cards)
@@ -894,7 +894,12 @@ export default {
 				await runGroupAction(run.apps, run.action, {
 					call: (name, action) => {
 						delete this.restartNews[name]
-						return this.$openAPI.appManagement.compose.setComposeAppStatus(name, action)
+						const asked = this.$openAPI.appManagement.compose.setComposeAppStatus(name, action)
+						return action === 'recreate'
+							? asked.catch((err) => {
+									throw new Error(recreateReason(err, this.$t))
+								})
+							: asked
 					},
 					settled: (name, action) => this.waitForApp(name, action),
 					statusOf: name => this.readGrid().then(apps => apps?.find(item => item.name === name)?.status),
@@ -912,16 +917,17 @@ export default {
 		async waitForApp(name, action) {
 			const deadline = Date.now() + GROUP_ACTION_WAIT_MS
 			let wentDown = false
+			const restartLike = action === 'restart' || action === 'recreate'
 			while (Date.now() < deadline && !this.unmounting) {
 				await new Promise(resolve => setTimeout(resolve, GROUP_ACTION_POLL_MS))
 				const apps = await this.readGrid()
 				const news = this.restartNews[name]
-				if (action === 'restart' && news?.error) {
+				if (restartLike && news?.error) {
 					throw new Error(news.error)
 				}
 				const app = apps?.find(item => item.name === name)
 				wentDown ||= !apps || (app && app.status !== 'running')
-				if (app && reached(action, app.status) && (action !== 'restart' || news?.ended || wentDown)) {
+				if (app && reached(action, app.status) && (!restartLike || news?.ended || wentDown)) {
 					return
 				}
 			}

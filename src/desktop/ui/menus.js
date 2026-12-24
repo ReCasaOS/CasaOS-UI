@@ -76,7 +76,7 @@ export function appMenu(app, layout, { where, owner = false, watch = null }) {
 			? { kind: 'item', label: 'Stop', action: 'manage:stop' }
 			: { kind: 'item', label: 'Start', action: 'manage:start' })
 		if (app.status === 'running')
-			rows.push({ kind: 'item', label: 'Restart', action: 'manage:restart' })
+			rows.push({ kind: 'item', label: 'Restart', action: 'manage:restart' }, { kind: 'item', label: 'Recreate…', action: 'manage:recreate' })
 		rows.push(
 			{ kind: 'item', label: 'Settings', action: 'manage:settings' },
 			{ kind: 'item', label: 'Logs', action: 'manage:logs' },

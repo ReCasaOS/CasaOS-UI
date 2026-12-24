@@ -62,6 +62,10 @@
 								</b-button>
 							</template>
 						</div>
+						<!-- a compose app made again from its files: Restart does not read them again -->
+						<b-button v-if="menu.recreateApp" :disabled="item.status !== 'running'" data-recreate-app expanded icon-left="restore" type="is-text" @click="recreateAppConfirm">
+							{{ $t('Recreate') }}
+						</b-button>
 
 						<template v-if="groups.manage">
 							<p class="app-menu-group">{{ $t('Manage') }}</p>
@@ -331,6 +335,7 @@ import isNull from 'lodash/isNull'
 import YAML from 'yaml'
 import { AI_ACCESS_APP_NAME, openAIAccess } from '@/components/AIAccess/entry'
 import { dropCopyConfirm, goBackConfirm } from '@/components/Apps/beforeUpdate'
+import { recreateReason } from '@/components/Apps/groupActions'
 import { menuPlace, tipSide } from '@/components/Apps/menuSide'
 import tipEditorModal from '@/components/Apps/TipEditorModal.vue'
 import { copyRoomSentence } from '@/components/Apps/updateAll'
@@ -455,6 +460,8 @@ export default {
 			// the last update this card asked for went without a copy of the app's data
 			askWithoutCopy: false,
 			isRestarting: false,
+			// what the spinner says: restart | recreate (CasaOS#398)
+			restartKind: 'restart',
 			isStarting: false,
 			isRebuilding: false,
 			isRecreating: false,
@@ -554,7 +561,7 @@ export default {
 			} else if (this.isCloning) {
 				return this.$t('Cloning')
 			} else if (this.isRestarting) {
-				return this.$t('Restarting')
+				return this.$t(this.restartKind === 'recreate' ? 'Recreating' : 'Restarting')
 			} else if (this.isStarting) {
 				return this.$t('updateState')
 			} else if (this.stoppedForBackup) {
@@ -698,6 +705,7 @@ export default {
 				withoutCopy: owner && this.item.engine !== 'podman',
 				releaseNotes: Boolean(this.item.release_notes),
 				recreate: w && this.canRecreate,
+				recreateApp: w && v2 && app && !this.isLinkApp,
 				rebuildImages: w && v2 && Boolean(this.item.built) && !this.item.git,
 				backup: w && v2,
 				share: w && v2 && publicShare.ok,
@@ -1172,6 +1180,7 @@ export default {
 		 */
 		restartApp() {
 			this.$messageBus('apps_restart', this.item.name)
+			this.restartKind = 'restart'
 			this.isRestarting = true
 			if (this.isV2App) {
 				this.restartAppV2()
@@ -1198,14 +1207,31 @@ export default {
 			})
 		},
 
-		restartAppV2() {
-			this.$openAPI.appManagement.compose.setComposeAppStatus(this.item.name, 'restart').then(() => {
+		// CasaOS#398: every container made again from the app's files; Restart keeps them as they are
+		recreateAppConfirm() {
+			this.closeMenu()
+			this.$buefy.dialog.confirm({
+				title: this.$t('Attention'),
+				message: escape(this.$t('The containers of {name} are removed and created again from its Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.', { name: this.containerName })),
+				type: 'is-dark',
+				confirmText: this.$t('Recreate'),
+				cancelText: this.$t('Cancel'),
+				onConfirm: () => {
+					this.restartKind = 'recreate'
+					this.isRestarting = true
+					this.restartAppV2('recreate')
+				},
+			})
+		},
+
+		restartAppV2(status = 'restart') {
+			this.$openAPI.appManagement.compose.setComposeAppStatus(this.item.name, status).then(() => {
 				this.updateState()
 			}).catch((err) => {
 				// refused (an app held for a copy): the bus says nothing to stop the spinner
 				this.isRestarting = false
 				this.$buefy.toast.open({
-					message: escape(err.response?.data?.data || err.response?.data?.message || err.message || ''),
+					message: escape(status === 'recreate' ? recreateReason(err, this.$t) : (err.response?.data?.data || err.response?.data?.message || err.message || '')),
 					type: 'is-danger',
 					position: 'is-top',
 					duration: 5000,

@@ -5342,5 +5342,14 @@
   "Deleted": "Supprimé",
   "A folder goes back in place only where there is none now: put it aside, or choose the files in it.": "Un dossier n'est remis en place que là où il n'y en a pas : mettez-le de côté, ou choisissez les fichiers qu'il contient.",
   "Name of this drive": "Nom de ce disque",
-  "Rename {name}": "Renommer {name}"
+  "Rename {name}": "Renommer {name}",
+  "Recreate": "Recréer",
+  "Recreate…": "Recréer…",
+  "Recreate all": "Tout recréer",
+  "Recreate every app of {name}": "Recréer toutes les applications de {name}",
+  "Recreate {n} apps": "Recréer {n} applications",
+  "Recreate one app": "Recréer une application",
+  "The containers of {name} are removed and created again from its Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.": "Les conteneurs de {name} sont supprimés puis recréés à partir de son fichier Compose. Les volumes, les dossiers et les images sont conservés. Ce que les conteneurs ont écrit ailleurs est perdu.",
+  "The containers of these apps are removed and created again from their Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.": "Les conteneurs de ces applications sont supprimés puis recréés à partir de leur fichier Compose. Les volumes, les dossiers et les images sont conservés. Ce que les conteneurs ont écrit ailleurs est perdu.",
+  "This box is too old for Recreate: update the box first.": "Ce boîtier est trop ancien pour Recréer : mettez-le d'abord à jour."
 }

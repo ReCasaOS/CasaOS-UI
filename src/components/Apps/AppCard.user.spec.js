@@ -134,6 +134,59 @@ describe('a stopped app clicked by the owner', () => {
 	})
 })
 
+describe('recreate on a compose app (CasaOS#398)', () => {
+	it('is offered for a compose app, not for a loose container or a link', async () => {
+		const offered = async (item, role = 'admin') => {
+			const wrapper = await card(role, item)
+			const shown = wrapper.vm.menu.recreateApp
+			wrapper.unmount()
+			return Boolean(shown)
+		}
+		expect(await offered({ status: 'running' })).toBe(true)
+		expect(await offered({ app_type: 'container', name: 'abc' })).toBe(false)
+		expect(await offered({ app_type: 'LinkApp' })).toBe(false)
+		expect(await offered({ status: 'running' }, 'user')).toBe(false)
+	})
+
+	it('draws the entry under Restart, off while the app is not running', async () => {
+		const wrapper = await card('admin', { status: 'exited' })
+		const entry = document.querySelector('[data-recreate-app]')
+		expect(entry).not.toBeNull()
+		expect(entry.disabled).toBe(true)
+		wrapper.unmount()
+	})
+
+	it('asks first, then sends recreate and says Recreating', async () => {
+		setComposeAppStatus.mockReturnValue(Promise.resolve({}))
+		const wrapper = await card('admin', { status: 'running' })
+		wrapper.vm.recreateAppConfirm()
+		expect(setComposeAppStatus).not.toHaveBeenCalled()
+		const asked = dialog.mock.calls[0][0]
+		expect(asked.message).toContain('Syncthing are removed and created again from its Compose file')
+		expect(asked.message).toContain('Volumes, folders and images are kept')
+		asked.onConfirm()
+		expect(setComposeAppStatus).toHaveBeenCalledWith('syncthing', 'recreate')
+		expect(wrapper.vm.isRestarting).toBe(true)
+		expect(wrapper.vm.restartKind).toBe('recreate')
+		wrapper.unmount()
+	})
+
+	it.each([
+		['the reason of the box', { response: { status: 500, data: { data: 'image missing: nginx:1' } } }, 'image missing: nginx:1'],
+		['busy', { response: { status: 409, data: { message: 'app is busy' } } }, 'app is busy'],
+		['an older box', { response: { status: 400, data: { message: 'unknown status' } } }, 'This box is too old for Recreate: update the box first.'],
+	])('shows a refusal as a refused restart does: %s', async (_, error, shown) => {
+		setComposeAppStatus.mockReturnValue(Promise.reject(error))
+		const wrapper = await card('admin', { status: 'running' })
+		wrapper.vm.recreateAppConfirm()
+		dialog.mock.calls[0][0].onConfirm()
+		await flushPromises()
+		expect(wrapper.vm.isRestarting).toBe(false)
+		expect(toast.mock.calls[0][0].message).toBe(shown)
+		wrapper.unmount()
+	})
+})
+
 describe('a restart the box refuses', () => {
 	it('stops the spinner and says why: an app held for a copy sends nothing on the bus', async () => {
 		setComposeAppStatus.mockReturnValue(Promise.reject(Object.assign(new Error('409'), { response: { data: { message: 'app is busy' } } })))

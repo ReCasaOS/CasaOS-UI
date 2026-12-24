@@ -1826,6 +1826,31 @@ describe('app section actions on a whole group (CasaOS#327)', () => {
 		expect(vm.getList).toHaveBeenCalled()
 	})
 
+	it('recreates each app of the group and reads a 400 as an old box', async () => {
+		const plex = { name: 'plex', app_type: 'v2app', status: 'running', title: { en_us: 'Plex' } }
+		const immich = { name: 'immich', app_type: 'v2app', status: 'running', title: { en_us: 'Immich' } }
+		const setComposeAppStatus = vi.fn(name => name === 'immich' ? Promise.reject(Object.assign(new Error('400'), { response: { status: 400, data: { message: 'bad' } } })) : Promise.resolve())
+		const vm = {
+			groupRuns: {},
+			groupedView: { groups: [{ id: 'm', name: 'Media', items: [plex, immich] }] },
+			$t: key => key,
+			$openAPI: { appManagement: { compose: { setComposeAppStatus } } },
+			waitForApp: vi.fn(() => Promise.resolve()),
+			readGrid: vi.fn(() => Promise.resolve([plex, immich])),
+			unmounting: false,
+			restartNews: {},
+			getList: vi.fn(),
+			showGroupRun: vi.fn(),
+		}
+		AppSection.methods.askGroupAction.call(vm, { id: 'm', name: 'Media' }, 'recreate')
+		const run = vm.groupRuns.m
+		expect(run.action).toBe('recreate')
+		expect(run.apps.map(app => app.title)).toEqual(['Plex', 'Immich'])
+		await AppSection.methods.startGroupRun.call(vm, run)
+		expect(setComposeAppStatus.mock.calls).toEqual([['plex', 'recreate'], ['immich', 'recreate']])
+		expect(run.lines.map(line => [line.state, line.reason])).toEqual([['done', ''], ['failed', 'This box is too old for Recreate: update the box first.']])
+	})
+
 	describe('waits for a restart the box does by itself', () => {
 		const restarting = (reads, news = {}) => {
 			const grid = [...reads]

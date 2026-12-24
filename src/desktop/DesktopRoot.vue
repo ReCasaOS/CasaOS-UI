@@ -1401,6 +1401,13 @@ export default {
 				const error = this.appUsage.error[app.raw.name]
 				if (error)
 					this.$buefy.toast.open({ message: escape(error), type: 'is-danger', duration: 5000 })
+			} else if (what === 'recreate') {
+				m.recreateApp(this, app, async () => {
+					await this.appUsage.restart(app.raw.name, 'recreate')
+					const error = this.appUsage.error[app.raw.name]
+					if (error)
+						this.$buefy.toast.open({ message: escape(error), type: 'is-danger', duration: 5000 })
+				})
 			} else if (what === 'import') {
 				m.importContainer(this, app, changed)
 			} else if (what === 'deleteGit') {

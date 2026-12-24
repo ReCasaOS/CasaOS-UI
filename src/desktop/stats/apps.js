@@ -1,6 +1,7 @@
 // What each app uses (the stats list of AppManagement, its containers summed per app) and
 // restarting an app, for an account that may manage apps (as AppSection and AppCard do).
 import { reactive } from 'vue'
+import { recreateReason } from '@/components/Apps/groupActions'
 import { createPoller } from '@/components/Stats/poller'
 import { statsApi } from '@/service/stats'
 
@@ -73,19 +74,20 @@ export function createAppUsage(vm) {
 		visibilityChanged() {
 			poller?.visibilityChanged()
 		},
-		async restart(name) {
+		// status: restart, or recreate (the containers made again from the app's files)
+		async restart(name, status = 'restart') {
 			if (!owner || state.restarting.has(name))
 				return
 			state.restarting.add(name)
 			delete state.error[name]
 			try {
-				await vm.$openAPI.appManagement.compose.setComposeAppStatus(name, 'restart')
+				await vm.$openAPI.appManagement.compose.setComposeAppStatus(name, status)
 				// the box may already have said it ended (onRestartEnd) while the request was answered
 				if (state.restarting.has(name))
 					giveUp.set(name, setTimeout(settled, RESTART_GIVE_UP_MS, name))
 			} catch (error) {
 				settled(name)
-				state.error[name] = error?.response?.data?.message || error?.message || 'error'
+				state.error[name] = status === 'recreate' ? recreateReason(error, vm.$t) || 'error' : error?.response?.data?.message || error?.message || 'error'
 			}
 		},
 		onRestartEnd(name) {
