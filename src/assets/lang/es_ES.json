@@ -5319,5 +5319,15 @@
   "Keep me signed in on this device": "Keep me signed in on this device",
   "End the session when the browser closes": "End the session when the browser closes",
   "The setting could not be changed": "The setting could not be changed",
-  "Back up this box now": "Back up this box now"
+  "Back up this box now": "Back up this box now",
+  "Drives shown": "Drives shown",
+  "A drive that reports a fault is shown even when hidden.": "A drive that reports a fault is shown even when hidden.",
+  "Checksum (SHA-256)": "Checksum (SHA-256)",
+  "Calculating the checksum…": "Calculating the checksum…",
+  "The checksum could not be calculated": "The checksum could not be calculated",
+  "Copy failed": "Copy failed",
+  "Checking the download servers…": "Checking the download servers…",
+  "The download servers answer.": "The download servers answer.",
+  "The download servers are slow: the update may take a long time.": "The download servers are slow: the update may take a long time.",
+  "The download servers do not answer: the update would fail now.": "The download servers do not answer: the update would fail now."
 }
