@@ -5318,5 +5318,6 @@
   "This box has no DHCP client, so this card cannot go back to DHCP.": "This box has no DHCP client, so this card cannot go back to DHCP.",
   "Keep me signed in on this device": "Keep me signed in on this device",
   "End the session when the browser closes": "End the session when the browser closes",
-  "The setting could not be changed": "The setting could not be changed"
+  "The setting could not be changed": "The setting could not be changed",
+  "Back up this box now": "Back up this box now"
 }
