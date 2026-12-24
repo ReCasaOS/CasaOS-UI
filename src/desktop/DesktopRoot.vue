@@ -1534,6 +1534,12 @@ export default {
 					return this.change(unpin(layout, 'start', target.app.ref))
 				case 'remove':
 					return this.change(removeItem(layout, target.item.id))
+				case 'addToDesk':
+					return this.change(placeItem(layout, { kind: 'app', ref: target.app.ref }, undefined, this.rows))
+				case 'removeFromDesk': {
+					const icon = layout.desktop.items.find(item => item.kind === 'app' && item.ref === target.app.ref)
+					return icon && this.change(removeItem(layout, icon.id))
+				}
 				case 'takeOut':
 					return this.change(removeFromFolder(layout, target.folderRef, target.app.ref, undefined, this.rows))
 				// the folder may have gone meanwhile (removed on another device)

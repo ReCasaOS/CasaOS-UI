@@ -32,6 +32,20 @@ describe('the menu of an app', () => {
 		expect(actions(appMenu(jellyfin, emptyLayout(), { where: 'desktop' }))).toContain('remove')
 		expect(actions(appMenu(jellyfin, emptyLayout(), { where: 'folder' }))).toContain('takeOut')
 	})
+
+	it('adds it to or removes it from the desktop from Start and the taskbar', () => {
+		const on = { ...emptyLayout(), desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const inFolder = { ...emptyLayout(), folders: { f1: { name: 'F', items: ['jellyfin'] } } }
+		for (const where of ['start', 'taskbar']) {
+			expect(actions(appMenu(jellyfin, emptyLayout(), { where }))).toContain('addToDesk')
+			expect(actions(appMenu(jellyfin, on, { where }))).toContain('removeFromDesk')
+			expect(actions(appMenu(jellyfin, on, { where }))).not.toContain('addToDesk')
+			const folded = actions(appMenu(jellyfin, inFolder, { where }))
+			expect(folded).not.toContain('addToDesk')
+			expect(folded).not.toContain('removeFromDesk')
+		}
+		expect(actions(appMenu(jellyfin, emptyLayout(), { where: 'desktop' }))).not.toContain('addToDesk')
+	})
 })
 
 describe('the menu of a folder', () => {

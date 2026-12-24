@@ -285,6 +285,21 @@ describe('the desktop', { timeout: 20000 }, () => {
 		expect(closeSheet).toHaveBeenCalled()
 	})
 
+	it('adds an app to the desktop from Start, and takes it off again', async () => {
+		const { wrapper } = mountDesktop({ saved: emptyLayout() })
+		await settle()
+		const onDesk = () => wrapper.vm.layout.desktop.items.filter(item => item.ref === 'jellyfin').length
+		const before = onDesk()
+		if (before)
+			wrapper.vm.layout = { ...wrapper.vm.layout, desktop: { items: wrapper.vm.layout.desktop.items.filter(item => item.ref !== 'jellyfin') } }
+		wrapper.vm.openAppMenu(wrapper.vm.byRef.jellyfin, { x: 10, y: 10 }, { where: 'start' })
+		wrapper.vm.pick('addToDesk')
+		expect(onDesk()).toBe(1)
+		wrapper.vm.openAppMenu(wrapper.vm.byRef.jellyfin, { x: 10, y: 10 }, { where: 'taskbar' })
+		wrapper.vm.pick('removeFromDesk')
+		expect(onDesk()).toBe(0)
+	})
+
 	it('does nothing with a folder menu whose folder was removed meanwhile', async () => {
 		const { wrapper } = mountDesktop()
 		await flushPromises()
