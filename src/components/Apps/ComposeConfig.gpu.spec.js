@@ -259,6 +259,16 @@ describe('the "Use the GPU" switch of a service', () => {
 			expect(status().text()).toBe('GPU 1 · Quadro P6000 — in use')
 		})
 
+		// the box's state is about the card in the file: one picked in the form is not applied before Save
+		it('does not call a card picked but not saved yet in use', async () => {
+			await open(box({}, { jellyfin: { state: 'active' } }), chosen('GPU-aaaa'))
+			expect(status().text()).toBe('GPU 0 · NVIDIA GeForce GTX 1080 — in use')
+			await choose('GPU-bbbb')
+			expect(status().text()).toBe('GPU 1 · Quadro P6000')
+			await choose('GPU-aaaa')
+			expect(status().text()).toBe('GPU 0 · NVIDIA GeForce GTX 1080 — in use')
+		})
+
 		const notAlone = two.map(c => ({ ...c, alone: false }))
 		const cannot = 'GPU 1 · Quadro P6000 — Docker on this box cannot give this card alone. The app runs without it.'
 		const quadro = { vendor: 'nvidia', name: 'Quadro P6000', driver: 'nvidia' }
@@ -319,6 +329,7 @@ describe('the "Use the GPU" switch of a service', () => {
 				wrapper.vm.configData.services.jellyfin.image = 'jellyfin/jellyfin:10'
 				await flushPromises()
 				expect(saved()).not.toHaveProperty('asksNvidiaItself')
+				expect(saved()).not.toHaveProperty('fileNvidiaCard')
 				expect(saved()['x-casaos']).toEqual({ gpu: true, nvidia_card: 'GPU-bbbb' })
 				expect(saved().deploy.resources.reservations.devices).toEqual([{ driver: 'nvidia', count: 'all', capabilities: ['gpu'] }])
 			})

@@ -1049,8 +1049,10 @@ export default {
 				if (chosen.alone === true)
 					name = this.nvidiaCardLabel(chosen)
 			}
+			// a card picked but not saved yet: the box's state is about the other one
+			const state = (service.nvidiaCard || '') === (service.fileNvidiaCard || '') ? info.services?.[key]?.state : undefined
 			// a service that has the card uses it, whatever the box lacks for others
-			if (info.services?.[key]?.state === 'active')
+			if (state === 'active')
 				return this.$t('{name} — in use', { name })
 			switch (info.reason) {
 				case 'no_card': return this.$t('No GPU on this box')
@@ -1061,7 +1063,7 @@ export default {
 				case 'nvidia_no_toolkit':
 				case 'nvidia_not_configured': return name
 			}
-			switch (info.services?.[key]?.state) {
+			switch (state) {
 				case 'pending': return this.$t('{name} — restart the app to use it', { name })
 				default: return name
 			}
@@ -1143,6 +1145,8 @@ export default {
 			composeServicesItem.gpu = composeServicesItemInput['x-casaos']?.gpu === true
 			const nvidiaCard = composeServicesItemInput['x-casaos']?.nvidia_card
 			composeServicesItem.nvidiaCard = typeof nvidiaCard === 'string' ? nvidiaCard : ''
+			// the card the box's state is about, until Save applies another
+			composeServicesItem.fileNvidiaCard = composeServicesItem.nvidiaCard
 			// AppManagement ignores nvidia_card for such a file (its asksNVIDIAItself)
 			composeServicesItem.asksNvidiaItself = asksNvidiaItself(composeServicesItemInput)
 			// Envs
@@ -1390,6 +1394,7 @@ export default {
 				// asked stays as it was
 				delete outputService.gpu
 				delete outputService.nvidiaCard
+				delete outputService.fileNvidiaCard
 				delete outputService.asksNvidiaItself
 				if (service.gpu)
 					outputService['x-casaos'] = { gpu: true, ...(service.nvidiaCard && { nvidia_card: service.nvidiaCard }) }
