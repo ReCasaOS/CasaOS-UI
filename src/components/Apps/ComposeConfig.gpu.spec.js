@@ -159,6 +159,183 @@ describe('the "Use the GPU" switch of a service', () => {
 		})
 	})
 
+	describe('the NVIDIA card list', () => {
+		const two = [{ index: 0, uuid: 'GPU-aaaa', name: 'NVIDIA GeForce GTX 1080', alone: true }, { index: 1, uuid: 'GPU-bbbb', name: 'Quadro P6000', alone: true }]
+		const box = (extra = {}, services = {}) => ({ cards: [card], usable: true, services, nvidia: { state: 'ready', cards: two, choosable: true, ...extra } })
+		const select = () => wrapper.find('[data-gpu-card] select')
+		const options = () => select().findAll('option').map(option => option.text())
+		const withIntent = lines => compose.replace('    image:', `    x-casaos:\n${lines.map(line => `      ${line}\n`).join('')}    image:`)
+		const chosen = uuid => withIntent(['gpu: true', `nvidia_card: ${uuid}`])
+		const saved = () => YAML.parse(wrapper.emitted('updateDockerComposeCommands').at(-1)[0]).services.jellyfin
+		const choose = async (uuid) => {
+			await select().setValue(uuid)
+			await flushPromises()
+		}
+
+		it('is not there with one NVIDIA card, with the switch off, without cards in the answer, or when the box cannot give one card alone', async () => {
+			const on = withIntent(['gpu: true'])
+			await open(box({ cards: two.slice(0, 1) }), on)
+			expect(select().exists()).toBe(false)
+			await wrapper.setProps({ gpuInfo: box({ cards: undefined, choosable: undefined }) })
+			expect(select().exists()).toBe(false)
+			await wrapper.setProps({ gpuInfo: box({ choosable: false }) })
+			expect(select().exists()).toBe(false)
+			await wrapper.setProps({ gpuInfo: box() })
+			expect(select().exists()).toBe(true)
+			await toggle().setValue(false)
+			expect(select().exists()).toBe(false)
+		})
+
+		it('lists all cards, then each card by its index and name', async () => {
+			await open(box(), withIntent(['gpu: true']))
+			expect(options()).toEqual(['All NVIDIA cards', 'GPU 0 · NVIDIA GeForce GTX 1080', 'GPU 1 · Quadro P6000'])
+			expect(select().attributes('aria-label')).toBe('NVIDIA card')
+		})
+
+		it('tells two cards of the same model apart', async () => {
+			await open(box({ cards: two.map(c => ({ ...c, name: 'X' })) }), withIntent(['gpu: true']))
+			expect(options().slice(1)).toEqual(['GPU 0 · X', 'GPU 1 · X'])
+		})
+
+		it('writes the chosen card next to the intent', async () => {
+			await open(box(), withIntent(['gpu: true']))
+			await choose('GPU-bbbb')
+			expect(saved()['x-casaos']).toEqual({ gpu: true, nvidia_card: 'GPU-bbbb' })
+			expect(saved()).not.toHaveProperty('nvidiaCard')
+			expect(saved()).not.toHaveProperty('gpu')
+		})
+
+		it('takes the card out when all cards are chosen again, and when the switch is turned off', async () => {
+			await open(box(), chosen('GPU-bbbb'))
+			expect(select().element.value).toBe('GPU-bbbb')
+			await choose('')
+			expect(saved()['x-casaos']).toEqual({ gpu: true })
+			await choose('GPU-aaaa')
+			await toggle().setValue(false)
+			await flushPromises()
+			expect(saved()).not.toHaveProperty('x-casaos')
+			await toggle().setValue(true)
+			await flushPromises()
+			expect(saved()['x-casaos']).toEqual({ gpu: true, nvidia_card: 'GPU-aaaa' })
+		})
+
+		it('keeps the other keys of x-casaos', async () => {
+			await open(box(), withIntent(['gpu: true', 'nvidia_card: GPU-bbbb', 'other: 1']))
+			await choose('')
+			expect(saved()['x-casaos']).toEqual({ gpu: true, other: 1 })
+		})
+
+		it('takes out a card an older dashboard left with the switch off', async () => {
+			await open(box(), withIntent(['nvidia_card: GPU-bbbb']))
+			expect(status().text()).toBe('Intel UHD 630')
+			// any edit saves the file; the switch is not touched
+			wrapper.vm.configData.services.jellyfin.image = 'jellyfin/jellyfin:10'
+			await flushPromises()
+			expect(saved().image).toBe('jellyfin/jellyfin:10')
+			expect(saved()).not.toHaveProperty('x-casaos')
+		})
+
+		it('shows a chosen card that is not on this box, and says the app runs without it', async () => {
+			await open(box(), chosen('GPU-zzzz'))
+			expect(select().element.value).toBe('GPU-zzzz')
+			expect(options()).toContain('GPU-zzzz — not on this box')
+			expect(status().text()).toBe('The chosen NVIDIA card is not on this box. The app runs without it.')
+			wrapper.vm.configData.services.jellyfin.image = 'jellyfin/jellyfin:10'
+			await flushPromises()
+			expect(saved().image).toBe('jellyfin/jellyfin:10')
+			expect(saved()['x-casaos'].nvidia_card).toBe('GPU-zzzz')
+		})
+
+		it('keeps the line of the box when the answer has no card list', async () => {
+			await open(box({ cards: undefined, choosable: undefined }, { jellyfin: { state: 'active' } }), chosen('GPU-bbbb'))
+			expect(status().text()).toBe('Intel UHD 630 — in use')
+			expect(select().exists()).toBe(false)
+			await wrapper.setProps({ gpuInfo: { cards: [card], usable: true } })
+			expect(status().text()).toBe('Intel UHD 630')
+		})
+
+		it('names the chosen card on the status line', async () => {
+			await open(box({}, { jellyfin: { state: 'active' } }), chosen('GPU-bbbb'))
+			expect(status().text()).toBe('GPU 1 · Quadro P6000 — in use')
+		})
+
+		// the box's state is about the card in the file: one picked in the form is not applied before Save
+		it('does not call a card picked but not saved yet in use', async () => {
+			await open(box({}, { jellyfin: { state: 'active' } }), chosen('GPU-aaaa'))
+			expect(status().text()).toBe('GPU 0 · NVIDIA GeForce GTX 1080 — in use')
+			await choose('GPU-bbbb')
+			expect(status().text()).toBe('GPU 1 · Quadro P6000')
+			await choose('GPU-aaaa')
+			expect(status().text()).toBe('GPU 0 · NVIDIA GeForce GTX 1080 — in use')
+		})
+
+		const notAlone = two.map(c => ({ ...c, alone: false }))
+		const cannot = 'GPU 1 · Quadro P6000 — Docker on this box cannot give this card alone. The app runs without it.'
+		const quadro = { vendor: 'nvidia', name: 'Quadro P6000', driver: 'nvidia' }
+
+		it('says Docker cannot give the chosen card alone, on an NVIDIA-only box', async () => {
+			await open({ cards: [quadro], usable: true, services: { jellyfin: { state: 'unavailable' } }, nvidia: { state: 'ready', cards: notAlone, choosable: false } }, chosen('GPU-bbbb'))
+			expect(status().text()).toBe(cannot)
+		})
+
+		it('says it even when the service uses another GPU of the box', async () => {
+			await open({ cards: [card, quadro], usable: true, services: { jellyfin: { state: 'active' } }, nvidia: { state: 'ready', cards: notAlone, choosable: false } }, chosen('GPU-bbbb'))
+			expect(status().text()).toBe(cannot)
+		})
+
+		it('leaves it to the NVIDIA line while NVIDIA is not ready', async () => {
+			await open({ cards: [card], usable: true, services: { jellyfin: { state: 'active' } }, nvidia: { state: 'no_toolkit', cards: notAlone, choosable: false } }, chosen('GPU-bbbb'))
+			expect(status().text()).toBe('Intel UHD 630 — in use')
+		})
+
+		describe('a file that asks NVIDIA itself', () => {
+			// reservations go under the `resources:` the file already has
+			const reservation = `      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+`
+			const asking = lines => withIntent(lines).replace('      resources:\n', reservation)
+			const running = () => box({}, { jellyfin: { state: 'active' } })
+
+			it('offers no card and keeps the line of the box', async () => {
+				await open(running(), asking(['gpu: true']))
+				expect(toggle().element.checked).toBe(true)
+				expect(select().exists()).toBe(false)
+				expect(status().text()).toBe('Intel UHD 630 — in use')
+			})
+
+			it('shows a card the file already has, so it can be cleared, without naming it', async () => {
+				await open(running(), asking(['gpu: true', 'nvidia_card: GPU-bbbb']))
+				expect(select().element.value).toBe('GPU-bbbb')
+				expect(status().text()).toBe('Intel UHD 630 — in use')
+			})
+
+			it.each([
+				['gpus', '    gpus: all\n'],
+				['runtime', '    runtime: nvidia\n'],
+				['a CDI device', '    devices:\n      - nvidia.com/gpu=0\n'],
+				['a CDI device, long syntax', '    devices:\n      - source: nvidia.com/gpu=0\n        target: nvidia.com/gpu=0\n'],
+			])('knows it by %s', async (_, lines) => {
+				await open(running(), withIntent(['gpu: true']).replace('    image:', `${lines}    image:`))
+				expect(toggle().element.checked).toBe(true)
+				expect(select().exists()).toBe(false)
+			})
+
+			it('writes no flag of the form when saved', async () => {
+				await open(running(), asking(['gpu: true', 'nvidia_card: GPU-bbbb']))
+				wrapper.vm.configData.services.jellyfin.image = 'jellyfin/jellyfin:10'
+				await flushPromises()
+				expect(saved()).not.toHaveProperty('asksNvidiaItself')
+				expect(saved()).not.toHaveProperty('fileNvidiaCard')
+				expect(saved()['x-casaos']).toEqual({ gpu: true, nvidia_card: 'GPU-bbbb' })
+				expect(saved().deploy.resources.reservations.devices).toEqual([{ driver: 'nvidia', count: 'all', capabilities: ['gpu'] }])
+			})
+		})
+	})
+
 	describe('the NVIDIA line', () => {
 		const nvidiaCard = { vendor: 'nvidia', name: 'RTX 3060', driver: 'nvidia' }
 		const nv = () => wrapper.find('[data-gpu-nvidia]')
