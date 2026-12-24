@@ -50,6 +50,14 @@
 						</span>
 					</b-checkbox>
 
+					<b-checkbox v-model="schedule.apps" :class="{ '_is-on': schedule.apps.includes(filesApp) }" :native-value="filesApp" class="_tile _box">
+						<span class="_icon _initial"><b-icon icon="file-cog-outline" size="is-small" /></span>
+						<span class="_name">
+							<span class="has-text-weight-semibold">{{ $t('System files') }}</span>
+							<span class="_has-text-gray is-size-7 is-block">{{ $t('The files and folders chosen in System files') }}</span>
+						</span>
+					</b-checkbox>
+
 					<div class="is-flex is-align-items-center mt-3 mb-2">
 						<span class="has-text-weight-semibold">{{ $t('Applications') }}</span>
 						<span class="_has-text-gray ml-1">· {{ $t('{selected} of {total}', { selected: chosen(schedule).length, total: appsOf(schedule).length }) }}</span>
@@ -131,9 +139,12 @@ import escape from 'lodash/escape'
 import { ice_i18n } from '@/mixins/base/common-i18n'
 import { renderSize } from '@/mixins/file_utils'
 import BackupLinksModal from './BackupLinksModal.vue'
-import { backupRunning, DUE_GRACE, durationText, groupSchedules, longestRun, nextRun, sharedTargets, spreadGroups, SYSTEM_APP, whenOf } from './backupScheduleGroups.js'
+import { backupRunning, boxTitle, DUE_GRACE, durationText, FILES_APP, groupSchedules, longestRun, nextRun, sharedTargets, spreadGroups, SYSTEM_APP, whenOf } from './backupScheduleGroups.js'
 
 const KEEP_CHOICES = [0, 3, 7, 14, 30, 90]
+
+// the box's own backups, shown above the apps
+const BOX_APPS = [SYSTEM_APP, FILES_APP]
 
 export default {
 	name: 'backup-schedules',
@@ -150,6 +161,7 @@ export default {
 			// an icon URL that would not load shows the initial, not a broken image
 			failedIcons: {},
 			systemApp: SYSTEM_APP,
+			filesApp: FILES_APP,
 			isLoading: false,
 			busy: false,
 			error: '',
@@ -202,7 +214,7 @@ export default {
 		// more: left out, it would be saved again without anybody seeing it.
 		appsOf(schedule) {
 			const known = this.apps.map(app => app.name)
-			const gone = schedule.apps.filter(name => name !== SYSTEM_APP && !known.includes(name))
+			const gone = schedule.apps.filter(name => !BOX_APPS.includes(name) && !known.includes(name))
 
 			return [...this.apps, ...gone.map(name => ({ name, title: name, icon: '' }))]
 		},
@@ -221,18 +233,18 @@ export default {
 		},
 
 		chosen(schedule) {
-			return schedule.apps.filter(name => name !== SYSTEM_APP)
+			return schedule.apps.filter(name => !BOX_APPS.includes(name))
 		},
 
 		pick(schedule, all) {
-			const box = schedule.apps.includes(SYSTEM_APP) ? [SYSTEM_APP] : []
+			const box = schedule.apps.filter(name => BOX_APPS.includes(name))
 			schedule.apps = all ? [...box, ...this.appsOf(schedule).map(app => app.name)] : box
 		},
 
 		titleOf(name) {
 			const app = this.apps.find(app => app.name === name)
 
-			return app ? app.title : name
+			return boxTitle(name, this.$t) || (app ? app.title : name)
 		},
 
 		keepChoices(schedule) {
@@ -327,6 +339,9 @@ export default {
 			let what = titles.length > 2 ? this.$t('{count} apps', { count: titles.length }) : titles.join(', ')
 			if (schedule.apps.includes(SYSTEM_APP)) {
 				what = what ? this.$t('This box and {what}', { what }) : this.$t('This box')
+			}
+			if (schedule.apps.includes(FILES_APP)) {
+				what = what ? this.$t('System files and {what}', { what }) : this.$t('System files')
 			}
 			const parts = [
 				what || this.$t('Nothing chosen yet'),

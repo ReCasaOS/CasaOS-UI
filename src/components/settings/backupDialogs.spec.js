@@ -79,6 +79,26 @@ describe('the restore dialog', () => {
 	})
 })
 
+describe('the files chosen outside the apps, on a destination', () => {
+	const files = { app: 'casaos-files', installed: true, stamps: ['2026-09-24T03-00-12Z'] }
+
+	it('show as System files, with no restore of the whole backup over the box', async () => {
+		const wrapper = await open(RestoreFromDestinationModal, { getDestinationRuns: answer([files]) }, { destination: 'nas' })
+		expect(wrapper.find('.held ._name').text()).toBe('System files')
+		const buttons = wrapper.findAll('.held button').map(button => button.text())
+		expect(buttons).not.toContain('Restore')
+		expect(buttons).not.toContain('Choose files…')
+		expect(wrapper.find('[aria-label="Delete"]').exists()).toBe(true)
+		wrapper.unmount()
+	})
+
+	it('can be scheduled beside the box', async () => {
+		const wrapper = await open(BackupSchedules, { getSchedules: answer([{ app: 'casaos-files', destination: 'nas', every: 'day', at: '03:00', keep: 7, enabled: true }]), getDestinations: answer([{ name: 'nas' }]) })
+		expect(wrapper.text()).toContain('System files')
+		wrapper.unmount()
+	})
+})
+
 describe('rebuilding from a destination', () => {
 	const box = { app: 'casaos-system', installed: true, stamps: ['2026-09-24T03-00-12Z'] }
 	const app = { app: 'blog', installed: false, stamps: ['2026-09-24T03-00-12Z'] }

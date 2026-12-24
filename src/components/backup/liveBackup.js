@@ -2,7 +2,7 @@
 // and the Running tab alike. They are the operation under way's: the box only knows a folder's
 // total once it has gone through it.
 
-import { SYSTEM_APP } from '../settings/backupScheduleGroups.js'
+import { boxTitle } from '../settings/backupScheduleGroups.js'
 
 // percent is null while the total is not known: a bar then shows no fill rather than 0 %
 export function liveFigures(backup) {
@@ -28,5 +28,5 @@ export function wasStopped(error) {
 }
 
 export function liveTitle(app, titleOf, t) {
-	return app === SYSTEM_APP ? t('This box') : titleOf(app)
+	return boxTitle(app, t) || titleOf(app)
 }

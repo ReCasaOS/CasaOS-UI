@@ -92,6 +92,20 @@ const backup = {
 		return api.put(`${PREFIX}/backup/exclusions`, { paths })
 	},
 
+	// Files and folders of the box chosen by the owner, outside the apps: /etc/fstab, a unit
+	// folder. One list for the box; the backup of them is filed under `casaos-files`.
+	getExtraPaths() {
+		return api.get(`${PREFIX}/backup/extra-paths`)
+	},
+
+	saveExtraPaths(paths) {
+		return api.put(`${PREFIX}/backup/extra-paths`, { paths })
+	},
+
+	backupFiles(destination) {
+		return api.post(`${PREFIX}/backup/files`, { destination })
+	},
+
 	// By app, the apps stopped along with it while it is copied: one setting for the box.
 	// The body and the answer are {links}; an older box answers 404.
 	getStopWith() {

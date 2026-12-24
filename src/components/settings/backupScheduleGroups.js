@@ -7,11 +7,22 @@ import { ice_i18n } from '@/mixins/base/common-i18n'
 // The name the box's own backups are filed under, as the server knows it.
 export const SYSTEM_APP = 'casaos-system'
 
+// The name the backups of the files the owner chose outside the apps are filed under.
+export const FILES_APP = 'casaos-files'
+
+// The title of one of the box's own backups, or '' for an app's.
+export function boxTitle(app, t) {
+	return app === SYSTEM_APP ? t('This box') : app === FILES_APP ? t('System files') : ''
+}
+
 // What a backup event is about: the box, or the app by its title. The title is
 // optional JSON (an app with no `x-casaos` has none), so a bad one falls back to the name.
 export function backupSubject(properties, t, box = 'this box') {
 	if (properties['app:name'] === SYSTEM_APP) {
 		return t(box)
+	}
+	if (properties['app:name'] === FILES_APP) {
+		return t('System files')
 	}
 	try {
 		const title = properties['app:title'] && ice_i18n(JSON.parse(properties['app:title']))
