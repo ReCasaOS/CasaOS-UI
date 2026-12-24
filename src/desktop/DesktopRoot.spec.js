@@ -298,6 +298,12 @@ describe('the desktop', { timeout: 20000 }, () => {
 		wrapper.vm.openAppMenu(wrapper.vm.byRef.jellyfin, { x: 10, y: 10 }, { where: 'taskbar' })
 		wrapper.vm.pick('removeFromDesk')
 		expect(onDesk()).toBe(0)
+		// a stale menu: the app is on the desktop by now, so adding it again does nothing
+		wrapper.vm.openAppMenu(wrapper.vm.byRef.jellyfin, { x: 10, y: 10 }, { where: 'start' })
+		wrapper.vm.pick('addToDesk')
+		wrapper.vm.menu = { rows: [], x: 0, y: 0, target: { app: wrapper.vm.byRef.jellyfin } }
+		wrapper.vm.pick('addToDesk')
+		expect(onDesk()).toBe(1)
 	})
 
 	it('does nothing with a folder menu whose folder was removed meanwhile', async () => {

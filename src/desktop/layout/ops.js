@@ -48,7 +48,7 @@ export function placeItem(layout, item, cell, rows) {
 	return { ...layout, desktop: { items: [...items, { id: item.id || newId(), kind: item.kind, ref: item.ref, ...where }] } }
 }
 
-function placed(layout) {
+export function placed(layout) {
 	const refs = new Set(layout.desktop.items.filter(item => item.kind === 'app').map(item => item.ref))
 	for (const folder of Object.values(layout.folders))
 		folder.items.forEach(ref => refs.add(ref))

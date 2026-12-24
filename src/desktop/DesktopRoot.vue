@@ -85,7 +85,7 @@ import { forgetRefusal } from './apps/refusals'
 import { openTool } from './apps/tools'
 import { BLOCK_SELECTORS, cellsUnder, onLastColumn, placeAt, placeStyle, RIGHT, shownPlace, WIDE } from './blocks'
 import { exportLayout, importLayout } from './layout/file'
-import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, makeFolder, moveItem, packItems, pin, placeItem, placeNew, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './layout/ops'
+import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, makeFolder, moveItem, packItems, pin, placed, placeItem, placeNew, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './layout/ops'
 import { emptyLayout, pruneLayout } from './layout/schema'
 import { seedLayout } from './layout/seed'
 import { createSaver, flushLayout, loadLayout, newerLayout, sameSave } from './layout/store'
@@ -1535,7 +1535,8 @@ export default {
 				case 'remove':
 					return this.change(removeItem(layout, target.item.id))
 				case 'addToDesk':
-					return this.change(placeItem(layout, { kind: 'app', ref: target.app.ref }, undefined, this.rows))
+					// the menu may be older than the layout (another device placed the app meanwhile)
+					return !placed(layout).has(target.app.ref) && this.change(placeItem(layout, { kind: 'app', ref: target.app.ref }, undefined, this.rows))
 				case 'removeFromDesk': {
 					const icon = layout.desktop.items.find(item => item.kind === 'app' && item.ref === target.app.ref)
 					return icon && this.change(removeItem(layout, icon.id))
