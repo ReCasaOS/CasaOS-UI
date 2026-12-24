@@ -23,7 +23,7 @@
 				<div class="_disks is-size-7">
 					<div v-for="disk in disks" :key="disk.id" class="_disk">
 						<div class="_what">
-							<span class="_model">{{ disk.model || disk.device }}</span>
+							<span class="_model">{{ diskName(disk) }}</span>
 							<span class="_has-text-gray">{{ disk.device }} · {{ size(disk.size) }}</span>
 							<span v-if="disk.error" class="has-text-danger">{{ $t('It did not go to sleep: {error}', { error: disk.error }) }}</span>
 							<span v-else-if="disk.slept_at" class="_has-text-gray">{{ $t('Last went to sleep: {when}', { when: when(disk.slept_at) }) }}</span>
@@ -49,6 +49,7 @@
 
 <script>
 import escape from 'lodash/escape'
+import { driveLabel } from '@/components/dashboard/shownDevices'
 import { renderSize } from '@/mixins/file_utils'
 
 export default {
@@ -74,6 +75,9 @@ export default {
 		clearInterval(this.timer)
 	},
 	methods: {
+		diskName(disk) {
+			return driveLabel({ model: disk.model, name: disk.device }, this.$store?.state?.driveNames) || disk.device
+		},
 		size(bytes) {
 			return renderSize(bytes)
 		},

@@ -336,7 +336,7 @@ import { createHostHistory } from '@/components/dashboard/hostHistory'
 import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
 import MetricCards from '@/components/dashboard/MetricCards.vue'
 import { migrateNetPick, pickByKey, pickNetInterface } from '@/components/dashboard/netInterface'
-import { driveId, saveHiddenDrives, shownDrives } from '@/components/dashboard/shownDevices'
+import { driveIds, driveKey, driveLabel, duplicateSerials, saveDriveChoices, shownDrives } from '@/components/dashboard/shownDevices'
 import { openFleet } from '@/components/Fleet/entry'
 import { cardsMixin } from '@/components/moduleCards/cardsMixin'
 import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
@@ -843,11 +843,12 @@ export default {
 		},
 		// one row per disk where the box lists them, else the system drive and the USB disks of the utilization
 		drives() {
-			const rows = diskRows(this.storageList, this.driveList, snapraidHeld(this.snapraidState && this.snapraidState.config))
+			const rows = diskRows(this.storageList, this.driveList, snapraidHeld(this.snapraidState && this.snapraidState.config), this.$store.state.driveNames)
 			const list = rows.length > 0
 				? rows.map(row => ({
 						key: row.key,
 						id: row.id,
+						ids: row.ids,
 						name: row.name,
 						role: row.role,
 						// the system disk may not be among the drives: its SMART is the utilization's
@@ -877,11 +878,19 @@ export default {
 		},
 		// what the panel lists: the totals, the chip and the alerts keep every drive
 		listedDrives() {
-			return shownDrives(this.drives, this.$store.state.hiddenDrives, { id: drive => drive.id, keep: drive => drive.health === 'failed' || drive.role === 'system' })
+			return shownDrives(this.drives, this.$store.state.hiddenDrives, { id: drive => drive.ids || drive.id, keep: drive => drive.health === 'failed' || drive.role === 'system' })
 		},
 		// what the window of the layout offers to hide: the drives GET /v1/disks lists (the Storage panel keeps the system disk shown whatever is ticked)
 		driveChoices() {
-			return this.driveList.map(drive => ({ id: driveId(drive), label: drive.model || drive.name }))
+			const shared = duplicateSerials(this.driveList)
+			const names = this.$store.state.driveNames
+			return this.driveList.map(drive => ({
+				id: driveKey(drive, shared),
+				ids: driveIds(drive, shared),
+				// what shows now, and what would show without the name the account typed
+				label: driveLabel(drive, names, shared),
+				automatic: driveLabel(drive, {}, shared),
+			}))
 		},
 		tiles() {
 			const cpuPercent = Math.round(Number(this.cpu.percent) || 0)
@@ -1204,11 +1213,11 @@ export default {
 					canCancel: ['escape'],
 					scroll: 'keep',
 					animation: 'zoom-in',
-					props: { apps: this.composeApps, drives: this.driveChoices, hiddenDrives: this.$store.state.hiddenDrives, targets: this.configuredTargets, cards: this.layoutCards, order: this.available, searchBar: Boolean(this.$store.state.searchEngineSwitch), unread: !Array.isArray(this.savedWidgets) },
+					props: { apps: this.composeApps, drives: this.driveChoices, hiddenDrives: this.$store.state.hiddenDrives, driveNames: this.$store.state.driveNames, targets: this.configuredTargets, cards: this.layoutCards, order: this.available, searchBar: Boolean(this.$store.state.searchEngineSwitch), unread: !Array.isArray(this.savedWidgets) },
 					events: {
-						save: async ({ layout, searchBar, targets, hiddenDrives }) => {
-							if (hiddenDrives)
-								saveHiddenDrives(this.$api, this.$store, hiddenDrives)
+						save: async ({ layout, searchBar, targets, hiddenDrives, driveNames }) => {
+							if (hiddenDrives || driveNames)
+								saveDriveChoices(this.$api, this.$store, { hidden: hiddenDrives, names: driveNames })
 							if (searchBar !== Boolean(this.$store.state.searchEngineSwitch))
 								this.$emit('searchBarChange', searchBar)
 							await this.saveLayout(() => savedLayout(layout, targets ?? this.configuredTargets, this.appViews))
@@ -1271,10 +1280,12 @@ export default {
 				percent: percent(this.disk.used, this.disk.size),
 				detail: `${this.renderSize(this.disk.used || 0)} / ${this.renderSize(this.disk.size || 0)}`,
 			}
+			const shared = duplicateSerials(this.usb)
 			const usb = this.usb.map(disk => ({
 				key: `usb_${disk.name}`,
-				id: driveId(disk),
-				name: disk.model || disk.name,
+				id: driveKey(disk, shared),
+				ids: driveIds(disk, shared),
+				name: driveLabel(disk, this.$store.state.driveNames, shared),
 				role: '',
 				health: '',
 				temperature: 0,

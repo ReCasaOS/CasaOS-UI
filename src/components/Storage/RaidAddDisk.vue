@@ -23,7 +23,7 @@
 						<b-field :label="$t('Drive')" class="mb-0">
 							<b-select v-model="path" expanded>
 								<option v-for="disk in candidates" :key="disk.path" :value="disk.path">
-									{{ disk.name }} ({{ disk.model }} - {{ renderSize(disk.size) }})
+									{{ choice(disk) }}
 								</option>
 							</b-select>
 						</b-field>
@@ -48,6 +48,7 @@
 
 <script>
 import escape from 'lodash/escape'
+import { driveChoice } from '@/components/dashboard/shownDevices'
 import { renderSize } from '@/mixins/file_utils'
 
 export default {
@@ -87,6 +88,9 @@ export default {
 	},
 	methods: {
 		renderSize,
+		choice(disk) {
+			return driveChoice(disk, this.$store?.state?.driveNames, `${disk.model} - ${renderSize(disk.size)}`)
+		},
 		// the blank disks LocalStorage offers for a new storage, big enough for the array
 		async load() {
 			try {

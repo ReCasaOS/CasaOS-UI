@@ -79,6 +79,8 @@ const state = {
 
 	// the drives the account hides (CasaOS#354): their ids, see components/dashboard/shownDevices.js
 	hiddenDrives: [],
+	// the names the account gave its drives, by drive key (CasaOS#354)
+	driveNames: {},
 
 	searchEngine: '',
 	searchEngineSwitch: true,

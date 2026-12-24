@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { driveId, loadHiddenDrives, saveHiddenDrives, shownDrives } from './shownDevices'
+import { chosenName, currentIds, driveChoice, driveId, driveIds, driveKey, driveLabel, duplicateSerials, loadHiddenDrives, saveDriveChoices, saveDriveName, saveHiddenDrives, shownDrives, volumeLabel } from './shownDevices'
 
 const hub = { name: 'sda', model: 'RTL9210', status: 'passed' }
 const ssd = { name: 'nvme0n1', model: 'Samsung SSD 970', status: 'passed' }
@@ -53,7 +53,89 @@ describe('the account\'s copy of the list', () => {
 		await saveHiddenDrives(api, s, ['New|sdb'])
 		answer({ data: { success: 200, data: { hidden_drives: ['Old|sda'] } } })
 		await loading
-		expect(s.commit).toHaveBeenCalledTimes(1)
-		expect(api.users.setCustomStorage).toHaveBeenCalledWith('shown_devices', { hidden_drives: ['New|sdb'] })
+		expect(s.commit.mock.calls.map(call => call[0])).toEqual(['SET_HIDDEN_DRIVES', 'SET_DRIVE_NAMES'])
+		expect(api.users.setCustomStorage).toHaveBeenCalledWith('shown_devices', { hidden_drives: ['New|sdb'], names: {} })
+	})
+})
+
+describe('the name of a drive', () => {
+	const rtl = { name: 'sdb', model: 'RTL9210', serial: 'SN1', children: [{ name: 'sdb1', label: 'Backup' }, { name: 'sdb2', label: '' }] }
+
+	it('goes typed name, then volume label, then model, then kernel name', () => {
+		expect(driveLabel(rtl, { SN1: 'Photos' })).toBe('Photos')
+		expect(driveLabel(rtl, {})).toBe('Backup')
+		expect(driveLabel({ ...rtl, children: [] }, {})).toBe('RTL9210')
+		expect(driveLabel({ name: 'sdb', children: [] }, undefined)).toBe('sdb')
+	})
+
+	it('takes no label from a drive with two labelled partitions', () => {
+		const two = { ...rtl, children: [{ label: 'A' }, { label: 'B' }] }
+		expect(volumeLabel(two)).toBe('')
+		expect(driveLabel(two, {})).toBe('RTL9210')
+	})
+
+	it('reads the one label sys_usb sends, empty when it has none', () => {
+		expect(driveLabel({ name: 'sdb', model: 'RTL9210', label: 'Backup' }, {})).toBe('Backup')
+		expect(driveLabel({ name: 'sdb', model: 'RTL9210', label: '' }, {})).toBe('RTL9210')
+	})
+
+	it('keeps the system drive\'s own name', () => {
+		expect(driveLabel({ role: 'system', name: 'System drive', label: 'root' }, { x: 'y' })).toBe('System drive')
+	})
+
+	it('shows the real device beside a chosen name in the pickers', () => {
+		expect(driveChoice(rtl, {}, 'RTL9210 - 1 TB')).toBe('Backup (sdb, RTL9210 - 1 TB)')
+		expect(driveChoice({ ...rtl, children: [] }, {}, 'RTL9210 - 1 TB')).toBe('sdb (RTL9210 - 1 TB)')
+		expect(chosenName({ ...rtl, children: [] }, { SN1: 'Mine' })).toBe('Mine')
+	})
+})
+
+describe('the identity of a drive', () => {
+	it('is the serial when the box gives one, else model|name', () => {
+		expect(driveKey({ name: 'sdb', model: 'RTL9210', serial: 'SN1' })).toBe('SN1')
+		expect(driveKey({ name: 'sdb', model: 'RTL9210' })).toBe('RTL9210|sdb')
+	})
+
+	it('adds model and name for drives that share a serial', () => {
+		const a = { name: 'sdb', model: 'RTL9210', serial: '0123' }
+		const b = { name: 'sdc', model: 'RTL9210', serial: '0123' }
+		const shared = duplicateSerials([a, b, { name: 'sda', model: 'X', serial: 'Z' }])
+		expect([...shared]).toEqual(['0123'])
+		expect(driveKey(a, shared)).toBe('0123|RTL9210|sdb')
+		expect(driveKey(b, shared)).toBe('0123|RTL9210|sdc')
+	})
+
+	it('matches a hidden id in both forms, and rewrites the old one', () => {
+		const rtl = { name: 'sdb', model: 'RTL9210', serial: 'SN1' }
+		const ssd = { name: 'sda', model: 'Samsung', serial: 'SN2' }
+		expect(driveIds(rtl, new Set())).toEqual(['SN1', 'RTL9210|sdb'])
+		expect(shownDrives([rtl, ssd], ['RTL9210|sdb'])).toEqual([ssd])
+		expect(shownDrives([rtl, ssd], ['SN1'])).toEqual([ssd])
+		expect(currentIds(['RTL9210|sdb', 'Gone|sdz'], [rtl, ssd])).toEqual(['SN1', 'Gone|sdz'])
+	})
+})
+
+describe('the account\'s names', () => {
+	it('reads the array of v0.5.348 as the hide list, and a stored name object', async () => {
+		const read = async (data) => {
+			const store = { commit: vi.fn() }
+			await loadHiddenDrives({ users: { getCustomStorage: async () => ({ data: { success: 200, data } }) } }, store)
+			return store.commit.mock.calls
+		}
+		expect(await read(['A|b'])).toEqual([['SET_HIDDEN_DRIVES', ['A|b']]])
+		expect(await read({ hidden_drives: ['A|b'], names: { SN1: 'Photos', SN2: 3, SN3: '' } })).toEqual([['SET_HIDDEN_DRIVES', ['A|b']], ['SET_DRIVE_NAMES', { SN1: 'Photos' }]])
+	})
+
+	it('keeps the names when the hide list is saved, and the hide list when a name is', async () => {
+		const api = { users: { setCustomStorage: vi.fn(async () => ({})) } }
+		const store = { commit: vi.fn(), state: { hiddenDrives: ['A|b'], driveNames: { SN1: 'Photos' } } }
+		await saveHiddenDrives(api, store, ['C|d'])
+		expect(api.users.setCustomStorage).toHaveBeenLastCalledWith('shown_devices', { hidden_drives: ['C|d'], names: { SN1: 'Photos' } })
+		await saveDriveName(api, store, 'SN2', `  ${'x'.repeat(40)}  `)
+		expect(api.users.setCustomStorage).toHaveBeenLastCalledWith('shown_devices', { hidden_drives: ['A|b'], names: { SN1: 'Photos', SN2: 'x'.repeat(32) } })
+		await saveDriveName(api, store, 'SN1', '  ')
+		expect(api.users.setCustomStorage).toHaveBeenLastCalledWith('shown_devices', { hidden_drives: ['A|b'], names: {} })
+		await saveDriveChoices(api, store, { names: { K: 'n' } })
+		expect(api.users.setCustomStorage).toHaveBeenLastCalledWith('shown_devices', { hidden_drives: ['A|b'], names: { K: 'n' } })
 	})
 })

@@ -111,6 +111,30 @@ describe('the This box panel', () => {
 			await boxes[0].setValue(true)
 			expect(wrapper.emitted('hiddenDrives').at(-1)[0]).toEqual([])
 		})
+
+		it('shows the name an account typed, or the volume label, in the list and in the customise list', async () => {
+			const labelled = [{ ...disks[0], label: 'Backup' }, disks[1]]
+			const wrapper = panel({ stats: { ...stats, disks: labelled }, driveNames: { 'WD Red|sdb': 'Photos' } })
+			expect(wrapper.find('.dk-box-drives').text()).toContain('Backup')
+			expect(wrapper.find('.dk-box-drives').text()).toContain('Photos')
+			expect(wrapper.find('.dk-box-drives').text()).not.toContain('RTL9210')
+			expect(wrapper.find('.dk-box-drives').text()).not.toContain('WD Red')
+		})
+
+		it('renames a drive from the customise list, and an empty name brings the automatic one back', async () => {
+			const wrapper = panel({ stats, driveNames: { 'WD Red|sdb': 'Photos' } })
+			await wrapper.find('button[aria-label="Customise this panel"]').trigger('click')
+			await wrapper.findAll('button[data-drive-edit]')[0].trigger('click')
+			const field = wrapper.get('input[data-drive-name]')
+			expect(field.attributes('maxlength')).toBe('32')
+			await field.setValue('Backup disk')
+			await field.trigger('keydown', { key: 'Enter' })
+			expect(wrapper.emitted('driveName').at(-1)[0]).toEqual({ key: 'RTL9210|sda', name: 'Backup disk' })
+			await wrapper.findAll('button[data-drive-edit]')[1].trigger('click')
+			await wrapper.get('input[data-drive-name]').setValue('')
+			await wrapper.get('input[data-drive-name]').trigger('keydown', { key: 'Enter' })
+			expect(wrapper.emitted('driveName').at(-1)[0]).toEqual({ key: 'WD Red|sdb', name: '' })
+		})
 	})
 
 	it('has the network card picker when the box has several cards, and not with one', () => {

@@ -29,6 +29,10 @@ const mutations = {
 		state.hiddenDrives = ids
 	},
 
+	SET_DRIVE_NAMES(state, names) {
+		state.driveNames = names
+	},
+
 	// the network card the dashboard follows (CasaOS#291), '' for Automatic: this browser's copy
 	SET_NETWORK_INTERFACE(state, val) {
 		state.networkInterface = val

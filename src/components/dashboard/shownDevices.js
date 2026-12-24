@@ -1,40 +1,171 @@
-// The drives an account hides from the dashboard and the desktop (CasaOS#354): one list for every screen, kept in the account's
-// custom storage. Only what is shown changes: a hidden drive still counts in the totals, the health dot, the bell and the alerts,
-// and the Storage manager lists everything.
+// What an account chooses about its drives (CasaOS#354): which ones the dashboard and the desktop hide, and the name it gives them.
+// One store for every screen, kept in the account's custom storage. Only what is shown changes: a hidden drive still counts in the
+// totals, the health dot, the bell and the alerts, and the Storage manager lists everything. A name is display only: nothing is
+// written on the disk, and the alerts keep the model.
 export const SHOWN_DEVICES_KEY = 'shown_devices'
+export const DRIVE_NAME_MAX = 32
 
-// A drive by its model and kernel name: what every list of drives has in common.
-// shortcut: no serial (a list such as sys_usb does not carry it), a drive that gets another kernel name shows again.
+// A drive by its model and kernel name: what every list of drives has in common. The id v0.5.348 wrote in the hide list.
 export const driveId = drive => `${drive.model || ''}|${drive.name || ''}`
+
+/**
+ * The serials that more than one drive of the box answers: a USB bridge often answers the same string on every enclosure of a model.
+ * @param {object[]} drives the drives of one list
+ * @returns {Set<string>} the shared serials
+ */
+export function duplicateSerials(drives) {
+	const seen = new Set()
+	const shared = new Set()
+	for (const drive of drives || []) {
+		if (!drive?.serial)
+			continue
+		if (seen.has(drive.serial))
+			shared.add(drive.serial)
+		seen.add(drive.serial)
+	}
+	return shared
+}
+
+/**
+ * What a drive is kept under: its serial when the box gives one, else model|name. Two drives sharing a serial add model and name.
+ * @param {object} drive model, name, serial (when the box sends it)
+ * @param {Set<string>} shared the serials more than one drive answers (duplicateSerials)
+ */
+export function driveKey(drive, shared) {
+	if (!drive.serial)
+		return driveId(drive)
+	return shared?.has(drive.serial) ? `${drive.serial}|${driveId(drive)}` : drive.serial
+}
+
+/**
+ * Every id a drive may be found under: its key, and the model|name of the list v0.5.348 wrote.
+ * Without `shared` (a view that only has the one drive) a serial that may be shared is tried in both of its forms.
+ */
+export function driveIds(drive, shared) {
+	return [...new Set([
+		driveKey(drive, shared),
+		...(shared || !drive.serial ? [] : [driveKey(drive, new Set([drive.serial]))]),
+		driveId(drive),
+	])]
+}
+
+/**
+ * The drive's volume label when it is unambiguous: the `label` the box sends (sys_usb), or the only labelled partition (GET /v1/disks).
+ * Two labelled partitions say nothing of which one names the drive.
+ */
+export function volumeLabel(drive) {
+	if (typeof drive.label === 'string')
+		return drive.label.trim()
+	const labels = (drive.children || []).map(child => (child.label || '').trim()).filter(Boolean)
+	return labels.length === 1 ? labels[0] : ''
+}
+
+/** What names the drive beyond its model: what the account typed, else its volume label; '' when neither. */
+export function chosenName(drive, names, shared) {
+	if (drive.role === 'system')
+		return ''
+	return driveIds(drive, shared).map(id => names?.[id]).find(Boolean) || volumeLabel(drive)
+}
+
+/**
+ * A drive in a list where it is formatted or put in an array: the real device stays in view, whatever it is called.
+ * `My backup disk (sdb, RTL9210 - 1 TB)` when it has a name, `sdb (RTL9210 - 1 TB)` when it has none.
+ * @param {object} drive
+ * @param {Record<string, string>} names
+ * @param {string} detail what follows the kernel name: the model, the size
+ */
+export function driveChoice(drive, names, detail) {
+	const chosen = chosenName(drive, names)
+	return chosen ? `${chosen} (${drive.name}, ${detail})` : `${drive.name} (${detail})`
+}
+
+/**
+ * The name to show: what the account typed, else the volume label, else the model, else the kernel name.
+ * The system drive keeps its own name.
+ * @param {object} drive model, name, serial, label or children
+ * @param {Record<string, string>} names what the account typed, by driveKey
+ * @param {Set<string>} shared the serials more than one drive answers
+ */
+export function driveLabel(drive, names, shared) {
+	return chosenName(drive, names, shared) || drive.model || drive.name || ''
+}
+
+/** What an account typed, cut to what is kept. */
+export const cleanDriveName = name => String(name ?? '').trim().slice(0, DRIVE_NAME_MAX)
+
+/**
+ * The hide list in the keys of today: an id of the old form is rewritten to its drive's key.
+ * @param {string[]} hidden the ids stored
+ * @param {object[]} drives the drives of the box
+ */
+export function currentIds(hidden, drives) {
+	const shared = duplicateSerials(drives)
+	const ids = (hidden || []).map((id) => {
+		const drive = drives.find(one => driveIds(one, shared).includes(id))
+		return drive ? driveKey(drive, shared) : id
+	})
+	return [...new Set(ids)]
+}
 
 /**
  * The rows left once the hidden drives are out. A drive that reports a fault is shown again, whatever the list says.
  * @param {object[]} rows the drives of one list
- * @param {string[]} hidden the ids the account hides
- * @param {{ id?: Function, keep?: Function }} how id: the row's id; keep: a row that is never taken out (failing, the system disk)
+ * @param {string[]} hidden the ids the account hides, in either form
+ * @param {{ id?: Function, keep?: Function }} how id: the row's id or ids; keep: a row that is never taken out (failing, the system disk)
  * @returns {object[]} the rows to show
  */
-export function shownDrives(rows, hidden, { id = driveId, keep = row => row.status === 'failed' } = {}) {
-	return hidden?.length ? rows.filter(row => keep(row) || !hidden.includes(id(row))) : rows
+export function shownDrives(rows, hidden, { id, keep = row => row.status === 'failed' } = {}) {
+	if (!hidden?.length)
+		return rows
+	const shared = duplicateSerials(rows)
+	const idsOf = id || (row => driveIds(row, shared))
+	return rows.filter(row => keep(row) || ![].concat(idsOf(row)).some(one => hidden.includes(one)))
 }
 
 // counts the writes: an answer of the box asked for before a write is older than it
 let writes = 0
 
-export function saveHiddenDrives(api, store, ids) {
+function persist(api, store, hidden, names) {
 	writes++
-	store.commit('SET_HIDDEN_DRIVES', ids)
+	store.commit('SET_HIDDEN_DRIVES', hidden)
+	store.commit('SET_DRIVE_NAMES', names)
 	// a box that does not take it leaves the choice to this visit
-	return api.users.setCustomStorage(SHOWN_DEVICES_KEY, { hidden_drives: ids }).catch(() => {})
+	return api.users.setCustomStorage(SHOWN_DEVICES_KEY, { hidden_drives: hidden, names }).catch(() => {})
+}
+
+export function saveHiddenDrives(api, store, ids) {
+	return persist(api, store, ids, store.state?.driveNames || {})
+}
+
+/** The hide list and the names, as the layout window sends them. */
+export function saveDriveChoices(api, store, { hidden, names }) {
+	return persist(api, store, hidden ?? store.state?.hiddenDrives ?? [], names ?? store.state?.driveNames ?? {})
+}
+
+/** Name a drive; an empty name brings the automatic one back. */
+export function saveDriveName(api, store, key, name) {
+	const names = { ...store.state?.driveNames }
+	const clean = cleanDriveName(name)
+	if (clean)
+		names[key] = clean
+	else
+		delete names[key]
+	return persist(api, store, store.state?.hiddenDrives || [], names)
 }
 
 export async function loadHiddenDrives(api, store) {
 	const before = writes
 	try {
 		const res = await api.users.getCustomStorage(SHOWN_DEVICES_KEY)
-		const ids = res?.data?.success === 200 ? res.data.data?.hidden_drives : undefined
-		if (Array.isArray(ids) && writes === before)
+		const data = res?.data?.success === 200 ? res.data.data : undefined
+		// v0.5.348 wrote { hidden_drives }; a bare array is read the same way
+		const ids = Array.isArray(data) ? data : data?.hidden_drives
+		if (writes !== before)
+			return
+		if (Array.isArray(ids))
 			store.commit('SET_HIDDEN_DRIVES', ids.filter(id => typeof id === 'string'))
+		if (data?.names && typeof data.names === 'object' && !Array.isArray(data.names))
+			store.commit('SET_DRIVE_NAMES', Object.fromEntries(Object.entries(data.names).filter(([, name]) => typeof name === 'string' && name).map(([key, name]) => [key, cleanDriveName(name)])))
 	} catch {
 		// nothing hidden stays
 	}

@@ -416,6 +416,14 @@ describe('diskRows', () => {
 		expect(rows[3]).toMatchObject({ size: 0, used: 0 })
 	})
 
+	it('names a disk by what the account typed, else the volume label, and keeps the ids it is hidden under', () => {
+		const withSerial = [{ path: '/dev/sdb', model: 'WD Red', serial: 'SN9', children: [{ label: 'Photos' }] }]
+		expect(diskRows(storages, withSerial, held)[1]).toMatchObject({ name: 'Photos', id: 'SN9', ids: ['SN9', 'WD Red|sdb'] })
+		expect(diskRows(storages, withSerial, held, { SN9: 'Mine' })[1].name).toBe('Mine')
+		// the system disk keeps its own name
+		expect(diskRows(storages, withSerial, held, { 'Samsung SSD|sda': 'Mine' })[0].name).toBe('Samsung SSD')
+	})
+
 	it('is empty when the box answers something else than a list', () => {
 		expect(diskRows(undefined, undefined, {})).toEqual([])
 	})
