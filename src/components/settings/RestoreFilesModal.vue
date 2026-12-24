@@ -3,7 +3,7 @@
 		<header class="modal-card-head has-tile">
 			<span class="_tile" aria-hidden="true"><b-icon icon="folder-outline" /></span>
 			<div class="_text">
-				<h3 class="title is-header">{{ $t('Put back files of {app}', { app }) }}</h3>
+				<h3 class="title is-header">{{ chosenFiles ? $t('Put back system files') : $t('Put back files of {app}', { app }) }}</h3>
 				<p class="is-size-7 _has-text-gray">
 					{{ $t('The backup taken on {when}. Open a folder by clicking its name, tick what to put back. Nothing else is touched.', { when }) }}
 				</p>
@@ -12,6 +12,17 @@
 
 		<section class="modal-card-body">
 			<b-message v-if="error" class="mb-3" size="is-small" type="is-danger">{{ error }}</b-message>
+
+			<!-- the chosen files are the box's own: by default they come back beside it, for
+				the owner to look at, and over the live files only when asked -->
+			<section v-if="chosenFiles" class="settings-card has-anatomy mb-3 _into">
+				<div class="_body">
+					<b-radio v-model="into" name="into" native-value="aside">{{ $t('Put aside') }}</b-radio>
+					<p class="_has-text-gray is-size-7">{{ $t('Into a new folder under /var/lib/casaos/restored, readable by root only, at their original path. Nothing on the box is written over.') }}</p>
+					<b-radio v-model="into" name="into" native-value="in_place">{{ $t('Put back in place') }}</b-radio>
+					<p class="_has-text-gray is-size-7">{{ $t('Over the files that are there now, only where the list of System files still names them. A wrong /etc/fstab, network or systemd file can keep the box from starting or from being reached.') }} {{ $t('A folder goes back in place only where there is none now: put it aside, or choose the files in it.') }}</p>
+				</div>
+			</section>
 
 			<section class="settings-card has-anatomy _list">
 				<div class="_head">
@@ -38,8 +49,8 @@
 					<li v-for="file in files" :key="file.name" class="file is-flex is-align-items-center">
 						<b-checkbox :model-value="isChosen(file)" :aria-label="file.name" @update:model-value="toggle(file)" />
 						<b-icon :icon="file.directory ? 'folder-outline' : 'file-outline'" class="_has-text-gray" size="is-small" aria-hidden="true" />
-						<a v-if="file.directory" class="name is-flex-grow-1" href="#" @click.prevent="open(file)">{{ file.name }}/</a>
-						<span v-else class="name is-flex-grow-1">{{ file.name }}</span>
+						<a v-if="file.directory" class="name is-flex-grow-1" href="#" @click.prevent="open(file)">{{ file.name }}/<span v-if="file.target" class="_has-text-gray"> {{ file.target }}</span></a>
+						<span v-else class="name is-flex-grow-1">{{ file.name }}<span v-if="file.target" class="_has-text-gray"> {{ file.target }}</span></span>
 						<span v-if="!file.directory" class="size _has-text-gray is-size-7">{{ size(file.size) }}</span>
 					</li>
 				</ul>
@@ -52,7 +63,7 @@
 				<a v-if="chosen.length" class="ml-2" href="#" @click.prevent="chosen = []">{{ $t('Clear') }}</a>
 			</span>
 			<b-button class="mr-2" rounded @click="$emit('close')">{{ $t('Close') }}</b-button>
-			<b-button :disabled="!chosen.length" :loading="restoring" rounded type="is-danger" @click="confirmRestore">
+			<b-button :disabled="!chosen.length" :loading="restoring" :type="into === 'aside' ? 'is-primary' : 'is-danger'" rounded @click="confirmRestore">
 				{{ $t('Put back…') }}
 			</b-button>
 		</footer>
@@ -62,6 +73,7 @@
 <script>
 import escape from 'lodash/escape'
 import { renderSize } from '@/mixins/file_utils'
+import { FILES_APP } from './backupScheduleGroups.js'
 
 export default {
 	name: 'restore-files-modal',
@@ -73,9 +85,13 @@ export default {
 	emits: ['close'],
 	data() {
 		// `crumbs` are the folders opened, from the top of the backup
-		return { files: [], crumbs: [], chosen: [], isLoading: false, restoring: false, error: '' }
+		return { files: [], crumbs: [], chosen: [], isLoading: false, restoring: false, error: '', into: this.app === FILES_APP ? 'aside' : '' }
 	},
 	computed: {
+		chosenFiles() {
+			return this.app === FILES_APP
+		},
+
 		when() {
 			const iso = this.stamp.replace(/^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})Z$/, '$1T$2:$3:$4Z')
 			const date = new Date(iso)
@@ -135,6 +151,28 @@ export default {
 
 		// Said before it is done: where it goes, over what, and that the app stops.
 		confirmRestore() {
+			if (this.into === 'aside') {
+				this.$buefy.dialog.confirm({
+					title: this.$t('Put these aside?'),
+					message: escape(this.$t('{count} chosen from the backup taken on {when} are copied into a new folder under /var/lib/casaos/restored, readable by root only. Nothing on the box is written over.', { count: this.chosen.length, when: this.when })),
+					confirmText: this.$t('Put aside'),
+					cancelText: this.$t('Cancel'),
+					onConfirm: () => this.restore(),
+				})
+				return
+			}
+			if (this.into === 'in_place') {
+				this.$buefy.dialog.confirm({
+					title: this.$t('Put these back over the box\'s files?'),
+					message: escape(this.$t('{count} chosen from the backup taken on {when} go back where they were, over the files that are there now. Nothing else is deleted. A wrong /etc/fstab, network or systemd file can keep the box from starting or from being reached. This cannot be undone.', { count: this.chosen.length, when: this.when })),
+					confirmText: this.$t('Put back'),
+					cancelText: this.$t('Cancel'),
+					type: 'is-danger',
+					hasIcon: true,
+					onConfirm: () => this.restore(),
+				})
+				return
+			}
 			this.$buefy.dialog.confirm({
 				title: this.$t('Put these back in {app}?', { app: this.app }),
 				message: escape(this.$t('{count} chosen from the backup taken on {when} go back to where {app} keeps them now, over the files that are there. Nothing else is deleted. The app is stopped while they are copied. This cannot be undone.', { count: this.chosen.length, when: this.when, app: this.app })),
@@ -149,11 +187,15 @@ export default {
 		async restore() {
 			this.restoring = true
 			try {
-				await this.$api.backup.restore(this.destination, this.app, this.stamp, this.chosen)
+				const res = await this.$api.backup.restore(this.destination, this.app, this.stamp, this.chosen, ...(this.into ? [this.into] : []))
+				// shortcut: the folder is read from the box's English message; a field of its own if more needs it
+				const aside = this.into === 'aside' && /aside in (\/\S+)$/.exec((res && res.data && res.data.message) || '')
 				this.$buefy.toast.open({
-					message: this.$t('Restore started. Its outcome will appear in the History tab.'),
+					message: aside
+						? escape(this.$t('Restore started, into {folder}. Its outcome will appear in the History tab.', { folder: aside[1] }))
+						: this.$t('Restore started. Its outcome will appear in the History tab.'),
 					type: 'is-success',
-					duration: 5000,
+					duration: aside ? 10000 : 5000,
 				})
 				this.$emit('close')
 			} catch (error) {

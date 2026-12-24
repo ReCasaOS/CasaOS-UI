@@ -5190,5 +5190,21 @@
   "Owners and permissions are kept only with a Restic destination. These files may hold passwords and keys: back them up to a destination you trust, encrypted. Each backup is kept and deleted like the others of that destination.": "Owners and permissions are kept only with a Restic destination. These files may hold passwords and keys: back them up to a destination you trust, encrypted. Each backup is kept and deleted like the others of that destination.",
   "Backs up the list as saved. For a schedule, tick \"System files\" in Schedules.": "Backs up the list as saved. For a schedule, tick \"System files\" in Schedules.",
   "The chosen files could not be loaded: {error}": "The chosen files could not be loaded: {error}",
-  "The full path on this box. A symbolic link is refused, and so are the folders of the system and of CasaOS: /proc, /sys, /dev, /run, /tmp, /DATA, /var/lib/casaos, the Docker folder, /etc/shadow. All together they may hold 1 GiB at most.": "The full path on this box. A symbolic link is refused, and so are the folders of the system and of CasaOS: /proc, /sys, /dev, /run, /tmp, /DATA, /var/lib/casaos, the Docker folder, /etc/shadow. All together they may hold 1 GiB at most."
+  "The full path on this box. A symbolic link is refused, and so are the folders of the system and of CasaOS: /proc, /sys, /dev, /run, /tmp, /DATA, /var/lib/casaos, the Docker folder, /etc/shadow. All together they may hold 1 GiB at most.": "The full path on this box. A symbolic link is refused, and so are the folders of the system and of CasaOS: /proc, /sys, /dev, /run, /tmp, /DATA, /var/lib/casaos, the Docker folder, /etc/shadow. All together they may hold 1 GiB at most.",
+  "Put back system files": "Put back system files",
+  "Put aside": "Put aside",
+  "Into a new folder under /var/lib/casaos/restored, readable by root only, at their original path. Nothing on the box is written over.": "Into a new folder under /var/lib/casaos/restored, readable by root only, at their original path. Nothing on the box is written over.",
+  "Put back in place": "Put back in place",
+  "Over the files that are there now, only where the list of System files still names them. A wrong /etc/fstab, network or systemd file can keep the box from starting or from being reached.": "Over the files that are there now, only where the list of System files still names them. A wrong /etc/fstab, network or systemd file can keep the box from starting or from being reached.",
+  "Put these aside?": "Put these aside?",
+  "{count} chosen from the backup taken on {when} are copied into a new folder under /var/lib/casaos/restored, readable by root only. Nothing on the box is written over.": "{count} chosen from the backup taken on {when} are copied into a new folder under /var/lib/casaos/restored, readable by root only. Nothing on the box is written over.",
+  "Put these back over the box's files?": "Put these back over the box's files?",
+  "{count} chosen from the backup taken on {when} go back where they were, over the files that are there now. Nothing else is deleted. A wrong /etc/fstab, network or systemd file can keep the box from starting or from being reached. This cannot be undone.": "{count} chosen from the backup taken on {when} go back where they were, over the files that are there now. Nothing else is deleted. A wrong /etc/fstab, network or systemd file can keep the box from starting or from being reached. This cannot be undone.",
+  "Restore started, into {folder}. Its outcome will appear in the History tab.": "Restore started, into {folder}. Its outcome will appear in the History tab.",
+  "A restore puts the files aside in /var/lib/casaos/restored unless asked otherwise. They stay there until deleted.": "A restore puts the files aside in /var/lib/casaos/restored unless asked otherwise. They stay there until deleted.",
+  "Delete what was put aside…": "Delete what was put aside…",
+  "Delete what was put aside?": "Delete what was put aside?",
+  "Every file that restores put aside in /var/lib/casaos/restored is deleted. The backups and the files of the box are not touched. This cannot be undone.": "Every file that restores put aside in /var/lib/casaos/restored is deleted. The backups and the files of the box are not touched. This cannot be undone.",
+  "Deleted": "Deleted",
+  "A folder goes back in place only where there is none now: put it aside, or choose the files in it.": "A folder goes back in place only where there is none now: put it aside, or choose the files in it."
 }

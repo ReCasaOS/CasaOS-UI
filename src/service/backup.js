@@ -106,6 +106,11 @@ const backup = {
 		return api.post(`${PREFIX}/backup/files`, { destination })
 	},
 
+	// Deletes what restores of the chosen files put aside, readable by root only.
+	emptyFilesRestored() {
+		return api.delete(`${PREFIX}/backup/files/restored`)
+	},
+
 	// By app, the apps stopped along with it while it is copied: one setting for the box.
 	// The body and the answer are {links}; an older box answers 404.
 	getStopWith() {
@@ -157,8 +162,9 @@ const backup = {
 	// first, from the compose file the backup holds.
 	// `paths`, when there are any, put back only those paths of the backup -- as browse()
 	// names them -- onto the app as it is, over what is there and deleting nothing.
-	restore(destination, app, stamp, paths = []) {
-		return api.post(`${PREFIX}/backup/restore`, { destination, app, stamp, ...(paths.length ? { paths } : {}) })
+	// `into` is for the chosen files (`casaos-files`) alone: 'aside' (the box's default) or 'in_place'.
+	restore(destination, app, stamp, paths = [], into = '') {
+		return api.post(`${PREFIX}/backup/restore`, { destination, app, stamp, ...(paths.length ? { paths } : {}), ...(into ? { into } : {}) })
 	},
 
 	// One level inside a backup: the folders that lead to its copies at the top (an

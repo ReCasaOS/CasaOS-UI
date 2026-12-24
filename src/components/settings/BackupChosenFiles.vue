@@ -41,6 +41,14 @@
 				{{ $t('Back up now') }}
 			</b-button>
 		</div>
+
+		<!-- what restores put aside stays until the owner deletes it -->
+		<div class="_foot">
+			<span class="_has-text-gray is-size-7 is-flex-grow-1">{{ $t('A restore puts the files aside in /var/lib/casaos/restored unless asked otherwise. They stay there until deleted.') }}</span>
+			<b-button :loading="emptying" rounded size="is-small" @click="confirmEmpty">
+				{{ $t('Delete what was put aside…') }}
+			</b-button>
+		</div>
 	</section>
 </template>
 
@@ -54,7 +62,7 @@ export default {
 		destinations: { type: Array, default: () => [] },
 	},
 	data() {
-		return { text: '', saved: 0, loaded: false, busy: false, starting: false, error: '', destination: this.destinations[0] || '' }
+		return { text: '', saved: 0, loaded: false, busy: false, starting: false, emptying: false, error: '', destination: this.destinations[0] || '' }
 	},
 	computed: {
 		count() {
@@ -105,6 +113,30 @@ export default {
 				this.$buefy.toast.open({ message: escape(this.messageOf(error)), type: 'is-danger', duration: 6000 })
 			} finally {
 				this.starting = false
+			}
+		},
+
+		confirmEmpty() {
+			this.$buefy.dialog.confirm({
+				title: this.$t('Delete what was put aside?'),
+				message: escape(this.$t('Every file that restores put aside in /var/lib/casaos/restored is deleted. The backups and the files of the box are not touched. This cannot be undone.')),
+				confirmText: this.$t('Delete'),
+				cancelText: this.$t('Cancel'),
+				type: 'is-danger',
+				hasIcon: true,
+				onConfirm: () => this.empty(),
+			})
+		},
+
+		async empty() {
+			this.emptying = true
+			try {
+				await this.$api.backup.emptyFilesRestored()
+				this.$buefy.toast.open({ message: this.$t('Deleted'), type: 'is-success' })
+			} catch (error) {
+				this.$buefy.toast.open({ message: escape(this.messageOf(error)), type: 'is-danger', duration: 6000 })
+			} finally {
+				this.emptying = false
 			}
 		},
 
