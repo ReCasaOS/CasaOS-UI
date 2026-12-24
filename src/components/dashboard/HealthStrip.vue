@@ -879,7 +879,7 @@ export default {
 		listedDrives() {
 			return shownDrives(this.drives, this.$store.state.hiddenDrives, { id: drive => drive.id, keep: drive => drive.health === 'failed' || drive.role === 'system' })
 		},
-		// what the window of the layout offers to hide: the drives the box lists, but not the system one
+		// what the window of the layout offers to hide: the drives GET /v1/disks lists (the Storage panel keeps the system disk shown whatever is ticked)
 		driveChoices() {
 			return this.driveList.map(drive => ({ id: driveId(drive), label: drive.model || drive.name }))
 		},
