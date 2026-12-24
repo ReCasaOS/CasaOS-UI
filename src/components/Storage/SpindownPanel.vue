@@ -49,13 +49,13 @@
 
 <script>
 import escape from 'lodash/escape'
-import { driveLabel } from '@/components/dashboard/shownDevices'
+import { driveLabel, duplicateSerials } from '@/components/dashboard/shownDevices'
 import { renderSize } from '@/mixins/file_utils'
 
 export default {
 	name: 'spindown-panel',
 	data() {
-		return { state: null, loadError: '', enabled: false, minutes: 60, own: {}, changed: false, isSaving: false, timer: null }
+		return { drives: [], state: null, loadError: '', enabled: false, minutes: 60, own: {}, changed: false, isSaving: false, timer: null }
 	},
 	computed: {
 		disks() {
@@ -75,8 +75,10 @@ export default {
 		clearInterval(this.timer)
 	},
 	methods: {
+		// the drive of GET /v1/disks that the sleep list's device is: its serial and label say what it is called
 		diskName(disk) {
-			return driveLabel({ model: disk.model, name: disk.device }, this.$store?.state?.driveNames) || disk.device
+			const drive = this.drives.find(one => one.name === disk.device) || { model: disk.model, name: disk.device }
+			return driveLabel(drive, this.$store?.state?.driveNames, duplicateSerials(this.drives)) || disk.device
 		},
 		size(bytes) {
 			return renderSize(bytes)
@@ -100,6 +102,10 @@ export default {
 			this.changed = false
 		},
 		async refresh() {
+			// only for the names: a box that does not answer leaves the model
+			this.$api.disks.getDiskList?.().then((res) => {
+				this.drives = res?.data?.data?.disks || []
+			}).catch(() => {})
 			try {
 				const res = await this.$api.disks.spindown()
 				this.take(res.data.data)

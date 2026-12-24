@@ -129,11 +129,11 @@ describe('the This box panel', () => {
 			expect(field.attributes('maxlength')).toBe('32')
 			await field.setValue('Backup disk')
 			await field.trigger('keydown', { key: 'Enter' })
-			expect(wrapper.emitted('driveName').at(-1)[0]).toEqual({ key: 'RTL9210|sda', name: 'Backup disk' })
+			expect(wrapper.emitted('driveName').at(-1)[0]).toEqual({ key: 'RTL9210|sda', ids: ['RTL9210|sda'], name: 'Backup disk' })
 			await wrapper.findAll('button[data-drive-edit]')[1].trigger('click')
 			await wrapper.get('input[data-drive-name]').setValue('')
 			await wrapper.get('input[data-drive-name]').trigger('keydown', { key: 'Enter' })
-			expect(wrapper.emitted('driveName').at(-1)[0]).toEqual({ key: 'WD Red|sdb', name: '' })
+			expect(wrapper.emitted('driveName').at(-1)[0]).toEqual({ key: 'WD Red|sdb', ids: ['WD Red|sdb'], name: '' })
 		})
 	})
 

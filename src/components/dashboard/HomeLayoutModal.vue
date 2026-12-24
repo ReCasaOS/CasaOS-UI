@@ -125,6 +125,19 @@ const ICONS = { bar: 'dock-top', top: 'view-week-outline', side: 'dock-left', be
  * The layout of the new home, as a list: a card per zone, a row per card. The window changes its own copy and writes nothing:
  * it emits `save` with { layout: [{ name, show, zone }], searchBar } and then `close`; Cancel emits `close` alone.
  */
+// each drive's name under its id; the other ids it was named under are dropped
+function namesByKey(names, drives) {
+	const typed = { ...names }
+	for (const drive of drives) {
+		const ids = drive.ids || [drive.id]
+		const name = ids.map(id => names[id]).find(Boolean)
+		ids.forEach(id => delete typed[id])
+		if (name)
+			typed[drive.id] = name
+	}
+	return typed
+}
+
 export default {
 	name: 'HomeLayoutModal',
 	props: {
@@ -151,7 +164,8 @@ export default {
 			search: this.searchBar,
 			// an id of the form v0.5.348 wrote is read as the drive's id of today
 			hide: [...new Set(this.hiddenDrives.map(id => this.drives.find(drive => (drive.ids || [drive.id]).includes(id))?.id ?? id))],
-			typed: { ...this.driveNames },
+			// a name kept under an older id of the drive (before the box sent its serial) is read under the id of today
+			typed: namesByKey(this.driveNames, this.drives),
 			editing: '',
 			draft: '',
 			DRIVE_NAME_MAX,

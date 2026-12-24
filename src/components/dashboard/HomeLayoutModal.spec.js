@@ -64,6 +64,15 @@ describe('the window of the home layout', () => {
 		wrapper.unmount()
 	})
 
+	it('reads a name kept under an older id of the drive, and writes it under the id of today', async () => {
+		const drives = [{ id: 'SN1', ids: ['SN1', 'RTL9210|sda'], label: 'RTL9210', automatic: 'RTL9210' }]
+		const wrapper = open([], { drives, driveNames: { 'RTL9210|sda': 'Photos' } })
+		expect(wrapper.find('[data-drives] label').text()).toBe('Photos')
+		await wrapper.get('[data-save]').trigger('click')
+		expect(saved(wrapper).driveNames).toEqual({ SN1: 'Photos' })
+		wrapper.unmount()
+	})
+
 	it('has no list of drives for a box that lists none', () => {
 		expect(open().find('[data-drives]').exists()).toBe(false)
 	})

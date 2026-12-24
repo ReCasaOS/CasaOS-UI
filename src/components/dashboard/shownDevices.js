@@ -42,15 +42,15 @@ export function driveKey(drive, shared) {
 }
 
 /**
- * Every id a drive may be found under: its key, and the model|name of the list v0.5.348 wrote.
- * Without `shared` (a view that only has the one drive) a serial that may be shared is tried in both of its forms.
+ * Every id a drive may be found under, the most specific first: its key, serial|model|name (kept when the drive that shared its serial
+ * is gone), the bare serial (not while another drive answers it) and the model|name of the list v0.5.348 wrote.
+ * Without `shared` (a view that only has the one drive) the serial may be shared: the specific forms come first.
  */
 export function driveIds(drive, shared) {
-	return [...new Set([
-		driveKey(drive, shared),
-		...(shared || !drive.serial ? [] : [driveKey(drive, new Set([drive.serial]))]),
-		driveId(drive),
-	])]
+	const composite = drive.serial ? `${drive.serial}|${driveId(drive)}` : ''
+	const bare = drive.serial && !shared?.has(drive.serial) ? drive.serial : ''
+	const first = shared ? [driveKey(drive, shared)] : []
+	return [...new Set([...first, composite, bare, driveId(drive)].filter(Boolean))]
 }
 
 /**
@@ -128,8 +128,18 @@ export function shownDrives(rows, hidden, { id, keep = row => row.status === 'fa
 
 // counts the writes: an answer of the box asked for before a write is older than it
 let writes = 0
+// the read of the account's choices that is going on: a write waits for it, or it would put the defaults over what the account kept
+let reading = Promise.resolve()
+const READ_WAIT_MS = 5000
 
-function persist(api, store, hidden, names) {
+// `change` is read once the account's choices are in the store
+async function persist(api, store, change) {
+	let timer
+	await Promise.race([reading, new Promise((resolve) => {
+		timer = setTimeout(resolve, READ_WAIT_MS)
+	})])
+	clearTimeout(timer)
+	const { hidden, names } = change()
 	writes++
 	store.commit('SET_HIDDEN_DRIVES', hidden)
 	store.commit('SET_DRIVE_NAMES', names)
@@ -138,26 +148,36 @@ function persist(api, store, hidden, names) {
 }
 
 export function saveHiddenDrives(api, store, ids) {
-	return persist(api, store, ids, store.state?.driveNames || {})
+	return persist(api, store, () => ({ hidden: ids, names: store.state?.driveNames || {} }))
 }
 
 /** The hide list and the names, as the layout window sends them. */
 export function saveDriveChoices(api, store, { hidden, names }) {
-	return persist(api, store, hidden ?? store.state?.hiddenDrives ?? [], names ?? store.state?.driveNames ?? {})
+	return persist(api, store, () => ({ hidden: hidden ?? store.state?.hiddenDrives ?? [], names: names ?? store.state?.driveNames ?? {} }))
 }
 
-/** Name a drive; an empty name brings the automatic one back. */
-export function saveDriveName(api, store, key, name) {
-	const names = { ...store.state?.driveNames }
-	const clean = cleanDriveName(name)
-	if (clean)
-		names[key] = clean
-	else
-		delete names[key]
-	return persist(api, store, store.state?.hiddenDrives || [], names)
+/**
+ * Name a drive under `key`; an empty name brings the automatic one back. The other ids it was named under are dropped.
+ * @param {string[]} [ids] every id the drive may have been named under
+ */
+export function saveDriveName(api, store, key, name, ids = [key]) {
+	return persist(api, store, () => {
+		const names = { ...store.state?.driveNames }
+		for (const id of ids)
+			delete names[id]
+		const clean = cleanDriveName(name)
+		if (clean)
+			names[key] = clean
+		return { hidden: store.state?.hiddenDrives || [], names }
+	})
 }
 
-export async function loadHiddenDrives(api, store) {
+export function loadHiddenDrives(api, store) {
+	reading = readChoices(api, store)
+	return reading
+}
+
+async function readChoices(api, store) {
 	const before = writes
 	try {
 		const res = await api.users.getCustomStorage(SHOWN_DEVICES_KEY)
@@ -168,8 +188,11 @@ export async function loadHiddenDrives(api, store) {
 			return
 		if (Array.isArray(ids))
 			store.commit('SET_HIDDEN_DRIVES', ids.filter(id => typeof id === 'string'))
-		if (data?.names && typeof data.names === 'object' && !Array.isArray(data.names))
-			store.commit('SET_DRIVE_NAMES', Object.fromEntries(Object.entries(data.names).filter(([, name]) => typeof name === 'string' && name).map(([key, name]) => [key, cleanDriveName(name)])))
+		// another account's names are not this one's: a record without any clears them
+		if (res?.data?.success === 200) {
+			const stored = data?.names && typeof data.names === 'object' && !Array.isArray(data.names) ? data.names : {}
+			store.commit('SET_DRIVE_NAMES', Object.fromEntries(Object.entries(stored).filter(([, name]) => typeof name === 'string' && name).map(([key, name]) => [key, cleanDriveName(name)])))
+		}
 	} catch {
 		// nothing hidden stays
 	}

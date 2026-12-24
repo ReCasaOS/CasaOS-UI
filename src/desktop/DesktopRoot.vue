@@ -14,7 +14,7 @@
 
 		<ThisBoxPanel v-if="!isPhone && stats.available && layout.panels.thisBox.show" :gpu-apps="gpuApps" :health="boxHealth" :hidden-drives="$store.state.hiddenDrives" :drive-names="$store.state.driveNames" :parts="layout.panels.thisBox.parts" :stats="stats"
 			:style="blockStyle('thisBox')" :top-apps="topApps" @contextmenu="openBlockMenu('thisBox', $event)" @keydown.context-menu="openBlockMenu('thisBox', $event)" @keydown.shift.f10="openBlockMenu('thisBox', $event)"
-			@hidden-drives="ids => saveHiddenDrives($api, $store, ids)" @drive-name="({ key, name }) => saveDriveName($api, $store, key, name)" @open-monitor="openMonitor" @parts="parts => change({ ...layout, panels: { thisBox: { ...layout.panels.thisBox, parts } } })" @pointerdown="blockDown('thisBox', $event)" />
+			@hidden-drives="ids => saveHiddenDrives($api, $store, ids)" @drive-name="({ key, ids, name }) => saveDriveName($api, $store, key, name, ids)" @open-monitor="openMonitor" @parts="parts => change({ ...layout, panels: { thisBox: { ...layout.panels.thisBox, parts } } })" @pointerdown="blockDown('thisBox', $event)" />
 
 		<DesktopWidgets v-if="!isPhone && $store.getters.isAdmin" ref="widgets" :cards-style="blockStyle('cards')" @count="count => { widgetCount = count }" @menu="openWidgetMenu" @press="event => blockDown('cards', event)" />
 

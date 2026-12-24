@@ -212,7 +212,7 @@ export default {
 			this.$emit('hiddenDrives', on ? rest : [...rest, driveKey(disk, this.shared)])
 		},
 		editDrive(disk) {
-			this.draft = this.driveNames[driveKey(disk, this.shared)] || ''
+			this.draft = driveIds(disk, this.shared).map(id => this.driveNames[id]).find(Boolean) || ''
 			this.editing = disk.name
 			this.$nextTick(() => this.$refs.custom?.querySelector('[data-drive-name]')?.focus())
 		},
@@ -221,7 +221,7 @@ export default {
 			if (this.editing !== disk.name)
 				return
 			this.editing = ''
-			this.$emit('driveName', { key: driveKey(disk, this.shared), name: cleanDriveName(this.draft) })
+			this.$emit('driveName', { key: driveKey(disk, this.shared), ids: driveIds(disk, this.shared), name: cleanDriveName(this.draft) })
 		},
 		toggle(key, on) {
 			this.$emit('parts', { ...this.parts, [key]: on })

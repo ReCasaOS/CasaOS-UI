@@ -141,7 +141,7 @@ export function createStatsSource({ vm, createHistory, now = Date.now }) {
 			const disks = res?.data?.data?.disks
 			state.disks = (Array.isArray(disks) ? disks : []).map(disk => ({
 				name: disk.name,
-				model: disk.model || disk.name || '',
+				model: disk.model || '',
 				// what a name is chosen from and kept under (shownDevices): the serial, the one volume label
 				serial: disk.serial || '',
 				label: volumeLabel(disk),
