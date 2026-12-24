@@ -10,7 +10,7 @@
 	<div class="drive">
 		<span :class="`is-${health}`" class="_tile"><b-icon :icon="/usb/i.test(item.disk_type || '') ? 'usb-flash-drive-outline' : 'harddisk'" /></span>
 		<div class="_text">
-			<p class="_name">{{ item.model || item.name }}</p>
+			<p class="_name">{{ name }}</p>
 			<p class="is-size-7 _has-text-gray">{{ [item.name, item.disk_type, renderSize(item.size)].filter(Boolean).join(' · ') }}</p>
 		</div>
 		<!-- what it carries: where its partitions are mounted, or that it is free. A drive that is neither (a member of an array, a system out of sight of lsblk) is in use. -->
@@ -32,6 +32,7 @@
 </template>
 
 <script>
+import { driveLabel } from '@/components/dashboard/shownDevices'
 import { mixin } from '@/mixins/mixin'
 
 export default {
@@ -54,6 +55,10 @@ export default {
 		},
 	},
 	computed: {
+		// what the account called the drive, else its volume label, else the model (CasaOS#354)
+		name() {
+			return driveLabel(this.item, this.$store?.state?.driveNames)
+		},
 		health() {
 			return this.smartHealth(this.item)
 		},

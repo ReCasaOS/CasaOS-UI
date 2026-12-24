@@ -23,7 +23,7 @@
 				<div class="_disks is-size-7">
 					<div v-for="disk in disks" :key="disk.id" class="_disk">
 						<div class="_what">
-							<span class="_model">{{ disk.model || disk.device }}</span>
+							<span class="_model">{{ diskName(disk) }}</span>
 							<span class="_has-text-gray">{{ disk.device }} · {{ size(disk.size) }}</span>
 							<span v-if="disk.error" class="has-text-danger">{{ $t('It did not go to sleep: {error}', { error: disk.error }) }}</span>
 							<span v-else-if="disk.slept_at" class="_has-text-gray">{{ $t('Last went to sleep: {when}', { when: when(disk.slept_at) }) }}</span>
@@ -49,12 +49,13 @@
 
 <script>
 import escape from 'lodash/escape'
+import { driveLabel, duplicateSerials } from '@/components/dashboard/shownDevices'
 import { renderSize } from '@/mixins/file_utils'
 
 export default {
 	name: 'spindown-panel',
 	data() {
-		return { state: null, loadError: '', enabled: false, minutes: 60, own: {}, changed: false, isSaving: false, timer: null }
+		return { drives: [], state: null, loadError: '', enabled: false, minutes: 60, own: {}, changed: false, isSaving: false, timer: null }
 	},
 	computed: {
 		disks() {
@@ -74,6 +75,11 @@ export default {
 		clearInterval(this.timer)
 	},
 	methods: {
+		// the drive of GET /v1/disks that the sleep list's device is: its serial and label say what it is called
+		diskName(disk) {
+			const drive = this.drives.find(one => one.name === disk.device) || { model: disk.model, name: disk.device }
+			return driveLabel(drive, this.$store?.state?.driveNames, duplicateSerials(this.drives)) || disk.device
+		},
 		size(bytes) {
 			return renderSize(bytes)
 		},
@@ -96,6 +102,10 @@ export default {
 			this.changed = false
 		},
 		async refresh() {
+			// only for the names: a box that does not answer leaves the model
+			this.$api.disks.getDiskList?.().then((res) => {
+				this.drives = res?.data?.data?.disks || []
+			}).catch(() => {})
 			try {
 				const res = await this.$api.disks.spindown()
 				this.take(res.data.data)

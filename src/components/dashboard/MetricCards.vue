@@ -22,8 +22,8 @@
 						<template v-else>{{ titles[key] }}</template>
 					</span>
 					<span v-if="hasPicker(key)" class="card-pick" @click.stop>
-						<b-dropdown :mobile-modal="false" :model-value="pick" :trigger-tabindex="-1" aria-role="list" class="iface-picker" @keydown.enter="pickByKey" @keydown.space="pickByKey"
-							position="is-bottom-left" @update:model-value="$emit('pick', $event)">
+						<b-dropdown :mobile-modal="false" :model-value="pick" :trigger-tabindex="-1" aria-role="list" class="iface-picker" position="is-bottom-left" @keydown.enter="pickByKey"
+							@keydown.space="pickByKey" @update:model-value="$emit('pick', $event)">
 							<template #trigger>
 								<button :aria-label="`${$t('Network interface')}: ${iface}`" class="iface-trigger" type="button">
 									<span class="iface-name">{{ iface }}</span><b-icon icon="chevron-down" size="is-small" />
@@ -254,7 +254,7 @@ export default {
 			return { cpu: this.cpuPercent > ALERT, mem: this.memPercent > ALERT, storage: this.diskPercent > ALERT || this.failedDrives.length > 0 }
 		},
 		listedDrives() {
-			return shownDrives(this.drives, this.hiddenDrives, { id: drive => drive.id, keep: drive => drive.health === 'failed' || drive.role === 'system' })
+			return shownDrives(this.drives, this.hiddenDrives, { id: drive => drive.ids || drive.id, keep: drive => drive.health === 'failed' || drive.role === 'system' })
 		},
 		failedDrives() {
 			return this.drives.filter(drive => drive.health === 'failed')

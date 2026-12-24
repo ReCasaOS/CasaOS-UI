@@ -1,3 +1,4 @@
+import { driveChoice } from '@/components/dashboard/shownDevices'
 // The SnapRAID storage: several drives merged into one storage, plus a drive that can rebuild any one of them when it dies. This file picks the drives the dashboard
 // offers and runs, behind one button, what the Storage manager asks for in three places: create the storages, set up SnapRAID, merge.
 
@@ -13,11 +14,11 @@ export const POOL_STEPS = ['storages', 'protection', 'merge', 'sync']
 // A drive is blank when it has no partition and no filesystem the box can mount. The box's own need_format is always false, so it cannot tell.
 const isBlank = drive => Number(drive.children_number) === 0 && drive.supported === false
 
-export function poolDisks(storages, drives) {
+export function poolDisks(storages, drives, names) {
 	const stores = storages
 		.filter(storage => !storage.isSystem && !storage.isMergeSource && storage.mount_point && storage.persistedIn === 'casaos')
 		.map(storage => ({ key: storage.mount_point, kind: 'storage', name: storage.name, size: Number(storage.size), uuid: storage.uuid, mountPoint: storage.mount_point, array: Boolean(storage.raid) }))
-	const blank = drives.map(drive => ({ key: drive.path, kind: 'drive', name: `${drive.name} (${drive.model})`, size: Number(drive.size), path: drive.path, erased: isBlank(drive) }))
+	const blank = drives.map(drive => ({ key: drive.path, kind: 'drive', name: driveChoice(drive, names, drive.model), size: Number(drive.size), path: drive.path, erased: isBlank(drive) }))
 	return [...stores, ...blank]
 }
 

@@ -23,10 +23,16 @@
 				<div class="dk-box-custom-title dk-box-custom-sub">
 					{{ $t('Drives shown') }}
 				</div>
-				<label v-for="disk in stats.disks" :key="disk.name" class="dk-box-check">
-					<input :checked="!hiddenDrives.includes(driveId(disk))" data-drive type="checkbox" @change="showDrive(disk, $event.target.checked)">
-					{{ disk.model || disk.name }}
-				</label>
+				<div v-for="disk in stats.disks" :key="disk.name" class="dk-box-check dk-box-drive-edit">
+					<label>
+						<input :checked="!isHidden(disk)" data-drive type="checkbox" @change="showDrive(disk, $event.target.checked)">
+						<template v-if="editing !== disk.name">{{ nameOf(disk) }}</template>
+					</label>
+					<input v-if="editing === disk.name" v-model="draft" :aria-label="$t('Name of this drive')" data-drive-name :maxlength="DRIVE_NAME_MAX" :placeholder="driveLabel(disk, {}, shared)" type="text" @blur="nameDrive(disk)" @keydown.enter.prevent="nameDrive(disk)" @keydown.esc.stop.prevent="editing = ''">
+					<button v-else-if="!isSystemDrive(disk)" :aria-label="$t('Rename {name}', { name: nameOf(disk) })" :title="$t('Rename')" data-drive-edit type="button" @click="editDrive(disk)">
+						<b-icon icon="pencil-outline" size="is-small" />
+					</button>
+				</div>
 				<div class="dk-box-custom-title">
 					{{ $t('A drive that reports a fault is shown even when hidden.') }}
 				</div>
@@ -72,7 +78,7 @@
 
 			<div v-if="parts.drives && drives.length" class="dk-box-drives">
 				<div v-for="disk in drives" :key="disk.name" class="dk-box-row">
-					<span class="dk-box-drive-name">{{ disk.model || disk.name }}</span>
+					<span class="dk-box-drive-name">{{ nameOf(disk) }}</span>
 					<span :class="disk.status === 'failed' ? 'dk-box-bad' : 'dk-box-dim'">
 						{{ $t(DRIVE_WORDS[disk.status] || DRIVE_WORDS.unavailable) }}<template v-if="disk.temperature != null">, {{ Math.round(disk.temperature) }} °C</template>
 					</span>
@@ -103,7 +109,7 @@
 
 <script>
 // The "This box" panel of the desktop: the parts each account chose, from the stats source.
-import { driveId, shownDrives } from '@/components/dashboard/shownDevices'
+import { cleanDriveName, DRIVE_NAME_MAX, driveIds, driveKey, driveLabel, duplicateSerials, isSystemDrive, shownDrives } from '@/components/dashboard/shownDevices'
 import { formatBytes, formatSpeed } from '../stats/format'
 import HealthDot from './HealthDot.vue'
 import NetCardSelect from './NetCardSelect.vue'
@@ -127,13 +133,14 @@ export default {
 		stats: { type: Object, required: true },
 		parts: { type: Object, required: true },
 		hiddenDrives: { type: Array, default: () => [] }, // the ids the account hides (CasaOS#354)
+		driveNames: { type: Object, default: () => ({}) }, // what the account called its drives, by id
 		topApps: { type: Array, default: () => [] }, // [{ name, title, memory }]
 		gpuApps: { type: Array, default: () => [] },
 		health: { type: Object, default: null }, // stats/health.js // titles of the apps given the graphics card
 	},
-	emits: ['parts', 'hiddenDrives', 'openMonitor'],
+	emits: ['parts', 'hiddenDrives', 'driveName', 'openMonitor'],
 	data() {
-		return { customizing: false, partList: PARTS, DRIVE_WORDS }
+		return { customizing: false, partList: PARTS, DRIVE_WORDS, DRIVE_NAME_MAX, editing: '', draft: '' }
 	},
 	computed: {
 		// CPU, memory and storage as rings: what each is at, and one line under it
@@ -161,6 +168,10 @@ export default {
 		drives() {
 			return shownDrives(this.stats.disks || [], this.hiddenDrives)
 		},
+		// the serials more than one drive answers: those drives are told apart by model and name too
+		shared() {
+			return duplicateSerials(this.stats.disks)
+		},
 		shownGpus() {
 			return this.parts.gpu ? this.sample.gpus : []
 		},
@@ -186,10 +197,31 @@ export default {
 		clamp(value) {
 			return Math.max(0, Math.min(100, Number(value) || 0))
 		},
-		driveId,
+		driveLabel,
+		isSystemDrive,
+		nameOf(disk) {
+			return driveLabel(disk, this.driveNames, this.shared)
+		},
+		isHidden(disk) {
+			return this.hiddenDrives.some(id => driveIds(disk, this.shared).includes(id))
+		},
+		// the id of an older form is dropped for the key of today
 		showDrive(disk, on) {
-			const id = driveId(disk)
-			this.$emit('hiddenDrives', on ? this.hiddenDrives.filter(one => one !== id) : [...this.hiddenDrives, id])
+			const ids = driveIds(disk, this.shared)
+			const rest = this.hiddenDrives.filter(one => !ids.includes(one))
+			this.$emit('hiddenDrives', on ? rest : [...rest, driveKey(disk, this.shared)])
+		},
+		editDrive(disk) {
+			this.draft = driveIds(disk, this.shared).map(id => this.driveNames[id]).find(Boolean) || ''
+			this.editing = disk.name
+			this.$nextTick(() => this.$refs.custom?.querySelector('[data-drive-name]')?.focus())
+		},
+		// empty brings the automatic name back
+		nameDrive(disk) {
+			if (this.editing !== disk.name)
+				return
+			this.editing = ''
+			this.$emit('driveName', { key: driveKey(disk, this.shared), ids: driveIds(disk, this.shared), name: cleanDriveName(this.draft) })
 		},
 		toggle(key, on) {
 			this.$emit('parts', { ...this.parts, [key]: on })
@@ -284,11 +316,40 @@ export default {
 	cursor: pointer;
 }
 
-.dk-box-check input {
+.dk-box-check input[type='checkbox'] {
 	width: 16px;
 	height: 16px;
 	margin: 0;
 	accent-color: var(--dk-accent);
+}
+
+/* a drive takes the whole row of the parts' grid: the checkbox and the name share a label, the pencil and the field of a new name sit beside it */
+.dk-box-drive-edit {
+	grid-column: 1 / -1;
+}
+
+.dk-box-drive-edit label {
+	display: flex;
+	flex: 0 1 auto;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.dk-box-drive-edit input[type='text'] {
+	flex: 1;
+	min-width: 0;
+	font-size: 13px;
+}
+
+.dk-box-drive-edit button {
+	margin-left: auto;
+	flex: none;
+	padding: 2px 4px;
+	border: 0;
+	background: none;
+	color: var(--dk-secondary);
+	cursor: pointer;
 }
 
 .dk-box-rings {

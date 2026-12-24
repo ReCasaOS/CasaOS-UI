@@ -5,7 +5,7 @@
 import { wasStopped } from '@/components/backup/liveBackup.js'
 import { snapraidTag, snapraidWhen } from '@/components/Storage/snapraid'
 import { lastRunsByDay } from './metricCards.js'
-import { driveId } from './shownDevices.js'
+import { chosenName, driveIds, driveKey, duplicateSerials } from './shownDevices.js'
 
 export function percent(used, total) {
 	const u = Number(used)
@@ -352,17 +352,21 @@ export function zfsPoolRows(pools) {
 // system one among them), GET /v1/disks (the drives: SMART and temperature) and the volumes
 // SnapRAID holds by mount point ('data' | 'parity', see snapraidHeld). The system disk may not
 // be among the drives: its SMART comes from the utilization payload, the caller's business.
-export function diskRows(storages, drives, held) {
+// `names` is what the account called its drives (shownDevices.chosenName); a row keeps the ids it is hidden under.
+export function diskRows(storages, drives, held, names) {
+	const shared = duplicateSerials(drives)
 	const byPath = new Map((Array.isArray(drives) ? drives : []).map(drive => [drive.path, drive]))
 	return (Array.isArray(storages) ? storages : []).map((disk) => {
 		const volumes = disk.children || []
 		const sum = field => volumes.reduce((total, volume) => total + (Number(volume[field]) || 0), 0)
 		const system = disk.disk_name === 'System'
+		// the drive as the other lists name it (shownDevices.driveKey); `disk_name` here is the storage's label, not the kernel name
+		const drive = { ...byPath.get(disk.path), model: byPath.get(disk.path)?.model ?? disk.disk_model, name: String(disk.path || '').split('/').pop(), role: system ? 'system' : '' }
 		return {
 			key: disk.path,
-			// the drive as the other lists name it (shownDevices.driveId); `disk_name` here is the storage's label, not the kernel name
-			id: driveId({ model: byPath.get(disk.path)?.model ?? disk.disk_model, name: String(disk.path || '').split('/').pop() }),
-			name: disk.disk_model || disk.disk_name || disk.path,
+			id: driveKey(drive, shared),
+			ids: driveIds(drive, shared),
+			name: chosenName(drive, names, shared) || disk.disk_model || disk.disk_name || disk.path,
 			role: system ? 'system' : (volumes.map(volume => held[volume.mount_point]).find(Boolean) || ''),
 			size: sum('size'),
 			used: sum('used'),

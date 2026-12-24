@@ -60,7 +60,7 @@
 							</div>
 							<div class="ml-2 is-flex-grow-1 ">
 								<h4 class="title is-size-14px mb-1 mt-0 has-text-left has-text-white one-line ">
-									{{ item.model }}
+									{{ usbName(item) }}
 								</h4>
 								<p class="has-text-left is-size-14px disk-info">
 									{{ $t('Used') }}: {{ renderSize(usbUsed(item)) }}<br>
@@ -82,7 +82,7 @@
 
 <script>
 import escape from 'lodash/escape'
-import { shownDrives } from '@/components/dashboard/shownDevices'
+import { driveLabel, duplicateSerials, shownDrives } from '@/components/dashboard/shownDevices'
 import { raidNeedsAttention, raidTag } from '@/components/Storage/raid'
 import StorageManagerPanel from '@/components/Storage/StorageManagerPanel.vue'
 import { mixin } from '@/mixins/mixin'
@@ -141,6 +141,9 @@ export default {
 		},
 	},
 	methods: {
+		usbName(disk) {
+			return driveLabel(disk, this.$store.state.driveNames, duplicateSerials(this.usbDisks))
+		},
 		getDiskInfo(diskInfo) {
 			this.totalSize = diskInfo.size
 			this.totalUsed = diskInfo.used

@@ -5340,5 +5340,7 @@
   "Delete what was put aside?": "Supprimer ce qui a été mis de côté ?",
   "Every file that restores put aside in /var/lib/casaos/restored is deleted. The backups and the files of the box are not touched. This cannot be undone.": "Tous les fichiers que les restaurations ont mis de côté dans /var/lib/casaos/restored sont supprimés. Les sauvegardes et les fichiers de la machine ne sont pas touchés. Impossible d'annuler.",
   "Deleted": "Supprimé",
-  "A folder goes back in place only where there is none now: put it aside, or choose the files in it.": "Un dossier n'est remis en place que là où il n'y en a pas : mettez-le de côté, ou choisissez les fichiers qu'il contient."
+  "A folder goes back in place only where there is none now: put it aside, or choose the files in it.": "Un dossier n'est remis en place que là où il n'y en a pas : mettez-le de côté, ou choisissez les fichiers qu'il contient.",
+  "Name of this drive": "Nom de ce disque",
+  "Rename {name}": "Renommer {name}"
 }

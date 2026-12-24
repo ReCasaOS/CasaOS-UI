@@ -34,7 +34,7 @@
 					</div>
 					<div class="_body _lines pt-2">
 						<div v-for="disk in candidates" :key="disk.path">
-							<b-checkbox v-model="selected" :native-value="disk.path">{{ disk.name }} ({{ disk.model }} - {{ renderSize(disk.size) }})</b-checkbox>
+							<b-checkbox v-model="selected" :native-value="disk.path">{{ choice(disk) }}</b-checkbox>
 						</div>
 						<p v-if="selected.length < least" class="help">{{ $t('This level needs at least {count} drives.', { count: least }) }}</p>
 					</div>
@@ -68,6 +68,7 @@
 
 <script>
 import escape from 'lodash/escape'
+import { driveChoice } from '@/components/dashboard/shownDevices'
 import { renderSize } from '@/mixins/file_utils'
 import { BTRFS_MIRROR, RAID_LEVELS, raidEstimate, raidLevel } from './raid'
 
@@ -138,6 +139,9 @@ export default {
 	},
 	methods: {
 		renderSize,
+		choice(disk) {
+			return driveChoice(disk, this.$store?.state?.driveNames, `${disk.model} - ${renderSize(disk.size)}`)
+		},
 		levelLabel(level) {
 			return {
 				btrfs: this.$t('Btrfs mirror - checks every file, from 2 drives'),

@@ -87,10 +87,14 @@
 				</div>
 				<div class="_body">
 					<div class="_rows">
-						<label v-for="drive in drives" :key="drive.id" class="_row is-flex is-align-items-center is-gap-1">
-							<input :checked="!hide.includes(drive.id)" data-drive type="checkbox" :value="drive.id" @change="shownDrive(drive.id, $event.target.checked)">
-							<span class="_grow layout-name">{{ drive.label }}</span>
-						</label>
+						<div v-for="drive in drives" :key="drive.id" class="_row is-flex is-align-items-center is-gap-1">
+							<input :id="`drive-${drive.id}`" :aria-label="driveName(drive)" :checked="!hide.includes(drive.id)" data-drive type="checkbox" :value="drive.id" @change="shownDrive(drive.id, $event.target.checked)">
+							<input v-if="editing === drive.id" v-model="draft" :aria-label="$t('Name of this drive')" class="input is-small _grow" data-drive-name :maxlength="DRIVE_NAME_MAX" :placeholder="drive.automatic" type="text" @blur="nameDrive(drive)" @keydown.enter.prevent="nameDrive(drive)" @keydown.esc.stop.prevent="editing = ''">
+							<label v-else :for="`drive-${drive.id}`" class="_grow layout-name">{{ driveName(drive) }}</label>
+							<button v-if="editing !== drive.id && !drive.system" :aria-label="$t('Rename {name}', { name: driveName(drive) })" :title="$t('Rename')" class="button is-small is-ghost" data-drive-edit type="button" @click="editDrive(drive)">
+								<b-icon icon="pencil-outline" size="is-small" />
+							</button>
+						</div>
 					</div>
 				</div>
 			</section>
@@ -113,6 +117,7 @@
 <script>
 import isEqual from 'lodash/isEqual'
 import { homeLayout, moveInZone, moveToZone, setShown } from '@/components/dashboard/homeLayout'
+import { cleanDriveName, DRIVE_NAME_MAX } from '@/components/dashboard/shownDevices'
 
 const ICONS = { bar: 'dock-top', top: 'view-week-outline', side: 'dock-left', below: 'dock-bottom' }
 
@@ -120,6 +125,19 @@ const ICONS = { bar: 'dock-top', top: 'view-week-outline', side: 'dock-left', be
  * The layout of the new home, as a list: a card per zone, a row per card. The window changes its own copy and writes nothing:
  * it emits `save` with { layout: [{ name, show, zone }], searchBar } and then `close`; Cancel emits `close` alone.
  */
+// each drive's name under its id; the other ids it was named under are dropped
+function namesByKey(names, drives) {
+	const typed = { ...names }
+	for (const drive of drives) {
+		const ids = drive.ids || [drive.id]
+		const name = ids.map(id => names[id]).find(Boolean)
+		ids.forEach(id => delete typed[id])
+		if (name)
+			typed[drive.id] = name
+	}
+	return typed
+}
+
 export default {
 	name: 'HomeLayoutModal',
 	props: {
@@ -130,9 +148,11 @@ export default {
 		// their names in the order they have while nothing is chosen: what Reset goes back to
 		order: { type: Array, required: true },
 		searchBar: { type: Boolean, default: true },
-		// the drives the box lists, { id, label }, and the ids this account hides (CasaOS#354)
+		// the drives the box lists, { id, ids, label, automatic }, and the ids this account hides (CasaOS#354)
 		drives: { type: Array, default: () => [] },
 		hiddenDrives: { type: Array, default: () => [] },
+		// what this account called its drives, by id (a name is display only: nothing is written on the disk)
+		driveNames: { type: Object, default: () => ({}) },
 		// the saved choice could not be read: nothing can be written over it
 		unread: { type: Boolean, default: false },
 	},
@@ -142,7 +162,13 @@ export default {
 			layout: this.cards.map(({ name, show, zone }) => ({ name, show, zone })),
 			selected: { ...this.targets },
 			search: this.searchBar,
-			hide: [...this.hiddenDrives],
+			// an id of the form v0.5.348 wrote is read as the drive's id of today
+			hide: [...new Set(this.hiddenDrives.map(id => this.drives.find(drive => (drive.ids || [drive.id]).includes(id))?.id ?? id))],
+			// a name kept under an older id of the drive (before the box sent its serial) is read under the id of today
+			typed: namesByKey(this.driveNames, this.drives),
+			editing: '',
+			draft: '',
+			DRIVE_NAME_MAX,
 		}
 	},
 	computed: {
@@ -218,6 +244,27 @@ export default {
 			this.layout = this.untouched
 			this.$nextTick(() => (this.$el.querySelector('[data-save]:not([disabled])') ?? this.$el.querySelector('[data-cancel]'))?.focus())
 		},
+		driveName(drive) {
+			return this.typed[drive.id] || drive.automatic || drive.label
+		},
+		editDrive(drive) {
+			this.draft = this.typed[drive.id] || ''
+			this.editing = drive.id
+			this.$nextTick(() => this.$el.querySelector('[data-drive-name]')?.focus())
+		},
+		// empty brings the automatic name back
+		nameDrive(drive) {
+			if (this.editing !== drive.id)
+				return
+			const name = cleanDriveName(this.draft)
+			const typed = { ...this.typed }
+			if (name)
+				typed[drive.id] = name
+			else
+				delete typed[drive.id]
+			this.typed = typed
+			this.editing = ''
+		},
 		shownDrive(id, shown) {
 			this.hide = shown ? this.hide.filter(one => one !== id) : [...this.hide, id]
 		},
@@ -225,6 +272,8 @@ export default {
 			const change = { layout: this.layout, searchBar: this.search }
 			if (!isEqual(this.hide, this.hiddenDrives))
 				change.hiddenDrives = this.hide
+			if (!isEqual(this.typed, this.driveNames))
+				change.driveNames = this.typed
 			if (Object.keys(this.selected).length)
 				change.targets = this.selected
 			this.$emit('save', change)

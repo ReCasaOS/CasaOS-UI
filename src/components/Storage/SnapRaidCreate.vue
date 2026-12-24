@@ -117,7 +117,7 @@ export default {
 	},
 	computed: {
 		disks() {
-			return poolDisks(this.storages, this.drives)
+			return poolDisks(this.storages, this.drives, this.$store?.state?.driveNames)
 		},
 		dataDisks() {
 			return this.disks.filter(disk => this.dataKeys.includes(disk.key))

@@ -5,6 +5,7 @@
 import { reactive } from 'vue'
 import { createRates, followedInterface } from '@/components/dashboard/healthTiles'
 import { readNetInterface } from '@/components/dashboard/netInterface'
+import { volumeLabel } from '@/components/dashboard/shownDevices'
 import { createPoller } from '@/components/Stats/poller'
 import { diskStatus } from './health'
 
@@ -140,7 +141,10 @@ export function createStatsSource({ vm, createHistory, now = Date.now }) {
 			const disks = res?.data?.data?.disks
 			state.disks = (Array.isArray(disks) ? disks : []).map(disk => ({
 				name: disk.name,
-				model: disk.model || disk.name || '',
+				model: disk.model || '',
+				// what a name is chosen from and kept under (shownDevices): the serial, the one volume label
+				serial: disk.serial || '',
+				label: volumeLabel(disk),
 				size: disk.size || 0,
 				status: diskStatus(disk),
 				temperature: Number(disk.temperature) > 0 ? Number(disk.temperature) : null,

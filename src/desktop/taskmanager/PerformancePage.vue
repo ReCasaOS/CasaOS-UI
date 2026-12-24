@@ -52,7 +52,7 @@
 				</thead>
 				<tbody>
 					<tr v-for="disk in listedDisks" :key="disk.name">
-						<td>{{ disk.model || disk.name }}</td>
+						<td>{{ diskName(disk) }}</td>
 						<td>{{ bytes(disk.size) }}</td>
 						<td :class="{ 'is-bad': disk.status === 'failed' }">
 							{{ $t(disk.status === 'failed' ? 'Needs replacing' : disk.status === 'passed' ? 'Good' : 'Not known') }}
@@ -71,7 +71,7 @@
 <script>
 // The Performance page: each part of the box in a list with a small graph, and the chosen part
 // large with its figures, as the Windows Task Manager shows them.
-import { shownDrives } from '@/components/dashboard/shownDevices'
+import { driveLabel, duplicateSerials, shownDrives } from '@/components/dashboard/shownDevices'
 import { formatBytes, formatSpeed } from '../stats/format'
 import NetCardSelect from '../ui/NetCardSelect.vue'
 import { niceTop } from './model'
@@ -193,6 +193,9 @@ export default {
 		},
 	},
 	methods: {
+		diskName(disk) {
+			return driveLabel(disk, this.$store?.state?.driveNames, duplicateSerials(this.disks))
+		},
 		bytes: formatBytes,
 	},
 }

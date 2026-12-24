@@ -42,6 +42,37 @@ describe('the window of the home layout', () => {
 		wrapper.unmount()
 	})
 
+	it('renames a drive with the pencil, and hands the names back only when they changed (CasaOS#354)', async () => {
+		const drives = [{ id: 'SN1', ids: ['SN1', 'RTL9210|sda'], label: 'RTL9210', automatic: 'Backup' }, { id: 'SN2', ids: ['SN2', 'WD Red|sdb'], label: 'WD Red', automatic: 'WD Red' }]
+		const wrapper = open([], { drives, hiddenDrives: ['RTL9210|sda'], driveNames: { SN2: 'Photos' } })
+		expect(wrapper.findAll('[data-drives] label').map(label => label.text())).toEqual(['Backup', 'Photos'])
+		// the id of v0.5.348 is read as the drive's id of today
+		expect(wrapper.findAll('input[data-drive]').map(box => box.element.checked)).toEqual([false, true])
+		await wrapper.get('[data-save]').trigger('click')
+		expect(saved(wrapper).driveNames).toBeUndefined()
+		await wrapper.findAll('button[data-drive-edit]')[0].trigger('click')
+		expect(wrapper.get('input[data-drive-name]').attributes('placeholder')).toBe('Backup')
+		await wrapper.get('input[data-drive-name]').setValue('Offsite')
+		await wrapper.get('input[data-drive-name]').trigger('keydown', { key: 'Enter' })
+		await wrapper.findAll('button[data-drive-edit]')[1].trigger('click')
+		await wrapper.get('input[data-drive-name]').setValue('')
+		await wrapper.get('input[data-drive-name]').trigger('keydown', { key: 'Enter' })
+		expect(wrapper.findAll('[data-drives] label').map(label => label.text())).toEqual(['Offsite', 'WD Red'])
+		await wrapper.get('[data-save]').trigger('click')
+		expect(saved(wrapper).driveNames).toEqual({ SN1: 'Offsite' })
+		expect(saved(wrapper).hiddenDrives).toEqual(['SN1'])
+		wrapper.unmount()
+	})
+
+	it('reads a name kept under an older id of the drive, and writes it under the id of today', async () => {
+		const drives = [{ id: 'SN1', ids: ['SN1', 'RTL9210|sda'], label: 'RTL9210', automatic: 'RTL9210' }]
+		const wrapper = open([], { drives, driveNames: { 'RTL9210|sda': 'Photos' } })
+		expect(wrapper.find('[data-drives] label').text()).toBe('Photos')
+		await wrapper.get('[data-save]').trigger('click')
+		expect(saved(wrapper).driveNames).toEqual({ SN1: 'Photos' })
+		wrapper.unmount()
+	})
+
 	it('has no list of drives for a box that lists none', () => {
 		expect(open().find('[data-drives]').exists()).toBe(false)
 	})

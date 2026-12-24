@@ -12,9 +12,9 @@
 			<div id="dk-chips"></div>
 		</div>
 
-		<ThisBoxPanel v-if="!isPhone && stats.available && layout.panels.thisBox.show" :gpu-apps="gpuApps" :health="boxHealth" :hidden-drives="$store.state.hiddenDrives" :parts="layout.panels.thisBox.parts" :stats="stats"
+		<ThisBoxPanel v-if="!isPhone && stats.available && layout.panels.thisBox.show" :gpu-apps="gpuApps" :health="boxHealth" :hidden-drives="$store.state.hiddenDrives" :drive-names="$store.state.driveNames" :parts="layout.panels.thisBox.parts" :stats="stats"
 			:style="blockStyle('thisBox')" :top-apps="topApps" @contextmenu="openBlockMenu('thisBox', $event)" @keydown.context-menu="openBlockMenu('thisBox', $event)" @keydown.shift.f10="openBlockMenu('thisBox', $event)"
-			@hidden-drives="ids => saveHiddenDrives($api, $store, ids)" @open-monitor="openMonitor" @parts="parts => change({ ...layout, panels: { thisBox: { ...layout.panels.thisBox, parts } } })" @pointerdown="blockDown('thisBox', $event)" />
+			@hidden-drives="ids => saveHiddenDrives($api, $store, ids)" @drive-name="({ key, ids, name }) => saveDriveName($api, $store, key, name, ids)" @open-monitor="openMonitor" @parts="parts => change({ ...layout, panels: { thisBox: { ...layout.panels.thisBox, parts } } })" @pointerdown="blockDown('thisBox', $event)" />
 
 		<DesktopWidgets v-if="!isPhone && $store.getters.isAdmin" ref="widgets" :cards-style="blockStyle('cards')" @count="count => { widgetCount = count }" @menu="openWidgetMenu" @press="event => blockDown('cards', event)" />
 
@@ -65,7 +65,7 @@
 import escape from 'lodash/escape'
 import { defineAsyncComponent, markRaw } from 'vue'
 import { forgetAIAccess } from '@/components/AIAccess/entry'
-import { saveHiddenDrives } from '@/components/dashboard/shownDevices'
+import { driveLabel, saveDriveName, saveHiddenDrives } from '@/components/dashboard/shownDevices'
 import { forgetFleet } from '@/components/Fleet/entry'
 import { forgetSecurity } from '@/components/Security/entry'
 import { SYSTEM_APP } from '@/components/settings/backupScheduleGroups'
@@ -345,7 +345,7 @@ export default {
 		boxHealth() {
 			if (!this.stats.available)
 				return null
-			return health({ sample: this.stats.sample, disks: this.stats.disks, stale: this.stats.stale })
+			return health({ sample: this.stats.sample, disks: this.stats.disks, stale: this.stats.stale, names: this.$store.state.driveNames })
 		},
 		// the three apps using the most memory, by their titles
 		topApps() {
@@ -396,7 +396,7 @@ export default {
 			const was = Object.fromEntries((before || []).map(disk => [disk.name, disk.status]))
 			for (const disk of disks || []) {
 				if (disk.status === 'failed' && was[disk.name] !== 'failed' && this.notices)
-					this.notices.add({ kind: 'disk-failing', subject: disk.name, words: 'A disk needs replacing: {disk}', params: { disk: disk.model || disk.name }, level: 'bad' }, { quietFor: DAY_MS })
+					this.notices.add({ kind: 'disk-failing', subject: disk.name, words: 'A disk needs replacing: {disk}', params: { disk: driveLabel(disk, this.$store.state.driveNames) }, level: 'bad' }, { quietFor: DAY_MS })
 			}
 		},
 		// read from the figures themselves: a failing disk speaks first in the summary
@@ -563,6 +563,7 @@ export default {
 		this.unfollowMonitors?.()
 	},
 	methods: {
+		saveDriveName,
 		saveHiddenDrives,
 		rereadMonitors() {
 			return this.followsLinks && refreshMonitors({ force: true })
