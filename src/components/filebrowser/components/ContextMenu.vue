@@ -61,6 +61,9 @@
 					<b-dropdown-item v-if="showSingleEdit" key="file-context2" aria-role="menuitem" @click="copyPath">
 						{{ $t('Copy Path') }}
 					</b-dropdown-item>
+					<b-dropdown-item v-if="showSingleEdit && !item.is_dir" key="file-context-checksum" aria-role="menuitem" @click="checksum">
+						{{ $t('Checksum (SHA-256)') }}
+					</b-dropdown-item>
 					<b-dropdown-item v-if="showSingleEdit" key="file-context-star" aria-role="menuitem" @click="toggleStar">
 						{{ isStarred ? $t('Remove from Starred') : $t('Add to Starred') }}
 					</b-dropdown-item>
@@ -241,6 +244,10 @@ export default {
 		remove() {
 			this.$refs.dropDown.toggle()
 			this.filePanel.confirmDelete(this.items)
+		},
+		checksum() {
+			this.$refs.dropDown.toggle()
+			this.filePanel.showChecksumModal(this.item)
 		},
 		rename() {
 			this.$refs.dropDown.toggle()

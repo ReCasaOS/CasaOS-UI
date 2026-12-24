@@ -183,6 +183,7 @@ GET /v1/folder/count files
 GET /v1/file files
 GET /v3/file files
 GET /v1/file/content files
+GET /v1/file/checksum files
 GET /v1/batch files
 GET /v1/image files
 POST /v1/file files

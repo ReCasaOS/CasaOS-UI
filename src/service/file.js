@@ -18,6 +18,12 @@ const file = {
 		})
 	},
 
+	// SHA-256 of one file, read on the box: a large file takes a while, so no timeout, and the
+	// signal ends the request (the box stops reading) when the window closes (CasaOS#325)
+	checksum(path, signal) {
+		return instance.get(`/v1${PREFIX}/checksum`, { params: { path }, signal, timeout: 0, quiet: true })
+	},
+
 	// download single file
 	download(path) {
 		return api.get(`${PREFIX}`, {
