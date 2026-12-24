@@ -29,6 +29,12 @@
 				</div>
 				<div v-if="!isUpdating && !logOnly && notes.older" v-dompurify-html="notes.older" class="release-older is-size-7 _has-text-gray mt-2"></div>
 			</section>
+			<!-- the download servers, checked when the window opens (CasaOS#317): told, never in the way of the update -->
+			<p v-if="!isUpdating && !logOnly && netChecking" class="net-check is-size-7 _has-text-gray mt-3">{{ $t('Checking the download servers…') }}</p>
+			<p v-else-if="!isUpdating && !logOnly && netCheck" class="net-check is-size-7 mt-3" :class="netLine.class" role="status">
+				{{ netLine.text }}<template v-if="netCheck.reason"> ({{ netCheck.reason }})</template>
+				<a v-if="netCheck.status !== 'ok'" class="ml-1" href="#" @click.prevent="checkNetwork">{{ $t('Check again') }}</a>
+			</p>
 		</section>
 		<!-- Modal-Card Body End -->
 		<!-- Modal-Card Footer Start -->
@@ -38,7 +44,7 @@
 			<template v-else>
 				<!-- the update is neither held back for it nor started by it -->
 				<b-button v-if="backupTo && !isUpdating" class="mr-auto" :label="$t('Back up this box now')" rounded @click="backupBox" />
-				<b-button :label="$t('Upgrade Now')" :loading="isUpdating" rounded type="is-primary" @click="updateSystem" />
+				<b-button :label="netCheck && netCheck.status !== 'ok' ? $t('Update anyway') : $t('Upgrade Now')" :loading="isUpdating" rounded type="is-primary" @click="updateSystem" />
 			</template>
 		</footer>
 		<!-- Modal-Card Footer End -->
@@ -84,11 +90,16 @@ export default {
 			noteTab: 0,
 			// the destination the box backup goes to; '' when none is set up (or an older box), and the button stays out
 			backupTo: '',
+			// the core's check of the download servers; null when not done, or a core without it
+			netCheck: null,
+			netChecking: false,
 		}
 	},
 	mounted() {
-		if (!this.logOnly)
+		if (!this.logOnly) {
 			this.readBackupTarget()
+			this.checkNetwork()
+		}
 		if (this.logOnly) {
 			this.$api.file.getContent(`/var/log/casaos/upgrade.log`).then((res) => {
 				this.updateLogs = res.data.data
@@ -134,6 +145,13 @@ export default {
 			tabs[0].tokens.unshift(...lead)
 			return { tabs: tabs.map(tab => ({ label: tab.label, html: marked.parser(tab.tokens) })), older }
 		},
+		netLine() {
+			return {
+				ok: { class: 'has-text-success-on-scheme', text: this.$t('The download servers answer.') },
+				slow: { class: 'has-text-warning-on-scheme', text: this.$t('The download servers are slow: the update may take a long time.') },
+				unreachable: { class: 'has-text-danger-on-scheme', text: this.$t('The download servers do not answer: the update would fail now.') },
+			}[this.netCheck?.status] ?? { class: '', text: '' }
+		},
 		// the log of an update that failed ends on the installer's own words for it
 		logFailed() {
 			return this.logOnly && this.updateLogText.includes('CasaOS upgrade failed')
@@ -165,6 +183,19 @@ export default {
 				this.backupTo = backupTarget(destinations.data.data || [], backupTile(runs.data.data || []).destination)
 			} catch {
 				this.backupTo = ''
+			}
+		},
+		// an older core has no check (400 or 404), and the box may not answer: no line, the window as before
+		async checkNetwork() {
+			this.netChecking = true
+			try {
+				const res = await this.$api.sys.checkUpdateNetwork()
+				const result = res.data.data
+				this.netCheck = ['ok', 'slow', 'unreachable'].includes(result?.status) ? result : null
+			} catch {
+				this.netCheck = null
+			} finally {
+				this.netChecking = false
 			}
 		},
 		// the box itself, said first: the services holding its files are stopped for the copy. Its progress is the Backups dialog's.

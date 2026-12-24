@@ -5173,5 +5173,9 @@
   "Checksum (SHA-256)": "Checksum (SHA-256)",
   "Calculating the checksum…": "Calculating the checksum…",
   "The checksum could not be calculated": "The checksum could not be calculated",
-  "Copy failed": "Copy failed"
+  "Copy failed": "Copy failed",
+  "Checking the download servers…": "Checking the download servers…",
+  "The download servers answer.": "The download servers answer.",
+  "The download servers are slow: the update may take a long time.": "The download servers are slow: the update may take a long time.",
+  "The download servers do not answer: the update would fail now.": "The download servers do not answer: the update would fail now."
 }
