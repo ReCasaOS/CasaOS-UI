@@ -140,3 +140,40 @@ describe('a refused update', () => {
 		wrapper.unmount()
 	})
 })
+
+describe('the update dialog backs the box up on request', () => {
+	function open(backup) {
+		const confirm = vi.fn()
+		const wrapper = mount(UpdateModal, {
+			global: {
+				mocks: {
+					$t: (k, v) => (v ? k.replace('{name}', v.name) : k),
+					$api: { file: { getContent: vi.fn() }, sys: { updateCasaOS: vi.fn(() => Promise.resolve({})) }, backup },
+					$buefy: { toast: { open: vi.fn() }, dialog: { confirm }, modal: { open: vi.fn() } },
+				},
+				stubs: { 'b-button': { props: ['label'], template: '<button>{{ label }}</button>' }, 'b-loading': true },
+			},
+		})
+		return { wrapper, confirm }
+	}
+	const api = (destinations, runs = []) => ({ getDestinations: () => Promise.resolve({ data: { data: destinations } }), getRuns: () => Promise.resolve({ data: { data: runs } }), backupSystem: vi.fn(() => Promise.resolve()) })
+
+	it('offers it, to the destination of the last backup, and starts nothing before it is confirmed', async () => {
+		const backup = api(['usb', 'nas'], [{ started_at: '2026-11-03T03:00:00Z', destination: 'nas' }])
+		const { wrapper, confirm } = open(backup)
+		await vi.waitFor(() => expect(wrapper.text()).toContain('Back up this box now'))
+		wrapper.vm.backupBox()
+		expect(confirm.mock.calls[0][0].title).toBe('Back up this box to nas?')
+		expect(backup.backupSystem).not.toHaveBeenCalled()
+		await confirm.mock.calls[0][0].onConfirm()
+		expect(backup.backupSystem).toHaveBeenCalledWith('nas', true)
+		expect(wrapper.text()).toContain('Upgrade Now')
+	})
+
+	it('leaves the button out when no destination is set up', async () => {
+		const { wrapper } = open(api([]))
+		await new Promise(resolve => setTimeout(resolve, 0))
+		expect(wrapper.text()).not.toContain('Back up this box now')
+		expect(wrapper.text()).toContain('Upgrade Now')
+	})
+})

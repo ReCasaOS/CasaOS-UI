@@ -5166,5 +5166,6 @@
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Alamat diperiksa oleh perangkat, bukan peramban Anda: di balik VPN atau DNS lokal, jika meminta login (401/403), atau pada perangkat itu sendiri (localhost), alamat bisa terbaca tidak terjangkau.",
   "Watched in Settings": "Dipantau di Pengaturan",
   "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} masih dipantau. Hapus di Pengaturan → Pemantauan alamat.",
-  "End the session when the browser closes": "Akhiri sesi saat peramban ditutup"
+  "End the session when the browser closes": "Akhiri sesi saat peramban ditutup",
+  "Back up this box now": "Back up this box now"
 }

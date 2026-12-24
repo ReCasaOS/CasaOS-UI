@@ -330,7 +330,7 @@ import { defineAsyncComponent, markRaw } from 'vue'
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { chipLevel, chipTitle, chipValue } from '@/components/apiWidgets/chip'
 import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
-import { attentionItems, backupTile, cpuFrequency, cpuWatts, createRates, diskRows, fleetPanel, followedInterface, monitorsPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
+import { attentionItems, backupTarget, backupTile, cpuFrequency, cpuWatts, createRates, diskRows, fleetPanel, followedInterface, monitorsPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
 import { browserTargets, browserView, cardRules, forgetBrowserChoice, homeLayout, oneViewPerApp, savedLayout } from '@/components/dashboard/homeLayout'
 import { createHostHistory } from '@/components/dashboard/hostHistory'
 import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
@@ -668,7 +668,7 @@ export default {
 		},
 		// where Back up now sends it: where the last backup went, else the first destination
 		backupDestination() {
-			return this.destinations.includes(this.backup.destination) ? this.backup.destination : (this.destinations[0] || '')
+			return backupTarget(this.destinations, this.backup.destination)
 		},
 		attention() {
 			return attentionItems({ health: this.health, snapraid: this.snapraidState, backup: this.backup, fleet: this.fleetState, mounts: this.unreadableMounts, raid: this.raidArrays, monitors: this.monitorsList, guard: shareGuard.view, rebuild: this.canWrite && this.rebuildOpen, clone: this.rebuildMode === 'clone' }, this.translate)

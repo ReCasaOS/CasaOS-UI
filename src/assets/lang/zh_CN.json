@@ -5166,5 +5166,6 @@
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "检查地址的是设备，而不是您的浏览器：位于 VPN 或本地 DNS 之后、需要登录 (401/403) 或指向设备自身 (localhost) 时，可能显示为无法访问。",
   "Watched in Settings": "在设置中监控",
   "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} 仍在监控中。请在“系统设置 → 地址监控”中删除。",
-  "End the session when the browser closes": "关闭浏览器时结束会话"
+  "End the session when the browser closes": "关闭浏览器时结束会话",
+  "Back up this box now": "Back up this box now"
 }

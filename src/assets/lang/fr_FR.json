@@ -5302,5 +5302,6 @@
   "This box has no DHCP client, so this card cannot go back to DHCP.": "Cette box n'a pas de client DHCP : cette carte ne peut pas revenir en DHCP.",
   "Keep me signed in on this device": "Rester connecté sur cet appareil",
   "End the session when the browser closes": "Terminer la session à la fermeture du navigateur",
-  "The setting could not be changed": "Le réglage n'a pas pu être modifié"
+  "The setting could not be changed": "Le réglage n'a pas pu être modifié",
+  "Back up this box now": "Sauvegarder cette machine maintenant"
 }

@@ -5182,5 +5182,6 @@
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Die Box prüft die Adresse, nicht dein Browser: hinter einem VPN oder lokalen DNS, mit Anmeldepflicht (401/403) oder auf der Box selbst (localhost) kann sie als nicht erreichbar erscheinen.",
   "Watched in Settings": "In den Einstellungen überwacht",
   "{address} is still watched. Remove it in Settings → Address monitoring.": "{address} wird noch überwacht. Entferne sie unter Einstellungen → Adressüberwachung.",
-  "End the session when the browser closes": "Sitzung beim Schließen des Browsers beenden"
+  "End the session when the browser closes": "Sitzung beim Schließen des Browsers beenden",
+  "Back up this box now": "Back up this box now"
 }

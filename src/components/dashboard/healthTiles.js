@@ -99,6 +99,11 @@ export function cpuFrequency(mhz) {
 	return value >= 1000 ? `${(value / 1000).toFixed(1)} GHz` : `${Math.round(value)} MHz`
 }
 
+// where Back up now sends the box: where the last backup went, else the first destination
+export function backupTarget(destinations, last) {
+	return destinations.includes(last) ? last : (destinations[0] || '')
+}
+
 // From GET /backup/runs, newest first, failures included: a restore is not a backup.
 // `at` is the last backup that worked, so a failed one still says how old the last
 // good copy is.

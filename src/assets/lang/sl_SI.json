@@ -5166,5 +5166,6 @@
   "The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.": "Naslov preverja naprava, ne vaš brskalnik: za VPN ali lokalnim DNS, ob zahtevani prijavi (401/403) ali na sami napravi (localhost) se lahko prikaže kot nedosegljiv.",
   "Watched in Settings": "Nadzira se v Nastavitvah",
   "{address} is still watched. Remove it in Settings → Address monitoring.": "Naslov {address} se še vedno nadzira. Odstranite ga v Nastavitve → Nadzor naslovov.",
-  "End the session when the browser closes": "Končaj sejo ob zaprtju brskalnika"
+  "End the session when the browser closes": "Končaj sejo ob zaprtju brskalnika",
+  "Back up this box now": "Back up this box now"
 }
