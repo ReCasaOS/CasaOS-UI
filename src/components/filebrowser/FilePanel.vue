@@ -307,6 +307,7 @@ import SidebarMenuButton from './components/SidebarMenuButton.vue'
 import DropEntryButton from './drop/DropEntryButton.vue'
 
 import { accountFoldersFrom, canChangeIn, FILE_ROOTS_TIMEOUT_MS, fileRootFrom, withTimeout } from './fileRoot.js'
+import ChecksumModal from './modals/ChecksumModal.vue'
 import DetailModal from './modals/DetailModal.vue'
 import NewFileModal from './modals/NewFileModal.vue'
 import NewFolderModal from './modals/NewFolderModal.vue'
@@ -358,6 +359,7 @@ export default {
 		ErrorHolder,
 		OperationToolbar,
 		RenameModal,
+		ChecksumModal,
 		OperationStatusBar,
 		GlobalActionButton,
 		// Shared
@@ -1172,6 +1174,30 @@ export default {
 					close: () => {
 						this.isModalOpen = false
 					},
+				},
+			})
+		},
+
+		// The SHA-256 of a file, calculated on the box (CasaOS#325)
+		showChecksumModal(item) {
+			// as for the other windows: no paste, no Backspace behind it
+			this.isModalOpen = true
+			this.$buefy.modal.open({
+				component: ChecksumModal,
+				hasModalCard: true,
+				customClass: 'file-modal',
+				trapFocus: true,
+				canCancel: ['escape', 'outside'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+				props: { item },
+				events: {
+					close: () => {
+						this.isModalOpen = false
+					},
+				},
+				onCancel: () => {
+					this.isModalOpen = false
 				},
 			})
 		},

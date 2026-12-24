@@ -5169,5 +5169,9 @@
   "End the session when the browser closes": "Kết thúc phiên khi đóng trình duyệt",
   "Back up this box now": "Back up this box now",
   "Drives shown": "Drives shown",
-  "A drive that reports a fault is shown even when hidden.": "A drive that reports a fault is shown even when hidden."
+  "A drive that reports a fault is shown even when hidden.": "A drive that reports a fault is shown even when hidden.",
+  "Checksum (SHA-256)": "Checksum (SHA-256)",
+  "Calculating the checksum…": "Calculating the checksum…",
+  "The checksum could not be calculated": "The checksum could not be calculated",
+  "Copy failed": "Copy failed"
 }

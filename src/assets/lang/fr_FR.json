@@ -5305,5 +5305,9 @@
   "The setting could not be changed": "Le réglage n'a pas pu être modifié",
   "Back up this box now": "Sauvegarder cette machine maintenant",
   "Drives shown": "Lecteurs affichés",
-  "A drive that reports a fault is shown even when hidden.": "Un lecteur qui signale une panne reste affiché, même masqué."
+  "A drive that reports a fault is shown even when hidden.": "Un lecteur qui signale une panne reste affiché, même masqué.",
+  "Checksum (SHA-256)": "Somme de contrôle (SHA-256)",
+  "Calculating the checksum…": "Calcul de la somme de contrôle…",
+  "The checksum could not be calculated": "La somme de contrôle n'a pas pu être calculée",
+  "Copy failed": "La copie a échoué"
 }
