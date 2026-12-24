@@ -5231,5 +5231,7 @@
   "Recreate one app": "Recreate one app",
   "The containers of {name} are removed and created again from its Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.": "The containers of {name} are removed and created again from its Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.",
   "The containers of these apps are removed and created again from their Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.": "The containers of these apps are removed and created again from their Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.",
-  "This box is too old for Recreate: update the box first.": "This box is too old for Recreate: update the box first."
+  "This box is too old for Recreate: update the box first.": "This box is too old for Recreate: update the box first.",
+  "Recreating…": "Recreating…",
+  "{app} is being recreated": "{app} is being recreated"
 }

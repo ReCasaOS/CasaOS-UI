@@ -1829,7 +1829,7 @@ describe('app section actions on a whole group (CasaOS#327)', () => {
 	it('recreates each app of the group and reads a 400 as an old box', async () => {
 		const plex = { name: 'plex', app_type: 'v2app', status: 'running', title: { en_us: 'Plex' } }
 		const immich = { name: 'immich', app_type: 'v2app', status: 'running', title: { en_us: 'Immich' } }
-		const setComposeAppStatus = vi.fn(name => name === 'immich' ? Promise.reject(Object.assign(new Error('400'), { response: { status: 400, data: { message: 'bad' } } })) : Promise.resolve())
+		const setComposeAppStatus = vi.fn(name => name === 'immich' ? Promise.reject(Object.assign(new Error('400'), { response: { status: 400, data: { message: 'invalid compose app status' } } })) : Promise.resolve())
 		const vm = {
 			groupRuns: {},
 			groupedView: { groups: [{ id: 'm', name: 'Media', items: [plex, immich] }] },

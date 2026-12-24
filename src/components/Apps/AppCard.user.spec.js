@@ -156,6 +156,19 @@ describe('recreate on a compose app (CasaOS#398)', () => {
 		wrapper.unmount()
 	})
 
+	it('sends one request however often it is confirmed, and shuts the row while it runs', async () => {
+		setComposeAppStatus.mockReturnValue(new Promise(() => {}))
+		const wrapper = await card('admin', { status: 'running' })
+		wrapper.vm.recreateAppConfirm()
+		wrapper.vm.recreateAppConfirm()
+		dialog.mock.calls[0][0].onConfirm()
+		dialog.mock.calls[1][0].onConfirm()
+		await nextTick()
+		expect(setComposeAppStatus).toHaveBeenCalledTimes(1)
+		expect(document.querySelector('[data-recreate-app]').disabled).toBe(true)
+		wrapper.unmount()
+	})
+
 	it('asks first, then sends recreate and says Recreating', async () => {
 		setComposeAppStatus.mockReturnValue(Promise.resolve({}))
 		const wrapper = await card('admin', { status: 'running' })
@@ -174,7 +187,8 @@ describe('recreate on a compose app (CasaOS#398)', () => {
 	it.each([
 		['the reason of the box', { response: { status: 500, data: { data: 'image missing: nginx:1' } } }, 'image missing: nginx:1'],
 		['busy', { response: { status: 409, data: { message: 'app is busy' } } }, 'app is busy'],
-		['an older box', { response: { status: 400, data: { message: 'unknown status' } } }, 'This box is too old for Recreate: update the box first.'],
+		['an older box', { response: { status: 400, data: { message: 'invalid compose app status' } } }, 'This box is too old for Recreate: update the box first.'],
+		['a 400 for another reason', { response: { status: 400, data: { message: 'cannot read the request' } } }, 'cannot read the request'],
 	])('shows a refusal as a refused restart does: %s', async (_, error, shown) => {
 		setComposeAppStatus.mockReturnValue(Promise.reject(error))
 		const wrapper = await card('admin', { status: 'running' })

@@ -31,12 +31,12 @@ export function usageByApp(raw, normalizeItems) {
 
 /**
  * @param {object} vm a component with $store and $openAPI
- * @returns {object} reactive { items, restarting: Set, error: {} } with start(intervalMs), stop(),
+ * @returns {object} reactive { items, restarting: Set, recreating: Set (the restarting ones that are recreates), error: {} } with start(intervalMs), stop(),
  *   restart(name), onRestartEnd(name), onRestartError(name, message)
  */
 export function createAppUsage(vm) {
 	const owner = Boolean(vm.$store.getters.canWrite)
-	const state = reactive({ items: [], restarting: new Set(), error: {} })
+	const state = reactive({ items: [], restarting: new Set(), recreating: new Set(), error: {} })
 	const RESTART_GIVE_UP_MS = 120000 // no word from the box by then: stop saying Restarting
 	let poller = null
 	const giveUp = new Map() // app → the timer that stops saying Restarting
@@ -45,6 +45,7 @@ export function createAppUsage(vm) {
 		clearTimeout(giveUp.get(name))
 		giveUp.delete(name)
 		state.restarting.delete(name)
+		state.recreating.delete(name)
 	}
 
 	async function read() {
@@ -79,6 +80,8 @@ export function createAppUsage(vm) {
 			if (!owner || state.restarting.has(name))
 				return
 			state.restarting.add(name)
+			if (status === 'recreate')
+				state.recreating.add(name)
 			delete state.error[name]
 			try {
 				await vm.$openAPI.appManagement.compose.setComposeAppStatus(name, status)

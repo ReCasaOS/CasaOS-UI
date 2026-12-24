@@ -23,10 +23,13 @@ export function reasonOf(error) {
 }
 
 // What a refused Recreate says (CasaOS#398): the box's own reason; an older box does not know the value and answers 400.
+// A current box answers 400 for a body it cannot read as well (its own message then), so only the unknown value, or no
+// message at all, reads as an old box.
 export function recreateReason(error, t) {
-	if (error?.response?.status === 400)
+	const reason = reasonOf(error)
+	if (error?.response?.status === 400 && (!reason || /invalid compose app status/i.test(reason)))
 		return t('This box is too old for Recreate: update the box first.')
-	return reasonOf(error)
+	return reason
 }
 
 const isRunning = app => app.status === 'running'

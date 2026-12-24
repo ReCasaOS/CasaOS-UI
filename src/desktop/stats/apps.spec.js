@@ -68,13 +68,15 @@ describe('restarting an app', () => {
 		apps.restart('frigate', 'recreate')
 		expect(setComposeAppStatus).toHaveBeenCalledWith('frigate', 'recreate')
 		expect(apps.restarting.has('frigate')).toBe(true)
+		expect(apps.recreating.has('frigate')).toBe(true)
 		apps.onRestartEnd('frigate')
 		expect(apps.restarting.has('frigate')).toBe(false)
+		expect(apps.recreating.has('frigate')).toBe(false)
 	})
 
 	it('says the box needs an update when it does not know recreate', async () => {
 		const { apps, setComposeAppStatus } = usage()
-		setComposeAppStatus.mockRejectedValue({ response: { status: 400, data: {} } })
+		setComposeAppStatus.mockRejectedValue({ response: { status: 400, data: { message: 'invalid compose app status' } } })
 		await apps.restart('frigate', 'recreate')
 		expect(apps.error.frigate).toBe('This box is too old for Recreate: update the box first.')
 	})

@@ -63,7 +63,7 @@
 							</template>
 						</div>
 						<!-- a compose app made again from its files: Restart does not read them again -->
-						<b-button v-if="menu.recreateApp" :disabled="item.status !== 'running'" data-recreate-app expanded icon-left="restore" type="is-text" @click="recreateAppConfirm">
+						<b-button v-if="menu.recreateApp" :disabled="item.status !== 'running' || isRestarting" data-recreate-app expanded icon-left="restore" type="is-text" @click="recreateAppConfirm">
 							{{ $t('Recreate') }}
 						</b-button>
 
@@ -1217,6 +1217,9 @@ export default {
 				confirmText: this.$t('Recreate'),
 				cancelText: this.$t('Cancel'),
 				onConfirm: () => {
+					// a second confirm while one runs would send a second request and hide the first one's progress
+					if (this.isRestarting)
+						return
 					this.restartKind = 'recreate'
 					this.isRestarting = true
 					this.restartAppV2('recreate')

@@ -12,9 +12,10 @@ describe('recreate for a whole group (CasaOS#398)', () => {
 		expect(reached('recreate', 'running')).toBe(true)
 	})
 
-	it('says the box needs an update on a 400, the box\'s reason otherwise', () => {
+	it('says the box needs an update on the unknown-value 400, the box\'s reason otherwise', () => {
 		const t = key => key
-		expect(recreateReason({ response: { status: 400, data: { message: 'x' } } }, t)).toBe('This box is too old for Recreate: update the box first.')
+		expect(recreateReason({ response: { status: 400, data: { message: 'cannot read the request' } } }, t)).toBe('cannot read the request')
+		expect(recreateReason({ response: { status: 400, data: { message: 'invalid compose app status' } } }, t)).toBe('This box is too old for Recreate: update the box first.')
 		expect(recreateReason({ response: { status: 500, data: { data: 'image missing' } } }, t)).toBe('image missing')
 	})
 })

@@ -5351,5 +5351,7 @@
   "Recreate one app": "Recréer une application",
   "The containers of {name} are removed and created again from its Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.": "Les conteneurs de {name} sont supprimés puis recréés à partir de son fichier Compose. Les volumes, les dossiers et les images sont conservés. Ce que les conteneurs ont écrit ailleurs est perdu.",
   "The containers of these apps are removed and created again from their Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.": "Les conteneurs de ces applications sont supprimés puis recréés à partir de leur fichier Compose. Les volumes, les dossiers et les images sont conservés. Ce que les conteneurs ont écrit ailleurs est perdu.",
-  "This box is too old for Recreate: update the box first.": "Ce boîtier est trop ancien pour Recréer : mettez-le d'abord à jour."
+  "This box is too old for Recreate: update the box first.": "Ce boîtier est trop ancien pour Recréer : mettez-le d'abord à jour.",
+  "Recreating…": "Recréation…",
+  "{app} is being recreated": "{app} est en cours de recréation"
 }
