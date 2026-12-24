@@ -5309,5 +5309,9 @@
   "Checksum (SHA-256)": "Somme de contrôle (SHA-256)",
   "Calculating the checksum…": "Calcul de la somme de contrôle…",
   "The checksum could not be calculated": "La somme de contrôle n'a pas pu être calculée",
-  "Copy failed": "La copie a échoué"
+  "Copy failed": "La copie a échoué",
+  "Checking the download servers…": "Vérification des serveurs de téléchargement…",
+  "The download servers answer.": "Les serveurs de téléchargement répondent.",
+  "The download servers are slow: the update may take a long time.": "Les serveurs de téléchargement sont lents : la mise à jour risque d'être longue.",
+  "The download servers do not answer: the update would fail now.": "Les serveurs de téléchargement ne répondent pas : la mise à jour échouerait maintenant."
 }
