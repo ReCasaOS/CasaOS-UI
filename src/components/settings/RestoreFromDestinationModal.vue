@@ -24,10 +24,11 @@
 					<!-- a backup holds no icon of its app: its initial stands for it -->
 					<span class="_tile is-plain" aria-hidden="true">
 						<b-icon v-if="entry.app === 'casaos-system'" icon="home-outline" />
+						<b-icon v-else-if="entry.app === filesApp" icon="file-cog-outline" />
 						<b v-else>{{ entry.app.charAt(0).toUpperCase() }}</b>
 					</span>
 					<div class="_text">
-						<p class="_name">{{ entry.app === 'casaos-system' ? $t('This box') : entry.app }}</p>
+						<p class="_name">{{ titleOf(entry.app) }}</p>
 						<p class="_hint">
 							{{ entry.stamps.length === 1 ? $t('{count} backup', { count: 1 }) : $t('{count} backups', { count: entry.stamps.length }) }}<template v-if="!entry.installed"> · {{ $t('installed first, then restored') }}</template>
 						</p>
@@ -42,12 +43,13 @@
 						<b-select v-model="chosen[entry.app]" class="_grow" expanded size="is-small">
 							<option v-for="stamp in entry.stamps" :key="stamp" :value="stamp">{{ when(stamp) }}</option>
 						</b-select>
-						<b-button :loading="restoring === entry.app" rounded size="is-small" type="is-danger"
+						<!-- the chosen files go back path by path, never all at once over the box -->
+						<b-button v-if="entry.app !== filesApp" :loading="restoring === entry.app" rounded size="is-small" type="is-danger"
 							@click="confirmRestore(entry)">
 							{{ $t('Restore') }}
 						</b-button>
 						<!-- only an app that is here: putting some files back needs somewhere to put them -->
-						<b-button v-if="entry.installed && entry.app !== 'casaos-system'" rounded size="is-small" @click="chooseFiles(entry)">
+						<b-button v-if="entry.installed && entry.app !== 'casaos-system' && entry.app !== filesApp" rounded size="is-small" @click="chooseFiles(entry)">
 							{{ $t('Choose files…') }}
 						</b-button>
 						<b-button :aria-label="$t('Delete')" :loading="deleting === entry.app" :title="$t('Delete')"
@@ -73,6 +75,7 @@
 
 <script>
 import escape from 'lodash/escape'
+import { boxTitle, FILES_APP } from './backupScheduleGroups.js'
 import RebuildModal from './RebuildModal.vue'
 import RestoreFilesModal from './RestoreFilesModal.vue'
 
@@ -83,7 +86,7 @@ export default {
 	},
 	emits: ['close'],
 	data() {
-		return { held: [], chosen: {}, isLoading: false, error: '', restoring: '', deleting: '' }
+		return { held: [], chosen: {}, isLoading: false, error: '', restoring: '', deleting: '', filesApp: FILES_APP }
 	},
 	mounted() {
 		this.load()
@@ -104,6 +107,10 @@ export default {
 			} finally {
 				this.isLoading = false
 			}
+		},
+
+		titleOf(app) {
+			return boxTitle(app, this.$t) || app
 		},
 
 		// A stamp is RFC 3339 with the colons swapped for dashes so it can be a
@@ -163,7 +170,7 @@ export default {
 		confirmDelete(entry) {
 			const stamp = this.chosen[entry.app]
 			this.$buefy.dialog.confirm({
-				title: this.$t('Delete this backup of {app}?', { app: entry.app }),
+				title: this.$t('Delete this backup of {app}?', { app: this.titleOf(entry.app) }),
 				message: escape(this.$t('The backup taken on {when} is removed from {name}. This cannot be undone.', { when: this.when(stamp), name: this.destination })),
 				confirmText: this.$t('Delete'),
 				cancelText: this.$t('Cancel'),

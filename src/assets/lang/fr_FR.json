@@ -5313,5 +5313,16 @@
   "Checking the download servers…": "Vérification des serveurs de téléchargement…",
   "The download servers answer.": "Les serveurs de téléchargement répondent.",
   "The download servers are slow: the update may take a long time.": "Les serveurs de téléchargement sont lents : la mise à jour risque d'être longue.",
-  "The download servers do not answer: the update would fail now.": "Les serveurs de téléchargement ne répondent pas : la mise à jour échouerait maintenant."
+  "The download servers do not answer: the update would fail now.": "Les serveurs de téléchargement ne répondent pas : la mise à jour échouerait maintenant.",
+  "System files": "Fichiers système",
+  "System files and {what}": "Fichiers système et {what}",
+  "The files and folders chosen in System files": "Les fichiers et dossiers choisis dans Fichiers système",
+  "Backup of the system files started.": "Sauvegarde des fichiers système lancée.",
+  "Files and folders of this box that no app holds: /etc/fstab, a folder of systemd units, a script. They are backed up together, under \"System files\".": "Les fichiers et dossiers de cette machine qu'aucune app ne contient : /etc/fstab, un dossier d'unités systemd, un script. Ils sont sauvegardés ensemble, sous « Fichiers système ».",
+  "Files and folders to back up, one per line": "Fichiers et dossiers à sauvegarder, un par ligne",
+  "One path per line.": "Un chemin par ligne.",
+  "Owners and permissions are kept only with a Restic destination. These files may hold passwords and keys: back them up to a destination you trust, encrypted. Each backup is kept and deleted like the others of that destination.": "Propriétaires et droits ne sont conservés qu'avec une destination Restic. Ces fichiers peuvent contenir des mots de passe et des clés : sauvegardez-les vers une destination de confiance, chiffrée. Chaque sauvegarde est conservée et supprimée comme les autres de cette destination.",
+  "Backs up the list as saved. For a schedule, tick \"System files\" in Schedules.": "Sauvegarde la liste telle qu'enregistrée. Pour une planification, cochez « Fichiers système » dans Planifications.",
+  "The chosen files could not be loaded: {error}": "Les fichiers choisis n'ont pas pu être chargés : {error}",
+  "The full path on this box. A symbolic link is refused, and so are the folders of the system and of CasaOS: /proc, /sys, /dev, /run, /tmp, /DATA, /var/lib/casaos, the Docker folder, /etc/shadow. All together they may hold 1 GiB at most.": "Le chemin complet sur cette machine. Un lien symbolique est refusé, tout comme les dossiers du système et de CasaOS : /proc, /sys, /dev, /run, /tmp, /DATA, /var/lib/casaos, le dossier de Docker, /etc/shadow. Ensemble, ils peuvent contenir 1 Gio au plus."
 }

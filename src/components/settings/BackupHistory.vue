@@ -19,7 +19,7 @@
 			button is the last column, and off the screen the table is a list nobody can act on -->
 		<b-table v-else :data="runs" :loading="isLoading" :mobile-cards="false" class="is-size-7">
 			<b-table-column v-slot="{ row }" :label="$t('App')" field="app">
-				<span class="has-text-weight-medium">{{ row.app === 'casaos-system' ? $t('This box') : row.app }}</span>
+				<span class="has-text-weight-medium">{{ titleOf(row.app) }}</span>
 				<span class="is-hidden-tablet is-block _has-text-gray">{{ row.destination }}</span>
 				<span v-if="row.also_stopped?.length" class="is-block _has-text-gray _linked">{{ $t('Also stopped: {apps}', { apps: row.also_stopped.join(', ') }) }}</span>
 				<!-- busy with something else, or answering DNS: their log may hold the errors the link is there to avoid -->
@@ -64,7 +64,7 @@
 			<b-table-column v-slot="{ row }" label="" field="stamp">
 				<!-- only a backup that finished can be put back: a restore is not a
 					thing to restore from, and a failed run left nothing to restore -->
-				<b-button v-if="!row.error && !row.restore" :loading="restoring === row.stamp" rounded
+				<b-button v-if="!row.error && !row.restore && row.app !== filesApp" :loading="restoring === row.stamp" rounded
 					size="is-small" @click="confirmRestore(row)">
 					{{ $t('Restore') }}
 				</b-button>
@@ -82,17 +82,21 @@
 <script>
 import escape from 'lodash/escape'
 import { wasStopped } from '@/components/backup/liveBackup.js'
+import { boxTitle, FILES_APP } from './backupScheduleGroups.js'
 
 export default {
 	name: 'backup-history',
 	data() {
-		return { runs: [], isLoading: false, error: '', restoring: '' }
+		return { runs: [], isLoading: false, error: '', restoring: '', filesApp: FILES_APP }
 	},
 	mounted() {
 		this.load()
 	},
 	methods: {
 		wasStopped,
+		titleOf(app) {
+			return boxTitle(app, this.$t) || app
+		},
 		// Said in full before anything is touched: the app goes down for the copy,
 		// what it has now is replaced, and files added since the backup go with
 		// it. Nothing here can be walked back.
