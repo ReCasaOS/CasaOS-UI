@@ -82,12 +82,12 @@ describe('the restore dialog', () => {
 describe('the files chosen outside the apps, on a destination', () => {
 	const files = { app: 'casaos-files', installed: true, stamps: ['2026-09-24T03-00-12Z'] }
 
-	it('show as System files, with no restore of the whole backup over the box', async () => {
+	it('show as System files, put back path by path and never all at once over the box', async () => {
 		const wrapper = await open(RestoreFromDestinationModal, { getDestinationRuns: answer([files]) }, { destination: 'nas' })
 		expect(wrapper.find('.held ._name').text()).toBe('System files')
 		const buttons = wrapper.findAll('.held button').map(button => button.text())
 		expect(buttons).not.toContain('Restore')
-		expect(buttons).not.toContain('Choose files…')
+		expect(buttons).toContain('Choose files…')
 		expect(wrapper.find('[aria-label="Delete"]').exists()).toBe(true)
 		wrapper.unmount()
 	})
@@ -95,6 +95,61 @@ describe('the files chosen outside the apps, on a destination', () => {
 	it('can be scheduled beside the box', async () => {
 		const wrapper = await open(BackupSchedules, { getSchedules: answer([{ app: 'casaos-files', destination: 'nas', every: 'day', at: '03:00', keep: 7, enabled: true }]), getDestinations: answer([{ name: 'nas' }]) })
 		expect(wrapper.text()).toContain('System files')
+		wrapper.unmount()
+	})
+})
+
+describe('putting chosen files back', () => {
+	const props = { destination: 'nas', app: 'casaos-files', stamp: '2026-09-24T03-00-12Z' }
+	const listing = answer([{ name: '1', directory: true, size: 0, target: '/etc/fstab' }])
+
+	async function choose(restore) {
+		const wrapper = await open(RestoreFilesModal, { browse: listing, restore }, props)
+		const confirm = vi.spyOn(wrapper.vm.$buefy.dialog, 'confirm').mockImplementation(options => options.onConfirm())
+		await wrapper.find('.file input[type=checkbox]').setValue(true)
+		return { wrapper, confirm }
+	}
+
+	it('names each copy by where it came from', async () => {
+		const wrapper = await open(RestoreFilesModal, { browse: listing }, props)
+		expect(wrapper.find('.file .name').text()).toContain('/etc/fstab')
+		wrapper.unmount()
+	})
+
+	it('puts them aside unless asked otherwise, and says where', async () => {
+		const restore = vi.fn(() => Promise.resolve({ data: { message: 'putting 1 path(s) of `s` back aside in /var/lib/casaos/restored/s-1' } }))
+		const { wrapper, confirm } = await choose(restore)
+		const toast = vi.spyOn(wrapper.vm.$buefy.toast, 'open')
+		await wrapper.findAll('button').find(b => b.text() === 'Put back…').trigger('click')
+		await flushPromises()
+		expect(confirm.mock.calls[0][0].type).toBeUndefined()
+		expect(restore).toHaveBeenCalledWith('nas', 'casaos-files', props.stamp, ['1'], 'aside')
+		// an untranslated key keeps its {folder}: the folder was read from the answer
+		expect(toast.mock.calls[0][0].message).toContain('Restore started, into {folder}.')
+		wrapper.unmount()
+	})
+
+	it('writes over the box only when asked, after a warning', async () => {
+		const restore = vi.fn(() => Promise.resolve({ data: {} }))
+		const { wrapper, confirm } = await choose(restore)
+		await wrapper.findAll('input[type=radio]').find(r => r.element.value === 'in_place').setValue(true)
+		await wrapper.findAll('button').find(b => b.text() === 'Put back…').trigger('click')
+		await flushPromises()
+		expect(confirm.mock.calls[0][0].type).toBe('is-danger')
+		expect(confirm.mock.calls[0][0].message).toContain('/etc/fstab')
+		expect(restore).toHaveBeenCalledWith('nas', 'casaos-files', props.stamp, ['1'], 'in_place')
+		wrapper.unmount()
+	})
+
+	it('sends no choice of place for an app', async () => {
+		const restore = vi.fn(() => Promise.resolve({ data: {} }))
+		const wrapper = await open(RestoreFilesModal, { browse: answer([{ name: 'config', directory: true, size: 0 }]), restore }, { ...props, app: 'blog' })
+		vi.spyOn(wrapper.vm.$buefy.dialog, 'confirm').mockImplementation(options => options.onConfirm())
+		expect(wrapper.find('input[type=radio]').exists()).toBe(false)
+		await wrapper.find('.file input[type=checkbox]').setValue(true)
+		await wrapper.findAll('button').find(b => b.text() === 'Put back…').trigger('click')
+		await flushPromises()
+		expect(restore).toHaveBeenCalledWith('nas', 'blog', props.stamp, ['config'])
 		wrapper.unmount()
 	})
 })

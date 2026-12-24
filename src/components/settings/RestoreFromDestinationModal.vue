@@ -49,7 +49,7 @@
 							{{ $t('Restore') }}
 						</b-button>
 						<!-- only an app that is here: putting some files back needs somewhere to put them -->
-						<b-button v-if="entry.installed && entry.app !== 'casaos-system' && entry.app !== filesApp" rounded size="is-small" @click="chooseFiles(entry)">
+						<b-button v-if="entry.installed && entry.app !== 'casaos-system'" rounded size="is-small" @click="chooseFiles(entry)">
 							{{ $t('Choose files…') }}
 						</b-button>
 						<b-button :aria-label="$t('Delete')" :loading="deleting === entry.app" :title="$t('Delete')"

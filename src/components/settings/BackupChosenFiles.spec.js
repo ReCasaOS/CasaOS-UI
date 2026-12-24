@@ -21,7 +21,7 @@ async function open(backup, destinations = ['offsite']) {
 		props: { destinations },
 		global: {
 			plugins: [Buefy, i18n],
-			mocks: { $api: { backup }, $buefy: { toast: { open: toast => toasts.push(toast) } } },
+			mocks: { $api: { backup }, $buefy: { toast: { open: toast => toasts.push(toast) }, dialog: { confirm: options => options.onConfirm() } } },
 		},
 	})
 	await flushPromises()
@@ -87,6 +87,17 @@ describe('the files chosen outside the apps', () => {
 		await open({ getExtraPaths: () => answer([]) })
 
 		expect(button(wrapper, 'Back up now').element.disabled).toBe(true)
+	})
+
+	it('deletes what restores put aside, once confirmed', async () => {
+		const emptyFilesRestored = vi.fn(() => Promise.resolve({}))
+		await open({ getExtraPaths: () => answer([]), emptyFilesRestored })
+
+		await button(wrapper, 'Delete what was put aside…').trigger('click')
+		await flushPromises()
+
+		expect(emptyFilesRestored).toHaveBeenCalledOnce()
+		expect(toasts[0].type).toBe('is-success')
 	})
 
 	it('offers no backup without a destination', async () => {
