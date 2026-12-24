@@ -132,17 +132,35 @@ let writes = 0
 let reading = Promise.resolve()
 const READ_WAIT_MS = 5000
 
-// `change` is read once the account's choices are in the store
-async function persist(api, store, change) {
+async function within(promise) {
 	let timer
-	await Promise.race([reading, new Promise((resolve) => {
+	await Promise.race([promise, new Promise((resolve) => {
 		timer = setTimeout(resolve, READ_WAIT_MS)
 	})])
 	clearTimeout(timer)
+}
+
+/**
+ * Whether the account's choices were read from the box (waits for a read going on, else tries once more).
+ * A window opened, or a write made, before that would start from the defaults.
+ */
+export async function choicesRead(api, store) {
+	await within(reading)
+	if (!store.state?.drivesRead)
+		await within(loadHiddenDrives(api, store))
+	return Boolean(store.state?.drivesRead)
+}
+
+// `change` is read once the account's choices are in the store
+async function persist(api, store, change) {
+	const read = await choicesRead(api, store)
 	const { hidden, names } = change()
 	writes++
 	store.commit('SET_HIDDEN_DRIVES', hidden)
 	store.commit('SET_DRIVE_NAMES', names)
+	// the box was never read for this account: its stored choices would be replaced by the defaults, so this visit keeps the change
+	if (!read)
+		return
 	// a box that does not take it leaves the choice to this visit
 	return api.users.setCustomStorage(SHOWN_DEVICES_KEY, { hidden_drives: hidden, names }).catch(() => {})
 }
@@ -181,17 +199,25 @@ async function readChoices(api, store) {
 	const before = writes
 	try {
 		const res = await api.users.getCustomStorage(SHOWN_DEVICES_KEY)
-		const data = res?.data?.success === 200 ? res.data.data : undefined
+		const ok = res?.data?.success === 200
+		const data = ok ? res.data.data : undefined
+		// the first read of this account: what was changed meanwhile in this visit joins what the box kept
+		const first = ok && !store.state?.drivesRead
+		if (ok)
+			store.commit('SET_DRIVE_CHOICES_READ', true)
 		// v0.5.348 wrote { hidden_drives }; a bare array is read the same way
 		const ids = Array.isArray(data) ? data : data?.hidden_drives
-		if (writes !== before)
+		if (writes !== before && !first)
 			return
-		if (Array.isArray(ids))
-			store.commit('SET_HIDDEN_DRIVES', ids.filter(id => typeof id === 'string'))
+		if (Array.isArray(ids)) {
+			const kept = ids.filter(id => typeof id === 'string')
+			store.commit('SET_HIDDEN_DRIVES', first ? [...new Set([...kept, ...(store.state?.hiddenDrives || [])])] : kept)
+		}
 		// another account's names are not this one's: a record without any clears them
-		if (res?.data?.success === 200) {
+		if (ok) {
 			const stored = data?.names && typeof data.names === 'object' && !Array.isArray(data.names) ? data.names : {}
-			store.commit('SET_DRIVE_NAMES', Object.fromEntries(Object.entries(stored).filter(([, name]) => typeof name === 'string' && name).map(([key, name]) => [key, cleanDriveName(name)])))
+			const names = Object.fromEntries(Object.entries(stored).filter(([, name]) => typeof name === 'string' && name).map(([key, name]) => [key, cleanDriveName(name)]))
+			store.commit('SET_DRIVE_NAMES', first ? { ...names, ...store.state?.driveNames } : names)
 		}
 	} catch {
 		// nothing hidden stays

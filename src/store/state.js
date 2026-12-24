@@ -81,6 +81,7 @@ const state = {
 	hiddenDrives: [],
 	// the names the account gave its drives, by drive key (CasaOS#354)
 	driveNames: {},
+	drivesRead: false,
 
 	searchEngine: '',
 	searchEngineSwitch: true,

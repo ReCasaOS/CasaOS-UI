@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { chosenName, currentIds, driveChoice, driveId, driveIds, driveKey, driveLabel, duplicateSerials, loadHiddenDrives, saveDriveChoices, saveDriveName, saveHiddenDrives, shownDrives, volumeLabel } from './shownDevices'
+import { choicesRead, chosenName, currentIds, driveChoice, driveId, driveIds, driveKey, driveLabel, duplicateSerials, loadHiddenDrives, saveDriveChoices, saveDriveName, saveHiddenDrives, shownDrives, volumeLabel } from './shownDevices'
 
 const hub = { name: 'sda', model: 'RTL9210', status: 'passed' }
 const ssd = { name: 'nvme0n1', model: 'Samsung SSD 970', status: 'passed' }
@@ -42,13 +42,13 @@ describe('the account\'s copy of the list', () => {
 		expect(s.commit).not.toHaveBeenCalled()
 		// a record that holds no names clears the names of the account before: they are not this one's
 		await loadHiddenDrives({ users: { getCustomStorage: async () => ({ data: { success: 200, data: '' } }) } }, s)
-		expect(s.commit.mock.calls).toEqual([['SET_DRIVE_NAMES', {}]])
+		expect(s.commit.mock.calls).toEqual([['SET_DRIVE_CHOICES_READ', true], ['SET_DRIVE_NAMES', {}]])
 	})
 
 	it('makes a write wait for the read of the account\'s choices, so the defaults never replace what it kept', async () => {
 		const s = { commit: vi.fn(), state: { hiddenDrives: [], driveNames: {} } }
 		s.commit.mockImplementation((type, value) => {
-			s.state[type === 'SET_DRIVE_NAMES' ? 'driveNames' : 'hiddenDrives'] = value
+			s.state[{ SET_DRIVE_NAMES: 'driveNames', SET_DRIVE_CHOICES_READ: 'drivesRead' }[type] || 'hiddenDrives'] = value
 		})
 		let answer
 		const api = { users: { getCustomStorage: () => new Promise((resolve) => {
@@ -62,6 +62,60 @@ describe('the account\'s copy of the list', () => {
 		await loading
 		await saving
 		expect(api.users.setCustomStorage).toHaveBeenCalledWith('shown_devices', { hidden_drives: ['Old|sda'], names: { SN1: 'Kept', SN2: 'Photos' } })
+	})
+})
+
+describe('a write before the account\'s choices were read', () => {
+	const unread = () => {
+		const store = { commit: vi.fn(), state: { hiddenDrives: [], driveNames: {}, drivesRead: false } }
+		store.commit.mockImplementation((type, value) => {
+			store.state[{ SET_DRIVE_NAMES: 'driveNames', SET_DRIVE_CHOICES_READ: 'drivesRead' }[type] || 'hiddenDrives'] = value
+		})
+		return store
+	}
+
+	it('stays in this visit when the read failed, and goes out once a retry reads the box', async () => {
+		const store = unread()
+		let up = false
+		const api = { users: { getCustomStorage: vi.fn(async () => {
+			if (!up)
+				throw new Error('down')
+			return { data: { success: 200, data: { hidden_drives: ['Old|sda'], names: { SN1: 'Kept' } } } }
+		}), setCustomStorage: vi.fn(async () => ({})) } }
+		await loadHiddenDrives(api, store)
+		await saveDriveName(api, store, 'SN2', 'Mine')
+		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
+		expect(store.state.driveNames).toEqual({ SN2: 'Mine' })
+		up = true
+		await saveDriveName(api, store, 'SN3', 'Other')
+		expect(api.users.setCustomStorage).toHaveBeenCalledWith('shown_devices', { hidden_drives: ['Old|sda'], names: { SN1: 'Kept', SN2: 'Mine', SN3: 'Other' } })
+	})
+
+	it('writes nothing to the box when the read takes longer than the wait', async () => {
+		vi.useFakeTimers()
+		const store = unread()
+		const api = { users: { getCustomStorage: () => new Promise(() => {}), setCustomStorage: vi.fn(async () => ({})) } }
+		loadHiddenDrives(api, store)
+		const saving = saveHiddenDrives(api, store, ['A|b'])
+		await vi.advanceTimersByTimeAsync(11000)
+		await saving
+		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
+		expect(store.state.hiddenDrives).toEqual(['A|b'])
+		vi.useRealTimers()
+	})
+
+	it('hands an editor opened before the read ended the choices once read', async () => {
+		const store = unread()
+		let answer
+		const api = { users: { getCustomStorage: () => new Promise((resolve) => {
+			answer = resolve
+		}) } }
+		const loading = loadHiddenDrives(api, store)
+		const asked = choicesRead(api, store)
+		answer({ data: { success: 200, data: { hidden_drives: ['A|b'], names: { SN1: 'Kept' } } } })
+		await loading
+		expect(await asked).toBe(true)
+		expect(store.state).toMatchObject({ hiddenDrives: ['A|b'], driveNames: { SN1: 'Kept' } })
 	})
 })
 
@@ -139,13 +193,13 @@ describe('the account\'s names', () => {
 			await loadHiddenDrives({ users: { getCustomStorage: async () => ({ data: { success: 200, data } }) } }, store)
 			return store.commit.mock.calls
 		}
-		expect(await read(['A|b'])).toEqual([['SET_HIDDEN_DRIVES', ['A|b']], ['SET_DRIVE_NAMES', {}]])
-		expect(await read({ hidden_drives: ['A|b'], names: { SN1: 'Photos', SN2: 3, SN3: '' } })).toEqual([['SET_HIDDEN_DRIVES', ['A|b']], ['SET_DRIVE_NAMES', { SN1: 'Photos' }]])
+		expect(await read(['A|b'])).toEqual([['SET_DRIVE_CHOICES_READ', true], ['SET_HIDDEN_DRIVES', ['A|b']], ['SET_DRIVE_NAMES', {}]])
+		expect(await read({ hidden_drives: ['A|b'], names: { SN1: 'Photos', SN2: 3, SN3: '' } })).toEqual([['SET_DRIVE_CHOICES_READ', true], ['SET_HIDDEN_DRIVES', ['A|b']], ['SET_DRIVE_NAMES', { SN1: 'Photos' }]])
 	})
 
 	it('keeps the names when the hide list is saved, and the hide list when a name is', async () => {
 		const api = { users: { setCustomStorage: vi.fn(async () => ({})) } }
-		const store = { commit: vi.fn(), state: { hiddenDrives: ['A|b'], driveNames: { SN1: 'Photos' } } }
+		const store = { commit: vi.fn(), state: { hiddenDrives: ['A|b'], driveNames: { SN1: 'Photos' }, drivesRead: true } }
 		await saveHiddenDrives(api, store, ['C|d'])
 		expect(api.users.setCustomStorage).toHaveBeenLastCalledWith('shown_devices', { hidden_drives: ['C|d'], names: { SN1: 'Photos' } })
 		await saveDriveName(api, store, 'SN2', `  ${'x'.repeat(40)}  `)

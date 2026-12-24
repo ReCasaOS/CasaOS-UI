@@ -336,7 +336,7 @@ import { createHostHistory } from '@/components/dashboard/hostHistory'
 import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
 import MetricCards from '@/components/dashboard/MetricCards.vue'
 import { migrateNetPick, pickByKey, pickNetInterface } from '@/components/dashboard/netInterface'
-import { driveIds, driveKey, driveLabel, duplicateSerials, isSystemDrive, saveDriveChoices, shownDrives } from '@/components/dashboard/shownDevices'
+import { choicesRead, driveIds, driveKey, driveLabel, duplicateSerials, isSystemDrive, saveDriveChoices, shownDrives } from '@/components/dashboard/shownDevices'
 import { openFleet } from '@/components/Fleet/entry'
 import { cardsMixin } from '@/components/moduleCards/cardsMixin'
 import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
@@ -1206,6 +1206,8 @@ export default {
 		async openLayout() {
 			if (!Array.isArray(this.savedWidgets))
 				await this.cardsBefore()
+			// the window starts from what the account kept, not from the defaults of a read that has not ended
+			await choicesRead(this.$api, this.$store)
 			return import('@/components/dashboard/HomeLayoutModal.vue').then(({ default: HomeLayoutModal }) => {
 				this.$buefy.modal.open({
 					component: HomeLayoutModal,
