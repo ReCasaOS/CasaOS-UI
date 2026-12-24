@@ -76,6 +76,25 @@
 				</div>
 			</section>
 
+			<!-- the drives the box lists, for the home and the desktop alike; a drive that reports a fault is shown whatever is ticked here -->
+			<section v-if="drives.length" class="settings-card has-anatomy" data-drives>
+				<div class="_head">
+					<span aria-hidden="true" class="_tile"><b-icon icon="harddisk" /></span>
+					<div class="_text">
+						<p class="_name">{{ $t('Drives shown') }}</p>
+						<p class="_hint">{{ $t('A drive that reports a fault is shown even when hidden.') }}</p>
+					</div>
+				</div>
+				<div class="_body">
+					<div class="_rows">
+						<label v-for="drive in drives" :key="drive.id" class="_row is-flex is-align-items-center is-gap-1">
+							<input :checked="!hide.includes(drive.id)" data-drive type="checkbox" :value="drive.id" @change="shownDrive(drive.id, $event.target.checked)">
+							<span class="_grow layout-name">{{ drive.label }}</span>
+						</label>
+					</div>
+				</div>
+			</section>
+
 			<div class="settings-card is-flex is-align-items-center is-gap-1">
 				<span class="is-flex-grow-1">{{ $t('Show Search Bar') }}</span>
 				<b-switch v-model="search" :aria-label="$t('Show Search Bar')" data-search-bar />
@@ -111,6 +130,9 @@ export default {
 		// their names in the order they have while nothing is chosen: what Reset goes back to
 		order: { type: Array, required: true },
 		searchBar: { type: Boolean, default: true },
+		// the drives the box lists, { id, label }, and the ids this account hides (CasaOS#354)
+		drives: { type: Array, default: () => [] },
+		hiddenDrives: { type: Array, default: () => [] },
 		// the saved choice could not be read: nothing can be written over it
 		unread: { type: Boolean, default: false },
 	},
@@ -120,6 +142,7 @@ export default {
 			layout: this.cards.map(({ name, show, zone }) => ({ name, show, zone })),
 			selected: { ...this.targets },
 			search: this.searchBar,
+			hide: [...this.hiddenDrives],
 		}
 	},
 	computed: {
@@ -195,8 +218,13 @@ export default {
 			this.layout = this.untouched
 			this.$nextTick(() => (this.$el.querySelector('[data-save]:not([disabled])') ?? this.$el.querySelector('[data-cancel]'))?.focus())
 		},
+		shownDrive(id, shown) {
+			this.hide = shown ? this.hide.filter(one => one !== id) : [...this.hide, id]
+		},
 		save() {
 			const change = { layout: this.layout, searchBar: this.search }
+			if (!isEqual(this.hide, this.hiddenDrives))
+				change.hiddenDrives = this.hide
 			if (Object.keys(this.selected).length)
 				change.targets = this.selected
 			this.$emit('save', change)

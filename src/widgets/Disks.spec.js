@@ -221,3 +221,14 @@ it('follows the disks read again into the store', async () => {
 	expect(wrapper.find('.tag').text()).toBe('Damaged')
 	wrapper.unmount()
 })
+
+it('leaves out the USB disks the account hides (CasaOS#354)', async () => {
+	danglingImages.mockResolvedValue({ data: { data: { count: 0, size: 0 } } })
+	const sys_usb = [{ name: 'sda', model: 'RTL9210', size: 100, used: 1 }, { name: 'sdb', model: 'WD Red', size: 100, used: 1 }]
+	const $store = { getters: owner, state: { hiddenDrives: ['RTL9210|sda'], hardwareInfo: { sys_disk: { size: 100, used: 40, health: true, smart_status: 'passed' }, sys_usb } } }
+	const wrapper = mount(Disks, { global: { plugins: [Buefy, i18n], mocks: { $store, $openAPI } } })
+	await wrapper.vm.$nextTick()
+	expect(wrapper.text()).toContain('WD Red')
+	expect(wrapper.text()).not.toContain('RTL9210')
+	wrapper.unmount()
+})

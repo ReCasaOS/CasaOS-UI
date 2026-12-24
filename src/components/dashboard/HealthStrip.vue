@@ -127,7 +127,7 @@
 									<span :class="`is-${storageChip.level}`" class="panel-chip">{{ storageChip.text }}</span>
 								</div>
 								<div class="panel-body">
-									<div v-for="drive in drives" :key="drive.key" class="drive">
+									<div v-for="drive in listedDrives" :key="drive.key" class="drive">
 										<div class="panel-row">
 											<span :class="`is-${drive.health || 'none'}`" class="panel-dot"></span>
 											<span class="panel-grow">{{ drive.name }}</span>
@@ -336,6 +336,7 @@ import { createHostHistory } from '@/components/dashboard/hostHistory'
 import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
 import MetricCards from '@/components/dashboard/MetricCards.vue'
 import { migrateNetPick, pickByKey, pickNetInterface } from '@/components/dashboard/netInterface'
+import { driveId, saveHiddenDrives, shownDrives } from '@/components/dashboard/shownDevices'
 import { openFleet } from '@/components/Fleet/entry'
 import { cardsMixin } from '@/components/moduleCards/cardsMixin'
 import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
@@ -548,6 +549,7 @@ export default {
 				days: this.backupDays,
 				disk: this.disk,
 				drives: this.drives,
+				hiddenDrives: this.$store.state.hiddenDrives,
 				gpu: this.mayRead('system') && this.gpu.length ? this.gpu : null,
 				gpuApps: this.gpuApps,
 				historyAvailable: this.historyAvailable,
@@ -845,6 +847,7 @@ export default {
 			const list = rows.length > 0
 				? rows.map(row => ({
 						key: row.key,
+						id: row.id,
 						name: row.name,
 						role: row.role,
 						// the system disk may not be among the drives: its SMART is the utilization's
@@ -871,6 +874,14 @@ export default {
 				...drive,
 				level: drive.health === 'failed' ? 'danger' : this.barLevel(drive.percent),
 			}))
+		},
+		// what the panel lists: the totals, the chip and the alerts keep every drive
+		listedDrives() {
+			return shownDrives(this.drives, this.$store.state.hiddenDrives, { id: drive => drive.id, keep: drive => drive.health === 'failed' || drive.role === 'system' })
+		},
+		// what the window of the layout offers to hide: the drives the box lists, but not the system one
+		driveChoices() {
+			return this.driveList.map(drive => ({ id: driveId(drive), label: drive.model || drive.name }))
 		},
 		tiles() {
 			const cpuPercent = Math.round(Number(this.cpu.percent) || 0)
@@ -1193,9 +1204,11 @@ export default {
 					canCancel: ['escape'],
 					scroll: 'keep',
 					animation: 'zoom-in',
-					props: { apps: this.composeApps, targets: this.configuredTargets, cards: this.layoutCards, order: this.available, searchBar: Boolean(this.$store.state.searchEngineSwitch), unread: !Array.isArray(this.savedWidgets) },
+					props: { apps: this.composeApps, drives: this.driveChoices, hiddenDrives: this.$store.state.hiddenDrives, targets: this.configuredTargets, cards: this.layoutCards, order: this.available, searchBar: Boolean(this.$store.state.searchEngineSwitch), unread: !Array.isArray(this.savedWidgets) },
 					events: {
-						save: async ({ layout, searchBar, targets }) => {
+						save: async ({ layout, searchBar, targets, hiddenDrives }) => {
+							if (hiddenDrives)
+								saveHiddenDrives(this.$api, this.$store, hiddenDrives)
 							if (searchBar !== Boolean(this.$store.state.searchEngineSwitch))
 								this.$emit('searchBarChange', searchBar)
 							await this.saveLayout(() => savedLayout(layout, targets ?? this.configuredTargets, this.appViews))
@@ -1260,6 +1273,7 @@ export default {
 			}
 			const usb = this.usb.map(disk => ({
 				key: `usb_${disk.name}`,
+				id: driveId(disk),
 				name: disk.model || disk.name,
 				role: '',
 				health: '',

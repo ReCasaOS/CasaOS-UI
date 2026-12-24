@@ -75,6 +75,7 @@ import AppSection from '@/components/Apps/AppSection.vue'
 import CoreService from '@/components/CoreService.vue'
 import { chooseNewDashboard, showsNewDashboard } from '@/components/dashboard/dashboardChoice'
 import { loadAccountNetInterface } from '@/components/dashboard/netInterface'
+import { loadHiddenDrives } from '@/components/dashboard/shownDevices'
 import DashboardBeta from '@/components/DashboardBeta.vue'
 import DiscordInvite from '@/components/DiscordInvite.vue'
 import FilePanel from '@/components/filebrowser/FilePanel.vue'
@@ -200,6 +201,8 @@ export default {
 			this.loadAppLaunch()
 			// the account's network card (CasaOS#291), not awaited either: the home does not wait for it
 			loadAccountNetInterface(this.$api, this.$store)
+			// the drives the account hides (CasaOS#354), read the same way
+			loadHiddenDrives(this.$api, this.$store)
 			let systemConfig = await this.$api.users.getCustomStorage('system')
 			if (systemConfig.data.success != 200 || systemConfig.data.data == '') {
 				const barData = {

@@ -12,9 +12,9 @@
 			<div id="dk-chips"></div>
 		</div>
 
-		<ThisBoxPanel v-if="!isPhone && stats.available && layout.panels.thisBox.show" :gpu-apps="gpuApps" :health="boxHealth" :parts="layout.panels.thisBox.parts" :stats="stats"
+		<ThisBoxPanel v-if="!isPhone && stats.available && layout.panels.thisBox.show" :gpu-apps="gpuApps" :health="boxHealth" :hidden-drives="$store.state.hiddenDrives" :parts="layout.panels.thisBox.parts" :stats="stats"
 			:style="blockStyle('thisBox')" :top-apps="topApps" @contextmenu="openBlockMenu('thisBox', $event)" @keydown.context-menu="openBlockMenu('thisBox', $event)" @keydown.shift.f10="openBlockMenu('thisBox', $event)"
-			@open-monitor="openMonitor" @parts="parts => change({ ...layout, panels: { thisBox: { ...layout.panels.thisBox, parts } } })" @pointerdown="blockDown('thisBox', $event)" />
+			@hidden-drives="ids => saveHiddenDrives($api, $store, ids)" @open-monitor="openMonitor" @parts="parts => change({ ...layout, panels: { thisBox: { ...layout.panels.thisBox, parts } } })" @pointerdown="blockDown('thisBox', $event)" />
 
 		<DesktopWidgets v-if="!isPhone && $store.getters.isAdmin" ref="widgets" :cards-style="blockStyle('cards')" @count="count => { widgetCount = count }" @menu="openWidgetMenu" @press="event => blockDown('cards', event)" />
 
@@ -65,6 +65,7 @@
 import escape from 'lodash/escape'
 import { defineAsyncComponent, markRaw } from 'vue'
 import { forgetAIAccess } from '@/components/AIAccess/entry'
+import { saveHiddenDrives } from '@/components/dashboard/shownDevices'
 import { forgetFleet } from '@/components/Fleet/entry'
 import { forgetSecurity } from '@/components/Security/entry'
 import { SYSTEM_APP } from '@/components/settings/backupScheduleGroups'
@@ -562,6 +563,7 @@ export default {
 		this.unfollowMonitors?.()
 	},
 	methods: {
+		saveHiddenDrives,
 		rereadMonitors() {
 			return this.followsLinks && refreshMonitors({ force: true })
 		},

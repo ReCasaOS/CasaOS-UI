@@ -69,13 +69,13 @@
 						<span v-if="driveReason" :title="driveReason" class="card-reason"><span class="reason-name">{{ reasonParts[0] }}</span><span class="reason-state">{{ reasonParts[1] }}</span></span>
 						<span v-else>{{ [$t('{free} free', { free: size(diskFree) }), diskCount].filter(Boolean).join(' · ') }}</span>
 						<!-- stop: the card around it opens the storage -->
-						<button v-if="drives.length > 1" :aria-controls="driveListId" :aria-expanded="String(drivesOpen)" class="card-word drives-toggle" type="button" @click.stop="drivesOpen = !drivesOpen">
-							{{ $t('{count} drives', { count: drives.length }) }}<b-icon :icon="drivesOpen ? 'chevron-up' : 'chevron-down'" size="is-small" />
+						<button v-if="listedDrives.length > 1" :aria-controls="driveListId" :aria-expanded="String(drivesOpen)" class="card-word drives-toggle" type="button" @click.stop="drivesOpen = !drivesOpen">
+							{{ $t('{count} drives', { count: listedDrives.length }) }}<b-icon :icon="drivesOpen ? 'chevron-up' : 'chevron-down'" size="is-small" />
 						</button>
 					</div>
 					<!-- each drive on its own, as the classic home had them: the figure above is the system disk's, the total is one line -->
-					<ul v-if="drives.length > 1" v-show="drivesOpen" :id="driveListId" class="drive-list">
-						<li v-for="drive in drives" :key="drive.key" :title="[drive.name, drive.detail].filter(Boolean).join(' · ')">
+					<ul v-if="listedDrives.length > 1" v-show="drivesOpen" :id="driveListId" class="drive-list">
+						<li v-for="drive in listedDrives" :key="drive.key" :title="[drive.name, drive.detail].filter(Boolean).join(' · ')">
 							<span class="drive-line"><span class="drive-name">{{ drive.name }}</span><span class="card-word">{{ drive.detail || `${drive.percent} %` }}</span></span>
 							<span class="card-bar is-thin"><span :class="{ 'is-alert': drive.level === 'danger' }" :style="{ width: `${drive.percent}%` }"></span></span>
 						</li>
@@ -156,6 +156,7 @@
 import { percent } from './healthTiles.js'
 import { latest, localNumber, shortSize } from './metricCards.js'
 import { pickByKey } from './netInterface.js'
+import { shownDrives } from './shownDevices.js'
 import Sparkline from './Sparkline.vue'
 
 const ALERT = 90
@@ -173,6 +174,8 @@ export default {
 		disk: { type: Object, default: null },
 		// HealthStrip's drives: every disk and ZFS pool with its name, role, health ('passed', 'failed' or '') and healthText
 		drives: { type: Array, default: () => [] },
+		// the ids the account hides from the list of the drives: the card's figures and alerts keep every drive (CasaOS#354)
+		hiddenDrives: { type: Array, default: () => [] },
 		// the CPU's power between two samples, null on a box without the counter
 		watts: { type: Number, default: null },
 		// bytes per second down and up, null before a second sample
@@ -249,6 +252,9 @@ export default {
 		},
 		alert() {
 			return { cpu: this.cpuPercent > ALERT, mem: this.memPercent > ALERT, storage: this.diskPercent > ALERT || this.failedDrives.length > 0 }
+		},
+		listedDrives() {
+			return shownDrives(this.drives, this.hiddenDrives, { id: drive => drive.id, keep: drive => drive.health === 'failed' || drive.role === 'system' })
 		},
 		failedDrives() {
 			return this.drives.filter(drive => drive.health === 'failed')

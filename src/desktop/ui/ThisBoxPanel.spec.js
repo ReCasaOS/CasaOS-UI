@@ -85,6 +85,43 @@ describe('the This box panel', () => {
 		expect(text).toContain('Replace soon')
 	})
 
+	describe('the drives an account hides (CasaOS#354)', () => {
+		const disks = [{ name: 'sda', model: 'RTL9210', status: 'passed' }, { name: 'sdb', model: 'WD Red', status: 'passed' }]
+		const stats = { sample, speed: null, stale: false, curves: {}, disks }
+		const hidden = ['RTL9210|sda']
+
+		it('leaves a hidden drive out of the list', () => {
+			const text = panel({ stats, hiddenDrives: hidden }).find('.dk-box-drives').text()
+			expect(text).not.toContain('RTL9210')
+			expect(text).toContain('WD Red')
+		})
+
+		it('shows a hidden drive again once it reports a fault', () => {
+			const failing = [{ ...disks[0], status: 'failed' }, disks[1]]
+			expect(panel({ stats: { ...stats, disks: failing }, hiddenDrives: hidden }).find('.dk-box-drives').text()).toContain('RTL9210')
+		})
+
+		it('offers every drive in the customise list and says what the box is asked to hide', async () => {
+			const wrapper = panel({ stats, hiddenDrives: hidden })
+			await wrapper.find('button[aria-label="Customise this panel"]').trigger('click')
+			const boxes = wrapper.findAll('input[data-drive]')
+			expect(boxes.map(box => box.element.checked)).toEqual([false, true])
+			await boxes[1].setValue(false)
+			expect(wrapper.emitted('hiddenDrives').at(-1)[0]).toEqual(['RTL9210|sda', 'WD Red|sdb'])
+			await boxes[0].setValue(true)
+			expect(wrapper.emitted('hiddenDrives').at(-1)[0]).toEqual([])
+		})
+	})
+
+	it('has the network card picker when the box has several cards, and not with one', () => {
+		const card = name => ({ name, bytesSent: 1, bytesRecv: 1, time: 1 })
+		const stats = net => ({ sample: { ...sample, net }, speed: null, stale: false, curves: {} })
+		const store = { state: { networkInterface: '' }, commit: vi.fn() }
+		const mounted = net => mount(ThisBoxPanel, { props: { stats: stats(net), parts: all }, global: { plugins: [Buefy, i18n], mocks: { $store: store, $api: {} } } })
+		expect(mounted([card('eth0')]).find('select').exists()).toBe(false)
+		expect(mounted([card('eth0'), card('eth1')]).find('select').exists()).toBe(true)
+	})
+
 	it('moves the focus into the customise list, and closes it on Esc', async () => {
 		const wrapper = mount(ThisBoxPanel, { props: { stats: { sample, speed: null, stale: false, curves: {} }, parts: all }, attachTo: document.body, global: { plugins: [Buefy, i18n] } })
 		await wrapper.find('button[aria-label="Customise this panel"]').trigger('click')

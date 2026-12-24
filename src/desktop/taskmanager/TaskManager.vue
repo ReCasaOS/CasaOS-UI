@@ -12,7 +12,7 @@
 		<ProcessesPage v-if="page === 'processes'" :busy="busy" :can-write="canWrite" :catalog="catalog" :cores="cores" :errors="usage.error" :failed="failed" :items="items" :loaded="loaded"
 			:mem-total="memTotal" :sample="stats.sample" @install="$emit('install')" @manage="(app, what) => $emit('manage', app, what)" @menu="(app, pos) => $emit('menu', app, pos)"
 			@open="app => $emit('open', app)" @open-tool="id => $emit('openTool', id)" />
-		<PerformancePage v-else-if="page === 'performance'" :disks="stats.disks" :history="history" :sample="stats.sample" :iface="stats.iface" :speed="stats.speed" />
+		<PerformancePage v-else-if="page === 'performance'" :disks="stats.disks" :hidden-drives="$store.state?.hiddenDrives" :history="history" :sample="stats.sample" :iface="stats.iface" :speed="stats.speed" />
 		<DetailsPage v-else :cores="cores" :failed="failed" :items="items" :loaded="loaded" :now="now" />
 	</div>
 </template>

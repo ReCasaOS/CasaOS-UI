@@ -5303,5 +5303,7 @@
   "Keep me signed in on this device": "Rester connecté sur cet appareil",
   "End the session when the browser closes": "Terminer la session à la fermeture du navigateur",
   "The setting could not be changed": "Le réglage n'a pas pu être modifié",
-  "Back up this box now": "Sauvegarder cette machine maintenant"
+  "Back up this box now": "Sauvegarder cette machine maintenant",
+  "Drives shown": "Lecteurs affichés",
+  "A drive that reports a fault is shown even when hidden.": "Un lecteur qui signale une panne reste affiché, même masqué."
 }
