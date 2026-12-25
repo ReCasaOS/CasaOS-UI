@@ -54,9 +54,13 @@ export function reasonText(reason, t) {
 }
 
 // what a refused or failed call says: the reason of a 409, else the status, else the core's own sentence
-export function refusalText(e, t) {
+export function refusalText(e, t, { message = false } = {}) {
 	const status = e?.response?.status
 	const data = e?.response?.data
+	// Forget answers 409 (Docker answers) and 504 (Docker is slow) with the sentence that says what to do
+	if (message && (status === 409 || status === 504) && typeof data?.message === 'string' && data.message) {
+		return data.message
+	}
 	if (status === 409 && data?.data?.reason) {
 		return reasonText(data.data.reason, t)
 	}
@@ -64,7 +68,7 @@ export function refusalText(e, t) {
 		return t('This box is not in the fleet')
 	}
 	if (status === 503) {
-		return t('Docker is missing or does not answer on the master')
+		return t('Docker is missing or does not answer on this box')
 	}
 	if (status === 504) {
 		return t('No answer in time')
@@ -118,7 +122,7 @@ export function checkLabels(rows) {
 		if (bad) {
 			return { problem: { index, field: 'key', text: bad } }
 		}
-		if (key in labels) {
+		if (Object.hasOwn(labels, key)) {
 			return { problem: { index, field: 'key', text: SWARM_PROBLEM_WORDS.KEY_TWICE } }
 		}
 		const worse = valueProblem(row.value)
@@ -133,9 +137,10 @@ export function checkLabels(rows) {
 	return { labels }
 }
 
-// the boxes the owner may make managers (beside the master): ready nodes that are not the master's own
+// the boxes the owner may choose as managers (beside the master): ready nodes that are not the master's own, and the managers now
 export function managerCandidates(boxes) {
-	return (boxes || []).filter(b => !b.self && b.node?.state === 'ready')
+	// a manager that is not ready stays in the list, so that it can be taken off; only a ready node can become one
+	return (boxes || []).filter(b => !b.self && (b.node?.state === 'ready' || b.node?.role === 'manager'))
 }
 
 // the boxes that are managers now, beside the master

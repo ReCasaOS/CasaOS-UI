@@ -32,10 +32,11 @@
 						</div>
 						<div class="buttons">
 							<b-button rounded size="is-small" type="is-primary" @click="openPage">{{ $t('Open the Fleet page') }}</b-button>
-							<b-button :disabled="busy || clusterOn" outlined rounded size="is-small" type="is-danger" @click="confirmDisable">{{ $t('Disable the master role') }}</b-button>
+							<b-button :disabled="busy || clusterOn || clusterRead !== 'done'" outlined rounded size="is-small" type="is-danger" @click="confirmDisable">{{ $t('Disable the master role') }}</b-button>
 						</div>
 						<!-- the core answers 409 to it while the cluster is on -->
 						<p v-if="clusterOn" class="is-size-7 mb-3">{{ $t('Turn the cluster off on the Fleet page first.') }}</p>
+						<p v-else-if="clusterRead === 'failed'" class="is-size-7 mb-3">{{ $t('The cluster could not be read, so this stays held back.') }}</p>
 						<!-- the same relay again renews a fleet the relay lost -->
 						<template v-if="view.relay">
 							<b-field :label="$t('Relay server')">
@@ -120,6 +121,8 @@ export default {
 			error: '',
 			// GET /v1/fleet/swarm, read on a master: null on a core without clusters
 			cluster: null,
+			// loading, done (also on a core before clusters), or failed: Disable waits for done
+			clusterRead: 'loading',
 			role: 'none',
 			address: '',
 			relay: OFFICIAL_RELAY,
@@ -193,10 +196,14 @@ export default {
 		},
 		// a core before clusters answers 404: nothing to hold back then
 		loadCluster() {
+			this.clusterRead = 'loading'
 			return fleetApi.swarm().then((res) => {
 				this.cluster = res?.data?.data ?? null
-			}, () => {
+				this.clusterRead = 'done'
+			}, (e) => {
 				this.cluster = null
+				// 404: a core before clusters, nothing to hold back
+				this.clusterRead = e?.response?.status === 404 ? 'done' : 'failed'
 			})
 		},
 		// the card in the grid and the Fleet page follow the role

@@ -3,6 +3,10 @@
 	<section v-if="view" :aria-label="$t('Cluster')" class="settings-card swarm-member">
 		<p class="has-text-weight-semibold mb-1">{{ $t('Cluster') }}</p>
 		<b-message v-if="error" class="mb-2" role="alert" size="is-small" type="is-danger">{{ error }}</b-message>
+		<!-- a leave that Docker's absence refused: the record can be dropped when Docker is gone for good -->
+		<div v-if="canForget" class="mb-2">
+			<b-button :disabled="busy" outlined rounded size="is-small" type="is-danger" @click="confirmForget">{{ $t('Forget the cluster') }}</b-button>
+		</div>
 
 		<template v-if="view.accepted">
 			<p class="mb-1">{{ status }}</p>
@@ -18,6 +22,7 @@
 </template>
 
 <script>
+import { createPoller } from '@/components/Stats/poller'
 import { fleetApi } from '@/service/fleet'
 import { reasonText, refusalText, SWARM_ROLE_WORDS, SWARM_STATE_WORDS } from './swarmData'
 
@@ -25,7 +30,7 @@ export default {
 	name: 'SwarmMember',
 	data() {
 		// GET /v1/fleet/member/swarm: { accepted, accepted_at, joined, manager, state, reason }
-		return { view: null, error: '', busy: false }
+		return { view: null, error: '', busy: false, canForget: false }
 	},
 	computed: {
 		reason() {
@@ -42,18 +47,34 @@ export default {
 			return this.$t('In the cluster as a {role} ({state})', { role: role.toLowerCase(), state: state.toLowerCase() })
 		},
 	},
+	created() {
+		// the master can join this box without a word here: the state is read again while the settings are open
+		this.poller = createPoller({ run: () => this.load(), intervalMs: 15000 })
+	},
 	mounted() {
-		this.load()
+		document.addEventListener('visibilitychange', this.onVisibility)
+		this.poller.start()
+	},
+	beforeUnmount() {
+		document.removeEventListener('visibilitychange', this.onVisibility)
+		this.poller.stop()
 	},
 	methods: {
+		onVisibility() {
+			this.poller.visibilityChanged()
+		},
 		async load() {
 			try {
 				const res = await fleetApi.memberSwarm()
 				const v = res?.data?.data
 				this.view = v && typeof v === 'object' ? v : null
-			} catch {
-				// 404: a core before clusters, 409: no master to follow
-				this.view = null
+			} catch (e) {
+				// 404: a core before clusters, 409: no master to follow. Any other failure keeps what was shown, and says so.
+				if ([404, 409].includes(e?.response?.status)) {
+					this.view = null
+				} else if (this.view) {
+					this.error = refusalText(e, this.$t)
+				}
 			}
 		},
 		confirmAccept() {
@@ -71,7 +92,7 @@ export default {
 		confirmLeave() {
 			this.$buefy.dialog.confirm({
 				title: this.$t('Leave the cluster?'),
-				message: this.$t('This box leaves the cluster now and withdraws its acceptance. The master has to be asked again before it can join.'),
+				message: this.$t('This box leaves the cluster now and withdraws its acceptance. You must accept again before the master can add this box back.'),
 				type: 'is-danger',
 				hasIcon: true,
 				confirmText: this.$t('Leave'),
@@ -80,9 +101,22 @@ export default {
 				onConfirm: () => this.run(() => fleetApi.leaveSwarm()),
 			})
 		},
-		async run(call) {
+		confirmForget() {
+			this.$buefy.dialog.confirm({
+				title: this.$t('Forget the cluster?'),
+				message: this.$t('This only drops the record this box keeps of the cluster. The master is not told, and the cluster is not left. Use it when Docker on this box is gone for good, and leave the cluster instead whenever Docker answers.'),
+				type: 'is-danger',
+				hasIcon: true,
+				confirmText: this.$t('Forget'),
+				cancelText: this.$t('Cancel'),
+				focusOn: 'cancel',
+				onConfirm: () => this.run(() => fleetApi.leaveSwarm(true), true),
+			})
+		},
+		async run(call, forget = false) {
 			this.busy = true
 			this.error = ''
+			this.canForget = false
 			try {
 				const res = await call()
 				const v = res?.data?.data
@@ -92,7 +126,9 @@ export default {
 					await this.load()
 				}
 			} catch (e) {
-				this.error = refusalText(e, this.$t)
+				this.error = refusalText(e, this.$t, { message: forget })
+				// Docker missing or stopped: the leave kept the record, and Forget can drop it
+				this.canForget = (!forget && e?.response?.status === 503) || (forget && e?.response?.status === 504)
 				await this.load()
 			} finally {
 				this.busy = false

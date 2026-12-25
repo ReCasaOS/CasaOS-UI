@@ -71,7 +71,8 @@ export const fleetApi = {
 	// on a member itself: its acceptance of the cluster
 	memberSwarm: () => instance.get('/v1/fleet/member/swarm'),
 	acceptSwarm: () => instance.put('/v1/fleet/member/swarm', { accept: true }, { timeout: SWARM_MS }),
-	leaveSwarm: () => instance.delete('/v1/fleet/member/swarm', { timeout: SWARM_MS }),
+	// forget: Docker is gone for good, so the record is dropped without leaving (the core answers 409 while Docker answers)
+	leaveSwarm: (forget = false) => instance.delete('/v1/fleet/member/swarm', { params: forget ? { forget: true } : undefined, timeout: SWARM_MS }),
 	relay: (boxId, method, path, { params, data, timeout } = {}) => instance.request({
 		method,
 		url: `${box(boxId)}/relay${path}`,

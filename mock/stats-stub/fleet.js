@@ -16,7 +16,7 @@ export function handleFleet({ method = 'GET', path = '', query = {}, body = null
 	if (options.fleetMember && path === '/v1/fleet') {
 		return core({ role: 'member', default_relay: 'https://relay.recasaos.org', member: { master_url: 'https://m', connected: true, since: '2026-12-20T10:00:00Z' } })
 	}
-	const swarm = handleSwarm({ method, path, body }, options)
+	const swarm = handleSwarm({ method, path, query, body }, options)
 	if (swarm) {
 		return swarm
 	}

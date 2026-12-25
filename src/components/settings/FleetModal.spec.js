@@ -141,6 +141,25 @@ describe('the Fleet settings', () => {
 		expect(wrapper.find('textarea').element.value).toBe('ENROL-abc')
 	})
 
+	it('holds Disable back while the cluster is on, and says why', async () => {
+		fleetApi.status.mockReturnValue(answer(MASTER))
+		fleetApi.swarm.mockReturnValueOnce(answer({ on: true, boxes: [] }))
+		await open()
+		expect(button('Disable the master role').attributes('disabled')).toBeDefined()
+		expect(wrapper.text()).toContain('Turn the cluster off on the Fleet page first.')
+	})
+
+	it('holds Disable back when the cluster cannot be read, not on a core before clusters', async () => {
+		fleetApi.status.mockReturnValue(answer(MASTER))
+		fleetApi.swarm.mockReturnValueOnce(refusal(500, 'boom'))
+		await open()
+		expect(button('Disable the master role').attributes('disabled')).toBeDefined()
+		expect(wrapper.text()).toContain('The cluster could not be read, so this stays held back.')
+		wrapper.unmount()
+		await open()
+		expect(button('Disable the master role').attributes('disabled')).toBeUndefined()
+	})
+
 	it('warns that devices go with the master', async () => {
 		fleetApi.status.mockReturnValue(answer({ ...MASTER, remote: { relay: 'https://relay.official.test', connected: true } }))
 		await open()

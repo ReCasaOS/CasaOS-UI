@@ -75,7 +75,7 @@ export function lineOf(e, t) {
 	if (e.kind === 'backup_problem' || e.kind === 'backup_resolved') {
 		return { icon, tone, text: e.text || t(JOURNAL_WORDS[e.kind]), result: '' }
 	}
-	if (e.kind === 'swarm_join' || e.kind === 'swarm_role' || e.kind === 'swarm_on') {
+	if (['swarm_join', 'swarm_role', 'swarm_on', 'swarm_off'].includes(e.kind)) {
 		return swarmLine(e, icon, tone, t)
 	}
 	let key = JOURNAL_WORDS[e.kind] ?? JOURNAL_WORDS.unknown
@@ -96,6 +96,10 @@ export function swarmLine(e, icon, tone, t) {
 		const addr = String(e.text ?? '').split(' ')[1]
 		return { icon, tone, text: addr ? t('Cluster turned on at {addr}', { addr }) : t(JOURNAL_WORDS.swarm_on), result: '' }
 	}
+	if (e.kind === 'swarm_off') {
+		// "forgotten: Docker could not be reached": the record was dropped, nobody was told to leave
+		return e.text?.startsWith('forgotten') ? { icon, tone: 'danger', text: t('Cluster forgotten: Docker could not be reached'), result: '' } : { icon, tone, text: t(JOURNAL_WORDS.swarm_off), result: '' }
+	}
 	if (e.kind === 'swarm_role') {
 		const role = SWARM_ROLE_WORDS[e.text]
 		return { icon, tone, text: role ? t(JOURNAL_WORDS.swarm_role, { role: t(role) }) : t(JOURNAL_WORDS.unknown), result: '' }
@@ -104,7 +108,11 @@ export function swarmLine(e, icon, tone, t) {
 	if (!e.result && (e.status === undefined || (e.status >= 200 && e.status < 300))) {
 		return { icon, tone, text: t(JOURNAL_WORDS.swarm_join), result: '' }
 	}
-	const why = e.result === 'rotation_failed' ? t('The cluster key could not be renewed') : (JOURNAL_RESULT_WORDS[e.result] ? t(JOURNAL_RESULT_WORDS[e.result]) : reasonText(e.result, t))
+	// the entry does not say whether the box is in: this is true either way
+	if (e.result === 'rotation_failed') {
+		return { icon: 'key-variant', tone: 'danger', text: t('The cluster key could not be renewed after a join'), result: '' }
+	}
+	const why = (JOURNAL_RESULT_WORDS[e.result] ? t(JOURNAL_RESULT_WORDS[e.result]) : reasonText(e.result, t))
 	return { icon: 'lan-disconnect', tone: 'danger', text: t('Could not join the cluster'), result: why || e.text || '' }
 }
 

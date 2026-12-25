@@ -110,13 +110,14 @@ describe('the cluster lines', () => {
 		expect(lineOf({ kind: 'swarm_on', text: 'local 192.168.1.10', at }, t).text).toBe('Cluster turned on at 192.168.1.10')
 		expect(lineOf({ kind: 'swarm_on', at }, t).text).toBe('Cluster turned on')
 		expect(lineOf({ kind: 'swarm_off', at }, t).text).toBe('Cluster turned off')
+		expect(lineOf({ kind: 'swarm_off', text: 'forgotten: Docker could not be reached', at }, t)).toMatchObject({ tone: 'danger', text: 'Cluster forgotten: Docker could not be reached' })
 	})
 
 	it('says a join, and why a failed one failed', () => {
 		expect(lineOf({ kind: 'swarm_join', status: 200, at }, t)).toMatchObject({ tone: 'success', text: 'Joined the cluster', result: '' })
 		expect(lineOf({ kind: 'swarm_join', result: 'podman', at }, t)).toMatchObject({ tone: 'danger', text: 'Could not join the cluster', result: 'This box runs Podman, which cannot join a Docker cluster' })
 		expect(lineOf({ kind: 'swarm_join', result: 'timeout', at }, t).result).toBe('No answer in time')
-		expect(lineOf({ kind: 'swarm_join', result: 'rotation_failed', at }, t).result).toBe('The cluster key could not be renewed')
+		expect(lineOf({ kind: 'swarm_join', result: 'rotation_failed', at }, t)).toMatchObject({ tone: 'danger', text: 'The cluster key could not be renewed after a join', result: '' })
 		expect(lineOf({ kind: 'swarm_join', result: 'failed', text: 'x', at }, t).tone).toBe('danger')
 	})
 

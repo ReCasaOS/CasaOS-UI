@@ -12,7 +12,11 @@
 			</template>
 		</header>
 
-		<b-message v-if="error" class="mb-3" role="alert" size="is-small" type="is-danger">{{ error }}</b-message>
+		<b-message v-if="error || readError" class="mb-3" role="alert" size="is-small" type="is-danger">{{ error || readError }}</b-message>
+		<!-- a turn-off that Docker's absence refused: the record can be dropped when Docker is gone for good -->
+		<div v-if="swarm.on && canForget" class="mb-3">
+			<b-button :disabled="!!busy" :loading="busy === 'forget'" outlined rounded size="is-small" type="is-danger" @click="confirmForget">{{ $t('Forget the cluster') }}</b-button>
+		</div>
 
 		<template v-if="!swarm.on">
 			<p class="mb-2">{{ $t('Join the boxes of the fleet in one Docker cluster, so that they can be run as a whole. Each box has to accept it on its own Fleet settings first.') }}</p>
@@ -64,7 +68,6 @@
 						<span v-if="labelLine(node)" class="is-size-7 has-text-full-03">{{ labelLine(node) }}</span>
 					</div>
 					<div class="fleet-row-actions">
-						<b-button :disabled="!!busy" rounded size="is-small" @click="openLabels(node.id, node.hostname || node.id, node)">{{ $t('Labels') }}</b-button>
 						<b-button :disabled="!!busy" :loading="busy === `remove:${node.id}`" outlined rounded size="is-small" type="is-danger" @click="confirmRemove(node.id, node.hostname || node.id)">{{ $t('Remove') }}</b-button>
 					</div>
 				</div>
@@ -90,6 +93,12 @@ export default {
 			// what runs now: 'on', 'off', `join:${id}`, `remove:${id}`, 'labels', 'managers'
 			busy: '',
 			error: '',
+			// the last read that failed, cleared by the next that works; apart from a refused action's
+			readError: '',
+			// turning off was refused for want of Docker: Forget is offered
+			canForget: false,
+			// counts the writes shown: a read that started before one is stale
+			generation: 0,
 			mode: 'local',
 			addr: '',
 			STATE_WORDS: SWARM_STATE_WORDS,
@@ -127,27 +136,37 @@ export default {
 			return Object.entries(node.labels || {}).map(([k, v]) => v === '' ? k : `${k}=${v}`).join(', ')
 		},
 		show(swarm) {
+			this.generation++
 			this.swarm = swarm
 			this.mode = this.mode === 'fleet' && !swarm.default_addr ? 'local' : this.mode
 			this.$emit('state', swarm)
 		},
 		async load() {
+			const generation = this.generation
 			try {
 				const res = await fleetApi.swarm()
 				const swarm = res?.data?.data
+				// a write answered meanwhile: its state is newer than this read
+				if (generation !== this.generation) {
+					return
+				}
 				if (swarm && typeof swarm === 'object') {
 					if (!this.swarm) {
 						this.mode = swarm.default_addr ? 'fleet' : 'local'
 					}
 					this.show({ ...swarm, boxes: Array.isArray(swarm.boxes) ? swarm.boxes : [] })
+					this.readError = ''
+					if (!swarm.on) {
+						this.canForget = false
+					}
 				}
 			} catch (e) {
 				// 404: a core before clusters; 409: not a master. Either way there is no card.
 				if (e?.response?.status === 404 || e?.response?.status === 409) {
 					this.swarm = null
 					this.$emit('state', null)
-				} else if (this.swarm) {
-					this.error = refusalText(e, this.$t)
+				} else if (this.swarm && generation === this.generation) {
+					this.readError = refusalText(e, this.$t)
 				}
 			}
 		},
@@ -158,6 +177,7 @@ export default {
 			}
 			this.busy = key
 			this.error = ''
+			this.canForget = false
 			try {
 				const res = await call()
 				const swarm = res?.data?.data
@@ -168,7 +188,9 @@ export default {
 				}
 				return true
 			} catch (e) {
-				this.error = refusalText(e, this.$t)
+				this.error = refusalText(e, this.$t, { message: key === 'forget' })
+				// Docker missing or stopped: the turn-off kept the record, and Forget can drop it
+				this.canForget = (key === 'off' && e?.response?.status === 503) || (key === 'forget' && e?.response?.status === 504)
 				// a refusal tells what the boxes are now
 				this.poller.now()
 				return false
@@ -190,6 +212,18 @@ export default {
 				cancelText: this.$t('Cancel'),
 				focusOn: 'cancel',
 				onConfirm: () => this.write('off', () => fleetApi.setSwarm({ enabled: false })),
+			})
+		},
+		confirmForget() {
+			this.$buefy.dialog.confirm({
+				title: this.$t('Forget the cluster?'),
+				message: this.$t('This only drops the record this box keeps of the cluster. Nothing is sent to the other boxes: they stay in it until they leave. Use it on a box whose Docker is gone for good, and turn the cluster off instead whenever Docker answers.'),
+				type: 'is-danger',
+				hasIcon: true,
+				confirmText: this.$t('Forget'),
+				cancelText: this.$t('Cancel'),
+				focusOn: 'cancel',
+				onConfirm: () => this.write('forget', () => fleetApi.setSwarm({ enabled: false, forget: true })),
 			})
 		},
 		join(box) {

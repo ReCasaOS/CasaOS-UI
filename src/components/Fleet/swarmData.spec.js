@@ -17,9 +17,13 @@ describe('the reasons of a cluster', () => {
 		const err = (status, data) => ({ response: { status, data } })
 		expect(refusalText(err(409, { message: 'x', data: { reason: 'podman' } }), t)).toBe(SWARM_REASON_WORDS.podman)
 		expect(refusalText(err(404, {}), t)).toBe('This box is not in the fleet')
-		expect(refusalText(err(503, {}), t)).toBe('Docker is missing or does not answer on the master')
+		expect(refusalText(err(503, {}), t)).toBe('Docker is missing or does not answer on this box')
 		expect(refusalText(err(504, {}), t)).toBe('No answer in time')
 		expect(refusalText(err(409, { message: 'the cluster is on' }), t)).toBe('the cluster is on')
+		// Forget: the core's own sentence for the 409 and the 504
+		expect(refusalText(err(409, { message: 'Docker answers: turn the cluster off' }), t, { message: true })).toBe('Docker answers: turn the cluster off')
+		expect(refusalText(err(504, { message: 'Docker is slow, ask again' }), t, { message: true })).toBe('Docker is slow, ask again')
+		expect(refusalText(err(503, { message: 'no docker' }), t, { message: true })).toBe('Docker is missing or does not answer on this box')
 		expect(refusalText({ message: 'Network Error' }, t)).toBe('Network Error')
 	})
 })
@@ -71,6 +75,11 @@ describe('the labels of a node', () => {
 		expect(checkLabels(rows(['a', 'tab\there'])).problem).toMatchObject({ field: 'value' })
 	})
 
+	it('takes a name that Object has too', () => {
+		expect(checkLabels(rows(['constructor', 'x'])).labels).toEqual({ constructor: 'x' })
+		expect(checkLabels(rows(['constructor'], ['constructor'])).problem).toMatchObject({ index: 1 })
+	})
+
 	it('allows 32 labels, not 33', () => {
 		const many = n => Array.from({ length: n }, (_, i) => [`k${i}`, 'v'])
 		expect(Object.keys(checkLabels(rows(...many(32))).labels)).toHaveLength(32)
@@ -87,8 +96,9 @@ describe('the managers', () => {
 		{ id: 'e', node: null },
 	]
 
-	it('offers the ready nodes that are not the master, and lists who is a manager', () => {
+	it('offers the ready nodes that are not the master, and the managers even when lost', () => {
 		expect(managerCandidates(boxes).map(b => b.id)).toEqual(['b', 'c'])
+		expect(managerCandidates([...boxes, { id: 'x', node: { role: 'manager', state: 'down' } }]).map(b => b.id)).toEqual(['b', 'c', 'x'])
 		expect(currentManagers(boxes)).toEqual(['b'])
 	})
 

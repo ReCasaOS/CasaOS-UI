@@ -233,6 +233,8 @@ export default {
 			intervalMs: 30000,
 			// box id → the version it had when its update started, until it comes back with another
 			updating: {},
+			// GET /v1/fleet/swarm as the card last read it; null on a core without clusters
+			cluster: null,
 			filter: 'all',
 			sort: 'name',
 			// the notes the owner closed, by key: kept in the browser

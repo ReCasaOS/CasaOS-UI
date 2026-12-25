@@ -52,7 +52,7 @@ function view(s) {
 	}
 }
 
-export function handleSwarm({ method = 'GET', path = '', body = null }, options) {
+export function handleSwarm({ method = 'GET', path = '', query = {}, body = null }, options) {
 	if (!/^\/v1\/fleet\/(?:member\/)?swarm(?:\/|$)/.test(path)) {
 		return null
 	}
@@ -61,6 +61,18 @@ export function handleSwarm({ method = 'GET', path = '', body = null }, options)
 	}
 	const s = options.swarm ??= newSwarmState()
 	const verb = method.toUpperCase()
+	// `docker=down` (nothing answers on the socket) or `docker=slow`, set from /__stub/fleet: what a turn-off, a leave and Forget say then
+	const docker = options.swarmDocker || 'up'
+	const forget = body?.forget === true || query.forget === 'true'
+	if (forget && docker === 'slow') {
+		return refuse(504, 'Docker is slow to answer: ask again')
+	}
+	if (forget && docker === 'up' && (verb === 'DELETE' || body?.enabled === false)) {
+		return refuse(409, 'Docker answers on this box: turn the cluster off instead')
+	}
+	if (docker === 'down' && !forget && (verb === 'DELETE' || (verb === 'PUT' && body?.enabled === false))) {
+		return refuse(503, 'Docker is missing or stopped')
+	}
 	if (path === '/v1/fleet/member/swarm') {
 		if (verb === 'PUT') {
 			s.member = { accepted: true, accepted_at: new Date().toISOString(), joined: false, manager: false, state: '', reason: '' }
@@ -101,7 +113,7 @@ export function handleSwarm({ method = 'GET', path = '', body = null }, options)
 		const id = decodeURIComponent(one[1])
 		const box = s.boxes.find(b => b.id === id)
 		if (one[2] && verb === 'PUT') {
-			const target = box?.node || s.others.find(n => n.id === id)
+			const target = box?.node
 			if (!target) {
 				return refuse(404, 'no such box')
 			}

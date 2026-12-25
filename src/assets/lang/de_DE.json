@@ -5272,11 +5272,10 @@
   "Accept only if you trust the master and everyone who can sign in to it. You can leave the cluster from here at any time.": "Accept only if you trust the master and everyone who can sign in to it. You can leave the cluster from here at any time.",
   "Accept": "Accept",
   "Leave the cluster?": "Leave the cluster?",
-  "This box leaves the cluster now and withdraws its acceptance. The master has to be asked again before it can join.": "This box leaves the cluster now and withdraws its acceptance. The master has to be asked again before it can join.",
+  "This box leaves the cluster now and withdraws its acceptance. You must accept again before the master can add this box back.": "This box leaves the cluster now and withdraws its acceptance. You must accept again before the master can add this box back.",
   "This box is not in the fleet": "This box is not in the fleet",
-  "Docker is missing or does not answer on the master": "Docker is missing or does not answer on the master",
+  "Docker is missing or does not answer on this box": "Docker is missing or does not answer on this box",
   "Cluster turned on at {addr}": "Cluster turned on at {addr}",
-  "The cluster key could not be renewed": "The cluster key could not be renewed",
   "Could not join the cluster": "Could not join the cluster",
   "Turn the cluster off first": "Turn the cluster off first",
   "Turn the cluster off on the Fleet page first.": "Turn the cluster off on the Fleet page first.",
@@ -5305,5 +5304,12 @@
   "Told to leave the cluster": "Told to leave the cluster",
   "Role in the cluster: {role}": "Role in the cluster: {role}",
   "Cluster labels changed": "Cluster labels changed",
-  "Could not leave the cluster when it was turned off": "Could not leave the cluster when it was turned off"
+  "Could not leave the cluster when it was turned off": "Could not leave the cluster when it was turned off",
+  "Forget the cluster": "Forget the cluster",
+  "Forget the cluster?": "Forget the cluster?",
+  "This only drops the record this box keeps of the cluster. Nothing is sent to the other boxes: they stay in it until they leave. Use it on a box whose Docker is gone for good, and turn the cluster off instead whenever Docker answers.": "This only drops the record this box keeps of the cluster. Nothing is sent to the other boxes: they stay in it until they leave. Use it on a box whose Docker is gone for good, and turn the cluster off instead whenever Docker answers.",
+  "This only drops the record this box keeps of the cluster. The master is not told, and the cluster is not left. Use it when Docker on this box is gone for good, and leave the cluster instead whenever Docker answers.": "This only drops the record this box keeps of the cluster. The master is not told, and the cluster is not left. Use it when Docker on this box is gone for good, and leave the cluster instead whenever Docker answers.",
+  "Cluster forgotten: Docker could not be reached": "Cluster forgotten: Docker could not be reached",
+  "The cluster key could not be renewed after a join": "The cluster key could not be renewed after a join",
+  "The cluster could not be read, so this stays held back.": "The cluster could not be read, so this stays held back."
 }
