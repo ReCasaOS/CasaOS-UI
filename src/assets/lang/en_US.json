@@ -5524,5 +5524,6 @@
   "Left out, as Swarm does:": "Left out, as Swarm does:",
   "The file reads these variables, and none is given: each is empty, or the default the file sets.": "The file reads these variables, and none is given: each is empty, or the default the file sets.",
   "Only the owner can do this": "Only the owner can do this",
-  "It is no longer there: the list is read again": "It is no longer there: the list is read again"
+  "It is no longer there: the list is read again": "It is no longer there: the list is read again",
+  "Last update": "Last update"
 }

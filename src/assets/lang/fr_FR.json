@@ -5508,5 +5508,6 @@
   "Left out, as Swarm does:": "Ignoré, comme le fait Swarm :",
   "The file reads these variables, and none is given: each is empty, or the default the file sets.": "Le fichier lit ces variables, et aucune n’est fournie : chacune est vide, ou prend la valeur par défaut du fichier.",
   "Only the owner can do this": "Seul le propriétaire peut faire cela",
-  "It is no longer there: the list is read again": "Il n’existe plus : la liste est relue"
+  "It is no longer there: the list is read again": "Il n’existe plus : la liste est relue",
+  "Last update": "Dernière mise à jour"
 }

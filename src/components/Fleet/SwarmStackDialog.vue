@@ -95,6 +95,7 @@ export default {
 
 <style lang="scss" scoped>
 .swarm-stack-file :deep(textarea) {
+	min-height: 14rem;
 	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	font-size: 0.8125rem;
 }

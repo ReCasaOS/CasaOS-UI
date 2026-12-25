@@ -62,8 +62,8 @@
 						<dt>{{ $t('Placement') }}</dt>
 						<dd>{{ service.constraints.join(', ') }}</dd>
 					</template>
-					<template v-if="service.update_message">
-						<dt>{{ $t('Update') }}</dt>
+					<template v-if="service.update_message && service.update_state !== 'completed'">
+						<dt>{{ $t('Last update') }}</dt>
 						<dd>{{ service.update_message }}</dd>
 					</template>
 				</dl>
@@ -73,7 +73,7 @@
 						<span class="fleet-task-where">{{ task.where || $t('Not placed yet') }}</span>
 						<b-tag :type="tone(task.state)" size="is-small">{{ word(STATES, task.state) }}</b-tag>
 						<span v-if="!task.current" class="has-text-full-03">{{ $t('Earlier task') }}</span>
-						<span :class="{ 'has-text-danger': task.error }" class="fleet-task-text">{{ task.error || task.message }}</span>
+						<span :class="{ 'has-text-danger': task.error }" class="fleet-task-text">{{ task.error || (task.message !== task.state ? task.message : '') }}</span>
 					</li>
 				</ul>
 			</article>
@@ -176,6 +176,7 @@ export default {
 					this.gate = gate
 					this.older = older
 					this.readError = ''
+					this.notice = null
 				} else {
 					this.readError = serviceRefusal(e, this.$t)
 				}
@@ -287,6 +288,29 @@ export default {
 .fleet-services {
 	position: relative;
 	min-height: 6rem;
+	margin-top: 1.25rem;
+	padding: 1rem;
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	border-radius: 0.875rem;
+	background: rgba(255, 255, 255, 0.06);
+}
+
+.fleet-cluster-head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	align-items: center;
+	margin-bottom: 0.75rem;
+
+	h4 {
+		margin: 0;
+		font-size: 1.125rem;
+		font-weight: 600;
+	}
+
+	.fleet-toolbar-gap {
+		flex-grow: 1;
+	}
 }
 
 .fleet-service + .fleet-service {
