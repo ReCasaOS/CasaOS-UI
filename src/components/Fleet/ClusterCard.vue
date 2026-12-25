@@ -217,7 +217,7 @@ export default {
 		confirmForget() {
 			this.$buefy.dialog.confirm({
 				title: this.$t('Forget the cluster?'),
-				message: this.$t('This only drops the record this box keeps of the cluster. Nothing is sent to the other boxes: they stay in it until they leave. Use it on a box whose Docker is gone for good, and turn the cluster off instead whenever Docker answers.'),
+				message: this.$t('This drops the record this box keeps of the cluster. The boxes that are online are told to leave, as far as they can be reached; a box that is offline stays in the cluster until it comes back. Use it on a box whose Docker is gone for good, and turn the cluster off instead whenever Docker answers.'),
 				type: 'is-danger',
 				hasIcon: true,
 				confirmText: this.$t('Forget'),

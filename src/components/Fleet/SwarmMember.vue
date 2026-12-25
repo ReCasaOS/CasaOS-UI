@@ -2,9 +2,9 @@
 	<!-- on a box that follows a master: whether this box accepts to be a node of the fleet's cluster. Nothing on a core before clusters. -->
 	<section v-if="view" :aria-label="$t('Cluster')" class="settings-card swarm-member">
 		<p class="has-text-weight-semibold mb-1">{{ $t('Cluster') }}</p>
-		<b-message v-if="error" class="mb-2" role="alert" size="is-small" type="is-danger">{{ error }}</b-message>
+		<b-message v-if="error || readError" class="mb-2" role="alert" size="is-small" type="is-danger">{{ error || readError }}</b-message>
 		<!-- a leave that Docker's absence refused: the record can be dropped when Docker is gone for good -->
-		<div v-if="canForget" class="mb-2">
+		<div v-if="canForget && view.accepted" class="mb-2">
 			<b-button :disabled="busy" outlined rounded size="is-small" type="is-danger" @click="confirmForget">{{ $t('Forget the cluster') }}</b-button>
 		</div>
 
@@ -30,7 +30,8 @@ export default {
 	name: 'SwarmMember',
 	data() {
 		// GET /v1/fleet/member/swarm: { accepted, accepted_at, joined, manager, state, reason }
-		return { view: null, error: '', busy: false, canForget: false }
+		// readError: the last read that failed, cleared by the next that works; error: the last action's
+		return { view: null, error: '', readError: '', busy: false, canForget: false }
 	},
 	computed: {
 		reason() {
@@ -68,12 +69,14 @@ export default {
 				const res = await fleetApi.memberSwarm()
 				const v = res?.data?.data
 				this.view = v && typeof v === 'object' ? v : null
+				this.readError = ''
 			} catch (e) {
 				// 404: a core before clusters, 409: no master to follow. Any other failure keeps what was shown, and says so.
 				if ([404, 409].includes(e?.response?.status)) {
 					this.view = null
+					this.readError = ''
 				} else if (this.view) {
-					this.error = refusalText(e, this.$t)
+					this.readError = refusalText(e, this.$t)
 				}
 			}
 		},
@@ -86,7 +89,7 @@ export default {
 				confirmText: this.$t('Accept'),
 				cancelText: this.$t('Cancel'),
 				focusOn: 'cancel',
-				onConfirm: () => this.run(() => fleetApi.acceptSwarm()),
+				onConfirm: () => this.run(() => fleetApi.acceptSwarm(), 'accept'),
 			})
 		},
 		confirmLeave() {
@@ -98,7 +101,7 @@ export default {
 				confirmText: this.$t('Leave'),
 				cancelText: this.$t('Cancel'),
 				focusOn: 'cancel',
-				onConfirm: () => this.run(() => fleetApi.leaveSwarm()),
+				onConfirm: () => this.run(() => fleetApi.leaveSwarm(), 'leave'),
 			})
 		},
 		confirmForget() {
@@ -110,10 +113,10 @@ export default {
 				confirmText: this.$t('Forget'),
 				cancelText: this.$t('Cancel'),
 				focusOn: 'cancel',
-				onConfirm: () => this.run(() => fleetApi.leaveSwarm(true), true),
+				onConfirm: () => this.run(() => fleetApi.leaveSwarm(true), 'forget'),
 			})
 		},
-		async run(call, forget = false) {
+		async run(call, kind) {
 			this.busy = true
 			this.error = ''
 			this.canForget = false
@@ -126,9 +129,9 @@ export default {
 					await this.load()
 				}
 			} catch (e) {
-				this.error = refusalText(e, this.$t, { message: forget })
-				// Docker missing or stopped: the leave kept the record, and Forget can drop it
-				this.canForget = (!forget && e?.response?.status === 503) || (forget && e?.response?.status === 504)
+				this.error = refusalText(e, this.$t, { message: kind === 'forget' })
+				// Docker missing or stopped: a leave kept the record, and Forget can drop it. A failed Accept offers nothing
+				this.canForget = (kind === 'leave' && e?.response?.status === 503 && this.view?.accepted === true) || (kind === 'forget' && e?.response?.status === 504)
 				await this.load()
 			} finally {
 				this.busy = false

@@ -46,7 +46,7 @@ describe('the cluster card', () => {
 		await flushPromises()
 		expect(wrapper.text()).toContain('Docker is missing or does not answer on this box')
 		await button('Forget the cluster').trigger('click')
-		expect(document.querySelector('.dialog').textContent).toContain('only drops the record')
+		expect(document.querySelector('.dialog').textContent).toContain('drops the record')
 		expect(fleetApi.setSwarm).toHaveBeenCalledTimes(1)
 		fleetApi.setSwarm.mockResolvedValueOnce(state({ on: false }))
 		dialogButton('Forget').click()
