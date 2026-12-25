@@ -108,7 +108,7 @@ describe('the menu of the desktop', () => {
 	it('lets an owner manage an app: stop and restart one that runs, start one that does not', () => {
 		const layout = emptyLayout()
 		const labels = app => appMenu(app, layout, { where: 'desktop', owner: true }).map(row => row.action).filter(action => action?.startsWith('manage:'))
-		expect(labels({ ref: 'jellyfin', title: 'Jellyfin', kind: 'app', status: 'running' })).toEqual(['manage:stop', 'manage:restart', 'manage:settings', 'manage:logs', 'manage:update', 'manage:uninstall'])
+		expect(labels({ ref: 'jellyfin', title: 'Jellyfin', kind: 'app', status: 'running' })).toEqual(['manage:stop', 'manage:restart', 'manage:recreate', 'manage:settings', 'manage:logs', 'manage:update', 'manage:uninstall'])
 		expect(appMenu({ ref: 'jellyfin', title: 'Jellyfin', kind: 'app', status: 'running' }, layout, { where: 'desktop', owner: true }).map(row => row.action)).toContain('more:app')
 		expect(labels({ ref: 'jellyfin', title: 'Jellyfin', kind: 'app', status: 'stopped' })).toEqual(['manage:start', 'manage:settings', 'manage:logs', 'manage:update', 'manage:uninstall'])
 	})

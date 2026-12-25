@@ -289,7 +289,7 @@ export default {
 		},
 		// the marks on each app's icon: its state and its backups (apps/badges.js)
 		badges() {
-			const context = { canWrite: this.$store.getters.canWrite, updating: this.updating, restarting: this.appUsage.restarting, t: this.$t }
+			const context = { canWrite: this.$store.getters.canWrite, updating: this.updating, restarting: this.appUsage.restarting, recreating: this.appUsage.recreating, t: this.$t }
 			if (this.$store.getters.canReadModule('backups') && backupStatus.ok) {
 				context.backups = backupStatus.states
 				context.stoppedFor = backupStatus.stoppedFor
@@ -1401,6 +1401,13 @@ export default {
 				const error = this.appUsage.error[app.raw.name]
 				if (error)
 					this.$buefy.toast.open({ message: escape(error), type: 'is-danger', duration: 5000 })
+			} else if (what === 'recreate') {
+				m.recreateApp(this, app, async () => {
+					await this.appUsage.restart(app.raw.name, 'recreate')
+					const error = this.appUsage.error[app.raw.name]
+					if (error)
+						this.$buefy.toast.open({ message: escape(error), type: 'is-danger', duration: 5000 })
+				})
 			} else if (what === 'import') {
 				m.importContainer(this, app, changed)
 			} else if (what === 'deleteGit') {

@@ -278,6 +278,23 @@ export async function openUpdateBlocked(vm, app, properties, withoutCopy) {
 }
 
 /**
+ * Recreate, after asking: the containers made again from the app's Compose file (CasaOS#398).
+ * @param {object} vm the desktop
+ * @param {object} app a DesktopApp of kind 'app'
+ * @param {() => void} run called once confirmed
+ */
+export function recreateApp(vm, app, run) {
+	vm.$buefy.dialog.confirm({
+		title: vm.$t('Attention'),
+		message: escape(vm.$t('The containers of {name} are removed and created again from its Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.', { name: app.title })),
+		type: 'is-dark',
+		confirmText: vm.$t('Recreate'),
+		cancelText: vm.$t('Cancel'),
+		onConfirm: run,
+	})
+}
+
+/**
  * Asks first, as the Classic dashboard does, whether the app's data goes too.
  * @param {object} vm the desktop
  * @param {object} app a DesktopApp of kind 'app'

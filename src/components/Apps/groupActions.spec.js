@@ -1,9 +1,24 @@
 import { describe, expect, it, vi } from 'vitest'
-import { actionPlan, reached, reasonOf, runGroupAction } from './groupActions'
+import { actionPlan, GROUP_ACTIONS, reached, reasonOf, recreateReason, runGroupAction } from './groupActions'
 
 const app = (name, status = 'running', extra = {}) => ({ name, title: { en_us: name }, app_type: 'v2app', status, ...extra })
 const link = { name: 'blog', app_type: 'LinkApp' }
 const undeployed = app('site', '', { git: { deployed: false } })
+
+describe('recreate for a whole group (CasaOS#398)', () => {
+	it('is a group action, asked like a restart', () => {
+		expect(GROUP_ACTIONS).toContain('recreate')
+		expect(actionPlan([app('db'), link, app('web')], 'recreate').apps.map(a => a.name)).toEqual(['db', 'web'])
+		expect(reached('recreate', 'running')).toBe(true)
+	})
+
+	it('says the box needs an update on the unknown-value 400, the box\'s reason otherwise', () => {
+		const t = key => key
+		expect(recreateReason({ response: { status: 400, data: { message: 'cannot read the request' } } }, t)).toBe('cannot read the request')
+		expect(recreateReason({ response: { status: 400, data: { message: 'invalid compose app status' } } }, t)).toBe('This box is too old for Recreate: update the box first.')
+		expect(recreateReason({ response: { status: 500, data: { data: 'image missing' } } }, t)).toBe('image missing')
+	})
+})
 
 describe('the actions on a whole group (CasaOS#327)', () => {
 	it('asks the apps in the group\'s order, stops them the other way round, and leaves links out', () => {

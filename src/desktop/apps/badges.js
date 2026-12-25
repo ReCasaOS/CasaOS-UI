@@ -8,7 +8,9 @@ import { linkReading } from '@/components/dashboard/healthTiles'
 import { monitorFor, normalizeLinkAddress } from '@/mixins/app/linkAddress'
 import { ownMonitor } from '@/service/linkMonitors'
 
-function stateOf(app, { canWrite, updating, restarting }) {
+function stateOf(app, { canWrite, updating, restarting, recreating = new Set() }) {
+	if (recreating.has(app.ref))
+		return { kind: 'busy', words: '{app} is being recreated' }
 	if (restarting.has(app.ref))
 		return { kind: 'busy', words: '{app} is restarting' }
 	if (updating.has(app.ref))
@@ -32,7 +34,7 @@ export function monitorOfLink(app, monitors) {
 
 /**
  * @param {object} app a DesktopApp
- * @param {{ canWrite: boolean, updating: Set<string>, restarting: Set<string>, backups?: object[], stoppedFor?: object, monitors?: object[], t?: Function }} context
+ * @param {{ canWrite: boolean, updating: Set<string>, restarting: Set<string>, recreating?: Set<string>, backups?: object[], stoppedFor?: object, monitors?: object[], t?: Function }} context
  *   the account, what the box is doing now (app names), and what it says of its backups
  *   (backupStatus.states and .stoppedFor, only where the account may read them),
  *   and the addresses it watches (an owner only)

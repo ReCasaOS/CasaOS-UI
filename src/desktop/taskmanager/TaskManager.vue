@@ -69,7 +69,7 @@ export default {
 			return this.stats.sample?.mem?.total || 0
 		},
 		busy() {
-			return { restarting: this.usage.restarting || new Set(), updating: this.updating }
+			return { restarting: this.usage.restarting || new Set(), recreating: this.usage.recreating || new Set(), updating: this.updating }
 		},
 	},
 	watch: {

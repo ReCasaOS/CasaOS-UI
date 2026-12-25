@@ -5208,5 +5208,16 @@
   "Deleted": "Deleted",
   "A folder goes back in place only where there is none now: put it aside, or choose the files in it.": "A folder goes back in place only where there is none now: put it aside, or choose the files in it.",
   "Name of this drive": "Name of this drive",
-  "Rename {name}": "Rename {name}"
+  "Rename {name}": "Rename {name}",
+  "Recreate": "Recreate",
+  "Recreate…": "Recreate…",
+  "Recreate all": "Recreate all",
+  "Recreate every app of {name}": "Recreate every app of {name}",
+  "Recreate {n} apps": "Recreate {n} apps",
+  "Recreate one app": "Recreate one app",
+  "The containers of {name} are removed and created again from its Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.": "The containers of {name} are removed and created again from its Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.",
+  "The containers of these apps are removed and created again from their Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.": "The containers of these apps are removed and created again from their Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.",
+  "This box is too old for Recreate: update the box first.": "This box is too old for Recreate: update the box first.",
+  "Recreating…": "Recreating…",
+  "{app} is being recreated": "{app} is being recreated"
 }

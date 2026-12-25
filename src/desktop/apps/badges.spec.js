@@ -22,6 +22,11 @@ describe('the badge on an app\'s icon', () => {
 		expect(badgeFor(app({ raw: { name: 'jellyfin', update_available: true, update_checks_off: true } }), none)).toBe(null)
 	})
 
+	it('says a recreated app is being recreated, not restarted', () => {
+		const both = { ...none, restarting: new Set(['jellyfin']), recreating: new Set(['jellyfin']) }
+		expect(badgeFor(app({ status: 'running' }), both)).toEqual({ kind: 'busy', words: '{app} is being recreated' })
+	})
+
 	it('says an app is restarting or updating, before anything else', () => {
 		expect(badgeFor(app({ status: 'stopped' }), { ...none, restarting: new Set(['jellyfin']) })).toEqual({ kind: 'busy', words: '{app} is restarting' })
 		expect(badgeFor(app(), { ...none, updating: new Set(['jellyfin']) })).toEqual({ kind: 'busy', words: '{app} is updating' })

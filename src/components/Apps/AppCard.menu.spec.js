@@ -80,6 +80,7 @@ describe('the entries of the app menu, by kind of app and role', () => {
 			'Go back to the version before',
 			'Logs',
 			'Open',
+			'Recreate',
 			'Release notes',
 			'Security',
 			'Setting',
@@ -94,14 +95,14 @@ describe('the entries of the app menu, by kind of app and role', () => {
 
 	it('leaves the owner\'s update choices to the owner', async () => {
 		const wrapper = await card({ before_update: true }, WRITER)
-		expect(entries()).toEqual(['Back up', 'Check then update', 'Containers', 'Logs', 'Open', 'Setting', 'Tips', 'Uninstall'])
+		expect(entries()).toEqual(['Back up', 'Check then update', 'Containers', 'Logs', 'Open', 'Recreate', 'Setting', 'Tips', 'Uninstall'])
 		wrapper.unmount()
 	})
 
 	// Open was "Start and open" here: Start now sits beside it, and a click on the card still starts and opens
 	it('lets who may write start a stopped app, beside an Open it cannot use yet', async () => {
 		const wrapper = await card({ status: 'exited' }, WRITER)
-		expect(entries()).toEqual(['Back up', 'Check then update', 'Containers', 'Logs', 'Open', 'Setting', 'Tips', 'Uninstall'])
+		expect(entries()).toEqual(['Back up', 'Check then update', 'Containers', 'Logs', 'Open', 'Recreate', 'Setting', 'Tips', 'Uninstall'])
 		expect(document.querySelector('[data-open]').disabled).toBe(true)
 		expect(document.querySelector('[data-restart]').disabled).toBe(true)
 		expect(document.querySelector('[data-power]').textContent.trim()).toBe('Start')
@@ -129,7 +130,7 @@ describe('the entries of the app menu, by kind of app and role', () => {
 
 	it('gives an app built from a repository neither the update checks nor the copy', async () => {
 		const wrapper = await card({ before_update: true, built: true, git: { state: 'deployed', new_commits: false, deployed: true } }, OWNER)
-		expect(entries()).toEqual(['Back up', 'Check then update', 'Containers', 'Logs', 'Open', 'Setting', 'Tips', 'Uninstall'])
+		expect(entries()).toEqual(['Back up', 'Check then update', 'Containers', 'Logs', 'Open', 'Recreate', 'Setting', 'Tips', 'Uninstall'])
 		wrapper.unmount()
 	})
 

@@ -1,6 +1,7 @@
 // What each app uses (the stats list of AppManagement, its containers summed per app) and
 // restarting an app, for an account that may manage apps (as AppSection and AppCard do).
 import { reactive } from 'vue'
+import { recreateReason } from '@/components/Apps/groupActions'
 import { createPoller } from '@/components/Stats/poller'
 import { statsApi } from '@/service/stats'
 
@@ -30,12 +31,12 @@ export function usageByApp(raw, normalizeItems) {
 
 /**
  * @param {object} vm a component with $store and $openAPI
- * @returns {object} reactive { items, restarting: Set, error: {} } with start(intervalMs), stop(),
+ * @returns {object} reactive { items, restarting: Set, recreating: Set (the restarting ones that are recreates), error: {} } with start(intervalMs), stop(),
  *   restart(name), onRestartEnd(name), onRestartError(name, message)
  */
 export function createAppUsage(vm) {
 	const owner = Boolean(vm.$store.getters.canWrite)
-	const state = reactive({ items: [], restarting: new Set(), error: {} })
+	const state = reactive({ items: [], restarting: new Set(), recreating: new Set(), error: {} })
 	const RESTART_GIVE_UP_MS = 120000 // no word from the box by then: stop saying Restarting
 	let poller = null
 	const giveUp = new Map() // app → the timer that stops saying Restarting
@@ -44,6 +45,7 @@ export function createAppUsage(vm) {
 		clearTimeout(giveUp.get(name))
 		giveUp.delete(name)
 		state.restarting.delete(name)
+		state.recreating.delete(name)
 	}
 
 	async function read() {
@@ -73,19 +75,22 @@ export function createAppUsage(vm) {
 		visibilityChanged() {
 			poller?.visibilityChanged()
 		},
-		async restart(name) {
+		// status: restart, or recreate (the containers made again from the app's files)
+		async restart(name, status = 'restart') {
 			if (!owner || state.restarting.has(name))
 				return
 			state.restarting.add(name)
+			if (status === 'recreate')
+				state.recreating.add(name)
 			delete state.error[name]
 			try {
-				await vm.$openAPI.appManagement.compose.setComposeAppStatus(name, 'restart')
+				await vm.$openAPI.appManagement.compose.setComposeAppStatus(name, status)
 				// the box may already have said it ended (onRestartEnd) while the request was answered
 				if (state.restarting.has(name))
 					giveUp.set(name, setTimeout(settled, RESTART_GIVE_UP_MS, name))
 			} catch (error) {
 				settled(name)
-				state.error[name] = error?.response?.data?.message || error?.message || 'error'
+				state.error[name] = status === 'recreate' ? recreateReason(error, vm.$t) || 'error' : error?.response?.data?.message || error?.message || 'error'
 			}
 		},
 		onRestartEnd(name) {
