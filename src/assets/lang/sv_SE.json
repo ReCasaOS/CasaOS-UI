@@ -5330,6 +5330,7 @@
   "The download servers answer.": "The download servers answer.",
   "The download servers are slow: the update may take a long time.": "The download servers are slow: the update may take a long time.",
   "The download servers do not answer: the update would fail now.": "The download servers do not answer: the update would fail now.",
+  "The download servers could not be checked.": "The download servers could not be checked.",
   "System files": "System files",
   "System files and {what}": "System files and {what}",
   "The files and folders chosen in System files": "The files and folders chosen in System files",
