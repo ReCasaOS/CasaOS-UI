@@ -58,7 +58,57 @@
 				</button>
 				<p v-if="rowProblem('env', i)" class="help is-danger swarm-service-help">{{ rowProblem('env', i) }}</p>
 			</div>
-			<b-button rounded size="is-small" @click="addEnv">{{ $t('Add a variable') }}</b-button>
+			<b-button class="mb-3" rounded size="is-small" @click="addEnv">{{ $t('Add a variable') }}</b-button>
+
+			<p class="label">{{ $t('Health check') }}</p>
+			<div :aria-label="$t('Health check')" class="swarm-service-choices mb-3" role="radiogroup">
+				<b-radio v-for="(words, kind) in HEALTH_KINDS" :key="kind" v-model="form.health.kind" :native-value="kind">{{ $t(words) }}</b-radio>
+			</div>
+			<template v-if="form.health.kind === 'command'">
+				<b-field :message="$t('Run in the container by its shell; it fails when it ends with an error.')">
+					<b-input v-model="form.health.test" :aria-label="$t('Command of the health check')" placeholder="wget -q --spider http://localhost/" />
+				</b-field>
+				<div class="swarm-service-health">
+					<b-field :label="$t('Every (s)')" custom-class="is-small">
+						<b-input v-model="form.health.interval" inputmode="numeric" placeholder="30" />
+					</b-field>
+					<b-field :label="$t('Wait at most (s)')" custom-class="is-small">
+						<b-input v-model="form.health.timeout" inputmode="numeric" placeholder="30" />
+					</b-field>
+					<b-field :label="$t('Grace at start (s)')" custom-class="is-small">
+						<b-input v-model="form.health.start_period" inputmode="numeric" placeholder="0" />
+					</b-field>
+					<b-field :label="$t('Failures before unhealthy')" custom-class="is-small">
+						<b-input v-model="form.health.retries" inputmode="numeric" placeholder="3" />
+					</b-field>
+				</div>
+				<p class="mb-2 is-size-7 has-text-full-03">{{ $t('Empty: Docker\'s default.') }}</p>
+			</template>
+			<p v-if="fieldText('health')" class="help is-danger mb-2">{{ fieldText('health') }}</p>
+
+			<p class="label mt-3">{{ $t('Limits') }}</p>
+			<div class="swarm-service-limits">
+				<b-field :label="$t('Memory')" :message="fieldText('memory')" :type="fieldType('memory')" custom-class="is-small">
+					<b-input v-model="form.memory" :aria-label="$t('Memory limit')" inputmode="decimal" :placeholder="$t('None')" />
+					<b-select v-model="form.memory_unit" :aria-label="$t('Unit')">
+						<option value="MB">{{ $t('MB') }}</option>
+						<option value="GB">{{ $t('GB') }}</option>
+					</b-select>
+				</b-field>
+				<b-field :label="$t('Cores')" :message="fieldText('cpu')" :type="fieldType('cpu')" custom-class="is-small">
+					<b-input v-model="form.cpu" :aria-label="$t('CPU limit in cores')" inputmode="decimal" :placeholder="$t('None')" />
+				</b-field>
+			</div>
+			<p class="mb-3 is-size-7 has-text-full-03">{{ $t('For each task. Empty: no limit. A task that goes past its memory limit is stopped and started again.') }}</p>
+
+			<!-- a job runs to its end: Docker takes no update order for it -->
+			<template v-if="service && service.mode !== 'job'">
+				<p class="label">{{ $t('Update order') }}</p>
+				<div :aria-label="$t('Update order')" class="swarm-service-choices mb-2" role="radiogroup">
+					<b-radio v-for="(words, order) in ORDERS" :key="order" v-model="form.order" :native-value="order">{{ $t(words) }}</b-radio>
+				</div>
+				<p class="is-size-7 has-text-full-03">{{ $t('New task first: the service keeps running while it changes. Without a health check, a new task counts as ready as soon as it has started, so this does not wait for it to work.') }}</p>
+			</template>
 			<p v-if="unchanged" class="help mt-3">{{ $t('Nothing was changed') }}</p>
 		</section>
 
@@ -70,7 +120,7 @@
 </template>
 
 <script>
-import { checkServiceForm, envRows, imageName, portRows, serviceChanges, serviceRefusal } from './swarmServiceData'
+import { checkServiceForm, cpuForm, envRows, HEALTH_KIND_WORDS, healthForm, imageName, memoryForm, portRows, serviceChanges, serviceRefusal, UPDATE_ORDER_WORDS } from './swarmServiceData'
 
 let next = 0
 const withId = rows => rows.map(row => ({ id: next++, ...row }))
@@ -97,7 +147,14 @@ export default {
 				boxes: [],
 				ports: withId(portRows(s?.ports)),
 				env: withId(envRows(s?.env)),
+				health: healthForm(s?.health),
+				...memoryForm(s?.memory_limit),
+				cpu: cpuForm(s?.cpu_limit),
+				// a job has none to send
+				order: s?.mode === 'job' ? '' : (s?.update_order || 'stop-first'),
 			},
+			HEALTH_KINDS: HEALTH_KIND_WORDS,
+			ORDERS: UPDATE_ORDER_WORDS,
 			problem: null,
 			unchanged: false,
 			error: '',
@@ -171,6 +228,29 @@ export default {
 .swarm-service-help {
 	grid-column: 1 / -1;
 	margin-top: -0.25rem;
+}
+
+.swarm-service-choices {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 0;
+
+	// each choice keeps its words on one line and goes under the other when they do not fit
+	.b-radio {
+		flex: 0 1 auto;
+		white-space: nowrap;
+	}
+}
+
+.swarm-service-health,
+.swarm-service-limits {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+	gap: 0 0.75rem;
+}
+
+.swarm-service-limits {
+	grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
 }
 
 .swarm-service-boxes {

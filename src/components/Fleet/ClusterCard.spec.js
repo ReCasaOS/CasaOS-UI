@@ -30,6 +30,30 @@ describe('the cluster card', () => {
 		wrapper?.unmount()
 	})
 
+	it('shows the Docker of each node, and asks for an update of an old one only', async () => {
+		const node = (id, engine, state = 'ready') => ({ id, role: 'worker', state, availability: 'active', labels: {}, ...(engine === undefined ? {} : { engine }) })
+		fleetApi.swarm.mockResolvedValue(state({
+			boxes: [
+				{ id: 'a', name: 'Home', self: true, online: true, node: node('n-a', '29.10.0') },
+				{ id: 'b', name: 'Shop', online: true, node: node('n-b', '28.5.1', 'down') },
+				{ id: 'c', name: 'Lab', online: true, node: node('n-c', '') },
+				{ id: 'd', name: 'Barn', online: true, node: node('n-d') },
+			],
+			others: [{ ...node('n-x', '29.8.1'), hostname: 'old-server' }],
+		}))
+		await mountCard()
+		const rows = wrapper.findAll('.fleet-row')
+		const old = 'Docker is older than 29.8.2 on this box: update Docker on it'
+		expect(rows[0].text()).toContain('Docker 29.10.0')
+		expect(rows[0].text()).not.toContain(old)
+		expect(rows[1].text()).toContain('Docker 28.5.1')
+		expect(rows[1].text()).toContain(old)
+		expect(rows[1].text()).toContain('Node down')
+		expect(rows[2].text()).not.toContain('Docker')
+		expect(rows[3].text()).not.toContain('Docker')
+		expect(rows[4].text()).toContain(old)
+	})
+
 	it('shows nothing on a core before clusters', async () => {
 		fleetApi.swarm.mockRejectedValue(failure(404, 'not found'))
 		await mountCard()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressProblem, checkLabels, clusterOn, currentManagers, keyProblem, managerCandidates, managersValid, nodeTone, reasonText, refusalText, SWARM_REASON_WORDS } from './swarmData'
+import { addressProblem, checkLabels, clusterOn, currentManagers, dockerOld, keyProblem, managerCandidates, managersValid, MIN_DOCKER, nodeTone, reasonText, refusalText, SWARM_REASON_WORDS, SWARM_STATE_WORDS } from './swarmData'
 
 const t = (key, params) => (params ? `${key}|${JSON.stringify(params)}` : key)
 const rows = (...pairs) => pairs.map(([key, value = '']) => ({ key, value }))
@@ -42,6 +42,22 @@ describe('the state of a node', () => {
 		expect(clusterOn({ on: true })).toBe(true)
 		expect(clusterOn({ on: false })).toBe(false)
 		expect(clusterOn(null)).toBe(false)
+	})
+})
+
+describe('the Docker of a node', () => {
+	it('is old under the line, compared number by number', () => {
+		expect(MIN_DOCKER).toBe('29.8.2')
+		expect(['29.8.1', '28.5.1', '29.7.9', '9.99.99', '24.0.7+dfsg1', 'v29.8.1'].map(v => dockerOld(v))).toEqual([true, true, true, true, true, true])
+		expect(['29.8.2', '29.10.0', '29.8.10', '30.0', '29.8.2+dfsg1', '29.9.0-rc.1'].map(v => dockerOld(v))).toEqual([false, false, false, false, false, false])
+	})
+
+	it('is not old when its version is unknown', () => {
+		expect(['', undefined, null, 'dev', 'master-dockerproject'].map(v => dockerOld(v))).toEqual([false, false, false, false, false])
+	})
+
+	it('has its own state words, apart from a download\'s or an app\'s', () => {
+		expect(SWARM_STATE_WORDS).toEqual({ ready: 'Node ready', down: 'Node down', unknown: 'Node state unknown', disconnected: 'Node disconnected' })
 	})
 })
 

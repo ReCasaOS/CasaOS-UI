@@ -44,7 +44,9 @@
 					</span>
 					<div class="fleet-row-actions">
 						<b-button :aria-expanded="String(!!open[service.id])" rounded size="is-small" @click="toggle(service.id)">{{ $t('Tasks') }} ({{ lines(service).length }})</b-button>
+						<b-button rounded size="is-small" @click="openLogs(service)">{{ $t('Logs') }}</b-button>
 						<b-button :disabled="!!busy" rounded size="is-small" @click="openChange(service)">{{ $t('Change') }}</b-button>
+						<b-button :disabled="!!busy" :loading="busy === `rebalance:${service.id}`" rounded size="is-small" @click="confirmRebalance(service)">{{ $t('Rebalance') }}</b-button>
 						<b-button v-if="service.can_rollback" :disabled="!!busy" :loading="busy === `rollback:${service.id}`" rounded size="is-small" @click="confirmRollback(service)">{{ $t('Roll back') }}</b-button>
 						<b-button :disabled="!!busy" :loading="busy === `remove:${service.id}`" outlined rounded size="is-small" type="is-danger" @click="confirmRemove(service)">{{ $t('Remove') }}</b-button>
 					</div>
@@ -61,6 +63,18 @@
 					<template v-else-if="service.constraints?.length">
 						<dt>{{ $t('Placement') }}</dt>
 						<dd>{{ service.constraints.join(', ') }}</dd>
+					</template>
+					<template v-if="service.update_order && service.mode !== 'job'">
+						<dt>{{ $t('Update order') }}</dt>
+						<dd>{{ word(ORDERS, service.update_order) }}</dd>
+					</template>
+					<template v-if="service.memory_limit || service.cpu_limit">
+						<dt>{{ $t('Limits') }}</dt>
+						<dd>{{ limitText(service) }}</dd>
+					</template>
+					<template v-if="service.health">
+						<dt>{{ $t('Health check') }}</dt>
+						<dd :class="{ 'fleet-service-health': service.health.test !== 'NONE' }">{{ service.health.test === 'NONE' ? $t('Turned off for this service') : service.health.test }}</dd>
 					</template>
 					<template v-if="service.update_message && service.update_state !== 'completed'">
 						<dt>{{ $t('Last update') }}</dt>
@@ -84,7 +98,8 @@
 <script>
 import { createPoller } from '@/components/Stats/poller'
 import { fleetApi } from '@/service/fleet'
-import { boxChoices, boxNames, gateReason, groupServices, imageName, portText, SERVICE_MODE_WORDS, SERVICE_REASON_WORDS, serviceRefusal, TASK_STATE_WORDS, taskLines, taskTone, UPDATE_STATE_WORDS } from './swarmServiceData'
+import SwarmLogsDialog from './SwarmLogsDialog.vue'
+import { boxChoices, boxNames, gateReason, groupServices, imageName, memoryText, portText, SERVICE_MODE_WORDS, SERVICE_REASON_WORDS, serviceRefusal, TASK_STATE_WORDS, taskLines, taskTone, UPDATE_ORDER_WORDS, UPDATE_STATE_WORDS } from './swarmServiceData'
 import SwarmServiceDialog from './SwarmServiceDialog.vue'
 import SwarmStackDialog from './SwarmStackDialog.vue'
 
@@ -102,7 +117,7 @@ export default {
 			gate: '',
 			// an AppManagement without these routes
 			older: false,
-			// what runs now: `remove:${id}`, `rollback:${id}`, `stack:${name}`
+			// what runs now: `remove:${id}`, `rollback:${id}`, `rebalance:${id}`, `stack:${name}`
 			busy: '',
 			error: '',
 			readError: '',
@@ -116,6 +131,7 @@ export default {
 			MODES: SERVICE_MODE_WORDS,
 			STATES: TASK_STATE_WORDS,
 			UPDATES: UPDATE_STATE_WORDS,
+			ORDERS: UPDATE_ORDER_WORDS,
 		}
 	},
 	computed: {
@@ -148,6 +164,17 @@ export default {
 		},
 		failing(service) {
 			return taskLines(service).some(t => t.error)
+		},
+		// "512 MB · 0.5 cores"
+		limitText(service) {
+			const parts = []
+			if (service.memory_limit) {
+				parts.push(memoryText(service.memory_limit, this.$t))
+			}
+			if (service.cpu_limit) {
+				parts.push(this.$t('{n} cores', { n: +service.cpu_limit.toFixed(3) }))
+			}
+			return parts.join(' · ')
 		},
 		toggle(id) {
 			this.open = { ...this.open, [id]: !this.open[id] }
@@ -239,6 +266,21 @@ export default {
 				onConfirm: () => this.write(`rollback:${service.id}`, () => fleetApi.rollbackSwarmService(service.id), { title: this.$t('Docker says'), pick: data => data?.warnings }),
 			})
 		},
+		confirmRebalance(service) {
+			this.$buefy.dialog.confirm({
+				title: this.$t('Rebalance {name}?', { name: service.name }),
+				message: this.$t('Its tasks restart, one after another, and are placed again on the boxes the cluster has now.'),
+				confirmText: this.$t('Rebalance'),
+				type: 'is-primary',
+				hasIcon: true,
+				cancelText: this.$t('Cancel'),
+				focusOn: 'cancel',
+				onConfirm: () => this.write(`rebalance:${service.id}`, () => fleetApi.rebalanceSwarmService(service.id), { title: this.$t('Docker says'), pick: data => data?.warnings }),
+			})
+		},
+		openLogs(service) {
+			this.openDialog(SwarmLogsDialog, { service })
+		},
 		// a dialog's call: the list is read again after it, and its warnings shown
 		dialogDone(data) {
 			this.generation++
@@ -313,6 +355,11 @@ export default {
 	.fleet-toolbar-gap {
 		flex-grow: 1;
 	}
+}
+
+.fleet-service-health {
+	font-family: monospace;
+	overflow-wrap: anywhere;
 }
 
 .fleet-service + .fleet-service {

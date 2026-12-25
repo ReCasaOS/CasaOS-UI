@@ -5,6 +5,7 @@ import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '@/plugins/i18n'
 import { fleetApi } from '@/service/fleet'
+import SwarmLogsDialog from './SwarmLogsDialog.vue'
 import SwarmServiceDialog from './SwarmServiceDialog.vue'
 import SwarmServices from './SwarmServices.vue'
 import SwarmStackDialog from './SwarmStackDialog.vue'
@@ -19,6 +20,8 @@ vi.mock('@/service/fleet', () => ({
 		createSwarmService: vi.fn(),
 		updateSwarmService: vi.fn(),
 		deploySwarmStack: vi.fn(),
+		swarmServiceLogs: vi.fn(),
+		rebalanceSwarmService: vi.fn(),
 	},
 }))
 
@@ -124,6 +127,88 @@ describe('the services of the cluster', () => {
 		expect(fleetApi.rollbackSwarmService).toHaveBeenCalledWith('s3')
 		expect(wrapper.text()).toContain('There is no earlier version to go back to')
 	})
+
+	it('shows the update order, the limits and the health check when set', async () => {
+		const tuned = { ...web, update_order: 'start-first', memory_limit: 512 * 1024 * 1024, cpu_limit: 0.5, health: { test: 'curl -f http://localhost/', interval: 30, timeout: 0, start_period: 0, retries: 3 } }
+		const off = { ...db, update_order: 'stop-first', health: { test: 'NONE', interval: 0, timeout: 0, start_period: 0, retries: 0 }, memory_limit: 0, cpu_limit: 0 }
+		fleetApi.swarmServices.mockResolvedValue(answer({ services: [tuned, off, whoami] }))
+		await mountIt()
+		const [first, second, third] = ['shop_web', 'shop_db', 'whoami'].map(name => wrapper.find(`article[aria-label="${name}"]`).text())
+		expect(first).toContain('New task first')
+		expect(first).toContain('512 MB · 0.5 cores')
+		expect(first).toContain('curl -f http://localhost/')
+		expect(second).toContain('Old task stopped first')
+		expect(second).toContain('Turned off for this service')
+		expect(second).not.toContain('Limits')
+		// an older list without these fields shows none of them
+		expect(third).not.toContain('Update order')
+		expect(third).not.toContain('Health check')
+	})
+
+	it('rebalances after saying the tasks restart', async () => {
+		fleetApi.swarmServices.mockResolvedValue(answer({ services: [web] }))
+		fleetApi.rebalanceSwarmService.mockResolvedValue(answer({ id: 's1', warnings: ['image could not be accessed'] }))
+		await mountIt()
+		await button('Rebalance').trigger('click')
+		expect(document.querySelector('.dialog').textContent).toContain('Its tasks restart, one after another')
+		expect(fleetApi.rebalanceSwarmService).not.toHaveBeenCalled()
+		dialogButton('Rebalance').click()
+		await flushPromises()
+		expect(fleetApi.rebalanceSwarmService).toHaveBeenCalledWith('s1')
+		expect(wrapper.text()).toContain('image could not be accessed')
+	})
+})
+
+describe('the logs dialog', () => {
+	beforeEach(() => {
+		vi.clearAllMocks()
+	})
+
+	const line = (fields = {}) => ({ time: '2026-12-25T09:00:00Z', node_id: 'n-a', box_id: 'a', box_name: 'Home', task_id: 't1', stream: 'stdout', text: 'ready', ...fields })
+
+	it('shows each line with its box, and stderr and Docker\'s own lines apart', async () => {
+		fleetApi.swarmServiceLogs.mockResolvedValue(answer({ lines: [line({ stream: 'error', time: '', box_name: '', node_id: '', text: 'node n-c is not available' }), line(), line({ stream: 'stderr', box_name: '', node_id: 'n-b0123456789abcdef', text: 'oops' })], complete: false, truncated: false }))
+		const dialog = mountDialog(SwarmLogsDialog, { service: web })
+		await flushPromises()
+		expect(fleetApi.swarmServiceLogs).toHaveBeenCalledWith('s1', 200)
+		const items = dialog.findAll('.swarm-logs li')
+		expect(items.map(i => i.classes().find(c => c.startsWith('is-')))).toEqual(['is-error', 'is-stdout', 'is-stderr'])
+		expect(items[0].text()).toContain('Docker')
+		expect(items[1].text()).toContain('Home')
+		expect(items[1].find('time').attributes('datetime')).toBe('2026-12-25T09:00:00Z')
+		expect(items[2].text()).toContain('n-b012345678')
+		expect(items[2].text()).toContain('stderr')
+		expect(dialog.text()).toContain('Not every box answered in time')
+		expect(dialog.text()).not.toContain('too big')
+	})
+
+	it('reads again with the count chosen and on Refresh, and keeps only the last answer', async () => {
+		let release
+		fleetApi.swarmServiceLogs.mockResolvedValueOnce(answer({ lines: [], complete: true, truncated: true }))
+		const dialog = mountDialog(SwarmLogsDialog, { service: web })
+		await flushPromises()
+		expect(dialog.text()).toContain('No line yet')
+		expect(dialog.text()).toContain('too big to read whole')
+		fleetApi.swarmServiceLogs.mockReturnValueOnce(new Promise((resolve) => {
+			release = resolve
+		}))
+		fleetApi.swarmServiceLogs.mockResolvedValueOnce(answer({ lines: [line({ text: 'newest' })], complete: true, truncated: false }))
+		await dialog.find('select').setValue('1000')
+		await button('Refresh', dialog).trigger('click')
+		await flushPromises()
+		release(answer({ lines: [line({ text: 'stale' })], complete: true, truncated: false }))
+		await flushPromises()
+		expect(fleetApi.swarmServiceLogs.mock.calls.map(c => c[1])).toEqual([200, 1000, 1000])
+		expect(dialog.text()).toContain('newest')
+		expect(dialog.text()).not.toContain('stale')
+	})
+
+	it('says a refusal in words', async () => {
+		fleetApi.swarmServiceLogs.mockRejectedValue(failure(504, { message: 'the cluster did not answer in time', data: { reason: 'timeout' } }))
+		const dialog = mountDialog(SwarmLogsDialog, { service: web })
+		await flushPromises()
+		expect(dialog.text()).toContain('No answer in time')
+	})
 })
 
 describe('the service dialog', () => {
@@ -154,6 +239,48 @@ describe('the service dialog', () => {
 		await flushPromises()
 		expect(save).toHaveBeenCalledWith({ replicas: 4 })
 		expect(dialog.emitted('close')).toBeTruthy()
+	})
+
+	it('offers no update order for a job, and sends none', async () => {
+		const save = vi.fn().mockResolvedValue()
+		const dialog = mountDialog(SwarmServiceDialog, { service: { ...web, mode: 'job', update_order: 'stop-first' }, save })
+		expect(dialog.text()).not.toContain('Update order')
+		await dialog.find('input[aria-label="CPU limit in cores"]').setValue('1')
+		await button('Save', dialog).trigger('click')
+		await flushPromises()
+		expect(save).toHaveBeenCalledWith({ cpu_limit: 1 })
+	})
+
+	it('creates with a health check and limits typed in MB and cores', async () => {
+		const save = vi.fn().mockResolvedValue()
+		const dialog = mountDialog(SwarmServiceDialog, { boxes: [], save })
+		const inputs = dialog.findAll('input')
+		await inputs[0].setValue('web')
+		await inputs[1].setValue('nginx:1.27')
+		expect(dialog.text()).not.toContain('Update order')
+		await dialog.find('input[type="radio"][value="command"]').setValue(true)
+		await dialog.find('input[aria-label="Command of the health check"]').setValue('wget -q --spider http://localhost/')
+		await dialog.find('input[placeholder="3"]').setValue('2')
+		await dialog.find('input[aria-label="Memory limit"]').setValue('256')
+		await dialog.find('input[aria-label="CPU limit in cores"]').setValue('0,5')
+		await button('Create', dialog).trigger('click')
+		await flushPromises()
+		expect(save).toHaveBeenCalledWith({ name: 'web', image: 'nginx:1.27', mode: 'replicated', replicas: 1, health: { test: 'wget -q --spider http://localhost/', interval: 0, timeout: 0, start_period: 0, retries: 2 }, memory_limit: 256 * 1024 * 1024, cpu_limit: 0.5 })
+	})
+
+	it('takes a health check and a limit off, and changes the order, with the word on start-first', async () => {
+		const save = vi.fn().mockRejectedValueOnce(failure(409, { message: 'x', data: { reason: 'host_port' } })).mockResolvedValue()
+		const service = { ...web, update_order: 'stop-first', health: { test: 'true', interval: 0, timeout: 0, start_period: 0, retries: 0 }, memory_limit: 1024 * 1024 * 1024, cpu_limit: 0 }
+		const dialog = mountDialog(SwarmServiceDialog, { service, save })
+		expect(dialog.find('input[aria-label="Memory limit"]').element.value).toBe('1')
+		expect(dialog.text()).toContain('Without a health check, a new task counts as ready as soon as it has started')
+		await dialog.find('input[type="radio"][value="image"]').setValue(true)
+		await dialog.find('input[aria-label="Memory limit"]').setValue('')
+		await dialog.find('input[type="radio"][value="start-first"]').setValue(true)
+		await button('Save', dialog).trigger('click')
+		await flushPromises()
+		expect(save).toHaveBeenCalledWith({ health: { test: '', interval: 0, timeout: 0, start_period: 0, retries: 0 }, memory_limit: 0, update_order: 'start-first' })
+		expect(dialog.text()).toContain('the old task has to stop first')
 	})
 })
 

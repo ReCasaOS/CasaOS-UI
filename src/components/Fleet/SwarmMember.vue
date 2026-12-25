@@ -24,7 +24,7 @@
 <script>
 import { createPoller } from '@/components/Stats/poller'
 import { fleetApi } from '@/service/fleet'
-import { reasonText, refusalText, SWARM_ROLE_WORDS, SWARM_STATE_WORDS } from './swarmData'
+import { reasonText, refusalText, SWARM_MEMBER_STATE_WORDS, SWARM_ROLE_WORDS } from './swarmData'
 
 export default {
 	name: 'SwarmMember',
@@ -44,7 +44,7 @@ export default {
 				return this.$t('Accepted. The master has not joined this box to the cluster yet.')
 			}
 			const role = this.$t(SWARM_ROLE_WORDS[v.manager ? 'manager' : 'worker'])
-			const state = SWARM_STATE_WORDS[v.state] ? this.$t(SWARM_STATE_WORDS[v.state]) : String(v.state || '')
+			const state = SWARM_MEMBER_STATE_WORDS[v.state] ? this.$t(SWARM_MEMBER_STATE_WORDS[v.state]) : String(v.state || '')
 			return this.$t('In the cluster as a {role} ({state})', { role: role.toLowerCase(), state: state.toLowerCase() })
 		},
 	},

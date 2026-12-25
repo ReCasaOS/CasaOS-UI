@@ -5,6 +5,10 @@
 const ok = data => ({ status: 200, body: { success: 200, message: 'ok', data } })
 const refuse = (status, message, reason) => ({ status, body: { success: status, message, ...(reason ? { data: { reason } } : {}) } })
 
+// each node's Docker Engine: Home past the line (29.10.0 is newer than 29.8.2 by numbers, older by text), Shop
+// below it, Lab with a distribution suffix, and the node that is no box unknown
+const ENGINES = { 'Home': '29.10.0', 'Shop': '28.5.1', 'Lab': '29.8.2+dfsg1', 'old-server': '' }
+
 function node(id, hostname, role, extra = {}) {
 	return {
 		id,
@@ -16,6 +20,7 @@ function node(id, hostname, role, extra = {}) {
 		arch: 'amd64',
 		leader: false,
 		reachability: '',
+		engine: ENGINES[hostname] ?? '29.8.2',
 		labels: {},
 		system_labels: { 'recasaos.box.id': id, 'recasaos.box.name': hostname, 'recasaos.arch': 'amd64' },
 		...extra,
