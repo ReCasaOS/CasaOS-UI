@@ -12,7 +12,7 @@ const fr = JSON.parse(read(lang('fr_FR.json')))
 const pt = JSON.parse(read(lang('pt_BR.json')))
 
 // words that are the same in French
-const SAME = ['Version', 'Boxes', 'Box', 'Applications', 'Actions', 'ReCasaOS', 'OS', 'Destination', 'Journal', 'Cluster', '{n} min', '{h} h {m} min']
+const SAME = ['Version', 'Boxes', 'Box', 'Services', 'Service', 'Image', 'Copies', 'Variables', 'Stack {name}', 'Applications', 'Actions', 'ReCasaOS', 'OS', 'Destination', 'Journal', 'Cluster', '{n} min', '{h} h {m} min']
 
 const sources = [
 	...readdirSync(folder).filter(f => /\.(?:vue|js)$/.test(f) && !f.endsWith('.spec.js')).map(f => join(folder, f)),

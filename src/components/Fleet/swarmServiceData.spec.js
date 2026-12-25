@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest'
+import { boxChoices, boxNames, checkPorts, checkServiceForm, gateReason, groupServices, portText, serviceChanges, serviceRefusal, stackProblem, taskLines, taskTone } from './swarmServiceData'
+
+const t = key => `«${key}»`
+const failure = (status, data) => Object.assign(new Error(String(status)), { response: { status, data } })
+const form = fields => ({ name: 'web', image: 'nginx', mode: 'replicated', replicas: '2', boxes: [], ports: [], env: [], ...fields })
+
+describe('the data of the cluster\'s services', () => {
+	it('tells a gate refusal from any other', () => {
+		expect(gateReason(failure(409, { data: { reason: 'not_manager' } }))).toBe('not_manager')
+		expect(gateReason(failure(503, { data: { reason: 'docker_missing' } }))).toBe('docker_missing')
+		expect(gateReason(failure(409, { data: { reason: 'conflict' } }))).toBe('')
+		expect(gateReason(new Error('network'))).toBe('')
+	})
+
+	it('words a refusal by its reason, then its status, then AppManagement\'s own sentence', () => {
+		expect(serviceRefusal(failure(409, { data: { reason: 'no_previous_spec' } }), t)).toBe('«There is no earlier version to go back to»')
+		expect(serviceRefusal(failure(403, { message: 'only the owner can do this' }), t)).toBe('«Only the owner can do this»')
+		expect(serviceRefusal(failure(404, { message: 'service x not found' }), t)).toBe('«It is no longer there: the list is read again»')
+		expect(serviceRefusal(failure(400, { message: 'image is required' }), t)).toBe('image is required')
+		expect(serviceRefusal(failure(409, { message: 'newer', data: { reason: 'brand_new' } }), t)).toBe('newer')
+	})
+
+	it('groups by stack, stacks by name, the services of no stack last', () => {
+		const groups = groupServices([{ name: 'a', stack: '' }, { name: 'z_web', stack: 'z' }, { name: 'b_db', stack: 'b' }])
+		expect(groups.map(g => [g.stack, g.services.map(s => s.name)])).toEqual([['b', ['b_db']], ['z', ['z_web']], ['', ['a']]])
+		expect(groupServices(null)).toEqual([])
+	})
+
+	it('shows the current task of each slot and the error of the one it replaced', () => {
+		const lines = taskLines({
+			tasks: [
+				{ id: 'old', slot: 1, node_id: 'n1', box_name: 'Home', state: 'failed', desired_state: 'shutdown', error: 'exit 1', updated_at: '2026-12-25T09:01:00Z' },
+				{ id: 'older', slot: 1, node_id: 'n1', box_name: 'Home', state: 'failed', desired_state: 'shutdown', error: 'exit 1', updated_at: '2026-12-25T09:00:00Z' },
+				{ id: 'now', slot: 1, node_id: 'n1', box_name: 'Home', state: 'starting', desired_state: 'running', error: '', updated_at: '2026-12-25T09:02:00Z' },
+				{ id: 'two', slot: 2, node_id: 'n2', box_name: '', state: 'running', desired_state: 'running', error: '', updated_at: '2026-12-25T09:00:00Z' },
+				// a slot scaled away: nothing to show
+				{ id: 'gone', slot: 3, node_id: 'n2', box_name: 'Shop', state: 'shutdown', desired_state: 'shutdown', error: '', updated_at: '2026-12-25T09:00:00Z' },
+			],
+		})
+		expect(lines.map(l => [l.id, l.current, l.where])).toEqual([['now', true, 'Home'], ['old', false, 'Home'], ['two', true, 'n2']])
+	})
+
+	it('keeps a failure that nothing replaced, and a global service\'s tasks per node', () => {
+		expect(taskLines({ tasks: [{ id: 'x', slot: 1, node_id: 'n1', state: 'rejected', desired_state: 'shutdown', error: 'no such image', updated_at: 'b' }] }).map(l => l.id)).toEqual(['x'])
+		const global = taskLines({ tasks: [{ id: 'a', slot: 0, node_id: 'n1', box_name: 'Home', state: 'running', desired_state: 'running' }, { id: 'b', slot: 0, node_id: 'n2', box_name: 'Shop', state: 'pending', desired_state: 'running' }] })
+		expect(global.map(l => l.id)).toEqual(['a', 'b'])
+	})
+
+	it('words ports and tones', () => {
+		expect(portText({ published: 8080, target: 80, protocol: 'tcp', mode: 'ingress' })).toBe('8080:80/tcp')
+		expect(portText({ published: 53, target: 53, protocol: 'udp', mode: 'host' })).toBe('53:53/udp (host)')
+		expect([taskTone('running'), taskTone('failed'), taskTone('pending'), taskTone('shutdown')]).toEqual(['is-success', 'is-danger', 'is-warning', ''])
+	})
+
+	it('offers the nodes of the cluster as boxes, a master that is no box by its node id', () => {
+		const swarm = { boxes: [{ id: '', name: 'Master', node: { id: 'n0' } }, { id: 'b', name: 'Shop', node: { id: 'n1' } }, { id: 'c', name: 'Cabin', node: null }], others: [{ id: 'n9', hostname: 'old' }] }
+		expect(boxChoices(swarm)).toEqual([{ value: 'n0', name: 'Master' }, { value: 'b', name: 'Shop' }, { value: 'n9', name: 'old' }])
+		expect(boxNames(['b', 'zz'], swarm)).toEqual(['Shop', 'zz'])
+	})
+
+	it('checks the ports: blank rows ignored, an empty published port left to Docker, twice refused', () => {
+		expect(checkPorts([{ published: '', target: '80', protocol: 'tcp' }, { published: '', target: '' }])).toEqual({ ports: [{ target: 80, protocol: 'tcp', mode: 'ingress' }] })
+		expect(checkPorts([{ published: '8080', target: '70000' }]).problem.index).toBe(0)
+		expect(checkPorts([{ published: '80', target: '80', protocol: 'tcp' }, { published: '80', target: '81', protocol: 'tcp' }]).problem).toEqual({ index: 1, text: expect.stringContaining('twice') })
+		expect(checkPorts([{ published: '80', target: '80', protocol: 'tcp' }, { published: '80', target: '80', protocol: 'udp' }]).ports).toHaveLength(2)
+	})
+
+	it('builds the create body: no replicas for a global service, nothing empty sent', () => {
+		expect(checkServiceForm(form())).toEqual({ body: { name: 'web', image: 'nginx', mode: 'replicated', replicas: 2 } })
+		expect(checkServiceForm(form({ mode: 'global', boxes: ['a', 'b'], env: [{ key: 'TZ', value: 'UTC' }] }))).toEqual({ body: { name: 'web', image: 'nginx', mode: 'global', boxes: ['a', 'b'], env: { TZ: 'UTC' } } })
+		expect(checkServiceForm(form({ name: '-x' })).problem.field).toBe('name')
+		expect(checkServiceForm(form({ image: ' ' })).problem.field).toBe('image')
+		expect(checkServiceForm(form({ replicas: '1.5' })).problem.field).toBe('replicas')
+		expect(checkServiceForm(form({ env: [{ key: '1A', value: '' }] })).problem).toMatchObject({ field: 'env', index: 0 })
+	})
+
+	it('sends only what changed, so that the ports Docker chose are not pinned', () => {
+		const service = { image: 'nginx:1', mode: 'replicated', replicas: 2, ports: [{ published: 30000, target: 80, protocol: 'tcp', mode: 'ingress' }], env: { A: '1' } }
+		const same = { image: 'nginx:1', replicas: '2', ports: [{ published: '30000', target: '80', protocol: 'tcp', mode: 'ingress' }], env: [{ key: 'A', value: '1' }] }
+		expect(serviceChanges(service, same)).toEqual({ body: {} })
+		expect(serviceChanges(service, { ...same, replicas: '3' })).toEqual({ body: { replicas: 3 } })
+		expect(serviceChanges(service, { ...same, image: 'nginx:2', env: [] })).toEqual({ body: { image: 'nginx:2', env: {} } })
+		expect(serviceChanges({ ...service, mode: 'global' }, { ...same, replicas: '9' })).toEqual({ body: {} })
+	})
+
+	it('checks a stack\'s name (lowercase only) and file', () => {
+		expect(stackProblem('Shop', 'services:').field).toBe('name')
+		expect(stackProblem('shop', ' ').field).toBe('file')
+		expect(stackProblem('shop', 'services:')).toBeNull()
+	})
+})

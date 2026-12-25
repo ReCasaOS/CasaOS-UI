@@ -1,4 +1,5 @@
 import { SWARM_WORDS } from './swarmData'
+import { SERVICE_WORDS } from './swarmServiceData'
 
 // The words the tabs pick by a value a box sends (language-file keys), kept here so that the keys' test sees them.
 
@@ -82,6 +83,7 @@ export const ACTION_WORDS = {
 
 export const FLEET_WORDS = [
 	...SWARM_WORDS,
+	...SERVICE_WORDS,
 	...Object.values(STATE_WORDS),
 	...Object.values(VM_STATE_WORDS),
 	...Object.values(AUTO_WORDS),

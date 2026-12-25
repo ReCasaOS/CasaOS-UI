@@ -192,6 +192,7 @@
 			</div>
 
 			<cluster-card @state="cluster = $event" />
+			<swarm-services v-if="clusterOn(cluster)" :cluster="cluster" />
 		</template>
 	</div>
 </template>
@@ -210,6 +211,7 @@ import { forgetFleet } from './entry'
 import { backupNotes, BOX_FILTERS, filterBoxes, fleetNotes, fleetSummary, overviewRow, sortBoxes } from './fleetData'
 import { SUPPORT_WORDS } from './fleetWords'
 import { clusterOn } from './swarmData'
+import SwarmServices from './SwarmServices.vue'
 import tabMixin from './tabMixin'
 
 const DISMISSED = 'fleet-notes-dismissed'
@@ -225,7 +227,7 @@ function readDismissed() {
 
 export default {
 	name: 'OverviewTab',
-	components: { ClusterCard },
+	components: { ClusterCard, SwarmServices },
 	mixins: [tabMixin],
 	data() {
 		return {
@@ -304,6 +306,7 @@ export default {
 		}, () => {})
 	},
 	methods: {
+		clusterOn,
 		build(box, answers) {
 			return overviewRow(box, answers, this.rows.find(r => r.key === box.id))
 		},

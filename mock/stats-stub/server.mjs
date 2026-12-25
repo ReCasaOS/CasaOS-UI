@@ -12,6 +12,7 @@
 //   GET /__stub/alerts?on=1   puts 2 active alerts on one container (on=0 takes them off)
 //   GET /__stub/fleet?on=1    makes this box a master of three (fleet.js); without ?on, lists the power calls it took
 //                             &old=1 a core without clusters, &member=1 a member of a fleet, &docker=down|slow Docker gone or slow (swarm.js)
+//                             &gate=podman|not_manager|docker_missing|old the cluster's services refused (swarm-services.js)
 import { Buffer } from 'node:buffer'
 import { readFileSync } from 'node:fs'
 import { createServer, request } from 'node:http'
@@ -69,6 +70,11 @@ const server = createServer((req, res) => {
 			options.swarmOld = url.searchParams.get('old') === '1'
 			options.fleetMember = url.searchParams.get('member') === '1'
 			options.swarm = undefined
+			options.services = undefined
+		}
+		// swarm-services.js: what AppManagement's gate refuses (podman, not_manager, docker_missing, old); empty lifts it
+		if (url.searchParams.has('gate')) {
+			options.servicesGate = url.searchParams.get('gate')
 		}
 		// Docker of a box: up, down (the socket is gone) or slow; given alone it keeps the cluster as it is
 		if (url.searchParams.has('docker') || url.searchParams.has('on')) {

@@ -68,6 +68,15 @@ export const fleetApi = {
 	removeSwarmNode: id => instance.delete(`/v1/fleet/swarm/nodes/${encodeURIComponent(id)}`, { timeout: SWARM_MS }),
 	setSwarmLabels: (id, labels) => instance.put(`/v1/fleet/swarm/nodes/${encodeURIComponent(id)}/labels`, { labels }),
 	setSwarmManagers: boxes => instance.put('/v1/fleet/swarm/managers', { boxes }, { timeout: SWARM_MS }),
+	// the services of the cluster, on the master's own AppManagement (owner only; 409/503 + data.reason when this box manages no cluster)
+	swarmServices: () => instance.get('/v2/app_management/swarm/services'),
+	createSwarmService: form => instance.post('/v2/app_management/swarm/services', form, { timeout: SWARM_MS }),
+	// only the fields given change; env and ports replace the whole list
+	updateSwarmService: (id, fields) => instance.put(`/v2/app_management/swarm/services/${encodeURIComponent(id)}`, fields, { timeout: SWARM_MS }),
+	rollbackSwarmService: id => instance.post(`/v2/app_management/swarm/services/${encodeURIComponent(id)}/rollback`, null, { timeout: SWARM_MS }),
+	removeSwarmService: id => instance.delete(`/v2/app_management/swarm/services/${encodeURIComponent(id)}`, { timeout: SWARM_MS }),
+	deploySwarmStack: (name, file) => instance.post('/v2/app_management/swarm/stacks', { name, file }, { timeout: SWARM_MS }),
+	removeSwarmStack: name => instance.delete(`/v2/app_management/swarm/stacks/${encodeURIComponent(name)}`, { timeout: SWARM_MS }),
 	// on a member itself: its acceptance of the cluster
 	memberSwarm: () => instance.get('/v1/fleet/member/swarm'),
 	acceptSwarm: () => instance.put('/v1/fleet/member/swarm', { accept: true }, { timeout: SWARM_MS }),
