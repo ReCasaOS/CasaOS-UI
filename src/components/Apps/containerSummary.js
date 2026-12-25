@@ -223,3 +223,34 @@ export function containerActions(row) {
 		{ action: 'restart', icon: 'restart', label: 'Restart' },
 	]
 }
+
+// "1,5" and whether the language says it in the singular; an allocation of 0.1 + 0.2 reads 0,3
+export function countText(value, locale, digits = 2) {
+	const options = { maximumFractionDigits: digits }
+	// an interface language Intl does not know is written in English
+	const known = Intl.NumberFormat.supportedLocalesOf(locale || []).length ? locale : 'en'
+	return { text: new Intl.NumberFormat(known, options).format(value), one: new Intl.PluralRules(known, options).select(value) === 'one' }
+}
+
+// "2.1 cores", "1,9 cœur": one decimal at most, singular or plural as the language counts it.
+// A load that one decimal would write 0 is not none: "less than 0.1 core".
+export function coresText(value, t, locale) {
+	if (value > 0 && Number(value.toFixed(1)) === 0)
+		return t('less than {count} core', { count: countText(0.1, locale, 1).text })
+	const { text, one } = countText(value, locale, 1)
+	return t(one ? '{count} core' : '{count} cores', { count: text })
+}
+
+// how long a container has run, or how long ago it stopped: the `age` of one of containerRows' rows, in words
+export function ageText(age, t) {
+	if (!age)
+		return ''
+	if (age.text)
+		return age.text
+	const min = Math.floor((age.since ?? age.ago) / 60)
+	if (min < 1)
+		return t('just now')
+	const [unit, n] = min < 60 ? [0, min] : min < 48 * 60 ? [1, Math.floor(min / 60)] : [2, Math.floor(min / 1440)]
+	const keys = age.since === undefined ? ['{n} min ago', '{n} h ago', '{n} d ago'] : ['since {n} min', 'since {n} h', 'since {n} d']
+	return t(keys[unit], { n })
+}

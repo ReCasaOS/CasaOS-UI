@@ -14,67 +14,65 @@
 			</div>
 
 			<div class="fleet-filters">
+				<b-checkbox :disabled="!actionableOf(sorted).length" :model-value="allChecked(sorted)" @update:model-value="toggleAll(sorted)">{{ $t('Select all') }}</b-checkbox>
+				<span class="fleet-toolbar-gap"></span>
 				<input v-model="search" :aria-label="$t('Search')" :placeholder="$t('Search')" class="input is-small fleet-search" type="search">
 			</div>
 
-			<b-table :checked-rows="checkedRows"
-				:custom-is-checked="sameRow"
-				:data="sorted"
-				:is-row-checkable="row => row.actionable"
-				:loading="loading"
-				:mobile-cards="false"
-				checkable
-				class="is-size-7"
-				custom-row-key="key"
-				@update:checked-rows="checkedRows = $event">
-				<b-table-column v-slot="{ row }" :label="$t('Box')" field="name">
-					<span class="has-text-weight-medium">{{ row.name }}</span>
-					<div v-if="!row.online" class="has-text-full-03">{{ $t('Offline') }}</div>
-				</b-table-column>
+			<!-- one card per box; its four tiles are what the box has to update, its result is read in its head -->
+			<div class="fleet-cards is-list">
+				<b-loading :active="loading && !rows.length" :is-full-page="false" />
 
-				<b-table-column v-slot="{ row }" :label="$t('ReCasaOS')" field="current">
-					<span v-if="isUpdating(row)">{{ $t('Updating…') }}</span>
-					<template v-else-if="row.current">
-						<span>{{ row.current }}</span>
-						<template v-if="row.available && row.latest">
-							<span> → {{ row.latest }}</span>
-							<b-tag class="ml-1" size="is-small" type="is-info">{{ $t('Update ready') }}</b-tag>
-						</template>
-					</template>
-					<span v-else class="has-text-full-03">{{ blank(row, 'version') }}</span>
-					<div v-if="row.self" class="has-text-full-03">{{ $t('Update the master from its own settings') }}</div>
-					<!-- an offline box: its update can wait for it -->
-					<div v-else-if="waiting[row.id]" class="fleet-waiting">
-						<span>{{ $t('Update waiting for the box, until {date}', { date: untilText(waiting[row.id]) }) }}</span>
-						<b-button class="ml-1" rounded size="is-small" @click="cancelWaiting(row)">{{ $t('Cancel') }}</b-button>
+				<article v-for="row in sorted" :key="row.key" :aria-label="row.name" :class="{ 'is-offline': !row.online, 'is-checked': isChecked(row) }" class="fleet-tcard">
+					<header class="fleet-tcard-head">
+						<b-checkbox :aria-label="row.name" :disabled="!row.actionable" :model-value="isChecked(row)" @update:model-value="toggle(row)" />
+						<h4>{{ row.name }}</h4>
+						<span :class="row.online ? 'is-online' : 'is-offline'" aria-hidden="true" class="fleet-dot"></span>
+						<span class="is-size-7">{{ row.online ? $t('Online') : $t('Offline') }}</span>
+						<span class="fleet-toolbar-gap"></span>
+						<span class="fleet-row-result"><result-cell :result="results[row.key] || null" /></span>
+					</header>
+
+					<div class="fleet-tiles">
+						<div class="fleet-tile is-low" data-tile="release">
+							<span class="fleet-tile-label">{{ $t('ReCasaOS') }}</span>
+							<span v-if="isUpdating(row)" class="fleet-tile-value is-small">{{ $t('Updating…') }}</span>
+							<template v-else-if="row.current">
+								<span class="fleet-tile-value is-small">{{ row.current }}<template v-if="row.available && row.latest"> → {{ row.latest }}</template></span>
+								<span v-if="row.available && row.latest" class="fleet-tile-chips"><b-tag size="is-small" type="is-info">{{ $t('Update ready') }}</b-tag></span>
+							</template>
+							<span v-else class="fleet-tile-value is-small has-text-full-03">{{ blank(row, 'version') }}</span>
+							<span v-if="row.self" class="fleet-tile-sub">{{ $t('Update the master from its own settings') }}</span>
+							<!-- an offline box: its update can wait for it -->
+							<template v-else-if="waiting[row.id]">
+								<span class="fleet-tile-sub fleet-waiting">{{ $t('Update waiting for the box, until {date}', { date: untilText(waiting[row.id]) }) }}</span>
+								<span><b-button rounded size="is-small" @click="cancelWaiting(row)">{{ $t('Cancel') }}</b-button></span>
+							</template>
+							<span v-else-if="canWait && !row.online"><b-button rounded size="is-small" @click="confirmWait(row)">{{ $t('Update when it is back') }}</b-button></span>
+						</div>
+
+						<div class="fleet-tile is-low" data-tile="auto">
+							<span class="fleet-tile-label">{{ $t('Automatic updates') }}</span>
+							<span :class="{ 'has-text-full-03': !autoWord(row) }" class="fleet-tile-value is-small">{{ autoWord(row) || blank(row, 'autoupdate') }}</span>
+						</div>
+
+						<div class="fleet-tile is-low" data-tile="apps">
+							<span class="fleet-tile-label">{{ $t('Applications') }}</span>
+							<span v-if="appRuns[row.id]" class="fleet-tile-value is-small">{{ runText(appRuns[row.id]) }}</span>
+							<span v-else-if="row.appUpdates === 1" class="fleet-tile-value is-small">{{ $t('{n} app to update', { n: 1 }) }}</span>
+							<span v-else-if="row.appUpdates > 1" class="fleet-tile-value is-small">{{ $t('{n} apps to update', { n: row.appUpdates }) }}</span>
+							<span v-else class="fleet-tile-value is-small has-text-full-03">{{ blank(row, 'grid') }}</span>
+						</div>
+
+						<div class="fleet-tile is-low" data-tile="packages">
+							<span class="fleet-tile-label">{{ $t('System packages') }}</span>
+							<!-- read on demand: the route runs apt-get update on the box -->
+							<span v-if="!packagesText(row)"><b-button :disabled="!row.online" :loading="packages[row.id]?.checking === true" rounded size="is-small" @click="checkPackages(row)">{{ $t('Check') }}</b-button></span>
+							<span v-else class="fleet-tile-value is-small">{{ packagesText(row) }}</span>
+						</div>
 					</div>
-					<div v-else-if="canWait && !row.online">
-						<b-button rounded size="is-small" @click="confirmWait(row)">{{ $t('Update when it is back') }}</b-button>
-					</div>
-				</b-table-column>
-
-				<b-table-column v-slot="{ row }" :label="$t('Automatic updates')" field="autoState">
-					<span v-if="autoWord(row)">{{ autoWord(row) }}</span>
-					<span v-else class="has-text-full-03">{{ blank(row, 'autoupdate') }}</span>
-				</b-table-column>
-
-				<b-table-column v-slot="{ row }" :label="$t('Applications')" field="appUpdates">
-					<span v-if="appRuns[row.id]">{{ runText(appRuns[row.id]) }}</span>
-					<span v-else-if="row.appUpdates === 1">{{ $t('{n} app to update', { n: 1 }) }}</span>
-					<span v-else-if="row.appUpdates > 1">{{ $t('{n} apps to update', { n: row.appUpdates }) }}</span>
-					<span v-else class="has-text-full-03">{{ blank(row, 'grid') }}</span>
-				</b-table-column>
-
-				<b-table-column v-slot="{ row }" :label="$t('System packages')" field="packages">
-					<!-- read on demand: the route runs apt-get update on the box -->
-					<b-button v-if="!packagesText(row)" :disabled="!row.online" :loading="packages[row.id]?.checking === true" rounded size="is-small" @click="checkPackages(row)">{{ $t('Check') }}</b-button>
-					<span v-else>{{ packagesText(row) }}</span>
-				</b-table-column>
-
-				<b-table-column v-slot="{ row }" :label="$t('Result')" field="result">
-					<result-cell :result="results[row.key] || null" />
-				</b-table-column>
-			</b-table>
+				</article>
+			</div>
 		</template>
 	</div>
 </template>

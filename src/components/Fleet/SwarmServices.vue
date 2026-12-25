@@ -23,74 +23,87 @@
 		<b-loading :active="!services && !gate && !older && !readError" :is-full-page="false" />
 		<p v-if="services && !services.length" class="has-text-full-03">{{ $t('No service in the cluster yet') }}</p>
 
-		<div v-for="group in groups" :key="group.stack || '-'" class="fleet-list mb-3">
+		<div v-for="group in groups" :key="group.stack || '-'" class="fleet-list is-cards mb-3">
 			<header class="fleet-group-head">
 				<h5 class="has-text-weight-semibold">{{ group.stack ? $t('Stack {name}', { name: group.stack }) : $t('Services of no stack') }}</h5>
 				<span class="fleet-toolbar-gap"></span>
 				<b-button v-if="group.stack" :disabled="!!busy" :loading="busy === `stack:${group.stack}`" outlined rounded size="is-small" type="is-danger" @click="confirmRemoveStack(group.stack)">{{ $t('Remove the stack') }}</b-button>
 			</header>
 
-			<article v-for="service in group.services" :key="service.id" :aria-label="service.name" class="fleet-service">
-				<div class="fleet-row">
-					<div class="fleet-row-title">
-						{{ service.name }}
-						<div class="is-size-7 has-text-weight-normal has-text-full-03 fleet-service-image" :title="service.image">{{ imageName(service.image) }}</div>
+			<div class="fleet-cards">
+				<article v-for="service in group.services" :key="service.id" :aria-label="service.name" :class="{ 'is-folded': !isUnfolded(service), 'is-alert': failing(service) }" class="fleet-service fleet-tcard">
+					<div class="fleet-row">
+						<div class="fleet-row-title">
+							{{ service.name }}
+							<div class="is-size-7 has-text-weight-normal has-text-full-03 fleet-service-image" :title="service.image">{{ imageName(service.image) }}</div>
+						</div>
+						<span class="fleet-row-tags">
+							<b-tag size="is-small">{{ word(MODES, service.mode) }}</b-tag>
+							<b-tag :type="service.running >= service.replicas && service.replicas ? 'is-success' : (service.replicas ? 'is-warning' : '')" size="is-small">{{ $t('{running} of {wanted} running', { running: service.running, wanted: service.replicas }) }}</b-tag>
+							<b-tag v-if="service.update_state" :type="service.update_state.includes('paused') ? 'is-warning' : ''" size="is-small">{{ word(UPDATES, service.update_state) }}</b-tag>
+							<b-tag v-if="failing(service)" size="is-small" type="is-danger">{{ $t('A task failed') }}</b-tag>
+						</span>
+						<div class="fleet-row-actions">
+							<b-button :aria-expanded="String(!!open[service.id])" rounded size="is-small" @click="toggle(service.id)">{{ $t('Tasks') }} ({{ lines(service).length }})</b-button>
+							<b-button rounded size="is-small" @click="openLogs(service)">{{ $t('Logs') }}</b-button>
+							<b-button :disabled="!!busy" rounded size="is-small" @click="openChange(service)">{{ $t('Change') }}</b-button>
+							<b-button :disabled="!!busy" :loading="busy === `rebalance:${service.id}`" rounded size="is-small" @click="confirmRebalance(service)">{{ $t('Rebalance') }}</b-button>
+							<b-button v-if="service.can_rollback" :disabled="!!busy" :loading="busy === `rollback:${service.id}`" rounded size="is-small" @click="confirmRollback(service)">{{ $t('Roll back') }}</b-button>
+							<b-button :disabled="!!busy" :loading="busy === `remove:${service.id}`" outlined rounded size="is-small" type="is-danger" @click="confirmRemove(service)">{{ $t('Remove') }}</b-button>
+							<button v-if="folds" :aria-expanded="String(isUnfolded(service))" :aria-label="$t('Details of {name}', { name: service.name })" class="fleet-fold" type="button" @click="fold(service)"><fleet-icon :name="isUnfolded(service) ? 'down' : 'right'" /></button>
+						</div>
 					</div>
-					<span class="fleet-row-tags">
-						<b-tag size="is-small">{{ word(MODES, service.mode) }}</b-tag>
-						<b-tag :type="service.running >= service.replicas && service.replicas ? 'is-success' : (service.replicas ? 'is-warning' : '')" size="is-small">{{ $t('{running} of {wanted} running', { running: service.running, wanted: service.replicas }) }}</b-tag>
-						<b-tag v-if="service.update_state" :type="service.update_state.includes('paused') ? 'is-warning' : ''" size="is-small">{{ word(UPDATES, service.update_state) }}</b-tag>
-						<b-tag v-if="failing(service)" size="is-small" type="is-danger">{{ $t('A task failed') }}</b-tag>
-					</span>
-					<div class="fleet-row-actions">
-						<b-button :aria-expanded="String(!!open[service.id])" rounded size="is-small" @click="toggle(service.id)">{{ $t('Tasks') }} ({{ lines(service).length }})</b-button>
-						<b-button rounded size="is-small" @click="openLogs(service)">{{ $t('Logs') }}</b-button>
-						<b-button :disabled="!!busy" rounded size="is-small" @click="openChange(service)">{{ $t('Change') }}</b-button>
-						<b-button :disabled="!!busy" :loading="busy === `rebalance:${service.id}`" rounded size="is-small" @click="confirmRebalance(service)">{{ $t('Rebalance') }}</b-button>
-						<b-button v-if="service.can_rollback" :disabled="!!busy" :loading="busy === `rollback:${service.id}`" rounded size="is-small" @click="confirmRollback(service)">{{ $t('Roll back') }}</b-button>
-						<b-button :disabled="!!busy" :loading="busy === `remove:${service.id}`" outlined rounded size="is-small" type="is-danger" @click="confirmRemove(service)">{{ $t('Remove') }}</b-button>
-					</div>
-				</div>
-				<dl class="fleet-service-facts is-size-7">
-					<template v-if="service.ports?.length">
-						<dt>{{ $t('Published ports') }}</dt>
-						<dd>{{ service.ports.map(portText).join(', ') }}</dd>
+					<template v-if="isUnfolded(service)">
+						<div class="fleet-tiles">
+							<div class="fleet-tile is-low" data-tile="copies">
+								<span class="fleet-tile-label">{{ $t('Copies') }}</span>
+								<span class="fleet-tile-value">{{ service.running }}/{{ service.replicas }}</span>
+								<span class="fleet-tile-sub">{{ word(MODES, service.mode) }}</span>
+							</div>
+							<div class="fleet-tile is-low" data-tile="ports">
+								<span class="fleet-tile-label">{{ $t('Published ports') }}</span>
+								<span v-if="service.ports?.length" class="fleet-tile-chips"><b-tag v-for="port in service.ports.map(portText)" :key="port" size="is-small">{{ port }}</b-tag></span>
+								<span v-else class="fleet-tile-sub">{{ $t('None') }}</span>
+							</div>
+							<!-- where it runs; before it runs anywhere, where it is allowed to -->
+							<div class="fleet-tile is-low" data-tile="boxes">
+								<span class="fleet-tile-label">{{ !service.boxes?.length && service.constraints?.length ? $t('Placement') : $t('Boxes') }}</span>
+								<span v-if="service.boxes?.length" class="fleet-tile-value is-small">{{ boxNames(service.boxes, cluster).join(', ') }}</span>
+								<span v-else-if="service.constraints?.length" class="fleet-tile-value is-small">{{ service.constraints.join(', ') }}</span>
+								<span v-else class="fleet-tile-value is-small has-text-full-03">—</span>
+							</div>
+							<div class="fleet-tile is-low" data-tile="update">
+								<span class="fleet-tile-label">{{ $t('Last update') }}</span>
+								<span :class="{ 'has-text-full-03': !service.update_state }" class="fleet-tile-value is-small">{{ service.update_state ? word(UPDATES, service.update_state) : '—' }}</span>
+								<span v-if="service.update_message && service.update_state !== 'completed'" class="fleet-tile-sub">{{ service.update_message }}</span>
+							</div>
+						</div>
+						<dl v-if="(service.update_order && service.mode !== 'job') || service.memory_limit || service.cpu_limit || service.health" class="fleet-service-facts is-size-7">
+							<template v-if="service.update_order && service.mode !== 'job'">
+								<dt>{{ $t('Update order') }}</dt>
+								<dd>{{ word(ORDERS, service.update_order) }}</dd>
+							</template>
+							<template v-if="service.memory_limit || service.cpu_limit">
+								<dt>{{ $t('Limits') }}</dt>
+								<dd>{{ limitText(service) }}</dd>
+							</template>
+							<template v-if="service.health">
+								<dt>{{ $t('Health check') }}</dt>
+								<dd :class="{ 'fleet-service-health': service.health.test !== 'NONE' }">{{ service.health.test === 'NONE' ? $t('Turned off for this service') : service.health.test }}</dd>
+							</template>
+						</dl>
 					</template>
-					<template v-if="service.boxes?.length">
-						<dt>{{ $t('Boxes') }}</dt>
-						<dd>{{ boxNames(service.boxes, cluster).join(', ') }}</dd>
-					</template>
-					<template v-else-if="service.constraints?.length">
-						<dt>{{ $t('Placement') }}</dt>
-						<dd>{{ service.constraints.join(', ') }}</dd>
-					</template>
-					<template v-if="service.update_order && service.mode !== 'job'">
-						<dt>{{ $t('Update order') }}</dt>
-						<dd>{{ word(ORDERS, service.update_order) }}</dd>
-					</template>
-					<template v-if="service.memory_limit || service.cpu_limit">
-						<dt>{{ $t('Limits') }}</dt>
-						<dd>{{ limitText(service) }}</dd>
-					</template>
-					<template v-if="service.health">
-						<dt>{{ $t('Health check') }}</dt>
-						<dd :class="{ 'fleet-service-health': service.health.test !== 'NONE' }">{{ service.health.test === 'NONE' ? $t('Turned off for this service') : service.health.test }}</dd>
-					</template>
-					<template v-if="service.update_message && service.update_state !== 'completed'">
-						<dt>{{ $t('Last update') }}</dt>
-						<dd>{{ service.update_message }}</dd>
-					</template>
-				</dl>
-				<ul v-if="open[service.id]" :aria-label="$t('Tasks of {name}', { name: service.name })" class="fleet-service-tasks">
-					<li v-if="!lines(service).length" class="has-text-full-03">{{ $t('No task yet') }}</li>
-					<li v-for="task in lines(service)" :key="task.id" :class="{ 'is-past': !task.current }">
-						<span class="fleet-task-where">{{ task.where || $t('Not placed yet') }}</span>
-						<b-tag :type="tone(task.state)" size="is-small">{{ word(STATES, task.state) }}</b-tag>
-						<span v-if="!task.current" class="has-text-full-03">{{ $t('Earlier task') }}</span>
-						<span :class="{ 'has-text-danger': task.error }" class="fleet-task-text">{{ task.error || (task.message !== task.state ? task.message : '') }}</span>
-					</li>
-				</ul>
-			</article>
+					<ul v-if="open[service.id]" :aria-label="$t('Tasks of {name}', { name: service.name })" class="fleet-service-tasks">
+						<li v-if="!lines(service).length" class="has-text-full-03">{{ $t('No task yet') }}</li>
+						<li v-for="task in lines(service)" :key="task.id" :class="{ 'is-past': !task.current }">
+							<span class="fleet-task-where">{{ task.where || $t('Not placed yet') }}</span>
+							<b-tag :type="tone(task.state)" size="is-small">{{ word(STATES, task.state) }}</b-tag>
+							<span v-if="!task.current" class="has-text-full-03">{{ $t('Earlier task') }}</span>
+							<span :class="{ 'has-text-danger': task.error }" class="fleet-task-text">{{ task.error || (task.message !== task.state ? task.message : '') }}</span>
+						</li>
+					</ul>
+				</article>
+			</div>
 		</div>
 	</section>
 </template>
@@ -98,6 +111,7 @@
 <script>
 import { createPoller } from '@/components/Stats/poller'
 import { fleetApi } from '@/service/fleet'
+import FleetIcon from './FleetIcon.vue'
 import SwarmLogsDialog from './SwarmLogsDialog.vue'
 import { boxChoices, boxNames, gateReason, groupServices, imageName, memoryText, portText, SERVICE_MODE_WORDS, SERVICE_REASON_WORDS, serviceRefusal, TASK_STATE_WORDS, taskLines, taskTone, UPDATE_ORDER_WORDS, UPDATE_STATE_WORDS } from './swarmServiceData'
 import SwarmServiceDialog from './SwarmServiceDialog.vue'
@@ -105,6 +119,7 @@ import SwarmStackDialog from './SwarmStackDialog.vue'
 
 export default {
 	name: 'SwarmServices',
+	components: { FleetIcon },
 	props: {
 		// GET /v1/fleet/swarm as the Cluster card last read it: the boxes a service can be placed on
 		cluster: { type: Object, required: true },
@@ -125,6 +140,8 @@ export default {
 			notice: null,
 			// service id → its tasks unfolded
 			open: {},
+			// service id → its card open or folded, once the owner chose; until then one with a failed task arrives open
+			unfolded: {},
 			// counts the writes: a read that started before one is stale
 			generation: 0,
 			REASONS: SERVICE_REASON_WORDS,
@@ -137,6 +154,10 @@ export default {
 	computed: {
 		groups() {
 			return groupServices(this.services)
+		},
+		// two services are read at a glance; more fold to one line each
+		folds() {
+			return (this.services?.length || 0) > 2
 		},
 	},
 	created() {
@@ -175,6 +196,12 @@ export default {
 				parts.push(this.$t('{n} cores', { n: +service.cpu_limit.toFixed(3) }))
 			}
 			return parts.join(' · ')
+		},
+		isUnfolded(service) {
+			return !this.folds || (this.unfolded[service.id] ?? this.failing(service))
+		},
+		fold(service) {
+			this.unfolded[service.id] = !this.isUnfolded(service)
 		},
 		toggle(id) {
 			this.open = { ...this.open, [id]: !this.open[id] }
@@ -362,14 +389,6 @@ export default {
 	overflow-wrap: anywhere;
 }
 
-.fleet-service + .fleet-service {
-	border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.fleet-service .fleet-row {
-	border-top: 0;
-}
-
 .fleet-group-head h5 {
 	margin: 0;
 }
@@ -390,7 +409,7 @@ export default {
 	display: grid;
 	grid-template-columns: max-content 1fr;
 	gap: 0.125rem 0.75rem;
-	margin: 0 1rem 0.5rem 0.75rem;
+	margin: 0;
 
 	dt {
 		opacity: 0.7;
@@ -403,7 +422,7 @@ export default {
 }
 
 .fleet-service-tasks {
-	margin: 0 1rem 0.75rem 0.75rem;
+	margin: 0;
 	padding: 0.5rem 0.75rem;
 	border-radius: 0.625rem;
 	background: rgba(0, 0, 0, 0.18);

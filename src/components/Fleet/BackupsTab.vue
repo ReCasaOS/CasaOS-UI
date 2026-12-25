@@ -21,6 +21,7 @@
 				</div>
 
 				<div class="fleet-backups-bar">
+					<b-checkbox :model-value="allTicked" @update:model-value="tickAll"><span class="is-sr-only">{{ $t('Select all boxes') }}</span></b-checkbox>
 					<span class="has-text-weight-semibold">{{ $t('{n} selected', { n: selectedRows.length }) }}</span>
 					<span class="fleet-backups-bar-gap"></span>
 					<b-button :disabled="!selectedRows.length || barBusy" rounded size="is-small" type="is-primary" @click="backupNow">{{ $t('Back up now') }}</b-button>
@@ -31,98 +32,78 @@
 					<input v-model="search" :aria-label="$t('Search')" :placeholder="$t('Search')" class="input is-small fleet-search" type="search">
 				</div>
 
-				<b-table :data="sorted"
-					:loading="loading"
-					:mobile-cards="false"
-					:opened-detailed="open"
-					:show-detail-icon="false"
-					class="is-size-7"
-					custom-row-key="box_id"
-					detail-key="box_id"
-					detailed>
-					<b-table-column field="select" width="40">
-						<template #header>
-							<b-checkbox :model-value="allTicked" @update:model-value="tickAll"><span class="is-sr-only">{{ $t('Select all boxes') }}</span></b-checkbox>
-						</template>
-						<template #default="{ row }">
+				<!-- one card per box, the worst first; a box with a problem arrives open, on the whole width -->
+				<div class="fleet-backups-cards">
+					<b-loading :active="loading" :is-full-page="false" />
+
+					<article v-for="row in sorted" :key="row.box_id" :aria-label="row.name" :class="{ 'is-open': isOpen(row), 'is-offline': !row.online, 'is-checked': isTicked(row), 'is-alert': levelOf(row) === 'danger' }" class="fleet-tcard">
+						<header class="fleet-tcard-head">
 							<b-checkbox :model-value="isTicked(row)" @update:model-value="tick(row, $event)"><span class="is-sr-only">{{ $t('Select {name}', { name: row.name }) }}</span></b-checkbox>
-						</template>
-					</b-table-column>
+							<div class="fleet-tcard-title">
+								<h4>{{ row.name }}</h4>
+								<span v-if="!row.online || row.stale" :title="when(row.polled_at)" class="has-text-full-03 is-size-7">{{ readText(row) }}</span>
+							</div>
+							<span class="fleet-backups-state">
+								<backup-mark :label="boxWord(row)" :level="levelOf(row)" />
+								<span>{{ boxWord(row) }}</span>
+							</span>
+							<button :aria-expanded="isOpen(row)" :aria-label="$t('Details of {name}', { name: row.name })" class="fleet-fold fleet-backups-toggle" type="button" @click="toggle(row)"><fleet-icon :name="isOpen(row) ? 'down' : 'right'" /></button>
+						</header>
 
-					<b-table-column v-slot="{ row }" :label="$t('Box')" field="name">
-						<button :aria-expanded="isOpen(row)" class="fleet-backups-toggle" type="button" @click="toggle(row)">
-							<span aria-hidden="true">{{ isOpen(row) ? '▾' : '▸' }}</span>
-							<span class="has-text-weight-medium">{{ row.name }}</span>
-						</button>
-					</b-table-column>
-
-					<b-table-column v-slot="{ row }" :label="$t('State')" field="state">
-						<div class="fleet-backups-state">
-							<backup-mark :label="boxWord(row)" :level="levelOf(row)" />
-							<span>{{ boxWord(row) }}</span>
+						<div class="fleet-tiles is-three">
+							<div class="fleet-tile is-low" data-tile="last-ok">
+								<span class="fleet-tile-label">{{ $t('Last success') }}</span>
+								<span v-if="lastOk(row)" :title="when(lastOk(row))" class="fleet-tile-value is-small">{{ age(lastOk(row)) }}</span>
+								<span v-else class="fleet-tile-value is-small has-text-full-03">—</span>
+							</div>
+							<div class="fleet-tile is-low" data-tile="next">
+								<span class="fleet-tile-label">{{ $t('Next backup') }}</span>
+								<span v-if="next(row)" class="fleet-tile-value is-small">{{ when(next(row)) }}</span>
+								<span v-else class="fleet-tile-value is-small has-text-full-03">—</span>
+							</div>
+							<div class="fleet-tile is-low" data-tile="verify">
+								<span class="fleet-tile-label">{{ $t('Last verification') }}</span>
+								<span v-if="lastVerify(row)" :title="when(lastVerify(row))" class="fleet-tile-value is-small">{{ age(lastVerify(row)) }}</span>
+								<span v-else class="fleet-tile-value is-small has-text-full-03">—</span>
+							</div>
 						</div>
-						<div v-if="!row.online || row.stale" class="has-text-full-03" :title="when(row.polled_at)">{{ readText(row) }}</div>
-					</b-table-column>
 
-					<b-table-column v-slot="{ row }" :label="$t('Last success')" field="lastOk">
-						<span v-if="lastOk(row)" :title="when(lastOk(row))">{{ age(lastOk(row)) }}</span>
-						<span v-else class="has-text-full-03">—</span>
-					</b-table-column>
+						<result-cell v-if="results[row.box_id]" :result="results[row.box_id]" class="fleet-backups-result" />
 
-					<b-table-column v-slot="{ row }" :label="$t('Next backup')" field="next">
-						<span v-if="next(row)">{{ when(next(row)) }}</span>
-						<span v-else class="has-text-full-03">—</span>
-					</b-table-column>
-
-					<b-table-column v-slot="{ row }" :label="$t('Last verification')" field="verify">
-						<span v-if="lastVerify(row)" :title="when(lastVerify(row))">{{ age(lastVerify(row)) }}</span>
-						<span v-else class="has-text-full-03">—</span>
-					</b-table-column>
-
-					<b-table-column v-slot="{ row }" :label="$t('Result')" field="result">
-						<result-cell :result="results[row.box_id] || null" class="fleet-backups-result" />
-					</b-table-column>
-
-					<template #detail="{ row }">
-						<p v-if="row.error" class="fleet-backups-box-error">{{ row.error }}</p>
-						<!-- no couples because nothing could be read is not "nothing is scheduled" -->
-						<!-- an error first: an old box that cannot answer was never read either, and the error is the news -->
-						<p v-if="!couples(row).length && row.error" class="fleet-backups-unread has-text-full-03">{{ $t('The backups of this box could not be read') }}</p>
-						<p v-else-if="!couples(row).length && neverRead(row)" class="fleet-backups-unread has-text-full-03">{{ $t('Not read yet') }}</p>
-						<p v-else-if="!couples(row).length" class="has-text-full-03">{{ $t('No backup is scheduled on this box') }}</p>
-						<table v-else class="table is-narrow fleet-backups-couples">
-							<thead>
-								<tr>
-									<th>{{ $t('App') }}</th>
-									<th>{{ $t('Destination') }}</th>
-									<th>{{ $t('State') }}</th>
-									<th>{{ $t('Last run') }}</th>
-									<th>{{ $t('Next backup') }}</th>
-									<th>{{ $t('Verification') }}</th>
-									<th>{{ $t('Actions') }}</th>
-								</tr>
-							</thead>
-							<tbody>
-								<tr v-for="c in couples(row)" :key="`${c.app}/${c.destination}`">
-									<td class="has-text-weight-medium">{{ c.app }}</td>
-									<td>{{ c.destination }}</td>
-									<td>
+						<template v-if="isOpen(row)">
+							<p v-if="row.error" class="fleet-backups-box-error">{{ row.error }}</p>
+							<!-- no couples because nothing could be read is not "nothing is scheduled" -->
+							<!-- an error first: an old box that cannot answer was never read either, and the error is the news -->
+							<p v-if="!couples(row).length && row.error" class="fleet-backups-unread has-text-full-03">{{ $t('The backups of this box could not be read') }}</p>
+							<p v-else-if="!couples(row).length && neverRead(row)" class="fleet-backups-unread has-text-full-03">{{ $t('Not read yet') }}</p>
+							<p v-else-if="!couples(row).length" class="has-text-full-03">{{ $t('No backup is scheduled on this box') }}</p>
+							<!-- each backup, an app to a destination, is a line of its own -->
+							<div v-else class="fleet-backups-couples">
+								<div v-for="c in couples(row)" :key="`${c.app}/${c.destination}`" class="fleet-backups-couple">
+									<div>
+										<span class="has-text-weight-semibold">{{ c.app }}</span>
+										<span class="fleet-tile-sub">→ {{ c.destination }}</span>
+									</div>
+									<div>
 										<div class="fleet-backups-state">
 											<backup-mark :label="stateWord(c.state)" :level="calm(row, stateLevel(c.state))" />
 											<span>{{ stateWord(c.state) }}</span>
 											<b-tag v-if="c.running" size="is-small" type="is-info">{{ $t('Running') }}</b-tag>
 										</div>
 										<div v-if="c.last_error" class="fleet-backups-error">{{ c.last_error }}</div>
-									</td>
-									<td>
-										<template v-if="c.last_run_at">{{ when(c.last_run_at) }} <span class="has-text-full-03">({{ age(c.last_run_at) }})</span></template>
+									</div>
+									<div>
+										<span class="fleet-tile-label">{{ $t('Last run') }}</span>
+										<span v-if="c.last_run_at">{{ when(c.last_run_at) }} <span class="has-text-full-03">({{ age(c.last_run_at) }})</span></span>
 										<span v-else class="has-text-full-03">—</span>
-									</td>
-									<td>
-										<template v-if="c.next_slot">{{ when(c.next_slot) }}</template>
+									</div>
+									<div>
+										<span class="fleet-tile-label">{{ $t('Next backup') }}</span>
+										<span v-if="c.next_slot">{{ when(c.next_slot) }}</span>
 										<span v-else class="has-text-full-03">—</span>
-									</td>
-									<td class="fleet-backups-verify">
+									</div>
+									<div class="fleet-backups-verify">
+										<span class="fleet-tile-label">{{ $t('Verification') }}</span>
 										<div class="fleet-backups-state">
 											<backup-mark :label="verifyWord(c)" :level="calm(row, verifyLevel(c))" />
 											<span>{{ verifyWord(c) }}</span>
@@ -135,8 +116,8 @@
 											<span v-if="c.restic_check.at" class="has-text-full-03">({{ age(c.restic_check.at) }})</span>
 										</div>
 										<div v-if="c.restic_check && c.restic_check.error" class="fleet-backups-error">{{ c.restic_check.error }}</div>
-									</td>
-									<td class="fleet-backups-actions">
+									</div>
+									<div class="fleet-backups-actions">
 										<div class="fleet-backups-buttons">
 											<b-button :aria-label="$t('Back up {app} to {destination}', c)" :disabled="coupleBusy(row, c)" rounded size="is-small" @click="backupOne(row, c)">{{ $t('Back up') }}</b-button>
 											<b-button v-if="c.restic" :aria-label="$t('Check repository of {destination}', c)" :disabled="coupleBusy(row, c)" rounded size="is-small" @click="resticCheck(row, c)">{{ $t('Check repository') }}</b-button>
@@ -149,12 +130,12 @@
 												@click="verifyCouple(row, c)">{{ $t('Verify') }}</b-button>
 										</div>
 										<result-cell :result="coupleResults[coupleKey(row, c)] || null" />
-									</td>
-								</tr>
-							</tbody>
-						</table>
-					</template>
-				</b-table>
+									</div>
+								</div>
+							</div>
+						</template>
+					</article>
+				</div>
 			</template>
 		</template>
 	</div>
@@ -166,6 +147,7 @@ import { fleetApi } from '@/service/fleet'
 import BackupMark from './BackupMark.vue'
 import { ageText, boxLevel, couplesOf, lastOkOf, lastVerifyOf, nextOf, stateLevel, summaryOf, vouchedFor } from './backupsData'
 import { actions, runBulk } from './bulk'
+import FleetIcon from './FleetIcon.vue'
 import { BACKUP_WORDS, VERIFY_WORDS } from './fleetWords'
 import ResultCell from './ResultCell.vue'
 import VerificationScheduleModal from './VerificationScheduleModal.vue'
@@ -174,15 +156,15 @@ const WORST_FIRST = { danger: 0, warning: 1, none: 2, ok: 3 }
 
 export default {
 	name: 'BackupsTab',
-	components: { BackupMark, ResultCell },
+	components: { BackupMark, FleetIcon, ResultCell },
 	data() {
 		return {
 			data: null,
 			search: '',
 			loading: true,
 			error: false,
-			// the box ids whose detail is open
-			open: [],
+			// box id → its detail is open, once the owner chose; until then a box with a problem arrives open
+			opened: {},
 			now: new Date(),
 			// the newest read: an older answer never replaces a newer one
 			ticket: 0,
@@ -370,10 +352,10 @@ export default {
 			})
 		},
 		isOpen(box) {
-			return this.open.includes(box.box_id)
+			return this.opened[box.box_id] ?? boxLevel(box) === 'danger'
 		},
 		toggle(box) {
-			this.open = this.isOpen(box) ? this.open.filter(id => id !== box.box_id) : [...this.open, box.box_id]
+			this.opened[box.box_id] = !this.isOpen(box)
 		},
 		couples: couplesOf,
 		lastOk: lastOkOf,
@@ -490,21 +472,17 @@ export default {
 	}
 }
 
-.fleet-backups-toggle {
-	display: inline-flex;
-	gap: 0.5rem;
-	align-items: center;
-	min-height: 2.25rem;
-	padding: 0;
-	border: 0;
-	background: none;
-	color: inherit;
-	font: inherit;
-	cursor: pointer;
+.fleet-backups-cards {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+	gap: 0.75rem;
+	align-items: start;
+	min-height: 6rem;
 
-	&:focus-visible {
-		outline: 2px solid #fff;
-		outline-offset: 2px;
+	// an open box takes the whole width: its backups are lines to read across
+	.is-open {
+		grid-column: 1 / -1;
 	}
 }
 
@@ -523,7 +501,31 @@ export default {
 }
 
 .fleet-backups-couples {
-	width: 100%;
-	background: transparent;
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+
+// the cells fall under one another on a narrow window, each under its own word
+.fleet-backups-couple {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+	gap: 0.5rem 1rem;
+	align-items: start;
+	padding: 0.625rem 0.75rem;
+	border-radius: 0.625rem;
+	background: rgba(255, 255, 255, 0.05);
+	font-size: 0.8125rem;
+
+	> div {
+		display: flex;
+		flex-direction: column;
+		gap: 0.125rem;
+		min-width: 0;
+	}
+
+	.fleet-backups-state {
+		flex-direction: row;
+	}
 }
 </style>

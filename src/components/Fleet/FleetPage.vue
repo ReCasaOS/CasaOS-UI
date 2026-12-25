@@ -159,6 +159,205 @@ export default {
 			outline: 2px solid #fff;
 			outline-offset: 2px;
 		}
+
+		&:disabled {
+			opacity: 0.4;
+			cursor: default;
+		}
+	}
+
+	// The card every tab draws: a head (the name, the state, the actions at the right), then a line of facts and
+	// tiles. In a long list it folds to its head alone.
+	:deep(.fleet-tcard) {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		min-width: 0;
+		padding: 0.875rem 1rem;
+		border: 1px solid rgba(255, 255, 255, 0.14);
+		border-radius: 0.875rem;
+		background: rgba(255, 255, 255, 0.06);
+
+		&.is-offline {
+			border-style: dashed;
+		}
+
+		&.is-checked {
+			border-color: rgba(59, 130, 246, 0.7);
+			background: rgba(59, 130, 246, 0.1);
+		}
+
+		&.is-alert {
+			border-color: rgba(248, 113, 113, 0.6);
+		}
+
+		&.is-folded {
+			padding-block: 0.375rem;
+		}
+	}
+
+	:deep(.fleet-tcard-head) {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.375rem 0.75rem;
+		align-items: center;
+		min-height: 2.75rem;
+
+		h4 {
+			margin: 0;
+			font-size: 1rem;
+			font-weight: 600;
+			line-height: 1.2;
+			overflow-wrap: anywhere;
+		}
+
+		.fleet-row-actions {
+			align-items: center;
+		}
+	}
+
+	:deep(.fleet-fold) {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 2.75rem;
+		height: 2.75rem;
+		margin-left: -0.5rem;
+		border: 0;
+		border-radius: 0.75rem;
+		background: none;
+		color: inherit;
+		cursor: pointer;
+
+		&:focus-visible {
+			outline: 2px solid #fff;
+			outline-offset: -2px;
+		}
+	}
+
+	// what a folded card says on its line: in columns from one card to the next
+	:deep(.fleet-fig) {
+		display: flex;
+		flex: 0 0 8rem;
+		gap: 0.375rem;
+		align-items: baseline;
+		font-size: 0.8125rem;
+		white-space: nowrap;
+	}
+
+	:deep(.fleet-facts) {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 1rem;
+		align-items: center;
+		padding: 0.5rem 0.75rem;
+		border-radius: 0.625rem;
+		background: rgba(255, 255, 255, 0.05);
+		font-size: 0.8125rem;
+
+		> span {
+			display: inline-flex;
+			flex-wrap: wrap;
+			gap: 0.25rem 0.5rem;
+			align-items: center;
+		}
+
+		.fleet-toolbar-gap {
+			flex-grow: 1;
+		}
+	}
+
+	// four tiles in a row, two by two on a phone
+	:deep(.fleet-tiles) {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 0.625rem;
+
+		&.is-three {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+
+		@media (max-width: 768px) {
+			&,
+			&.is-three {
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+			}
+		}
+	}
+
+	:deep(.fleet-tile) {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		min-width: 0;
+		min-height: 5.75rem;
+		padding: 0.625rem 0.75rem;
+		border-radius: 0.625rem;
+		background: rgba(255, 255, 255, 0.05);
+		font-size: 0.8125rem;
+
+		// a tile of words, without a curve or a bar under them
+		&.is-low {
+			min-height: 0;
+		}
+
+		&.is-alert {
+			box-shadow: inset 0 0 0 1px rgba(248, 113, 113, 0.6);
+		}
+	}
+
+	:deep(.fleet-tile-label),
+	:deep(.fleet-tile-sub) {
+		font-size: 0.75rem;
+		opacity: 0.8;
+	}
+
+	:deep(.fleet-tile-value) {
+		font-size: 1.125rem;
+		font-weight: 600;
+		line-height: 1.25;
+		overflow-wrap: anywhere;
+
+		&.is-small {
+			font-size: 0.9375rem;
+		}
+
+		&.is-warning {
+			color: #fbbf24;
+		}
+
+		&.is-danger {
+			color: #f87171;
+		}
+	}
+
+	:deep(.fleet-tile-chips) {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.375rem;
+	}
+
+	// the curve or the bar, at the foot of its tile whatever stands above
+	:deep(.fleet-tile-foot) {
+		margin-top: auto;
+	}
+
+	:deep(.fleet-bar) {
+		height: 6px;
+		border-radius: 3px;
+		background: rgba(255, 255, 255, 0.1);
+		overflow: hidden;
+
+		span {
+			display: block;
+			height: 100%;
+			background: #3b82f6;
+
+			&.is-warning {
+				background: #fbbf24;
+			}
+		}
 	}
 
 	// the Containers and Virtual Machines tabs
@@ -192,6 +391,54 @@ export default {
 		border-radius: 0.875rem;
 		background: rgba(255, 255, 255, 0.04);
 		overflow: hidden;
+	}
+
+	// the Containers tab: the box is a header, each of its apps a card under it
+	:deep(.fleet-list.is-cards) {
+		border: 0;
+		background: none;
+		overflow: visible;
+
+		// its box lines up with the boxes of the cards under it
+		.fleet-group-head {
+			padding-left: calc(1rem + 1px);
+			border-radius: 0.875rem;
+		}
+
+		.fleet-group + .fleet-group {
+			margin-top: 0.75rem;
+			border-top: 0;
+		}
+	}
+
+	:deep(.fleet-cards) {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		padding-top: 0.5rem;
+
+		// the cards of a tab, not of a box: room for the wheel while the first read is on its way
+		&.is-list {
+			min-height: 6rem;
+			padding-top: 0;
+		}
+	}
+
+	// a line that is a card by itself: a box of the cluster
+	:deep(.fleet-row.is-card) {
+		min-height: 3.25rem;
+		padding: 0.25rem 1rem;
+		border: 1px solid rgba(255, 255, 255, 0.14);
+		border-radius: 0.875rem;
+		background: rgba(255, 255, 255, 0.06);
+	}
+
+	// the line of a card: the row of a list, without the list's rule and margins
+	:deep(.fleet-tcard > .fleet-row) {
+		min-height: 2.75rem;
+		padding: 0;
+		border-top: 0;
 	}
 
 	:deep(.fleet-group-head) {
@@ -278,14 +525,23 @@ export default {
 	:deep(.fleet-row-actions) {
 		display: flex;
 		gap: 0.375rem;
+		// a small button next to a square one keeps its own height
+		align-items: center;
 		margin-left: auto;
+	}
+
+	// pushes what follows it to the end of its line, wherever the line is
+	:deep(.fleet-toolbar-gap) {
+		flex-grow: 1;
 	}
 
 	:deep(.fleet-vm-grid) {
 		position: relative;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+		// wide enough for the name, the state and the two buttons on one line
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
 		gap: 1rem;
+		align-items: start;
 		min-height: 6rem;
 	}
 
@@ -293,82 +549,12 @@ export default {
 		grid-column: 1 / -1;
 	}
 
-	:deep(.fleet-vm) {
+	:deep(.fleet-tcard-title) {
 		display: flex;
+		flex: 1 1 8rem;
 		flex-direction: column;
-		gap: 0.875rem;
+		gap: 0.125rem;
 		min-width: 0;
-		padding: 1rem;
-		border: 1px solid rgba(255, 255, 255, 0.14);
-		border-radius: 0.875rem;
-		background: rgba(255, 255, 255, 0.06);
-
-		&.is-checked {
-			border-color: rgba(59, 130, 246, 0.7);
-			background: rgba(59, 130, 246, 0.1);
-		}
-	}
-
-	:deep(.fleet-vm-head) {
-		display: flex;
-		gap: 0.5rem;
-		align-items: flex-start;
-	}
-
-	:deep(.fleet-vm-title) {
-		display: flex;
-		flex: 1;
-		flex-direction: column;
-		gap: 0.375rem;
-		min-width: 0;
-
-		h4 {
-			margin: 0;
-			font-size: 1.125rem;
-			font-weight: 600;
-			line-height: 1.2;
-			overflow-wrap: anywhere;
-		}
-	}
-
-	:deep(.fleet-vm-sub) {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.25rem 0.5rem;
-		align-items: center;
-		font-size: 0.8125rem;
-	}
-
-	:deep(.fleet-vm-facts) {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 0.625rem;
-		margin: 0;
-		padding: 0.625rem 0.75rem;
-		border-radius: 0.625rem;
-		background: rgba(255, 255, 255, 0.05);
-
-		dt {
-			font-size: 0.75rem;
-		}
-
-		dd {
-			margin: 0;
-			font-weight: 600;
-			overflow-wrap: anywhere;
-		}
-	}
-
-	:deep(.fleet-vm-foot) {
-		display: flex;
-		gap: 0.5rem;
-		align-items: center;
-		min-height: 2.75rem;
-		margin-top: auto;
-
-		.fleet-row-result {
-			flex: 1;
-		}
 	}
 
 	:deep(.fleet-vm-notes) {

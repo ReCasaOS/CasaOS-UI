@@ -37,8 +37,8 @@
 
 		<template v-else>
 			<p v-if="swarm.error" class="mb-2 has-text-warning">{{ $t('The cluster could not be read: {error}', { error: swarm.error }) }}</p>
-			<div class="fleet-list">
-				<div v-for="box in swarm.boxes" :key="box.id || 'self'" class="fleet-row">
+			<div class="fleet-cards">
+				<div v-for="box in swarm.boxes" :key="box.id || 'self'" class="fleet-row is-card">
 					<span :class="{ 'is-online': box.online }" aria-hidden="true" class="fleet-dot"></span>
 					<div class="fleet-row-title">
 						{{ box.name }}
@@ -60,7 +60,7 @@
 					</div>
 				</div>
 				<!-- nodes that are no box of the fleet -->
-				<div v-for="node in swarm.others || []" :key="node.id" class="fleet-row">
+				<div v-for="node in swarm.others || []" :key="node.id" class="fleet-row is-card">
 					<span :class="{ 'is-online': node.state === 'ready' }" aria-hidden="true" class="fleet-dot"></span>
 					<div class="fleet-row-title">
 						{{ node.hostname || node.id }}

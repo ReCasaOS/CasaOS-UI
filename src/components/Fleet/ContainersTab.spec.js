@@ -160,3 +160,89 @@ describe('the backup mark on a container row', () => {
 		expect(rowOf('Home', 'jellyfin').exists()).toBe(true)
 	})
 })
+
+describe('an app opened on its tiles', () => {
+	const containers = { main: 'web', containers: { web: [{ ID: 'c1', Name: 'jellyfin-web-1', Image: 'img', State: 'running', Status: 'Up 3 days', Labels: { 'com.docker.compose.container-number': '1' }, Publishers: [{ PublishedPort: 8096, TargetPort: 8096, Protocol: 'tcp' }] }] } }
+	const ROUTES = {
+		'/v2/app_management/compose/jellyfin/containers': { data: containers },
+		'/v2/app_management/compose/jellyfin/containers/stats': { data: [{ container_id: 'c1', cpu_percent: 40, memory_used: 629145600, memory_limit: 0 }] },
+	}
+	const asked = () => fleetApi.relay.mock.calls.filter(c => c[2] !== '/v2/app_management/web/appgrid').map(c => `${c[0]} ${c[2]}`)
+	const fold = (box, title) => rowOf(box, title).find('button.fleet-fold')
+	const tiles = () => wrapper.find('[data-app-tiles]')
+
+	beforeEach(() => {
+		document.body.innerHTML = ''
+		vi.clearAllMocks()
+		GRIDS = { a: [app('jellyfin'), { ...app('legacy'), app_type: 'v1app' }], b: [app('jellyfin')] }
+		fleetApi.status.mockResolvedValue({ data: { data: { role: 'master', master: { address: 'https://m', boxes: [A, B] } } } })
+		fleetApi.relay.mockImplementation((boxId, method, path) => (path === '/v2/app_management/web/appgrid'
+			? Promise.resolve({ status: 200, data: { success: 200, data: GRIDS[boxId] } })
+			: ROUTES[path] ? Promise.resolve({ status: 200, data: ROUTES[path] }) : Promise.reject(new Error('404'))))
+		fleetApi.backups.mockResolvedValue(answer([]))
+	})
+	afterEach(() => {
+		wrapper?.unmount()
+		wrapper = null
+	})
+
+	it('reads nothing of an app until its card is opened', async () => {
+		await mountTab()
+		expect(asked()).toEqual([])
+		expect(tiles().exists()).toBe(false)
+		expect(fold('Shop', 'jellyfin').attributes('aria-expanded')).toBe('false')
+		// a container the fleet cannot act on has no card to open
+		expect(fold('Home', 'legacy').exists()).toBe(false)
+	})
+
+	it('reads the app from its own box when the card opens, and not again at the next pass', async () => {
+		await mountTab()
+		await fold('Shop', 'jellyfin').trigger('click')
+		await flushPromises()
+		expect(asked()).toEqual(['b /v2/app_management/compose/jellyfin/containers', 'b /v2/app_management/compose/jellyfin/containers/stats'])
+		expect(fold('Shop', 'jellyfin').attributes('aria-expanded')).toBe('true')
+		const text = name => tiles().find(`[data-tile="${name}"]`).text()
+		expect(text('cpu')).toContain('0.4 cores')
+		expect(text('memory')).toContain('No limit')
+		expect(text('ports')).toContain('8096')
+		expect(text('age')).toBe('Runningsince 3 d')
+		await wrapper.vm.load()
+		await flushPromises()
+		expect(asked()).toHaveLength(2)
+		// stopped since: the tiles are read again, not left saying it runs
+		GRIDS.b = [{ ...app('jellyfin'), status: 'exited' }]
+		await wrapper.vm.load()
+		await flushPromises()
+		expect(asked()).toHaveLength(4)
+		expect(tiles().exists()).toBe(true)
+	})
+
+	it('asks for an update when the box refuses the routes', async () => {
+		fleetApi.relay.mockImplementation((boxId, method, path) => (path === '/v2/app_management/web/appgrid'
+			? Promise.resolve({ status: 200, data: { success: 200, data: GRIDS[boxId] } })
+			: Promise.reject(Object.assign(new Error('403'), { response: { status: 403 } }))))
+		await mountTab()
+		await fold('Shop', 'jellyfin').trigger('click')
+		await flushPromises()
+		expect(tiles().text()).toBe('Update ReCasaOS on this box first')
+	})
+
+	it('says so when the box does not give the app\'s containers', async () => {
+		GRIDS.b = [app('plex')]
+		await mountTab()
+		await fold('Shop', 'plex').trigger('click')
+		await flushPromises()
+		expect(tiles().text()).toBe('Could not be read')
+	})
+
+	it('keeps the ports and the age of an app whose load cannot be read', async () => {
+		fleetApi.relay.mockImplementation((boxId, method, path) => (path === '/v2/app_management/web/appgrid'
+			? Promise.resolve({ status: 200, data: { success: 200, data: GRIDS[boxId] } })
+			: path.endsWith('/containers') ? Promise.resolve({ status: 200, data: { data: containers } }) : Promise.reject(new Error('503'))))
+		await mountTab()
+		await fold('Shop', 'jellyfin').trigger('click')
+		await flushPromises()
+		expect(tiles().find('[data-tile="cpu"]').text()).toBe('CPU—')
+		expect(tiles().find('[data-tile="ports"]').text()).toContain('8096')
+	})
+})

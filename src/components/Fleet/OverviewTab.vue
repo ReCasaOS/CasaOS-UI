@@ -71,120 +71,134 @@
 				<b-button rounded size="is-small" type="is-primary" @click="addBox(false)">{{ $t('Add a box') }}</b-button>
 			</div>
 
-			<div class="fleet-boxes">
+			<div :class="{ 'is-folding': folds }" class="fleet-boxes">
 				<b-loading :active="loading && !rows.length" :is-full-page="false" />
 
-				<article v-for="row in shown" :key="row.key" :aria-label="row.name" :class="{ 'is-offline': !row.online, 'is-recode': row.needsRecode }" class="fleet-card">
-					<header class="fleet-card-head">
+				<article v-for="row in shown" :key="row.key" :aria-label="row.name" :class="{ 'is-offline': !row.online, 'is-attention': row.needsRecode || hot(row), 'is-folded': !isOpen(row) }" class="fleet-card fleet-tcard">
+					<header class="fleet-tcard-head">
+						<button v-if="folds" :aria-expanded="String(isOpen(row))" :aria-label="$t('Details of {name}', { name: row.name })" class="fleet-fold" type="button" @click="toggleFold(row)">
+							<fleet-icon :name="isOpen(row) ? 'down' : 'right'" />
+						</button>
 						<div class="fleet-card-title">
 							<div class="fleet-card-name">
 								<h4>{{ row.name }}</h4>
 								<b-tag v-if="row.self" size="is-small">{{ $t('This box') }}</b-tag>
 								<b-tag v-if="row.needsRecode" size="is-small" type="is-warning">{{ $t('New code needed') }}</b-tag>
 								<b-tag v-if="row.notFollowed" :title="$t('It stayed with the previous master: give it a new code, or remove it.')" size="is-small" type="is-warning">{{ $t('Did not follow') }}</b-tag>
-							</div>
-							<div class="fleet-card-status">
-								<span :class="row.online ? 'is-online' : 'is-offline'" aria-hidden="true" class="fleet-dot"></span>
-								<span v-if="!row.online">{{ offlineText(row) }}</span>
-								<span v-else-if="row.pending" class="has-text-full-03">{{ $t('Loading…') }}</span>
-								<span v-else>{{ $t('Online') }}</span>
-							</div>
-						</div>
-
-						<b-dropdown :mobile-modal="false" append-to-body aria-role="list" position="is-bottom-left">
-							<template #trigger>
-								<button :aria-label="$t('Actions')" :class="row.needsRecode ? 'is-warning' : 'is-text'" class="button fleet-card-menu" type="button">
-									<b-icon icon="dots-vertical-outline" pack="casa" />
-								</button>
-							</template>
-							<b-dropdown-item :disabled="!row.online" aria-role="listitem" @click="openStats(row)">{{ $t('Statistics') }}</b-dropdown-item>
-							<!-- not the master's own card: it would cut the session that asks -->
-							<template v-if="!row.self">
-								<b-dropdown-item :disabled="!row.online" aria-role="listitem" @click="confirmPower(row, 'restart')">{{ $t('Restart') }}</b-dropdown-item>
-								<b-dropdown-item :disabled="!row.online" aria-role="listitem" @click="confirmPower(row, 'shutdown')">{{ $t('Shut down') }}</b-dropdown-item>
-							</template>
-							<b-dropdown-item aria-role="listitem" @click="rename(row)">{{ $t('Rename') }}</b-dropdown-item>
-							<b-dropdown-item :class="{ 'has-text-warning': row.needsRecode }" aria-role="listitem" @click="newCode(row)">{{ $t('New code') }}</b-dropdown-item>
-							<!-- disabled with its reason under it: a screen reader reads both -->
-							<b-dropdown-item v-if="!row.self" :disabled="!!handoverBlock(row)" aria-role="listitem" @click="confirmHandover(row)">
-								{{ $t('Make it the master') }}
-								<span v-if="handoverBlock(row)" class="is-block is-size-7 has-text-full-03">{{ handoverBlock(row) }}</span>
-							</b-dropdown-item>
-							<b-dropdown-item aria-role="listitem" class="has-text-danger" @click="confirmRemove(row)">{{ $t('Remove') }}</b-dropdown-item>
-						</b-dropdown>
-					</header>
-
-					<p v-if="!row.online" class="fleet-card-note">{{ $t('The box is not answering the master: its figures come back as soon as it does.') }}</p>
-
-					<template v-else-if="!row.pending">
-						<dl class="fleet-card-facts">
-							<dt class="has-text-full-03">{{ $t('Version') }}</dt>
-							<dd>
-								<template v-if="row.version">
-									<span class="has-text-weight-semibold">{{ row.version.current }}</span>
+								<template v-if="row.online && row.version">
 									<b-tag v-if="isUpdating(row)" size="is-small" type="is-info">{{ $t('Updating…') }}</b-tag>
 									<!-- the master updates from its own settings: for it the tag only says so -->
 									<button v-else-if="row.version.available && row.version.latest && !row.self" :title="$t('Update ReCasaOS on {name}?', { name: row.name })" class="tag is-small is-info fleet-update" type="button" @click="confirmUpdate(row)">{{ $t('Update available: {version}', { version: row.version.latest }) }}</button>
 									<b-tag v-else-if="row.version.available && row.version.latest" :title="$t('Update the master from its own settings')" size="is-small" type="is-info">{{ $t('Update available: {version}', { version: row.version.latest }) }}</b-tag>
 									<b-tag v-else size="is-small" type="is-success">{{ $t('Up to date') }}</b-tag>
 								</template>
-								<span v-else class="has-text-full-03">{{ blank(row, 'version') }}</span>
-							</dd>
-							<dt class="has-text-full-03">{{ $t('System') }}</dt>
-							<dd>
-								<template v-if="row.os">
-									<span>{{ row.os.label }}</span>
-									<b-tag v-if="supportOf(row.os)" :type="supportOf(row.os)[1]" size="is-small">{{ $t(supportOf(row.os)[0]) }}</b-tag>
+							</div>
+							<div class="fleet-card-status">
+								<span :class="row.online ? 'is-online' : 'is-offline'" aria-hidden="true" class="fleet-dot"></span>
+								<span v-if="!row.online">{{ offlineText(row) }}</span>
+								<span v-else-if="row.pending" class="has-text-full-03">{{ $t('Loading…') }}</span>
+								<template v-else>
+									<span>{{ $t('Online') }}</span>
+									<span class="has-text-full-03" data-version>· {{ row.version ? `ReCasaOS ${row.version.current}` : `${$t('Version')} ${blank(row, 'version')}` }}</span>
 								</template>
-								<span v-else class="has-text-full-03">{{ blank(row, 'os') }}</span>
-							</dd>
-						</dl>
+							</div>
+						</div>
 
-						<div class="fleet-card-counts">
-							<div class="fleet-count">
-								<span class="fleet-count-label has-text-full-03">{{ $t('Applications') }}</span>
-								<span class="fleet-count-value">
+						<!-- folded, the box says its load on its one line -->
+						<template v-if="!isOpen(row) && row.online && !row.pending">
+							<span v-for="meter in meters" :key="meter.field" :data-fig="meter.field" class="fleet-fig">
+								<span class="has-text-full-03">{{ $t(meter.label) }}</span>
+								<b>{{ row[meter.field] === null ? blank(row, 'utilization') : pct(row[meter.field]) }}</b>
+							</span>
+						</template>
+
+						<span class="fleet-row-actions">
+							<button :aria-label="$t('Statistics of {name}', { name: row.name })" :disabled="!row.online" :title="$t('Statistics')" class="fleet-icon-button" data-action="stats" type="button" @click="openStats(row)"><fleet-icon name="stats" /></button>
+							<!-- not the master's own card: it would cut the session that asks -->
+							<template v-if="!row.self">
+								<button :aria-label="$t('Restart {name}', { name: row.name })" :disabled="!row.online" :title="$t('Restart')" class="fleet-icon-button" data-action="restart" type="button" @click="confirmPower(row, 'restart')"><fleet-icon name="restart" /></button>
+								<button :aria-label="$t('Shut down {name}', { name: row.name })" :disabled="!row.online" :title="$t('Shut down')" class="fleet-icon-button" data-action="shutdown" type="button" @click="confirmPower(row, 'shutdown')"><fleet-icon name="power" /></button>
+							</template>
+							<!-- what is left in the menu is about the fleet: the name, the code, the master role, leaving -->
+							<b-dropdown :mobile-modal="false" append-to-body aria-role="list" position="is-bottom-left">
+								<template #trigger>
+									<button :aria-label="$t('Actions')" :class="row.needsRecode ? 'is-warning' : 'is-text'" class="button fleet-card-menu" type="button">
+										<b-icon icon="dots-vertical-outline" pack="casa" />
+									</button>
+								</template>
+								<b-dropdown-item aria-role="listitem" @click="rename(row)">{{ $t('Rename') }}</b-dropdown-item>
+								<b-dropdown-item :class="{ 'has-text-warning': row.needsRecode }" aria-role="listitem" @click="newCode(row)">{{ $t('New code') }}</b-dropdown-item>
+								<!-- disabled with its reason under it: a screen reader reads both -->
+								<b-dropdown-item v-if="!row.self" :disabled="!!handoverBlock(row)" aria-role="listitem" @click="confirmHandover(row)">
+									{{ $t('Make it the master') }}
+									<span v-if="handoverBlock(row)" class="is-block is-size-7 has-text-full-03">{{ handoverBlock(row) }}</span>
+								</b-dropdown-item>
+								<b-dropdown-item aria-role="listitem" class="has-text-danger" @click="confirmRemove(row)">{{ $t('Remove') }}</b-dropdown-item>
+							</b-dropdown>
+						</span>
+					</header>
+
+					<template v-if="isOpen(row)">
+						<p v-if="!row.online" class="fleet-card-note">{{ $t('The box is not answering the master: its figures come back as soon as it does.') }}</p>
+
+						<template v-else-if="!row.pending">
+							<div class="fleet-facts">
+								<span data-fact="apps">
+									{{ $t('Applications') }}
 									<template v-if="row.apps">
-										{{ row.apps.running }}/{{ row.apps.total }}
+										<b>{{ row.apps.running }}/{{ row.apps.total }}</b>
 										<b-tag v-if="row.apps.down" size="is-small" type="is-danger">{{ $t('{n} down', { n: row.apps.down }) }}</b-tag>
 									</template>
 									<span v-else class="has-text-full-03">{{ blank(row, 'grid') }}</span>
 								</span>
-							</div>
-							<div v-if="hasVms(row)" class="fleet-count">
-								<span class="fleet-count-label has-text-full-03">{{ $t('Virtual Machines') }}</span>
-								<span class="fleet-count-value">
+								<span v-if="hasVms(row)" data-fact="vms">
+									{{ $t('Virtual Machines') }}
 									<template v-if="row.vms">
-										{{ row.vms.running }}/{{ row.vms.total }}
+										<b>{{ row.vms.running }}/{{ row.vms.total }}</b>
 										<b-tag v-if="row.vms.running < row.vms.total" size="is-small" type="is-warning">{{ $t('{n} stopped', { n: row.vms.total - row.vms.running }) }}</b-tag>
 									</template>
 									<span v-else class="has-text-full-03">{{ blank(row, 'vms') }}</span>
 								</span>
+								<span data-fact="os">
+									<template v-if="row.os">
+										{{ row.os.label }}
+										<b-tag v-if="supportOf(row.os)" :type="supportOf(row.os)[1]" size="is-small">{{ $t(supportOf(row.os)[0]) }}</b-tag>
+									</template>
+									<template v-else>
+										{{ $t('System') }}
+										<span class="has-text-full-03">{{ blank(row, 'os') }}</span>
+									</template>
+								</span>
+								<span class="fleet-toolbar-gap"></span>
+								<a v-if="row.url" :href="row.url" class="has-text-weight-semibold" rel="noopener" target="_blank">{{ $t('Open') }}</a>
 							</div>
-						</div>
 
-						<div class="fleet-meters">
-							<div v-for="meter in meters" :key="meter.field" class="fleet-meter">
-								<span class="has-text-full-03">{{ $t(meter.label) }}</span>
-								<div v-if="row[meter.field] !== null" aria-hidden="true" class="fleet-meter-track">
-									<div :class="levelOf(row[meter.field])" :style="{ width: `${Math.min(100, Math.round(row[meter.field]))}%` }"></div>
+							<div class="fleet-tiles">
+								<div v-for="meter in meters" :key="meter.field" :data-tile="meter.field" class="fleet-tile">
+									<span class="fleet-tile-label">{{ $t(meter.label) }}</span>
+									<span :class="[levelOf(row[meter.field]), { 'has-text-full-03': row[meter.field] === null }]" class="fleet-tile-value">{{ row[meter.field] === null ? blank(row, 'utilization') : pct(row[meter.field]) }}</span>
+									<span v-if="detailOf(row, meter.field)" class="fleet-tile-sub">{{ detailOf(row, meter.field) }}</span>
+									<!-- the processor draws its last 15 minutes; memory and disk, how full they are -->
+									<Sparkline v-if="meter.field === 'cpu' && curveOf(row).length > 1" :label="$t('CPU, last 15 minutes')" :lines="[{ points: curveOf(row), label: 'CPU', fill: true }]" :max="100" class="fleet-tile-foot" />
+									<div v-else-if="meter.field !== 'cpu' && row[meter.field] !== null" aria-hidden="true" class="fleet-bar fleet-tile-foot">
+										<span :class="levelOf(row[meter.field])" :style="{ width: `${Math.min(100, Math.round(row[meter.field]))}%` }"></span>
+									</div>
 								</div>
-								<span v-else class="fleet-meter-track" aria-hidden="true"></span>
-								<span :class="{ 'has-text-full-03': row[meter.field] === null }" class="fleet-meter-value">{{ row[meter.field] === null ? blank(row, 'utilization') : pct(row[meter.field]) }}</span>
-								<span v-if="detailOf(row, meter.field)" class="fleet-meter-detail has-text-full-03">{{ detailOf(row, meter.field) }}</span>
+								<div class="fleet-tile" data-tile="net">
+									<span class="fleet-tile-label">{{ $t('Network') }}</span>
+									<template v-if="row.netRate">
+										<span class="fleet-tile-value">↓ {{ speed(row.netRate.down) }}</span>
+										<span class="fleet-tile-sub">↑ {{ speed(row.netRate.up) }}</span>
+									</template>
+									<span v-else class="fleet-tile-value has-text-full-03">{{ blank(row, 'utilization') }}</span>
+								</div>
 							</div>
-							<div class="fleet-meter fleet-net">
-								<span class="has-text-full-03">{{ $t('Network') }}</span>
-								<span v-if="row.netRate" class="fleet-meter-value">↓ {{ speed(row.netRate.down) }} · ↑ {{ speed(row.netRate.up) }}</span>
-								<span v-else class="has-text-full-03">{{ blank(row, 'utilization') }}</span>
-							</div>
-						</div>
-					</template>
+						</template>
 
-					<footer v-if="(row.online && row.url) || row.needsRecode" class="fleet-card-foot">
-						<a v-if="row.online && row.url" :href="row.url" class="button fleet-card-button" rel="noopener" target="_blank">{{ $t('Open') }}</a>
-						<button v-if="row.needsRecode" class="button is-warning fleet-card-button" type="button" @click="newCode(row)">{{ $t('New code') }}</button>
-					</footer>
+						<footer v-if="row.needsRecode" class="fleet-card-foot">
+							<button class="button is-warning fleet-card-button" type="button" @click="newCode(row)">{{ $t('New code') }}</button>
+						</footer>
+					</template>
 				</article>
 
 				<p v-if="!loading && !rows.length" class="fleet-boxes-empty has-text-centered py-4 has-text-full-03">{{ $t('No box in the fleet yet') }}</p>
@@ -200,6 +214,8 @@
 <script>
 import escape from 'lodash/escape'
 import { cpuFrequency } from '@/components/dashboard/healthTiles'
+import { appendPoint, hostCurves } from '@/components/dashboard/metricCards'
+import Sparkline from '@/components/dashboard/Sparkline.vue'
 import events from '@/events/events'
 import { renderSize } from '@/mixins/file_utils'
 import { fleetApi } from '@/service/fleet'
@@ -209,12 +225,17 @@ import { actions } from './bulk'
 import ClusterCard from './ClusterCard.vue'
 import { forgetFleet } from './entry'
 import { backupNotes, BOX_FILTERS, filterBoxes, fleetNotes, fleetSummary, overviewRow, sortBoxes } from './fleetData'
+import FleetIcon from './FleetIcon.vue'
 import { SUPPORT_WORDS } from './fleetWords'
 import { clusterOn } from './swarmData'
 import SwarmServices from './SwarmServices.vue'
 import tabMixin from './tabMixin'
 
 const DISMISSED = 'fleet-notes-dismissed'
+// past this many boxes a card arrives folded to one line
+const FOLD_FROM = 6
+// what the processor's curve covers, in seconds
+const CURVE_SPAN = 900
 
 function readDismissed() {
 	try {
@@ -227,7 +248,7 @@ function readDismissed() {
 
 export default {
 	name: 'OverviewTab',
-	components: { ClusterCard, SwarmServices },
+	components: { ClusterCard, FleetIcon, Sparkline, SwarmServices },
 	mixins: [tabMixin],
 	data() {
 		return {
@@ -243,6 +264,10 @@ export default {
 			dismissed: readDismissed(),
 			// this box's own backup runs (GET /backup/runs), for what the list of boxes can be restored from; null unread
 			runs: null,
+			// row key → open or folded, once the owner chose; until then a box that needs a look arrives open
+			opened: {},
+			// box id → the processor's last 15 minutes, in % of the machine: read once from the box, then grown by each read
+			curves: {},
 			meters: [
 				{ field: 'cpu', label: 'CPU' },
 				{ field: 'mem', label: 'Memory' },
@@ -264,6 +289,9 @@ export default {
 		},
 		counts() {
 			return Object.fromEntries(Object.keys(BOX_FILTERS).map(key => [key, filterBoxes(this.rows, key).length]))
+		},
+		folds() {
+			return this.rows.length > FOLD_FROM
 		},
 		shown() {
 			return sortBoxes(filterBoxes(this.rows, this.filter), this.sort)
@@ -296,10 +324,13 @@ export default {
 				if (this.updating[row.id] !== undefined && row.online && row.version?.current && row.version.current !== this.updating[row.id]) {
 					delete this.updating[row.id]
 				}
+				this.grow(row)
 			}
 		},
 	},
 	created() {
+		// the rows whose figure is already on its curve: the list is set again for every box that answers
+		this.drawn = new WeakSet()
 		// read once: a backup or a restore of this box does not happen under the page
 		this.$api?.backup?.getRuns().then((res) => {
 			this.runs = Array.isArray(res?.data?.data) ? res.data.data : []
@@ -316,6 +347,42 @@ export default {
 		},
 		pendingRow(box) {
 			return { ...overviewRow(box, {}), pending: true }
+		},
+		// folded only in a long list, and never before the owner asks when the box needs a look
+		isOpen(row) {
+			return !this.folds || (this.opened[row.key] ?? this.troubled(row))
+		},
+		toggleFold(row) {
+			this.opened[row.key] = !this.isOpen(row)
+		},
+		troubled(row) {
+			return !row.online || row.needsRecode || row.notFollowed || this.hot(row)
+		},
+		// one of its three meters is amber
+		hot(row) {
+			return this.meters.some(m => this.levelOf(row[m.field]) !== '')
+		},
+		curveOf(row) {
+			return this.curves[row.id] || []
+		},
+		// The first figure of a box asks it for its last 15 minutes, once; every later read adds its own figure.
+		// A box that does not answer keeps its figure, without a curve.
+		grow(row) {
+			if (!row.online || row.pending || row.cpu === null || this.drawn.has(row)) {
+				return
+			}
+			this.drawn.add(row)
+			const now = Math.floor(Date.now() / 1000)
+			const add = (t, v) => {
+				this.curves[row.id] = appendPoint(this.curveOf(row), t, v).filter(p => p.t >= now - CURVE_SPAN)
+			}
+			if (!this.curves[row.id]) {
+				this.curves[row.id] = []
+				fleetApi.relay(row.id, 'get', '/v1/sys/stats/host', { params: { range: '15m' } }).then((res) => {
+					hostCurves(res?.data?.data).cpu.filter(p => p.v !== null).forEach(p => add(p.t, p.v))
+				}, () => {})
+			}
+			add(now, row.cpu)
 		},
 		supportOf(os) {
 			return SUPPORT_WORDS[os.support] || null
@@ -578,41 +645,56 @@ $panel: rgba(255, 255, 255, 0.06);
 .fleet-boxes {
 	position: relative;
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr));
 	gap: 1rem;
+	align-items: start;
 	min-height: 6rem;
+
+	// a long list: one box a line
+	&.is-folding {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.5rem;
+
+		// the master has fewer buttons: the figures still line up from one box to the next
+		@media screen and (min-width: 769px) {
+			.fleet-row-actions {
+				justify-content: flex-end;
+				min-width: 12.5rem;
+			}
+		}
+
+		// on a phone: the name beside the chevron, then the figures, then the buttons
+		@media screen and (max-width: 768px) {
+			.fleet-card-title {
+				flex-basis: calc(100% - 3.5rem);
+			}
+
+			.fleet-fig {
+				// three fill the line, so the buttons take the next one
+				flex: 1 1 30%;
+				flex-direction: column;
+				gap: 0;
+				min-width: 0;
+			}
+		}
+	}
 }
 
 .fleet-boxes-empty {
 	grid-column: 1 / -1;
 }
 
-.fleet-card {
-	display: flex;
-	flex-direction: column;
-	gap: 0.875rem;
-	min-width: 0;
-	padding: 1.125rem;
-	border: 1px solid $line;
-	border-radius: 0.875rem;
-	background: $panel;
-
-	&.is-recode {
-		border-color: rgba(251, 191, 36, 0.55);
-	}
-}
-
-.fleet-card-head {
-	display: flex;
-	gap: 0.5rem;
-	align-items: flex-start;
+// amber: the box wants a new code, or one of its meters is high
+.fleet-card.is-attention {
+	border-color: rgba(251, 191, 36, 0.55);
 }
 
 .fleet-card-title {
 	display: flex;
-	flex: 1;
+	// a base width: the buttons go to the next line before the name breaks in two
+	flex: 1 1 8rem;
 	flex-direction: column;
-	gap: 0.375rem;
+	gap: 0.25rem;
 	min-width: 0;
 }
 
@@ -642,7 +724,6 @@ $panel: rgba(255, 255, 255, 0.06);
 .fleet-card-menu {
 	width: 2.75rem;
 	height: 2.75rem;
-	margin: -0.375rem -0.5rem 0 0;
 	padding: 0;
 	border-radius: 0.75rem;
 }
@@ -654,63 +735,6 @@ $panel: rgba(255, 255, 255, 0.06);
 	background: rgba(248, 113, 113, 0.1);
 	font-size: 0.8125rem;
 	line-height: 1.5;
-}
-
-.fleet-card-facts {
-	display: grid;
-	grid-template-columns: max-content minmax(0, 1fr);
-	gap: 0.5rem 0.75rem;
-	align-items: center;
-	margin: 0;
-	font-size: 0.875rem;
-
-	dt {
-		font-size: 0.8125rem;
-	}
-
-	dd {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.25rem 0.5rem;
-		align-items: center;
-		min-width: 0;
-		margin: 0;
-	}
-}
-
-.fleet-card-counts {
-	display: flex;
-	gap: 0.625rem;
-}
-
-.fleet-count {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	gap: 0.25rem;
-	min-width: 0;
-	padding: 0.625rem 0.75rem;
-	border-radius: 0.625rem;
-	background: rgba(255, 255, 255, 0.05);
-}
-
-.fleet-count-label {
-	font-size: 0.75rem;
-}
-
-.fleet-count-value {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.25rem 0.5rem;
-	align-items: center;
-	font-size: 1.125rem;
-	font-weight: 600;
-}
-
-.fleet-meters {
-	display: flex;
-	flex-direction: column;
-	gap: 0.625rem;
 }
 
 .fleet-update {
@@ -730,49 +754,6 @@ $panel: rgba(255, 255, 255, 0.06);
 		outline: 2px solid #fff;
 		outline-offset: 2px;
 	}
-}
-
-.fleet-meter-detail {
-	grid-column: 2 / -1;
-	margin-top: -0.375rem;
-	font-size: 0.75rem;
-}
-
-.fleet-meter {
-	display: grid;
-	grid-template-columns: 4.75rem minmax(0, 1fr) 2.75rem;
-	gap: 0.625rem;
-	align-items: center;
-	font-size: 0.8125rem;
-}
-
-.fleet-net {
-	grid-template-columns: 4.75rem minmax(0, 1fr);
-}
-
-.fleet-net .fleet-meter-value {
-	text-align: left;
-}
-
-.fleet-meter-track {
-	height: 6px;
-	border-radius: 3px;
-	background: rgba(255, 255, 255, 0.1);
-	overflow: hidden;
-
-	div {
-		height: 100%;
-		background: #3b82f6;
-
-		&.is-warning {
-			background: #fbbf24;
-		}
-	}
-}
-
-.fleet-meter-value {
-	font-weight: 600;
-	text-align: right;
 }
 
 .fleet-card-foot {

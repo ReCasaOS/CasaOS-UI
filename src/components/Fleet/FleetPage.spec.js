@@ -80,7 +80,8 @@ describe('the Fleet page', () => {
 		expect(cardOf('Home').text()).toContain('1/2')
 		expect(cardOf('Shop').text()).toContain('Offline since')
 		expect(relayCalls('b')).toHaveLength(0)
-		expect(relayCalls('a', 'get').map(c => c[2]).sort()).toEqual(['/v1/sys/os', '/v1/sys/utilization', '/v1/sys/version/check', '/v2/app_management/web/appgrid', '/v2/virt_management/vms'])
+		// the five sources of a card; the box's last 15 minutes are asked for once, with its first figure
+		expect(relayCalls('a', 'get').map(c => c[2]).sort()).toEqual(['/v1/sys/os', '/v1/sys/stats/host', '/v1/sys/utilization', '/v1/sys/version/check', '/v2/app_management/web/appgrid', '/v2/virt_management/vms'])
 	})
 
 	it('keeps a failed source on its own row', async () => {
@@ -315,10 +316,10 @@ describe('the Fleet page', () => {
 	it('says under each meter what the box has: cores, frequency, sizes', async () => {
 		serve({ a: { '/v1/sys/utilization': { cpu: { percent: 10, num: 8, freq: 3400, temperature: 52 }, mem: { usedPercent: 50, used: 4 * 1024 ** 3, total: 8 * 1024 ** 3 }, sys_disk: { size: 100 * 1024 ** 3, used: 25 * 1024 ** 3 } } } })
 		await mountPage()
-		const details = cardOf('Home').findAll('.fleet-meter-detail').map(d => d.text())
+		const details = cardOf('Home').findAll('.fleet-tile-sub').map(d => d.text())
 		expect(details).toEqual(['8 cores · 3.4 GHz · 52°C', '4 GB / 8 GB', '25 GB / 100 GB'])
 		// a box that sends no cores, no frequency and no totals gets no detail line
-		expect(cardOf('Shop').findAll('.fleet-meter-detail')).toHaveLength(1)
+		expect(cardOf('Shop').findAll('.fleet-tile-sub')).toHaveLength(1)
 	})
 
 	it('shows the network rate of a box from its second read on', async () => {
@@ -326,12 +327,12 @@ describe('the Fleet page', () => {
 		const net = (time, sent, recv) => ({ '/v1/sys/utilization': { cpu: { percent: 10 }, mem: { usedPercent: 50 }, sys_disk: { size: 100, used: 25 }, net: [{ name: 'eth0', bytesSent: sent, bytesRecv: recv, time }] } })
 		serve({ a: net(100, 0, 0) })
 		await mountPage()
-		const netText = () => cardOf('Home').find('.fleet-net').text()
+		const netText = () => cardOf('Home').find('[data-tile="net"]').text()
 		expect(netText()).toBe('Network—')
 		serve({ a: net(130, 15 * MB, 30 * MB) })
 		wrapper.findComponent({ name: 'OverviewTab' }).vm.poller.now()
 		await flushPromises()
-		expect(netText()).toBe('Network↓ 1 MB/s · ↑ 512 KB/s')
+		expect(netText()).toBe('Network↓ 1 MB/s↑ 512 KB/s')
 	})
 
 	it('updates ReCasaOS on a box from its tag, after asking', async () => {
