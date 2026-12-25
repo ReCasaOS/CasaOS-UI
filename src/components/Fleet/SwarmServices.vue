@@ -64,7 +64,7 @@
 						<dt>{{ $t('Placement') }}</dt>
 						<dd>{{ service.constraints.join(', ') }}</dd>
 					</template>
-					<template v-if="service.update_order">
+					<template v-if="service.update_order && service.mode !== 'job'">
 						<dt>{{ $t('Update order') }}</dt>
 						<dd>{{ word(ORDERS, service.update_order) }}</dd>
 					</template>

@@ -20,7 +20,8 @@ export const SWARM_STATE_WORDS = { ready: 'Node ready', down: 'Node down', unkno
 export const SWARM_AVAILABILITY_WORDS = { active: 'Active', pause: 'Paused', drain: 'Draining' }
 
 // what a box's own state in the cluster is said as (GET /v1/fleet/member/swarm state)
-export const SWARM_MEMBER_STATE_WORDS = SWARM_STATE_WORDS
+// inside "In the cluster as a {role} ({state})", where "node" would be said twice
+export const SWARM_MEMBER_STATE_WORDS = { ready: 'Ready', down: 'Unreachable', unknown: 'Unknown', disconnected: 'Disconnected' }
 
 // what is wrong with a label or an address: language keys, returned as they are
 export const SWARM_PROBLEM_WORDS = {
@@ -37,6 +38,7 @@ export const SWARM_WORDS = [
 	...Object.values(SWARM_REASON_WORDS),
 	...Object.values(SWARM_ROLE_WORDS),
 	...Object.values(SWARM_STATE_WORDS),
+	...Object.values(SWARM_MEMBER_STATE_WORDS),
 	...Object.values(SWARM_AVAILABILITY_WORDS),
 ]
 

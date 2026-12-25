@@ -241,6 +241,16 @@ describe('the service dialog', () => {
 		expect(dialog.emitted('close')).toBeTruthy()
 	})
 
+	it('offers no update order for a job, and sends none', async () => {
+		const save = vi.fn().mockResolvedValue()
+		const dialog = mountDialog(SwarmServiceDialog, { service: { ...web, mode: 'job', update_order: 'stop-first' }, save })
+		expect(dialog.text()).not.toContain('Update order')
+		await dialog.find('input[aria-label="CPU limit in cores"]').setValue('1')
+		await button('Save', dialog).trigger('click')
+		await flushPromises()
+		expect(save).toHaveBeenCalledWith({ cpu_limit: 1 })
+	})
+
 	it('creates with a health check and limits typed in MB and cores', async () => {
 		const save = vi.fn().mockResolvedValue()
 		const dialog = mountDialog(SwarmServiceDialog, { boxes: [], save })

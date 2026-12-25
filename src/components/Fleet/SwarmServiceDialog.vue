@@ -61,9 +61,9 @@
 			<b-button class="mb-3" rounded size="is-small" @click="addEnv">{{ $t('Add a variable') }}</b-button>
 
 			<p class="label">{{ $t('Health check') }}</p>
-			<b-field class="swarm-service-choices">
+			<div :aria-label="$t('Health check')" class="swarm-service-choices mb-3" role="radiogroup">
 				<b-radio v-for="(words, kind) in HEALTH_KINDS" :key="kind" v-model="form.health.kind" :native-value="kind">{{ $t(words) }}</b-radio>
-			</b-field>
+			</div>
 			<template v-if="form.health.kind === 'command'">
 				<b-field :message="$t('Run in the container by its shell; it fails when it ends with an error.')">
 					<b-input v-model="form.health.test" :aria-label="$t('Command of the health check')" placeholder="wget -q --spider http://localhost/" />
@@ -101,11 +101,12 @@
 			</div>
 			<p class="mb-3 is-size-7 has-text-full-03">{{ $t('For each task. Empty: no limit. A task that goes past its memory limit is stopped and started again.') }}</p>
 
-			<template v-if="service">
+			<!-- a job runs to its end: Docker takes no update order for it -->
+			<template v-if="service && service.mode !== 'job'">
 				<p class="label">{{ $t('Update order') }}</p>
-				<b-field class="swarm-service-choices">
+				<div :aria-label="$t('Update order')" class="swarm-service-choices mb-2" role="radiogroup">
 					<b-radio v-for="(words, order) in ORDERS" :key="order" v-model="form.order" :native-value="order">{{ $t(words) }}</b-radio>
-				</b-field>
+				</div>
 				<p class="is-size-7 has-text-full-03">{{ $t('New task first: the service keeps running while it changes. Without a health check, a new task counts as ready as soon as it has started, so this does not wait for it to work.') }}</p>
 			</template>
 			<p v-if="unchanged" class="help mt-3">{{ $t('Nothing was changed') }}</p>
@@ -149,7 +150,8 @@ export default {
 				health: healthForm(s?.health),
 				...memoryForm(s?.memory_limit),
 				cpu: cpuForm(s?.cpu_limit),
-				order: s?.update_order || 'stop-first',
+				// a job has none to send
+				order: s?.mode === 'job' ? '' : (s?.update_order || 'stop-first'),
 			},
 			HEALTH_KINDS: HEALTH_KIND_WORDS,
 			ORDERS: UPDATE_ORDER_WORDS,
@@ -228,10 +230,16 @@ export default {
 	margin-top: -0.25rem;
 }
 
-.swarm-service-choices :deep(.field-body),
 .swarm-service-choices {
+	display: flex;
 	flex-wrap: wrap;
 	gap: 0.25rem 0;
+
+	// each choice keeps its words on one line and goes under the other when they do not fit
+	.b-radio {
+		flex: 0 1 auto;
+		white-space: nowrap;
+	}
 }
 
 .swarm-service-health,
