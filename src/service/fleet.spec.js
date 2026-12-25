@@ -86,3 +86,19 @@ describe('the fleet service', () => {
 		expect(instance.put).toHaveBeenCalledWith('/v1/fleet/relay', { relay: 'https://r2' }, { timeout: RELAY_MS })
 	})
 })
+
+describe('the cluster calls', () => {
+	beforeEach(() => {
+		vi.clearAllMocks()
+	})
+
+	it('asks to forget with the flag the core knows, and only when asked', async () => {
+		await fleetApi.setSwarm({ enabled: false, forget: true })
+		expect(instance.put.mock.calls[0].slice(0, 2)).toEqual(['/v1/fleet/swarm', { enabled: false, forget: true }])
+		await fleetApi.leaveSwarm()
+		expect(instance.delete.mock.calls[0][1].params).toBeUndefined()
+		await fleetApi.leaveSwarm(true)
+		expect(instance.delete.mock.calls[1][0]).toBe('/v1/fleet/member/swarm')
+		expect(instance.delete.mock.calls[1][1].params).toEqual({ forget: true })
+	})
+})

@@ -14,6 +14,9 @@ export const OFFICIAL_RELAY = 'https://relay.recasaos.org'
 // to two minutes, so two and a half here instead of the instance's one.
 export const RELAY_MS = 150000
 
+// the routes that talk to Docker on a box (joining, leaving, turning on): the core waits up to 30 s a box
+export const SWARM_MS = 90000
+
 const box = id => `/v1/fleet/boxes/${encodeURIComponent(id)}`
 
 export function isSlow(method, path, params) {
@@ -58,6 +61,18 @@ export const fleetApi = {
 	// leaveRemote: also leave the remote access when the box joins a fleet
 	join: (code, { leaveRemote = false } = {}) => instance.put('/v1/fleet/member', leaveRemote ? { code, leave_remote: true } : { code }, { timeout: RELAY_MS }),
 	leave: () => instance.delete('/v1/fleet/member'),
+	// the cluster (Docker swarm), on the master: every write answers the state read below. 404: a core without clusters.
+	swarm: () => instance.get('/v1/fleet/swarm'),
+	setSwarm: fields => instance.put('/v1/fleet/swarm', fields, { timeout: SWARM_MS }),
+	joinSwarm: id => instance.post(`/v1/fleet/swarm/nodes/${encodeURIComponent(id)}`, null, { timeout: SWARM_MS }),
+	removeSwarmNode: id => instance.delete(`/v1/fleet/swarm/nodes/${encodeURIComponent(id)}`, { timeout: SWARM_MS }),
+	setSwarmLabels: (id, labels) => instance.put(`/v1/fleet/swarm/nodes/${encodeURIComponent(id)}/labels`, { labels }),
+	setSwarmManagers: boxes => instance.put('/v1/fleet/swarm/managers', { boxes }, { timeout: SWARM_MS }),
+	// on a member itself: its acceptance of the cluster
+	memberSwarm: () => instance.get('/v1/fleet/member/swarm'),
+	acceptSwarm: () => instance.put('/v1/fleet/member/swarm', { accept: true }, { timeout: SWARM_MS }),
+	// forget: Docker is gone for good, so the record is dropped without leaving (the core answers 409 while Docker answers)
+	leaveSwarm: (forget = false) => instance.delete('/v1/fleet/member/swarm', { params: forget ? { forget: true } : undefined, timeout: SWARM_MS }),
 	relay: (boxId, method, path, { params, data, timeout } = {}) => instance.request({
 		method,
 		url: `${box(boxId)}/relay${path}`,
