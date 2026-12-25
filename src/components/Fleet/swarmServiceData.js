@@ -476,19 +476,35 @@ export function serviceChanges(service, form) {
 	if (!sameEnv(env.env, service.env || {})) {
 		body.env = env.env
 	}
-	const run = checkRun(form)
-	if (run.problem) {
-		return run
+	// only a field the owner touched is checked: a value a stack stored past the form's rules must not block the rest
+	const health = healthForm(service.health)
+	if (form.health && JSON.stringify(form.health) !== JSON.stringify(health)) {
+		const checked = checkHealth(form.health)
+		if (checked.problem) {
+			return { problem: { field: 'health', text: checked.problem } }
+		}
+		if (JSON.stringify(checked.health) !== JSON.stringify(checkHealth(health).health)) {
+			body.health = checked.health
+		}
 	}
-	const was = checkRun({ health: healthForm(service.health), ...memoryForm(service.memory_limit), cpu: cpuForm(service.cpu_limit) })
-	if (JSON.stringify(run.health) !== JSON.stringify(was.health)) {
-		body.health = run.health
+	const memory = memoryForm(service.memory_limit)
+	if (form.memory !== undefined && (String(form.memory).trim() !== memory.memory || (memory.memory && form.memory_unit !== memory.memory_unit))) {
+		const checked = checkMemory(form.memory, form.memory_unit)
+		if (checked.problem) {
+			return { problem: { field: 'memory', text: checked.problem } }
+		}
+		if (checked.bytes !== checkMemory(memory.memory, memory.memory_unit).bytes) {
+			body.memory_limit = checked.bytes
+		}
 	}
-	if (run.memory !== was.memory) {
-		body.memory_limit = run.memory
-	}
-	if (run.cpu !== was.cpu) {
-		body.cpu_limit = run.cpu
+	if (form.cpu !== undefined && String(form.cpu).trim() !== cpuForm(service.cpu_limit)) {
+		const checked = checkCpu(form.cpu)
+		if (checked.problem) {
+			return { problem: { field: 'cpu', text: checked.problem } }
+		}
+		if (checked.cores !== (checkCpu(cpuForm(service.cpu_limit)).cores ?? service.cpu_limit)) {
+			body.cpu_limit = checked.cores
+		}
 	}
 	if (form.order && form.order !== (service.update_order || 'stop-first')) {
 		body.update_order = form.order

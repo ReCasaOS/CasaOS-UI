@@ -150,6 +150,11 @@ describe('the data of the cluster\'s services', () => {
 		// an odd byte count a stack wrote is shown rounded, and the rounded text is no change
 		const odd = { ...service, memory_limit: 500000000 }
 		expect(serviceChanges(odd, { ...same, ...memoryForm(odd.memory_limit) })).toEqual({ body: {} })
+		// a value stored past the form's rules, left as it is, does not block another change
+		const stored = { ...service, cpu_limit: 0.005, health: { test: 'true', interval: 100000, timeout: 0, start_period: 0, retries: 0 } }
+		const kept = { ...same, health: healthForm(stored.health), cpu: cpuForm(stored.cpu_limit), image: 'y' }
+		expect(serviceChanges(stored, kept)).toEqual({ body: { image: 'y' } })
+		expect(serviceChanges(stored, { ...kept, cpu: '0.001' }).problem.field).toBe('cpu')
 		// none of its own (null) is the image's: nothing to send
 		expect(serviceChanges({ ...service, health: null }, { ...same, health: healthForm(null) }).body).not.toHaveProperty('health')
 	})
