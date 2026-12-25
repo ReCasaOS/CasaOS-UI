@@ -86,12 +86,13 @@ export function gateReason(e) {
 	return (status === 409 || status === 503) && GATE_REASONS.includes(reason) ? reason : ''
 }
 
-// what a refused or failed call says: the reason's sentence, else what the status means, else AppManagement's own sentence
-export function serviceRefusal(e, t) {
+// What a refused or failed call says: the reason's sentence, else what the status means, else AppManagement's own
+// sentence. `conflict` is any conflict Docker answered; it means "that name is taken" only for a new service.
+export function serviceRefusal(e, t, { create = false } = {}) {
 	const status = e?.response?.status
 	const data = e?.response?.data
 	const reason = data?.data?.reason
-	if (reason && SERVICE_REASON_WORDS[reason]) {
+	if (reason && SERVICE_REASON_WORDS[reason] && (reason !== 'conflict' || create)) {
 		return t(SERVICE_REASON_WORDS[reason])
 	}
 	if (status === 403) {

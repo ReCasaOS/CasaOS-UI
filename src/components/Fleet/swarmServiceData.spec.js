@@ -19,6 +19,10 @@ describe('the data of the cluster\'s services', () => {
 		expect(serviceRefusal(failure(404, { message: 'service x not found' }), t)).toBe('«It is no longer there: the list is read again»')
 		expect(serviceRefusal(failure(400, { message: 'image is required' }), t)).toBe('image is required')
 		expect(serviceRefusal(failure(409, { message: 'newer', data: { reason: 'brand_new' } }), t)).toBe('newer')
+		// conflict means a taken name only when creating; elsewhere Docker's own words
+		const conflict = failure(409, { message: 'rpc error: update out of sequence', data: { reason: 'conflict' } })
+		expect(serviceRefusal(conflict, t, { create: true })).toBe('«A service of the cluster already has that name»')
+		expect(serviceRefusal(conflict, t)).toBe('rpc error: update out of sequence')
 	})
 
 	it('groups by stack, stacks by name, the services of no stack last', () => {
