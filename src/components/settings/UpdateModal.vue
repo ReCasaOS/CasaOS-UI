@@ -15,6 +15,16 @@
 		<!-- Modal-Card Header End -->
 		<!-- Modal-Card Body Start -->
 		<section class="modal-card-body ">
+			<!-- the download servers, checked when the window opens (CasaOS#317): told, never in the way of the update, and kept above the log once it runs -->
+			<p v-if="!logOnly && netChecking" class="net-check is-size-7 _has-text-gray mb-3">{{ $t('Checking the download servers…') }}</p>
+			<p v-else-if="!logOnly && netCheck" class="net-check is-size-7 mb-3" :class="netLine.class" role="status">
+				{{ netLine.text }}<template v-if="netCheck.reason"> ({{ netCheck.reason }})</template>
+				<a v-if="netCheck.status !== 'ok' && !isUpdating" class="ml-1" href="#" @click.prevent="checkNetwork">{{ $t('Check again') }}</a>
+			</p>
+			<p v-else-if="!logOnly && netFailed" class="net-check is-size-7 _has-text-gray mb-3" role="status">
+				{{ $t('The download servers could not be checked.') }}
+				<a v-if="!isUpdating" class="ml-1" href="#" @click.prevent="checkNetwork">{{ $t('Check again') }}</a>
+			</p>
 			<section class="settings-card has-anatomy">
 				<div v-if="!isUpdating && !logOnly" class="_head">
 					<p class="_name _text">{{ $t('What changes') }}</p>
@@ -29,12 +39,6 @@
 				</div>
 				<div v-if="!isUpdating && !logOnly && notes.older" v-dompurify-html="notes.older" class="release-older is-size-7 _has-text-gray mt-2"></div>
 			</section>
-			<!-- the download servers, checked when the window opens (CasaOS#317): told, never in the way of the update -->
-			<p v-if="!isUpdating && !logOnly && netChecking" class="net-check is-size-7 _has-text-gray mt-3">{{ $t('Checking the download servers…') }}</p>
-			<p v-else-if="!isUpdating && !logOnly && netCheck" class="net-check is-size-7 mt-3" :class="netLine.class" role="status">
-				{{ netLine.text }}<template v-if="netCheck.reason"> ({{ netCheck.reason }})</template>
-				<a v-if="netCheck.status !== 'ok'" class="ml-1" href="#" @click.prevent="checkNetwork">{{ $t('Check again') }}</a>
-			</p>
 		</section>
 		<!-- Modal-Card Body End -->
 		<!-- Modal-Card Footer Start -->
@@ -93,6 +97,7 @@ export default {
 			// the core's check of the download servers; null when not done, or a core without it
 			netCheck: null,
 			netChecking: false,
+			netFailed: false,
 		}
 	},
 	mounted() {
@@ -185,15 +190,20 @@ export default {
 				this.backupTo = ''
 			}
 		},
-		// an older core has no check (400 or 404), and the box may not answer: no line, the window as before
+		// an older core has no check (400 or 404): no line, the window as before. Any other failure
+		// (the 60 s timeout of a slow network, a 5xx, no answer) is said, not hidden
 		async checkNetwork() {
 			this.netChecking = true
+			this.netFailed = false
 			try {
 				const res = await this.$api.sys.checkUpdateNetwork()
 				const result = res.data.data
-				this.netCheck = ['ok', 'slow', 'unreachable'].includes(result?.status) ? result : null
-			} catch {
+				const known = ['ok', 'slow', 'unreachable'].includes(result?.status)
+				this.netCheck = known ? result : null
+				this.netFailed = !known
+			} catch (error) {
 				this.netCheck = null
+				this.netFailed = ![400, 404].includes(error?.response?.status)
 			} finally {
 				this.netChecking = false
 			}
