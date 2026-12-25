@@ -252,6 +252,37 @@ describe('the update window checks the download servers', () => {
 		wrapper.unmount()
 	})
 
+	it('says when the check could not be done, and a core without it stays silent', async () => {
+		const { wrapper } = await open(() => Promise.reject(Object.assign(new Error('timeout of 60000ms exceeded'), { code: 'ECONNABORTED' })))
+		await flushPromises()
+		expect(line(wrapper).text()).toContain('The download servers could not be checked.')
+		expect(line(wrapper).find('a').exists()).toBe(true)
+		wrapper.unmount()
+		const odd = await open(() => Promise.resolve({ data: { data: { status: 'weird' } } }))
+		await flushPromises()
+		expect(line(odd.wrapper).text()).toContain('could not be checked')
+		odd.wrapper.unmount()
+	})
+
+	it('keeps the line, without the retry, once the update runs', async () => {
+		const { wrapper } = await open(answer('slow', 'github.com sends 12 KB/s'))
+		await flushPromises()
+		await upgrade(wrapper).trigger('click')
+		await flushPromises()
+		expect(line(wrapper).text()).toContain('The download servers are slow')
+		expect(line(wrapper).find('a').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('keeps "checking" visible when the update is started before the check ends', async () => {
+		const { wrapper } = await open(() => new Promise(() => {}))
+		await flushPromises()
+		await upgrade(wrapper).trigger('click')
+		await flushPromises()
+		expect(line(wrapper).text()).toBe('Checking the download servers…')
+		wrapper.unmount()
+	})
+
 	it('does not check on the log of the last update', async () => {
 		const checkUpdateNetwork = vi.fn()
 		const wrapper = mount(UpdateModal, {
