@@ -64,6 +64,7 @@ describe('the data of the cluster\'s services', () => {
 		expect(checkPorts([{ published: '8080', target: '70000' }]).problem.index).toBe(0)
 		expect(checkPorts([{ published: '80', target: '80', protocol: 'tcp' }, { published: '80', target: '81', protocol: 'tcp' }]).problem).toEqual({ index: 1, text: expect.stringContaining('twice') })
 		expect(checkPorts([{ published: '80', target: '80', protocol: 'tcp' }, { published: '80', target: '80', protocol: 'udp' }]).ports).toHaveLength(2)
+		expect(checkPorts([{ published: '80', target: '80', protocol: 'tcp' }, { published: '080', target: '81', protocol: 'tcp' }]).problem.index).toBe(1)
 	})
 
 	it('builds the create body: no replicas for a global service, nothing empty sent', () => {
@@ -73,6 +74,7 @@ describe('the data of the cluster\'s services', () => {
 		expect(checkServiceForm(form({ image: ' ' })).problem.field).toBe('image')
 		expect(checkServiceForm(form({ replicas: '1.5' })).problem.field).toBe('replicas')
 		expect(checkServiceForm(form({ env: [{ key: '1A', value: '' }] })).problem).toMatchObject({ field: 'env', index: 0 })
+		expect(Object.keys(checkServiceForm(form({ env: [{ key: '__proto__', value: 'x' }] })).body.env)).toEqual(['__proto__'])
 	})
 
 	it('sends only what changed, so that the ports Docker chose are not pinned', () => {

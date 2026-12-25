@@ -5338,7 +5338,7 @@
   "Enter a whole number of copies, 0 or more": "Enter a whole number of copies, 0 or more",
   "A port is a number from 1 to 65535": "A port is a number from 1 to 65535",
   "This port is published twice": "This port is published twice",
-  "A variable name has letters, digits, \"_\", \".\" or \"-\" and does not start with a digit": "A variable name has letters, digits, \"_\", \".\" or \"-\" and does not start with a digit",
+  "A variable name starts with a letter or \"_\", then has letters, digits, \"_\", \".\" or \"-\"": "A variable name starts with a letter or \"_\", then has letters, digits, \"_\", \".\" or \"-\"",
   "This variable is there twice": "This variable is there twice",
   "Paste the stack file": "Paste the stack file",
   "Create a service": "Create a service",

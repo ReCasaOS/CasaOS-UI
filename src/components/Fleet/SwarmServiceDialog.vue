@@ -126,6 +126,10 @@ export default {
 			this.form.env.push({ id: next++, key: '', value: '' })
 		},
 		async submit() {
+			// Buefy's loading does not disable the button: a second Enter would send twice
+			if (this.busy) {
+				return
+			}
 			const checked = this.service ? serviceChanges(this.service, this.form) : checkServiceForm(this.form)
 			this.problem = checked.problem || null
 			this.unchanged = !checked.problem && !Object.keys(checked.body).length

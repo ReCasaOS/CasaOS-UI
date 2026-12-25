@@ -25,6 +25,10 @@ describe('the stub of the cluster\'s services', () => {
 		const { id } = ask(options, 'POST', '/services', { name: 'web', image: 'nginx' }).body.data
 		expect(ask(options, 'POST', '/services', { name: 'web', image: 'nginx' }).body.data.reason).toBe('conflict')
 		expect(ask(options, 'PUT', `/services/${id}`, { replicas: 3 }).status).toBe(200)
+		const scaled = ask(options, 'GET', '/services').body.data.services.find(s => s.id === id)
+		expect([scaled.replicas, scaled.running, scaled.tasks.length]).toEqual([3, 0, 3])
+		const placed = ask(options, 'POST', '/services', { name: 'one', image: 'x', replicas: 2, boxes: ['a'] }).body.data.id
+		expect(ask(options, 'GET', '/services').body.data.services.find(s => s.id === placed).tasks.map(t => t.box_name)).toEqual(['Home', 'Home'])
 		expect(ask(options, 'PUT', '/services/whoami', { replicas: 3 }).body.data.reason).toBe('not_replicated')
 		expect(ask(options, 'POST', `/services/${id}/rollback`).status).toBe(200)
 		expect(ask(options, 'POST', `/services/${id}/rollback`).body.data.reason).toBe('no_previous_spec')

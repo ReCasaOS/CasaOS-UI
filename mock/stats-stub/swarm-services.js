@@ -42,6 +42,12 @@ export function newServices() {
 	]
 }
 
+// one pending task per copy (per box for a global service), on the boxes it was given, else Home and Shop in turn
+function tasksFor(s) {
+	const where = s.boxes?.length ? s.boxes.map(id => [HOME, SHOP].find(b => b.id === id) || { id, name: '' }) : [HOME, SHOP]
+	return Array.from({ length: s.replicas }, (_, i) => task(s.mode === 'global' ? 0 : i + 1, where[i % where.length], 'pending', 'running'))
+}
+
 // as GET answers it: the copy kept for a roll back stays in the stub
 function view(s) {
 	const out = { ...s, tasks: s.tasks.map(t => ({ ...t, image: t.image || s.image })) }
@@ -123,7 +129,7 @@ export function handleSwarmServices({ method = 'GET', path = '', body = null }, 
 		const replicas = global ? 2 : (body.replicas ?? 1)
 		const ports = (body.ports || []).map((p, i) => ({ published: p.published || 30001 + i, target: p.target, protocol: p.protocol || 'tcp', mode: p.mode || 'ingress' }))
 		const made = service({ name: body.name, image: body.image, mode: global ? 'global' : 'replicated', replicas, running: 0, ports, boxes: body.boxes || [], env: body.env || {} })
-		made.tasks = Array.from({ length: replicas }, (_, i) => task(global ? 0 : i + 1, i % 2 ? SHOP : HOME, 'pending', 'running'))
+		made.tasks = tasksFor(made)
 		list.push(made)
 		// a tag Docker could not resolve at the registry, as moby words it
 		const warnings = body.image.endsWith(':latest') ? [`image ${body.image} could not be accessed on a registry to record its digest. Each node will access ${body.image} independently, possibly leading to different nodes running different versions of the image.`] : []
@@ -139,7 +145,12 @@ export function handleSwarmServices({ method = 'GET', path = '', body = null }, 
 				return refuse(409, 'this service has no earlier spec to go back to', { reason: 'no_previous_spec' })
 			}
 			// the seeded whoami has no previous spec kept here: going back changes only its state
+			const replicas = s.replicas
 			Object.assign(s, s.previous || {}, { previous: null, can_rollback: false, update_state: 'rollback_completed' })
+			if (s.replicas !== replicas) {
+				s.running = 0
+				s.tasks = tasksFor(s)
+			}
 			return ok({ id: s.id, warnings: [] })
 		}
 		if (verb === 'PUT') {
@@ -156,7 +167,11 @@ export function handleSwarmServices({ method = 'GET', path = '', body = null }, 
 			}
 			s.env = body.env ?? s.env
 			s.ports = body.ports ? body.ports.map((p, i) => ({ published: p.published || 30101 + i, target: p.target, protocol: p.protocol || 'tcp', mode: p.mode || 'ingress' })) : s.ports
-			s.replicas = body.replicas ?? s.replicas
+			if (body.replicas !== undefined && body.replicas !== s.replicas) {
+				s.replicas = body.replicas
+				s.running = 0
+				s.tasks = tasksFor(s)
+			}
 			s.can_rollback = true
 			return ok({ id: s.id, warnings: [] })
 		}

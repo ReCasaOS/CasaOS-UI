@@ -177,6 +177,7 @@ export default {
 					this.gate = gate
 					this.older = older
 					this.readError = ''
+					this.error = ''
 					this.notice = null
 				} else {
 					this.readError = serviceRefusal(e, this.$t)

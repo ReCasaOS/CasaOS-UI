@@ -54,7 +54,7 @@ export const SERVICE_PROBLEM_WORDS = {
 	REPLICAS_BAD: 'Enter a whole number of copies, 0 or more',
 	PORT_BAD: 'A port is a number from 1 to 65535',
 	PORT_TWICE: 'This port is published twice',
-	ENV_KEY_BAD: 'A variable name has letters, digits, "_", "." or "-" and does not start with a digit',
+	ENV_KEY_BAD: 'A variable name starts with a letter or "_", then has letters, digits, "_", "." or "-"',
 	ENV_TWICE: 'This variable is there twice',
 	FILE_MISSING: 'Paste the stack file',
 }
@@ -220,11 +220,12 @@ export function checkPorts(rows) {
 			return { problem: { index, text: SERVICE_PROBLEM_WORDS.PORT_BAD } }
 		}
 		const protocol = row.protocol || 'tcp'
+		// by number: 080 and 80 are one port
 		if (published) {
-			if (seen.has(`${published}/${protocol}`)) {
+			if (seen.has(`${+published}/${protocol}`)) {
 				return { problem: { index, text: SERVICE_PROBLEM_WORDS.PORT_TWICE } }
 			}
-			seen.add(`${published}/${protocol}`)
+			seen.add(`${+published}/${protocol}`)
 		}
 		ports.push({ ...(published ? { published: +published } : {}), target: +target, protocol, mode: row.mode || 'ingress' })
 	}
@@ -233,7 +234,8 @@ export function checkPorts(rows) {
 
 // { env } or { problem: { index, text } }; a blank row is ignored
 export function checkEnv(rows) {
-	const env = {}
+	// no prototype: a variable named __proto__ is kept as one
+	const env = Object.create(null)
 	let index = -1
 	for (const row of rows || []) {
 		index++

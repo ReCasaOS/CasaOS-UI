@@ -69,6 +69,10 @@ export default {
 	},
 	methods: {
 		async submit() {
+			// Buefy's loading does not disable the button: a second Enter would send twice
+			if (this.busy) {
+				return
+			}
 			this.problem = stackProblem(this.name, this.file)
 			if (this.problem) {
 				return

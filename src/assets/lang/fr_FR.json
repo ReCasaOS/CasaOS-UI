@@ -5458,7 +5458,7 @@
   "Enter a whole number of copies, 0 or more": "Saisissez un nombre entier de copies, 0 ou plus",
   "A port is a number from 1 to 65535": "Un port est un nombre de 1 à 65535",
   "This port is published twice": "Ce port est publié deux fois",
-  "A variable name has letters, digits, \"_\", \".\" or \"-\" and does not start with a digit": "Un nom de variable contient des lettres, des chiffres, « _ », « . » ou « - » et ne commence pas par un chiffre",
+  "A variable name starts with a letter or \"_\", then has letters, digits, \"_\", \".\" or \"-\"": "Un nom de variable commence par une lettre ou « _ », puis contient des lettres, des chiffres, « _ », « . » ou « - »",
   "This variable is there twice": "Cette variable est présente deux fois",
   "Paste the stack file": "Collez le fichier de la stack",
   "Create a service": "Créer un service",
