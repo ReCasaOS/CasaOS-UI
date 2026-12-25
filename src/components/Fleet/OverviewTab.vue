@@ -190,6 +190,8 @@
 				<p v-if="!loading && !rows.length" class="fleet-boxes-empty has-text-centered py-4 has-text-full-03">{{ $t('No box in the fleet yet') }}</p>
 				<p v-else-if="rows.length && !shown.length" class="fleet-boxes-empty has-text-centered py-4 has-text-full-03">{{ $t('No box matches this filter') }}</p>
 			</div>
+
+			<cluster-card @state="cluster = $event" />
 		</template>
 	</div>
 </template>
@@ -203,9 +205,11 @@ import { fleetApi } from '@/service/fleet'
 import AddBoxDialog from './AddBoxDialog.vue'
 import BoxStatsDialog from './BoxStatsDialog.vue'
 import { actions } from './bulk'
+import ClusterCard from './ClusterCard.vue'
 import { forgetFleet } from './entry'
 import { backupNotes, BOX_FILTERS, filterBoxes, fleetNotes, fleetSummary, overviewRow, sortBoxes } from './fleetData'
 import { SUPPORT_WORDS } from './fleetWords'
+import { clusterOn } from './swarmData'
 import tabMixin from './tabMixin'
 
 const DISMISSED = 'fleet-notes-dismissed'
@@ -221,6 +225,7 @@ function readDismissed() {
 
 export default {
 	name: 'OverviewTab',
+	components: { ClusterCard },
 	mixins: [tabMixin],
 	data() {
 		return {
@@ -441,6 +446,10 @@ export default {
 			}
 			if (this.handover && !['failed', 'cancelled'].includes(this.handover.step)) {
 				return this.$t('A change of master is under way')
+			}
+			// the box answers 409 while the cluster is on
+			if (clusterOn(this.cluster)) {
+				return this.$t('Turn the cluster off first')
 			}
 			if (!row.online) {
 				return this.$t('The box is offline')

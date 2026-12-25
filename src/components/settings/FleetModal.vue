@@ -32,8 +32,10 @@
 						</div>
 						<div class="buttons">
 							<b-button rounded size="is-small" type="is-primary" @click="openPage">{{ $t('Open the Fleet page') }}</b-button>
-							<b-button :disabled="busy" outlined rounded size="is-small" type="is-danger" @click="confirmDisable">{{ $t('Disable the master role') }}</b-button>
+							<b-button :disabled="busy || clusterOn" outlined rounded size="is-small" type="is-danger" @click="confirmDisable">{{ $t('Disable the master role') }}</b-button>
 						</div>
+						<!-- the core answers 409 to it while the cluster is on -->
+						<p v-if="clusterOn" class="is-size-7 mb-3">{{ $t('Turn the cluster off on the Fleet page first.') }}</p>
 						<!-- the same relay again renews a fleet the relay lost -->
 						<template v-if="view.relay">
 							<b-field :label="$t('Relay server')">
@@ -71,6 +73,7 @@
 						<p v-if="view.member.master_name && view.member.moved_at" class="mb-1">{{ $t('Follows {name}, the fleet\'s new master, since {time}.', { name: view.member.master_name, time: new Date(view.member.moved_at).toLocaleString() }) }}</p>
 						<p :class="netStatus ? 'mb-1' : 'mb-3'">{{ memberStatus }}</p>
 						<p v-if="netStatus" class="mb-3">{{ netStatus }}</p>
+						<swarm-member class="mb-3" />
 						<b-button :disabled="busy" outlined rounded size="is-small" type="is-danger" @click="confirmLeave">{{ $t('Leave the fleet') }}</b-button>
 					</template>
 					<template v-else>
@@ -94,6 +97,7 @@
 import escape from 'lodash/escape'
 import DocsButton from '@/components/basicComponents/DocsButton.vue'
 import { forgetFleet, openFleet } from '@/components/Fleet/entry'
+import SwarmMember from '@/components/Fleet/SwarmMember.vue'
 import events from '@/events/events'
 import { fleetApi, OFFICIAL_RELAY } from '@/service/fleet'
 import { readLeaveWarning } from '@/service/publicShare'
@@ -106,7 +110,7 @@ const REFUSED = /^refused by the master$|\b(?:401|403|unauthori[sz]ed|forbidden|
 
 export default {
 	name: 'FleetModal',
-	components: { DocsButton },
+	components: { DocsButton, SwarmMember },
 	emits: ['close'],
 	data() {
 		return {
@@ -114,6 +118,8 @@ export default {
 			// default_relay (always, on a core with the relay flow), and over a relay (absent otherwise): relay, net: { connected, addr, error }
 			view: null,
 			error: '',
+			// GET /v1/fleet/swarm, read on a master: null on a core without clusters
+			cluster: null,
 			role: 'none',
 			address: '',
 			relay: OFFICIAL_RELAY,
@@ -135,6 +141,9 @@ export default {
 		// the field holds another relay than the official one (a trailing slash is the same relay)
 		notOfficial() {
 			return this.relay.trim().replace(/\/+$/, '') !== this.officialRelay.replace(/\/+$/, '')
+		},
+		clusterOn() {
+			return this.cluster?.on === true
 		},
 		boxes() {
 			return Array.isArray(this.view?.master?.boxes) ? this.view.master.boxes : []
@@ -173,9 +182,21 @@ export default {
 				this.role = ['master', 'member'].includes(this.view.role) ? this.view.role : 'none'
 				this.address = typeof this.view.master?.address === 'string' ? this.view.master.address : ''
 				this.relay = this.view.remote?.relay || this.view.relay || this.view.default_relay || OFFICIAL_RELAY
+				// not awaited: the form does not wait for it
+				if (this.view.role === 'master') {
+					this.loadCluster()
+				}
 			}).catch(() => {
 				this.view = null
 				this.error = this.$t('The fleet could not be read.')
+			})
+		},
+		// a core before clusters answers 404: nothing to hold back then
+		loadCluster() {
+			return fleetApi.swarm().then((res) => {
+				this.cluster = res?.data?.data ?? null
+			}, () => {
+				this.cluster = null
 			})
 		},
 		// the card in the grid and the Fleet page follow the role

@@ -11,6 +11,7 @@
 //
 //   GET /__stub/alerts?on=1   puts 2 active alerts on one container (on=0 takes them off)
 //   GET /__stub/fleet?on=1    makes this box a master of three (fleet.js); without ?on, lists the power calls it took
+//                             &old=1 a core without clusters, &member=1 a member of a fleet (swarm.js)
 import { Buffer } from 'node:buffer'
 import { readFileSync } from 'node:fs'
 import { createServer, request } from 'node:http'
@@ -64,6 +65,10 @@ const server = createServer((req, res) => {
 	if (url.pathname === '/__stub/fleet') {
 		if (url.searchParams.has('on')) {
 			options.fleet = url.searchParams.get('on') === '1'
+			// swarm.js: a core before clusters, or this box a member of the fleet; either resets the cluster
+			options.swarmOld = url.searchParams.get('old') === '1'
+			options.fleetMember = url.searchParams.get('member') === '1'
+			options.swarm = undefined
 		}
 		return send(res, 200, { fleet: options.fleet, calls: options.fleetCalls })
 	}

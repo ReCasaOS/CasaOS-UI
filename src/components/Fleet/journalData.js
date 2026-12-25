@@ -3,6 +3,7 @@
 // not know (a newer core) still gets a sentence. Only the backup lines keep the core's own (English) sentence: it
 // is the alert's.
 import { ACTION_WORDS, JOURNAL_RESULT_WORDS, JOURNAL_WORDS } from './fleetWords'
+import { reasonText, SWARM_ROLE_WORDS } from './swarmData'
 
 const ICONS = {
 	box_offline: ['lan-disconnect', 'danger'],
@@ -22,6 +23,15 @@ const ICONS = {
 	queue_cancelled: ['timer-sand', ''],
 	queue_expired: ['timer-sand', 'danger'],
 	queue_failed: ['timer-sand', 'danger'],
+	swarm_on: ['server-network', ''],
+	swarm_off: ['server-network-off', ''],
+	swarm_join: ['lan-connect', 'success'],
+	swarm_removed: ['lan-disconnect', ''],
+	swarm_left: ['lan-disconnect', ''],
+	swarm_told_leave: ['lan-disconnect', ''],
+	swarm_role: ['crown-outline', ''],
+	swarm_labels: ['tag-outline', ''],
+	swarm_leave_failed: ['lan-disconnect', 'danger'],
 }
 
 // "2 h 05 min", "3 d 4 h", "12 min", "less than a minute"; '' when either date is missing
@@ -65,6 +75,9 @@ export function lineOf(e, t) {
 	if (e.kind === 'backup_problem' || e.kind === 'backup_resolved') {
 		return { icon, tone, text: e.text || t(JOURNAL_WORDS[e.kind]), result: '' }
 	}
+	if (e.kind === 'swarm_join' || e.kind === 'swarm_role' || e.kind === 'swarm_on') {
+		return swarmLine(e, icon, tone, t)
+	}
 	let key = JOURNAL_WORDS[e.kind] ?? JOURNAL_WORDS.unknown
 	const params = { old: e.old ?? '', relay: e.relay ?? '', count: e.count ?? 0, duration: durationText(e.since, e.at, t) }
 	if (e.kind === 'box_online' && params.duration) {
@@ -74,6 +87,25 @@ export function lineOf(e, t) {
 		key = e.kind === 'master_on' ? 'Master role turned on' : JOURNAL_WORDS.unknown
 	}
 	return { icon, tone, text: t(key, params), result: '' }
+}
+
+// the cluster lines that carry a figure: where it was turned on, a join that failed and why, a role
+export function swarmLine(e, icon, tone, t) {
+	if (e.kind === 'swarm_on') {
+		// Text is "fleet 100.64.0.1" or "local 192.168.1.10"
+		const addr = String(e.text ?? '').split(' ')[1]
+		return { icon, tone, text: addr ? t('Cluster turned on at {addr}', { addr }) : t(JOURNAL_WORDS.swarm_on), result: '' }
+	}
+	if (e.kind === 'swarm_role') {
+		const role = SWARM_ROLE_WORDS[e.text]
+		return { icon, tone, text: role ? t(JOURNAL_WORDS.swarm_role, { role: t(role) }) : t(JOURNAL_WORDS.unknown), result: '' }
+	}
+	// a join: status 200, or a result (a reason of the box, or offline, timeout, failed, rotation_failed) and the core's words
+	if (!e.result && (e.status === undefined || (e.status >= 200 && e.status < 300))) {
+		return { icon, tone, text: t(JOURNAL_WORDS.swarm_join), result: '' }
+	}
+	const why = e.result === 'rotation_failed' ? t('The cluster key could not be renewed') : (JOURNAL_RESULT_WORDS[e.result] ? t(JOURNAL_RESULT_WORDS[e.result]) : reasonText(e.result, t))
+	return { icon: 'lan-disconnect', tone: 'danger', text: t('Could not join the cluster'), result: why || e.text || '' }
 }
 
 // the local day of a date, as a key: "2026-12-13"

@@ -13,7 +13,7 @@ import { readLeaveWarning } from '@/service/publicShare'
 import FleetModal from './FleetModal.vue'
 
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
-vi.mock('@/service/fleet', () => ({ OFFICIAL_RELAY: 'https://relay.official.test', fleetApi: { status: vi.fn(), setMaster: vi.fn(), setRelay: vi.fn(), join: vi.fn(), leave: vi.fn(), addBox: vi.fn(), rotateCode: vi.fn() } }))
+vi.mock('@/service/fleet', () => ({ OFFICIAL_RELAY: 'https://relay.official.test', fleetApi: { status: vi.fn(), swarm: vi.fn(() => Promise.reject(Object.assign(new Error('404'), { response: { status: 404 } }))), memberSwarm: vi.fn(() => Promise.reject(Object.assign(new Error('404'), { response: { status: 404 } }))), setMaster: vi.fn(), setRelay: vi.fn(), join: vi.fn(), leave: vi.fn(), addBox: vi.fn(), rotateCode: vi.fn() } }))
 vi.mock('@/service/publicShare', () => ({ readLeaveWarning: vi.fn() }))
 vi.mock('@/components/Fleet/entry', () => ({ forgetFleet: vi.fn(), openFleet: vi.fn() }))
 vi.mock('clipboard-copy', () => ({ default: vi.fn(() => Promise.resolve()) }))
