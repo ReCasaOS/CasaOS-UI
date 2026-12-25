@@ -63,7 +63,7 @@ function readStack(name, file) {
 		if (/^\S/.test(line)) {
 			inServices = false
 		}
-		const key = inServices && line.match(/^ {2}([a-zA-Z0-9][\w.-]*):\s*$/)
+		const key = inServices && line.match(/^ {2}([a-z0-9][\w.-]*):\s*$/i)
 		if (key) {
 			current = key[1]
 			services.push(current)
@@ -110,7 +110,7 @@ export function handleSwarmServices({ method = 'GET', path = '', body = null }, 
 		return ok({ services: [...list].sort((a, b) => a.name.localeCompare(b.name)).map(view) })
 	}
 	if (kind === 'services' && !key && verb === 'POST') {
-		if (!/^[a-zA-Z0-9][\w.-]{0,62}$/.test(body?.name || '')) {
+		if (!/^[a-z0-9][\w.-]{0,62}$/i.test(body?.name || '')) {
 			return refuse(400, 'name: letters, digits, \'_\', \'.\', \'-\', up to 63, starting with a letter or digit')
 		}
 		if (!body.image) {

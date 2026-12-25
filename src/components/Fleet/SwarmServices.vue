@@ -84,8 +84,8 @@
 <script>
 import { createPoller } from '@/components/Stats/poller'
 import { fleetApi } from '@/service/fleet'
-import SwarmServiceDialog from './SwarmServiceDialog.vue'
 import { boxChoices, boxNames, gateReason, groupServices, portText, SERVICE_MODE_WORDS, SERVICE_REASON_WORDS, serviceRefusal, TASK_STATE_WORDS, taskLines, taskTone, UPDATE_STATE_WORDS } from './swarmServiceData'
+import SwarmServiceDialog from './SwarmServiceDialog.vue'
 import SwarmStackDialog from './SwarmStackDialog.vue'
 
 export default {
@@ -200,40 +200,39 @@ export default {
 				this.poller.now()
 			}
 		},
-		ask({ title, message, confirmText, danger = true, onConfirm }) {
-			this.$buefy.dialog.confirm({
-				title,
-				message,
-				type: danger ? 'is-danger' : 'is-primary',
-				hasIcon: true,
-				confirmText,
-				cancelText: this.$t('Cancel'),
-				focusOn: 'cancel',
-				onConfirm,
-			})
-		},
 		confirmRemove(service) {
-			this.ask({
+			this.$buefy.dialog.confirm({
 				title: this.$t('Remove the service {name}?', { name: service.name }),
 				message: this.$t('Its tasks stop on every box and are removed. Its volumes are kept.'),
 				confirmText: this.$t('Remove'),
+				type: 'is-danger',
+				hasIcon: true,
+				cancelText: this.$t('Cancel'),
+				focusOn: 'cancel',
 				onConfirm: () => this.write(`remove:${service.id}`, () => fleetApi.removeSwarmService(service.id), { title: this.$t('The service is removed, but these could not be cleaned up'), pick: data => data?.left }),
 			})
 		},
 		confirmRemoveStack(name) {
-			this.ask({
+			this.$buefy.dialog.confirm({
 				title: this.$t('Remove the stack {name}?', { name }),
 				message: this.$t('Every service of the stack stops and is removed, with its networks, secrets and configs. Its volumes are kept.'),
 				confirmText: this.$t('Remove'),
+				type: 'is-danger',
+				hasIcon: true,
+				cancelText: this.$t('Cancel'),
+				focusOn: 'cancel',
 				onConfirm: () => this.write(`stack:${name}`, () => fleetApi.removeSwarmStack(name), { title: this.$t('The stack is removed, but these could not be removed'), pick: data => data?.left }),
 			})
 		},
 		confirmRollback(service) {
-			this.ask({
+			this.$buefy.dialog.confirm({
 				title: this.$t('Roll back {name}?', { name: service.name }),
 				message: this.$t('The service goes back to the version it had before its last change, its number of copies included. Its tasks are replaced one after another.'),
 				confirmText: this.$t('Roll back'),
-				danger: false,
+				type: 'is-primary',
+				hasIcon: true,
+				cancelText: this.$t('Cancel'),
+				focusOn: 'cancel',
 				onConfirm: () => this.write(`rollback:${service.id}`, () => fleetApi.rollbackSwarmService(service.id), { title: this.$t('Docker says'), pick: data => data?.warnings }),
 			})
 		},

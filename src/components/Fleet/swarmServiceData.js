@@ -68,9 +68,9 @@ export const SERVICE_WORDS = [
 ]
 
 // AppManagement's rules
-export const SERVICE_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$/
+export const SERVICE_NAME = /^[a-z0-9][\w.-]{0,62}$/i
 export const STACK_NAME = /^[a-z0-9][a-z0-9_-]{0,62}$/
-export const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_.-]*$/
+export const ENV_KEY = /^[A-Z_][\w.-]*$/i
 
 // the reason of a refusal that means "not from this box", or ''
 export function gateReason(e) {

@@ -37,6 +37,7 @@ describe('the stub of the cluster\'s services', () => {
 		const refused = ask(options, 'POST', '/stacks', { name: 'bad', file: 'services:\n  web:\n    image: x\n    container_name: web\n    volumes:\n      - /DATA:/data\n' })
 		expect(refused.status).toBe(400)
 		expect(refused.body.data.refused.map(r => r.key)).toEqual(['container_name', 'volumes'])
+		// eslint-disable-next-line no-template-curly-in-string
 		const done = ask(options, 'POST', '/stacks', { name: 'blog', file: 'services:\n  web:\n    image: wp:${TAG:-6}\n    depends_on:\n      - db\n  db:\n    image: mariadb\n' }).body.data
 		expect(done).toMatchObject({ services: ['blog_web', 'blog_db'], variables: ['TAG'] })
 		expect(done.ignored[0].key).toBe('depends_on')
