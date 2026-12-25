@@ -70,7 +70,7 @@
 </template>
 
 <script>
-import { checkServiceForm, envRows, portRows, serviceChanges, serviceRefusal } from './swarmServiceData'
+import { checkServiceForm, envRows, imageName, portRows, serviceChanges, serviceRefusal } from './swarmServiceData'
 
 let next = 0
 const withId = rows => rows.map(row => ({ id: next++, ...row }))
@@ -91,7 +91,7 @@ export default {
 		return {
 			form: {
 				name: '',
-				image: s?.image || '',
+				image: imageName(s?.image),
 				mode: 'replicated',
 				replicas: String(s ? s.replicas : 1),
 				boxes: [],

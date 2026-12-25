@@ -34,7 +34,7 @@
 				<div class="fleet-row">
 					<div class="fleet-row-title">
 						{{ service.name }}
-						<div class="is-size-7 has-text-weight-normal has-text-full-03 fleet-service-image">{{ service.image }}</div>
+						<div class="is-size-7 has-text-weight-normal has-text-full-03 fleet-service-image" :title="service.image">{{ imageName(service.image) }}</div>
 					</div>
 					<span class="fleet-row-tags">
 						<b-tag size="is-small">{{ word(MODES, service.mode) }}</b-tag>
@@ -84,7 +84,7 @@
 <script>
 import { createPoller } from '@/components/Stats/poller'
 import { fleetApi } from '@/service/fleet'
-import { boxChoices, boxNames, gateReason, groupServices, portText, SERVICE_MODE_WORDS, SERVICE_REASON_WORDS, serviceRefusal, TASK_STATE_WORDS, taskLines, taskTone, UPDATE_STATE_WORDS } from './swarmServiceData'
+import { boxChoices, boxNames, gateReason, groupServices, imageName, portText, SERVICE_MODE_WORDS, SERVICE_REASON_WORDS, serviceRefusal, TASK_STATE_WORDS, taskLines, taskTone, UPDATE_STATE_WORDS } from './swarmServiceData'
 import SwarmServiceDialog from './SwarmServiceDialog.vue'
 import SwarmStackDialog from './SwarmStackDialog.vue'
 
@@ -136,6 +136,7 @@ export default {
 	},
 	methods: {
 		portText,
+		imageName,
 		boxNames,
 		tone: taskTone,
 		lines: taskLines,

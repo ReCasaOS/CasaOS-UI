@@ -25,7 +25,7 @@ function service(fields) {
 
 export function newServices() {
 	return [
-		service({ name: 'shop_web', stack: 'shop', image: 'nginx:1.27', replicas: 2, running: 2, ports: [{ published: 8080, target: 80, protocol: 'tcp', mode: 'ingress' }], env: { TZ: 'Europe/Paris' }, tasks: [task(1, HOME, 'running', 'running'), task(2, SHOP, 'running', 'running')] }),
+		service({ name: 'shop_web', stack: 'shop', image: 'nginx:1.27@sha256:4a5c4ab1b33c8e3c25e1d6e1b5bf8a21dd5d2b9e7b3f8c7d0e1a2b3c4d5e6f70', replicas: 2, running: 2, ports: [{ published: 8080, target: 80, protocol: 'tcp', mode: 'ingress' }], env: { TZ: 'Europe/Paris' }, tasks: [task(1, HOME, 'running', 'running'), task(2, SHOP, 'running', 'running')] }),
 		service({
 			name: 'shop_db',
 			stack: 'shop',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boxChoices, boxNames, checkPorts, checkServiceForm, gateReason, groupServices, portText, serviceChanges, serviceRefusal, stackProblem, taskLines, taskTone } from './swarmServiceData'
+import { boxChoices, boxNames, checkPorts, checkServiceForm, gateReason, groupServices, imageName, portText, serviceChanges, serviceRefusal, stackProblem, taskLines, taskTone } from './swarmServiceData'
 
 const t = key => `«${key}»`
 const failure = (status, data) => Object.assign(new Error(String(status)), { response: { status, data } })
@@ -82,6 +82,11 @@ describe('the data of the cluster\'s services', () => {
 		expect(serviceChanges(service, { ...same, replicas: '3' })).toEqual({ body: { replicas: 3 } })
 		expect(serviceChanges(service, { ...same, image: 'nginx:2', env: [] })).toEqual({ body: { image: 'nginx:2', env: {} } })
 		expect(serviceChanges({ ...service, mode: 'global' }, { ...same, replicas: '9' })).toEqual({ body: {} })
+		// the digest Docker pinned is no change, and a new tag goes without it
+		const pinned = { ...service, image: 'nginx:1@sha256:abc' }
+		expect(serviceChanges(pinned, same)).toEqual({ body: {} })
+		expect(serviceChanges(pinned, { ...same, image: 'nginx:2' })).toEqual({ body: { image: 'nginx:2' } })
+		expect([imageName('nginx:1@sha256:abc'), imageName('sha256:abc'), imageName('')]).toEqual(['nginx:1', 'sha256:abc', ''])
 	})
 
 	it('checks a stack\'s name (lowercase only) and file', () => {

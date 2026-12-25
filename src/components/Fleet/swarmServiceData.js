@@ -72,6 +72,13 @@ export const SERVICE_NAME = /^[a-z0-9][\w.-]{0,62}$/i
 export const STACK_NAME = /^[a-z0-9][a-z0-9_-]{0,62}$/
 export const ENV_KEY = /^[A-Z_][\w.-]*$/i
 
+// The image as the owner wrote it: Docker pins the digest it resolved at the registry (nginx:1.27@sha256:…), which is
+// kept out of sight and out of the change form, so that a changed tag is not sent with the old digest. A bare digest stays.
+export function imageName(image) {
+	const at = String(image ?? '').indexOf('@')
+	return at > 0 ? image.slice(0, at) : String(image ?? '')
+}
+
 // the reason of a refusal that means "not from this box", or ''
 export function gateReason(e) {
 	const status = e?.response?.status
@@ -302,7 +309,7 @@ export function serviceChanges(service, form) {
 	if (!image) {
 		return { problem: { field: 'image', text: SERVICE_PROBLEM_WORDS.IMAGE_MISSING } }
 	}
-	if (image !== service.image) {
+	if (image !== imageName(service.image)) {
 		body.image = image
 	}
 	if (service.mode === 'replicated') {
