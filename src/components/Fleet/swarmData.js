@@ -15,11 +15,12 @@ export const SWARM_REASON_WORDS = {
 }
 
 export const SWARM_ROLE_WORDS = { manager: 'Manager', worker: 'Worker' }
-export const SWARM_STATE_WORDS = { ready: 'Ready', down: 'Down', unknown: 'Unknown', disconnected: 'Disconnected' }
+// a node's own keys: the bare "Down" and "Ready" are other words in other languages (a download, an app)
+export const SWARM_STATE_WORDS = { ready: 'Node ready', down: 'Node down', unknown: 'Node state unknown', disconnected: 'Node disconnected' }
 export const SWARM_AVAILABILITY_WORDS = { active: 'Active', pause: 'Paused', drain: 'Draining' }
 
 // what a box's own state in the cluster is said as (GET /v1/fleet/member/swarm state)
-export const SWARM_MEMBER_STATE_WORDS = { ready: 'Ready', down: 'Down', unknown: 'Unknown', disconnected: 'Disconnected' }
+export const SWARM_MEMBER_STATE_WORDS = SWARM_STATE_WORDS
 
 // what is wrong with a label or an address: language keys, returned as they are
 export const SWARM_PROBLEM_WORDS = {
@@ -38,6 +39,30 @@ export const SWARM_WORDS = [
 	...Object.values(SWARM_STATE_WORDS),
 	...Object.values(SWARM_AVAILABILITY_WORDS),
 ]
+
+// the Docker Engine version under which a node's line asks the owner to update Docker
+export const MIN_DOCKER = '29.8.2'
+
+// "29.8.2", "24.0.7+dfsg1", "29.10.0-rc.1" as [major, minor, patch]; null when it does not start with numbers
+function versionParts(version) {
+	const m = String(version ?? '').trim().match(/^v?(\d+)\.(\d+)(?:\.(\d+))?/)
+	return m ? [+m[1], +m[2], +(m[3] ?? 0)] : null
+}
+
+// whether a node's Docker is older than MIN_DOCKER, compared number by number; an unknown version is not
+export function dockerOld(version, min = MIN_DOCKER) {
+	const have = versionParts(version)
+	const want = versionParts(min)
+	if (!have || !want) {
+		return false
+	}
+	for (let i = 0; i < 3; i++) {
+		if (have[i] !== want[i]) {
+			return have[i] < want[i]
+		}
+	}
+	return false
+}
 
 // the core's rules for a node's free labels (CasaOS pkg/fleet/swarm.go)
 export const LABEL_KEY = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/

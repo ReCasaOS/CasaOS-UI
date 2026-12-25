@@ -47,7 +47,9 @@
 							<b-tag :type="tone(box.node)" size="is-small">{{ word(STATE_WORDS, box.node.state) }}</b-tag>
 							<b-tag size="is-small">{{ word(ROLE_WORDS, box.node.role) }}{{ box.node.leader ? ` · ${$t('Leader')}` : '' }}</b-tag>
 							<b-tag v-if="box.node.availability && box.node.availability !== 'active'" size="is-small" type="is-warning">{{ word(AVAILABILITY_WORDS, box.node.availability) }}</b-tag>
-							<span v-if="labelLine(box.node)" class="is-size-7 has-text-full-03">{{ labelLine(box.node) }}</span>
+							<b-tag v-if="box.node.engine" :type="dockerOld(box.node.engine) ? 'is-warning' : ''" size="is-small">Docker {{ box.node.engine }}</b-tag>
+							<span v-if="labelLine(box.node)" class="ml-1 is-size-7 has-text-full-03">{{ labelLine(box.node) }}</span>
+							<span v-if="dockerOld(box.node.engine)" class="fleet-docker-old is-size-7 has-text-warning">{{ $t('Docker is older than {version} on this box: update Docker on it', { version: MIN_DOCKER }) }}</span>
 						</template>
 						<span v-else-if="box.reason" class="is-size-7 has-text-full-03">{{ reasonText(box.reason, $t) }}</span>
 					</div>
@@ -65,7 +67,9 @@
 						<b-tag size="is-small">{{ $t('Not a box of the fleet') }}</b-tag>
 						<b-tag :type="tone(node)" size="is-small">{{ word(STATE_WORDS, node.state) }}</b-tag>
 						<b-tag size="is-small">{{ word(ROLE_WORDS, node.role) }}</b-tag>
-						<span v-if="labelLine(node)" class="is-size-7 has-text-full-03">{{ labelLine(node) }}</span>
+						<b-tag v-if="node.engine" :type="dockerOld(node.engine) ? 'is-warning' : ''" size="is-small">Docker {{ node.engine }}</b-tag>
+						<span v-if="labelLine(node)" class="ml-1 is-size-7 has-text-full-03">{{ labelLine(node) }}</span>
+						<span v-if="dockerOld(node.engine)" class="fleet-docker-old is-size-7 has-text-warning">{{ $t('Docker is older than {version} on this box: update Docker on it', { version: MIN_DOCKER }) }}</span>
 					</div>
 					<div class="fleet-row-actions">
 						<b-button :disabled="!!busy" :loading="busy === `remove:${node.id}`" outlined rounded size="is-small" type="is-danger" @click="confirmRemove(node.id, node.hostname || node.id)">{{ $t('Remove') }}</b-button>
@@ -79,7 +83,7 @@
 <script>
 import { createPoller } from '@/components/Stats/poller'
 import { fleetApi } from '@/service/fleet'
-import { addressProblem, currentManagers, managerCandidates, nodeTone, reasonText, refusalText, SWARM_AVAILABILITY_WORDS, SWARM_ROLE_WORDS, SWARM_STATE_WORDS } from './swarmData'
+import { addressProblem, currentManagers, dockerOld, managerCandidates, MIN_DOCKER, nodeTone, reasonText, refusalText, SWARM_AVAILABILITY_WORDS, SWARM_ROLE_WORDS, SWARM_STATE_WORDS } from './swarmData'
 import SwarmLabelsDialog from './SwarmLabelsDialog.vue'
 import SwarmManagersDialog from './SwarmManagersDialog.vue'
 
@@ -104,6 +108,7 @@ export default {
 			STATE_WORDS: SWARM_STATE_WORDS,
 			ROLE_WORDS: SWARM_ROLE_WORDS,
 			AVAILABILITY_WORDS: SWARM_AVAILABILITY_WORDS,
+			MIN_DOCKER,
 		}
 	},
 	computed: {
@@ -124,6 +129,7 @@ export default {
 	},
 	methods: {
 		reasonText,
+		dockerOld,
 		onVisibility() {
 			this.poller.visibilityChanged()
 		},
@@ -311,5 +317,10 @@ export default {
 
 .fleet-row-title .tag {
 	margin-left: 0.25rem;
+}
+
+.fleet-docker-old {
+	display: block;
+	font-weight: normal;
 }
 </style>

@@ -16,6 +16,7 @@ export const SERVICE_REASON_WORDS = {
 	not_replicated: 'Only a replicated service has a number of copies',
 	not_a_container: 'This service runs no container, so it cannot be changed here',
 	no_previous_spec: 'There is no earlier version to go back to',
+	host_port: 'A port of this service is published on its box only: two tasks cannot hold it at once, so the old task has to stop first',
 }
 
 export const SERVICE_MODE_WORDS = { replicated: 'Replicated', global: 'On every box', job: 'Job' }
@@ -31,7 +32,7 @@ export const TASK_STATE_WORDS = {
 	starting: 'Starting',
 	running: 'Running',
 	complete: 'Complete',
-	shutdown: 'Shut down',
+	shutdown: 'Stopped',
 	failed: 'Failed',
 	rejected: 'Rejected',
 	orphaned: 'Orphaned',
@@ -47,6 +48,12 @@ export const UPDATE_STATE_WORDS = {
 	rollback_completed: 'Rolled back',
 }
 
+// how a service replaces its tasks (update_order)
+export const UPDATE_ORDER_WORDS = { 'start-first': 'New task first', 'stop-first': 'Old task stopped first' }
+
+// a health check: the image's own (or none if it has none), a command of the owner's, or none at all
+export const HEALTH_KIND_WORDS = { image: 'The image\'s own, if it has one', command: 'A command', none: 'None' }
+
 export const SERVICE_PROBLEM_WORDS = {
 	NAME_BAD: 'A service name has letters, digits, "_", "." or "-", starts with a letter or digit, and holds 63 characters at most',
 	STACK_NAME_BAD: 'A stack name has lowercase letters, digits, "_" or "-", starts with a letter or digit, and holds 63 characters at most',
@@ -57,6 +64,10 @@ export const SERVICE_PROBLEM_WORDS = {
 	ENV_KEY_BAD: 'A variable name starts with a letter or "_", then has letters, digits, "_", "." or "-"',
 	ENV_TWICE: 'This variable is there twice',
 	FILE_MISSING: 'Paste the stack file',
+	HEALTH_TEST_MISSING: 'Enter the command of the health check',
+	HEALTH_NUMBER_BAD: 'Times are whole seconds up to 86400, retries a whole number up to 100',
+	MEMORY_BAD: 'A memory limit is at least 6 MB, or empty for none',
+	CPU_BAD: 'A CPU limit is 0.01 to 1024 cores, or empty for none',
 }
 
 export const SERVICE_WORDS = [
@@ -65,6 +76,8 @@ export const SERVICE_WORDS = [
 	...Object.values(TASK_STATE_WORDS),
 	...Object.values(UPDATE_STATE_WORDS),
 	...Object.values(SERVICE_PROBLEM_WORDS),
+	...Object.values(UPDATE_ORDER_WORDS),
+	...Object.values(HEALTH_KIND_WORDS),
 ]
 
 // AppManagement's rules
@@ -255,6 +268,114 @@ export function checkEnv(rows) {
 	return { env }
 }
 
+// A health check as the form holds it: { kind, test, interval, timeout, start_period, retries }, numbers as text,
+// '' for 0 (Docker's default). AppManagement's null is "none of its own": the image's check, if it has one.
+export function healthForm(health) {
+	const text = n => (n ? String(n) : '')
+	if (!health) {
+		return { kind: 'image', test: '', interval: '', timeout: '', start_period: '', retries: '' }
+	}
+	return {
+		kind: health.test === 'NONE' ? 'none' : 'command',
+		test: health.test === 'NONE' ? '' : health.test,
+		interval: text(health.interval),
+		timeout: text(health.timeout),
+		start_period: text(health.start_period),
+		retries: text(health.retries),
+	}
+}
+
+const HEALTH_NUMBERS = { interval: 86400, timeout: 86400, start_period: 86400, retries: 100 }
+
+// { health } as AppManagement takes it, or { problem }; the image's own is an empty test with every number at 0
+export function checkHealth(form) {
+	if (!form || form.kind === 'image') {
+		return { health: { test: '', interval: 0, timeout: 0, start_period: 0, retries: 0 } }
+	}
+	if (form.kind === 'none') {
+		return { health: { test: 'NONE', interval: 0, timeout: 0, start_period: 0, retries: 0 } }
+	}
+	const test = form.test.trim()
+	if (!test || test === 'NONE') {
+		return { problem: SERVICE_PROBLEM_WORDS.HEALTH_TEST_MISSING }
+	}
+	const health = { test }
+	for (const [key, max] of Object.entries(HEALTH_NUMBERS)) {
+		const text = String(form[key] ?? '').trim()
+		if (text && (!/^\d{1,6}$/.test(text) || +text > max)) {
+			return { problem: SERVICE_PROBLEM_WORDS.HEALTH_NUMBER_BAD }
+		}
+		health[key] = text ? +text : 0
+	}
+	return { health }
+}
+
+// MB and GB as Docker counts them (1024-based): AppManagement's least memory limit is 6 MiB
+export const MB = 1024 * 1024
+export const GB = 1024 * MB
+const MIN_MEMORY = 6 * MB
+
+// a decimal number as a person types it, with a point or a comma; null when it is none
+function amount(text) {
+	const value = String(text ?? '').trim()
+	return /^\d{1,7}(?:[.,]\d{1,3})?$/.test(value) ? Number(value.replace(',', '.')) : null
+}
+
+// a memory limit as the form shows it: { memory: '512', memory_unit: 'MB' }, '' for none
+export function memoryForm(bytes) {
+	if (!bytes) {
+		return { memory: '', memory_unit: 'MB' }
+	}
+	if (bytes % GB === 0 || bytes >= 10 * GB) {
+		return { memory: String(+(bytes / GB).toFixed(3)), memory_unit: 'GB' }
+	}
+	return { memory: String(+(bytes / MB).toFixed(3)), memory_unit: 'MB' }
+}
+
+// { bytes } (0: none) or { problem }
+export function checkMemory(text, unit) {
+	if (!String(text ?? '').trim()) {
+		return { bytes: 0 }
+	}
+	const value = amount(text)
+	const bytes = value === null ? NaN : Math.round(value * (unit === 'GB' ? GB : MB))
+	return bytes >= MIN_MEMORY ? { bytes } : { problem: SERVICE_PROBLEM_WORDS.MEMORY_BAD }
+}
+
+export const cpuForm = cores => (cores ? String(+cores.toFixed(3)) : '')
+
+// { cores } (0: none) or { problem }
+export function checkCpu(text) {
+	if (!String(text ?? '').trim()) {
+		return { cores: 0 }
+	}
+	const cores = amount(text)
+	return cores !== null && cores >= 0.01 && cores <= 1024 ? { cores } : { problem: SERVICE_PROBLEM_WORDS.CPU_BAD }
+}
+
+// "512 MB", "1.5 GB"
+export function memoryText(bytes, t) {
+	const { memory, memory_unit } = memoryForm(bytes)
+	return memory_unit === 'GB' ? t('{n} GB', { n: memory }) : t('{n} MB', { n: memory })
+}
+
+// the health check, the limits: the parts of a form both create and change read the same way
+function checkRun(form) {
+	const health = checkHealth(form.health)
+	if (health.problem) {
+		return { problem: { field: 'health', text: health.problem } }
+	}
+	const memory = checkMemory(form.memory, form.memory_unit)
+	if (memory.problem) {
+		return { problem: { field: 'memory', text: memory.problem } }
+	}
+	const cpu = checkCpu(form.cpu)
+	if (cpu.problem) {
+		return { problem: { field: 'cpu', text: cpu.problem } }
+	}
+	return { health: health.health, memory: memory.bytes, cpu: cpu.cores }
+}
+
 function checkReplicas(value) {
 	const text = String(value ?? '').trim()
 	return /^\d{1,6}$/.test(text) ? +text : null
@@ -262,7 +383,8 @@ function checkReplicas(value) {
 
 // The create form as the body of POST /swarm/services, or the first problem: { body } or
 // { problem: { field: 'name' | 'image' | 'replicas' | 'ports' | 'env', index?, text } }.
-// form = { name, image, mode, replicas, boxes: [ids], ports: [rows], env: [rows] }
+// form = { name, image, mode, replicas, boxes: [ids], ports: [rows], env: [rows], health, memory, memory_unit, cpu }
+// (the health, memory and cpu fields as healthForm, memoryForm and cpuForm make them)
 export function checkServiceForm(form) {
 	const name = form.name.trim()
 	if (!SERVICE_NAME.test(name)) {
@@ -297,6 +419,20 @@ export function checkServiceForm(form) {
 	if (Object.keys(env.env).length) {
 		body.env = env.env
 	}
+	const run = checkRun(form)
+	if (run.problem) {
+		return run
+	}
+	// the image's own check is what a service has when none is sent
+	if (form.health && form.health.kind !== 'image') {
+		body.health = run.health
+	}
+	if (run.memory) {
+		body.memory_limit = run.memory
+	}
+	if (run.cpu) {
+		body.cpu_limit = run.cpu
+	}
 	return { body }
 }
 
@@ -305,7 +441,9 @@ const portKey = ports => ports.map(p => `${p.published || 0}:${p.target}/${p.pro
 
 // The change form as the body of PUT /swarm/services/{id}: only what differs from the service, since env and ports
 // replace the whole list and sending the ports back would pin those Docker chose. { body } ({} = nothing changed)
-// or { problem }. form = { image, replicas, ports: [rows], env: [rows] }
+// or { problem }. form = { image, replicas, ports: [rows], env: [rows], health, memory, memory_unit, cpu, order }.
+// The health check is sent whole, and only when it differs from what the form was given: a check a stack wrote
+// (CMD) would come back as a shell command. The limits are compared as the form showed them, rounded.
 export function serviceChanges(service, form) {
 	const body = {}
 	const image = form.image.trim()
@@ -337,6 +475,23 @@ export function serviceChanges(service, form) {
 	}
 	if (!sameEnv(env.env, service.env || {})) {
 		body.env = env.env
+	}
+	const run = checkRun(form)
+	if (run.problem) {
+		return run
+	}
+	const was = checkRun({ health: healthForm(service.health), ...memoryForm(service.memory_limit), cpu: cpuForm(service.cpu_limit) })
+	if (JSON.stringify(run.health) !== JSON.stringify(was.health)) {
+		body.health = run.health
+	}
+	if (run.memory !== was.memory) {
+		body.memory_limit = run.memory
+	}
+	if (run.cpu !== was.cpu) {
+		body.cpu_limit = run.cpu
+	}
+	if (form.order && form.order !== (service.update_order || 'stop-first')) {
+		body.update_order = form.order
 	}
 	return { body }
 }

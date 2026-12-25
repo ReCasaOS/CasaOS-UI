@@ -75,6 +75,10 @@ export const fleetApi = {
 	updateSwarmService: (id, fields) => instance.put(`/v2/app_management/swarm/services/${encodeURIComponent(id)}`, fields, { timeout: SWARM_MS }),
 	rollbackSwarmService: id => instance.post(`/v2/app_management/swarm/services/${encodeURIComponent(id)}/rollback`, null, { timeout: SWARM_MS }),
 	removeSwarmService: id => instance.delete(`/v2/app_management/swarm/services/${encodeURIComponent(id)}`, { timeout: SWARM_MS }),
+	// the last lines of every task of a service (tail 1 to 1000): AppManagement waits up to 10 s for the nodes
+	swarmServiceLogs: (id, tail) => instance.get(`/v2/app_management/swarm/services/${encodeURIComponent(id)}/logs`, { params: { tail }, timeout: SWARM_MS }),
+	// the tasks restart, one at a time, and are placed again on the boxes there are now
+	rebalanceSwarmService: id => instance.post(`/v2/app_management/swarm/services/${encodeURIComponent(id)}/rebalance`, null, { timeout: SWARM_MS }),
 	deploySwarmStack: (name, file) => instance.post('/v2/app_management/swarm/stacks', { name, file }, { timeout: SWARM_MS }),
 	removeSwarmStack: name => instance.delete(`/v2/app_management/swarm/stacks/${encodeURIComponent(name)}`, { timeout: SWARM_MS }),
 	// on a member itself: its acceptance of the cluster
