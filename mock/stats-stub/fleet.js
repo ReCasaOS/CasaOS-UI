@@ -1,6 +1,7 @@
 // A master with three boxes, for the Fleet page: `GET /__stub/fleet?on=1` turns it on (`on=0` off), and
 // `GET /__stub/fleet` lists the power calls it took. A box answers the relayed routes the stub knows for this
 // one; the Statistics history is the stub's own host series. Cabin is offline.
+import { handleSwarmServices } from './swarm-services.js'
 import { handleSwarm } from './swarm.js'
 
 const core = data => ({ status: 200, body: { success: 200, message: 'ok', data } })
@@ -16,7 +17,7 @@ export function handleFleet({ method = 'GET', path = '', query = {}, body = null
 	if (options.fleetMember && path === '/v1/fleet') {
 		return core({ role: 'member', default_relay: 'https://relay.recasaos.org', member: { master_url: 'https://m', connected: true, since: '2026-12-20T10:00:00Z' } })
 	}
-	const swarm = handleSwarm({ method, path, query, body }, options)
+	const swarm = handleSwarm({ method, path, query, body }, options) || handleSwarmServices({ method, path, body }, options)
 	if (swarm) {
 		return swarm
 	}
