@@ -128,15 +128,15 @@ export default {
 		gap: 0 0.5rem;
 		align-items: baseline;
 		padding: 0.125rem 0;
-		border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+		border-bottom: 1px solid var(--casa-hover-tint);
 	}
 
 	.is-stderr .swarm-logs-text {
-		color: hsl(38, 90%, 65%);
+		color: var(--casa-text-warning);
 	}
 
 	.is-error .swarm-logs-text {
-		color: hsl(0, 80%, 70%);
+		color: var(--casa-text-danger);
 	}
 }
 
