@@ -28,6 +28,8 @@ export const ANSWERED = [
 	'/v1/storage',
 	// Files
 	'/v1/file/roots',
+	'/v1/file/owner',
+	'/v1/file/owner/users',
 	'/v1/file/trash',
 	'/v1/folder?path=/DATA',
 	'/v1/disks/size?path=/DATA',

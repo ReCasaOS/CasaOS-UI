@@ -188,6 +188,9 @@ const GETS = {
 	'/v1/container/docker-location': () => core({ location: '', phase: '', old_copy: [] }),
 	'/v1/container/docker-location/check': () => core({ ok: true, used_bytes: 8589934592, containers: APPS.length, fs_type: 'ext4', free_bytes: 400000000000, need_bytes: 8589934592 }),
 	'/v1/file/roots': () => core({ roots: ['/DATA'] }),
+	// root's own owner (the default), and the accounts the Files owner dialog offers
+	'/v1/file/owner': () => core(null),
+	'/v1/file/owner/users': () => core([{ name: 'demo', uid: 1000, gid: 1000 }]),
 	'/v1/file/trash': () => core({ items: [], size: 0, retention_days: 30 }),
 	'/v1/driver': () => core([{ name: 'Google Drive', icon: '' }, { name: 'Dropbox', icon: '' }, { name: 'OneDrive', icon: '' }]),
 	'/v1/cloud': () => core([]),
@@ -310,6 +313,10 @@ export function handleDemo({ method = 'GET', path = '', query = {}, body = null,
 	const compose = path.match(COMPOSE)
 	if (compose && APP.has(decodeURIComponent(compose[1])) && (compose[2] !== '/status' || verb === 'PUT')) {
 		return composeApp({ verb, rest: compose[2], app: APP.get(decodeURIComponent(compose[1])), accept, body, dryRun: String(query.dry_run) === 'true' }, demo, grid)
+	}
+	// the Files owner save: the demo keeps nothing
+	if (verb === 'PUT' && path === '/v1/file/owner') {
+		return core('ok')
 	}
 	if (verb !== 'GET') {
 		return null
