@@ -8,6 +8,6 @@ describe('pdfViewer', () => {
 	it('gives the PDF view the full width of its flex container', () => {
 		const sfc = readFileSync(new URL('./PdfViewer.vue', import.meta.url), 'utf8')
 		const rule = sfc.match(/:deep\(\.vue-office-pdf\)\s*\{([^}]*)\}/)
-		expect(rule?.[1]).toMatch(/width:\s*100%/)
+		expect(rule?.[1]).toMatch(/(^|[;\s])width:\s*100%/)
 	})
 })
