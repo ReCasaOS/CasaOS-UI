@@ -157,6 +157,32 @@ describe('the services of the cluster', () => {
 		expect(wrapper.text()).toContain('There is no earlier version to go back to')
 	})
 
+	it('writes the CPU limit in the singular or plural of the language, with its decimal sign', async () => {
+		const limit = cpu_limit => ({ ...web, memory_limit: 0, cpu_limit })
+		const limits = async () => {
+			fleetApi.swarmServices.mockResolvedValue(answer({ services: [limit(1), limit(1.5), limit(0.25)].map((s, i) => ({ ...s, id: `x${i}`, name: `svc${i}` })) }))
+			await mountIt()
+			for (const fold of wrapper.findAll('button.fleet-fold[aria-expanded="false"]')) {
+				await fold.trigger('click')
+			}
+			return ['svc0', 'svc1', 'svc2'].map(name => wrapper.find(`article[aria-label="${name}"]`).text())
+		}
+		const [one, many, fraction] = await limits()
+		expect(one).toContain('1 core')
+		expect(one).not.toContain('1 cores')
+		expect(many).toContain('1.5 cores')
+		expect(fraction).toContain('0.25 cores')
+
+		// French counts 0 to 2 (excluded) in the singular, and writes the comma; the test table is English only
+		wrapper.unmount()
+		i18n.global.locale = 'fr_fr'
+		const [, fr, frFraction] = await limits()
+		expect(fr).toContain('1,5 core')
+		expect(fr).not.toContain('1,5 cores')
+		expect(frFraction).toContain('0,25 core')
+		i18n.global.locale = 'en_us'
+	})
+
 	it('shows the update order, the limits and the health check when set', async () => {
 		const tuned = { ...web, update_order: 'start-first', memory_limit: 512 * 1024 * 1024, cpu_limit: 0.5, health: { test: 'curl -f http://localhost/', interval: 30, timeout: 0, start_period: 0, retries: 3 } }
 		const off = { ...db, update_order: 'stop-first', health: { test: 'NONE', interval: 0, timeout: 0, start_period: 0, retries: 0 }, memory_limit: 0, cpu_limit: 0 }
