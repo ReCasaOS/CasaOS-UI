@@ -22,14 +22,14 @@ async function mountTab() {
 	await flushPromises()
 	return wrapper
 }
-const rows = () => wrapper.findAll('tbody > tr:not(.detail)').filter(r => !r.element.closest('.fleet-backups-couples'))
+const rows = () => wrapper.findAll('article.fleet-tcard')
 const rowOf = text => rows().find(r => r.text().includes(text))
 const toggle = () => rowOf('Home').find('button.fleet-backups-toggle')
 const summary = () => wrapper.find('.fleet-backups-summary')
 const check = row => row.find('input[type="checkbox"]').setValue(true)
 const bar = () => wrapper.find('.fleet-backups-bar')
 const barButton = label => bar().findAll('button').find(b => b.text().includes(label))
-const coupleLine = app => wrapper.findAll('.fleet-backups-couples tbody tr').find(l => l.text().includes(app))
+const coupleLine = app => wrapper.findAll('.fleet-backups-couple').find(l => l.text().includes(app))
 const lineButton = (app, label) => coupleLine(app).findAll('button').find(b => b.text() === label)
 const relayCalls = boxId => fleetApi.relay.mock.calls.filter(c => c[0] === boxId)
 const failure = (status, body) => Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data: body } })
@@ -131,7 +131,7 @@ describe('the Backups tab', () => {
 		expect(row.text()).toContain('10 min ago')
 	})
 
-	it('opens the detail of a box, a line per couple, failures first, with the error text', async () => {
+	it('opens a box with a problem at once: a line per couple, failures first, with the error text', async () => {
 		fleetApi.backups.mockResolvedValue(answer([box({
 			green: false,
 			state: 'failed',
@@ -142,17 +142,29 @@ describe('the Backups tab', () => {
 			],
 		})]))
 		await mountTab()
-		expect(wrapper.text()).not.toContain('repository locked')
-		await toggle().trigger('click')
-		const lines = wrapper.findAll('.fleet-backups-couples tbody tr')
+		expect(toggle().attributes('aria-expanded')).toBe('true')
+		const lines = wrapper.findAll('.fleet-backups-couple')
 		expect(lines).toHaveLength(2)
 		expect(lines[0].text()).toContain('immich')
 		expect(lines[0].text()).toContain('nas')
 		expect(lines[0].text()).toContain('Failed')
 		expect(lines[0].text()).toContain('repository locked')
 		expect(lines[1].text()).toContain('plex')
+		// folded by its owner, it stays folded at the next read
 		await toggle().trigger('click')
 		expect(wrapper.text()).not.toContain('repository locked')
+		await wrapper.vm.load()
+		await flushPromises()
+		expect(toggle().attributes('aria-expanded')).toBe('false')
+	})
+
+	it('leaves a box whose backups are fine folded until it is opened', async () => {
+		fleetApi.backups.mockResolvedValue(answer([box({ couples: [couple({ app: 'plex' })] })]))
+		await mountTab()
+		expect(wrapper.findAll('.fleet-backups-couple')).toHaveLength(0)
+		expect(rowOf('Home').find('[data-tile="last-ok"]').text()).toContain('Last success')
+		await toggle().trigger('click')
+		expect(wrapper.findAll('.fleet-backups-couple')).toHaveLength(1)
 	})
 
 	it('shows the verification of a couple, and never green for one that cannot be verified', async () => {
@@ -163,9 +175,9 @@ describe('the Backups tab', () => {
 				couple({ app: 'charlie', verify: { state: 'failed', at: ago(MIN), error: 'bad checksum' } }),
 			],
 		})]))
+		// a failed verification is a problem: the box arrives open
 		await mountTab()
-		await toggle().trigger('click')
-		const lines = wrapper.findAll('.fleet-backups-couples tbody tr')
+		const lines = wrapper.findAll('.fleet-backups-couple')
 		const lineOf = name => lines.find(l => l.text().includes(name))
 		const verify = name => lineOf(name).find('.fleet-backups-verify [role="img"]')
 		expect(verify('alpha').classes()).toContain('is-ok')
@@ -368,7 +380,7 @@ describe('the Backups tab', () => {
 			await mountTab()
 			const label = el => el.element.closest('label').textContent
 			expect(label(rowOf('Home').find('input[type="checkbox"]'))).toContain('Select Home')
-			const all = wrapper.find('thead input[type="checkbox"]')
+			const all = bar().find('input[type="checkbox"]')
 			expect(label(all)).toContain('Select all boxes')
 			await all.setValue(true)
 			expect(bar().text()).toContain('2 selected')

@@ -80,7 +80,15 @@ describe('the services of the cluster', () => {
 		await mountIt()
 		const heads = wrapper.findAll('.fleet-group-head h5').map(h => h.text())
 		expect(heads).toEqual(['Stack shop', 'Services of no stack'])
-		expect(wrapper.text()).toContain('8080:80/tcp')
+		// past two services a card is one line: the one with a failed task arrives open, in a red frame
+		const card = name => wrapper.find(`article[aria-label="${name}"]`)
+		expect(card('shop_web').classes()).toContain('is-folded')
+		expect(card('shop_db').classes()).not.toContain('is-folded')
+		expect(card('shop_db').classes()).toContain('is-alert')
+		expect(wrapper.text()).not.toContain('8080:80/tcp')
+		await card('shop_web').find('button.fleet-fold').trigger('click')
+		expect(card('shop_web').find('[data-tile="ports"]').text()).toContain('8080:80/tcp')
+		expect(card('shop_web').find('[data-tile="copies"]').text()).toContain('2/2')
 		expect(wrapper.text()).toContain('2 of 2 running')
 		const article = wrapper.findAll('article').find(a => a.attributes('aria-label') === 'shop_db')
 		expect(article.text()).toContain('A task failed')
@@ -92,6 +100,27 @@ describe('the services of the cluster', () => {
 		// roll back only where an earlier version exists
 		expect(button('Roll back', article)).toBeUndefined()
 		expect(button('Roll back', wrapper.findAll('article').find(a => a.attributes('aria-label') === 'whoami'))).toBeDefined()
+	})
+
+	it('opens a folded card on its tasks, and hides them when it folds again', async () => {
+		fleetApi.swarmServices.mockResolvedValue(answer({ services: [web, db, whoami] }))
+		await mountIt()
+		const card = () => wrapper.find('article[aria-label="shop_web"]')
+		await button('Tasks', card()).trigger('click')
+		expect(card().classes()).not.toContain('is-folded')
+		expect(card().find('ul.fleet-service-tasks').exists()).toBe(true)
+		expect(button('Tasks', card()).attributes('aria-expanded')).toBe('true')
+		await card().find('button.fleet-fold').trigger('click')
+		expect(card().classes()).toContain('is-folded')
+		expect(card().find('ul.fleet-service-tasks').exists()).toBe(false)
+		expect(button('Tasks', card()).attributes('aria-expanded')).toBe('false')
+	})
+
+	it('leaves two services open, without a fold', async () => {
+		fleetApi.swarmServices.mockResolvedValue(answer({ services: [web, whoami] }))
+		await mountIt()
+		expect(wrapper.find('button.fleet-fold').exists()).toBe(false)
+		expect(wrapper.findAll('[data-tile="copies"]')).toHaveLength(2)
 	})
 
 	it('removes a service after asking, and shows what was left', async () => {
@@ -133,6 +162,10 @@ describe('the services of the cluster', () => {
 		const off = { ...db, update_order: 'stop-first', health: { test: 'NONE', interval: 0, timeout: 0, start_period: 0, retries: 0 }, memory_limit: 0, cpu_limit: 0 }
 		fleetApi.swarmServices.mockResolvedValue(answer({ services: [tuned, off, whoami] }))
 		await mountIt()
+		// the one with a failed task is open already
+		for (const fold of wrapper.findAll('button.fleet-fold[aria-expanded="false"]')) {
+			await fold.trigger('click')
+		}
 		const [first, second, third] = ['shop_web', 'shop_db', 'whoami'].map(name => wrapper.find(`article[aria-label="${name}"]`).text())
 		expect(first).toContain('New task first')
 		expect(first).toContain('512 MB · 0.5 cores')

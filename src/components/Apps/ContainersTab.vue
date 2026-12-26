@@ -234,7 +234,7 @@ import { cleanSeries } from '@/components/Stats/statsData'
 import { hostForUrl } from '@/mixins/app/hostForUrl'
 import { webScheme } from '@/mixins/app/webScheme'
 import { statsApi } from '@/service/stats'
-import { CONTAINER_STATES, containerActions, containerRows, healthCell, healthRuns } from './containerSummary'
+import { ageText, CONTAINER_STATES, containerActions, containerRows, coresText, countText, healthCell, healthRuns } from './containerSummary'
 
 const ALERT = 90
 
@@ -397,21 +397,12 @@ export default {
 			return Math.max(100, 1.1 * Math.max(0, ...history.points.map(p => p.v).filter(Number.isFinite)))
 		},
 
-		// "1,5" and whether the language says it in the singular; an allocation of 0.1 + 0.2 reads 0,3
 		count(value, digits = 2) {
-			const options = { maximumFractionDigits: digits }
-			// an interface language Intl does not know is written in English
-			const locale = Intl.NumberFormat.supportedLocalesOf(this.locale || []).length ? this.locale : 'en'
-			return { text: new Intl.NumberFormat(locale, options).format(value), one: new Intl.PluralRules(locale, options).select(value) === 'one' }
+			return countText(value, this.locale, digits)
 		},
 
-		// "2.1 cores", "1,9 cœur": one decimal at most, singular or plural as the language counts it.
-		// A load that one decimal would write 0 is not none: "less than 0.1 core".
 		coresText(value) {
-			if (value > 0 && Number(value.toFixed(1)) === 0)
-				return this.$t('less than {count} core', { count: this.count(0.1, 1).text })
-			const { text, one } = this.count(value, 1)
-			return this.$t(one ? '{count} core' : '{count} cores', { count: text })
+			return coresText(value, this.$t, this.locale)
 		},
 
 		size(bytes) {
@@ -518,17 +509,7 @@ export default {
 
 		// "since 3 h" for a container that runs, "5 min ago" for one that stopped; Docker's words when they did not parse
 		ageText(row) {
-			const age = row.age
-			if (!age)
-				return ''
-			if (age.text)
-				return age.text
-			const min = Math.floor((age.since ?? age.ago) / 60)
-			if (min < 1)
-				return this.$t('just now')
-			const [unit, n] = min < 60 ? [0, min] : min < 48 * 60 ? [1, Math.floor(min / 60)] : [2, Math.floor(min / 1440)]
-			const keys = age.since === undefined ? ['{n} min ago', '{n} h ago', '{n} d ago'] : ['since {n} min', 'since {n} h', 'since {n} d']
-			return this.$t(keys[unit], { n })
+			return ageText(row.age, this.$t)
 		},
 
 		memoryShare(stat) {

@@ -14,7 +14,7 @@
 			<button class="button is-small is-rounded ml-2" type="button" @click="retry">{{ $t('Retry') }}</button>
 		</div>
 
-		<div v-else :aria-busy="loading" class="fleet-list">
+		<div v-else :aria-busy="loading" class="fleet-list is-cards">
 			<b-loading :active="loading && !entries.length" :is-full-page="false" />
 			<p v-if="!loading && !entries.length" class="fleet-journal-empty has-text-centered has-text-full-03">{{ $t('Nothing in the journal yet: boxes going offline or coming back, and the actions launched from here, will be listed here.') }}</p>
 			<section v-for="day in days" :key="day.key" class="fleet-group">
@@ -191,8 +191,11 @@ export default {
 }
 
 .fleet-journal-lines {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
 	margin: 0;
-	padding: 0;
+	padding: 0.5rem 0 0;
 	list-style: none;
 }
 
@@ -203,7 +206,9 @@ export default {
 	align-items: center;
 	min-height: 3rem;
 	padding: 0.375rem 1rem 0.375rem 0.75rem;
-	border-top: 1px solid rgba(255, 255, 255, 0.08);
+	border: 1px solid var(--casa-border);
+	border-radius: 0.875rem;
+	background: var(--casa-hover-tint);
 }
 
 .fleet-journal-icon {

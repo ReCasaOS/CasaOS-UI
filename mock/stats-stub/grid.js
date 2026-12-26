@@ -728,6 +728,18 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 	if (verb === 'GET' && path === '/v2/app_management/compose/updates/run') {
 		return { status: 404, body: { message: 'no update run since the service started' } }
 	}
+	// the containers of a compose app and their load: one container, named as the statistics name its history item
+	const held = verb === 'GET' && path.match(/^\/v2\/app_management\/compose\/([^/]+)\/containers(\/stats)?$/)
+	const heldApp = held && APPS.find(app => app.name === decodeURIComponent(held[1]))
+	if (heldApp) {
+		const running = (state.status.get(heldApp.name) ?? heldApp.status) === 'running'
+		const id = `${heldApp.name}-web-1`
+		if (held[2]) {
+			return { status: 200, body: { data: running ? [{ container_id: id, service: 'web', cpu_percent: 38.5, memory_used: 0.6 * GIB, memory_limit: 0 }] : [] } }
+		}
+		const one = { ID: id, Name: id, Image: heldApp.image, State: running ? 'running' : 'exited', Status: running ? 'Up 3 days' : 'Exited (0) 2 hours ago', Health: '', Labels: { 'com.docker.compose.container-number': '1' }, Publishers: [{ PublishedPort: Number(heldApp.port), TargetPort: Number(heldApp.port), Protocol: 'tcp' }] }
+		return { status: 200, body: { data: { main: 'web', containers: { web: [one] } } } }
+	}
 	const composeStatus = verb === 'PUT' && path.match(COMPOSE_STATUS)
 	if (composeStatus) {
 		return setStatus(state, decodeURIComponent(composeStatus[1]), typeof body === 'string' ? body : body?.status)

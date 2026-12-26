@@ -5549,5 +5549,8 @@
   "Times are whole seconds up to 86400, retries a whole number up to 100": "Les durées sont des secondes entières jusqu'à 86400, les échecs un nombre entier jusqu'à 100",
   "Turned off for this service": "Désactivé pour ce service",
   "Update order": "Ordre de mise à jour",
-  "Wait at most (s)": "Attente maximale (s)"
+  "Wait at most (s)": "Attente maximale (s)",
+  "Shut down {name}": "Éteindre {name}",
+  "Select all": "Tout sélectionner",
+  "Update ReCasaOS on this box first": "Mettez d'abord ReCasaOS à jour sur cette box"
 }

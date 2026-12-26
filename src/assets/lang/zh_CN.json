@@ -5413,5 +5413,8 @@
   "Times are whole seconds up to 86400, retries a whole number up to 100": "Times are whole seconds up to 86400, retries a whole number up to 100",
   "Turned off for this service": "Turned off for this service",
   "Update order": "Update order",
-  "Wait at most (s)": "Wait at most (s)"
+  "Wait at most (s)": "Wait at most (s)",
+  "Shut down {name}": "Shut down {name}",
+  "Select all": "Select all",
+  "Update ReCasaOS on this box first": "Update ReCasaOS on this box first"
 }

@@ -385,6 +385,17 @@ describe('the stub of the private registries', () => {
 })
 
 describe('the stub of an app\'s start, stop and restart (CasaOS#327)', () => {
+	it('gives the containers of an app and their load, empty once it is stopped', () => {
+		const state = newGridState()
+		const call = (method, path, body) => handleGrid({ method, path, body }, state)
+		const held = call('GET', '/v2/app_management/compose/plex/containers').body.data.containers.web[0]
+		expect(held).toMatchObject({ ID: 'plex-web-1', State: 'running', Labels: { 'com.docker.compose.container-number': '1' } })
+		expect(call('GET', '/v2/app_management/compose/plex/containers/stats').body.data[0].container_id).toBe('plex-web-1')
+		call('PUT', '/v2/app_management/compose/plex/status', 'stop')
+		expect(call('GET', '/v2/app_management/compose/plex/containers').body.data.containers.web[0].State).toBe('exited')
+		expect(call('GET', '/v2/app_management/compose/plex/containers/stats').body.data).toEqual([])
+	})
+
 	it('puts the app in its new state, and refuses for immich', () => {
 		const state = newGridState()
 		const call = (method, path, body) => handleGrid({ method, path, body }, state)

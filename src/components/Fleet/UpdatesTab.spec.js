@@ -42,7 +42,7 @@ async function mountTab() {
 	await flushPromises()
 	return wrapper
 }
-const rows = () => wrapper.findAll('tbody tr')
+const rows = () => wrapper.findAll('article.fleet-tcard')
 const rowOf = text => rows().find(r => r.text().includes(text))
 const check = row => row.find('label.b-checkbox').trigger('click')
 const toolbarButton = label => wrapper.findAll('.fleet-toolbar button').find(b => b.text().includes(label))

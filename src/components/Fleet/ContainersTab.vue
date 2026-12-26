@@ -31,7 +31,7 @@
 				<b-button :disabled="!updatable.length" rounded size="is-small" type="is-primary" @click="act(actions.app.update, updatable)">{{ $t('Update') }}</b-button>
 			</div>
 
-			<div class="fleet-list">
+			<div class="fleet-list is-cards">
 				<b-loading :active="loading && !rows.length" :is-full-page="false" />
 
 				<section v-for="group in groups" :key="group.id" :aria-label="group.name" class="fleet-group">
@@ -46,26 +46,34 @@
 					<!-- a box whose grid could not be read says so once, instead of a row -->
 					<p v-if="group.error" class="fleet-group-note has-text-full-03">{{ group.error === 'offline' ? $t('Box offline') : $t('Could not be read') }}</p>
 
-					<div v-for="row in group.rows" :key="row.key" :class="{ 'is-readonly': !row.actionable, 'is-checked': isChecked(row) }" class="fleet-row">
-						<b-checkbox :aria-label="row.title" :disabled="!row.actionable" :model-value="isChecked(row)" @update:model-value="toggle(row)" />
-						<span :style="{ background: `hsl(${hue(row.title)}, 45%, 32%)` }" aria-hidden="true" class="fleet-letter">{{ row.title.charAt(0).toUpperCase() }}</span>
-						<span :title="row.actionable ? '' : $t('Not controllable from the fleet (a v1 app or a container outside an app)')" class="fleet-row-title">{{ row.title }}</span>
-						<span class="fleet-row-tags">
-							<b-tag v-if="row.status" :type="stateType(row.status)" size="is-small">{{ stateWord(row.status) }}</b-tag>
-							<b-tag v-if="row.updateAvailable" size="is-small" type="is-info">{{ $t('Update ready') }}</b-tag>
-							<b-tag v-if="!row.actionable" :title="$t('Not controllable from the fleet (a v1 app or a container outside an app)')" size="is-small">{{ $t('View only') }}</b-tag>
-						</span>
-						<!-- its own slot, empty or not, so that the tags never wrap around it and the columns stay aligned -->
-						<span class="fleet-row-backup"><backup-mark v-if="backupMarks[row.key]" v-bind="backupMarks[row.key]" /></span>
-						<span class="fleet-row-result"><result-cell :result="results[row.key] || null" /></span>
-						<span v-if="row.actionable" class="fleet-row-actions">
-							<template v-if="row.status === 'running'">
-								<button :aria-label="$t('Restart {name}', { name: row.title })" :title="$t('Restart')" class="fleet-icon-button" type="button" @click="act(actions.app.restart, [row])"><fleet-icon name="restart" /></button>
-								<button :aria-label="$t('Stop {name}', { name: row.title })" :title="$t('Stop')" class="fleet-icon-button" type="button" @click="act(actions.app.stop, [row])"><fleet-icon name="stop" /></button>
-							</template>
-							<button v-else :aria-label="$t('Start {name}', { name: row.title })" :title="$t('Start')" class="fleet-icon-button" type="button" @click="act(actions.app.start, [row])"><fleet-icon name="play" /></button>
-							<button v-if="row.updateAvailable" :aria-label="$t('Update {name}', { name: row.title })" :title="$t('Update')" class="fleet-icon-button" type="button" @click="act(actions.app.update, [row])"><fleet-icon name="update" /></button>
-						</span>
+					<div v-if="group.rows.length" class="fleet-cards">
+						<!-- an app is a card of one line; a compose app opens on its tiles, read from its box at that moment -->
+						<div v-for="row in group.rows" :key="row.key" :class="{ 'is-checked': isChecked(row), 'is-folded': !opened[row.key] }" class="fleet-tcard">
+							<div :class="{ 'is-readonly': !row.actionable }" class="fleet-row">
+								<b-checkbox :aria-label="row.title" :disabled="!row.actionable" :model-value="isChecked(row)" @update:model-value="toggle(row)" />
+								<span :style="{ background: `hsl(${hue(row.title)}, 45%, 32%)` }" aria-hidden="true" class="fleet-letter">{{ row.title.charAt(0).toUpperCase() }}</span>
+								<span :title="row.actionable ? '' : $t('Not controllable from the fleet (a v1 app or a container outside an app)')" class="fleet-row-title">{{ row.title }}</span>
+								<span class="fleet-row-tags">
+									<b-tag v-if="row.status" :type="stateType(row.status)" size="is-small">{{ stateWord(row.status) }}</b-tag>
+									<b-tag v-if="row.updateAvailable" size="is-small" type="is-info">{{ $t('Update ready') }}</b-tag>
+									<b-tag v-if="!row.actionable" :title="$t('Not controllable from the fleet (a v1 app or a container outside an app)')" size="is-small">{{ $t('View only') }}</b-tag>
+								</span>
+								<!-- its own slot, empty or not, so that the tags never wrap around it and the columns stay aligned -->
+								<span class="fleet-row-backup"><backup-mark v-if="backupMarks[row.key]" v-bind="backupMarks[row.key]" /></span>
+								<span class="fleet-row-result"><result-cell :result="results[row.key] || null" /></span>
+								<span v-if="row.actionable" class="fleet-row-actions">
+									<template v-if="row.status === 'running'">
+										<button :aria-label="$t('Restart {name}', { name: row.title })" :title="$t('Restart')" class="fleet-icon-button" type="button" @click="act(actions.app.restart, [row])"><fleet-icon name="restart" /></button>
+										<button :aria-label="$t('Stop {name}', { name: row.title })" :title="$t('Stop')" class="fleet-icon-button" type="button" @click="act(actions.app.stop, [row])"><fleet-icon name="stop" /></button>
+									</template>
+									<button v-else :aria-label="$t('Start {name}', { name: row.title })" :title="$t('Start')" class="fleet-icon-button" type="button" @click="act(actions.app.start, [row])"><fleet-icon name="play" /></button>
+									<button v-if="row.updateAvailable" :aria-label="$t('Update {name}', { name: row.title })" :title="$t('Update')" class="fleet-icon-button" type="button" @click="act(actions.app.update, [row])"><fleet-icon name="update" /></button>
+									<button :aria-expanded="String(!!opened[row.key])" :aria-label="$t('Details of {name}', { name: row.title })" class="fleet-fold" type="button" @click="opened[row.key] = !opened[row.key]"><fleet-icon :name="opened[row.key] ? 'down' : 'right'" /></button>
+								</span>
+							</div>
+							<!-- keyed on the state: an app stopped or started from its card is read again -->
+							<app-tiles v-if="opened[row.key]" :key="row.status" :app-id="row.id" :box-id="row.boxId" />
+						</div>
 					</div>
 				</section>
 
@@ -78,6 +86,7 @@
 <script>
 import { badgeOfApp } from '@/components/backup/backupStatus'
 import { fleetApi } from '@/service/fleet'
+import AppTiles from './AppTiles.vue'
 import BackupMark from './BackupMark.vue'
 import { badgeFor, vouchedFor } from './backupsData'
 import { actions } from './bulk'
@@ -90,7 +99,7 @@ import tabMixin from './tabMixin'
 
 export default {
 	name: 'ContainersTab',
-	components: { ResultCell, FleetIcon, BackupMark },
+	components: { AppTiles, ResultCell, FleetIcon, BackupMark },
 	mixins: [tabMixin],
 	data() {
 		return {
@@ -103,6 +112,8 @@ export default {
 			// box id → that box's backups as the master last read them; empty when they could not be read
 			backupBoxes: {},
 			backupTicket: 0,
+			// row key → its card is open on its tiles
+			opened: {},
 		}
 	},
 	computed: {
