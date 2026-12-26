@@ -23,11 +23,13 @@
 		<!-- Player Start -->
 		<div class="is-flex is-justify-content-center is-align-items-center is-flex-grow-1 v-container video">
 			<div class="scrollbars-light doc-container">
+				<!-- The library asks <static-file-url>cmaps/ for CJK font maps (its default is unpkg.com: no internet, no CJK).
+					public/pdfjs/cmaps is pdfjs-dist 3.1.81's cmaps/, the version the library inlines: replace them together. -->
 				<!-- @vue-office/pdf inlines pdf.js 3.2.0: with eval on, a crafted PDF runs script in the
 					dashboard (CVE-2024-4367, fixed in pdf.js 4.2.67). isEvalSupported: false is the fix
 					pdf.js documents for older versions. -->
 				<p v-if="failed" class="has-text-danger" data-pdf-error>{{ $t('The preview could not be loaded.') }}</p>
-				<vue-office-pdf v-else :src="src" :options="{ isEvalSupported: false }" @error="failedToLoad" @rendered="rendered" />
+				<vue-office-pdf v-else :src="src" :options="{ isEvalSupported: false }" static-file-url="/pdfjs/" @error="failedToLoad" @rendered="rendered" />
 			</div>
 		</div>
 		<!-- Player Start -->
@@ -45,6 +47,9 @@ import VueOfficePdf from '@vue-office/pdf'
 import { mixin } from '@/mixins/mixin'
 
 export default {
+	components: {
+		VueOfficePdf,
+	},
 	mixins: [mixin],
 	props: {
 		item: {
@@ -56,9 +61,6 @@ export default {
 				}
 			},
 		},
-	},
-	components: {
-		VueOfficePdf,
 	},
 	data() {
 		return {

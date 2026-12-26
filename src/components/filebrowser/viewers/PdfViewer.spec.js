@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { existsSync } from 'node:fs'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import PdfViewer from './PdfViewer.vue'
@@ -18,7 +19,7 @@ describe('pdfViewer', () => {
 	})
 
 	it('stops the spinner and says so when the PDF cannot be loaded', async () => {
-		const viewer = { name: 'VueOfficePdf', emits: ['error', 'rendered'], template: '<div class="stub-pdf" />' }
+		const viewer = { name: 'VueOfficePdf', props: ['staticFileUrl'], emits: ['error', 'rendered'], template: '<div class="stub-pdf" />' }
 		const wrapper = mount(PdfViewer, {
 			props: { item: { name: 'a.pdf', path: '/DATA/a.pdf', is_dir: false } },
 			global: {
@@ -27,6 +28,9 @@ describe('pdfViewer', () => {
 			},
 		})
 		expect(wrapper.find('[data-pdf-error]').exists()).toBe(false)
+		// the library fetches <staticFileUrl>cmaps/<name>.bcmap, which public/pdfjs/cmaps serves: no unpkg.com
+		expect(wrapper.findComponent(viewer).props('staticFileUrl')).toBe('/pdfjs/')
+		expect(existsSync('public/pdfjs/cmaps/UniJIS-UCS2-H.bcmap')).toBe(true)
 
 		wrapper.findComponent(viewer).vm.$emit('error', new Error('Invalid PDF structure'))
 		await wrapper.vm.$nextTick()
