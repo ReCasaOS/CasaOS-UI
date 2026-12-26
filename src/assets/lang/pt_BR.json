@@ -5418,5 +5418,6 @@
   "Wait at most (s)": "Wait at most (s)",
   "Shut down {name}": "Desligar {name}",
   "Select all": "Selecionar tudo",
-  "Update ReCasaOS on this box first": "Atualize primeiro o ReCasaOS nesta box"
+  "Update ReCasaOS on this box first": "Atualize primeiro o ReCasaOS nesta box",
+  "Owner of files written by Files": "Owner of files written by Files"
 }

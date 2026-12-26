@@ -124,6 +124,7 @@ describe('the anonymous statistics switch', () => {
 			checkVersion: vi.fn(),
 			getUserInfo: vi.fn(),
 			getUsbStatus: vi.fn(),
+			getFilesOwner: vi.fn(),
 			getHardwareInfo: vi.fn(),
 			getAutoUpdate: vi.fn(),
 			getAlerts: vi.fn(),
@@ -330,6 +331,7 @@ describe('the automatic update row', () => {
 			getUserInfo: vi.fn(),
 			getUsbStatus: vi.fn(),
 			getTelemetry: vi.fn(),
+			getFilesOwner: vi.fn(),
 			getAutoHeal: vi.fn(),
 			getHardwareInfo: vi.fn(),
 			onTelemetryChanged: vi.fn(),
@@ -561,6 +563,7 @@ describe('the alerts row', () => {
 			getUserInfo: vi.fn(),
 			getUsbStatus: vi.fn(),
 			getTelemetry: vi.fn(),
+			getFilesOwner: vi.fn(),
 			getAutoUpdate: vi.fn(),
 			getHardwareInfo: vi.fn(),
 			onTelemetryChanged: vi.fn(),
@@ -729,6 +732,7 @@ describe('the modules row', () => {
 			getUserInfo: vi.fn(),
 			getUsbStatus: vi.fn(),
 			getTelemetry: vi.fn(),
+			getFilesOwner: vi.fn(),
 			getAutoUpdate: vi.fn(),
 			getHardwareInfo: vi.fn(),
 			onTelemetryChanged: vi.fn(),
@@ -801,7 +805,7 @@ describe('the system support badge', () => {
 					$t: key => key,
 					$te: () => true,
 					$i18n: { locale: 'en_us' },
-					$api: { sys, sync: { getTasks: never } },
+					$api: { sys, sync: { getTasks: never }, file: { getOwner: never } },
 					$EventBus: createEventBus(),
 					$messageBus: () => {},
 					$buefy: { modal: { open }, toast: { open: toast } },
@@ -1074,6 +1078,7 @@ describe('the fleet row', () => {
 			getUserInfo: vi.fn(),
 			getUsbStatus: vi.fn(),
 			getTelemetry: vi.fn(),
+			getFilesOwner: vi.fn(),
 			getAutoUpdate: vi.fn(),
 			getHardwareInfo: vi.fn(),
 			onTelemetryChanged: vi.fn(),
@@ -1147,7 +1152,7 @@ describe('the logs row', () => {
 
 	it('asks when the bar mounts', () => {
 		const vm = { $EventBus: createEventBus() }
-		for (const name of ['getAlerts', 'getFeeds', 'getWeather', 'getMonitors', 'getRegistries', 'getLogs', 'getModules', 'getFleet', 'getSync', 'getOs', 'checkVersion', 'getUserInfo', 'getUsbStatus', 'getTelemetry', 'getAutoUpdate', 'getHardwareInfo', 'onTelemetryChanged'])
+		for (const name of ['getAlerts', 'getFeeds', 'getWeather', 'getMonitors', 'getRegistries', 'getLogs', 'getModules', 'getFleet', 'getSync', 'getOs', 'checkVersion', 'getUserInfo', 'getUsbStatus', 'getTelemetry', 'getFilesOwner', 'getAutoUpdate', 'getHardwareInfo', 'onTelemetryChanged'])
 			vm[name] = vi.fn()
 
 		mountBar(vm)
@@ -1576,13 +1581,13 @@ describe('the settings categories', () => {
 		}
 	})
 
-	it('keeps all 44 rows, each in one category', () => {
+	it('keeps all 45 rows, each in one category', () => {
 		// the dashboard style row draws its own (DashboardStyleRow.vue)
 		const rows = panel.match(/class="[^"]*\b_row\b[^"]*"/g)
-		expect(rows).toHaveLength(43)
+		expect(rows).toHaveLength(44)
 		expect(panel).toContain('<DashboardStyleRow')
 		const perCategory = Object.fromEntries(sections.map(({ id }) => [id, (sectionText(id).match(/class="[^"]*\b_row\b[^"]*"/g) ?? []).length]))
-		expect(perCategory).toEqual({ display: 13, system: 9, storage: 2, docker: 7, accounts: 4, monitoring: 3, updates: 5 })
+		expect(perCategory).toEqual({ display: 13, system: 10, storage: 2, docker: 7, accounts: 4, monitoring: 3, updates: 5 })
 	})
 
 	it('shows an account only its own rows of Display', () => {
@@ -1649,7 +1654,7 @@ describe('the settings categories', () => {
 			expect(sectionText(category), id).toContain(binding)
 		}
 		// and no row of the panel is left out of the search
-		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(44)
+		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(45)
 	})
 
 	it('shows every category while searching, and no tab as the open one', () => {

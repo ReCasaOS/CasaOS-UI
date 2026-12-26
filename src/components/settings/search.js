@@ -22,6 +22,7 @@ export const SETTINGS_ROWS = [
 	{ id: 'ipAddress', category: 'system', label: 'IP address', keywords: 'ip ipv4 static dhcp network ethernet gateway dns netmask' },
 	{ id: 'loginBeta', category: 'system', label: 'New login page (beta)', keywords: 'login' },
 	{ id: 'sessionEndsWithBrowser', category: 'system', label: 'End the session when the browser closes', keywords: 'login logout session' },
+	{ id: 'filesOwner', category: 'system', label: 'Owner of files written by Files', keywords: 'uid gid puid pgid chown root' },
 	{ id: 'power', category: 'system', label: 'Power saving', keywords: 'cpu' },
 	{ id: 'usb', category: 'system', label: 'Automount USB Drive', keywords: 'usb' },
 	{ id: 'telemetry', category: 'system', label: 'Anonymous usage statistics', keywords: 'telemetry posthog' },
