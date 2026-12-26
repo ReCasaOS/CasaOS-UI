@@ -499,6 +499,21 @@
 												</div>
 											</div>
 											<!-- Session ends with the browser Switch End -->
+
+											<!-- Owner of Files' new files Start: the owner's; a box without the setting shows no row -->
+											<div v-if="$store.getters.isAdmin && filesOwnerAvailable"
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('filesOwner') }">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="folder-account-outline" size="is-20" />
+													{{ $t("Owner of files written by Files") }}
+												</div>
+												<div class="ml-2">
+													<b-button data-files-owner-configure rounded size="is-small" type="is-dark" @click="showFilesOwner">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Owner of Files' new files End -->
 										</div>
 									</div>
 									<div class="_settings-card">
@@ -1304,6 +1319,8 @@ export default {
 			// false until the box answers; an older one has no sync call and 404s
 			showFolderSync: false,
 			logsAvailable: false,
+			// the core answers /v1/file/owner: an older one has no such setting
+			filesOwnerAvailable: false,
 			// true once the core answers GET /v1/fleet: a core older than the
 			// feature shows no row.
 			fleetAvailable: false,
@@ -1521,6 +1538,7 @@ export default {
 			this.checkVersion()
 			this.getUsbStatus()
 			this.getTelemetry()
+			this.getFilesOwner()
 			this.getAutoUpdate()
 			this.getAlerts()
 			this.getMonitors()
@@ -1948,6 +1966,28 @@ export default {
 		getLogs() {
 			return import('@/components/Logs/entry').then(({ hasLogs }) => hasLogs()).then((available) => {
 				this.logsAvailable = available
+			})
+		},
+
+		// Asked once, from loadBox(): the row shows once the core answers the setting
+		getFilesOwner() {
+			this.$api.file.getOwner().then(() => {
+				this.filesOwnerAvailable = true
+			}).catch(() => {})
+		},
+
+		showFilesOwner() {
+			// shut the menu at the click, not once the window has loaded
+			const left = leaveSettings(this)
+			return import('./settings/FilesOwnerModal.vue').then(({ default: FilesOwnerModal }) => {
+				openFromSettings(this, {
+					component: FilesOwnerModal,
+					hasModalCard: true,
+					trapFocus: true,
+					canCancel: ['escape'],
+					scroll: 'keep',
+					animation: 'zoom-in',
+				}, { left })
 			})
 		},
 

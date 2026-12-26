@@ -5552,5 +5552,12 @@
   "Wait at most (s)": "Attente maximale (s)",
   "Shut down {name}": "Éteindre {name}",
   "Select all": "Tout sélectionner",
-  "Update ReCasaOS on this box first": "Mettez d'abord ReCasaOS à jour sur cette box"
+  "Update ReCasaOS on this box first": "Mettez d'abord ReCasaOS à jour sur cette box",
+  "Owner of files written by Files": "Propriétaire des fichiers écrits par Fichiers",
+  "The user and group given to the files and folders that Files uploads, creates and copies from now on. Apps that run as another user (PUID 1000, for example) can then change them. Files already there keep their owner.": "L'utilisateur et le groupe donnés aux fichiers et dossiers que Fichiers envoie, crée et copie à partir de maintenant. Les apps qui tournent sous un autre utilisateur (PUID 1000, par exemple) peuvent alors les modifier. Les fichiers déjà présents gardent leur propriétaire.",
+  "root (default)": "root (par défaut)",
+  "User ID (uid)": "Identifiant d'utilisateur (uid)",
+  "Group ID (gid)": "Identifiant de groupe (gid)",
+  "The setting could not be loaded: {error}": "Le réglage n'a pas pu être chargé : {error}",
+  "The user and group IDs are whole numbers from 0 to {max}.": "Les identifiants d'utilisateur et de groupe sont des nombres entiers de 0 à {max}."
 }
