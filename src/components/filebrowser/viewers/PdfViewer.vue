@@ -26,7 +26,8 @@
 				<!-- @vue-office/pdf inlines pdf.js 3.2.0: with eval on, a crafted PDF runs script in the
 					dashboard (CVE-2024-4367, fixed in pdf.js 4.2.67). isEvalSupported: false is the fix
 					pdf.js documents for older versions. -->
-				<vue-office-pdf :src="src" :options="{ isEvalSupported: false }" @rendered="rendered" />
+				<p v-if="failed" class="has-text-danger" data-pdf-error>{{ $t('The preview could not be loaded.') }}</p>
+				<vue-office-pdf v-else :src="src" :options="{ isEvalSupported: false }" @error="failedToLoad" @rendered="rendered" />
 			</div>
 		</div>
 		<!-- Player Start -->
@@ -64,11 +65,17 @@ export default {
 			type: '',
 			ext: '',
 			isLoading: true,
+			failed: false,
 			src: this.getFileUrl(this.item),
 		}
 	},
 	methods: {
 		rendered() {
+			this.isLoading = false
+		},
+		// the library emits error when the file cannot be fetched or parsed: without this the spinner never stops
+		failedToLoad() {
+			this.failed = true
 			this.isLoading = false
 		},
 	},
