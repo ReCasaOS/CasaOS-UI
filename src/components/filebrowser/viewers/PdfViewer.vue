@@ -76,6 +76,12 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+// .doc-container is a centring flex box: without a width the PDF view shrinks to 0 px and renders nothing (CasaOS#408)
+:deep(.vue-office-pdf) {
+	height: 100%;
+	width: 100%;
+}
+
 ::v-deep .vue-office-docx {
 	height: 100%;
 	width: 100%;
