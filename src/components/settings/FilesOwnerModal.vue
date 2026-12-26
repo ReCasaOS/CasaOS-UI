@@ -49,8 +49,8 @@
 </template>
 
 <script>
-// chown's highest id: 4294967295 means "leave unchanged"
-const MAX_ID = 4294967294
+// the core takes ids up to what an int holds on 32-bit builds
+const MAX_ID = 2147483647
 
 export default {
 	name: 'FilesOwnerModal',

@@ -65,13 +65,13 @@ describe('the owner of files written by Files', () => {
 		const setOwner = answer(null)
 		const wrapper = await open({ setOwner })
 		await wrapper.find('select[data-files-owner-choice]').setValue('other')
-		for (const [uid, gid] of [['', '1000'], ['-1', '1000'], ['1.5', '1000'], ['1000', '4294967295']]) {
+		for (const [uid, gid] of [['', '1000'], ['-1', '1000'], ['1.5', '1000'], ['1000', '2147483648']]) {
 			await wrapper.find('input[data-files-owner-uid], [data-files-owner-uid] input').setValue(uid)
 			await wrapper.find('input[data-files-owner-gid], [data-files-owner-gid] input').setValue(gid)
 			await save(wrapper)
 		}
 		expect(setOwner).not.toHaveBeenCalled()
-		expect(wrapper.text()).toContain('The user and group IDs are whole numbers from 0 to 4294967294.')
+		expect(wrapper.text()).toContain('The user and group IDs are whole numbers from 0 to 2147483647.')
 		expect(wrapper.emitted('close')).toBeUndefined()
 	})
 
