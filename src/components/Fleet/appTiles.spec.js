@@ -36,4 +36,9 @@ describe('the tiles of an app opened in the fleet', () => {
 		expect(appTiles(rows, null)).toMatchObject({ cpu: null, memory: null, memoryLimit: null, state: 'running' })
 		expect(appTiles(containerRows({ containers: { web: [] } }), [])).toMatchObject({ state: 'absent', age: null, ports: [] })
 	})
+
+	it('says the main service has no container, even when another one runs', () => {
+		const view = appTiles(containerRows({ main: 'web', containers: { db: [container('db', { Publishers: [port(5432)] })], web: [] } }), [{ container_id: 'db-id', cpu_percent: 10, memory_used: 200, memory_limit: 0 }])
+		expect(view).toMatchObject({ state: 'absent', age: null, ports: [5432], memory: 200 })
+	})
 })

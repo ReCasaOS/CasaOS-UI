@@ -421,9 +421,9 @@ export default {
 	align-items: center;
 	margin-bottom: 0.75rem;
 	padding: 0.625rem 0.875rem;
-	border: 1px solid rgba(255, 255, 255, 0.14);
+	border: 1px solid var(--casa-border);
 	border-radius: 0.875rem;
-	background: rgba(255, 255, 255, 0.06);
+	background: var(--casa-hover-tint);
 }
 
 .fleet-backups-notify {
@@ -514,7 +514,7 @@ export default {
 	align-items: start;
 	padding: 0.625rem 0.75rem;
 	border-radius: 0.625rem;
-	background: rgba(255, 255, 255, 0.05);
+	background: var(--casa-hover-tint);
 	font-size: 0.8125rem;
 
 	> div {

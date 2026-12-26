@@ -18,7 +18,8 @@ export function appTiles(rows, stats) {
 		// one container without a limit and the app has none
 		memoryLimit: measured.length && measured.every(s => s.memory_limit > 0) ? sum(measured, s => s.memory_limit) : null,
 		ports: [...new Set(held.flatMap(row => row.ports.map(port => port.published)))].sort((a, b) => a - b),
-		state: held[0]?.state || 'absent',
-		age: held[0]?.age || null,
+		// of the main service, the first row, even when it has no container: not of the next service that runs
+		state: rows[0]?.state || 'absent',
+		age: rows[0]?.age || null,
 	}
 }

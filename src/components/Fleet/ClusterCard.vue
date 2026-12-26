@@ -292,9 +292,9 @@ export default {
 .fleet-cluster {
 	margin-top: 1.25rem;
 	padding: 1rem;
-	border: 1px solid rgba(255, 255, 255, 0.14);
+	border: 1px solid var(--casa-border);
 	border-radius: 0.875rem;
-	background: rgba(255, 255, 255, 0.06);
+	background: var(--casa-hover-tint);
 }
 
 .fleet-cluster-head {

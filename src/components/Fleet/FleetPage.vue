@@ -95,9 +95,9 @@ export default {
 		align-items: center;
 		min-height: 2.25rem;
 		padding: 0 0.875rem;
-		border: 1px solid rgba(255, 255, 255, 0.14);
+		border: 1px solid var(--casa-border);
 		border-radius: 1.125rem;
-		background: rgba(255, 255, 255, 0.06);
+		background: var(--casa-hover-tint);
 		color: inherit;
 		font: inherit;
 		font-weight: 600;
@@ -115,7 +115,7 @@ export default {
 		}
 
 		&:focus-visible {
-			outline: 2px solid #fff;
+			outline: 2px solid var(--casa-text);
 			outline-offset: 2px;
 		}
 	}
@@ -145,18 +145,18 @@ export default {
 		justify-content: center;
 		width: 2.75rem;
 		height: 2.75rem;
-		border: 1px solid rgba(255, 255, 255, 0.18);
+		border: 1px solid var(--casa-border);
 		border-radius: 0.75rem;
-		background: rgba(255, 255, 255, 0.06);
+		background: var(--casa-hover-tint);
 		color: inherit;
 		cursor: pointer;
 
 		&:hover {
-			background: rgba(255, 255, 255, 0.12);
+			background: var(--casa-border-subtle);
 		}
 
 		&:focus-visible {
-			outline: 2px solid #fff;
+			outline: 2px solid var(--casa-text);
 			outline-offset: 2px;
 		}
 
@@ -174,9 +174,9 @@ export default {
 		gap: 0.75rem;
 		min-width: 0;
 		padding: 0.875rem 1rem;
-		border: 1px solid rgba(255, 255, 255, 0.14);
+		border: 1px solid var(--casa-border);
 		border-radius: 0.875rem;
-		background: rgba(255, 255, 255, 0.06);
+		background: var(--casa-hover-tint);
 
 		&.is-offline {
 			border-style: dashed;
@@ -231,7 +231,7 @@ export default {
 		cursor: pointer;
 
 		&:focus-visible {
-			outline: 2px solid #fff;
+			outline: 2px solid var(--casa-text);
 			outline-offset: -2px;
 		}
 	}
@@ -253,7 +253,7 @@ export default {
 		align-items: center;
 		padding: 0.5rem 0.75rem;
 		border-radius: 0.625rem;
-		background: rgba(255, 255, 255, 0.05);
+		background: var(--casa-hover-tint);
 		font-size: 0.8125rem;
 
 		> span {
@@ -294,7 +294,7 @@ export default {
 		min-height: 5.75rem;
 		padding: 0.625rem 0.75rem;
 		border-radius: 0.625rem;
-		background: rgba(255, 255, 255, 0.05);
+		background: var(--casa-hover-tint);
 		font-size: 0.8125rem;
 
 		// a tile of words, without a curve or a bar under them
@@ -346,7 +346,7 @@ export default {
 	:deep(.fleet-bar) {
 		height: 6px;
 		border-radius: 3px;
-		background: rgba(255, 255, 255, 0.1);
+		background: var(--casa-border-subtle);
 		overflow: hidden;
 
 		span {
@@ -379,17 +379,17 @@ export default {
 
 	:deep(.fleet-selectbar) {
 		padding: 0.5rem 0.875rem;
-		border: 1px solid rgba(255, 255, 255, 0.14);
+		border: 1px solid var(--casa-border);
 		border-radius: 0.875rem;
-		background: rgba(255, 255, 255, 0.06);
+		background: var(--casa-hover-tint);
 	}
 
 	:deep(.fleet-list) {
 		position: relative;
 		min-height: 6rem;
-		border: 1px solid rgba(255, 255, 255, 0.14);
+		border: 1px solid var(--casa-border);
 		border-radius: 0.875rem;
-		background: rgba(255, 255, 255, 0.04);
+		background: var(--casa-hover-tint);
 		overflow: hidden;
 	}
 
@@ -429,9 +429,9 @@ export default {
 	:deep(.fleet-row.is-card) {
 		min-height: 3.25rem;
 		padding: 0.25rem 1rem;
-		border: 1px solid rgba(255, 255, 255, 0.14);
+		border: 1px solid var(--casa-border);
 		border-radius: 0.875rem;
-		background: rgba(255, 255, 255, 0.06);
+		background: var(--casa-hover-tint);
 	}
 
 	// the line of a card: the row of a list, without the list's rule and margins
@@ -448,7 +448,7 @@ export default {
 		align-items: center;
 		min-height: 3.25rem;
 		padding: 0.25rem 1rem 0.25rem 0.75rem;
-		background: rgba(255, 255, 255, 0.05);
+		background: var(--casa-hover-tint);
 
 		h4 {
 			margin: 0;
@@ -458,7 +458,7 @@ export default {
 	}
 
 	:deep(.fleet-group + .fleet-group) {
-		border-top: 1px solid rgba(255, 255, 255, 0.08);
+		border-top: 1px solid var(--casa-border-subtle);
 	}
 
 	:deep(.fleet-group-note) {
@@ -473,7 +473,7 @@ export default {
 		align-items: center;
 		min-height: 4rem;
 		padding: 0.25rem 1rem 0.25rem 0.75rem;
-		border-top: 1px solid rgba(255, 255, 255, 0.08);
+		border-top: 1px solid var(--casa-border-subtle);
 
 		&.is-checked {
 			background: rgba(59, 130, 246, 0.1);
@@ -520,6 +520,11 @@ export default {
 		flex: 0 1 11rem;
 		min-width: 0;
 		font-size: 0.8125rem;
+	}
+
+	// under the tiles of a card the result is a line of its own: the base above would be its height
+	:deep(.fleet-tcard > .fleet-row-result) {
+		flex: none;
 	}
 
 	:deep(.fleet-row-actions) {

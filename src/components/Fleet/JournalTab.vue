@@ -206,9 +206,9 @@ export default {
 	align-items: center;
 	min-height: 3rem;
 	padding: 0.375rem 1rem 0.375rem 0.75rem;
-	border: 1px solid rgba(255, 255, 255, 0.14);
+	border: 1px solid var(--casa-border);
 	border-radius: 0.875rem;
-	background: rgba(255, 255, 255, 0.06);
+	background: var(--casa-hover-tint);
 }
 
 .fleet-journal-icon {

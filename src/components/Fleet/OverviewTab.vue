@@ -597,8 +597,8 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-$line: rgba(255, 255, 255, 0.14);
-$panel: rgba(255, 255, 255, 0.06);
+$line: var(--casa-border);
+$panel: var(--casa-hover-tint);
 
 .fleet-note {
 	margin-bottom: 0.75rem;
@@ -751,7 +751,7 @@ $panel: rgba(255, 255, 255, 0.06);
 	}
 
 	&:focus-visible {
-		outline: 2px solid #fff;
+		outline: 2px solid var(--casa-text);
 		outline-offset: 2px;
 	}
 }
