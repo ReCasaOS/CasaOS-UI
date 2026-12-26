@@ -102,6 +102,20 @@ describe('the services of the cluster', () => {
 		expect(button('Roll back', wrapper.findAll('article').find(a => a.attributes('aria-label') === 'whoami'))).toBeDefined()
 	})
 
+	it('opens a folded card on its tasks, and hides them when it folds again', async () => {
+		fleetApi.swarmServices.mockResolvedValue(answer({ services: [web, db, whoami] }))
+		await mountIt()
+		const card = () => wrapper.find('article[aria-label="shop_web"]')
+		await button('Tasks', card()).trigger('click')
+		expect(card().classes()).not.toContain('is-folded')
+		expect(card().find('ul.fleet-service-tasks').exists()).toBe(true)
+		expect(button('Tasks', card()).attributes('aria-expanded')).toBe('true')
+		await card().find('button.fleet-fold').trigger('click')
+		expect(card().classes()).toContain('is-folded')
+		expect(card().find('ul.fleet-service-tasks').exists()).toBe(false)
+		expect(button('Tasks', card()).attributes('aria-expanded')).toBe('false')
+	})
+
 	it('leaves two services open, without a fold', async () => {
 		fleetApi.swarmServices.mockResolvedValue(answer({ services: [web, whoami] }))
 		await mountIt()

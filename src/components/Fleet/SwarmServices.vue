@@ -44,7 +44,7 @@
 							<b-tag v-if="failing(service)" size="is-small" type="is-danger">{{ $t('A task failed') }}</b-tag>
 						</span>
 						<div class="fleet-row-actions">
-							<b-button :aria-expanded="String(!!open[service.id])" rounded size="is-small" @click="toggle(service.id)">{{ $t('Tasks') }} ({{ lines(service).length }})</b-button>
+							<b-button :aria-expanded="String(tasksShown(service))" rounded size="is-small" @click="toggle(service)">{{ $t('Tasks') }} ({{ lines(service).length }})</b-button>
 							<b-button rounded size="is-small" @click="openLogs(service)">{{ $t('Logs') }}</b-button>
 							<b-button :disabled="!!busy" rounded size="is-small" @click="openChange(service)">{{ $t('Change') }}</b-button>
 							<b-button :disabled="!!busy" :loading="busy === `rebalance:${service.id}`" rounded size="is-small" @click="confirmRebalance(service)">{{ $t('Rebalance') }}</b-button>
@@ -93,7 +93,7 @@
 							</template>
 						</dl>
 					</template>
-					<ul v-if="open[service.id]" :aria-label="$t('Tasks of {name}', { name: service.name })" class="fleet-service-tasks">
+					<ul v-if="tasksShown(service)" :aria-label="$t('Tasks of {name}', { name: service.name })" class="fleet-service-tasks">
 						<li v-if="!lines(service).length" class="has-text-full-03">{{ $t('No task yet') }}</li>
 						<li v-for="task in lines(service)" :key="task.id" :class="{ 'is-past': !task.current }">
 							<span class="fleet-task-where">{{ task.where || $t('Not placed yet') }}</span>
@@ -203,8 +203,17 @@ export default {
 		fold(service) {
 			this.unfolded[service.id] = !this.isUnfolded(service)
 		},
-		toggle(id) {
-			this.open = { ...this.open, [id]: !this.open[id] }
+		// the tasks are part of the open card: a folded card shows none
+		tasksShown(service) {
+			return !!this.open[service.id] && this.isUnfolded(service)
+		},
+		// asked for on a folded card, the tasks open it
+		toggle(service) {
+			const shown = this.tasksShown(service)
+			this.open = { ...this.open, [service.id]: !shown }
+			if (!shown) {
+				this.unfolded[service.id] = true
+			}
 		},
 		async load() {
 			const generation = this.generation
