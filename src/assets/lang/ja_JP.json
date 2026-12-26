@@ -5568,5 +5568,12 @@
   "Wait at most (s)": "Wait at most (s)",
   "Shut down {name}": "Shut down {name}",
   "Select all": "Select all",
-  "Update ReCasaOS on this box first": "Update ReCasaOS on this box first"
+  "Update ReCasaOS on this box first": "Update ReCasaOS on this box first",
+  "Owner of files written by Files": "Owner of files written by Files",
+  "The user and group given to the files and folders that Files uploads, creates and copies from now on. Apps that run as another user (PUID 1000, for example) can then change them. Files already there keep their owner.": "The user and group given to the files and folders that Files uploads, creates and copies from now on. Apps that run as another user (PUID 1000, for example) can then change them. Files already there keep their owner.",
+  "root (default)": "root (default)",
+  "User ID (uid)": "User ID (uid)",
+  "Group ID (gid)": "Group ID (gid)",
+  "The setting could not be loaded: {error}": "The setting could not be loaded: {error}",
+  "The user and group IDs are whole numbers from 0 to {max}.": "The user and group IDs are whole numbers from 0 to {max}."
 }
