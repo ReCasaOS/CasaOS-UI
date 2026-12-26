@@ -109,6 +109,7 @@
 </template>
 
 <script>
+import { countText } from '@/components/Apps/containerSummary'
 import { createPoller } from '@/components/Stats/poller'
 import { fleetApi } from '@/service/fleet'
 import FleetIcon from './FleetIcon.vue'
@@ -193,7 +194,9 @@ export default {
 				parts.push(memoryText(service.memory_limit, this.$t))
 			}
 			if (service.cpu_limit) {
-				parts.push(this.$t('{n} cores', { n: +service.cpu_limit.toFixed(3) }))
+				// "1 core", "0.5 cores"; "0,5 cœur" in French
+				const { text, one } = countText(service.cpu_limit, this.$i18n?.locale?.replace('_', '-'), 3)
+				parts.push(this.$t(one ? '{count} core' : '{count} cores', { count: text }))
 			}
 			return parts.join(' · ')
 		},
