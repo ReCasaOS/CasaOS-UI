@@ -487,6 +487,11 @@ describe('a right-click on the card (CasaOS#327)', () => {
 		text.dispatchEvent(new Event('touchstart', { bubbles: true }))
 		expect(lift()).toBe(false)
 		expect(openApp).not.toHaveBeenCalled()
+		// the lift is used up: the keyboard and the mouse open the app as before
+		expect(wrapper.vm.heldByTouch).toBe(false)
+		await wrapper.find('.app-card').trigger('keydown.enter')
+		await wrapper.find('.app-text').trigger('click')
+		expect(openApp).toHaveBeenCalledTimes(2)
 		wrapper.unmount()
 	})
 

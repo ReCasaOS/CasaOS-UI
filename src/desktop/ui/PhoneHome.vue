@@ -184,8 +184,11 @@ export default {
 		},
 		// the finger lifting after a long press is not a tap: its click would fall on the menu and close it
 		liftPress(event) {
-			if (this.press?.long && event.cancelable)
+			if (this.press?.long && event.cancelable) {
 				event.preventDefault()
+				// no click will come to clear it: the next Enter or Space must open
+				this.press = null
+			}
 		},
 		cancelPress() {
 			if (this.press)

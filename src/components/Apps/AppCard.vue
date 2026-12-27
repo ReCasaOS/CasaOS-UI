@@ -449,6 +449,8 @@ export default {
 			publicShare,
 			hover: false,
 			dropState: false,
+			// the menu was opened by a finger still on the card
+			heldByTouch: false,
 			isUninstalling: false,
 			isCloning: false,
 			isCheckThenUpdate: false,
@@ -902,6 +904,7 @@ export default {
 		liftAfterMenu(event) {
 			if (this.heldByTouch && event.cancelable) {
 				event.preventDefault()
+				this.heldByTouch = false
 			}
 		},
 		/**
