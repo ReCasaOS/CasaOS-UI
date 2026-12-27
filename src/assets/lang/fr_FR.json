@@ -5033,6 +5033,7 @@
   "Entries of this folder that cannot be read: {n}. The disk may have errors to repair.": "Éléments de ce dossier impossibles à lire : {n}. Le disque a peut-être des erreurs à réparer.",
   "The disk answered a read or write error: check it for errors.": "Le disque a répondu par une erreur de lecture ou d'écriture : vérifiez s'il a des erreurs.",
   "A link that points to nothing was left out: the rest was copied.": "Un lien qui ne mène nulle part a été laissé de côté : le reste a été copié.",
+  "This path goes through a link that Files does not follow. Open the real folder instead.": "Ce chemin passe par un lien que Fichiers ne suit pas. Ouvrez plutôt le dossier réel.",
   "Group menu": "Menu du groupe",
   "Delete the group": "Supprimer le groupe",
   "{count} running": "{count} en marche",

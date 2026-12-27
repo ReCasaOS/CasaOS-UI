@@ -27,7 +27,7 @@
 		</header>
 
 		<div class="dk-phone-grid">
-			<div v-for="item in items" :key="item.id" :class="tileClasses(item)" @pointercancel="cancelPress" @pointerdown="startPress($event, item)" @pointermove="movePress" @pointerup="endPress">
+			<div v-for="item in items" :key="item.id" :class="tileClasses(item)" @pointercancel="cancelPress" @pointerdown="startPress($event, item)" @pointermove="movePress" @pointerup="endPress" @touchend="liftPress">
 				<DesktopIcon :class="{ 'has-meter': item.kind === 'app' && readings.has(item.ref) }" :app="item.kind === 'app' ? catalog[item.ref] : null" :badge="badges[item.ref] || null" :folder="folderOf(item)" :size="60" @select="tap(item)" />
 				<AppReadingButton v-if="item.kind === 'app' && readings.has(item.ref)" :group="readings.get(item.ref)" :title="catalog[item.ref].title" :size="item.span ?? readings.get(item.ref).settings?.size ?? 1" @configure="$emit('configure', item.ref, $event)" @defaults="$emit('defaults')" @gone="$emit('gone', $event)" />
 			</div>
@@ -50,7 +50,7 @@
 					</button>
 				</div>
 				<div class="dk-phone-sheet-grid">
-					<div v-for="app in sheet.apps" :key="app.ref" @pointercancel="cancelPress" @pointerdown="startPress($event, { id: app.ref, kind: 'app', ref: app.ref })" @pointermove="movePress" @pointerup="endPress">
+					<div v-for="app in sheet.apps" :key="app.ref" @pointercancel="cancelPress" @pointerdown="startPress($event, { id: app.ref, kind: 'app', ref: app.ref })" @pointermove="movePress" @pointerup="endPress" @touchend="liftPress">
 						<DesktopIcon :app="app" :size="58" @select="tapSheet(app)" />
 					</div>
 				</div>
@@ -191,6 +191,14 @@ export default {
 		endPress() {
 			if (this.press)
 				clearTimeout(this.press.timer)
+		},
+		// the finger lifting after a long press is not a tap: its click would fall on the menu and close it
+		liftPress(event) {
+			if (this.press?.long && event.cancelable) {
+				event.preventDefault()
+				// no click will come to clear it: the next Enter or Space must open
+				this.press = null
+			}
 		},
 		cancelPress() {
 			if (this.press)

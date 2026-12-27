@@ -62,6 +62,36 @@ describe('the phone home screen', () => {
 		expect(wrapper.emitted('open')).toBeUndefined()
 	})
 
+	// the click made from that lift would fall on the menu under the finger and close it (CasaOS#420)
+	it('takes the lift that ends a long press, and not the one that ends a tap', async () => {
+		const wrapper = phone()
+		const icon = wrapper.findAll('.dk-phone-grid .dk-icon')[1]
+		const press = async (ms) => {
+			await icon.trigger('pointerdown', { clientX: 10, clientY: 10, pointerId: 1 })
+			vi.advanceTimersByTime(ms)
+			await icon.trigger('pointerup', { clientX: 10, clientY: 10, pointerId: 1 })
+			const lift = new Event('touchend', { bubbles: true, cancelable: true })
+			icon.element.dispatchEvent(lift)
+			return lift.defaultPrevented
+		}
+		expect(await press(100)).toBe(false)
+		expect(await press(520)).toBe(true)
+	})
+
+	// the click was cancelled, so nothing but the lift itself can end the press; Enter and Space send a click alone
+	it.each([['the grid', false], ['a folder sheet', true]])('opens from the keyboard after a long press in %s', async (_, inSheet) => {
+		const wrapper = phone()
+		if (inSheet)
+			await wrapper.findAll('.dk-phone-grid .dk-icon')[0].trigger('click')
+		const icon = wrapper.findAll(inSheet ? '.dk-phone-sheet .dk-icon' : '.dk-phone-grid .dk-icon')[inSheet ? 0 : 1]
+		await icon.trigger('pointerdown', { clientX: 10, clientY: 10, pointerId: 1 })
+		vi.advanceTimersByTime(520)
+		await icon.trigger('pointerup', { clientX: 10, clientY: 10, pointerId: 1 })
+		icon.element.dispatchEvent(new Event('touchend', { bubbles: true, cancelable: true }))
+		await icon.trigger('click')
+		expect(wrapper.emitted('open')[0][0]).toMatchObject({ ref: inSheet ? 'jellyfin' : 'frigate' })
+	})
+
 	it('opens a folder as a sheet with its apps', async () => {
 		const wrapper = phone()
 		await wrapper.findAll('.dk-phone-grid .dk-icon')[0].trigger('click')

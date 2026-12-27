@@ -12,6 +12,10 @@ All notable changes to CasaOS UI are documented here.
 - **`pnpm dev:mock`** runs the dashboard against an in-repo stub (home, app grid, stats, login) without a CasaOS box. Node 24, as CI.
 - **`pnpm dev:stack`** starts the sibling Go stack (`../CasaOS/dev/stack.sh`) and the Vue server on 8080. Welcome creates the first account. Files follows the managed roots the stack publishes.
 
+### Changed
+
+- **Files names a path refused for a link.** When the core refuses an extract, compress or delete because the path goes through a link it does not follow (failure code `link_in_path`), the operation says: "This path goes through a link that Files does not follow. Open the real folder instead."
+
 ### Fixed
 
 - **The snapshots of a ZFS dataset open.** The ZFS tab asked for them as `?params[dataset]=…`, so the box saw no dataset and answered "no such ZFS dataset" for every one. Reported by se3 in ReCasaOS/CasaOS discussion 66.

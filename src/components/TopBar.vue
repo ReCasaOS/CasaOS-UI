@@ -66,6 +66,10 @@
 						<h2 class="_title mb-2 has-text-weight-bold">
 							{{ $t("Settings") }}
 						</h2>
+						<!-- below 1024px the menu is a window over the page, and nothing else says how to leave it (CasaOS#420) -->
+						<button :aria-label="$t('Close')" class="close-button _settings-close" type="button" @click="$refs.settingsDrop.toggle()">
+							<b-icon icon="close-outline" pack="casa" />
+						</button>
 						<!-- the search (CasaOS#269): the rows of every category whose label holds the words; "/" opens it -->
 						<b-input v-if="settingsCategories.length > 1" ref="settingsSearch" v-model="settingsQuery"
 							:aria-label="$t('Search settings')"
@@ -2781,6 +2785,10 @@ export default {
 	min-height: 2.5rem;
 }
 
+._settings-close.close-button {
+	display: none;
+}
+
 // the title and the search on one line, under one rule
 ._settings-head {
 	display: flex;
@@ -2882,6 +2890,12 @@ export default {
 
 	._settings-head {
 		flex-wrap: wrap;
+	}
+
+	._settings-head ._settings-close {
+		display: flex;
+		margin-left: auto;
+		margin-right: 0.5rem;
 	}
 
 	._settings-search {

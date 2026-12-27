@@ -474,11 +474,24 @@ describe('a right-click on the card (CasaOS#327)', () => {
 		wrapper.unmount()
 	})
 
-	it('leaves a touch long press alone', async () => {
-		const wrapper = await card({}, WRITER)
-		expect(rightClick(wrapper.find('.app-text').element, { pointerType: 'touch' })).toBe(true)
+	it('opens on a touch long press, and the finger lifting sends no click (CasaOS#420)', async () => {
+		const openApp = vi.spyOn(AppCard.methods, 'openApp').mockImplementation(() => {})
+		const wrapper = await card({}, WRITER, { compact: true })
+		const text = wrapper.find('.app-text').element
+		const lift = () => !text.dispatchEvent(new Event('touchend', { bubbles: true, cancelable: true }))
+		expect(rightClick(text, { pointerType: 'touch' })).toBe(false)
 		await settle()
-		expect(wrapper.vm.$refs.dro.isActive).toBe(false)
+		expect(wrapper.vm.$refs.dro.isActive).toBe(true)
+		expect(lift()).toBe(true)
+		// a plain tap afterwards is left to make its click
+		text.dispatchEvent(new Event('touchstart', { bubbles: true }))
+		expect(lift()).toBe(false)
+		expect(openApp).not.toHaveBeenCalled()
+		// the lift is used up: the keyboard and the mouse open the app as before
+		expect(wrapper.vm.heldByTouch).toBe(false)
+		await wrapper.find('.app-card').trigger('keydown.enter')
+		await wrapper.find('.app-text').trigger('click')
+		expect(openApp).toHaveBeenCalledTimes(2)
 		wrapper.unmount()
 	})
 

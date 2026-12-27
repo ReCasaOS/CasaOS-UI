@@ -5033,6 +5033,7 @@
   "Entries of this folder that cannot be read: {n}. The disk may have errors to repair.": "Entries of this folder that cannot be read: {n}. The disk may have errors to repair.",
   "The disk answered a read or write error: check it for errors.": "The disk answered a read or write error: check it for errors.",
   "A link that points to nothing was left out: the rest was copied.": "Ссылка, которая ни на что не указывает, пропущена: остальное скопировано.",
+  "This path goes through a link that Files does not follow. Open the real folder instead.": "Этот путь проходит через ссылку, по которой «Файлы» не переходят. Откройте настоящую папку.",
   "Group menu": "Меню группы",
   "Delete the group": "Удалить группу",
   "{count} running": "Работает: {count}",

@@ -7,7 +7,9 @@
 				<p class="is-size-7 _has-text-gray">{{ $t('The updates of the packages of this machine\'s system.') }}</p>
 			</div>
 			<span v-if="info.count > 0 && !dockerConfirming" class="_chip is-info">{{ info.count }}</span>
-			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close')" />
+			<button :aria-label="$t('Close')" class="close-button" type="button" @click="$emit('close')">
+				<b-icon icon="close-outline" pack="casa" />
+			</button>
 		</header>
 
 		<section class="modal-card-body">

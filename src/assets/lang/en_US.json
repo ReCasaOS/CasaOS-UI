@@ -5049,6 +5049,7 @@
   "Entries of this folder that cannot be read: {n}. The disk may have errors to repair.": "Entries of this folder that cannot be read: {n}. The disk may have errors to repair.",
   "The disk answered a read or write error: check it for errors.": "The disk answered a read or write error: check it for errors.",
   "A link that points to nothing was left out: the rest was copied.": "A link that points to nothing was left out: the rest was copied.",
+  "This path goes through a link that Files does not follow. Open the real folder instead.": "This path goes through a link that Files does not follow. Open the real folder instead.",
   "Group menu": "Group menu",
   "Delete the group": "Delete the group",
   "{count} running": "{count} running",
