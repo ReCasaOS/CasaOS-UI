@@ -64,6 +64,11 @@ describe('looking inside a backup, and putting some of it back', () => {
 		await backup.restore('nas', 'blog', 'stamp', ['volumes/data/a.txt'])
 		expect(body()).toEqual({ destination: 'nas', app: 'blog', stamp: 'stamp', paths: ['volumes/data/a.txt'] })
 	})
+
+	it('says where chosen files go only when told', async () => {
+		await backup.restore('nas', 'casaos-files', 'stamp', ['binds/1'], 'in_place')
+		expect(body()).toEqual({ destination: 'nas', app: 'casaos-files', stamp: 'stamp', paths: ['binds/1'], into: 'in_place' })
+	})
 })
 
 describe('the backups that run', () => {

@@ -87,6 +87,16 @@
 	// The wallpaper picker.
 	--casa-surface-tile: rgba(240, 242, 245, 1); // #f0f2f5: the upload tile beside the wallpaper thumbnails
 
+	// What was compiled in before a look could change it (CasaOS#342): the accent, the font and the
+	// corners of a window. The same in both themes; _desk.scss gives them Desktop mode's.
+	--casa-accent: #{$primary};
+	--casa-accent-strong: #{$primary-dark};
+	--casa-accent-rgb: 32.13 116.586 243.27; // $primary, for rgb(var(--casa-accent-rgb) / alpha)
+	--casa-accent-mark: #2276f3; // current tab, round checkboxes of Files: one step off the accent
+	--casa-on-accent: #fff; // words on a fill of the accent
+	--casa-font: #{$family-sans-serif};
+	--casa-radius-window: #{$backDropBorderRadius};
+
 	// Glass: the layer that is already dark in both themes. Black under the
 	// wallpaper, translucent cards on it, white text on the cards. Dark mode
 	// re-skins the light chrome ABOVE this layer and must leave it untouched,

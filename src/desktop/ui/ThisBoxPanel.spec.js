@@ -31,7 +31,7 @@ function panel(props = {}) {
 describe('the This box panel', () => {
 	it('shows every part an account keeps on', () => {
 		const text = panel().text()
-		for (const bit of ['14%', 'GPU', '5.1 GB', '56 GB', '3.2 MB/s', 'Frigate'])
+		for (const bit of ['14%', 'GPU', '5.1 GB', '56 GB', 'Receive 3.2 MB/s', 'Send 410 KB/s', 'Frigate'])
 			expect(text).toContain(bit)
 	})
 
@@ -83,6 +83,67 @@ describe('the This box panel', () => {
 		expect(text).toContain('Healthy')
 		expect(text).toContain('34 °C')
 		expect(text).toContain('Replace soon')
+	})
+
+	describe('the drives an account hides (CasaOS#354)', () => {
+		const disks = [{ name: 'sda', model: 'RTL9210', status: 'passed' }, { name: 'sdb', model: 'WD Red', status: 'passed' }]
+		const stats = { sample, speed: null, stale: false, curves: {}, disks }
+		const hidden = ['RTL9210|sda']
+
+		it('leaves a hidden drive out of the list', () => {
+			const text = panel({ stats, hiddenDrives: hidden }).find('.dk-box-drives').text()
+			expect(text).not.toContain('RTL9210')
+			expect(text).toContain('WD Red')
+		})
+
+		it('shows a hidden drive again once it reports a fault', () => {
+			const failing = [{ ...disks[0], status: 'failed' }, disks[1]]
+			expect(panel({ stats: { ...stats, disks: failing }, hiddenDrives: hidden }).find('.dk-box-drives').text()).toContain('RTL9210')
+		})
+
+		it('offers every drive in the customise list and says what the box is asked to hide', async () => {
+			const wrapper = panel({ stats, hiddenDrives: hidden })
+			await wrapper.find('button[aria-label="Customise this panel"]').trigger('click')
+			const boxes = wrapper.findAll('input[data-drive]')
+			expect(boxes.map(box => box.element.checked)).toEqual([false, true])
+			await boxes[1].setValue(false)
+			expect(wrapper.emitted('hiddenDrives').at(-1)[0]).toEqual(['RTL9210|sda', 'WD Red|sdb'])
+			await boxes[0].setValue(true)
+			expect(wrapper.emitted('hiddenDrives').at(-1)[0]).toEqual([])
+		})
+
+		it('shows the name an account typed, or the volume label, in the list and in the customise list', async () => {
+			const labelled = [{ ...disks[0], label: 'Backup' }, disks[1]]
+			const wrapper = panel({ stats: { ...stats, disks: labelled }, driveNames: { 'WD Red|sdb': 'Photos' } })
+			expect(wrapper.find('.dk-box-drives').text()).toContain('Backup')
+			expect(wrapper.find('.dk-box-drives').text()).toContain('Photos')
+			expect(wrapper.find('.dk-box-drives').text()).not.toContain('RTL9210')
+			expect(wrapper.find('.dk-box-drives').text()).not.toContain('WD Red')
+		})
+
+		it('renames a drive from the customise list, and an empty name brings the automatic one back', async () => {
+			const wrapper = panel({ stats, driveNames: { 'WD Red|sdb': 'Photos' } })
+			await wrapper.find('button[aria-label="Customise this panel"]').trigger('click')
+			await wrapper.findAll('button[data-drive-edit]')[0].trigger('click')
+			const field = wrapper.get('input[data-drive-name]')
+			expect(field.attributes('maxlength')).toBe('32')
+			await field.setValue('Backup disk')
+			await field.trigger('keydown', { key: 'Enter' })
+			expect(wrapper.emitted('driveName').at(-1)[0]).toEqual({ key: 'RTL9210|sda', ids: ['RTL9210|sda'], name: 'Backup disk' })
+			await wrapper.findAll('button[data-drive-edit]')[1].trigger('click')
+			await wrapper.get('input[data-drive-name]').setValue('')
+			await wrapper.get('input[data-drive-name]').trigger('keydown', { key: 'Enter' })
+			expect(wrapper.emitted('driveName').at(-1)[0]).toEqual({ key: 'WD Red|sdb', ids: ['WD Red|sdb'], name: '' })
+		})
+	})
+
+	it('has the network card picker when the box has several cards, and not with one', () => {
+		const card = name => ({ name, bytesSent: 1, bytesRecv: 1, time: 1 })
+		const stats = net => ({ sample: { ...sample, net }, speed: null, stale: false, curves: {} })
+		const store = { state: { networkInterface: '' }, commit: vi.fn() }
+		const mounted = net => mount(ThisBoxPanel, { props: { stats: stats(net), parts: all }, global: { plugins: [Buefy, i18n], mocks: { $store: store, $api: {} } } })
+		expect(mounted([card('eth0')]).find('select').exists()).toBe(false)
+		expect(mounted([card('eth0'), card('eth1')]).find('select').exists()).toBe(true)
 	})
 
 	it('moves the focus into the customise list, and closes it on Esc', async () => {

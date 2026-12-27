@@ -163,7 +163,7 @@ export default {
 	}
 
 	textarea.tips {
-		border: 1px solid $primary;
+		border: 1px solid var(--casa-accent);
 		border-radius: 0.625rem;
 		padding: 0.75rem 1rem;
 		background: transparent;
@@ -172,7 +172,7 @@ export default {
 		resize: vertical;
 		min-height: 8rem;
 
-		font-family: $family-sans-serif;
+		font-family: var(--casa-font);
 		font-style: normal;
 		font-weight: 400;
 		font-feature-settings: 'pnum' on, 'lnum' on;

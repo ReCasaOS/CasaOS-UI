@@ -3,6 +3,7 @@ import { ToastProgrammatic } from 'buefy'
 import i18n from '@/plugins/i18n'
 import { languageFromBrowser } from '@/plugins/language'
 import router from '@/router'
+import { getAccessToken, getRefreshToken, saveTokens } from '@/service/session'
 import store from '@/store'
 
 const axiosBaseURL = ``
@@ -30,8 +31,8 @@ function getInitLang() {
 instance.interceptors.request.use(
 	(config) => {
 		config.headers.Language = getInitLang()
-		const token = localStorage.getItem('access_token')
-		const rtoken = localStorage.getItem('refresh_token')
+		const token = getAccessToken()
+		const rtoken = getRefreshToken()
 		if (token) {
 			config.headers.Authorization = token
 			store.commit('SET_ACCESS_TOKEN', token)
@@ -118,7 +119,7 @@ instance.interceptors.response.use(
 	},
 	async (error) => {
 		const originalConfig = error?.config
-		const refresh_token = localStorage.getItem('refresh_token')
+		const refresh_token = getRefreshToken()
 		explainRefusal(error)
 		if (originalConfig?.url !== '/users/register' && error?.response?.status === 401) {
 			// The refresh itself was refused, or a call was refused again with the token it
@@ -138,7 +139,7 @@ instance.interceptors.response.use(
 				// A Logout and a new sign-in while the refresh is on its way: its answer belongs to the
 				// session it was asked for, and is not the new one's to end or to overwrite.
 				// shortcut: another writer of the tokens (another tab's refresh, a password change) also fails the waiting calls once instead of replaying them; replay them with the stored token if that is ever seen
-				const sessionGone = () => localStorage.getItem('refresh_token') !== refresh_token
+				const sessionGone = () => getRefreshToken() !== refresh_token
 
 				instance.post('/v1/users/refresh', {
 					refresh_token,
@@ -146,9 +147,7 @@ instance.interceptors.response.use(
 					if (sessionGone()) {
 						giveUp(false)
 					} else if (tokenRes.data.success == 200) {
-						localStorage.setItem('access_token', tokenRes.data.data.access_token)
-						localStorage.setItem('refresh_token', tokenRes.data.data.refresh_token)
-						localStorage.setItem('expires_at', tokenRes.data.data.expires_at)
+						saveTokens(tokenRes.data.data)
 
 						store.commit('SET_ACCESS_TOKEN', tokenRes.data.data.access_token)
 						store.commit('SET_REFRESH_TOKEN', tokenRes.data.data.refresh_token)

@@ -81,7 +81,7 @@ function anApp(name, title, port, image) {
 }
 
 export const APPS = [
-	// an update is offered, and the scan module found critical vulnerabilities it fixes
+	// an update is offered, and the scan module found critical vulnerabilities: one of them fixed by it
 	{ ...anApp('jellyfin', 'Jellyfin', '8096', 'linuxserver/jellyfin:latest'), update_available: true, version: '10.9.11-ls240', release_notes: 'https://github.com/linuxserver/docker-jellyfin/releases' },
 	// a health check that has not passed yet, and one that fails: what the card says of each
 	{ ...anApp('nextcloud', 'Nextcloud', '10081', 'nextcloud:latest'), health: 'starting' },
@@ -112,6 +112,18 @@ const VULN_APPS = Object.entries(VULN_DETAIL).map(([app, images]) => {
 	return { app, loose: false, critical, high: findings.length - critical, actionable: critical > 0 && app === 'jellyfin', os_only: images.some(i => i.os_only), skipped: images.find(i => i.skipped)?.skipped || '', scanned_at: images[0].scanned_at }
 })
 const VULN_STATUS = { running: false, last_run: '2026-11-24T05:32:05Z', last_error: '', db_updated_at: '2026-11-23T19:02:50Z' }
+// what AppManagement says of jellyfin's update once it is checked: one critical one gone, one left
+const UPDATE_CHECK = /^\/v2\/app_management\/update-check\/([^/]+)$/
+const UPDATE_CHECKED = { state: 'done', started_at: '2026-11-24T08:00:00Z', finished_at: '2026-11-24T08:03:20Z', unchanged_ids: [], images: [{
+	service: 'jellyfin',
+	image: 'linuxserver/jellyfin:latest',
+	current_id: VULN_DETAIL.jellyfin[0].image_id,
+	candidate_id: 'sha256:0f3b0e6bee76be921b372f8b452c11321831372a65cab168b57773ee60ca70dc',
+	verdict: 'not_worse',
+	fixed_ids: ['CVE-2026-31337', 'CVE-2026-44172'],
+	remaining_ids: ['CVE-2026-49261'],
+	added: [],
+}] }
 const ONE_VULN_APP = /^\/v2\/vuln_scan\/apps\/([^/]+)$/
 
 const UTILIZATION = {
@@ -716,6 +728,18 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 	if (verb === 'GET' && path === '/v2/app_management/compose/updates/run') {
 		return { status: 404, body: { message: 'no update run since the service started' } }
 	}
+	// the containers of a compose app and their load: one container, named as the statistics name its history item
+	const held = verb === 'GET' && path.match(/^\/v2\/app_management\/compose\/([^/]+)\/containers(\/stats)?$/)
+	const heldApp = held && APPS.find(app => app.name === decodeURIComponent(held[1]))
+	if (heldApp) {
+		const running = (state.status.get(heldApp.name) ?? heldApp.status) === 'running'
+		const id = `${heldApp.name}-web-1`
+		if (held[2]) {
+			return { status: 200, body: { data: running ? [{ container_id: id, service: 'web', cpu_percent: 38.5, memory_used: 0.6 * GIB, memory_limit: 0 }] : [] } }
+		}
+		const one = { ID: id, Name: id, Image: heldApp.image, State: running ? 'running' : 'exited', Status: running ? 'Up 3 days' : 'Exited (0) 2 hours ago', Health: '', Labels: { 'com.docker.compose.container-number': '1' }, Publishers: [{ PublishedPort: Number(heldApp.port), TargetPort: Number(heldApp.port), Protocol: 'tcp' }] }
+		return { status: 200, body: { data: { main: 'web', containers: { web: [one] } } } }
+	}
 	const composeStatus = verb === 'PUT' && path.match(COMPOSE_STATUS)
 	if (composeStatus) {
 		return setStatus(state, decodeURIComponent(composeStatus[1]), typeof body === 'string' ? body : body?.status)
@@ -1024,6 +1048,22 @@ export function handleGrid({ method = 'GET', path = '', query = {}, body = null 
 			return { status: 200, body: {} }
 		}
 		return null
+	}
+	const looked = path.match(UPDATE_CHECK)
+	if (looked) {
+		const checks = (state.updateChecks ||= {})
+		const app = decodeURIComponent(looked[1])
+		if (verb === 'POST') {
+			checks[app] = 'running'
+			return { status: 202, body: { message: 'the update is being checked' } }
+		}
+		// running when first asked, done from then on
+		const running = checks[app] === 'running'
+		const done = checks[app] === 'done' && app === 'jellyfin'
+		if (running) {
+			checks[app] = 'done'
+		}
+		return { status: 200, body: { data: done ? UPDATE_CHECKED : { state: running ? 'running' : 'none', images: [], unchanged_ids: [] } } }
 	}
 	if (verb === 'POST' && path === '/v2/vuln_scan/scan') {
 		return { status: 202, body: { message: 'scan started' } }

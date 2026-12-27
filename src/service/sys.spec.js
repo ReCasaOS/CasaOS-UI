@@ -59,6 +59,17 @@ describe('update channel client', () => {
 	})
 })
 
+describe('network check client', () => {
+	beforeEach(() => adapter.mockClear())
+
+	it('asks the core quietly: a refusal is the update window\'s to keep silent', async () => {
+		await sys.checkUpdateNetwork()
+		expect(sent().method).toBe('post')
+		expect(sent().url).toBe('/v1/sys/update/check')
+		expect(sent().quiet).toBe(true)
+	})
+})
+
 describe('push alerts client', () => {
 	beforeEach(() => adapter.mockClear())
 

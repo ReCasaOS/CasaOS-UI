@@ -8,8 +8,10 @@ import { openFleet } from '@/components/Fleet/entry'
 import { openStatistics } from '@/components/Stats/entry'
 import { listWidgets, widgetCard } from '@/service/apiWidgets'
 import { actUrl as act, getCard, getCards } from '@/service/moduleCards'
+import { resetMonitorsStatus } from '@/service/monitorsStatus'
 import { refreshGuard, shareGuard } from '@/service/shareGuard'
 import { statsApi } from '@/service/stats'
+
 import HealthStrip from './HealthStrip.vue'
 
 vi.mock('@/service/moduleCards', async importOriginal => ({ ...(await importOriginal()), getCards: vi.fn(), getCard: vi.fn(), actUrl: vi.fn() }))
@@ -2715,6 +2717,8 @@ describe('health strip addresses panel', () => {
 	const admin = { canWrite: true, isAdmin: true, canReadModule: () => true }
 	const up = { id: 'immich01', name: 'Immich', status: 'up', code: 200, ms: 84, checked: '2026-12-04T14:59:00Z' }
 	const down = { id: 'vault001', name: 'Vault', status: 'down', error: 'no answer in time', since: 'nonsense', checked: '2026-12-04T14:59:00Z' }
+	// the store is shared and read at most once a minute
+	beforeEach(resetMonitorsStatus)
 
 	it('says how many watched addresses answer, and puts one that is down in the attention list', async () => {
 		const { listMonitors } = await import('@/service/monitors')
@@ -2739,6 +2743,7 @@ describe('health strip addresses panel', () => {
 	it('shows no panel while no address is watched, on an older core, or for another account', async () => {
 		const { listMonitors } = await import('@/service/monitors')
 		for (const answer of [() => Promise.resolve([]), () => Promise.reject(new Error('400'))]) {
+			resetMonitorsStatus()
 			listMonitors.mockImplementation(answer)
 			const wrapper = strip({ getters: admin })
 			await settle()

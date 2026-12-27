@@ -43,6 +43,16 @@ describe('the backup status of this box', () => {
 		expect(backupStatus.states[0]).toMatchObject({ state: 'ok', running: true })
 	})
 
+	it('keeps whose copy an app is stopped for, and drops it when the box stops answering', async () => {
+		operations.mockImplementation(() => answer({ operations: [{ app: 'redis', kind: 'backup' }, { app: 'freshrss', kind: 'linked-backup', copy_of: 'redis' }, { app: 'blog', kind: 'linked-backup' }] }))
+		await refresh()
+		expect(backupStatus.stoppedFor).toEqual({ freshrss: 'redis', blog: '' })
+		vi.setSystemTime(NOW + 61000)
+		operations.mockImplementation(() => Promise.reject(new Error('down')))
+		await refresh()
+		expect(backupStatus.stoppedFor).toEqual({})
+	})
+
 	it('shares one read between concurrent callers and reads at most once a minute', async () => {
 		await Promise.all([refresh(), refresh(), refresh()])
 		await refresh()

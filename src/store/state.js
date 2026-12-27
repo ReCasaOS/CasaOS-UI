@@ -2,6 +2,7 @@ import { readNetInterface } from '@/components/dashboard/netInterface'
 import { getDefaultWallpaperPath } from '@/components/wallpaper/wallpaperUtils'
 import { desktopSceneKey } from '@/desktop/forget'
 import { readAppLaunchPreference } from '@/mixins/app/appLaunchPreference'
+import { getUser } from '@/service/session'
 import { cachedLoginStyle } from '@/views/loginStyle'
 
 const appLaunch = readAppLaunchPreference()
@@ -9,7 +10,7 @@ const appLaunch = readAppLaunchPreference()
 // The account stored at sign-in, so the role is known before the first render. Anything unreadable is no role at all.
 function storedUser() {
 	try {
-		const user = JSON.parse(localStorage.getItem('user'))
+		const user = getUser()
 		return user && typeof user === 'object' && !Array.isArray(user) ? user : {}
 	} catch {
 		return {}
@@ -76,6 +77,12 @@ const state = {
 	// the network card the dashboard follows (CasaOS#291), '' for Automatic: this browser's copy until the account's is read
 	networkInterface: readNetInterface(),
 
+	// the drives the account hides (CasaOS#354): their ids, see components/dashboard/shownDevices.js
+	hiddenDrives: [],
+	// the names the account gave its drives, by drive key (CasaOS#354)
+	driveNames: {},
+	drivesRead: false,
+
 	searchEngine: '',
 	searchEngineSwitch: true,
 	existingAppsSwitch: true,
@@ -87,6 +94,8 @@ const state = {
 	needInitialization: false,
 	// the login page the box shows: GET /v1/users/status says it, this browser the last answer
 	loginStyle: cachedLoginStyle(),
+	// whether the box ends every session it opens with the browser: GET /v1/users/status says it
+	sessionEndsWithBrowser: false,
 	hardwareInfo: {},
 	isMobile: false,
 

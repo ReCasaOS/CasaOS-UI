@@ -6,7 +6,7 @@
 			A git app's state or new commits first, a failed build mattering more than a newer image. Then a critical
 			vulnerability the update fixes, which says more than "an update" and takes its place -->
 		<span v-if="compact && repoBadge" :class="{ 'is-critical': repoBadge.type === 'is-danger' }" class="update-chip">{{ $t(repoBadge.label) }}</span>
-		<span v-else-if="compact && vulnActionable" class="update-chip is-critical">{{ vuln.exploited > 0 ? $t('{count} exploited · update', { count: vuln.exploited }) : $t('{count} critical · update', { count: vuln.critical }) }}</span>
+		<span v-else-if="compact && vulnActionable" class="update-chip is-critical">{{ vuln.exploited > 0 ? $t(vuln.exploited === 1 ? '{count} exploited · update (one)' : '{count} exploited · update', { count: vuln.exploited }) : $t(vuln.critical === 1 ? '{count} critical · update (one)' : '{count} critical · update', { count: vuln.critical }) }}</span>
 		<span v-else-if="compact && item.update_available" class="update-chip">{{ $t('Available update') }}</span>
 		<!-- Action Button Start -->
 		<div v-if="item.app_type !== 'system' && !isUninstalling && hasActions" :class="{ 'is-open': dropState }" class="action-btn">
@@ -62,6 +62,10 @@
 								</b-button>
 							</template>
 						</div>
+						<!-- a compose app made again from its files: Restart does not read them again -->
+						<b-button v-if="menu.recreateApp" :disabled="item.status !== 'running' || isRestarting" data-recreate-app expanded icon-left="restore" type="is-text" @click="recreateAppConfirm">
+							{{ $t('Recreate') }}
+						</b-button>
 
 						<template v-if="groups.manage">
 							<p class="app-menu-group">{{ $t('Manage') }}</p>
@@ -69,6 +73,16 @@
 								<b-button v-if="menu.settings" expanded icon-left="cog-outline" type="is-text" @click="configApp()">
 									{{ $t('Setting') }}
 								</b-button>
+								<template v-if="menu.watch">
+									<!-- an address the Settings window watches is changed there, never from a link -->
+									<b-button v-if="monitor && !ownMonitor" data-watched-settings expanded icon-left="eye-check-outline" type="is-text" @click="openMonitors">
+										{{ $t('Watched in Settings') }}
+									</b-button>
+									<b-button v-else :icon-left="ownMonitor ? 'eye-off-outline' : 'eye-outline'" :loading="isWatching" data-watch expanded type="is-text" @click="toggleWatch">
+										{{ ownMonitor ? $t('Stop watching') : $t('Watch this address') }}
+									</b-button>
+									<p class="app-menu-hint">{{ $t('The box checks the address, not your browser: behind a VPN or a local DNS, asking for a login (401/403) or on the box itself (localhost), it can read unreachable.') }}</p>
+								</template>
 								<!-- straight to the Containers tab of its settings: what it runs, and what each container uses -->
 								<b-button v-if="menu.containers" data-containers expanded icon-left="cube-outline" type="is-text" @click="configApp('containers')">
 									{{ $t('Containers') }}
@@ -228,7 +242,7 @@
 								the image badge, since a failed build matters more than a newer image. -->
 							<CTooltip v-else-if="!compact && repoBadge" :content="repoBadge.label" :modal="repoBadge.type" :title="$t(repoBadge.label)"
 								class="__position __position-wide" data-git-badge />
-							<CTooltip v-else-if="!compact && vulnActionable" :title="vuln.exploited > 0 ? $t('Vulnerabilities that attackers already exploit, which an update of this app fixes. See Security in its menu.') : $t('Critical vulnerabilities that an update of this app fixes. See Security in its menu.')"
+							<CTooltip v-else-if="!compact && vulnActionable" :title="vuln.exploited > 0 ? $t('Vulnerabilities that attackers already exploit, and an update of this app is offered. Security, in its menu, says whether it fixes them.') : $t('Critical vulnerabilities, and an update of this app is offered. Security, in its menu, says whether it fixes them.')"
 								class="__position __position-wide" :content="vuln.exploited > 0 ? $t('{count} exploited', { count: vuln.exploited }) : $t('{count} critical', { count: vuln.critical })" modal="is-danger" data-vuln-badge />
 							<CTooltip v-else-if="!compact && item.update_available" class="__position __position-wide" content="Update available" />
 							<!-- a newer version of an image pinned to one: said, chosen in the settings -->
@@ -256,11 +270,12 @@
 							<BackupBadge v-if="backupBadge" :kind="backupBadge.kind" :title="backupBadge.title" />
 							<!-- the address it answers at on the Internet, as the core sends it -->
 							<span v-if="publicUrl" class="public-badge" :title="publicUrl">{{ $t('Public') }}</span>
+							<span v-if="item.engine === 'podman'" class="public-badge" data-engine>Podman</span>
 						</p>
 
 						<!-- beta dashboard: whether the app is up, under its name -->
 						<!-- a link has no state: it says what it is and where it leads -->
-						<p v-if="compact && isLinkApp" class="one-line app-state" data-link-note>
+						<p v-if="compact && isLinkApp" :title="linkNote" class="one-line app-state" data-link-note>
 							{{ linkNote }}
 						</p>
 						<p v-else-if="compact && item.app_type !== 'system'" class="one-line app-state">
@@ -298,6 +313,9 @@
 						<p v-if="!compact && healthWarning" :class="healthWarning.text" class="one-line _facts">
 							{{ $t(healthWarning.label) }}
 						</p>
+						<p v-if="!compact && stoppedForBackup" class="one-line _facts" data-stopped-for-backup>
+							{{ stoppedForBackup }}
+						</p>
 						<p v-if="item.compose_load_error" class="one-line has-text-warning _facts" :title="item.compose_load_error">
 							{{ $t('CasaOS cannot read its compose file.') }}
 						</p>
@@ -317,12 +335,14 @@ import isNull from 'lodash/isNull'
 import YAML from 'yaml'
 import { AI_ACCESS_APP_NAME, openAIAccess } from '@/components/AIAccess/entry'
 import { dropCopyConfirm, goBackConfirm } from '@/components/Apps/beforeUpdate'
+import { recreateReason } from '@/components/Apps/groupActions'
 import { menuPlace, tipSide } from '@/components/Apps/menuSide'
 import tipEditorModal from '@/components/Apps/TipEditorModal.vue'
 import { copyRoomSentence } from '@/components/Apps/updateAll'
 import BackupBadge from '@/components/backup/BackupBadge.vue'
-import { badgeOfApp } from '@/components/backup/backupStatus'
+import { badgeOfApp, stoppedWords } from '@/components/backup/backupStatus'
 import cTooltip from '@/components/basicComponents/tooltip/tooltip.vue'
+import { linkReading } from '@/components/dashboard/healthTiles'
 import { FLEET_APP_NAME, openFleet } from '@/components/Fleet/entry'
 import { hasLogs, LOGS_APP_NAME, openLogs } from '@/components/Logs/entry'
 import ShareAppModal from '@/components/PublicShare/ShareAppModal.vue'
@@ -336,10 +356,12 @@ import events from '@/events/events'
 import business_LinkApp from '@/mixins/app/Business_LinkApp'
 import business_OpenThirdApp from '@/mixins/app/Business_OpenThirdApp'
 import business_ShowNewAppTag from '@/mixins/app/Business_ShowNewAppTag'
-import { normalizeLinkAddress } from '@/mixins/app/linkAddress'
+import { monitorFor, normalizeLinkAddress } from '@/mixins/app/linkAddress'
 import commonI18n, { ice_i18n } from '@/mixins/base/common-i18n'
 import { renderSize } from '@/mixins/file_utils'
 import { backupStatus, refresh as refreshBackupStatus } from '@/service/backupStatus'
+import { linkDeleted, ownMonitor, unwatchLink, watchLink } from '@/service/linkMonitors'
+import { follow as followMonitors, monitorsStatus, refresh as refreshMonitors } from '@/service/monitorsStatus'
 import { publicShare, refresh as refreshPublicShare } from '@/service/publicShare'
 import updates from '@/service/updates'
 import { refresh as refreshVulnScan, vulnScan } from '@/service/vulnScan'
@@ -438,6 +460,8 @@ export default {
 			// the last update this card asked for went without a copy of the app's data
 			askWithoutCopy: false,
 			isRestarting: false,
+			// what the spinner says: restart | recreate (CasaOS#398)
+			restartKind: 'restart',
 			isStarting: false,
 			isRebuilding: false,
 			isRecreating: false,
@@ -455,6 +479,9 @@ export default {
 			groupsOpen: false,
 			// whether AppManagement keeps logs: an older one gets no Logs entry
 			logsAvailable: false,
+			isWatching: false,
+			// the id this card just wrote (or '' just removed), until the list brings it back
+			savedMonitorId: null,
 		}
 	},
 
@@ -482,9 +509,13 @@ export default {
 		healthWarning() {
 			return appHealthWarning(this.item)
 		},
+		// off because an app it is linked to is being copied: it comes back by itself, and a start is refused
+		stoppedForBackup() {
+			return backupStatus.ok && this.item.status !== 'running' ? stoppedWords(backupStatus.stoppedFor, this.item.name, this.$t) : ''
+		},
 		// what the compact card says of the app under its name
 		stateWord() {
-			return this.healthWarning ? this.$t(this.healthWarning.label) : this.item.status === 'running' ? this.$t('Running') : this.$t('Stopped')
+			return this.stoppedForBackup || (this.healthWarning ? this.$t(this.healthWarning.label) : this.item.status === 'running' ? this.$t('Running') : this.$t('Stopped'))
 		},
 		// what the state says on hover of where it leads. The number is not on the line: beside the memory it does not fit
 		// the width of a card.
@@ -530,9 +561,11 @@ export default {
 			} else if (this.isCloning) {
 				return this.$t('Cloning')
 			} else if (this.isRestarting) {
-				return this.$t('Restarting')
+				return this.$t(this.restartKind === 'recreate' ? 'Recreating' : 'Restarting')
 			} else if (this.isStarting) {
 				return this.$t('updateState')
+			} else if (this.stoppedForBackup) {
+				return this.stoppedForBackup
 			} else if (!this.canWrite && this.item.status !== 'running' && !this.isLinkApp) {
 				return this.$t('{name} is stopped: only the owner can start it.', { name: this.containerName })
 			} else if (this.isRebuilding) {
@@ -593,8 +626,23 @@ export default {
 		linkUrl() {
 			return this.isLinkApp ? normalizeLinkAddress(this.item.hostname, window.location) : null
 		},
+		// this link with the id of the monitor it made
+		linkEntry() {
+			return { name: this.item.name, hostname: this.item.hostname, monitor_id: this.savedMonitorId ?? this.item.monitor_id }
+		},
+		ownMonitor() {
+			return this.isAdmin && this.isLinkApp ? ownMonitor(monitorsStatus.list, this.linkEntry) : null
+		},
+		// what the card says of the address: its own monitor, else one of the Settings window; the owner's alone
+		monitor() {
+			return this.ownMonitor || (this.isAdmin ? monitorFor(monitorsStatus.list, this.linkUrl) : null)
+		},
 		linkNote() {
-			return this.linkUrl ? `${this.$t('Link')} · ${new URL(this.linkUrl).host}` : this.$t('Invalid address, edit it')
+			return this.linkUrl ? `${this.linkState} · ${new URL(this.linkUrl).host}` : this.$t('Invalid address, edit it')
+		},
+		// what the box last read of a watched link; a link it does not watch is only a link
+		linkState() {
+			return this.monitor ? linkReading(this.monitor, (key, params) => this.$t(key, params)).text : this.$t('Link')
 		},
 		// The recreate endpoint takes a raw container ID and knows nothing of compose:
 		// run on a container of a compose app it would clone that container out of the
@@ -605,7 +653,7 @@ export default {
 		// config_files path this host cannot reach). The project label the container
 		// itself carries is what says otherwise.
 		canRecreate() {
-			return this.isContainerApp && !this.item.compose_project
+			return this.isContainerApp && !this.item.compose_project && this.item.engine !== 'podman'
 		},
 		// Every entry of the menu is for an app CasaOS installed, except the recreate,
 		// which is refused for a container a compose project owns -- so that container
@@ -648,18 +696,22 @@ export default {
 				security: Boolean(this.vuln),
 				details: this.isContainerApp,
 				exportCompose: this.isV1App && w,
-				rebuild: w && this.isV1App,
+				rebuild: w && this.isV1App && this.item.engine !== 'podman',
 				checkUpdate: w && v2,
 				updateChecks: owner,
 				goBack: owner && Boolean(this.item.before_update),
 				dropCopy: owner && Boolean(this.item.before_update),
-				withoutCopy: owner,
+				// on Podman an update makes no copy yet: nothing to choose
+				withoutCopy: owner && this.item.engine !== 'podman',
 				releaseNotes: Boolean(this.item.release_notes),
 				recreate: w && this.canRecreate,
+				recreateApp: w && v2 && app && !this.isLinkApp,
 				rebuildImages: w && v2 && Boolean(this.item.built) && !this.item.git,
 				backup: w && v2,
 				share: w && v2 && publicShare.ok,
 				deleteLink: w && this.isLinkApp,
+				// not before the list was read: an address already watched would be added twice
+				watch: this.isAdmin && Boolean(this.linkUrl) && monitorsStatus.ok,
 				uninstall: w && !this.isLinkApp && app,
 			}
 		},
@@ -671,7 +723,7 @@ export default {
 		groups() {
 			const m = this.menu
 			return {
-				manage: Boolean(m.settings || m.containers || m.logs || m.security || m.details || m.exportCompose || m.rebuild),
+				manage: Boolean(m.settings || m.watch || m.containers || m.logs || m.security || m.details || m.exportCompose || m.rebuild),
 				updates: Boolean(m.checkUpdate || m.updateChecks || m.goBack || m.dropCopy || m.withoutCopy || m.releaseNotes || m.recreate || m.rebuildImages),
 				data: Boolean(m.backup || m.share),
 			}
@@ -696,6 +748,10 @@ export default {
 	},
 
 	watch: {
+		// the list's word replaces what this card wrote
+		'item.monitor_id': function () {
+			this.savedMonitorId = null
+		},
 		hover(val) {
 			if (!val && this.dropState)
 				this.$refs.dro.toggle()
@@ -732,6 +788,10 @@ export default {
 		hasLogs().then((available) => {
 			this.logsAvailable = available
 		})
+		if (this.isAdmin && this.isLinkApp) {
+			this.unfollowMonitors = followMonitors()
+			this.$EventBus?.$on?.(events.MONITORS_CHANGED, this.rereadMonitors)
+		}
 	},
 
 	mounted() {
@@ -750,9 +810,38 @@ export default {
 
 	beforeUnmount() {
 		this.withdrawUpdate?.()
+		this.$EventBus?.$off?.(events.MONITORS_CHANGED, this.rereadMonitors)
+		this.unfollowMonitors?.()
 	},
 
 	methods: {
+		rereadMonitors() {
+			return refreshMonitors({ force: true })
+		},
+		async toggleWatch() {
+			this.isWatching = true
+			const { hostname, monitor_id } = this.item
+			// a link edited during the wait: the list's word is newer than this answer
+			const unchanged = () => this.item.hostname === hostname && this.item.monitor_id === monitor_id
+			if (this.ownMonitor) {
+				if (await unwatchLink(this, this.linkEntry) && unchanged())
+					this.savedMonitorId = ''
+			} else {
+				const id = await watchLink(this, this.linkEntry, this.containerName)
+				if (id && unchanged())
+					this.savedMonitorId = id
+			}
+			this.isWatching = false
+			this.closeMenu()
+			// the grid's entry carries the id: another card of this link reads it too
+			this.$EventBus.$emit(events.RELOAD_APP_LIST)
+		},
+		openMonitors() {
+			this.closeMenu()
+			return import('@/components/settings/MonitorsModal.vue').then(({ default: MonitorsModal }) => {
+				this.$buefy.modal.open({ component: MonitorsModal, hasModalCard: true, trapFocus: true, canCancel: ['escape'], scroll: 'keep', animation: 'zoom-in' })
+			})
+		},
 		// the menu may not be there (a card without actions)
 		closeMenu() {
 			if (this.$refs.dro) {
@@ -1091,6 +1180,7 @@ export default {
 		 */
 		restartApp() {
 			this.$messageBus('apps_restart', this.item.name)
+			this.restartKind = 'restart'
 			this.isRestarting = true
 			if (this.isV2App) {
 				this.restartAppV2()
@@ -1117,12 +1207,34 @@ export default {
 			})
 		},
 
-		restartAppV2() {
-			this.$openAPI.appManagement.compose.setComposeAppStatus(this.item.name, 'restart').then(() => {
+		// CasaOS#398: every container made again from the app's files; Restart keeps them as they are
+		recreateAppConfirm() {
+			this.closeMenu()
+			this.$buefy.dialog.confirm({
+				title: this.$t('Attention'),
+				message: escape(this.$t('The containers of {name} are removed and created again from its Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.', { name: this.containerName })),
+				type: 'is-dark',
+				confirmText: this.$t('Recreate'),
+				cancelText: this.$t('Cancel'),
+				onConfirm: () => {
+					// a second confirm while one runs would send a second request and hide the first one's progress
+					if (this.isRestarting)
+						return
+					this.restartKind = 'recreate'
+					this.isRestarting = true
+					this.restartAppV2('recreate')
+				},
+			})
+		},
+
+		restartAppV2(status = 'restart') {
+			this.$openAPI.appManagement.compose.setComposeAppStatus(this.item.name, status).then(() => {
 				this.updateState()
 			}).catch((err) => {
+				// refused (an app held for a copy): the bus says nothing to stop the spinner
+				this.isRestarting = false
 				this.$buefy.toast.open({
-					message: escape(err.response.data.data || err.response.data.message),
+					message: escape(status === 'recreate' ? recreateReason(err, this.$t) : (err.response?.data?.data || err.response?.data?.message || err.message || '')),
 					type: 'is-danger',
 					position: 'is-top',
 					duration: 5000,
@@ -1193,8 +1305,10 @@ export default {
 			this.isUninstalling = true
 			this.removeIdFromSessionStorage(this.item.name)
 			if (this.isLinkApp) {
-				this.deleteLinkAppByName(this.item.name).then((res) => {
+				this.deleteLinkAppByName(this.item.name).then(async (res) => {
 					if (res.data.success === 200) {
+						// the entry as the list had it: another tab may have started watching it
+						await linkDeleted(this, res.removed)
 						this.$EventBus.$emit(events.RELOAD_APP_LIST)
 					}
 				})
@@ -2062,6 +2176,14 @@ export default {
     }
   }
 
+  .app-menu-hint {
+    padding: 0 0.625rem 0.5rem 2.25rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--casa-text-hint);
+    white-space: normal;
+  }
+
   // the entries under the Update row, a step in
   .app-menu-more.is-nested .button {
     padding-left: 2.25rem;
@@ -2279,7 +2401,7 @@ export default {
     box-shadow: none;
     padding: 0.375rem 0.75rem;
     border-radius: 0.5rem;
-    font-family: $family-sans-serif;
+    font-family: var(--casa-font);
     font-style: normal;
     line-height: 1.25rem;
     font-feature-settings: 'pnum' on, 'lnum' on;

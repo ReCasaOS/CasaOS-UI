@@ -1,8 +1,14 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
 	applyThemePreference,
+	DESK_KEY,
+	followDesk,
+	readDesk,
 	readThemePreference,
 	resolveTheme,
+	setDesk,
 	setThemePreference,
 } from './themePreference'
 
@@ -11,6 +17,9 @@ function fakeStorage(entries) {
 		getItem: key => (key in entries ? entries[key] : null),
 		setItem: (key, value) => {
 			entries[key] = value
+		},
+		removeItem: (key) => {
+			delete entries[key]
 		},
 	}
 }
@@ -191,5 +200,98 @@ describe('setThemePreference', () => {
 
 		expect(entries.theme).toBe('system')
 		expect(root.dataset.theme).toBe('dark')
+	})
+})
+
+// CasaOS#342: in Desktop mode the windows wear the desktop's look
+describe('the look of Desktop mode', () => {
+	const dressed = (entries = {}) => ({ storage: fakeStorage(entries), matchMedia: fakeMatchMedia(false), root: { dataset: {} }, meta: { content: '' } })
+
+	it('decides the theme and the browser chrome, whatever the preference', () => {
+		const env = dressed({ theme: 'light' })
+
+		setDesk('aurora', false, env)
+		expect(env.root.dataset).toEqual({ theme: 'dark', desk: 'aurora' })
+		expect(env.meta.content).toBe('#091222')
+
+		setDesk('daylight', false, env)
+		expect(env.root.dataset).toEqual({ theme: 'light', desk: 'daylight' })
+
+		// on dark panels in every look
+		setDesk('daylight', true, env)
+		expect(env.root.dataset).toEqual({ theme: 'dark', desk: 'daylight', deskContrast: '' })
+		expect(readDesk(env.storage)).toEqual({ look: 'daylight', contrast: true })
+	})
+
+	it('gives the device\'s theme back once undressed', () => {
+		const entries = { theme: 'light' }
+		const env = dressed(entries)
+
+		setDesk('dusk', true, env)
+		setDesk(null, false, env)
+		expect(env.root.dataset).toEqual({ theme: 'light' })
+		expect(env.meta.content).toBe('#ffffff')
+		expect(entries).toEqual({ theme: 'light' })
+	})
+
+	it('stays through a change of the OS', () => {
+		const env = dressed()
+
+		setDesk('daylight', false, env)
+		env.matchMedia.query.matches = true
+		env.matchMedia.query.fire()
+		expect(env.root.dataset).toEqual({ theme: 'light', desk: 'daylight' })
+	})
+
+	it('knows no other look, and lives with a blocked storage', () => {
+		for (const value of ['', 'constructor', 'blue', '+contrast'])
+			expect(readDesk(fakeStorage({ [DESK_KEY]: value }))).toBeNull()
+		const root = { dataset: {} }
+		expect(() => setDesk('aurora', false, { storage: { ...throwingStorage, removeItem: throwingStorage.setItem }, matchMedia: null, root })).not.toThrow()
+		expect(root.dataset).toEqual({ theme: 'dark', desk: 'aurora' })
+	})
+
+	it('follows the desktop from the pages in its frames', () => {
+		const root = { dataset: {} }
+		const entries = { theme: 'light' }
+		const window = new EventTarget()
+		vi.stubGlobal('window', window)
+		vi.stubGlobal('localStorage', fakeStorage(entries))
+		vi.stubGlobal('document', { documentElement: root, querySelector: () => null })
+		try {
+			let home = false
+			followDesk(() => home)
+			const changed = key => window.dispatchEvent(Object.assign(new Event('storage'), { key }))
+			entries[DESK_KEY] = 'dusk'
+			changed('something-else')
+			expect(root.dataset).toEqual({})
+			changed(DESK_KEY)
+			expect(root.dataset).toEqual({ theme: 'dark', desk: 'dusk' })
+			delete entries[DESK_KEY]
+			changed(null)
+			expect(root.dataset).toEqual({ theme: 'light' })
+			// a Classic home open in another tab stays as it is, also through a change of its own theme
+			home = true
+			entries[DESK_KEY] = 'dusk'
+			changed(DESK_KEY)
+			setThemePreference('dark')
+			expect(root.dataset).toEqual({ theme: 'dark' })
+		} finally {
+			vi.unstubAllGlobals()
+		}
+	})
+
+	// the same rules are written twice: in the page for the first paint, and here
+	it.each([{}, { theme: 'dark' }, { theme: 'dark', [DESK_KEY]: 'daylight' }, { theme: 'light', [DESK_KEY]: 'aurora' }, { [DESK_KEY]: 'dusk' }, { [DESK_KEY]: 'daylight+contrast' }, { theme: 'dark', [DESK_KEY]: 'blue' }])('paints the first time as it does after: %j', (entries) => {
+		const script = readFileSync('index.html', 'utf8').match(/<script>\s*(try \{\s*var theme[\s\S]*?)<\/script>/)[1]
+		const first = { root: { dataset: {} }, meta: { content: '' } }
+		runInNewContext(script, { localStorage: fakeStorage(entries), matchMedia: fakeMatchMedia(false), document: { documentElement: first.root, querySelector: () => first.meta } })
+		const then = dressed(entries)
+		const desk = readDesk(then.storage)
+		if (desk)
+			setDesk(desk.look, desk.contrast, then)
+		else
+			applyThemePreference(readThemePreference(then.storage), then)
+		expect(first).toEqual({ root: then.root, meta: then.meta })
 	})
 })

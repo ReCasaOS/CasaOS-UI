@@ -6,7 +6,7 @@ import { Fullscreen } from 'vue-fullscreen'
 import App from '@/App.vue'
 import createEventBus from '@/events/eventBus.js'
 import messageBus from '@/events/index.js'
-import { applyThemePreference, readThemePreference } from '@/mixins/app/themePreference'
+import { applyThemePreference, followDesk, readThemePreference } from '@/mixins/app/themePreference'
 import VAnimateCss from '@/plugins/animate-css'
 import { assetUrl } from '@/plugins/assetUrl'
 import { dompurifyOptions } from '@/plugins/dompurify.js'
@@ -16,6 +16,7 @@ import socketPlugin, { connectBus } from '@/plugins/socket.js'
 import router from '@/router'
 import api from '@/service/api.js'
 import openAPI from '@/service/index.js'
+import { clearTabSession, getUser } from '@/service/session'
 import store from '@/store'
 import { clearMockSession, seedMockSession } from '../mock/session.js'
 import { DEMO } from './demo.js'
@@ -31,6 +32,7 @@ import '@/assets/scss/app.scss'
 // The inline script in public/index.html stamped data-theme before the first
 // paint; from here on the module owns it and follows the OS while on 'system'.
 applyThemePreference(readThemePreference())
+followDesk(() => router.currentRoute.value.name === 'Home')
 
 const isDev = import.meta.env.DEV
 const protocol = document.location.protocol
@@ -67,12 +69,15 @@ app.config.globalProperties.$messageBus = messageBus
 // bus: the socket.io client of the box's message bus, or the demo's stand-in
 function start(bus) {
 	if (import.meta.env.VUE_APP_MOCK === '1') {
+		// a real session of this tab would be read before the mock one
+		clearTabSession()
 		seedMockSession()
 		// the store read the account before the session was seeded: the router's guards read it from there
-		const user = JSON.parse(localStorage.getItem('user') || 'null')
+		const user = getUser()
 		user && store.commit('SET_USER', user)
 	} else {
 		clearMockSession()
+		clearMockSession(sessionStorage)
 	}
 	app.use(socketPlugin, bus)
 	app.use(router)

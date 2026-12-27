@@ -50,7 +50,7 @@
 								<raid-status :array="array" @changed="getDiskList"></raid-status>
 							</div>
 							<template v-if="storageData.length">
-								<storage-item v-for="(item, index) in storageData" :key="`storage${index}`" :item="item"
+								<storage-item v-for="item in storageData" :key="`${item.path}:${item.mount_point}`" :item="item"
 									@getDiskList="getDiskList"></storage-item>
 							</template>
 							<div v-else-if="!unmountedArrays.length" class="has-text-centered has-text-grey-light mt-6">
@@ -76,6 +76,7 @@
 								</div>
 							</div>
 							<snap-raid-panel v-if="mergeConbinationsStorageData.length" ref="snapraid" :candidates="parityCandidates" :pool="mergeMountPoint"></snap-raid-panel>
+							<merge-settings-panel v-for="pool in (activeTab === 1 ? mergePools : [])" :key="pool.id" :pool="pool" />
 						</b-tab-item>
 						<b-tab-item :label="$t('Drive')" class="scrollbars-light-auto tab-item">
 							<p class="settings-intro mb-3">{{ $t('The physical drives of this box, their SMART health and temperature, and what they carry.') }}</p>
@@ -117,7 +118,7 @@
 						<b-field :label="$t('Choose Drive')">
 							<b-select v-model="activeDisk" expanded @update:model-value="onDiskChoose">
 								<option v-for="(option, index) in unDiskData" :key="option.path" :value="index">
-									{{ option.name }} ({{ option.model }} - {{ renderSize(option.size) }})
+									{{ choice(option) }}
 								</option>
 							</b-select>
 						</b-field>
@@ -216,10 +217,12 @@ import { defineAsyncComponent, markRaw } from 'vue'
 import creatingAnimation from '@/assets/ani/creating.json'
 import DocsButton from '@/components/basicComponents/DocsButton.vue'
 import cToolTip from '@/components/basicComponents/tooltip/tooltip.vue'
+import { driveChoice } from '@/components/dashboard/shownDevices'
 import events from '@/events/events'
 import { mixin } from '@/mixins/mixin'
 import smoothReflow from '@/mixins/smoothReflow'
 import DriveItem from './DriveItem.vue'
+import MergeSettingsPanel from './MergeSettingsPanel.vue'
 import { raidOfStorage } from './raid'
 import RaidCreate from './RaidCreate.vue'
 import RaidStatus from './RaidStatus.vue'
@@ -241,6 +244,7 @@ export default {
 		DriveItem,
 		StorageItem,
 		StorageCombination,
+		MergeSettingsPanel,
 		RaidStatus,
 		SnapRaidPanel,
 		SpindownPanel,
@@ -268,6 +272,7 @@ export default {
 			raidArrays: [],
 			hasZfs: false,
 			mergeConbinationsStorageData: [],
+			mergePools: [],
 			// the folder the merged storage appears in, read with the merge
 			mergeMountPoint: POOL,
 			hasMergeState: false,
@@ -351,6 +356,9 @@ export default {
 	},
 
 	methods: {
+		choice(disk) {
+			return driveChoice(disk, this.$store?.state?.driveNames, `${disk.model} - ${this.renderSize(disk.size)}`)
+		},
 		async showMergedStorage() {
 			await this.getDiskList()
 			this.activeTab = 1
@@ -405,12 +413,14 @@ export default {
 			try {
 				mergeInfo = await this.$api.local_storage.getMergerfsInfo().then((res) => {
 					const data = res.data.data
+					this.mergePools = (Array.isArray(data) ? data : [data]).filter(pool => pool?.id && pool.mount_point)
 					return Array.isArray(data) ? data[0] : data
 				})
 				mergeStorageList = mergeInfo && Array.isArray(mergeInfo.source_volume_uuids)
 					? mergeInfo.source_volume_uuids
 					: []
 			} catch (e) {
+				this.mergePools = []
 				mergeStorageList = []
 				console.log(e)
 			}
@@ -527,6 +537,7 @@ export default {
 						diskModel: storage.diskModel,
 						disk: storage.disk,
 						persistedIn: storage.persisted_in,
+						reservedSettable: !!storage.reserved_settable,
 						raid: raidOfStorage(raidByPath, raidByMount, storage),
 						lvm: lvmByPath[storage.path],
 						isMergeSource: storage.diskName !== 'System' && mergeConbinations.some(item => item.uuid === storage.uuid),

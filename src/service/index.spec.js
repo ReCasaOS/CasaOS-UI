@@ -1,3 +1,4 @@
+import axios from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The generated client reads `axios.defaults.baseURL` and calls `axios.request`;
@@ -57,6 +58,11 @@ describe('app_management openapi client', () => {
 		expect(sent).toHaveLength(1)
 		expect(sent[0].method).toBe(method)
 		expect(sent[0].url).toBe(url)
+	})
+
+	it('asks for the engine of an install, after its other choices', async () => {
+		await openAPI.appManagement.compose.installComposeApp('yaml', false, true, undefined, { params: { engine: 'podman' } })
+		expect(axios.getUri(sent[0])).toBe('/v2/app_management/compose?dry_run=false&check_port_conflict=true&engine=podman')
 	})
 
 	it('sends the compose body as YAML and the status body as JSON', async () => {

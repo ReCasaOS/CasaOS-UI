@@ -6,6 +6,7 @@ import escape from 'lodash/escape'
 import { dropCopyConfirm, goBackConfirm } from '@/components/Apps/beforeUpdate'
 import { DEMO, sayNotInDemo } from '@/demo.js'
 import events from '@/events/events'
+import { linkDeleted, unwatchLink, watchLink } from '@/service/linkMonitors'
 
 // what is being done now, by app and action: a second click while it runs sends nothing (the
 // Classic dashboard's isCheckingImages and its card's busy states)
@@ -102,6 +103,45 @@ export async function openAppSettings(vm, app, changed, tab = '') {
 				repositoryOnly,
 				newerTags: item.newer_tags || [],
 				initialTab: tab,
+			},
+		})
+	} catch (error) {
+		failed(vm, error, vm.$t('The settings of {app} could not be opened.', { app: app.title }))
+	}
+}
+
+/**
+ * A container nothing here manages, made an app of the box: the window its Classic card opens
+ * (AppSection.showContainerPanel).
+ * @param {object} vm the desktop
+ * @param {object} app a DesktopApp of a grid item of app_type 'container'
+ * @param {() => void} changed called when the window changed the app
+ */
+export async function importContainer(vm, app, changed) {
+	const item = app.raw
+	try {
+		const [{ default: AppPanel }, networks, memory, info] = await Promise.all([
+			import('@/components/Apps/AppPanel.vue'),
+			vm.$api.container.getNetworks(),
+			boxMemory(vm),
+			vm.$api.container.getInfo(item.name),
+		])
+		vm.$buefy.modal.open({
+			component: AppPanel,
+			hasModalCard: true,
+			customClass: 'app-panel',
+			trapFocus: true,
+			canCancel: [''],
+			scroll: 'keep',
+			animation: 'zoom-in',
+			events: { updateState: changed },
+			props: {
+				id: item.name,
+				state: 'update',
+				isCasa: false,
+				runningStatus: item.status,
+				configData: { networks: networks.data.data, memory },
+				settingData: info.data.data,
 			},
 		})
 	} catch (error) {
@@ -238,6 +278,23 @@ export async function openUpdateBlocked(vm, app, properties, withoutCopy) {
 }
 
 /**
+ * Recreate, after asking: the containers made again from the app's Compose file (CasaOS#398).
+ * @param {object} vm the desktop
+ * @param {object} app a DesktopApp of kind 'app'
+ * @param {() => void} run called once confirmed
+ */
+export function recreateApp(vm, app, run) {
+	vm.$buefy.dialog.confirm({
+		title: vm.$t('Attention'),
+		message: escape(vm.$t('The containers of {name} are removed and created again from its Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.', { name: app.title })),
+		type: 'is-dark',
+		confirmText: vm.$t('Recreate'),
+		cancelText: vm.$t('Cancel'),
+		onConfirm: run,
+	})
+}
+
+/**
  * Asks first, as the Classic dashboard does, whether the app's data goes too.
  * @param {object} vm the desktop
  * @param {object} app a DesktopApp of kind 'app'
@@ -341,7 +398,31 @@ export async function openLink(vm, app, changed) {
 	try {
 		const { default: ExternalLinkPanel } = await import('@/components/Apps/ExternalLinkPanel')
 		const link = app?.raw || {}
-		openWindow(vm, ExternalLinkPanel, { linkName: link.name, linkHost: link.hostname ?? link.host, linkIcon: link.icon }, { events: { updateState: changed }, canCancel: [''] })
+		openWindow(vm, ExternalLinkPanel, { linkName: link.name, linkLabel: link.label, linkHost: link.hostname ?? link.host, linkIcon: link.icon }, { events: { updateState: changed }, canCancel: [''] })
+	} catch (error) {
+		failed(vm, error)
+	}
+}
+
+/**
+ * Watching a link's address, as its card on the dashboard does (CasaOS#320).
+ * @param {object} vm the desktop
+ * @param {object} app a DesktopApp of kind 'link'
+ * @param {'watch'|'unwatch'|'monitors'} what start, stop, or open the window of the watched addresses
+ * @param {() => void} changed called when the link may have changed
+ */
+export async function setLinkWatch(vm, app, what, changed) {
+	try {
+		if (what === 'monitors') {
+			const { default: MonitorsModal } = await import('@/components/settings/MonitorsModal.vue')
+			openWindow(vm, MonitorsModal)
+			return
+		}
+		const made = await once(`${app.ref}:watch`, () => what === 'watch' ? watchLink(vm, app.raw, app.title) : unwatchLink(vm, app.raw))
+		// its menu says so before the links are read again
+		if (what === 'watch' && made)
+			app.raw.monitor_id = made
+		changed()
 	} catch (error) {
 		failed(vm, error)
 	}
@@ -363,8 +444,12 @@ export function removeLink(vm, app, changed) {
 			try {
 				// the account's links are one list, saved whole (mixins/app/Business_LinkApp.js)
 				const list = (await vm.$api.users.getLinkAppDetail()).data.data || []
-				await vm.$api.users.saveLinkAppDetail(JSON.stringify(list.filter(link => link.name !== app.raw.name)))
+				const saved = await vm.$api.users.saveLinkAppDetail(JSON.stringify(list.filter(link => link.name !== app.raw.name)))
+				// the link is still there: its monitor stays
+				if (saved?.data?.success !== 200)
+					throw new Error(saved?.data?.message || 'the link list was not saved')
 				changed()
+				await linkDeleted(vm, list.find(link => link.name === app.raw.name))
 			} catch (error) {
 				failed(vm, error)
 			}

@@ -20,15 +20,28 @@
 	<!-- Same three rules as src/mixins/app/themePreference.js, inlined so the
 	     theme is settled before the stylesheet arrives: a stored light/dark wins,
 	     anything else follows the OS. theme-color follows the attribute:
-	     #1f2023 is --casa-surface in dark. -->
+	     #1f2023 is --casa-surface in dark. In Desktop mode the look of the desktop
+	     decides instead (CasaOS#342). -->
 	<script>
 		try {
 			var theme = localStorage.getItem('theme')
 			theme = theme === 'light' || theme === 'dark'
 				? theme
 				: (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+			var colour = theme === 'dark' ? '#1f2023' : '#ffffff'
+			var desk = (localStorage.getItem('recasaos.desktop.skin') || '').split('+')
+			var look = { aurora: ['dark', '#091222'], dusk: ['dark', '#181b2e'], daylight: ['light', '#ffffff'] }[desk[0]]
+			if (look) {
+				if (desk[1] === 'contrast') {
+					look = ['dark', '#0e141d']
+					document.documentElement.dataset.deskContrast = ''
+				}
+				document.documentElement.dataset.desk = desk[0]
+				theme = look[0]
+				colour = look[1]
+			}
 			document.documentElement.dataset.theme = theme
-			document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#1f2023' : '#ffffff'
+			document.querySelector('meta[name=theme-color]').content = colour
 		} catch (e) {}
 	</script>
 	<!-- Ground before the extracted CSS lands: #fff is what Bulma paints on

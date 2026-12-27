@@ -262,6 +262,10 @@
 					<BackupExclusions v-if="tab === 'exclusions'" />
 				</b-tab-item>
 
+				<b-tab-item value="files" :label="$t('System files')">
+					<BackupChosenFiles v-if="tab === 'files'" :destinations="destinations" />
+				</b-tab-item>
+
 				<b-tab-item value="history" :label="$t('History')">
 					<BackupHistory v-if="tab === 'history'" />
 				</b-tab-item>
@@ -280,6 +284,7 @@ import FilePanel from '@/components/fileList/FilePanel.vue'
 import { renderSize } from '@/mixins/file_utils'
 import { backupStatus, refresh as refreshBackupStatus } from '@/service/backupStatus'
 import { backendHelp, BACKUP_BACKENDS, canSignIn, parametersFrom, rootField, suggestedFields } from './backupBackends'
+import BackupChosenFiles from './BackupChosenFiles.vue'
 import BackupExclusions from './BackupExclusions.vue'
 import BackupHistory from './BackupHistory.vue'
 import BackupRunning from './BackupRunning.vue'
@@ -294,7 +299,7 @@ const RUNNING_POLL_MS = 3000
 
 export default {
 	name: 'backup-destinations',
-	components: { BackupSchedules, BackupExclusions, BackupHistory, BackupRunning, DocsButton },
+	components: { BackupSchedules, BackupChosenFiles, BackupExclusions, BackupHistory, BackupRunning, DocsButton },
 	props: {
 		// 'running', 'destinations', 'schedules' or 'history'; the dashboard opens it on what runs
 		initialTab: { type: String, default: 'destinations' },
@@ -882,8 +887,8 @@ export default {
     margin-left: 0.375rem;
     padding: 0 0.375rem;
     border-radius: 0.5625rem;
-    background: rgba($primary, 0.14);
-    color: $primary;
+    background: rgb(var(--casa-accent-rgb) / 0.14);
+    color: var(--casa-accent);
     font-size: 0.6875rem;
     font-weight: 600;
   }
@@ -907,8 +912,8 @@ export default {
     width: 2.5rem;
     height: 2.5rem;
     border-radius: 0.75rem;
-    background: rgba($primary, 0.12);
-    color: $primary;
+    background: rgb(var(--casa-accent-rgb) / 0.12);
+    color: var(--casa-accent);
   }
 
   // a basis rather than flex-grow alone: the text shares its line with the

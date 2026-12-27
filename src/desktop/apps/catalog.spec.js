@@ -126,6 +126,11 @@ describe('loading the apps', () => {
 		expect((await loadCatalog(vm)).complete).toBe(false)
 	})
 
+	it('shows a renamed link by its new name, and knows it by the one it had', () => {
+		const [link] = buildCatalog({ grid: [], links: [{ name: 'nas', label: 'My NAS', hostname: 'http://nas' }], getters: family, lang: 'en_us', baseIp: 'b' }).filter(app => app.kind === 'link')
+		expect(link).toMatchObject({ ref: 'link:nas', title: 'My NAS' })
+	})
+
 	it('opens a link only at an http or https address', () => {
 		const bad = buildCatalog({ grid: [], links: [{ name: 'x', type: 'LinkApp', host: 'javascript:alert(1)' }, { name: 'y', type: 'LinkApp', host: 'https://ok.example' }], getters: family, lang: 'en_us', baseIp: 'b' })
 		expect(bad.find(app => app.ref === 'link:x').url).toBeNull()
@@ -139,9 +144,11 @@ describe('loading the apps', () => {
 			$store: { getters: family, state: { roleConfirmed: true, existingAppsSwitch: false } },
 			$baseIp: '10.0.0.2',
 		}
-		const { apps, present } = await loadCatalog(vm)
+		const { apps, present, met } = await loadCatalog(vm)
 		expect(apps.map(app => app.ref)).not.toContain('bare')
 		expect([...present]).toEqual(expect.arrayContaining(['jellyfin', 'bare', 'link:wiki', 'tool:terminal', 'tool:logs']))
+		// one key per app, a container by its name only: the desktop's count does not hold it twice
+		expect([...met].sort()).toEqual(['docker:Bare', 'jellyfin', 'link:wiki'])
 	})
 
 	it('offers Logs only where the box keeps logs, as the Classic card', async () => {

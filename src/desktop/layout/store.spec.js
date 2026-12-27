@@ -194,6 +194,35 @@ describe('a desktop open in two places', () => {
 		expect(api.kept).toEqual({ ...withTooltips(true), rev: 6, nonce: expect.any(String) })
 	})
 
+	it('says a conflict aloud when a change of the person waits behind a save that went through', async () => {
+		vi.useFakeTimers()
+		const api = box({ ...withTooltips(true), rev: 4 })
+		await loadLayout(api, 'anna')
+		const onConflict = vi.fn()
+		const saver = createSaver(api, 'anna', { onConflict })
+		saver.markRead()
+		saver.save(withTooltips(false), { auto: true })
+		await vi.advanceTimersByTimeAsync(500)
+		api.put({ ...withTooltips(true), wallpaper: 'mine', rev: 9 })
+		saver.save({ ...withTooltips(false), theme: 'dark' })
+		await vi.advanceTimersByTimeAsync(500)
+		expect(onConflict).toHaveBeenCalledWith(expect.any(Object), { quiet: false })
+	})
+
+	it('says a conflict quietly when only the desktop tidied itself (an app gone or come)', async () => {
+		vi.useFakeTimers()
+		const api = box({ ...withTooltips(true), rev: 4 })
+		await loadLayout(api, 'anna')
+		const phone = { ...withTooltips(true), wallpaper: 'mine', rev: 5 }
+		api.put(phone)
+		const onConflict = vi.fn()
+		const saver = createSaver(api, 'anna', { onConflict })
+		saver.markRead()
+		saver.save(withTooltips(false), { auto: true })
+		await vi.advanceTimersByTimeAsync(500)
+		expect(onConflict).toHaveBeenCalledWith(phone, { quiet: true })
+	})
+
 	it('does not save over a desktop saved elsewhere meanwhile, and hands that one over', async () => {
 		vi.useFakeTimers()
 		const api = box({ ...withTooltips(true), rev: 4 })
@@ -208,7 +237,7 @@ describe('a desktop open in two places', () => {
 		saver.save(withTooltips(false))
 		await vi.advanceTimersByTimeAsync(500)
 		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
-		expect(onConflict).toHaveBeenCalledWith(phone)
+		expect(onConflict).toHaveBeenCalledWith(phone, { quiet: false })
 		expect(onRefused).not.toHaveBeenCalled()
 		expect(api.kept).toEqual(phone)
 		// from the layout handed over, saving works again
@@ -268,6 +297,19 @@ describe('a desktop open in two places', () => {
 })
 
 describe('leaving the page with a change not yet saved', () => {
+	it('does not send a tidying the desktop made itself, unchecked, but does once the person changed something too', async () => {
+		vi.useFakeTimers()
+		localStorage.setItem('access_token', 'token-1')
+		const api = box({ ...withTooltips(true), rev: 7 })
+		await loadLayout(api, 'anna')
+		saveLayout(api, 'anna', withTooltips(false), { auto: true })
+		const send = vi.fn(async () => ({}))
+		expect(flushLayout('anna', send)).toBe(false)
+		saveLayout(api, 'anna', withTooltips(true))
+		expect(flushLayout('anna', send)).toBe(true)
+		await vi.advanceTimersByTimeAsync(1000)
+	})
+
 	it('sends it at once, in a request that outlives the page', async () => {
 		vi.useFakeTimers()
 		localStorage.setItem('access_token', 'token-1')
@@ -499,7 +541,7 @@ describe('what the review of part 1 found', () => {
 			await expect(done).resolves.toBe('conflict')
 		}
 		expect(api.users.setCustomStorage).not.toHaveBeenCalled()
-		expect(onConflict).toHaveBeenCalledWith(null)
+		expect(onConflict).toHaveBeenCalledWith(null, { quiet: false })
 		expect(api.kept).toEqual(newer)
 	})
 
@@ -576,7 +618,7 @@ describe('what the review of part 1 found', () => {
 		const done = saveLayout(api, 'anna', withTooltips(true), { onConflict })
 		await vi.advanceTimersByTimeAsync(500)
 		await expect(done).resolves.toBe('conflict')
-		expect(onConflict).toHaveBeenCalledWith(other)
+		expect(onConflict).toHaveBeenCalledWith(other, { quiet: false })
 	})
 
 	it('drops a save still waiting when the account signs out', async () => {

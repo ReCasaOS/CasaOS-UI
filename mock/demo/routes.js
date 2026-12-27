@@ -122,6 +122,7 @@ export function newDemoRoutes() {
 			'/v2/app_management/logs/settings': { retention_days: 7, max_size_mb: 2048, include_others: false, used_mb: 20, oldest_at: at(0), path: '/DATA/AppData/casaos/logs' },
 			'/v2/app_management/auto-heal': { enabled: false },
 			'/v2/app_management/backup/exclusions': { paths: ['/DATA/Media'] },
+			'/v2/app_management/backup/stop-with': { links: { nextcloud: ['immich'] } },
 		})),
 		// compose files and .env files saved from the container settings
 		compose: new Map(),
@@ -139,6 +140,10 @@ const GETS = {
 			{ name: 'router-admin', title: 'Router', route: '/v1/router_admin' },
 		],
 	}),
+	'/v2/app_management/engines': () => core([
+		{ kind: 'docker', running: true, default: true, version: '29.1.3', api_version: '1.52', lacks: [] },
+	]),
+	'/v1/sys/podman/status': () => core({ supported: true, added: false, state: 'idle', error_code: '', log: '' }),
 	'/v2/app_management/host/devices': () => core([
 		{ path: '/dev/dri/renderD128', kind: 'render', group: 'render', gid: 105 },
 		{ path: '/dev/ttyUSB0', kind: 'serial', group: 'dialout', gid: 20 },
@@ -183,6 +188,9 @@ const GETS = {
 	'/v1/container/docker-location': () => core({ location: '', phase: '', old_copy: [] }),
 	'/v1/container/docker-location/check': () => core({ ok: true, used_bytes: 8589934592, containers: APPS.length, fs_type: 'ext4', free_bytes: 400000000000, need_bytes: 8589934592 }),
 	'/v1/file/roots': () => core({ roots: ['/DATA'] }),
+	// root's own owner (the default), and the accounts the Files owner dialog offers
+	'/v1/file/owner': () => core(null),
+	'/v1/file/owner/users': () => core([{ name: 'demo', uid: 1000, gid: 1000 }]),
 	'/v1/file/trash': () => core({ items: [], size: 0, retention_days: 30 }),
 	'/v1/driver': () => core([{ name: 'Google Drive', icon: '' }, { name: 'Dropbox', icon: '' }, { name: 'OneDrive', icon: '' }]),
 	'/v1/cloud': () => core([]),
@@ -305,6 +313,10 @@ export function handleDemo({ method = 'GET', path = '', query = {}, body = null,
 	const compose = path.match(COMPOSE)
 	if (compose && APP.has(decodeURIComponent(compose[1])) && (compose[2] !== '/status' || verb === 'PUT')) {
 		return composeApp({ verb, rest: compose[2], app: APP.get(decodeURIComponent(compose[1])), accept, body, dryRun: String(query.dry_run) === 'true' }, demo, grid)
+	}
+	// the Files owner save: the demo keeps nothing
+	if (verb === 'PUT' && path === '/v1/file/owner') {
+		return core('ok')
 	}
 	if (verb !== 'GET') {
 		return null

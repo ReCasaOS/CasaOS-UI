@@ -50,6 +50,14 @@
 						</span>
 					</b-checkbox>
 
+					<b-checkbox v-model="schedule.apps" :class="{ '_is-on': schedule.apps.includes(filesApp) }" :native-value="filesApp" class="_tile _box">
+						<span class="_icon _initial"><b-icon icon="file-cog-outline" size="is-small" /></span>
+						<span class="_name">
+							<span class="has-text-weight-semibold">{{ $t('System files') }}</span>
+							<span class="_has-text-gray is-size-7 is-block">{{ $t('The files and folders chosen in System files') }}</span>
+						</span>
+					</b-checkbox>
+
 					<div class="is-flex is-align-items-center mt-3 mb-2">
 						<span class="has-text-weight-semibold">{{ $t('Applications') }}</span>
 						<span class="_has-text-gray ml-1">· {{ $t('{selected} of {total}', { selected: chosen(schedule).length, total: appsOf(schedule).length }) }}</span>
@@ -104,6 +112,7 @@
 					<div>
 						<b-switch v-model="schedule.hold_still" size="is-small">{{ $t('Stop the apps during the copy') }}</b-switch>
 						<p class="_has-text-gray is-size-7 mt-1">{{ $t('A consistent copy; each app is unavailable for a few minutes.') }}</p>
+						<b-button v-if="schedule.hold_still" class="mt-2" icon-left="link-variant" rounded size="is-small" @click="openLinks">{{ $t('Linked apps') }}</b-button>
 					</div>
 
 					<p class="_has-text-gray is-size-7 mt-auto">{{ runsText(schedule) }}</p>
@@ -129,9 +138,13 @@
 import escape from 'lodash/escape'
 import { ice_i18n } from '@/mixins/base/common-i18n'
 import { renderSize } from '@/mixins/file_utils'
-import { backupRunning, DUE_GRACE, durationText, groupSchedules, longestRun, nextRun, sharedTargets, spreadGroups, SYSTEM_APP, whenOf } from './backupScheduleGroups.js'
+import BackupLinksModal from './BackupLinksModal.vue'
+import { backupRunning, boxTitle, DUE_GRACE, durationText, FILES_APP, groupSchedules, longestRun, nextRun, sharedTargets, spreadGroups, SYSTEM_APP, whenOf } from './backupScheduleGroups.js'
 
 const KEEP_CHOICES = [0, 3, 7, 14, 30, 90]
+
+// the box's own backups, shown above the apps
+const BOX_APPS = [SYSTEM_APP, FILES_APP]
 
 export default {
 	name: 'backup-schedules',
@@ -148,6 +161,7 @@ export default {
 			// an icon URL that would not load shows the initial, not a broken image
 			failedIcons: {},
 			systemApp: SYSTEM_APP,
+			filesApp: FILES_APP,
 			isLoading: false,
 			busy: false,
 			error: '',
@@ -200,24 +214,37 @@ export default {
 		// more: left out, it would be saved again without anybody seeing it.
 		appsOf(schedule) {
 			const known = this.apps.map(app => app.name)
-			const gone = schedule.apps.filter(name => name !== SYSTEM_APP && !known.includes(name))
+			const gone = schedule.apps.filter(name => !BOX_APPS.includes(name) && !known.includes(name))
 
 			return [...this.apps, ...gone.map(name => ({ name, title: name, icon: '' }))]
 		},
 
+		// the apps to stop along with another: one setting for the box, saved by its own window
+		openLinks() {
+			this.$buefy.modal.open({
+				component: BackupLinksModal,
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+				props: { apps: this.apps, runs: this.runs },
+			})
+		},
+
 		chosen(schedule) {
-			return schedule.apps.filter(name => name !== SYSTEM_APP)
+			return schedule.apps.filter(name => !BOX_APPS.includes(name))
 		},
 
 		pick(schedule, all) {
-			const box = schedule.apps.includes(SYSTEM_APP) ? [SYSTEM_APP] : []
+			const box = schedule.apps.filter(name => BOX_APPS.includes(name))
 			schedule.apps = all ? [...box, ...this.appsOf(schedule).map(app => app.name)] : box
 		},
 
 		titleOf(name) {
 			const app = this.apps.find(app => app.name === name)
 
-			return app ? app.title : name
+			return boxTitle(name, this.$t) || (app ? app.title : name)
 		},
 
 		keepChoices(schedule) {
@@ -312,6 +339,9 @@ export default {
 			let what = titles.length > 2 ? this.$t('{count} apps', { count: titles.length }) : titles.join(', ')
 			if (schedule.apps.includes(SYSTEM_APP)) {
 				what = what ? this.$t('This box and {what}', { what }) : this.$t('This box')
+			}
+			if (schedule.apps.includes(FILES_APP)) {
+				what = what ? this.$t('System files and {what}', { what }) : this.$t('System files')
 			}
 			const parts = [
 				what || this.$t('Nothing chosen yet'),
@@ -413,11 +443,11 @@ export default {
   overflow: hidden;
 
   &._is-open {
-    border-color: $primary;
+    border-color: var(--casa-accent);
 
     ._clock {
-      color: $primary;
-      background: rgba($primary, 0.14);
+      color: var(--casa-accent);
+      background: rgb(var(--casa-accent-rgb) / 0.14);
     }
   }
 
@@ -499,8 +529,8 @@ export default {
     background: var(--casa-hover-tint);
 
     &._is-on {
-      border-color: $primary;
-      background: rgba($primary, 0.12);
+      border-color: var(--casa-accent);
+      background: rgb(var(--casa-accent-rgb) / 0.12);
     }
 
     :deep(.control-label) {

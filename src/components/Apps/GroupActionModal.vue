@@ -17,6 +17,9 @@
 					{{ $t('Other apps may depend on these: when a proxy or a database of this group stops, the apps that use it stop working too.') }}
 					{{ $t('If this dashboard is reached through one of these apps (a reverse proxy, a VPN, a tunnel), this page loses the box while it is down.') }}
 				</b-message>
+				<b-message v-if="action === 'recreate'" class="mb-3" data-group-recreate size="is-small" type="is-warning">
+					{{ $t('The containers of these apps are removed and created again from their Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.') }}
+				</b-message>
 				<p v-if="!apps.length" class="is-size-7 _has-text-gray">{{ $t('No app of this group can be started or stopped.') }}</p>
 				<section v-else class="settings-card has-anatomy">
 					<ol class="_body _rows">
@@ -60,10 +63,10 @@
 </template>
 
 <script>
-const TITLES = { start: 'Start every app of {name}', stop: 'Stop every app of {name}', restart: 'Restart every app of {name}' }
-const CONFIRM = { start: 'Start {n} apps', stop: 'Stop {n} apps', restart: 'Restart {n} apps' }
-const CONFIRM_ONE = { start: 'Start one app', stop: 'Stop one app', restart: 'Restart one app' }
-const ICONS = { start: 'play', stop: 'stop', restart: 'restart' }
+const TITLES = { start: 'Start every app of {name}', stop: 'Stop every app of {name}', restart: 'Restart every app of {name}', recreate: 'Recreate every app of {name}' }
+const CONFIRM = { start: 'Start {n} apps', stop: 'Stop {n} apps', restart: 'Restart {n} apps', recreate: 'Recreate {n} apps' }
+const CONFIRM_ONE = { start: 'Start one app', stop: 'Stop one app', restart: 'Restart one app', recreate: 'Recreate one app' }
+const ICONS = { start: 'play', stop: 'stop', restart: 'restart', recreate: 'restore' }
 const STATE_LABEL = { queued: 'Waiting', working: 'In progress', done: 'Done', unchanged: 'Already so', failed: 'Failed' }
 const STATE_ICON = { queued: 'clock-outline', working: 'loading', done: 'check', unchanged: 'check', failed: 'alert-circle-outline' }
 const STATE_CLASS = { done: 'has-text-success-on-scheme', failed: 'has-text-danger-on-scheme', working: '_has-text-gray', queued: '_has-text-gray', unchanged: '_has-text-gray' }

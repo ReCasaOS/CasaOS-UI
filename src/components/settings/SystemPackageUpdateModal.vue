@@ -1348,8 +1348,8 @@ export default {
 		font-weight: 600;
 
 		.docker-step-mark {
-			background: $primary;
-			color: #fff;
+			background: var(--casa-accent);
+			color: var(--casa-on-accent);
 		}
 	}
 
@@ -1361,7 +1361,7 @@ export default {
 
 // the Docker job while it runs: the one card to watch
 .docker-job.is-running {
-	border-color: $primary;
+	border-color: var(--casa-accent);
 }
 
 // the lists sit on the card: no ground of their own

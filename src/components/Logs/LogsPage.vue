@@ -661,7 +661,7 @@ export default {
 	height: 1.25rem;
 	padding: 0 0.25rem;
 	border-radius: 0.625rem;
-	color: #fff;
+	color: var(--casa-on-accent);
 	background: var(--casa-primary, #3273dc);
 	font-size: 0.75rem;
 	font-weight: 600;
@@ -809,7 +809,7 @@ export default {
 		cursor: pointer;
 
 		&[aria-checked='true'] {
-			color: #fff;
+			color: var(--casa-on-accent);
 			background: var(--casa-primary, #3273dc);
 			font-weight: 600;
 		}

@@ -5,6 +5,7 @@
 import { wasStopped } from '@/components/backup/liveBackup.js'
 import { snapraidTag, snapraidWhen } from '@/components/Storage/snapraid'
 import { lastRunsByDay } from './metricCards.js'
+import { chosenName, driveIds, driveKey, duplicateSerials } from './shownDevices.js'
 
 export function percent(used, total) {
 	const u = Number(used)
@@ -99,6 +100,11 @@ export function cpuFrequency(mhz) {
 	return value >= 1000 ? `${(value / 1000).toFixed(1)} GHz` : `${Math.round(value)} MHz`
 }
 
+// where Back up now sends the box: where the last backup went, else the first destination
+export function backupTarget(destinations, last) {
+	return destinations.includes(last) ? last : (destinations[0] || '')
+}
+
 // From GET /backup/runs, newest first, failures included: a restore is not a backup.
 // `at` is the last backup that worked, so a failed one still says how old the last
 // good copy is.
@@ -184,7 +190,7 @@ export function fleetPanel(status) {
 }
 
 // When an outage began, as a card says it: the hour, with the day when it is not today's.
-function since(value, now) {
+export function since(value, now) {
 	const date = new Date(value)
 	if (Number.isNaN(date.getTime()))
 		return ''
@@ -205,6 +211,16 @@ export function monitorReading(monitor, t, now = Date.now()) {
 	if (monitor.error)
 		return { level: 'warning', text: code ? t('Answered {code}', { code }) : t('No answer') }
 	return { level: 'ok', text: `${code} · ${Number.isFinite(monitor.ms) ? Math.round(monitor.ms) : 0} ms` }
+}
+
+// The same reading in a word, as a link's card and its icon on the desktop say it: { level, text }.
+export function linkReading(monitor, t, now = Date.now()) {
+	const reading = monitorReading(monitor, t, now)
+	if (reading.level === 'danger') {
+		const time = since(monitor.since, now)
+		return { level: 'danger', text: time ? t('Unreachable since {time}', { time }) : t('Unreachable') }
+	}
+	return { level: reading.level, text: reading.level === 'ok' ? t('Online') : reading.level === 'none' ? t('Pending') : reading.text }
 }
 
 // The card of the watched addresses: null when none is watched.
@@ -336,15 +352,21 @@ export function zfsPoolRows(pools) {
 // system one among them), GET /v1/disks (the drives: SMART and temperature) and the volumes
 // SnapRAID holds by mount point ('data' | 'parity', see snapraidHeld). The system disk may not
 // be among the drives: its SMART comes from the utilization payload, the caller's business.
-export function diskRows(storages, drives, held) {
+// `names` is what the account called its drives (shownDevices.chosenName); a row keeps the ids it is hidden under.
+export function diskRows(storages, drives, held, names) {
+	const shared = duplicateSerials(drives)
 	const byPath = new Map((Array.isArray(drives) ? drives : []).map(drive => [drive.path, drive]))
 	return (Array.isArray(storages) ? storages : []).map((disk) => {
 		const volumes = disk.children || []
 		const sum = field => volumes.reduce((total, volume) => total + (Number(volume[field]) || 0), 0)
 		const system = disk.disk_name === 'System'
+		// the drive as the other lists name it (shownDevices.driveKey); `disk_name` here is the storage's label, not the kernel name
+		const drive = { ...byPath.get(disk.path), model: byPath.get(disk.path)?.model ?? disk.disk_model, name: String(disk.path || '').split('/').pop(), role: system ? 'system' : '' }
 		return {
 			key: disk.path,
-			name: disk.disk_model || disk.disk_name || disk.path,
+			id: driveKey(drive, shared),
+			ids: driveIds(drive, shared),
+			name: chosenName(drive, names, shared) || disk.disk_model || disk.disk_name || disk.path,
 			role: system ? 'system' : (volumes.map(volume => held[volume.mount_point]).find(Boolean) || ''),
 			size: sum('size'),
 			used: sum('used'),

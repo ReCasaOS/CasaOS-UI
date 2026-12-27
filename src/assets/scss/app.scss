@@ -37,6 +37,8 @@
 // Import CasaOS Styles
 // Commons
 @import "common/root";
+// Desktop mode's looks, over the tokens and the Bulma values of both files above
+@import "common/desk";
 @import "common/font";
 @import "common/color";
 @import "common/spacing";

@@ -127,7 +127,7 @@
 									<span :class="`is-${storageChip.level}`" class="panel-chip">{{ storageChip.text }}</span>
 								</div>
 								<div class="panel-body">
-									<div v-for="drive in drives" :key="drive.key" class="drive">
+									<div v-for="drive in listedDrives" :key="drive.key" class="drive">
 										<div class="panel-row">
 											<span :class="`is-${drive.health || 'none'}`" class="panel-dot"></span>
 											<span class="panel-grow">{{ drive.name }}</span>
@@ -330,12 +330,13 @@ import { defineAsyncComponent, markRaw } from 'vue'
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { chipLevel, chipTitle, chipValue } from '@/components/apiWidgets/chip'
 import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
-import { attentionItems, backupTile, cpuFrequency, cpuWatts, createRates, diskRows, fleetPanel, followedInterface, monitorsPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
+import { attentionItems, backupTarget, backupTile, cpuFrequency, cpuWatts, createRates, diskRows, fleetPanel, followedInterface, monitorsPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
 import { browserTargets, browserView, cardRules, forgetBrowserChoice, homeLayout, oneViewPerApp, savedLayout } from '@/components/dashboard/homeLayout'
 import { createHostHistory } from '@/components/dashboard/hostHistory'
 import { backupDays, hostCurves } from '@/components/dashboard/metricCards'
 import MetricCards from '@/components/dashboard/MetricCards.vue'
 import { migrateNetPick, pickByKey, pickNetInterface } from '@/components/dashboard/netInterface'
+import { choicesRead, driveIds, driveKey, driveLabel, duplicateSerials, isSystemDrive, saveDriveChoices, shownDrives } from '@/components/dashboard/shownDevices'
 import { openFleet } from '@/components/Fleet/entry'
 import { cardsMixin } from '@/components/moduleCards/cardsMixin'
 import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
@@ -348,7 +349,7 @@ import { APP_VIEWS, isCompact, withAbsent } from '@/components/widgets/widgetOrd
 import events from '@/events/events'
 import breakpoint from '@/mixins/breakpoint'
 import { mixin } from '@/mixins/mixin'
-import { listMonitors } from '@/service/monitors'
+import { monitorsStatus, refresh as refreshMonitors } from '@/service/monitorsStatus'
 import { refreshGuard, shareGuard } from '@/service/shareGuard'
 
 // The classic widgets read these once and then follow the socket; the backup runs and
@@ -422,8 +423,6 @@ export default {
 			destinations: [],
 			snapraidState: null,
 			fleetState: null,
-			// the addresses the box watches; none for another account than the owner, or on a core without them
-			monitorsList: [],
 			timer: 0,
 			// the choice of the widgets (hidden, order) that was saved: the cards of the modules follow it
 			// null until it is read, and false when it could not be: no card is shown, nor asked for, before the strip knows which are hidden
@@ -550,6 +549,7 @@ export default {
 				days: this.backupDays,
 				disk: this.disk,
 				drives: this.drives,
+				hiddenDrives: this.$store.state.hiddenDrives,
 				gpu: this.mayRead('system') && this.gpu.length ? this.gpu : null,
 				gpuApps: this.gpuApps,
 				historyAvailable: this.historyAvailable,
@@ -670,7 +670,7 @@ export default {
 		},
 		// where Back up now sends it: where the last backup went, else the first destination
 		backupDestination() {
-			return this.destinations.includes(this.backup.destination) ? this.backup.destination : (this.destinations[0] || '')
+			return backupTarget(this.destinations, this.backup.destination)
 		},
 		attention() {
 			return attentionItems({ health: this.health, snapraid: this.snapraidState, backup: this.backup, fleet: this.fleetState, mounts: this.unreadableMounts, raid: this.raidArrays, monitors: this.monitorsList, guard: shareGuard.view, rebuild: this.canWrite && this.rebuildOpen, clone: this.rebuildMode === 'clone' }, this.translate)
@@ -833,16 +833,22 @@ export default {
 		fleet() {
 			return fleetPanel(this.fleetState)
 		},
+		// the watched addresses are the owner's; the link cards read the same store
+		monitorsList() {
+			return this.$store.getters.isAdmin === true ? monitorsStatus.list : []
+		},
 		// null while no address is watched
 		monitors() {
 			return monitorsPanel(this.monitorsList, this.translate)
 		},
 		// one row per disk where the box lists them, else the system drive and the USB disks of the utilization
 		drives() {
-			const rows = diskRows(this.storageList, this.driveList, snapraidHeld(this.snapraidState && this.snapraidState.config))
+			const rows = diskRows(this.storageList, this.driveList, snapraidHeld(this.snapraidState && this.snapraidState.config), this.$store.state.driveNames)
 			const list = rows.length > 0
 				? rows.map(row => ({
 						key: row.key,
+						id: row.id,
+						ids: row.ids,
 						name: row.name,
 						role: row.role,
 						// the system disk may not be among the drives: its SMART is the utilization's
@@ -868,6 +874,23 @@ export default {
 			return [...list, ...pools].map(drive => ({
 				...drive,
 				level: drive.health === 'failed' ? 'danger' : this.barLevel(drive.percent),
+			}))
+		},
+		// what the panel lists: the totals, the chip and the alerts keep every drive
+		listedDrives() {
+			return shownDrives(this.drives, this.$store.state.hiddenDrives, { id: drive => drive.ids || drive.id, keep: drive => drive.health === 'failed' || drive.role === 'system' })
+		},
+		// what the window of the layout offers to hide: the drives GET /v1/disks lists (the Storage panel keeps the system disk shown whatever is ticked)
+		driveChoices() {
+			const shared = duplicateSerials(this.driveList)
+			const names = this.$store.state.driveNames
+			return this.driveList.map(drive => ({
+				id: driveKey(drive, shared),
+				ids: driveIds(drive, shared),
+				system: isSystemDrive(drive),
+				// what shows now, and what would show without the name the account typed
+				label: driveLabel(drive, names, shared),
+				automatic: driveLabel(drive, {}, shared),
 			}))
 		},
 		tiles() {
@@ -977,7 +1000,7 @@ export default {
 	mounted() {
 		this.refreshSlow()
 		this.timer = setInterval(this.refreshSlow, SLOW_REFRESH)
-		this.$EventBus?.$on?.(events.MONITORS_CHANGED, this.readMonitors)
+		this.$EventBus?.$on?.(events.MONITORS_CHANGED, this.monitorsChanged)
 		this.followHistory()
 		// The saved choice is read with the list of the modules' cards, which is the administrator's alone: another account has a
 		// layout too, and nothing else would read it.
@@ -987,7 +1010,7 @@ export default {
 	beforeUnmount() {
 		this.history?.stop()
 		clearInterval(this.timer)
-		this.$EventBus?.$off?.(events.MONITORS_CHANGED, this.readMonitors)
+		this.$EventBus?.$off?.(events.MONITORS_CHANGED, this.monitorsChanged)
 		clearTimeout(this.liveTimer)
 		// a read still on its way must not arm the timer again: -1 says the strip is gone
 		this.liveTimer = -1
@@ -1183,6 +1206,8 @@ export default {
 		async openLayout() {
 			if (!Array.isArray(this.savedWidgets))
 				await this.cardsBefore()
+			// the window starts from what the account kept, not from the defaults of a read that has not ended
+			await choicesRead(this.$api, this.$store)
 			return import('@/components/dashboard/HomeLayoutModal.vue').then(({ default: HomeLayoutModal }) => {
 				this.$buefy.modal.open({
 					component: HomeLayoutModal,
@@ -1191,9 +1216,11 @@ export default {
 					canCancel: ['escape'],
 					scroll: 'keep',
 					animation: 'zoom-in',
-					props: { apps: this.composeApps, targets: this.configuredTargets, cards: this.layoutCards, order: this.available, searchBar: Boolean(this.$store.state.searchEngineSwitch), unread: !Array.isArray(this.savedWidgets) },
+					props: { apps: this.composeApps, drives: this.driveChoices, hiddenDrives: this.$store.state.hiddenDrives, driveNames: this.$store.state.driveNames, targets: this.configuredTargets, cards: this.layoutCards, order: this.available, searchBar: Boolean(this.$store.state.searchEngineSwitch), unread: !Array.isArray(this.savedWidgets) },
 					events: {
-						save: async ({ layout, searchBar, targets }) => {
+						save: async ({ layout, searchBar, targets, hiddenDrives, driveNames }) => {
+							if (hiddenDrives || driveNames)
+								saveDriveChoices(this.$api, this.$store, { hidden: hiddenDrives, names: driveNames })
 							if (searchBar !== Boolean(this.$store.state.searchEngineSwitch))
 								this.$emit('searchBarChange', searchBar)
 							await this.saveLayout(() => savedLayout(layout, targets ?? this.configuredTargets, this.appViews))
@@ -1256,9 +1283,12 @@ export default {
 				percent: percent(this.disk.used, this.disk.size),
 				detail: `${this.renderSize(this.disk.used || 0)} / ${this.renderSize(this.disk.size || 0)}`,
 			}
+			const shared = duplicateSerials(this.usb)
 			const usb = this.usb.map(disk => ({
 				key: `usb_${disk.name}`,
-				name: disk.model || disk.name,
+				id: driveKey(disk, shared),
+				ids: driveIds(disk, shared),
+				name: driveLabel(disk, this.$store.state.driveNames, shared),
 				role: '',
 				health: '',
 				temperature: 0,
@@ -1469,14 +1499,12 @@ export default {
 		},
 
 		// The watched addresses are the owner's. A core without them answers 400, and a box that watches none an empty list: no card.
-		async readMonitors() {
-			if (this.$store.getters.isAdmin !== true)
-				return
-			try {
-				this.monitorsList = await listMonitors()
-			} catch {
-				this.monitorsList = []
-			}
+		async readMonitors(options) {
+			if (this.$store.getters.isAdmin === true)
+				await refreshMonitors(options)
+		},
+		monitorsChanged() {
+			return this.readMonitors({ force: true })
 		},
 
 		async readBackups() {

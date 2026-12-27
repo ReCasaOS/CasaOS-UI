@@ -222,3 +222,80 @@ describe('reserved space of an ext4 storage', () => {
 		expect(storageItem({ ...sda1, usedSize: '' }).wrapper.text()).not.toContain('Reserved for the system')
 	})
 })
+
+describe('changing the reserved space', () => {
+	const sda1 = { ...driveItem, uuid: 'u-1', size: 1000e9, usedSize: 400e9, availSize: 550e9, reservedSettable: true }
+	const mountItem = (item, setReserved = vi.fn(() => Promise.resolve({}))) => {
+		const { wrapper, toast } = storageItem(item)
+		wrapper.vm.$api.storage = { setReserved }
+		const confirm = vi.spyOn(wrapper.vm.$buefy.dialog, 'confirm').mockImplementation(() => {})
+		return { wrapper, toast, confirm, setReserved }
+	}
+
+	it('is offered only where the box says it can be', () => {
+		expect(mountItem(sda1).wrapper.find('._reserved .dropdown').exists()).toBe(true)
+		expect(mountItem({ ...sda1, reservedSettable: false }).wrapper.find('._reserved .dropdown').exists()).toBe(false)
+	})
+
+	it('can be set again from a storage that keeps nothing', () => {
+		const { wrapper } = mountItem({ ...sda1, availSize: 600e9 - 16 * 2 ** 20 })
+		expect(wrapper.find('._reserved').text()).toContain('Reserved for the system: nothing')
+		expect(wrapper.vm.isReservedNow(0)).toBe(true)
+		expect(wrapper.find('._reserved .dropdown').exists()).toBe(true)
+		// figures missing: nothing is claimed, and nothing is offered on them
+		expect(mountItem({ ...sda1, usedSize: '' }).wrapper.find('._reserved').exists()).toBe(false)
+	})
+
+	it('changes the disk named in the dialog, whatever the list became meanwhile', async () => {
+		const { wrapper, confirm, setReserved, toast } = mountItem(sda1)
+		wrapper.vm.confirmReserved(0)
+		await wrapper.setProps({ item: { ...sda1, uuid: 'u-2', name: 'Films' } })
+		await confirm.mock.calls[0][0].onConfirm()
+		expect(setReserved).toHaveBeenCalledWith('u-1', 0)
+		expect(toast.mock.calls[0][0].message).toBe('Backup now reserves 0 %.')
+	})
+
+	it('marks the value in place, and none on a full storage, whose figure is only a minimum', () => {
+		expect([0, 1, 2, 5].filter(mountItem(sda1).wrapper.vm.isReservedNow)).toEqual([5])
+		// 0.4 % is not 0 %
+		expect([0, 1, 2, 5].filter(mountItem({ ...sda1, fsType: 'ext2', size: 1000e9, usedSize: 400e9, availSize: 596e9 }).wrapper.vm.isReservedNow)).toEqual([])
+		expect([0, 1, 2, 5].filter(mountItem({ ...sda1, usedSize: 950e9, availSize: 0 }).wrapper.vm.isReservedNow)).toEqual([])
+	})
+
+	it('says what is gained or lost, and changes nothing before the confirmation', async () => {
+		const { wrapper, confirm, setReserved, toast } = mountItem(sda1)
+		const gain = wrapper.vm.renderSize(40e9 - 16 * 2 ** 20)
+		wrapper.vm.confirmReserved(1)
+		expect(confirm.mock.calls[0][0].title).toBe('Reserve 1 % on Backup?')
+		expect(confirm.mock.calls[0][0].message).toContain(`About ${gain} more will be free`)
+		expect(confirm.mock.calls[0][0].message).not.toContain('With 0 %')
+		expect(setReserved).not.toHaveBeenCalled()
+
+		await confirm.mock.calls[0][0].onConfirm()
+		await flushPromises()
+		expect(setReserved).toHaveBeenCalledWith('u-1', 1)
+		expect(toast.mock.calls[0][0]).toMatchObject({ message: 'Backup now reserves 1 %.', type: 'is-success' })
+		expect(wrapper.emitted('getDiskList')).toHaveLength(1)
+		expect(wrapper.vm.isReserving).toBe(false)
+
+		const low = mountItem({ ...sda1, availSize: 590e9 })
+		low.wrapper.vm.confirmReserved(5)
+		expect(low.confirm.mock.calls[0][0].message).toContain(`About ${low.wrapper.vm.renderSize(40e9 + 16 * 2 ** 20)} less will be free`)
+		low.wrapper.vm.confirmReserved(0)
+		expect(low.confirm.mock.calls[1][0].message).toContain('With 0 %')
+	})
+
+	it('says why the box refuses, its words escaped where they are shown as HTML', async () => {
+		const answer = data => vi.fn(() => Promise.reject(Object.assign(new Error('x'), { response: { data } })))
+		const known = mountItem(sda1, answer({ data: 'snapraid_job', message: 'raw' }))
+		await known.wrapper.vm.setReserved(1, 'u-1', 'Backup')
+		expect(known.toast.mock.calls[0][0].message).toContain('SnapRAID is working on this disk')
+		expect(known.wrapper.vm.isReserving).toBe(false)
+
+		const other = mountItem({ ...sda1, name: 'R&D' }, answer({ message: 'tune2fs: <i>refused</i>' }))
+		await other.wrapper.vm.setReserved(1, 'u-1', 'R&D')
+		expect(other.toast.mock.calls[0][0].message).toBe('tune2fs: &lt;i&gt;refused&lt;/i&gt;')
+		other.wrapper.vm.confirmReserved(1)
+		expect(other.confirm.mock.calls[0][0].title).toBe('Reserve 1 % on R&D?')
+	})
+})

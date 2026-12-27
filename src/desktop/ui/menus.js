@@ -10,6 +10,12 @@ export function managesState(app) {
 }
 
 const OPEN_IN_ROWS = [['window', 'A window here'], ['tab', 'A new browser tab'], ['self', 'This tab']]
+// watching a link's address, as on its card; an address the Settings window watches is changed there
+const WATCH_ROWS = {
+	none: { kind: 'item', label: 'Watch this address', action: 'link:watch' },
+	own: { kind: 'item', label: 'Stop watching', action: 'link:unwatch' },
+	settings: { kind: 'item', label: 'Watched in Settings', action: 'link:monitors' },
+}
 // the desktop's looks by name (layout/schema.js THEMES)
 export const THEME_ROWS = [['aurora', 'Aurora'], ['dusk', 'Dusk'], ['daylight', 'Daylight']]
 function themeRows(layout) {
@@ -22,11 +28,12 @@ function themeRows(layout) {
 /**
  * @param {object} app a DesktopApp
  * @param {object} layout the account's layout
- * @param {{ where: 'desktop'|'folder'|'start'|'taskbar'|'phone', owner?: boolean }} context where the menu
- *   was opened, and whether the account may choose who sees an app
+ * @param {{ where: 'desktop'|'folder'|'start'|'taskbar'|'phone', owner?: boolean, watch?: 'none'|'own'|'settings'|null }} context
+ *   where the menu was opened, whether the account may choose who sees an app, and for a link who watches its
+ *   address: nobody, the link itself, or the Settings window (null: unknown, nothing is offered)
  * @returns {object[]} menu rows
  */
-export function appMenu(app, layout, { where, owner = false }) {
+export function appMenu(app, layout, { where, owner = false, watch = null }) {
 	const rows = [{ kind: 'item', label: 'Open', action: 'open' }]
 	if (app.kind !== 'tool') {
 		const current = openMode(layout, app)
@@ -69,7 +76,7 @@ export function appMenu(app, layout, { where, owner = false }) {
 			? { kind: 'item', label: 'Stop', action: 'manage:stop' }
 			: { kind: 'item', label: 'Start', action: 'manage:start' })
 		if (app.status === 'running')
-			rows.push({ kind: 'item', label: 'Restart', action: 'manage:restart' })
+			rows.push({ kind: 'item', label: 'Restart', action: 'manage:restart' }, { kind: 'item', label: 'Recreate…', action: 'manage:recreate' })
 		rows.push(
 			{ kind: 'item', label: 'Settings', action: 'manage:settings' },
 			{ kind: 'item', label: 'Logs', action: 'manage:logs' },
@@ -79,17 +86,30 @@ export function appMenu(app, layout, { where, owner = false }) {
 			{ kind: 'rule' },
 		)
 	}
+	// a container nothing here manages, as its Classic card: made an app of the box (CasaOS#384)
+	if (owner && app.kind === 'app' && app.raw?.app_type === 'container')
+		rows.push({ kind: 'rule' }, { kind: 'item', label: 'Import to CasaOS', action: 'manage:import' }, { kind: 'rule' })
 	// a link is the account's own: changed or removed by whoever may manage apps
 	if (owner && app.kind === 'link') {
 		rows.push(
 			{ kind: 'rule' },
 			{ kind: 'item', label: 'Edit link…', action: 'link:edit' },
+			...(WATCH_ROWS[watch] ? [WATCH_ROWS[watch]] : []),
 			{ kind: 'item', label: 'Remove link…', action: 'link:remove' },
 			{ kind: 'rule' },
 		)
 	}
 	if (where === 'desktop')
 		rows.push({ kind: 'item', label: 'Remove from desktop', action: 'remove' })
+	// from Start and the taskbar too: an app in a folder is already on the desktop, nothing to offer
+	if (where === 'start' || where === 'taskbar') {
+		const icon = layout.desktop.items.some(item => item.kind === 'app' && item.ref === app.ref)
+		const inFolder = Object.values(layout.folders).some(folder => folder.items.includes(app.ref))
+		if (icon)
+			rows.push({ kind: 'item', label: 'Remove from desktop', action: 'removeFromDesk' })
+		else if (!inFolder)
+			rows.push({ kind: 'item', label: 'Add to the desktop', action: 'addToDesk' })
+	}
 	if (where === 'folder')
 		rows.push({ kind: 'item', label: 'Take out of the folder', action: 'takeOut' })
 	return rows
@@ -140,7 +160,8 @@ function updateRows(item, { write, admin }) {
 	return [
 		...(owner ? [row(item.update_checks_off ? 'Check for updates again' : 'Do not check for updates', 'checks')] : []),
 		...(owner && item.before_update ? [row('Go back to the version before', 'goBack'), row('Delete the copy before the update', 'dropCopy')] : []),
-		...(owner ? [row(item.update_without_copy ? 'Update with a copy again' : 'Update without a copy', 'withoutCopy')] : []),
+		// on Podman an update makes no copy yet: nothing to choose
+		...(owner && item.engine !== 'podman' ? [row(item.update_without_copy ? 'Update with a copy again' : 'Update without a copy', 'withoutCopy')] : []),
 		...(item.release_notes ? [row('Release notes', 'notes')] : []),
 		...(write && v2 && item.built && !item.git ? [row('Rebuild images', 'rebuild')] : []),
 	]

@@ -3,11 +3,14 @@
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import Buefy from 'buefy'
 import { describe, expect, it, vi } from 'vitest'
+import { listEngines } from '@/service/engines'
 import AppPanel from './AppPanel.vue'
 import ComposeConfig from './ComposeConfig.vue'
 import ComposeEditor from './ComposeEditor.vue'
 import EnvEditor from './EnvEditor.vue'
 import GitRepoTab from './GitRepoTab.vue'
+
+vi.mock('@/service/engines', () => ({ listEngines: vi.fn().mockResolvedValue([]) }))
 
 // lottie-web paints into a canvas the moment it is imported and happy-dom has no
 // 2d context, so the import itself throws.
@@ -17,7 +20,7 @@ const COMPOSE = 'name: jarvis\nservices:\n  web:\n    image: nginx\n'
 
 // The settings panel of an installed app, as AppSection opens it. Every other
 // request it makes on its way up never settles: they are not what is under test.
-async function panel(answer, props = {}, stubs = {}) {
+async function panel(answer, props = {}, stubs = {}, getters = { isAdmin: false, canWrite: true, canReadModule: () => true }) {
 	const pending = () => new Promise(() => {})
 	const get = answer instanceof Error ? vi.fn().mockRejectedValue(answer) : vi.fn().mockResolvedValue({ data: { data: answer } })
 	const wrapper = shallowMount(AppPanel, {
@@ -38,7 +41,7 @@ async function panel(answer, props = {}, stubs = {}) {
 			mocks: {
 				$t: key => key,
 				$messageBus: () => {},
-				$store: { state: { isMobile: false }, getters: { isAdmin: false, canWrite: true, canReadModule: () => true } },
+				$store: { state: { isMobile: false }, getters },
 				$api: { gitApps: { get }, sys: { hardwareInfo: pending }, container: { getComposeEnv: () => Promise.resolve({ data: 'A=1\n' }) } },
 				$openAPI: { appManagement: { appStore: { composeAppStoreInfoList: pending } } },
 			},
@@ -172,6 +175,37 @@ describe('appPanel and the installs on the message bus', () => {
 		expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'there are ports in use' }))
 		expect(wrapper.vm.errInfo).toEqual(ports)
 		expect(wrapper.vm.currentSlide).toBe(1)
+		wrapper.unmount()
+	})
+})
+
+describe('the engine of an install', () => {
+	const docker = { kind: 'docker', running: true, default: true }
+	const podman = { kind: 'podman', running: true, default: false }
+	const owner = { isAdmin: true, canWrite: true, canReadModule: () => true }
+	const open = async (engines) => {
+		listEngines.mockResolvedValueOnce(engines)
+		const { wrapper } = await panel(Object.assign(new Error('404'), { response: { status: 404 } }), { state: 'install', settingComposeData: '' }, {}, owner)
+		const install = vi.fn().mockResolvedValue({ status: 200 })
+		wrapper.vm.$openAPI.appManagement.compose = { installComposeApp: install }
+		return { wrapper, install }
+	}
+
+	it('is not asked on a box with Docker alone', async () => {
+		const { wrapper, install } = await open([docker])
+		expect(wrapper.find('[data-engine-choice]').exists()).toBe(false)
+		await wrapper.vm.installComposeApp(COMPOSE)
+		expect(install).toHaveBeenCalledWith(COMPOSE, false, true, undefined, undefined)
+		wrapper.unmount()
+	})
+
+	it('goes with both ways to install once Podman is chosen', async () => {
+		const { wrapper, install } = await open([docker, podman])
+		expect(wrapper.find('[data-engine-choice]').exists()).toBe(true)
+		await wrapper.setData({ engine: 'podman' })
+		await wrapper.vm.installComposeApp(COMPOSE)
+		await wrapper.vm.installAsWritten(COMPOSE)
+		expect(install.mock.calls.map(call => call[4])).toEqual([{ params: { engine: 'podman' } }, { params: { engine: 'podman' } }])
 		wrapper.unmount()
 	})
 })

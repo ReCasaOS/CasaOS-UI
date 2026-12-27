@@ -3,6 +3,7 @@
 // desktop itself, loaded only by an account that uses it.
 import { defineAsyncComponent } from 'vue'
 import { chooseDashboardStyle, dashboardStyle } from '@/components/dashboard/dashboardChoice'
+import { setDesk } from '@/mixins/app/themePreference'
 import { readsAModule } from '@/store/confirmRole'
 import { signedInAs } from './signedIn'
 
@@ -22,10 +23,13 @@ export const desktopHome = {
 		},
 	},
 	watch: {
-		// its wallpaper comes back from the next load too (DesktopRoot says when the scene shows)
+		// its wallpaper comes back from the next load too (DesktopRoot says when the scene shows), and
+		// the windows take the device's theme again
 		leftDesktop(left) {
-			if (left)
+			if (left) {
 				this.$store.commit('SET_DESKTOP_SCENE', false)
+				setDesk(null)
+			}
 		},
 		// the footer bars of App.vue give way to the desktop's taskbar
 		isDesktop: {

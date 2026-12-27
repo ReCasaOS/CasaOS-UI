@@ -69,7 +69,7 @@
 }
 
 .button.is-ghost {
-    color: $ghost;
+    color: var(--casa-accent);
 }
 
 .button.is-text {

@@ -7,7 +7,7 @@
 
 .modal-card {
     background: var(--casa-surface);
-    border-radius: $backDropBorderRadius;
+    border-radius: var(--casa-radius-window);
 
     // Tabs in a dialog: a baseline under the bar, the other tabs in the
     // secondary text colour, the current one in the text colour over its
@@ -180,8 +180,8 @@
             width: 2.5rem;
             height: 2.5rem;
             border-radius: .75rem;
-            background: rgba($primary, .12);
-            color: $primary;
+            background: rgb(var(--casa-accent-rgb) / .12);
+            color: var(--casa-accent);
 
             &.is-plain {
                 background: var(--casa-hover-tint);
@@ -256,8 +256,8 @@
             }
 
             &.is-info {
-                background: rgba($primary, .14);
-                color: $primary;
+                background: rgb(var(--casa-accent-rgb) / .14);
+                color: var(--casa-accent);
             }
         }
 

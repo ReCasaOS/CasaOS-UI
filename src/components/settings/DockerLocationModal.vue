@@ -318,7 +318,7 @@ export default {
 			font-weight: 600;
 
 			._dot {
-				background: $primary;
+				background: var(--casa-accent);
 			}
 		}
 	}

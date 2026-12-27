@@ -212,6 +212,7 @@ export default {
 
 		handleNormalClick(event, item) {
 			const bounced = event.target.classList.contains('mdi-dots') || event.target.classList.contains('check') || event.target.classList.contains('background')
+				|| !!event.target.closest('.checkbox-container') // the label clicks its input again, which bubbles to the row
 			if (!bounced) {
 				if (item.is_dir) {
 					this.$emit('gotoFolder', item.path)

@@ -32,39 +32,38 @@
 			<div class="fleet-vm-grid">
 				<b-loading :active="loading && !rows.length" :is-full-page="false" />
 
-				<article v-for="row in cards" :key="row.key" :aria-label="row.title" :class="{ 'is-checked': isChecked(row) }" class="fleet-vm">
-					<header class="fleet-vm-head">
-						<div class="fleet-vm-title">
-							<h4>{{ row.title }}</h4>
-							<div class="fleet-vm-sub">
-								<span class="has-text-full-03">{{ $t('on {box}', { box: row.boxName }) }}</span>
-								<b-tag v-if="row.state" :type="stateType(row.state)" size="is-small">{{ stateWord(row.state) }}</b-tag>
-							</div>
-						</div>
+				<article v-for="row in cards" :key="row.key" :aria-label="row.title" :class="{ 'is-checked': isChecked(row), 'is-alert': row.state === 'crashed' }" class="fleet-vm fleet-tcard">
+					<header class="fleet-tcard-head">
 						<b-checkbox :aria-label="row.title" :model-value="isChecked(row)" @update:model-value="toggle(row)" />
+						<div class="fleet-tcard-title">
+							<h4>{{ row.title }}</h4>
+							<span class="has-text-full-03 is-size-7">{{ $t('on {box}', { box: row.boxName }) }}</span>
+						</div>
+						<b-tag v-if="row.state" :type="stateType(row.state)" size="is-small">{{ stateWord(row.state) }}</b-tag>
+						<span class="fleet-row-actions">
+							<template v-if="row.state === 'running'">
+								<button :aria-label="$t('Restart {name}', { name: row.title })" :title="$t('Restart')" class="fleet-icon-button" type="button" @click="act(actions.vm.reboot, [row])"><fleet-icon name="restart" /></button>
+								<button :aria-label="$t('Stop {name}', { name: row.title })" :title="$t('Stop')" class="fleet-icon-button" type="button" @click="act(actions.vm.shutdown, [row])"><fleet-icon name="power" /></button>
+							</template>
+							<button v-else :aria-label="$t('Start {name}', { name: row.title })" :title="$t('Start')" class="fleet-icon-button" type="button" @click="act(actions.vm.start, [row])"><fleet-icon name="play" /></button>
+						</span>
 					</header>
-					<dl class="fleet-vm-facts">
-						<div>
-							<dt class="has-text-full-03">{{ $t('vCPUs') }}</dt>
-							<dd>{{ row.vcpus !== null ? row.vcpus : '—' }}</dd>
+					<!-- no curve: the master reads what a machine was given, not what it uses -->
+					<div class="fleet-tiles is-three">
+						<div class="fleet-tile is-low" data-tile="vcpus">
+							<span class="fleet-tile-label">{{ $t('vCPUs') }}</span>
+							<span class="fleet-tile-value">{{ row.vcpus !== null ? row.vcpus : '—' }}</span>
 						</div>
-						<div>
-							<dt class="has-text-full-03">{{ $t('Memory') }}</dt>
-							<dd>{{ row.memoryMib !== null ? $t('{n} MiB', { n: row.memoryMib }) : '—' }}</dd>
+						<div class="fleet-tile is-low" data-tile="memory">
+							<span class="fleet-tile-label">{{ $t('Memory') }}</span>
+							<span class="fleet-tile-value is-small">{{ row.memoryMib !== null ? $t('{n} MiB', { n: row.memoryMib }) : '—' }}</span>
 						</div>
-						<div>
-							<dt class="has-text-full-03">{{ $t('OS') }}</dt>
-							<dd>{{ row.os || '—' }}</dd>
+						<div class="fleet-tile is-low" data-tile="os">
+							<span class="fleet-tile-label">{{ $t('OS') }}</span>
+							<span class="fleet-tile-value is-small">{{ row.os || '—' }}</span>
 						</div>
-					</dl>
-					<footer class="fleet-vm-foot">
-						<span class="fleet-row-result"><result-cell :result="results[row.key] || null" /></span>
-						<template v-if="row.state === 'running'">
-							<button :aria-label="$t('Restart {name}', { name: row.title })" :title="$t('Restart')" class="fleet-icon-button" type="button" @click="act(actions.vm.reboot, [row])"><fleet-icon name="restart" /></button>
-							<button :aria-label="$t('Stop {name}', { name: row.title })" :title="$t('Stop')" class="fleet-icon-button" type="button" @click="act(actions.vm.shutdown, [row])"><fleet-icon name="power" /></button>
-						</template>
-						<button v-else :aria-label="$t('Start {name}', { name: row.title })" :title="$t('Start')" class="fleet-icon-button" type="button" @click="act(actions.vm.start, [row])"><fleet-icon name="play" /></button>
-					</footer>
+					</div>
+					<div v-if="results[row.key]" class="fleet-row-result"><result-cell :result="results[row.key]" /></div>
 				</article>
 
 				<p v-if="!loading && !cards.length && !unreadable.length" class="fleet-vm-empty has-text-centered py-4 has-text-full-03">{{ $t('No virtual machine matches this filter') }}</p>

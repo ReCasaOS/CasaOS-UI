@@ -1076,7 +1076,7 @@ $stats-narrow: 44rem;
 			cursor: pointer;
 
 			&.is-active {
-				color: #fff;
+				color: var(--casa-on-accent);
 				background: var(--stats-accent-fill);
 			}
 		}
@@ -1222,5 +1222,11 @@ $stats-narrow: 44rem;
 
 html[data-theme='dark'] .stats-page {
 	--stats-accent: hsl(216, 90%, 72%);
+}
+
+// Desktop mode has an accent of its own, with the words that read on it
+html[data-desk] .stats-page {
+	--stats-accent: var(--casa-accent);
+	--stats-accent-fill: var(--casa-accent);
 }
 </style>

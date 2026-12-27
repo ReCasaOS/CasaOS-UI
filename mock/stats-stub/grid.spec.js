@@ -272,6 +272,14 @@ describe('the stub of the vulnerability scan module', () => {
 		expect(ask('GET', '/v2/vuln_scan/status').body.data).toMatchObject({ running: false })
 		expect(ask('POST', '/v2/vuln_scan/scan').status).toBe(202)
 	})
+
+	it('checks an update when asked: running, then what it fixes', () => {
+		const box = newGridState()
+		const state = () => ask('GET', '/v2/app_management/update-check/jellyfin', null, box).body.data.state
+		expect(state()).toBe('none')
+		expect(ask('POST', '/v2/app_management/update-check/jellyfin', null, box).status).toBe(202)
+		expect([state(), state()]).toEqual(['running', 'done'])
+	})
 })
 
 describe('the stub of the automatic app updates', () => {
@@ -377,6 +385,17 @@ describe('the stub of the private registries', () => {
 })
 
 describe('the stub of an app\'s start, stop and restart (CasaOS#327)', () => {
+	it('gives the containers of an app and their load, empty once it is stopped', () => {
+		const state = newGridState()
+		const call = (method, path, body) => handleGrid({ method, path, body }, state)
+		const held = call('GET', '/v2/app_management/compose/plex/containers').body.data.containers.web[0]
+		expect(held).toMatchObject({ ID: 'plex-web-1', State: 'running', Labels: { 'com.docker.compose.container-number': '1' } })
+		expect(call('GET', '/v2/app_management/compose/plex/containers/stats').body.data[0].container_id).toBe('plex-web-1')
+		call('PUT', '/v2/app_management/compose/plex/status', 'stop')
+		expect(call('GET', '/v2/app_management/compose/plex/containers').body.data.containers.web[0].State).toBe('exited')
+		expect(call('GET', '/v2/app_management/compose/plex/containers/stats').body.data).toEqual([])
+	})
+
 	it('puts the app in its new state, and refuses for immich', () => {
 		const state = newGridState()
 		const call = (method, path, body) => handleGrid({ method, path, body }, state)

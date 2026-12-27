@@ -27,7 +27,7 @@ export function cpuShare(percent, cores) {
  *   empty ones left out. A row: { key, kind: 'app'|'vm'|'container', name, title, app?, state,
  *   busy?, cpu, memory, children: row[] }
  */
-export function processGroups({ items, apps, cores, restarting = new Set(), updating = new Set() }) {
+export function processGroups({ items, apps, cores, restarting = new Set(), recreating = new Set(), updating = new Set() }) {
 	const byApp = new Map()
 	for (const app of apps) {
 		if (app.kind !== 'app')
@@ -76,7 +76,9 @@ export function processGroups({ items, apps, cores, restarting = new Set(), upda
 			row.cpu = sum('cpu') === null ? null : clampPct(sum('cpu'))
 			row.memory = sum('memory')
 		}
-		if (restarting.has(row.name))
+		if (recreating.has(row.name))
+			row.busy = 'recreating'
+		else if (restarting.has(row.name))
 			row.busy = 'restarting'
 		else if (updating.has(row.name))
 			row.busy = 'updating'

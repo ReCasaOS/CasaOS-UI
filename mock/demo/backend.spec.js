@@ -28,6 +28,8 @@ export const ANSWERED = [
 	'/v1/storage',
 	// Files
 	'/v1/file/roots',
+	'/v1/file/owner',
+	'/v1/file/owner/users',
 	'/v1/file/trash',
 	'/v1/folder?path=/DATA',
 	'/v1/disks/size?path=/DATA',
@@ -62,6 +64,7 @@ export const ANSWERED = [
 	'/v2/app_management/backup/runs',
 	'/v2/app_management/backup/schedules',
 	'/v2/app_management/backup/exclusions',
+	'/v2/app_management/backup/stop-with',
 	'/v2/app_management/backup/destinations',
 	'/v2/app_management/backup/destinations/S3/restic',
 	// VMs and Statistics

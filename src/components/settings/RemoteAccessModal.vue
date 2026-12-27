@@ -472,9 +472,9 @@ export default {
 		flex-direction: column;
 		gap: 0.625rem;
 		padding: 0.875rem;
-		border: 1px solid $primary;
+		border: 1px solid var(--casa-accent);
 		border-radius: 0.75rem;
-		background: rgba($primary, 0.06);
+		background: rgb(var(--casa-accent-rgb) / 0.06);
 	}
 
 	.remote-code {

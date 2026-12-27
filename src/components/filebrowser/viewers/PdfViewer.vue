@@ -23,10 +23,13 @@
 		<!-- Player Start -->
 		<div class="is-flex is-justify-content-center is-align-items-center is-flex-grow-1 v-container video">
 			<div class="scrollbars-light doc-container">
+				<!-- The library asks <static-file-url>cmaps/ for CJK font maps (its default is unpkg.com: no internet, no CJK).
+					public/pdfjs/cmaps is pdfjs-dist 3.1.81's cmaps/, the version the library inlines: replace them together. -->
 				<!-- @vue-office/pdf inlines pdf.js 3.2.0: with eval on, a crafted PDF runs script in the
 					dashboard (CVE-2024-4367, fixed in pdf.js 4.2.67). isEvalSupported: false is the fix
 					pdf.js documents for older versions. -->
-				<vue-office-pdf :src="src" :options="{ isEvalSupported: false }" @rendered="rendered" />
+				<p v-if="failed" class="has-text-danger" data-pdf-error>{{ $t('The preview could not be loaded.') }}</p>
+				<vue-office-pdf v-else :src="src" :options="{ isEvalSupported: false }" static-file-url="/pdfjs/" @error="failedToLoad" @rendered="rendered" />
 			</div>
 		</div>
 		<!-- Player Start -->
@@ -44,6 +47,9 @@ import VueOfficePdf from '@vue-office/pdf'
 import { mixin } from '@/mixins/mixin'
 
 export default {
+	components: {
+		VueOfficePdf,
+	},
 	mixins: [mixin],
 	props: {
 		item: {
@@ -56,14 +62,12 @@ export default {
 			},
 		},
 	},
-	components: {
-		VueOfficePdf,
-	},
 	data() {
 		return {
 			type: '',
 			ext: '',
 			isLoading: true,
+			failed: false,
 			src: this.getFileUrl(this.item),
 		}
 	},
@@ -71,11 +75,22 @@ export default {
 		rendered() {
 			this.isLoading = false
 		},
+		// the library emits error when the file cannot be fetched or parsed: without this the spinner never stops
+		failedToLoad() {
+			this.failed = true
+			this.isLoading = false
+		},
 	},
 }
 </script>
 
 <style lang="scss" scoped>
+// .doc-container is a centring flex box: without a width the PDF view shrinks to 0 px and renders nothing (CasaOS#408)
+:deep(.vue-office-pdf) {
+	height: 100%;
+	width: 100%;
+}
+
 ::v-deep .vue-office-docx {
 	height: 100%;
 	width: 100%;

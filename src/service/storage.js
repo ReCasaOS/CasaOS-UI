@@ -32,6 +32,11 @@ const storage = {
 		return api.put(`${PREFIX}/rename`, data)
 	},
 
+	// the share of an ext2/3/4 data filesystem kept for root: 0, 1, 2 or 5 %
+	setReserved(uuid, percent) {
+		return api.put(`${PREFIX}/reserved`, { uuid, percent })
+	},
+
 	// delete storage
 	delete(data) {
 		return api.delete(`${PREFIX}`, data)

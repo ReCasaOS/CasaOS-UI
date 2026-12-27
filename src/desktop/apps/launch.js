@@ -64,7 +64,7 @@ export function opensInTab(app, layout, preference) {
 /**
  * @param {object} app a DesktopApp
  * @param {object} layout the account's layout
- * @param {{ windows: { open: Function }, openTab: (url: string) => void, goTo: (url: string) => void,
+ * @param {{ windows: { open: Function }, openTab: (url: string, page?: boolean) => void, goTo: (url: string) => void,
  *   emit: (event: string, payload: any) => void, openTool: (id: string) => void, canWrite: boolean,
  *   preference?: { exceptions: string[] } }} ctx (preference: the dashboard's app launching setting)
  * @returns {{ opened: 'window'|'tab'|'self'|'tool'|'launcher'|'none', reason?: 'no-web-ui'|'stopped' }} what happened;
@@ -73,7 +73,7 @@ export function opensInTab(app, layout, preference) {
 export function launch(app, layout, ctx) {
 	if (app.kind === 'tool') {
 		if (toolMode(layout, app) === 'tab') {
-			ctx.openTab(pageAddress(app.raw.page))
+			ctx.openTab(pageAddress(app.raw.page), true)
 			return { opened: 'tab' }
 		}
 		ctx.openTool(app.raw.id)

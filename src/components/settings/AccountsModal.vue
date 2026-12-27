@@ -553,7 +553,7 @@ export default {
 	}
 
 	._new {
-		border-color: $primary;
+		border-color: var(--casa-accent);
 	}
 
 	// name, password and the button on one line; the button under them on a phone

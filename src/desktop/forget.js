@@ -1,3 +1,5 @@
+import { setDesk } from '@/mixins/app/themePreference'
+
 // What the desktop keeps in the browser for an account (its layout, its app list, its notices) is
 // forgotten when it signs out: the next person on this browser does not find it. The device's look
 // (bigger text, contrast, light mode) is the device's, and stays.
@@ -26,6 +28,8 @@ export function timesForgotten() {
 
 export function forgetDesktop() {
 	forgotten += 1
+	// the sign-in page is nobody's desktop
+	setDesk(null)
 	for (const fn of listeners) {
 		try {
 			fn()

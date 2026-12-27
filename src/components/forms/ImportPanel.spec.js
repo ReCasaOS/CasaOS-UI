@@ -117,7 +117,7 @@ describe('the app panel', () => {
 
 		await AppPanel.methods.installAsWritten.call(vm, 'name: x\n')
 
-		expect(installComposeApp).toHaveBeenCalledWith('name: x\n', false, true)
+		expect(installComposeApp).toHaveBeenCalledWith('name: x\n', false, true, undefined, undefined)
 		expect(vm.installStarted).toBe(false)
 		expect(vm.isLoading).toBe(false)
 		expect(vm.$buefy.toast.open.mock.calls[0][0].message).toBe('.env: TZ is set by &lt;b&gt;CasaOS&lt;/b&gt;')

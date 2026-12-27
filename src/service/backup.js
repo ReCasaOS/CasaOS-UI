@@ -92,6 +92,35 @@ const backup = {
 		return api.put(`${PREFIX}/backup/exclusions`, { paths })
 	},
 
+	// Files and folders of the box chosen by the owner, outside the apps: /etc/fstab, a unit
+	// folder. One list for the box; the backup of them is filed under `casaos-files`.
+	getExtraPaths() {
+		return api.get(`${PREFIX}/backup/extra-paths`)
+	},
+
+	saveExtraPaths(paths) {
+		return api.put(`${PREFIX}/backup/extra-paths`, { paths })
+	},
+
+	backupFiles(destination) {
+		return api.post(`${PREFIX}/backup/files`, { destination })
+	},
+
+	// Deletes what restores of the chosen files put aside, readable by root only.
+	emptyFilesRestored() {
+		return api.delete(`${PREFIX}/backup/files/restored`)
+	},
+
+	// By app, the apps stopped along with it while it is copied: one setting for the box.
+	// The body and the answer are {links}; an older box answers 404.
+	getStopWith() {
+		return api.get(`${PREFIX}/backup/stop-with`)
+	},
+
+	saveStopWith(links) {
+		return api.put(`${PREFIX}/backup/stop-with`, { links })
+	},
+
 	// What happened, newest first, failures included.
 	getRuns() {
 		return api.get(`${PREFIX}/backup/runs`)
@@ -133,8 +162,9 @@ const backup = {
 	// first, from the compose file the backup holds.
 	// `paths`, when there are any, put back only those paths of the backup -- as browse()
 	// names them -- onto the app as it is, over what is there and deleting nothing.
-	restore(destination, app, stamp, paths = []) {
-		return api.post(`${PREFIX}/backup/restore`, { destination, app, stamp, ...(paths.length ? { paths } : {}) })
+	// `into` is for the chosen files (`casaos-files`) alone: 'aside' (the box's default) or 'in_place'.
+	restore(destination, app, stamp, paths = [], into = '') {
+		return api.post(`${PREFIX}/backup/restore`, { destination, app, stamp, ...(paths.length ? { paths } : {}), ...(into ? { into } : {}) })
 	},
 
 	// One level inside a backup: the folders that lead to its copies at the top (an

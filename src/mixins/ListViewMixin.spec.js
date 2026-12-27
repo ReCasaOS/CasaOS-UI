@@ -45,3 +45,17 @@ describe('grid columns', () => {
 		expect(disconnected).toBe(true)
 	})
 })
+
+describe('the checkbox of a row', () => {
+	// a click on the label reaches the input too, and both bubble to the row
+	it.each(['input', '.check'])('does not open the folder (click on %s)', (selector) => {
+		const row = document.createElement('div')
+		row.innerHTML = '<div class="checkbox-container"><label><input type="checkbox"><span class="check"></span></label></div><span class="text"></span>'
+		const emitted = []
+		const click = target => ListViewMixin.methods.handleNormalClick.call({ $emit: (...args) => emitted.push(args) }, { target }, { is_dir: true, path: '/a' })
+		click(row.querySelector(selector))
+		expect(emitted).toEqual([])
+		click(row.querySelector('.text'))
+		expect(emitted).toEqual([['gotoFolder', '/a']])
+	})
+})

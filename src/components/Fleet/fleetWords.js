@@ -1,3 +1,6 @@
+import { SWARM_WORDS } from './swarmData'
+import { SERVICE_WORDS } from './swarmServiceData'
+
 // The words the tabs pick by a value a box sends (language-file keys), kept here so that the keys' test sees them.
 
 // A grid item's status; anything else is shown as the box wrote it.
@@ -40,6 +43,15 @@ export const JOURNAL_WORDS = {
 	queue_cancelled: 'Waiting ReCasaOS update cancelled',
 	queue_expired: 'Waiting ReCasaOS update dropped, the box stayed away too long',
 	queue_failed: 'Waiting ReCasaOS update given up, the box came back but did not take it',
+	swarm_on: 'Cluster turned on',
+	swarm_off: 'Cluster turned off',
+	swarm_join: 'Joined the cluster',
+	swarm_removed: 'Removed from the cluster',
+	swarm_left: 'Left the cluster',
+	swarm_told_leave: 'Told to leave the cluster',
+	swarm_role: 'Role in the cluster: {role}',
+	swarm_labels: 'Cluster labels changed',
+	swarm_leave_failed: 'Could not leave the cluster when it was turned off',
 	unknown: 'Something happened',
 }
 
@@ -70,6 +82,8 @@ export const ACTION_WORDS = {
 }
 
 export const FLEET_WORDS = [
+	...SWARM_WORDS,
+	...SERVICE_WORDS,
 	...Object.values(STATE_WORDS),
 	...Object.values(VM_STATE_WORDS),
 	...Object.values(AUTO_WORDS),

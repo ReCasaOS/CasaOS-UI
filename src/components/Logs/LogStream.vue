@@ -781,7 +781,7 @@ $hues: #e6194b, #3cb44b, #c9a300, #4363d8, #f58231, #911eb4, #1fa8b8, #d03fd0, #
 	padding: 0.25rem 0.75rem;
 	border: 0;
 	border-radius: 1rem;
-	color: #fff;
+	color: var(--casa-on-accent);
 	background: var(--casa-primary, #3273dc);
 	box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
 	cursor: pointer;

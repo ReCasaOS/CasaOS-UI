@@ -54,6 +54,11 @@ describe('the Task Manager\'s processes', () => {
 		expect(groups[0].rows.find(row => row.name === 'jellyfin').busy).toBe('restarting')
 	})
 
+	it('says a recreated app is being recreated', () => {
+		const [apps] = processGroups({ items, apps: [jellyfin, immich, beszel, files], cores: 4, restarting: new Set(['jellyfin']), recreating: new Set(['jellyfin']) })
+		expect(apps.rows.find(row => row.name === 'jellyfin').busy).toBe('recreating')
+	})
+
 	it('sorts by a figure with the rows that have none last, and by name', () => {
 		const rows = groups[0].rows
 		expect(sortRows(rows, { key: 'memory', dir: -1 }).map(row => row.name)).toEqual(['immich', 'jellyfin', 'beszel'])
