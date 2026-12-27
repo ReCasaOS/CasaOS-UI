@@ -386,6 +386,14 @@
     max-width: 100%;
 }
 
+// On a phone 100vh is taller than what shows under the browser's bar, so the end of a long window was
+// past the screen and no scroll reached it (CasaOS#420). `html` outweighs the other `.modal-card` rules only.
+@media screen and (max-width: 768px) {
+    html .modal-card {
+        max-height: 100dvh;
+    }
+}
+
 .terminal-modal {
     .close-container {
         position: absolute;

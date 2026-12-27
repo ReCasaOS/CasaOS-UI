@@ -3038,3 +3038,13 @@ describe('the system update button and the last run', () => {
 		expect(w.text()).not.toContain('Finished')
 	})
 })
+
+describe('closing the window on a phone (CasaOS#420)', () => {
+	it('has a close button the keyboard reaches, with its name', async () => {
+		const w = await open({})
+		const close = w.find('button.close-button')
+		expect(close.attributes('aria-label')).toBe('Close')
+		await close.trigger('click')
+		expect(w.emitted('close')).toHaveLength(1)
+	})
+})

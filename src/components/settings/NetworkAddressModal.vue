@@ -5,7 +5,9 @@
 			<div class="_text">
 				<h3 class="title is-header">{{ $t('IP address') }}</h3>
 			</div>
-			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close')" />
+			<button :aria-label="$t('Close')" class="close-button" type="button" @click="$emit('close')">
+				<b-icon icon="close-outline" pack="casa" />
+			</button>
 		</header>
 
 		<section class="modal-card-body">

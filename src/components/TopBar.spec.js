@@ -1710,3 +1710,11 @@ describe('what Desktop mode asks of the bar it covers', () => {
 		}
 	})
 })
+
+describe('closing the Settings menu on a phone (CasaOS#420)', () => {
+	it('has a close button with its name, shown below the desktop width', () => {
+		expect(source).toMatch(/<button :aria-label="\$t\('Close'\)" class="close-button _settings-close" type="button" @click="\$refs\.settingsDrop\.toggle\(\)">/)
+		expect(source).toMatch(/\._settings-close\.close-button \{\s*display: none;/)
+		expect(source).toMatch(/\._settings-head \._settings-close \{\s*display: flex;/)
+	})
+})

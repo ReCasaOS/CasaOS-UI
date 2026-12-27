@@ -10,7 +10,9 @@
 			<span v-if="isUpdating" class="_chip is-info">{{ $t('In progress') }}</span>
 			<span v-else-if="newVersion && !logOnly" class="_chip is-info">{{ newVersion }}</span>
 			<span v-else-if="logFailed" class="_chip is-bad">{{ $t('Failed') }}</span>
-			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close');" />
+			<button :aria-label="$t('Close')" class="close-button" type="button" @click="$emit('close')">
+				<b-icon icon="close-outline" pack="casa" />
+			</button>
 		</header>
 		<!-- Modal-Card Header End -->
 		<!-- Modal-Card Body Start -->
