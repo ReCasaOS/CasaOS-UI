@@ -27,7 +27,7 @@
 				<template v-if="model.ordered.length">
 					<h3>{{ $t('Rows') }}</h3>
 					<div v-for="(row, index) in ordered" :key="row.id" class="line">
-						<label><input :checked="!draft.hidden?.includes(row.id)" :disabled="!draft.hidden?.includes(row.id) && ordered.length - (draft.hidden?.length || 0) <= 1" type="checkbox" @change="toggle(row.id)"> {{ row.label }}</label>
+						<label><input :checked="!draft.hidden?.includes(row.id)" :disabled="!draft.hidden?.includes(row.id) && ordered.length - hiddenIds.length <= 1" type="checkbox" @change="toggle(row.id)"> {{ row.label }}</label>
 						<span>{{ row.value }}</span>
 						<button :aria-label="$t('Move up')" :disabled="!index" type="button" @click="move(index, -1)">↑</button>
 						<button :aria-label="$t('Move down')" :disabled="index === ordered.length - 1" type="button" @click="move(index, 1)">↓</button>
@@ -70,6 +70,10 @@ export default {
 		},
 		ordered() {
 			return this.model.ordered.filter(row => this.model.unique.includes(row))
+		},
+		// Hidden rows the API no longer delivers must not shrink the visible count.
+		hiddenIds() {
+			return (this.draft.hidden || []).filter(id => this.ordered.some(row => row.id === id))
 		},
 	},
 	methods: {

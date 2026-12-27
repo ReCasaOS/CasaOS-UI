@@ -29,3 +29,20 @@ it('shows a status alongside the first value and opens all rows without launchin
 	expect(wrapper.get('dialog').element.open).toBe(false)
 	wrapper.unmount()
 })
+
+it('shows the omitted row count of a widget with more rows in the details dialog', async () => {
+	const card = { title: 'Speed', rows: [{ label: 'Down', value: '81 Mbps' }], more: 2 }
+	const group = { widgets: [{ name: 'custom:aaaaaaaa' }], view: 'detail' }
+	const wrapper = mount(AppReadingButton, {
+		props: { group, title: 'MySpeed' },
+		attachTo: document.body,
+		global: {
+			mocks: { $t: key => key },
+			stubs: { ModuleCard: { data: () => ({ card }), template: '<slot :card="card" />' } },
+		},
+	})
+	await wrapper.vm.$nextTick()
+	await wrapper.get('.pill').trigger('click')
+	expect(wrapper.get('dialog').text()).toContain('+2')
+	wrapper.unmount()
+})

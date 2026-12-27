@@ -35,6 +35,7 @@
 								<progress v-if="group.view === 'detail' && typeof row.bar === 'number'" :aria-label="row.label" :value="row.bar" max="100"></progress>
 							</div>
 						</dl>
+						<p v-if="card?.more > 0 && state !== 'unavailable'" class="omitted">+{{ card.more }}</p>
 						<a v-if="card?.link" :href="card.link.url" target="_blank" rel="noopener noreferrer">{{ card.link.label }}</a>
 					</template>
 				</ModuleCard>
@@ -153,6 +154,7 @@ header strong, dd, a { color: #99f6e4; }
 header button { width: 44px; height: 44px; border-radius: 50%; border: none; background: #ffffff19; color: white; font-size: 24px; }
 section { border-top: 1px solid #ffffff29; margin-top: 12px; padding-top: 12px; }
 dl > div { padding: 8px 0; }
+.omitted { color: #99f6e4; font-size: 11px; margin: 4px 0 0; }
 .compact dl > div { padding: 2px 0; }
 progress { width: 100%; height: 5px; accent-color: #5eead4; }
 @media (max-width: 767px) {

@@ -43,3 +43,17 @@ it('only clears individual layout exceptions when explicitly requested', async (
 	expect(wrapper.emitted('save')[0]).toEqual([initial, true])
 	wrapper.unmount()
 })
+
+it('keeps rows editable when a hidden id is stale and no longer delivered by the API', async () => {
+	const name = 'custom:aaaaaaaa'
+	const cards = new Map([[name, { rows: [{ label: 'A', value: '1' }, { label: 'B', value: '2' }] }]])
+	const group = { widgets: [{ name }], own: { hidden: [JSON.stringify([name, 'Gone'])] } }
+	const wrapper = mount(ReadingSettings, { props: { group, title: 'Speed', cards, defaults: initial }, global, attachTo: document.body })
+	wrapper.vm.open()
+	await wrapper.vm.$nextTick()
+	const lines = wrapper.findAll('.line')
+	expect(lines).toHaveLength(2)
+	for (const line of lines)
+		expect(line.get('input').element.disabled).toBe(false)
+	wrapper.unmount()
+})
