@@ -842,6 +842,10 @@ export default {
 				props: { folderOnly: true, roots, lazyRoots: true, start: this.startup.directory || this.loadedDirectory || this.rootPath },
 				events: {
 					select: (directory) => {
+						// Buefy 3.1.0 binds events to the child component only, so the
+						// programmatic close() below does not fire events.close: reset the
+						// paste guard explicitly here.
+						this.isModalOpen = false
 						modal.close()
 						if (sameAccount(this.$store, username) && !this.isUnmounted)
 							this.changeStartup('custom', directory)
@@ -849,6 +853,11 @@ export default {
 					close: () => {
 						this.isModalOpen = false
 					},
+				},
+				// escape/x/outside cancel through the wrapper's cancelCallback, which forwards
+				// to onCancel; events.close never fires on those paths either.
+				onCancel: () => {
+					this.isModalOpen = false
 				},
 			})
 		},

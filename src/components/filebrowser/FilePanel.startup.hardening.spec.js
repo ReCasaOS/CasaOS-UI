@@ -52,7 +52,10 @@ function picker(vm) {
 		modal: {
 			open: vi.fn((opts) => {
 				options = opts
-				return { close: vi.fn(() => opts.events.close?.()) }
+				// Buefy 3.1.0: events are bound to the child component only (Modal.vue v-on="events"),
+				// so a programmatic close() does NOT fire events.close; escape/x/outside cancel via
+				// the wrapper's cancelCallback, which forwards to opts.onCancel.
+				return { close: vi.fn(() => {}) }
 			}),
 		},
 	}
@@ -72,7 +75,9 @@ describe('files startup directory hardening (PR #499 review)', () => {
 		const vm = panel('anna', {})
 		const options = picker(vm)
 		expect(vm.isModalOpen).toBe(true)
-		options.events.close()
+		// Buefy 3.1.0: escape/x/outside run through the programmatic wrapper's cancelCallback
+		// (forwarded as onCancel), not through events.close — the guard must reset on that path.
+		options.onCancel?.('escape')
 		expect(vm.isModalOpen).toBe(false)
 	})
 
