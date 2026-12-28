@@ -18,6 +18,7 @@ const newToken = config => answer(config, { success: 200, data: { access_token: 
 let instance
 let adapter
 let startSession
+let clearSession
 
 function outcome(call) {
 	return Promise.race([
@@ -30,7 +31,7 @@ const urls = () => adapter.mock.calls.map(c => c[0].url)
 
 beforeEach(async () => {
 	vi.resetModules()
-	;({ startSession } = await import('./session.js'))
+	;({ startSession, clearSession } = await import('./session.js'))
 	replace.mockClear()
 	localStorage.setItem('access_token', 'a1')
 	localStorage.setItem('refresh_token', 'r1')
@@ -62,5 +63,24 @@ describe('an account change between send and 401', () => {
 
 		expect(await outcome(instance.get('/v1/sys/hardware'))).toBe('answered')
 		expect(urls()).toEqual(['/v1/sys/hardware', '/v1/users/refresh', '/v1/sys/hardware'])
+	})
+})
+
+describe('a sign-out between send and 401', () => {
+	it('fails the call instead of refreshing it for the next session', async () => {
+		adapter.mockImplementationOnce((config) => {
+			// a sign-out moves the mark too: clearSession is what the logout route runs
+			// (router/index.js); a sign-out in another tab reaches this page through the
+			// storage listener on token removal, which moves the mark the same way
+			clearSession()
+			return refused(config)
+		})
+
+		expect(await outcome(instance.get('/v1/sys/hardware'))).toBe('failed')
+		// no refresh of the session that ended, and no replay of this call
+		expect(urls()).toEqual(['/v1/sys/hardware'])
+		expect(replace).not.toHaveBeenCalled()
+		expect(localStorage.getItem('access_token')).toBe(null)
+		expect(localStorage.getItem('refresh_token')).toBe(null)
 	})
 })
