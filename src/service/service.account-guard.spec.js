@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// A call that left with one account's tokens must not be refreshed and replayed for the
-// account that signed in meanwhile: the 401 handler compares the stored session against
-// the one the request was sent with (__sentAccessToken/__sentRefreshToken).
+// A call that left with one session must not be refreshed and replayed for the
+// session that signed in meanwhile: the 401 handler compares the session mark it
+// recorded at send time (__sentSessionMark) against the current one. A sign-in
+// moves the mark — here via startSession, in another tab of the device via the
+// storage listener on session_gen (session.js).
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }))
 vi.mock('@/router', () => ({ default: { replace } }))
 vi.mock('@/store', () => ({ default: { commit() {} } }))
@@ -15,6 +17,7 @@ const newToken = config => answer(config, { success: 200, data: { access_token: 
 
 let instance
 let adapter
+let startSession
 
 function outcome(call) {
 	return Promise.race([
@@ -27,6 +30,7 @@ const urls = () => adapter.mock.calls.map(c => c[0].url)
 
 beforeEach(async () => {
 	vi.resetModules()
+	;({ startSession } = await import('./session.js'))
 	replace.mockClear()
 	localStorage.setItem('access_token', 'a1')
 	localStorage.setItem('refresh_token', 'r1')
@@ -38,9 +42,11 @@ beforeEach(async () => {
 describe('an account change between send and 401', () => {
 	it('fails the call instead of refreshing and replaying it for the next account', async () => {
 		adapter.mockImplementationOnce((config) => {
-			// another tab signs in as a different account while this call is on its way
-			localStorage.setItem('access_token', 'a2')
-			localStorage.setItem('refresh_token', 'r2')
+			// another tab signs in as a different account while this call is on its way:
+			// startSession is what a sign-in runs; this page would learn of a sign-in in
+			// another tab through the storage listener on session_gen, which moves the
+			// mark the same way
+			startSession({ access_token: 'a2', refresh_token: 'r2', expires_at: 1 }, { name: 'other' }, true)
 			return refused(config)
 		})
 
