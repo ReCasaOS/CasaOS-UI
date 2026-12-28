@@ -45,7 +45,7 @@
 									<b-button size="is-small" :disabled="startupSaving" :aria-pressed="startup.mode === 'last'" @click="changeStartup('last')">{{ $t('Last opened directory') }}</b-button>
 								</div>
 								<p v-if="startupFallback" class="is-size-7" role="status">{{ $t('Startup directory unavailable') }}</p>
-								<p v-if="startupError" class="has-text-danger is-size-7" role="alert">{{ $t('Could not save Files settings') }}</p>
+								<p v-if="startupError || lastWriteError" class="has-text-danger is-size-7" role="alert">{{ $t('Could not save Files settings') }}</p>
 							</details>
 
 							<!-- Mounted Start: the drives of the box, the owner's -->
@@ -331,7 +331,7 @@ import ShareListPage from './shared/ShareListPage.vue'
 import MountList from './sidebar/MountList.vue'
 
 import TreeList from './sidebar/TreeList.vue'
-import { DEFAULT_STARTUP, FILES_CONFIG, LAST_DIRECTORY, readSetting, sameAccount, saveStartup, startupChoice, validDirectory, writeSetting } from './startupDirectory.js'
+import { DEFAULT_STARTUP, FILES_CONFIG, LAST_DIRECTORY, pendingLastDirectoryWrite, readSetting, registerLastDirectoryWrite, releaseLastDirectoryWrite, sameAccount, saveStartup, startupChoice, validDirectory, writeSetting } from './startupDirectory.js'
 import TrashEntryButton from './trash/TrashEntryButton.vue'
 import { cancelUploads } from './uploader/common/cancel'
 import UploaderList from './uploader/components/list.vue'
@@ -400,6 +400,8 @@ export default {
 			startupLoaded: false,
 			startupSaving: false,
 			startupError: false,
+			// a last-directory write failed; cleared by the next successful one, without touching startupError
+			lastWriteError: false,
 			startupAccount: '',
 			lastDirectory: '',
 			loadedDirectory: '',
@@ -733,6 +735,7 @@ export default {
 			this.startup = { ...DEFAULT_STARTUP }
 			this.lastDirectory = ''
 			this.startupError = false
+			this.lastWriteError = false
 			this.startupFallback = false
 			const signedIn = sameAccount(this.$store, username)
 			if (username && !signedIn)
@@ -756,6 +759,11 @@ export default {
 					this.startup = startupChoice(data)
 					loaded = true
 					if (this.startup.mode === 'last') {
+						// A window closed mid-write leaves its promise registered: wait for it, so the
+						// read below sees the value the closed panel was going to commit.
+						await pendingLastDirectoryWrite(username)
+						if (!current() || !sameAccount(this.$store, username))
+							return
 						const last = await withTimeout(readSetting(this.$api.users, LAST_DIRECTORY), FILE_ROOTS_TIMEOUT_MS)
 						if (!current() || !sameAccount(this.$store, username))
 							return
@@ -804,9 +812,15 @@ export default {
 				if (current()) {
 					this.startup = choice
 					clearTimeout(this.lastTimer)
-					this.pendingLastDirectory = ''
-					if (mode === 'last' && this.loadedDirectory)
-						this.rememberDirectory(this.loadedDirectory)
+					if (mode === 'last') {
+						// A visit buffered while the mode was not yet resolved counts here too,
+						// not only the folder shown.
+						const visit = this.pendingLastDirectory || this.loadedDirectory
+						this.pendingLastDirectory = ''
+						this.rememberDirectory(visit)
+					} else {
+						this.pendingLastDirectory = ''
+					}
 				}
 			} catch {
 				if (current())
@@ -819,24 +833,37 @@ export default {
 		chooseStartupDirectory() {
 			const roots = this.accountFolders ? this.accountFolders.folders : this.fileRoots.length ? this.fileRoots : [this.rootPath, '/media', '/']
 			const username = this.startupAccount
+			// the picker is a modal like the others: while it is open, paste must not reach the panel behind
+			this.isModalOpen = true
 			const modal = this.$buefy.modal.open({
 				component: PathPicker,
 				hasModalCard: true,
 				trapFocus: true,
 				props: { folderOnly: true, roots, lazyRoots: true, start: this.startup.directory || this.loadedDirectory || this.rootPath },
-				events: { select: (directory) => {
-					modal.close()
-					if (sameAccount(this.$store, username) && !this.isUnmounted)
-						this.changeStartup('custom', directory)
-				} },
+				events: {
+					select: (directory) => {
+						modal.close()
+						if (sameAccount(this.$store, username) && !this.isUnmounted)
+							this.changeStartup('custom', directory)
+					},
+					close: () => {
+						this.isModalOpen = false
+					},
+				},
 			})
 		},
 
 		rememberDirectory(path) {
-			if (this.startup?.mode !== 'last' || !validDirectory(path))
+			if (!validDirectory(path))
 				return
 			clearTimeout(this.lastTimer)
 			this.pendingLastDirectory = ''
+			if (this.startup?.mode !== 'last') {
+				// Buffer the visit even while the mode is not resolved (or an older service
+				// left it at default); nothing is sent to the server until the mode is 'last'.
+				this.pendingLastDirectory = path
+				return
+			}
 			if (path === this.lastDirectory && !this.lastWriting)
 				return
 			this.pendingLastDirectory = path
@@ -848,7 +875,7 @@ export default {
 		flushLastOnPageHide() {
 			const path = this.pendingLastDirectory
 			const token = currentToken()
-			if (!path || !token || !sameAccount(this.$store, this.startupAccount))
+			if (!path || !token || !sameAccount(this.$store, this.startupAccount) || this.startup?.mode !== 'last')
 				return
 			if (this.lastWriting) {
 				this.flushLastDirectory()
@@ -869,7 +896,9 @@ export default {
 			const path = this.pendingLastDirectory
 			this.pendingLastDirectory = ''
 			const username = this.startupAccount
-			if (!path || !sameAccount(this.$store, username))
+			// A visit buffered while the mode was not 'last' is dropped here, not sent: only
+			// the 'last' mode persists the directory.
+			if (!path || this.startup?.mode !== 'last' || !sameAccount(this.$store, username))
 				return this.lastWrite
 			// Flush on close and serialize saves in this panel. Across devices the last completed write wins.
 			this.lastWriting = true
@@ -878,15 +907,22 @@ export default {
 					return
 				try {
 					await writeSetting(this.$api.users, LAST_DIRECTORY, path)
-					if (!this.isUnmounted && sameAccount(this.$store, username))
+					// The ack survives the close: it is a local field, and a later flush must
+					// deduplicate against the last committed value, not a stale one.
+					if (sameAccount(this.$store, username)) {
 						this.lastDirectory = path
+						this.lastWriteError = false
+					}
 				} catch {
 					if (!this.isUnmounted && sameAccount(this.$store, username))
-						this.startupError = true
+						this.lastWriteError = true
 				}
 			})
+			// Registered for the account: a panel opened after this one closes mid-write waits for it.
+			registerLastDirectoryWrite(username, write)
 			this.lastWrite = write
 			write.finally(() => {
+				releaseLastDirectoryWrite(username, write)
 				if (this.lastWrite === write)
 					this.lastWriting = false
 			})

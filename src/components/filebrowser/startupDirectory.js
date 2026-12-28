@@ -33,6 +33,27 @@ export async function writeSetting(users, key, value) {
 		throw new Error('Account settings unavailable')
 }
 
+// A write that outlives its panel: a window closed mid-write leaves the promise here, and a
+// fresh panel for the same account waits for it before reading, so it sees the committed value
+// instead of the one from before the write. Keyed by account: nobody waits across accounts.
+const lastDirectoryWrites = new Map()
+
+export function registerLastDirectoryWrite(username, write) {
+	if (username)
+		lastDirectoryWrites.set(username, write)
+	return write
+}
+
+export function releaseLastDirectoryWrite(username, write) {
+	if (username && lastDirectoryWrites.get(username) === write)
+		lastDirectoryWrites.delete(username)
+}
+
+export function pendingLastDirectoryWrite(username) {
+	const write = username ? lastDirectoryWrites.get(username) : null
+	return write ? write.catch(() => {}) : Promise.resolve()
+}
+
 // A fresh read preserves fields added by future versions. A failed or malformed read must not be overwritten.
 export async function saveStartup(users, choice, stillSignedIn) {
 	const stored = await readSetting(users, FILES_CONFIG)

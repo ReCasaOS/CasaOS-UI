@@ -34,6 +34,10 @@ instance.interceptors.request.use(
 		const rtoken = localStorage.getItem('refresh_token')
 		if (token) {
 			config.headers.Authorization = token
+			// Which session this call left with: the 401 handler compares against it before
+			// refreshing, so a call of a former account is not replayed for the next one.
+			config.__sentAccessToken = token
+			config.__sentRefreshToken = rtoken
 			store.commit('SET_ACCESS_TOKEN', token)
 			store.commit('SET_REFRESH_TOKEN', rtoken)
 		}
@@ -132,6 +136,12 @@ instance.interceptors.response.use(
 				}
 				return Promise.reject(error)
 			}
+			// Another account signed in between sending this call and its 401: the tokens stored
+			// now belong to the next account. Refreshing and replaying would commit this call's
+			// body against the next account's storage, so fail it instead.
+			const sentAccess = originalConfig.__sentAccessToken
+			if (sentAccess && (localStorage.getItem('access_token') !== sentAccess || localStorage.getItem('refresh_token') !== originalConfig.__sentRefreshToken))
+				return Promise.reject(error)
 			// Access Token was expired
 			if (!isRefreshing) {
 				isRefreshing = true
