@@ -25,6 +25,19 @@ const mutations = {
 		localStorage.setItem(APP_LAUNCH_EXCEPTIONS_KEY, JSON.stringify(val))
 	},
 
+	SET_HIDDEN_DRIVES(state, ids) {
+		state.hiddenDrives = ids
+	},
+
+	SET_DRIVE_NAMES(state, names) {
+		state.driveNames = names
+	},
+
+	// whether this account's choices about its drives were read from the box: no write goes out before
+	SET_DRIVE_CHOICES_READ(state, read) {
+		state.drivesRead = read
+	},
+
 	// the network card the dashboard follows (CasaOS#291), '' for Automatic: this browser's copy
 	SET_NETWORK_INTERFACE(state, val) {
 		state.networkInterface = val
@@ -75,6 +88,10 @@ const mutations = {
 		state.dashboardStyle = 'classic'
 		// forgotten in the browser by forgetDesktop, and here for a sign-in without a reload
 		state.desktopScene = ''
+		// the next account's drive choices are its own: none of this one's are kept or written into its storage
+		state.hiddenDrives = []
+		state.driveNames = {}
+		state.drivesRead = false
 	},
 
 	SET_INIT_KEY(state, key) {
@@ -93,6 +110,10 @@ const mutations = {
 	SET_LOGIN_STYLE(state, style) {
 		state.loginStyle = LOGIN_STYLES.includes(style) ? style : 'classic'
 		cacheLoginStyle(state.loginStyle)
+	},
+
+	SET_SESSION_ENDS_WITH_BROWSER(state, on) {
+		state.sessionEndsWithBrowser = on === true
 	},
 
 	SET_NEED_INITIALIZATION(state, need) {

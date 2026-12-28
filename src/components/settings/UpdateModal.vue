@@ -10,11 +10,23 @@
 			<span v-if="isUpdating" class="_chip is-info">{{ $t('In progress') }}</span>
 			<span v-else-if="newVersion && !logOnly" class="_chip is-info">{{ newVersion }}</span>
 			<span v-else-if="logFailed" class="_chip is-bad">{{ $t('Failed') }}</span>
-			<b-icon class="close-button" icon="close-outline" pack="casa" @click="$emit('close');" />
+			<button :aria-label="$t('Close')" class="close-button" type="button" @click="$emit('close')">
+				<b-icon icon="close-outline" pack="casa" />
+			</button>
 		</header>
 		<!-- Modal-Card Header End -->
 		<!-- Modal-Card Body Start -->
 		<section class="modal-card-body ">
+			<!-- the download servers, checked when the window opens (CasaOS#317): told, never in the way of the update, and kept above the log once it runs -->
+			<p v-if="!logOnly && netChecking" class="net-check is-size-7 _has-text-gray mb-3">{{ $t('Checking the download servers…') }}</p>
+			<p v-else-if="!logOnly && netCheck" class="net-check is-size-7 mb-3" :class="netLine.class" role="status">
+				{{ netLine.text }}<template v-if="netCheck.reason"> ({{ netCheck.reason }})</template>
+				<a v-if="netCheck.status !== 'ok' && !isUpdating" class="ml-1" href="#" @click.prevent="checkNetwork">{{ $t('Check again') }}</a>
+			</p>
+			<p v-else-if="!logOnly && netFailed" class="net-check is-size-7 _has-text-gray mb-3" role="status">
+				{{ $t('The download servers could not be checked.') }}
+				<a v-if="!isUpdating" class="ml-1" href="#" @click.prevent="checkNetwork">{{ $t('Check again') }}</a>
+			</p>
 			<section class="settings-card has-anatomy">
 				<div v-if="!isUpdating && !logOnly" class="_head">
 					<p class="_name _text">{{ $t('What changes') }}</p>
@@ -35,7 +47,11 @@
 		<footer class="modal-card-foot is-justify-content-flex-end">
 			<!-- read-only, on the log: one neutral way out -->
 			<b-button v-if="logOnly" :label="$t('Close')" rounded @click="$emit('close')" />
-			<b-button v-else :label="$t('Upgrade Now')" :loading="isUpdating" rounded type="is-primary" @click="updateSystem" />
+			<template v-else>
+				<!-- the update is neither held back for it nor started by it -->
+				<b-button v-if="backupTo && !isUpdating" class="mr-auto" :label="$t('Back up this box now')" rounded @click="backupBox" />
+				<b-button :label="netCheck && netCheck.status !== 'ok' ? $t('Update anyway') : $t('Upgrade Now')" :loading="isUpdating" rounded type="is-primary" @click="updateSystem" />
+			</template>
 		</footer>
 		<!-- Modal-Card Footer End -->
 	</div>
@@ -44,6 +60,8 @@
 <script>
 import escape from 'lodash/escape'
 import { marked } from 'marked'
+import { defineAsyncComponent } from 'vue'
+import { backupTarget, backupTile } from '@/components/dashboard/healthTiles'
 
 export default {
 	props: {
@@ -76,9 +94,19 @@ export default {
 			markdown: ``,
 			updateLogs: ``,
 			noteTab: 0,
+			// the destination the box backup goes to; '' when none is set up (or an older box), and the button stays out
+			backupTo: '',
+			// the core's check of the download servers; null when not done, or a core without it
+			netCheck: null,
+			netChecking: false,
+			netFailed: false,
 		}
 	},
 	mounted() {
+		if (!this.logOnly) {
+			this.readBackupTarget()
+			this.checkNetwork()
+		}
 		if (this.logOnly) {
 			this.$api.file.getContent(`/var/log/casaos/upgrade.log`).then((res) => {
 				this.updateLogs = res.data.data
@@ -124,6 +152,13 @@ export default {
 			tabs[0].tokens.unshift(...lead)
 			return { tabs: tabs.map(tab => ({ label: tab.label, html: marked.parser(tab.tokens) })), older }
 		},
+		netLine() {
+			return {
+				ok: { class: 'has-text-success-on-scheme', text: this.$t('The download servers answer.') },
+				slow: { class: 'has-text-warning-on-scheme', text: this.$t('The download servers are slow: the update may take a long time.') },
+				unreachable: { class: 'has-text-danger-on-scheme', text: this.$t('The download servers do not answer: the update would fail now.') },
+			}[this.netCheck?.status] ?? { class: '', text: '' }
+		},
 		// the log of an update that failed ends on the installer's own words for it
 		logFailed() {
 			return this.logOnly && this.updateLogText.includes('CasaOS upgrade failed')
@@ -148,6 +183,63 @@ export default {
 		},
 	},
 	methods: {
+		// where the last backup went, else the first destination, as the dashboard's Back up does
+		async readBackupTarget() {
+			try {
+				const [destinations, runs] = await Promise.all([this.$api.backup.getDestinations(), this.$api.backup.getRuns()])
+				this.backupTo = backupTarget(destinations.data.data || [], backupTile(runs.data.data || []).destination)
+			} catch {
+				this.backupTo = ''
+			}
+		},
+		// an older core has no check (400 or 404): no line, the window as before. Any other failure
+		// (the 60 s timeout of a slow network, a 5xx, no answer) is said, not hidden
+		async checkNetwork() {
+			this.netChecking = true
+			this.netFailed = false
+			try {
+				const res = await this.$api.sys.checkUpdateNetwork()
+				const result = res.data.data
+				const known = ['ok', 'slow', 'unreachable'].includes(result?.status)
+				this.netCheck = known ? result : null
+				this.netFailed = !known
+			} catch (error) {
+				this.netCheck = null
+				this.netFailed = ![400, 404].includes(error?.response?.status)
+			} finally {
+				this.netChecking = false
+			}
+		},
+		// the box itself, said first: the services holding its files are stopped for the copy. Its progress is the Backups dialog's.
+		backupBox() {
+			const name = this.backupTo
+			this.$buefy.dialog.confirm({
+				title: this.$t('Back up this box to {name}?', { name }),
+				message: this.$t('The services holding its files are stopped for the length of the copy, so the dashboard is unreachable for a few seconds. The backup shows in History as "This box".'),
+				confirmText: this.$t('Back up'),
+				cancelText: this.$t('Cancel'),
+				onConfirm: async () => {
+					try {
+						await this.$api.backup.backupSystem(name, true)
+					} catch (error) {
+						const detail = error?.response?.data?.message
+						this.$buefy.toast.open({ message: escape(detail || error.message), type: 'is-danger', duration: 6000 })
+						return
+					}
+					this.$buefy.toast.open({ message: this.$t('Backup of this box started.'), type: 'is-success', duration: 5000 })
+					this.$buefy.modal.open({
+						component: defineAsyncComponent(() => import('@/components/settings/BackupDestinations.vue')),
+						props: { initialTab: 'running' },
+						hasModalCard: true,
+						customClass: 'backup-modal',
+						trapFocus: true,
+						canCancel: ['escape'],
+						scroll: 'keep',
+						animation: 'zoom-in',
+					})
+				},
+			})
+		},
 		/**
 		 * @description: Update System Version and check update state
 		 * @return {*} void

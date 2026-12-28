@@ -76,6 +76,16 @@ const updates = {
 		return api.put(`${PREFIX}/update-without-copy/${encodeURIComponent(app)}`, { on })
 	},
 
+	// what the app's update would fix, as last checked (owner only); an older box answers 400
+	updateCheck(app) {
+		return api.get(`${PREFIX}/update-check/${encodeURIComponent(app)}`)
+	},
+
+	// 202: the box downloads the update's images and compares them, installing nothing; 409 when the app is busy
+	startUpdateCheck(app) {
+		return api.post(`${PREFIX}/update-check/${encodeURIComponent(app)}`)
+	},
+
 	setAutoUpdate(id, enabled) {
 		return api.put(`${PREFIX}/compose/${encodeURIComponent(id)}/auto-update`, { enabled })
 	},

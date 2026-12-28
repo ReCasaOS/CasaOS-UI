@@ -30,11 +30,26 @@ const urls = () => adapter.mock.calls.map(c => c[0].url)
 beforeEach(async () => {
 	vi.resetModules()
 	replace.mockClear()
+	sessionStorage.clear()
 	localStorage.setItem('access_token', 'old')
 	localStorage.setItem('refresh_token', 'r0')
 	instance = (await import('./service.js')).instance
 	adapter = vi.fn(fine)
 	instance.defaults.adapter = adapter
+})
+
+describe('a session not kept on this device', () => {
+	it('refreshes in the tab and writes nothing to the device', async () => {
+		localStorage.clear()
+		sessionStorage.setItem('access_token', 'old')
+		sessionStorage.setItem('refresh_token', 'r0')
+		adapter.mockImplementationOnce(refused).mockImplementationOnce(newToken)
+
+		expect(await outcome(instance.get('/v1/sys/hardware'))).toBe('answered')
+		expect(sessionStorage.getItem('access_token')).toBe('new')
+		expect(sessionStorage.getItem('refresh_token')).toBe('r1')
+		expect(localStorage.length).toBe(0)
+	})
 })
 
 describe('a session whose refresh token is refused', () => {

@@ -21,6 +21,7 @@ import FleetModal from './settings/FleetModal.vue'
 import LogsSettingsModal from './settings/LogsSettingsModal.vue'
 import ModulesModal from './settings/ModulesModal.vue'
 import MonitorsModal from './settings/MonitorsModal.vue'
+import NetworkAddressModal from './settings/NetworkAddressModal.vue'
 import OsSupportModal from './settings/OsSupportModal.vue'
 import RegistriesModal from './settings/RegistriesModal.vue'
 import RemoteAccessModal from './settings/RemoteAccessModal.vue'
@@ -123,6 +124,7 @@ describe('the anonymous statistics switch', () => {
 			checkVersion: vi.fn(),
 			getUserInfo: vi.fn(),
 			getUsbStatus: vi.fn(),
+			getFilesOwner: vi.fn(),
 			getHardwareInfo: vi.fn(),
 			getAutoUpdate: vi.fn(),
 			getAlerts: vi.fn(),
@@ -329,6 +331,7 @@ describe('the automatic update row', () => {
 			getUserInfo: vi.fn(),
 			getUsbStatus: vi.fn(),
 			getTelemetry: vi.fn(),
+			getFilesOwner: vi.fn(),
 			getAutoHeal: vi.fn(),
 			getHardwareInfo: vi.fn(),
 			onTelemetryChanged: vi.fn(),
@@ -560,6 +563,7 @@ describe('the alerts row', () => {
 			getUserInfo: vi.fn(),
 			getUsbStatus: vi.fn(),
 			getTelemetry: vi.fn(),
+			getFilesOwner: vi.fn(),
 			getAutoUpdate: vi.fn(),
 			getHardwareInfo: vi.fn(),
 			onTelemetryChanged: vi.fn(),
@@ -728,6 +732,7 @@ describe('the modules row', () => {
 			getUserInfo: vi.fn(),
 			getUsbStatus: vi.fn(),
 			getTelemetry: vi.fn(),
+			getFilesOwner: vi.fn(),
 			getAutoUpdate: vi.fn(),
 			getHardwareInfo: vi.fn(),
 			onTelemetryChanged: vi.fn(),
@@ -800,7 +805,7 @@ describe('the system support badge', () => {
 					$t: key => key,
 					$te: () => true,
 					$i18n: { locale: 'en_us' },
-					$api: { sys, sync: { getTasks: never } },
+					$api: { sys, sync: { getTasks: never }, file: { getOwner: never } },
 					$EventBus: createEventBus(),
 					$messageBus: () => {},
 					$buefy: { modal: { open }, toast: { open: toast } },
@@ -1073,6 +1078,7 @@ describe('the fleet row', () => {
 			getUserInfo: vi.fn(),
 			getUsbStatus: vi.fn(),
 			getTelemetry: vi.fn(),
+			getFilesOwner: vi.fn(),
 			getAutoUpdate: vi.fn(),
 			getHardwareInfo: vi.fn(),
 			onTelemetryChanged: vi.fn(),
@@ -1146,7 +1152,7 @@ describe('the logs row', () => {
 
 	it('asks when the bar mounts', () => {
 		const vm = { $EventBus: createEventBus() }
-		for (const name of ['getAlerts', 'getFeeds', 'getWeather', 'getMonitors', 'getRegistries', 'getLogs', 'getModules', 'getFleet', 'getSync', 'getOs', 'checkVersion', 'getUserInfo', 'getUsbStatus', 'getTelemetry', 'getAutoUpdate', 'getHardwareInfo', 'onTelemetryChanged'])
+		for (const name of ['getAlerts', 'getFeeds', 'getWeather', 'getMonitors', 'getRegistries', 'getLogs', 'getModules', 'getFleet', 'getSync', 'getOs', 'checkVersion', 'getUserInfo', 'getUsbStatus', 'getTelemetry', 'getFilesOwner', 'getAutoUpdate', 'getHardwareInfo', 'onTelemetryChanged'])
 			vm[name] = vi.fn()
 
 		mountBar(vm)
@@ -1212,6 +1218,54 @@ describe('the new login page switch', () => {
 		expect(vm.$buefy.toast.open).toHaveBeenCalledWith(expect.objectContaining({ message: 'The login page could not be changed', type: 'is-danger' }))
 		expect(vm.$store.commit).not.toHaveBeenCalled()
 		expect(vm.loginBetaSaving).toBe(false)
+	})
+})
+
+// The box can end every session it opens with the browser (CasaOS#394): the admin's, as the box refuses it to the others.
+describe('the switch that ends every session with the browser', () => {
+	function bar(setSessionEndsWithBrowser) {
+		return {
+			sessionEndsWithBrowser: true,
+			sessionEndsWithBrowserSaving: false,
+			$api: { users: { setSessionEndsWithBrowser } },
+			$buefy: { toast: { open: vi.fn() } },
+			$store: { commit: vi.fn() },
+			$t: s => s,
+		}
+	}
+
+	it('sits under the login page switch, for the admin only', () => {
+		const start = source.indexOf('<!-- Session ends with the browser Switch Start')
+		const row = source.slice(start, source.indexOf('<!-- Session ends with the browser Switch End -->'))
+		expect(start).toBeGreaterThan(source.indexOf('<!-- Beta login page Switch End -->'))
+		expect(row).toMatch(/v-if="\$store.getters.isAdmin"/)
+		expect(row).toMatch(/settingsRowOut\('sessionEndsWithBrowser'\)/)
+		expect(row).toMatch(/\$t\("End the session when the browser closes"\)/)
+	})
+
+	it('starts from the store', () => {
+		expect(TopBar.data.call({ $store: { state: { sessionEndsWithBrowser: true } }, getInitLang: () => 'en_us' }).sessionEndsWithBrowser).toBe(true)
+		expect(TopBar.data.call({ $store: { state: {} }, getInitLang: () => 'en_us' }).sessionEndsWithBrowser).toBe(false)
+	})
+
+	it('tells the box, and the store follows', async () => {
+		const set = vi.fn(() => Promise.resolve({ data: { success: 200 } }))
+		const vm = bar(set)
+		await TopBar.methods.setSessionEndsWithBrowser.call(vm, true)
+		expect(set).toHaveBeenCalledWith(true)
+		expect(vm.$store.commit).toHaveBeenCalledWith('SET_SESSION_ENDS_WITH_BROWSER', true)
+		expect(vm.sessionEndsWithBrowserSaving).toBe(false)
+		await TopBar.methods.setSessionEndsWithBrowser.call(vm, false)
+		expect(set).toHaveBeenLastCalledWith(false)
+	})
+
+	it('goes back where it was when the box refuses, and says so', async () => {
+		const vm = bar(() => Promise.reject(new Error('500')))
+		await TopBar.methods.setSessionEndsWithBrowser.call(vm, true)
+		expect(vm.sessionEndsWithBrowser).toBe(false)
+		expect(vm.$buefy.toast.open).toHaveBeenCalledWith(expect.objectContaining({ message: 'The setting could not be changed', type: 'is-danger' }))
+		expect(vm.$store.commit).not.toHaveBeenCalled()
+		expect(vm.sessionEndsWithBrowserSaving).toBe(false)
 	})
 })
 
@@ -1324,6 +1378,15 @@ describe('the domains row of the settings', () => {
 		const open = vi.fn()
 		TopBar.methods.showDomains.call({ $refs: { settingsDrop: { toggle: vi.fn() } }, $buefy: { modal: { open } } })
 		expect(open.mock.calls[0][0]).toMatchObject({ component: DomainsModal, hasModalCard: true, trapFocus: true, canCancel: [], customClass: expect.stringMatching(/^settings-window-\d+ vm-escape-\d+$/) })
+	})
+})
+
+describe('the IP address row of the settings', () => {
+	it('opens the window from the settings menu, for the owner only', () => {
+		const open = vi.fn()
+		TopBar.methods.showNetworkAddress.call({ $refs: { settingsDrop: { toggle: vi.fn() } }, $buefy: { modal: { open } } })
+		expect(open.mock.calls[0][0]).toMatchObject({ component: NetworkAddressModal, hasModalCard: true, trapFocus: true })
+		expect(source).toMatch(/<div v-if="\$store\.getters\.canWrite"\s+class="[^"]*" :class="\{ 'is-out': settingsRowOut\('ipAddress'\) \}">/)
 	})
 })
 
@@ -1518,13 +1581,13 @@ describe('the settings categories', () => {
 		}
 	})
 
-	it('keeps all 42 rows, each in one category', () => {
+	it('keeps all 45 rows, each in one category', () => {
 		// the dashboard style row draws its own (DashboardStyleRow.vue)
 		const rows = panel.match(/class="[^"]*\b_row\b[^"]*"/g)
-		expect(rows).toHaveLength(41)
+		expect(rows).toHaveLength(44)
 		expect(panel).toContain('<DashboardStyleRow')
 		const perCategory = Object.fromEntries(sections.map(({ id }) => [id, (sectionText(id).match(/class="[^"]*\b_row\b[^"]*"/g) ?? []).length]))
-		expect(perCategory).toEqual({ display: 13, system: 7, storage: 2, docker: 7, accounts: 4, monitoring: 3, updates: 5 })
+		expect(perCategory).toEqual({ display: 13, system: 10, storage: 2, docker: 7, accounts: 4, monitoring: 3, updates: 5 })
 	})
 
 	it('shows an account only its own rows of Display', () => {
@@ -1591,7 +1654,7 @@ describe('the settings categories', () => {
 			expect(sectionText(category), id).toContain(binding)
 		}
 		// and no row of the panel is left out of the search
-		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(42)
+		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(45)
 	})
 
 	it('shows every category while searching, and no tab as the open one', () => {
@@ -1645,5 +1708,13 @@ describe('what Desktop mode asks of the bar it covers', () => {
 			await TopBar.methods.openUpdate.call(vm)
 			expect(vm.showUpdateModal).toHaveBeenCalledTimes(found?.need_update ? 1 : 0)
 		}
+	})
+})
+
+describe('closing the Settings menu on a phone (CasaOS#420)', () => {
+	it('has a close button with its name, shown below the desktop width', () => {
+		expect(source).toMatch(/<button :aria-label="\$t\('Close'\)" class="close-button _settings-close" type="button" @click="\$refs\.settingsDrop\.toggle\(\)">/)
+		expect(source).toMatch(/\._settings-close\.close-button \{\s*display: none;/)
+		expect(source).toMatch(/\._settings-head \._settings-close \{\s*display: flex;/)
 	})
 })

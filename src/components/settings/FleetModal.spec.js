@@ -13,7 +13,7 @@ import { readLeaveWarning } from '@/service/publicShare'
 import FleetModal from './FleetModal.vue'
 
 vi.mock('@/assets/lang', async () => ({ default: { en_us: (await import('@/assets/lang/en_US.json')).default } }))
-vi.mock('@/service/fleet', () => ({ OFFICIAL_RELAY: 'https://relay.official.test', fleetApi: { status: vi.fn(), setMaster: vi.fn(), setRelay: vi.fn(), join: vi.fn(), leave: vi.fn(), addBox: vi.fn(), rotateCode: vi.fn() } }))
+vi.mock('@/service/fleet', () => ({ OFFICIAL_RELAY: 'https://relay.official.test', fleetApi: { status: vi.fn(), swarm: vi.fn(() => Promise.reject(Object.assign(new Error('404'), { response: { status: 404 } }))), memberSwarm: vi.fn(() => Promise.reject(Object.assign(new Error('404'), { response: { status: 404 } }))), setMaster: vi.fn(), setRelay: vi.fn(), join: vi.fn(), leave: vi.fn(), addBox: vi.fn(), rotateCode: vi.fn() } }))
 vi.mock('@/service/publicShare', () => ({ readLeaveWarning: vi.fn() }))
 vi.mock('@/components/Fleet/entry', () => ({ forgetFleet: vi.fn(), openFleet: vi.fn() }))
 vi.mock('clipboard-copy', () => ({ default: vi.fn(() => Promise.resolve()) }))
@@ -139,6 +139,25 @@ describe('the Fleet settings', () => {
 		await flushPromises()
 		expect(fleetApi.join).toHaveBeenCalledTimes(1)
 		expect(wrapper.find('textarea').element.value).toBe('ENROL-abc')
+	})
+
+	it('holds Disable back while the cluster is on, and says why', async () => {
+		fleetApi.status.mockReturnValue(answer(MASTER))
+		fleetApi.swarm.mockReturnValueOnce(answer({ on: true, boxes: [] }))
+		await open()
+		expect(button('Disable the master role').attributes('disabled')).toBeDefined()
+		expect(wrapper.text()).toContain('Turn the cluster off on the Fleet page first.')
+	})
+
+	it('holds Disable back when the cluster cannot be read, not on a core before clusters', async () => {
+		fleetApi.status.mockReturnValue(answer(MASTER))
+		fleetApi.swarm.mockReturnValueOnce(refusal(500, 'boom'))
+		await open()
+		expect(button('Disable the master role').attributes('disabled')).toBeDefined()
+		expect(wrapper.text()).toContain('The cluster could not be read, so this stays held back.')
+		wrapper.unmount()
+		await open()
+		expect(button('Disable the master role').attributes('disabled')).toBeUndefined()
 	})
 
 	it('warns that devices go with the master', async () => {

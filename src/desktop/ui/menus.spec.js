@@ -32,6 +32,20 @@ describe('the menu of an app', () => {
 		expect(actions(appMenu(jellyfin, emptyLayout(), { where: 'desktop' }))).toContain('remove')
 		expect(actions(appMenu(jellyfin, emptyLayout(), { where: 'folder' }))).toContain('takeOut')
 	})
+
+	it('adds it to or removes it from the desktop from Start and the taskbar', () => {
+		const on = { ...emptyLayout(), desktop: { items: [{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const inFolder = { ...emptyLayout(), folders: { f1: { name: 'F', items: ['jellyfin'] } } }
+		for (const where of ['start', 'taskbar']) {
+			expect(actions(appMenu(jellyfin, emptyLayout(), { where }))).toContain('addToDesk')
+			expect(actions(appMenu(jellyfin, on, { where }))).toContain('removeFromDesk')
+			expect(actions(appMenu(jellyfin, on, { where }))).not.toContain('addToDesk')
+			const folded = actions(appMenu(jellyfin, inFolder, { where }))
+			expect(folded).not.toContain('addToDesk')
+			expect(folded).not.toContain('removeFromDesk')
+		}
+		expect(actions(appMenu(jellyfin, emptyLayout(), { where: 'desktop' }))).not.toContain('addToDesk')
+	})
 })
 
 describe('the menu of a folder', () => {
@@ -94,7 +108,7 @@ describe('the menu of the desktop', () => {
 	it('lets an owner manage an app: stop and restart one that runs, start one that does not', () => {
 		const layout = emptyLayout()
 		const labels = app => appMenu(app, layout, { where: 'desktop', owner: true }).map(row => row.action).filter(action => action?.startsWith('manage:'))
-		expect(labels({ ref: 'jellyfin', title: 'Jellyfin', kind: 'app', status: 'running' })).toEqual(['manage:stop', 'manage:restart', 'manage:settings', 'manage:logs', 'manage:update', 'manage:uninstall'])
+		expect(labels({ ref: 'jellyfin', title: 'Jellyfin', kind: 'app', status: 'running' })).toEqual(['manage:stop', 'manage:restart', 'manage:recreate', 'manage:settings', 'manage:logs', 'manage:update', 'manage:uninstall'])
 		expect(appMenu({ ref: 'jellyfin', title: 'Jellyfin', kind: 'app', status: 'running' }, layout, { where: 'desktop', owner: true }).map(row => row.action)).toContain('more:app')
 		expect(labels({ ref: 'jellyfin', title: 'Jellyfin', kind: 'app', status: 'stopped' })).toEqual(['manage:start', 'manage:settings', 'manage:logs', 'manage:update', 'manage:uninstall'])
 	})
@@ -161,8 +175,15 @@ describe('the apps the Classic card manages in its own way', () => {
 	})
 
 	it('offers no compose management for an older app (v1, or a container nothing here manages)', () => {
-		const old = { ref: 'portainer', title: 'Portainer', kind: 'app', status: 'running', raw: { name: 'portainer', app_type: 'container' } }
+		const old = { ref: 'portainer', title: 'Portainer', kind: 'app', status: 'running', raw: { name: 'portainer', app_type: 'v1app' } }
 		expect(appMenu(old, emptyLayout(), { where: 'desktop', owner: true }).some(row => row.action?.startsWith('manage:'))).toBe(false)
+	})
+
+	it('offers to import a container nothing here manages, to an account that may (CasaOS#384)', () => {
+		const loose = { ref: 'it-tools', title: 'it-tools', kind: 'app', status: 'running', raw: { name: 'it-tools', app_type: 'container' } }
+		const manage = owner => appMenu(loose, emptyLayout(), { where: 'desktop', owner }).map(row => row.action).filter(action => action?.startsWith('manage:'))
+		expect(manage(true)).toEqual(['manage:import'])
+		expect(manage(false)).toEqual([])
 	})
 
 	it('offers Security only when the scan has a report for the app', () => {

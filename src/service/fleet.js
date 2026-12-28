@@ -14,6 +14,9 @@ export const OFFICIAL_RELAY = 'https://relay.recasaos.org'
 // to two minutes, so two and a half here instead of the instance's one.
 export const RELAY_MS = 150000
 
+// the routes that talk to Docker on a box (joining, leaving, turning on): the core waits up to 30 s a box
+export const SWARM_MS = 90000
+
 const box = id => `/v1/fleet/boxes/${encodeURIComponent(id)}`
 
 export function isSlow(method, path, params) {
@@ -58,6 +61,31 @@ export const fleetApi = {
 	// leaveRemote: also leave the remote access when the box joins a fleet
 	join: (code, { leaveRemote = false } = {}) => instance.put('/v1/fleet/member', leaveRemote ? { code, leave_remote: true } : { code }, { timeout: RELAY_MS }),
 	leave: () => instance.delete('/v1/fleet/member'),
+	// the cluster (Docker swarm), on the master: every write answers the state read below. 404: a core without clusters.
+	swarm: () => instance.get('/v1/fleet/swarm'),
+	setSwarm: fields => instance.put('/v1/fleet/swarm', fields, { timeout: SWARM_MS }),
+	joinSwarm: id => instance.post(`/v1/fleet/swarm/nodes/${encodeURIComponent(id)}`, null, { timeout: SWARM_MS }),
+	removeSwarmNode: id => instance.delete(`/v1/fleet/swarm/nodes/${encodeURIComponent(id)}`, { timeout: SWARM_MS }),
+	setSwarmLabels: (id, labels) => instance.put(`/v1/fleet/swarm/nodes/${encodeURIComponent(id)}/labels`, { labels }),
+	setSwarmManagers: boxes => instance.put('/v1/fleet/swarm/managers', { boxes }, { timeout: SWARM_MS }),
+	// the services of the cluster, on the master's own AppManagement (owner only; 409/503 + data.reason when this box manages no cluster)
+	swarmServices: () => instance.get('/v2/app_management/swarm/services'),
+	createSwarmService: form => instance.post('/v2/app_management/swarm/services', form, { timeout: SWARM_MS }),
+	// only the fields given change; env and ports replace the whole list
+	updateSwarmService: (id, fields) => instance.put(`/v2/app_management/swarm/services/${encodeURIComponent(id)}`, fields, { timeout: SWARM_MS }),
+	rollbackSwarmService: id => instance.post(`/v2/app_management/swarm/services/${encodeURIComponent(id)}/rollback`, null, { timeout: SWARM_MS }),
+	removeSwarmService: id => instance.delete(`/v2/app_management/swarm/services/${encodeURIComponent(id)}`, { timeout: SWARM_MS }),
+	// the last lines of every task of a service (tail 1 to 1000): AppManagement waits up to 10 s for the nodes
+	swarmServiceLogs: (id, tail) => instance.get(`/v2/app_management/swarm/services/${encodeURIComponent(id)}/logs`, { params: { tail }, timeout: SWARM_MS }),
+	// the tasks restart, one at a time, and are placed again on the boxes there are now
+	rebalanceSwarmService: id => instance.post(`/v2/app_management/swarm/services/${encodeURIComponent(id)}/rebalance`, null, { timeout: SWARM_MS }),
+	deploySwarmStack: (name, file) => instance.post('/v2/app_management/swarm/stacks', { name, file }, { timeout: SWARM_MS }),
+	removeSwarmStack: name => instance.delete(`/v2/app_management/swarm/stacks/${encodeURIComponent(name)}`, { timeout: SWARM_MS }),
+	// on a member itself: its acceptance of the cluster
+	memberSwarm: () => instance.get('/v1/fleet/member/swarm'),
+	acceptSwarm: () => instance.put('/v1/fleet/member/swarm', { accept: true }, { timeout: SWARM_MS }),
+	// forget: Docker is gone for good, so the record is dropped without leaving (the core answers 409 while Docker answers)
+	leaveSwarm: (forget = false) => instance.delete('/v1/fleet/member/swarm', { params: forget ? { forget: true } : undefined, timeout: SWARM_MS }),
 	relay: (boxId, method, path, { params, data, timeout } = {}) => instance.request({
 		method,
 		url: `${box(boxId)}/relay${path}`,

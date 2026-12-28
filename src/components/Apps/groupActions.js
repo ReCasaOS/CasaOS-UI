@@ -3,7 +3,7 @@
 // before the next is asked: the group's order is the order of starting, reversed for stopping.
 import { withoutContainer } from './gitApps'
 
-export const GROUP_ACTIONS = ['start', 'stop', 'restart']
+export const GROUP_ACTIONS = ['start', 'stop', 'restart', 'recreate']
 
 // a compose app with something to run: a link has no state, a git app never deployed has no container
 export const actsOn = app => app.app_type === 'v2app' && !withoutContainer(app)
@@ -22,6 +22,16 @@ export function reasonOf(error) {
 	return String(data?.data || data?.message || error?.message || error || '')
 }
 
+// What a refused Recreate says (CasaOS#398): the box's own reason; an older box does not know the value and answers 400.
+// A current box answers 400 for a body it cannot read as well (its own message then), so only the unknown value, or no
+// message at all, reads as an old box.
+export function recreateReason(error, t) {
+	const reason = reasonOf(error)
+	if (error?.response?.status === 400 && (!reason || /invalid compose app status/i.test(reason)))
+		return t('This box is too old for Recreate: update the box first.')
+	return reason
+}
+
 const isRunning = app => app.status === 'running'
 
 // An app already where the action leads is not asked again: the box's start waits up to 20 s for a running app to stop first.
@@ -33,7 +43,7 @@ function alreadyThere(app, action) {
  * Asks each app in turn and writes its outcome in `lines` as it goes (one per app: name, title, state, reason), so a
  * panel drawing them follows. An app that fails does not stop the others.
  * @param {object[]} apps in the order to ask them
- * @param {string} action start | stop | restart
+ * @param {string} action start | stop | restart | recreate
  * @param {object} io how the box is asked
  * @param {Function} io.call (name, action) asks the box
  * @param {Function} io.settled (name, action) resolves once the app got there, rejects if it did not

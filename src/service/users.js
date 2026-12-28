@@ -21,6 +21,10 @@ const users = {
 	setLoginStyle(style) {
 		return api.put(`${PREFIX}/login-style`, { style })
 	},
+	// whether every session the box opens ends with the browser; status says it
+	setSessionEndsWithBrowser(enabled) {
+		return api.put(`${PREFIX}/session-ends-with-browser`, { enabled })
+	},
 
 	// get user current info [OK]
 	getUserInfo() {
@@ -115,10 +119,12 @@ const users = {
 	},
 
 	// login [OK]
-	login(username, password) {
+	// remember: whether the session is kept on this device; a box of before ignores it
+	login(username, password, remember) {
 		return api.post(`${PREFIX}/login`, {
 			username,
 			password,
+			remember,
 		})
 	},
 

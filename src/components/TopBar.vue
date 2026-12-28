@@ -66,6 +66,10 @@
 						<h2 class="_title mb-2 has-text-weight-bold">
 							{{ $t("Settings") }}
 						</h2>
+						<!-- below 1024px the menu is a window over the page, and nothing else says how to leave it (CasaOS#420) -->
+						<button :aria-label="$t('Close')" class="close-button _settings-close" type="button" @click="$refs.settingsDrop.toggle()">
+							<b-icon icon="close-outline" pack="casa" />
+						</button>
 						<!-- the search (CasaOS#269): the rows of every category whose label holds the words; "/" opens it -->
 						<b-input v-if="settingsCategories.length > 1" ref="settingsSearch" v-model="settingsQuery"
 							:aria-label="$t('Search settings')"
@@ -447,6 +451,21 @@
 											</div>
 											<!-- Domains End -->
 
+											<!-- IP address Start: a fixed IPv4 address for a network card, with a way back (CasaOS#387) -->
+											<div v-if="$store.getters.canWrite"
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('ipAddress') }">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="ip-network-outline" size="is-20" />
+													{{ $t("IP address") }}
+												</div>
+												<div class="ml-2">
+													<b-button data-ip-address-configure rounded size="is-small" type="is-dark" @click="showNetworkAddress">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- IP address End -->
+
 											<!-- Beta login page Switch Start: for the whole box, not this user -->
 											<div v-if="$store.getters.canWrite"
 												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('loginBeta') }">
@@ -465,6 +484,40 @@
 												</div>
 											</div>
 											<!-- Beta login page Switch End -->
+
+											<!-- Session ends with the browser Switch Start: for the whole box, the admin's as the box refuses it to the others -->
+											<div v-if="$store.getters.isAdmin"
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('sessionEndsWithBrowser') }">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="logout-variant" size="is-20" />
+													{{ $t("End the session when the browser closes") }}
+												</div>
+												<div>
+													<b-field>
+														<b-switch v-model="sessionEndsWithBrowser"
+															:disabled="sessionEndsWithBrowserSaving"
+															class="is-flex-direction-row-reverse mr-0 _small"
+															type="is-dark"
+															@update:model-value="setSessionEndsWithBrowser" />
+													</b-field>
+												</div>
+											</div>
+											<!-- Session ends with the browser Switch End -->
+
+											<!-- Owner of Files' new files Start: the owner's; a box without the setting shows no row -->
+											<div v-if="$store.getters.isAdmin && filesOwnerAvailable"
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('filesOwner') }">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="folder-account-outline" size="is-20" />
+													{{ $t("Owner of files written by Files") }}
+												</div>
+												<div class="ml-2">
+													<b-button data-files-owner-configure rounded size="is-small" type="is-dark" @click="showFilesOwner">
+														{{ $t("Configure") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Owner of Files' new files End -->
 										</div>
 									</div>
 									<div class="_settings-card">
@@ -1184,6 +1237,7 @@ import GlobalVariablesModal from './settings/GlobalVariablesModal.vue'
 import HttpsCertificateModal from './settings/HttpsCertificateModal.vue'
 import ModulesModal from './settings/ModulesModal.vue'
 import MonitorsModal from './settings/MonitorsModal.vue'
+import NetworkAddressModal from './settings/NetworkAddressModal.vue'
 import { listView } from './settings/osModules'
 import { osBadge } from './settings/osSupport'
 import OsSupportModal from './settings/OsSupportModal.vue'
@@ -1269,6 +1323,8 @@ export default {
 			// false until the box answers; an older one has no sync call and 404s
 			showFolderSync: false,
 			logsAvailable: false,
+			// the core answers /v1/file/owner: an older one has no such setting
+			filesOwnerAvailable: false,
 			// true once the core answers GET /v1/fleet: a core older than the
 			// feature shows no row.
 			fleetAvailable: false,
@@ -1292,6 +1348,9 @@ export default {
 			// to read barData with); the router read it from the status already
 			loginBeta: this.$store.state.loginStyle === 'beta',
 			loginBetaSaving: false,
+			// the box's: GET /v1/users/status said it before this page opened
+			sessionEndsWithBrowser: this.$store.state.sessionEndsWithBrowser === true,
+			sessionEndsWithBrowserSaving: false,
 			// Appearance: kept in localStorage, never in barData - the login page
 			// needs it before any user exists, and the server copy would overwrite it.
 			theme: readThemePreference(),
@@ -1483,6 +1542,7 @@ export default {
 			this.checkVersion()
 			this.getUsbStatus()
 			this.getTelemetry()
+			this.getFilesOwner()
 			this.getAutoUpdate()
 			this.getAlerts()
 			this.getMonitors()
@@ -1518,6 +1578,23 @@ export default {
 				})
 			} finally {
 				this.loginBetaSaving = false
+			}
+		},
+		// Whether the box ends every session it opens with the browser (CasaOS#394); a box that
+		// refuses keeps the switch where it was. The sessions already open go on as they were.
+		async setSessionEndsWithBrowser(value) {
+			this.sessionEndsWithBrowserSaving = true
+			try {
+				await this.$api.users.setSessionEndsWithBrowser(value)
+				this.$store.commit('SET_SESSION_ENDS_WITH_BROWSER', value)
+			} catch {
+				this.sessionEndsWithBrowser = !value
+				this.$buefy.toast.open({
+					message: this.$t('The setting could not be changed'),
+					type: 'is-danger',
+				})
+			} finally {
+				this.sessionEndsWithBrowserSaving = false
 			}
 		},
 		async saveData() {
@@ -1896,6 +1973,28 @@ export default {
 			})
 		},
 
+		// Asked once, from loadBox(): the row shows once the core answers the setting
+		getFilesOwner() {
+			this.$api.file.getOwner().then(() => {
+				this.filesOwnerAvailable = true
+			}).catch(() => {})
+		},
+
+		showFilesOwner() {
+			// shut the menu at the click, not once the window has loaded
+			const left = leaveSettings(this)
+			return import('./settings/FilesOwnerModal.vue').then(({ default: FilesOwnerModal }) => {
+				openFromSettings(this, {
+					component: FilesOwnerModal,
+					hasModalCard: true,
+					trapFocus: true,
+					canCancel: ['escape'],
+					scroll: 'keep',
+					animation: 'zoom-in',
+				}, { left })
+			})
+		},
+
 		showPowerTuning() {
 			// shut the menu at the click, not once the window has loaded
 			const left = leaveSettings(this)
@@ -2065,6 +2164,16 @@ export default {
 		showHttpsCertificate() {
 			openFromSettings(this, {
 				component: HttpsCertificateModal,
+				hasModalCard: true,
+				trapFocus: true,
+				canCancel: ['escape'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+			})
+		},
+		showNetworkAddress() {
+			openFromSettings(this, {
+				component: NetworkAddressModal,
 				hasModalCard: true,
 				trapFocus: true,
 				canCancel: ['escape'],
@@ -2577,6 +2686,9 @@ export default {
 }
 
 ._settings-tab-name {
+	// the menu's entries do not wrap (_dropdown.scss): a long name ("Almacenamiento y copias de
+	// seguridad") goes on two lines rather than past the column
+	white-space: normal;
 	font-size: 0.875rem;
 	line-height: 1.25rem;
 }
@@ -2673,6 +2785,10 @@ export default {
 	min-height: 2.5rem;
 }
 
+._settings-close.close-button {
+	display: none;
+}
+
 // the title and the search on one line, under one rule
 ._settings-head {
 	display: flex;
@@ -2742,6 +2858,9 @@ export default {
 		height: min(36rem, calc(100vh - 13rem));
 
 		._settings-nav {
+			// overflow-y alone makes the other axis scroll too, and the vertical bar takes its width from the
+			// rows: the list never scrolls sideways (CasaOS#342)
+			overflow-x: hidden;
 			overflow-y: auto;
 			border-right: 1px solid var(--casa-divider);
 		}
@@ -2771,6 +2890,12 @@ export default {
 
 	._settings-head {
 		flex-wrap: wrap;
+	}
+
+	._settings-head ._settings-close {
+		display: flex;
+		margin-left: auto;
+		margin-right: 0.5rem;
 	}
 
 	._settings-search {

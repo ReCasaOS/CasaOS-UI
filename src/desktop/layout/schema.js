@@ -8,6 +8,7 @@
 // taskbar.pinned, start.pinned: catalog refs; wallpaper: 'scene' (the night scene) or 'mine'
 // (the account's dashboard wallpaper); seeded: the layout was made for the account, not by it
 // places[block] = { col, row }: a block of the desktop (blocks.js) the person moved, on the icons' grid
+// known: the apps and links the desktop has already met (placeNew), or null before it first counted them
 
 export const LAYOUT_VERSION = 1
 export const OPEN_IN = ['window', 'tab', 'self']
@@ -31,6 +32,7 @@ export function emptyLayout() {
 		wallpaper: 'scene',
 		theme: THEMES[0],
 		seeded: false,
+		known: null,
 		panels: { thisBox: { show: true, parts: { ...PANEL_PARTS } } },
 		// where each app's window was last left: { [ref]: { x, y, w, h, max } }
 		windows: {},
@@ -150,6 +152,8 @@ export function migrateLayout(raw) {
 		layout.theme = value.theme
 	if (value.seeded === true)
 		layout.seeded = true
+	if (Array.isArray(value.known))
+		layout.known = namesOf(value.known)
 	if (Number.isInteger(value.rev) && value.rev > 0)
 		layout.rev = value.rev
 	// told apart from another save with the same count (layout/store.js)

@@ -221,3 +221,25 @@ it('follows the disks read again into the store', async () => {
 	expect(wrapper.find('.tag').text()).toBe('Damaged')
 	wrapper.unmount()
 })
+
+it('leaves out the USB disks the account hides (CasaOS#354)', async () => {
+	danglingImages.mockResolvedValue({ data: { data: { count: 0, size: 0 } } })
+	const sys_usb = [{ name: 'sda', model: 'RTL9210', size: 100, used: 1 }, { name: 'sdb', model: 'WD Red', size: 100, used: 1 }]
+	const $store = { getters: owner, state: { hiddenDrives: ['RTL9210|sda'], hardwareInfo: { sys_disk: { size: 100, used: 40, health: true, smart_status: 'passed' }, sys_usb } } }
+	const wrapper = mount(Disks, { global: { plugins: [Buefy, i18n], mocks: { $store, $openAPI } } })
+	await wrapper.vm.$nextTick()
+	expect(wrapper.text()).toContain('WD Red')
+	expect(wrapper.text()).not.toContain('RTL9210')
+	wrapper.unmount()
+})
+
+it('names a USB drive by what the account typed, else its volume label, else its model (CasaOS#354)', async () => {
+	danglingImages.mockResolvedValue({ data: { data: { count: 0, size: 0 } } })
+	const usb = [{ name: 'sdb', model: 'RTL9210', serial: 'SN1', label: 'Backup', size: 100, used: 1, avail: 99, children: [] }, { name: 'sdc', model: 'Stick', serial: 'SN2', label: '', size: 100, used: 1, avail: 99, children: [] }]
+	const $store = { getters: owner, state: { driveNames: { SN2: 'Holiday' }, hardwareInfo: { sys_disk: { size: 100, used: 40, health: true, smart_status: 'passed' }, sys_usb: usb } } }
+	const wrapper = mount(Disks, { global: { plugins: [Buefy, i18n], mocks: { $store, $openAPI } } })
+	await flushPromises()
+	expect(wrapper.findAll('h4.title').map(title => title.text())).toEqual(expect.arrayContaining(['Backup', 'Holiday']))
+	expect(wrapper.text()).not.toContain('RTL9210')
+	wrapper.unmount()
+})

@@ -204,6 +204,18 @@
 										<span :id="`gpu-status-${key}`" class="help is-block" data-gpu-status>{{ gpuStatus(key) }}</span>
 									</b-switch>
 									<p class="help" data-gpu-help>{{ $t('Exposes the GPU to the container.') }}</p>
+									<!-- one card alone needs a box that can give it; a card already chosen stays visible so it can be changed -->
+									<div v-if="service.gpu && Array.isArray(gpuInfo.nvidia?.cards) && (service.nvidiaCard || (!service.asksNvidiaItself && gpuInfo.nvidia.choosable && gpuInfo.nvidia.cards.length > 1))" data-gpu-card>
+										<b-field :label="$t('NVIDIA card')">
+											<b-select v-model="service.nvidiaCard" :aria-label="$t('NVIDIA card')" expanded>
+												<option value="">{{ $t('All NVIDIA cards') }}</option>
+												<option v-for="c in gpuInfo.nvidia.cards" :key="c.uuid" :value="c.uuid">{{ nvidiaCardLabel(c) }}</option>
+												<option v-if="service.nvidiaCard && !gpuInfo.nvidia.cards.some(c => c.uuid === service.nvidiaCard)" :value="service.nvidiaCard">
+													{{ $t('{card} — not on this box', { card: service.nvidiaCard }) }}
+												</option>
+											</b-select>
+										</b-field>
+									</div>
 									<!-- outside the switch: a click inside its label would toggle it -->
 									<p v-if="nvidiaLack" class="help" data-gpu-nvidia>
 										{{ nvidiaLack }}
@@ -366,6 +378,14 @@ function parseDeviceItem(item) {
 	return permissions
 		? { host, container, permissions }
 		: { host, container: container || host }
+}
+
+// whether the file asks for the NVIDIA card itself, by AppManagement's rule (asksNVIDIAItself)
+function asksNvidiaItself(service) {
+	return [].concat(service.gpus ?? []).length > 0
+		|| service.runtime === 'nvidia'
+		|| [].concat(service.devices ?? []).some(d => scalarToString(d?.source ?? d).startsWith('nvidia.com/gpu='))
+		|| [].concat(service.deploy?.resources?.reservations?.devices ?? []).some(d => d?.driver === 'nvidia' || [].concat(d?.capabilities ?? []).includes('gpu'))
 }
 
 const data = [
@@ -1006,15 +1026,33 @@ export default {
 			return (service.devices || []).map(d => d.host).find(host => host === '/dev/dri' || host?.startsWith('/dev/dri/')) || ''
 		},
 
+		nvidiaCardLabel(card) {
+			return this.$t('GPU {index} · {name}', card)
+		},
+
 		gpuStatus(key) {
 			const info = this.gpuInfo
+			const service = this.configData.services[key]
 			// before the box's reasons: a card it cannot use for the switch is no matter for a node the file gives
-			const given = this.fileGpuPath(this.configData.services[key])
+			const given = this.fileGpuPath(service)
 			if (given)
 				return this.$t('Given by the file ({path})', { path: given })
-			const name = (info.cards || []).map(card => card.name).join(', ') || 'GPU'
+			let name = (info.cards || []).map(card => card.name).join(', ') || 'GPU'
+			// no list (older box, silent driver) says nothing about the chosen card
+			if (service.gpu && service.nvidiaCard && !service.asksNvidiaItself && Array.isArray(info.nvidia?.cards)) {
+				const chosen = info.nvidia.cards.find(card => card.uuid === service.nvidiaCard)
+				if (!chosen)
+					return this.$t('The chosen NVIDIA card is not on this box. The app runs without it.')
+				if (chosen.alone === false && info.nvidia.state === 'ready')
+					return this.$t('{name} — Docker on this box cannot give this card alone. The app runs without it.', { name: this.nvidiaCardLabel(chosen) })
+				// otherwise the box's names stay: the NVIDIA line explains
+				if (chosen.alone === true)
+					name = this.nvidiaCardLabel(chosen)
+			}
+			// a card picked but not saved yet: the box's state is about the other one
+			const state = (service.nvidiaCard || '') === (service.fileNvidiaCard || '') ? info.services?.[key]?.state : undefined
 			// a service that has the card uses it, whatever the box lacks for others
-			if (info.services?.[key]?.state === 'active')
+			if (state === 'active')
 				return this.$t('{name} — in use', { name })
 			switch (info.reason) {
 				case 'no_card': return this.$t('No GPU on this box')
@@ -1025,7 +1063,7 @@ export default {
 				case 'nvidia_no_toolkit':
 				case 'nvidia_not_configured': return name
 			}
-			switch (info.services?.[key]?.state) {
+			switch (state) {
 				case 'pending': return this.$t('{name} — restart the app to use it', { name })
 				default: return name
 			}
@@ -1105,6 +1143,12 @@ export default {
 				composeServicesItem.build = composeServicesItemInput.build
 			// the GPU intent the store (or the form) wrote; a flat flag for the form
 			composeServicesItem.gpu = composeServicesItemInput['x-casaos']?.gpu === true
+			const nvidiaCard = composeServicesItemInput['x-casaos']?.nvidia_card
+			composeServicesItem.nvidiaCard = typeof nvidiaCard === 'string' ? nvidiaCard : ''
+			// the card the box's state is about, until Save applies another
+			composeServicesItem.fileNvidiaCard = composeServicesItem.nvidiaCard
+			// AppManagement ignores nvidia_card for such a file (its asksNVIDIAItself)
+			composeServicesItem.asksNvidiaItself = asksNvidiaItself(composeServicesItemInput)
 			// Envs
 			if (composeServicesItemInput.environment) {
 				const envArray = Array.isArray(composeServicesItemInput.environment)
@@ -1349,8 +1393,11 @@ export default {
 				// only the intent goes to the file, never the flat flag; a service that never
 				// asked stays as it was
 				delete outputService.gpu
+				delete outputService.nvidiaCard
+				delete outputService.fileNvidiaCard
+				delete outputService.asksNvidiaItself
 				if (service.gpu)
-					outputService['x-casaos'] = { gpu: true }
+					outputService['x-casaos'] = { gpu: true, ...(service.nvidiaCard && { nvidia_card: service.nvidiaCard }) }
 				// memory
 				outputService.deploy.resources.limits.memory = `${service.deploy.resources.limits.memory}M`
 				// cpus is a hard cap, and the field is free text: anything that is not a
@@ -1411,9 +1458,11 @@ export default {
 					delete yaml.services[key]?.networks
 					// the merge cannot delete: take the intent out here, ON comes back from ConfigData
 					const xCasaos = yaml.services[key]['x-casaos']
-					// prune only the intent (`gpu: true`): any other x-casaos, a hand-written `gpu: false` included, stays as the file had it
-					if (isPlainObject(xCasaos) && xCasaos.gpu === true && typeof val.services[key]?.gpu === 'boolean') {
-						delete xCasaos.gpu
+					// prune only the intent (`gpu: true`, `nvidia_card`): any other x-casaos, a hand-written `gpu: false` included, stays as the file had it
+					if (isPlainObject(xCasaos) && (xCasaos.gpu === true || 'nvidia_card' in xCasaos) && typeof val.services[key]?.gpu === 'boolean') {
+						if (xCasaos.gpu === true)
+							delete xCasaos.gpu
+						delete xCasaos.nvidia_card
 						if (!Object.keys(xCasaos).length)
 							delete yaml.services[key]['x-casaos']
 					}

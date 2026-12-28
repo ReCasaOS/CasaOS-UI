@@ -174,7 +174,10 @@ export default {
 			}
 		},
 		toTab() {
-			this.openTab(this.win.url)
+			if (this.win.kind === 'page')
+				this.openTab(this.win.url, true)
+			else
+				this.openTab(this.win.url)
 			this.wm.close(this.win.id)
 		},
 		snapToggle() {

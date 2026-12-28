@@ -102,6 +102,16 @@ function shortReason(error) {
 	return text.length > MAX_REASON ? `${text.slice(0, MAX_REASON - 1)}…` : text
 }
 
+// Why an app that is off is: stopped for the copy of one it is linked to; '' when it is not.
+// `stoppedFor` is the service's: the copied app by the stopped one.
+export function stoppedWords(stoppedFor, app, t = plain) {
+	if (!Object.hasOwn(stoppedFor, app)) {
+		return ''
+	}
+
+	return stoppedFor[app] ? t('Stopped during the backup of {app}', { app: stoppedFor[app] }) : t('Stopped during the backup of another app')
+}
+
 // The badge of one app: its enabled schedules' worst state (failed, then attention, then ok), or
 // null when it has none. `t` is the component's $t.
 export function badgeOfApp(states, app, t = plain) {

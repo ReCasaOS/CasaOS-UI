@@ -1,9 +1,10 @@
+import { getAccessToken, getUser, saveUser } from '@/service/session'
 // The box answers for the account the browser is signed in as now: a sign-in as someone else in
 // another tab changes it under this page. Nothing is read into, nor written from, another account.
 // No stored user (a sign-in stores its token before its user) matches no one.
 export function signedInAs(username) {
 	try {
-		const user = JSON.parse(localStorage.getItem('user') || 'null')
+		const user = getUser()
 		return Boolean(username) && user?.username === username
 	} catch {
 		return false
@@ -13,7 +14,7 @@ export function signedInAs(username) {
 // The token the next request will carry (for keepUser).
 export function currentToken() {
 	try {
-		return localStorage.getItem('access_token') || ''
+		return getAccessToken() || ''
 	} catch {
 		return ''
 	}
@@ -26,7 +27,7 @@ export function keepUser(user, askedWith) {
 	if (!user?.username || currentToken() !== askedWith)
 		return false
 	try {
-		localStorage.setItem('user', JSON.stringify(user))
+		saveUser(user)
 		return true
 	} catch {
 		return false

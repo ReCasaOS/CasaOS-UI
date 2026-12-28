@@ -111,6 +111,45 @@ export async function openAppSettings(vm, app, changed, tab = '') {
 }
 
 /**
+ * A container nothing here manages, made an app of the box: the window its Classic card opens
+ * (AppSection.showContainerPanel).
+ * @param {object} vm the desktop
+ * @param {object} app a DesktopApp of a grid item of app_type 'container'
+ * @param {() => void} changed called when the window changed the app
+ */
+export async function importContainer(vm, app, changed) {
+	const item = app.raw
+	try {
+		const [{ default: AppPanel }, networks, memory, info] = await Promise.all([
+			import('@/components/Apps/AppPanel.vue'),
+			vm.$api.container.getNetworks(),
+			boxMemory(vm),
+			vm.$api.container.getInfo(item.name),
+		])
+		vm.$buefy.modal.open({
+			component: AppPanel,
+			hasModalCard: true,
+			customClass: 'app-panel',
+			trapFocus: true,
+			canCancel: [''],
+			scroll: 'keep',
+			animation: 'zoom-in',
+			events: { updateState: changed },
+			props: {
+				id: item.name,
+				state: 'update',
+				isCasa: false,
+				runningStatus: item.status,
+				configData: { networks: networks.data.data, memory },
+				settingData: info.data.data,
+			},
+		})
+	} catch (error) {
+		failed(vm, error, vm.$t('The settings of {app} could not be opened.', { app: app.title }))
+	}
+}
+
+/**
  * @param {object} vm the desktop
  * @param {object} app a DesktopApp of kind 'app'
  */
@@ -235,6 +274,23 @@ export async function openUpdateBlocked(vm, app, properties, withoutCopy) {
 		images: parseBlockedImages(properties['app:update-blocked-images']),
 		canOverride: vm.$store.getters.isAdmin === true,
 		withoutCopy: Boolean(withoutCopy),
+	})
+}
+
+/**
+ * Recreate, after asking: the containers made again from the app's Compose file (CasaOS#398).
+ * @param {object} vm the desktop
+ * @param {object} app a DesktopApp of kind 'app'
+ * @param {() => void} run called once confirmed
+ */
+export function recreateApp(vm, app, run) {
+	vm.$buefy.dialog.confirm({
+		title: vm.$t('Attention'),
+		message: escape(vm.$t('The containers of {name} are removed and created again from its Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.', { name: app.title })),
+		type: 'is-dark',
+		confirmText: vm.$t('Recreate'),
+		cancelText: vm.$t('Cancel'),
+		onConfirm: run,
 	})
 }
 

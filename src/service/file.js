@@ -18,6 +18,12 @@ const file = {
 		})
 	},
 
+	// SHA-256 of one file, read on the box: a large file takes a while, so no timeout, and the
+	// signal ends the request (the box stops reading) when the window closes (CasaOS#325)
+	checksum(path, signal) {
+		return instance.get(`/v1${PREFIX}/checksum`, { params: { path }, signal, timeout: 0, quiet: true })
+	},
+
 	// download single file
 	download(path) {
 		return api.get(`${PREFIX}`, {
@@ -74,6 +80,22 @@ const file = {
 
 	getRoots() {
 		return api.get(`${PREFIX}/roots`)
+	},
+
+	// the owner given to what Files writes: { uid, gid }, or null for root's (the default).
+	// Asked quietly: an older box has no such route, and the Settings row stays hidden.
+	getOwner() {
+		return instance.get(`/v1${PREFIX}/owner`, { quiet: true })
+	},
+
+	// owner { uid, gid }, or null to go back to root's; the owner account's only
+	setOwner(owner) {
+		return api.put(`${PREFIX}/owner`, owner || {})
+	},
+
+	// root and the people's accounts of the box: [{ name, uid, gid }]
+	ownerUsers() {
+		return api.get(`${PREFIX}/owner/users`)
 	},
 
 }

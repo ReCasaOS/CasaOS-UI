@@ -76,7 +76,7 @@ export function appMenu(app, layout, { where, owner = false, watch = null }) {
 			? { kind: 'item', label: 'Stop', action: 'manage:stop' }
 			: { kind: 'item', label: 'Start', action: 'manage:start' })
 		if (app.status === 'running')
-			rows.push({ kind: 'item', label: 'Restart', action: 'manage:restart' })
+			rows.push({ kind: 'item', label: 'Restart', action: 'manage:restart' }, { kind: 'item', label: 'Recreate…', action: 'manage:recreate' })
 		rows.push(
 			{ kind: 'item', label: 'Settings', action: 'manage:settings' },
 			{ kind: 'item', label: 'Logs', action: 'manage:logs' },
@@ -86,6 +86,9 @@ export function appMenu(app, layout, { where, owner = false, watch = null }) {
 			{ kind: 'rule' },
 		)
 	}
+	// a container nothing here manages, as its Classic card: made an app of the box (CasaOS#384)
+	if (owner && app.kind === 'app' && app.raw?.app_type === 'container')
+		rows.push({ kind: 'rule' }, { kind: 'item', label: 'Import to CasaOS', action: 'manage:import' }, { kind: 'rule' })
 	// a link is the account's own: changed or removed by whoever may manage apps
 	if (owner && app.kind === 'link') {
 		rows.push(
@@ -98,6 +101,15 @@ export function appMenu(app, layout, { where, owner = false, watch = null }) {
 	}
 	if (where === 'desktop')
 		rows.push({ kind: 'item', label: 'Remove from desktop', action: 'remove' })
+	// from Start and the taskbar too: an app in a folder is already on the desktop, nothing to offer
+	if (where === 'start' || where === 'taskbar') {
+		const icon = layout.desktop.items.some(item => item.kind === 'app' && item.ref === app.ref)
+		const inFolder = Object.values(layout.folders).some(folder => folder.items.includes(app.ref))
+		if (icon)
+			rows.push({ kind: 'item', label: 'Remove from desktop', action: 'removeFromDesk' })
+		else if (!inFolder)
+			rows.push({ kind: 'item', label: 'Add to the desktop', action: 'addToDesk' })
+	}
 	if (where === 'folder')
 		rows.push({ kind: 'item', label: 'Take out of the folder', action: 'takeOut' })
 	return rows

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AccountPanel from '@/components/account/AccountPanel.vue'
+import { clearSession, saveTokens, sessionMark, startSession } from '@/service/session'
 
 vi.mock('@/assets/lang', () => ({ default: { en_us: {} } }))
 
@@ -45,6 +46,55 @@ describe('changing the password', () => {
 		expect(ctx.password).toBe('')
 	})
 
+	it('keeps the tokens when the call was refreshed by the interceptor on its way (same session)', async () => {
+		const token = { access_token: 'a2', refresh_token: 'r2', expires_at: 2 }
+		const change = vi.fn(() => {
+			// a 401, a refresh by service.js, the replay: the stored pair moved on, the session did not
+			saveTokens({ access_token: 'ar', refresh_token: 'rr', expires_at: 9 })
+			return Promise.resolve({ data: { success: 200, data: { token } } })
+		})
+		const { save } = panel(change)
+
+		await save()
+
+		expect(localStorage.getItem('refresh_token')).toBe('r2')
+		expect(localStorage.getItem('access_token')).toBe('a2')
+	})
+
+	it('drops the answer when the session it was asked under ended meanwhile, a new sign-in included', async () => {
+		const token = { access_token: 'a2', refresh_token: 'r2', expires_at: 2 }
+		const change = vi.fn(() => {
+			// logout, then another sign-in, while the change is on its way
+			clearSession()
+			startSession({ access_token: 'b1', refresh_token: 'rb', expires_at: 1 }, { username: 'b' })
+			return Promise.resolve({ data: { success: 200, data: { token } } })
+		})
+		const { commits, save } = panel(change)
+
+		await save()
+
+		expect(localStorage.getItem('refresh_token')).toBe('rb')
+		expect(localStorage.getItem('access_token')).toBe('b1')
+		expect(commits).toEqual([])
+	})
+
+	it('drops the tokens a child panel hands on once this panel is gone', () => {
+		const { ctx, commits } = panel(vi.fn())
+		ctx.gone = true
+		ctx.keepSession({ access_token: 'a2', refresh_token: 'r2', expires_at: 2 })
+		expect(localStorage.getItem('refresh_token')).toBe('r1')
+		expect(commits).toEqual([])
+	})
+
+	it('drops the tokens a child panel hands on when the session was replaced since its request began', () => {
+		const { ctx, commits } = panel(vi.fn())
+		ctx.keepSession({ access_token: 'a2', refresh_token: 'r2', expires_at: 2 }, sessionMark() - 1)
+		expect(localStorage.getItem('refresh_token')).toBe('r1')
+		expect(commits).toEqual([])
+		ctx.keepSession({ access_token: 'a3', refresh_token: 'r3', expires_at: 3 }, sessionMark())
+		expect(localStorage.getItem('refresh_token')).toBe('r3')
+	})
+
 	it('leaves the session as it is when an older user service answers with the user alone', async () => {
 		const { ctx, commits, save } = panel(vi.fn(() => Promise.resolve({ data: { success: 200, data: { id: 1, username: 'root' } } })))
 
@@ -72,6 +122,31 @@ describe('signing out everywhere else', () => {
 		expect(commits).toEqual([['SET_ACCESS_TOKEN', 'a3'], ['SET_REFRESH_TOKEN', 'r3']])
 		expect(toast).toHaveBeenCalled()
 		expect(ctx.goto).toHaveBeenCalledWith(1)
+	})
+
+	it('drops the answer of a call made before a sign-out and a new sign-in, and keeps one the interceptor refreshed', async () => {
+		const token = { access_token: 'a3', refresh_token: 'r3', expires_at: 3 }
+		const { ctx, commits } = panel()
+		const run = (during) => {
+			const endSessions = vi.fn(() => {
+				during()
+				return Promise.resolve({ data: { success: 200, data: { token } } })
+			})
+			Object.assign(ctx, { $api: { users: { endSessions } }, $t: key => key, $buefy: { toast: { open: vi.fn() } }, keepSession: AccountPanel.methods.keepSession })
+			return AccountPanel.methods.signOutElsewhere.call(ctx)
+		}
+
+		await run(() => {
+			clearSession()
+			startSession({ access_token: 'b1', refresh_token: 'rb', expires_at: 1 }, { username: 'b' })
+		})
+		expect(localStorage.getItem('refresh_token')).toBe('rb')
+		expect(commits).toEqual([])
+
+		ctx.oriPassword = 'old one'
+		await run(() => saveTokens({ access_token: 'ar', refresh_token: 'rr', expires_at: 9 }))
+		expect(localStorage.getItem('refresh_token')).toBe('r3')
+		expect(commits).toEqual([['SET_ACCESS_TOKEN', 'a3'], ['SET_REFRESH_TOKEN', 'r3']])
 	})
 
 	it('sends a confirmation in place of the password', async () => {

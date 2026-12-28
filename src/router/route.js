@@ -18,6 +18,17 @@ export default [
 			showBackground: true,
 		},
 	},
+	// where a new IP address is confirmed: the page that opens at the new address has no session
+	{
+		path: '/network-confirm',
+		name: 'NetworkConfirm',
+		hidden: true,
+		component: () => import('@/views/NetworkConfirm.vue'),
+		meta: {
+			requireAuth: false,
+			showBackground: true,
+		},
+	},
 	{
 		path: '/welcome',
 		name: 'Welcome',

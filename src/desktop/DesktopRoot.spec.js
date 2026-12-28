@@ -285,6 +285,27 @@ describe('the desktop', { timeout: 20000 }, () => {
 		expect(closeSheet).toHaveBeenCalled()
 	})
 
+	it('adds an app to the desktop from Start, and takes it off again', async () => {
+		const { wrapper } = mountDesktop({ saved: emptyLayout() })
+		await settle()
+		const onDesk = () => wrapper.vm.layout.desktop.items.filter(item => item.ref === 'jellyfin').length
+		const before = onDesk()
+		if (before)
+			wrapper.vm.layout = { ...wrapper.vm.layout, desktop: { items: wrapper.vm.layout.desktop.items.filter(item => item.ref !== 'jellyfin') } }
+		wrapper.vm.openAppMenu(wrapper.vm.byRef.jellyfin, { x: 10, y: 10 }, { where: 'start' })
+		wrapper.vm.pick('addToDesk')
+		expect(onDesk()).toBe(1)
+		wrapper.vm.openAppMenu(wrapper.vm.byRef.jellyfin, { x: 10, y: 10 }, { where: 'taskbar' })
+		wrapper.vm.pick('removeFromDesk')
+		expect(onDesk()).toBe(0)
+		// a stale menu: the app is on the desktop by now, so adding it again does nothing
+		wrapper.vm.openAppMenu(wrapper.vm.byRef.jellyfin, { x: 10, y: 10 }, { where: 'start' })
+		wrapper.vm.pick('addToDesk')
+		wrapper.vm.menu = { rows: [], x: 0, y: 0, target: { app: wrapper.vm.byRef.jellyfin } }
+		wrapper.vm.pick('addToDesk')
+		expect(onDesk()).toBe(1)
+	})
+
 	it('does nothing with a folder menu whose folder was removed meanwhile', async () => {
 		const { wrapper } = mountDesktop()
 		await flushPromises()
@@ -354,6 +375,18 @@ describe('the desktop', { timeout: 20000 }, () => {
 		await flushPromises()
 		await wrapper.find('.dk-icon').trigger('dblclick')
 		expect(open).toHaveBeenCalledWith('http://10.0.0.2:8096/', '_blank', 'noreferrer')
+		open.mockRestore()
+	})
+
+	it('opens a page of the dashboard in a tab that inherits the session', async () => {
+		const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+		const { wrapper } = mountDesktop()
+		await flushPromises()
+		wrapper.vm.openTab(`${window.location.pathname}#/files`, true)
+		expect(open).toHaveBeenCalledWith(`${window.location.pathname}#/files`, '_blank')
+		// an app, even one served from the dashboard's own origin, gets no opener
+		wrapper.vm.openTab(`${window.location.origin}/docs`)
+		expect(open).toHaveBeenLastCalledWith(`${window.location.origin}/docs`, '_blank', 'noreferrer')
 		open.mockRestore()
 	})
 
@@ -969,7 +1002,7 @@ describe('the desktop', { timeout: 20000 }, () => {
 	})
 
 	it('does not put that change over a desktop saved elsewhere meanwhile', async () => {
-		const cached = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', taskbar: { pinned: ['jellyfin', 'frigate'] } }
+		const cached = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', known: ['jellyfin', 'frigate'], taskbar: { pinned: ['jellyfin', 'frigate'] } }
 		localStorage.setItem('recasaos.desktop.layout.anna', JSON.stringify(cached))
 		let answer
 		const { wrapper, toast, setCustomStorage } = mountDesktop({ saved: { ...cached, rev: 4, nonce: 'def' }, gridRead: () => new Promise((resolve) => {
@@ -985,8 +1018,26 @@ describe('the desktop', { timeout: 20000 }, () => {
 		expect(toast).toHaveBeenCalled()
 	})
 
+	it('gives an icon to an app installed since the desktop last read its apps, once (CasaOS#384)', async () => {
+		const saved = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', known: ['jellyfin'], desktop: { items: [{ id: 'j', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const { wrapper, setCustomStorage } = mountDesktop({ saved })
+		await settle()
+		await vi.advanceTimersByTimeAsync(600)
+		expect(wrapper.vm.layout.desktop.items.map(item => item.ref)).toEqual(['jellyfin', 'frigate'])
+		expect(desktopSaves(setCustomStorage).at(-1)[1].known.sort()).toEqual(['frigate', 'jellyfin'])
+	})
+
+	it('only counts the apps of a desktop saved before it counted them', async () => {
+		const saved = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', desktop: { items: [{ id: 'j', kind: 'app', ref: 'jellyfin', col: 0, row: 0 }] } }
+		const { wrapper } = mountDesktop({ saved })
+		await settle()
+		await vi.advanceTimersByTimeAsync(600)
+		expect(wrapper.vm.layout.desktop.items.map(item => item.ref)).toEqual(['jellyfin'])
+		expect(wrapper.vm.layout.known.sort()).toEqual(['frigate', 'jellyfin'])
+	})
+
 	it('leaves a taskbar the account emptied as it is', async () => {
-		const saved = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc' }
+		const saved = { ...emptyLayout(), seeded: true, rev: 3, nonce: 'abc', known: ['jellyfin', 'frigate'] }
 		const { wrapper, setCustomStorage } = mountDesktop({ saved })
 		await settle()
 		await vi.advanceTimersByTimeAsync(600)

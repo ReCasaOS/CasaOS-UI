@@ -291,8 +291,8 @@ import dropRight from 'lodash/dropRight'
 import escape from 'lodash/escape'
 import { nanoid } from 'nanoid'
 import { defineAsyncComponent } from 'vue'
-
 import NewTabButton from '@/components/basicComponents/NewTabButton.vue'
+
 import MergeStorages from '@/components/Storage/MergeStorages.vue'
 import PathPicker from '@/components/VirtualMachines/PathPicker.vue'
 // Drop
@@ -301,8 +301,9 @@ import { currentToken } from '@/desktop/signedIn'
 import events from '@/events/events'
 import VueBreakpointMixin from '@/mixins/breakpoint'
 import { filterHiddenFiles, sortFiles } from '@/mixins/file_utils'
-
 import { mixin } from '@/mixins/mixin'
+
+import { getAccessToken } from '@/service/session'
 import { archiveFormats } from './archives'
 import EmptyHolder from './components/EmptyHolder.vue'
 
@@ -320,6 +321,7 @@ import SidebarMenuButton from './components/SidebarMenuButton.vue'
 import DropEntryButton from './drop/DropEntryButton.vue'
 
 import { accountFoldersFrom, canChangeIn, FILE_ROOTS_TIMEOUT_MS, fileRootFrom, withTimeout } from './fileRoot.js'
+import ChecksumModal from './modals/ChecksumModal.vue'
 import DetailModal from './modals/DetailModal.vue'
 import NewFileModal from './modals/NewFileModal.vue'
 import NewFolderModal from './modals/NewFolderModal.vue'
@@ -372,6 +374,7 @@ export default {
 		ErrorHolder,
 		OperationToolbar,
 		RenameModal,
+		ChecksumModal,
 		OperationStatusBar,
 		GlobalActionButton,
 		// Shared
@@ -502,7 +505,7 @@ export default {
 		},
 		token() {
 			return (
-				this.$store.state.access_token || localStorage.getItem('access_token')
+				this.$store.state.access_token || getAccessToken()
 			)
 		},
 	},
@@ -1432,6 +1435,30 @@ export default {
 					close: () => {
 						this.isModalOpen = false
 					},
+				},
+			})
+		},
+
+		// The SHA-256 of a file, calculated on the box (CasaOS#325)
+		showChecksumModal(item) {
+			// as for the other windows: no paste, no Backspace behind it
+			this.isModalOpen = true
+			this.$buefy.modal.open({
+				component: ChecksumModal,
+				hasModalCard: true,
+				customClass: 'file-modal',
+				trapFocus: true,
+				canCancel: ['escape', 'outside'],
+				scroll: 'keep',
+				animation: 'zoom-in',
+				props: { item },
+				events: {
+					close: () => {
+						this.isModalOpen = false
+					},
+				},
+				onCancel: () => {
+					this.isModalOpen = false
 				},
 			})
 		},

@@ -80,6 +80,7 @@ describe('the entries of the app menu, by kind of app and role', () => {
 			'Go back to the version before',
 			'Logs',
 			'Open',
+			'Recreate',
 			'Release notes',
 			'Security',
 			'Setting',
@@ -94,14 +95,14 @@ describe('the entries of the app menu, by kind of app and role', () => {
 
 	it('leaves the owner\'s update choices to the owner', async () => {
 		const wrapper = await card({ before_update: true }, WRITER)
-		expect(entries()).toEqual(['Back up', 'Check then update', 'Containers', 'Logs', 'Open', 'Setting', 'Tips', 'Uninstall'])
+		expect(entries()).toEqual(['Back up', 'Check then update', 'Containers', 'Logs', 'Open', 'Recreate', 'Setting', 'Tips', 'Uninstall'])
 		wrapper.unmount()
 	})
 
 	// Open was "Start and open" here: Start now sits beside it, and a click on the card still starts and opens
 	it('lets who may write start a stopped app, beside an Open it cannot use yet', async () => {
 		const wrapper = await card({ status: 'exited' }, WRITER)
-		expect(entries()).toEqual(['Back up', 'Check then update', 'Containers', 'Logs', 'Open', 'Setting', 'Tips', 'Uninstall'])
+		expect(entries()).toEqual(['Back up', 'Check then update', 'Containers', 'Logs', 'Open', 'Recreate', 'Setting', 'Tips', 'Uninstall'])
 		expect(document.querySelector('[data-open]').disabled).toBe(true)
 		expect(document.querySelector('[data-restart]').disabled).toBe(true)
 		expect(document.querySelector('[data-power]').textContent.trim()).toBe('Start')
@@ -129,7 +130,7 @@ describe('the entries of the app menu, by kind of app and role', () => {
 
 	it('gives an app built from a repository neither the update checks nor the copy', async () => {
 		const wrapper = await card({ before_update: true, built: true, git: { state: 'deployed', new_commits: false, deployed: true } }, OWNER)
-		expect(entries()).toEqual(['Back up', 'Check then update', 'Containers', 'Logs', 'Open', 'Setting', 'Tips', 'Uninstall'])
+		expect(entries()).toEqual(['Back up', 'Check then update', 'Containers', 'Logs', 'Open', 'Recreate', 'Setting', 'Tips', 'Uninstall'])
 		wrapper.unmount()
 	})
 
@@ -473,11 +474,24 @@ describe('a right-click on the card (CasaOS#327)', () => {
 		wrapper.unmount()
 	})
 
-	it('leaves a touch long press alone', async () => {
-		const wrapper = await card({}, WRITER)
-		expect(rightClick(wrapper.find('.app-text').element, { pointerType: 'touch' })).toBe(true)
+	it('opens on a touch long press, and the finger lifting sends no click (CasaOS#420)', async () => {
+		const openApp = vi.spyOn(AppCard.methods, 'openApp').mockImplementation(() => {})
+		const wrapper = await card({}, WRITER, { compact: true })
+		const text = wrapper.find('.app-text').element
+		const lift = () => !text.dispatchEvent(new Event('touchend', { bubbles: true, cancelable: true }))
+		expect(rightClick(text, { pointerType: 'touch' })).toBe(false)
 		await settle()
-		expect(wrapper.vm.$refs.dro.isActive).toBe(false)
+		expect(wrapper.vm.$refs.dro.isActive).toBe(true)
+		expect(lift()).toBe(true)
+		// a plain tap afterwards is left to make its click
+		text.dispatchEvent(new Event('touchstart', { bubbles: true }))
+		expect(lift()).toBe(false)
+		expect(openApp).not.toHaveBeenCalled()
+		// the lift is used up: the keyboard and the mouse open the app as before
+		expect(wrapper.vm.heldByTouch).toBe(false)
+		await wrapper.find('.app-card').trigger('keydown.enter')
+		await wrapper.find('.app-text').trigger('click')
+		expect(openApp).toHaveBeenCalledTimes(2)
 		wrapper.unmount()
 	})
 

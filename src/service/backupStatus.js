@@ -3,7 +3,8 @@ import { coupleStates } from '@/components/backup/backupStatus.js'
 
 // What this box says of its own scheduled backups, shared by every tile that shows a badge.
 // `ok` is false until the three routes have all answered: a tile then shows no badge at all.
-export const backupStatus = reactive({ states: [], ok: false })
+// `stoppedFor` is, by app stopped because one it is linked to is being copied, the name of that one ('' when the box does not say).
+export const backupStatus = reactive({ states: [], stoppedFor: {}, ok: false })
 
 const EVERY = 60000
 // a failed read is tried again sooner (a transient failure must not hide the badges for a minute), then
@@ -25,11 +26,15 @@ async function read() {
 			operations: operations.data.operations || [],
 			osUpgradeOpen: !!operations.data.os_upgrade_open,
 		}, Date.now())
+		backupStatus.stoppedFor = Object.fromEntries((operations.data.operations || [])
+			.filter(operation => operation.kind === 'linked-backup')
+			.map(operation => [operation.app, operation.copy_of || '']))
 		backupStatus.ok = true
 		wait = EVERY
 	} catch {
 		// never a default green: one unreadable answer and there is no badge
 		backupStatus.states = []
+		backupStatus.stoppedFor = {}
 		backupStatus.ok = false
 		wait = wait === EVERY ? RETRY : Math.min(wait * 2, EVERY)
 	}
@@ -52,5 +57,6 @@ export function resetBackupStatus() {
 	wait = EVERY
 	inFlight = null
 	backupStatus.states = []
+	backupStatus.stoppedFor = {}
 	backupStatus.ok = false
 }

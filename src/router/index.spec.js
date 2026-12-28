@@ -18,6 +18,7 @@ vi.mock('@/service/api', () => ({
 }))
 vi.mock('@/views/Login.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/views/Welcome.vue', () => ({ default: { render: () => null } }))
+vi.mock('@/views/NetworkConfirm.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/views/Home.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/views/FilesTab.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/components/Stats/StatsTab.vue', () => ({ default: { render: () => null } }))
@@ -48,6 +49,20 @@ describe('forgetting the session', () => {
 		expect(localStorage.getItem('access_token')).toBeNull()
 		expect(store.state.access_token).toBe('')
 		expect(store.state.refresh_token).toBe('')
+	})
+
+	it('clears a session that was not kept, in the tab, as well', async () => {
+		signedIn()
+		sessionStorage.setItem('access_token', 'tab')
+		sessionStorage.setItem('refresh_token', 'tab')
+		sessionStorage.setItem('user', '{}')
+
+		await router.push('/logout')
+
+		for (const key of ['access_token', 'refresh_token', 'user'])
+			expect(sessionStorage.getItem(key)).toBeNull()
+		expect(localStorage.getItem('access_token')).toBeNull()
+		expect(localStorage.getItem('user')).toBeNull()
 	})
 
 	it('forgets the key the Terminal kept for this tab', async () => {
@@ -205,6 +220,14 @@ describe('a link opened signed out', () => {
 		expect(router.currentRoute.value.query.redirect).toBe('/terminal')
 	})
 
+	// the page that confirms a new IP address opens on an origin with no session
+	it('loads the confirmation of a new IP address without a token', async () => {
+		await router.push('/network-confirm?id=t-1&code=c')
+
+		expect(router.currentRoute.value.path).toBe('/network-confirm')
+		expect(router.currentRoute.value.query).toEqual({ id: 't-1', code: 'c' })
+	})
+
 	it('adds nothing for the dashboard itself', async () => {
 		await router.push('/logout')
 		await router.push('/')
@@ -230,6 +253,17 @@ describe('the login style', () => {
 		api.users.getUserStatus.mockResolvedValue({ data: { success: 200, data: { initialized: true } } })
 		await router.push('/login?x=2')
 		expect(store.state.loginStyle).toBe('classic')
+	})
+
+	// and whether the box ends every session with the browser (CasaOS#394); a box of before says nothing
+	it('says whether the box ends every session with the browser', async () => {
+		api.users.getUserStatus.mockResolvedValue({ data: { success: 200, data: { initialized: true, session_ends_with_browser: true } } })
+		await router.push('/login?x=4')
+		expect(store.state.sessionEndsWithBrowser).toBe(true)
+
+		api.users.getUserStatus.mockResolvedValue({ data: { success: 200, data: { initialized: true } } })
+		await router.push('/login?x=5')
+		expect(store.state.sessionEndsWithBrowser).toBe(false)
 	})
 
 	it('stays what it was when the box does not answer', async () => {

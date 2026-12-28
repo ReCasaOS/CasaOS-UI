@@ -1,12 +1,12 @@
 <template>
 	<div :class="{ 'is-compact': compact, 'has-readings': apiWidgets.length > 0 }" :role="compact ? 'button' : undefined" :tabindex="compact ? 0 : undefined" class="common-card is-flex is-align-items-center is-justify-content-center  app-card"
-		@click="compact && openFromCard($event)" @contextmenu="openMenuFromCard" @keydown.enter.self="compact && openFromCard($event)" @mouseleave="hover = true" @mouseover="onOver">
+		@click="compact && openFromCard($event)" @contextmenu="openMenuFromCard" @touchstart.passive="heldByTouch = false" @touchend="liftAfterMenu" @keydown.enter.self="compact && openFromCard($event)" @mouseleave="hover = true" @mouseover="onOver">
 		<!-- compact (beta dashboard): the whole card opens the app, not only its icon -->
 		<!-- the icon is beside the name there, so a badge of words on it is drawn over the name (CasaOS#300): the chip says it.
 			A git app's state or new commits first, a failed build mattering more than a newer image. Then a critical
 			vulnerability the update fixes, which says more than "an update" and takes its place -->
 		<span v-if="compact && repoBadge" :class="{ 'is-critical': repoBadge.type === 'is-danger' }" class="update-chip">{{ $t(repoBadge.label) }}</span>
-		<span v-else-if="compact && vulnActionable" class="update-chip is-critical">{{ vuln.exploited > 0 ? $t('{count} exploited · update', { count: vuln.exploited }) : $t('{count} critical · update', { count: vuln.critical }) }}</span>
+		<span v-else-if="compact && vulnActionable" class="update-chip is-critical">{{ vuln.exploited > 0 ? $t(vuln.exploited === 1 ? '{count} exploited · update (one)' : '{count} exploited · update', { count: vuln.exploited }) : $t(vuln.critical === 1 ? '{count} critical · update (one)' : '{count} critical · update', { count: vuln.critical }) }}</span>
 		<span v-else-if="compact && item.update_available" class="update-chip">{{ $t('Available update') }}</span>
 		<!-- Action Button Start -->
 		<div v-if="item.app_type !== 'system' && !isUninstalling && hasActions" :class="{ 'is-open': dropState }" class="action-btn">
@@ -62,6 +62,10 @@
 								</b-button>
 							</template>
 						</div>
+						<!-- a compose app made again from its files: Restart does not read them again -->
+						<b-button v-if="menu.recreateApp" :disabled="item.status !== 'running' || isRestarting" data-recreate-app expanded icon-left="restore" type="is-text" @click="recreateAppConfirm">
+							{{ $t('Recreate') }}
+						</b-button>
 
 						<template v-if="groups.manage">
 							<p class="app-menu-group">{{ $t('Manage') }}</p>
@@ -238,7 +242,7 @@
 								the image badge, since a failed build matters more than a newer image. -->
 							<CTooltip v-else-if="!compact && repoBadge" :content="repoBadge.label" :modal="repoBadge.type" :title="$t(repoBadge.label)"
 								class="__position __position-wide" data-git-badge />
-							<CTooltip v-else-if="!compact && vulnActionable" :title="vuln.exploited > 0 ? $t('Vulnerabilities that attackers already exploit, which an update of this app fixes. See Security in its menu.') : $t('Critical vulnerabilities that an update of this app fixes. See Security in its menu.')"
+							<CTooltip v-else-if="!compact && vulnActionable" :title="vuln.exploited > 0 ? $t('Vulnerabilities that attackers already exploit, and an update of this app is offered. Security, in its menu, says whether it fixes them.') : $t('Critical vulnerabilities, and an update of this app is offered. Security, in its menu, says whether it fixes them.')"
 								class="__position __position-wide" :content="vuln.exploited > 0 ? $t('{count} exploited', { count: vuln.exploited }) : $t('{count} critical', { count: vuln.critical })" modal="is-danger" data-vuln-badge />
 							<CTooltip v-else-if="!compact && item.update_available" class="__position __position-wide" content="Update available" />
 							<!-- a newer version of an image pinned to one: said, chosen in the settings -->
@@ -309,6 +313,9 @@
 						<p v-if="!compact && healthWarning" :class="healthWarning.text" class="one-line _facts">
 							{{ $t(healthWarning.label) }}
 						</p>
+						<p v-if="!compact && stoppedForBackup" class="one-line _facts" data-stopped-for-backup>
+							{{ stoppedForBackup }}
+						</p>
 						<p v-if="item.compose_load_error" class="one-line has-text-warning _facts" :title="item.compose_load_error">
 							{{ $t('CasaOS cannot read its compose file.') }}
 						</p>
@@ -328,11 +335,12 @@ import isNull from 'lodash/isNull'
 import YAML from 'yaml'
 import { AI_ACCESS_APP_NAME, openAIAccess } from '@/components/AIAccess/entry'
 import { dropCopyConfirm, goBackConfirm } from '@/components/Apps/beforeUpdate'
+import { recreateReason } from '@/components/Apps/groupActions'
 import { menuPlace, tipSide } from '@/components/Apps/menuSide'
 import tipEditorModal from '@/components/Apps/TipEditorModal.vue'
 import { copyRoomSentence } from '@/components/Apps/updateAll'
 import BackupBadge from '@/components/backup/BackupBadge.vue'
-import { badgeOfApp } from '@/components/backup/backupStatus'
+import { badgeOfApp, stoppedWords } from '@/components/backup/backupStatus'
 import cTooltip from '@/components/basicComponents/tooltip/tooltip.vue'
 import { linkReading } from '@/components/dashboard/healthTiles'
 import { FLEET_APP_NAME, openFleet } from '@/components/Fleet/entry'
@@ -441,6 +449,8 @@ export default {
 			publicShare,
 			hover: false,
 			dropState: false,
+			// the menu was opened by a finger still on the card
+			heldByTouch: false,
 			isUninstalling: false,
 			isCloning: false,
 			isCheckThenUpdate: false,
@@ -452,6 +462,8 @@ export default {
 			// the last update this card asked for went without a copy of the app's data
 			askWithoutCopy: false,
 			isRestarting: false,
+			// what the spinner says: restart | recreate (CasaOS#398)
+			restartKind: 'restart',
 			isStarting: false,
 			isRebuilding: false,
 			isRecreating: false,
@@ -499,9 +511,13 @@ export default {
 		healthWarning() {
 			return appHealthWarning(this.item)
 		},
+		// off because an app it is linked to is being copied: it comes back by itself, and a start is refused
+		stoppedForBackup() {
+			return backupStatus.ok && this.item.status !== 'running' ? stoppedWords(backupStatus.stoppedFor, this.item.name, this.$t) : ''
+		},
 		// what the compact card says of the app under its name
 		stateWord() {
-			return this.healthWarning ? this.$t(this.healthWarning.label) : this.item.status === 'running' ? this.$t('Running') : this.$t('Stopped')
+			return this.stoppedForBackup || (this.healthWarning ? this.$t(this.healthWarning.label) : this.item.status === 'running' ? this.$t('Running') : this.$t('Stopped'))
 		},
 		// what the state says on hover of where it leads. The number is not on the line: beside the memory it does not fit
 		// the width of a card.
@@ -547,9 +563,11 @@ export default {
 			} else if (this.isCloning) {
 				return this.$t('Cloning')
 			} else if (this.isRestarting) {
-				return this.$t('Restarting')
+				return this.$t(this.restartKind === 'recreate' ? 'Recreating' : 'Restarting')
 			} else if (this.isStarting) {
 				return this.$t('updateState')
+			} else if (this.stoppedForBackup) {
+				return this.stoppedForBackup
 			} else if (!this.canWrite && this.item.status !== 'running' && !this.isLinkApp) {
 				return this.$t('{name} is stopped: only the owner can start it.', { name: this.containerName })
 			} else if (this.isRebuilding) {
@@ -689,6 +707,7 @@ export default {
 				withoutCopy: owner && this.item.engine !== 'podman',
 				releaseNotes: Boolean(this.item.release_notes),
 				recreate: w && this.canRecreate,
+				recreateApp: w && v2 && app && !this.isLinkApp,
 				rebuildImages: w && v2 && Boolean(this.item.built) && !this.item.git,
 				backup: w && v2,
 				share: w && v2 && publicShare.ok,
@@ -864,21 +883,29 @@ export default {
 			}
 			this.openApp(this.item)
 		},
-		// a right-click anywhere on the card opens the same menu as its button (CasaOS#327).
+		// a right-click, or a finger held still, anywhere on the card opens the same menu as its button (CasaOS#327, #420).
 		openMenuFromCard(event) {
 			const dro = this.$refs.dro
 			// no menu on a system app or a card being uninstalled; the button opens it by itself, and twice would close it
-			// again; a long press on a touch screen is left as it was
-			if (!dro || event.target.closest?.('.action-btn') || event.pointerType === 'touch') {
+			// again
+			if (!dro || event.target.closest?.('.action-btn')) {
 				return
 			}
 			event.preventDefault()
+			this.heldByTouch = event.pointerType === 'touch'
 			if (dro.isActive) {
 				return
 			}
 			// a right-click sends no click, which is what closes a menu left open on another card: the document gets one
 			document.dispatchEvent(new MouseEvent('click'))
 			dro.toggle()
+		},
+		// the finger lifting after a long press is not a tap: a click would close the menu or open the app
+		liftAfterMenu(event) {
+			if (this.heldByTouch && event.cancelable) {
+				event.preventDefault()
+				this.heldByTouch = false
+			}
 		},
 		/**
 		 * @description: Open app in new windows
@@ -1163,6 +1190,7 @@ export default {
 		 */
 		restartApp() {
 			this.$messageBus('apps_restart', this.item.name)
+			this.restartKind = 'restart'
 			this.isRestarting = true
 			if (this.isV2App) {
 				this.restartAppV2()
@@ -1189,12 +1217,34 @@ export default {
 			})
 		},
 
-		restartAppV2() {
-			this.$openAPI.appManagement.compose.setComposeAppStatus(this.item.name, 'restart').then(() => {
+		// CasaOS#398: every container made again from the app's files; Restart keeps them as they are
+		recreateAppConfirm() {
+			this.closeMenu()
+			this.$buefy.dialog.confirm({
+				title: this.$t('Attention'),
+				message: escape(this.$t('The containers of {name} are removed and created again from its Compose file. Volumes, folders and images are kept. What the containers wrote elsewhere is lost.', { name: this.containerName })),
+				type: 'is-dark',
+				confirmText: this.$t('Recreate'),
+				cancelText: this.$t('Cancel'),
+				onConfirm: () => {
+					// a second confirm while one runs would send a second request and hide the first one's progress
+					if (this.isRestarting)
+						return
+					this.restartKind = 'recreate'
+					this.isRestarting = true
+					this.restartAppV2('recreate')
+				},
+			})
+		},
+
+		restartAppV2(status = 'restart') {
+			this.$openAPI.appManagement.compose.setComposeAppStatus(this.item.name, status).then(() => {
 				this.updateState()
 			}).catch((err) => {
+				// refused (an app held for a copy): the bus says nothing to stop the spinner
+				this.isRestarting = false
 				this.$buefy.toast.open({
-					message: escape(err.response.data.data || err.response.data.message),
+					message: escape(status === 'recreate' ? recreateReason(err, this.$t) : (err.response?.data?.data || err.response?.data?.message || err.message || '')),
 					type: 'is-danger',
 					position: 'is-top',
 					duration: 5000,

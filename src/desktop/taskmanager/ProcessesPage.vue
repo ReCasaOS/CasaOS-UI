@@ -130,7 +130,7 @@ export default {
 	},
 	computed: {
 		groups() {
-			return processGroups({ items: this.items, apps: this.catalog, cores: this.cores, restarting: this.busy.restarting, updating: this.busy.updating })
+			return processGroups({ items: this.items, apps: this.catalog, cores: this.cores, restarting: this.busy.restarting, recreating: this.busy.recreating, updating: this.busy.updating })
 		},
 		shown() {
 			return this.groups
@@ -181,6 +181,8 @@ export default {
 				this.$emit('menu', row.app, { x: event.clientX, y: event.clientY })
 		},
 		stateWords(row) {
+			if (row.busy === 'recreating')
+				return this.$t('Recreating…')
 			if (row.busy === 'restarting')
 				return this.$t('Restarting…')
 			if (row.busy === 'updating')

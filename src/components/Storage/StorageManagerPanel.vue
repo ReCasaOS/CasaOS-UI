@@ -118,7 +118,7 @@
 						<b-field :label="$t('Choose Drive')">
 							<b-select v-model="activeDisk" expanded @update:model-value="onDiskChoose">
 								<option v-for="(option, index) in unDiskData" :key="option.path" :value="index">
-									{{ option.name }} ({{ option.model }} - {{ renderSize(option.size) }})
+									{{ choice(option) }}
 								</option>
 							</b-select>
 						</b-field>
@@ -217,6 +217,7 @@ import { defineAsyncComponent, markRaw } from 'vue'
 import creatingAnimation from '@/assets/ani/creating.json'
 import DocsButton from '@/components/basicComponents/DocsButton.vue'
 import cToolTip from '@/components/basicComponents/tooltip/tooltip.vue'
+import { driveChoice } from '@/components/dashboard/shownDevices'
 import events from '@/events/events'
 import { mixin } from '@/mixins/mixin'
 import smoothReflow from '@/mixins/smoothReflow'
@@ -355,6 +356,9 @@ export default {
 	},
 
 	methods: {
+		choice(disk) {
+			return driveChoice(disk, this.$store?.state?.driveNames, `${disk.model} - ${this.renderSize(disk.size)}`)
+		},
 		async showMergedStorage() {
 			await this.getDiskList()
 			this.activeTab = 1

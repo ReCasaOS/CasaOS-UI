@@ -27,7 +27,7 @@
 		</header>
 
 		<div class="dk-phone-grid">
-			<div v-for="item in items" :key="item.id" @pointercancel="cancelPress" @pointerdown="startPress($event, item)" @pointermove="movePress" @pointerup="endPress">
+			<div v-for="item in items" :key="item.id" @pointercancel="cancelPress" @pointerdown="startPress($event, item)" @pointermove="movePress" @pointerup="endPress" @touchend="liftPress">
 				<DesktopIcon :app="item.kind === 'app' ? catalog[item.ref] : null" :badge="badges[item.ref] || null" :folder="folderOf(item)" :size="60" @select="tap(item)" />
 			</div>
 		</div>
@@ -49,7 +49,7 @@
 					</button>
 				</div>
 				<div class="dk-phone-sheet-grid">
-					<div v-for="app in sheet.apps" :key="app.ref" @pointercancel="cancelPress" @pointerdown="startPress($event, { id: app.ref, kind: 'app', ref: app.ref })" @pointermove="movePress" @pointerup="endPress">
+					<div v-for="app in sheet.apps" :key="app.ref" @pointercancel="cancelPress" @pointerdown="startPress($event, { id: app.ref, kind: 'app', ref: app.ref })" @pointermove="movePress" @pointerup="endPress" @touchend="liftPress">
 						<DesktopIcon :app="app" :size="58" @select="tapSheet(app)" />
 					</div>
 				</div>
@@ -181,6 +181,14 @@ export default {
 		endPress() {
 			if (this.press)
 				clearTimeout(this.press.timer)
+		},
+		// the finger lifting after a long press is not a tap: its click would fall on the menu and close it
+		liftPress(event) {
+			if (this.press?.long && event.cancelable) {
+				event.preventDefault()
+				// no click will come to clear it: the next Enter or Space must open
+				this.press = null
+			}
 		},
 		cancelPress() {
 			if (this.press)

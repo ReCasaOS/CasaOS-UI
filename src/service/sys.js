@@ -147,6 +147,13 @@ const sys = {
 		return api.post(`${PREFIX}/update`)
 	},
 
+	// Whether the download servers of the update on offer answer, and how fast (CasaOS#317): data
+	// { status: 'ok' | 'slow' | 'unreachable', reason, probes }. It never holds the update back, and
+	// its failure is the window's to keep quiet: no toast.
+	checkUpdateNetwork() {
+		return api.post(`${PREFIX}/update/check`, undefined, { quiet: true })
+	},
+
 	// Check for operating system package updates
 	getSystemPackages() {
 		return api.get(`${PREFIX}/packages`)

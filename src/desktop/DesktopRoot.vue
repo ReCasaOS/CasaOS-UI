@@ -12,9 +12,9 @@
 			<div id="dk-chips"></div>
 		</div>
 
-		<ThisBoxPanel v-if="!isPhone && stats.available && layout.panels.thisBox.show" :gpu-apps="gpuApps" :health="boxHealth" :parts="layout.panels.thisBox.parts" :stats="stats"
+		<ThisBoxPanel v-if="!isPhone && stats.available && layout.panels.thisBox.show" :gpu-apps="gpuApps" :health="boxHealth" :hidden-drives="$store.state.hiddenDrives" :drive-names="$store.state.driveNames" :parts="layout.panels.thisBox.parts" :stats="stats"
 			:style="blockStyle('thisBox')" :top-apps="topApps" @contextmenu="openBlockMenu('thisBox', $event)" @keydown.context-menu="openBlockMenu('thisBox', $event)" @keydown.shift.f10="openBlockMenu('thisBox', $event)"
-			@open-monitor="openMonitor" @parts="parts => change({ ...layout, panels: { thisBox: { ...layout.panels.thisBox, parts } } })" @pointerdown="blockDown('thisBox', $event)" />
+			@hidden-drives="ids => saveHiddenDrives($api, $store, ids)" @drive-name="({ key, ids, name }) => saveDriveName($api, $store, key, name, ids)" @open-monitor="openMonitor" @parts="parts => change({ ...layout, panels: { thisBox: { ...layout.panels.thisBox, parts } } })" @pointerdown="blockDown('thisBox', $event)" />
 
 		<DesktopWidgets v-if="!isPhone && $store.getters.isAdmin" ref="widgets" :cards-style="blockStyle('cards')" @count="count => { widgetCount = count }" @menu="openWidgetMenu" @press="event => blockDown('cards', event)" />
 
@@ -65,6 +65,7 @@
 import escape from 'lodash/escape'
 import { defineAsyncComponent, markRaw } from 'vue'
 import { forgetAIAccess } from '@/components/AIAccess/entry'
+import { driveLabel, saveDriveName, saveHiddenDrives } from '@/components/dashboard/shownDevices'
 import { forgetFleet } from '@/components/Fleet/entry'
 import { forgetSecurity } from '@/components/Security/entry'
 import { SYSTEM_APP } from '@/components/settings/backupScheduleGroups'
@@ -85,7 +86,7 @@ import { forgetRefusal } from './apps/refusals'
 import { openTool } from './apps/tools'
 import { BLOCK_SELECTORS, cellsUnder, onLastColumn, placeAt, placeStyle, RIGHT, shownPlace, WIDE } from './blocks'
 import { exportLayout, importLayout } from './layout/file'
-import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, makeFolder, moveItem, packItems, pin, placeItem, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './layout/ops'
+import { addToFolder, autoMove, fitToScreen, foldersOnScreen, gridRows, makeFolder, moveItem, packItems, pin, placed, placeItem, placeNew, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './layout/ops'
 import { emptyLayout, pruneLayout } from './layout/schema'
 import { seedLayout } from './layout/seed'
 import { createSaver, flushLayout, loadLayout, newerLayout, sameSave } from './layout/store'
@@ -288,9 +289,10 @@ export default {
 		},
 		// the marks on each app's icon: its state and its backups (apps/badges.js)
 		badges() {
-			const context = { canWrite: this.$store.getters.canWrite, updating: this.updating, restarting: this.appUsage.restarting, t: this.$t }
+			const context = { canWrite: this.$store.getters.canWrite, updating: this.updating, restarting: this.appUsage.restarting, recreating: this.appUsage.recreating, t: this.$t }
 			if (this.$store.getters.canReadModule('backups') && backupStatus.ok) {
 				context.backups = backupStatus.states
+				context.stoppedFor = backupStatus.stoppedFor
 			}
 			// the addresses the box watches are the owner's
 			if (this.$store.getters.isAdmin && monitorsStatus.ok)
@@ -343,7 +345,7 @@ export default {
 		boxHealth() {
 			if (!this.stats.available)
 				return null
-			return health({ sample: this.stats.sample, disks: this.stats.disks, stale: this.stats.stale })
+			return health({ sample: this.stats.sample, disks: this.stats.disks, stale: this.stats.stale, names: this.$store.state.driveNames })
 		},
 		// the three apps using the most memory, by their titles
 		topApps() {
@@ -394,7 +396,7 @@ export default {
 			const was = Object.fromEntries((before || []).map(disk => [disk.name, disk.status]))
 			for (const disk of disks || []) {
 				if (disk.status === 'failed' && was[disk.name] !== 'failed' && this.notices)
-					this.notices.add({ kind: 'disk-failing', subject: disk.name, words: 'A disk needs replacing: {disk}', params: { disk: disk.model || disk.name }, level: 'bad' }, { quietFor: DAY_MS })
+					this.notices.add({ kind: 'disk-failing', subject: disk.name, words: 'A disk needs replacing: {disk}', params: { disk: driveLabel(disk, this.$store.state.driveNames) }, level: 'bad' }, { quietFor: DAY_MS })
 			}
 		},
 		// read from the figures themselves: a failing disk speaks first in the summary
@@ -452,7 +454,7 @@ export default {
 			this.catalogCached = true
 		}
 		let painted = null
-		const [{ apps, complete: read, present, keep }, { layout, source }] = await Promise.all([
+		const [{ apps, complete: read, present, met, keep }, { layout, source }] = await Promise.all([
 			loadCatalog(this, this.username),
 			loadLayout(this.$api, this.username, { onCached: (cached) => {
 				if (!this.loaded)
@@ -469,6 +471,7 @@ export default {
 				this.catalog = apps
 				this.catalogCached = false
 				this.catalogPresent = present
+				this.catalogMet = met
 			}
 			keep?.()
 			this.catalogComplete = read
@@ -527,7 +530,7 @@ export default {
 				return
 			}
 			if (JSON.stringify(next) !== JSON.stringify(layout))
-				this.saver.save(next)
+				this.saver.save(next, { auto: true })
 		}
 	},
 	updated() {
@@ -560,6 +563,8 @@ export default {
 		this.unfollowMonitors?.()
 	},
 	methods: {
+		saveDriveName,
+		saveHiddenDrives,
 		rereadMonitors() {
 			return this.followsLinks && refreshMonitors({ force: true })
 		},
@@ -575,7 +580,9 @@ export default {
 			const refs = new Set(this.catalog.map(app => app.ref))
 			this.wm.keepOnly(new Set([...refs, ...Object.keys(layout.folders)]))
 			// only what is gone from the box loses its places: not what is hidden or out of reach now
-			return pruneLayout(layout, new Set([...refs, ...(this.catalogPresent || [])]))
+			const kept = pruneLayout(layout, new Set([...refs, ...(this.catalogPresent || [])]))
+			// what came since the desktop last read its apps gets an icon (CasaOS#384)
+			return placeNew(kept, this.catalog, this.catalogMet, this.rows)
 		},
 		tellLoading() {
 			this.$buefy.toast.open({ message: this.$t('Your desktop is still loading. Try again in a moment.'), type: 'is-warning' })
@@ -718,8 +725,9 @@ export default {
 		// (a first desktop made from an incomplete list, untouched, is made again from the whole one)
 		keepFirstDesktop() {
 			this.emptyWaiting = false
-			if (this.partialSeed && this.partialSeed === JSON.stringify(this.layout))
-				this.layout = seedLayout(this.catalog, this.rows, { folderName: this.$t('Admin tools') })
+			// the apps it has counted meanwhile (placeNew) are no change of the person's
+			if (this.partialSeed && this.partialSeed === JSON.stringify({ ...this.layout, known: null }))
+				this.layout = this.pruned(seedLayout(this.catalog, this.rows, { folderName: this.$t('Admin tools') }))
 			else
 				this.layout = this.pruned(this.layout)
 			this.partialSeed = null
@@ -781,7 +789,7 @@ export default {
 			// several readings may be under way (the poller, an update that ended): only the one asked
 			// last counts, whichever answers last
 			const asked = (this.catalogAsked = (this.catalogAsked || 0) + 1)
-			let { apps, complete, present, keep } = await loadCatalog(this, this.username)
+			let { apps, complete, present, met, keep } = await loadCatalog(this, this.username)
 			if (this.$.isUnmounted || asked !== this.catalogAsked)
 				return
 			// the reading used is the one kept for the next first paint: not an older one answering last
@@ -804,6 +812,7 @@ export default {
 			this.catalogCached = false
 			this.catalogComplete = complete
 			this.catalogPresent = complete ? present : null
+			this.catalogMet = complete ? met : null
 			// a start app missing from an earlier list opens once it is there (still once per sign-in)
 			if (this.loaded)
 				this.openStartApp()
@@ -827,16 +836,17 @@ export default {
 				return
 			// before the box has answered, tidying is only shown: the box's layout replaces it
 			if (this.boxRead)
-				this.change(next)
+				this.change(next, { auto: true })
 			else
 				this.layout = next
 		},
-		change(next) {
+		// auto: a tidying the desktop made itself, not told as lost when another device saved meanwhile
+		change(next, { auto = false } = {}) {
 			// with Auto arrange on, what is saved is what is shown: no gaps, in order
 			if (next.view?.autoArrange && !this.isPhone)
 				next = { ...next, desktop: { ...next.desktop, items: packItems(next.desktop.items, this.rows, this.blocked) } }
 			this.layout = next
-			this.saver.save(next)
+			this.saver.save(next, { auto })
 		},
 		onResize() {
 			const box = this.$refs.root?.getBoundingClientRect()
@@ -1192,7 +1202,8 @@ export default {
 					confirmText: this.$t('Replace'),
 					cancelText: this.$t('Cancel'),
 					onConfirm: () => {
-						this.change(result.layout)
+						// counted against this box's apps at once: one installed before the next reading still gets its icon
+						this.change(this.catalogComplete ? this.pruned(result.layout) : result.layout)
 						// a window of a folder the new desktop does not have closes
 						this.wm.keepOnly(new Set([...this.catalog.map(app => app.ref), ...Object.keys(result.layout.folders)]))
 					},
@@ -1269,10 +1280,16 @@ export default {
 			})
 			this.change({ ...this.layout, desktop: { items } })
 		},
-		openTab(url) {
+		// page: one of the dashboard's own pages (never an app, whatever its address)
+		openTab(url, page = false) {
 			// the public demo runs no app: only its own pages open
 			if (this.$demo && new URL(url, window.location.href).origin !== window.location.origin) {
 				return sayNotInDemo()
+			}
+			// The dashboard's own pages keep the opener, so the browser copies the tab's session into the new tab (a session
+			// not kept on this device lives there); an app, from another origin, gets nothing of it.
+			if (page) {
+				return window.open(url, '_blank')
 			}
 			window.open(url, '_blank', 'noreferrer')
 		},
@@ -1384,6 +1401,15 @@ export default {
 				const error = this.appUsage.error[app.raw.name]
 				if (error)
 					this.$buefy.toast.open({ message: escape(error), type: 'is-danger', duration: 5000 })
+			} else if (what === 'recreate') {
+				m.recreateApp(this, app, async () => {
+					await this.appUsage.restart(app.raw.name, 'recreate')
+					const error = this.appUsage.error[app.raw.name]
+					if (error)
+						this.$buefy.toast.open({ message: escape(error), type: 'is-danger', duration: 5000 })
+				})
+			} else if (what === 'import') {
+				m.importContainer(this, app, changed)
 			} else if (what === 'deleteGit') {
 				m.deleteGitApp(this, app, changed)
 			} else if (what === 'settings') {
@@ -1518,6 +1544,13 @@ export default {
 					return this.change(unpin(layout, 'start', target.app.ref))
 				case 'remove':
 					return this.change(removeItem(layout, target.item.id))
+				case 'addToDesk':
+					// the menu may be older than the layout (another device placed the app meanwhile)
+					return !placed(layout).has(target.app.ref) && this.change(placeItem(layout, { kind: 'app', ref: target.app.ref }, undefined, this.rows))
+				case 'removeFromDesk': {
+					const icon = layout.desktop.items.find(item => item.kind === 'app' && item.ref === target.app.ref)
+					return icon && this.change(removeItem(layout, icon.id))
+				}
 				case 'takeOut':
 					return this.change(removeFromFolder(layout, target.folderRef, target.app.ref, undefined, this.rows))
 				// the folder may have gone meanwhile (removed on another device)

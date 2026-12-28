@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { linkDeleted, unwatchLink, watchLink } from '@/service/linkMonitors'
 import updates from '@/service/updates'
-import { appUpdates, deleteGitApp, openInstall, powerBox, removeLink, setAppState, setLinkWatch, uninstallApp, updateApp } from './manage'
+import { appUpdates, deleteGitApp, openInstall, powerBox, recreateApp, removeLink, setAppState, setLinkWatch, uninstallApp, updateApp } from './manage'
 
 vi.mock('@/service/linkMonitors', () => ({ linkDeleted: vi.fn(), unwatchLink: vi.fn(async () => true), watchLink: vi.fn(async () => 'm1') }))
 vi.mock('@/service/vulnScan', () => ({ refresh: vi.fn() }))
@@ -50,6 +50,17 @@ describe('managing an app from the desktop', () => {
 		await vm.$buefy.dialog.confirm.mock.calls[0][0].onConfirm()
 		expect(compose.uninstallComposeApp).toHaveBeenCalledWith('jellyfin', false)
 		expect(changed).toHaveBeenCalled()
+	})
+
+	it('asks before recreating an app, and runs it only once confirmed (CasaOS#398)', () => {
+		const { vm } = desktop()
+		const run = vi.fn()
+		recreateApp(vm, app, run)
+		const asked = vm.$buefy.dialog.confirm.mock.calls[0][0]
+		expect(run).not.toHaveBeenCalled()
+		expect(asked.message).toContain('Volumes, folders and images are kept')
+		asked.onConfirm()
+		expect(run).toHaveBeenCalled()
 	})
 
 	it('watches a link\'s address under the name shown, once for two clicks, and stops', async () => {

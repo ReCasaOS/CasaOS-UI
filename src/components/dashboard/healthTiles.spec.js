@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attentionItems, backupTile, cpuFrequency, cpuWatts, createRates, diskRows, fleetPanel, followedInterface, monitorReading, monitorsPanel, netSpeed, percent, runBatch, snapraidTile, usbPercent } from './healthTiles'
+import { attentionItems, backupTarget, backupTile, cpuFrequency, cpuWatts, createRates, diskRows, fleetPanel, followedInterface, monitorReading, monitorsPanel, netSpeed, percent, runBatch, snapraidTile, usbPercent } from './healthTiles'
 import { backupDays } from './metricCards'
 
 const t = key => key
@@ -112,6 +112,14 @@ describe('netSpeed', () => {
 		const cur = { bytesSent: 10, bytesRecv: 10, time: 102 }
 
 		expect(netSpeed(prev, cur)).toEqual({ up: 0, down: 0 })
+	})
+})
+
+describe('backupTarget', () => {
+	it('keeps where the last backup went, else the first destination, else none', () => {
+		expect(backupTarget(['usb', 'nas'], 'nas')).toBe('nas')
+		expect(backupTarget(['usb', 'nas'], 'gone')).toBe('usb')
+		expect(backupTarget([], '')).toBe('')
 	})
 })
 
@@ -406,6 +414,14 @@ describe('diskRows', () => {
 		expect(rows[0].drive).toBeNull()
 		expect(rows[2].name).toBe('Disk2')
 		expect(rows[3]).toMatchObject({ size: 0, used: 0 })
+	})
+
+	it('names a disk by what the account typed, else the volume label, and keeps the ids it is hidden under', () => {
+		const withSerial = [{ path: '/dev/sdb', model: 'WD Red', serial: 'SN9', children: [{ label: 'Photos' }] }]
+		expect(diskRows(storages, withSerial, held)[1]).toMatchObject({ name: 'Photos', id: 'SN9', ids: ['SN9', 'SN9|WD Red|sdb', 'WD Red|sdb'] })
+		expect(diskRows(storages, withSerial, held, { SN9: 'Mine' })[1].name).toBe('Mine')
+		// the system disk keeps its own name
+		expect(diskRows(storages, withSerial, held, { 'Samsung SSD|sda': 'Mine' })[0].name).toBe('Samsung SSD')
 	})
 
 	it('is empty when the box answers something else than a list', () => {
