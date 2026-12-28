@@ -683,6 +683,63 @@ describe('the desktop', { timeout: 20000 }, () => {
 		window.innerWidth = 1024
 	})
 
+	// the tests below share this desktop: A and C are Large reading tiles (2×2 cells),
+	// B the plain icon between them; three rows, so B packs under A's tile and C's tile moves
+	// to the next column that fits it. The icons are not drawn (icons off): these tests check
+	// the order moveIcon stores, and drawing the tiles would pull the widgets' module cards in
+	const arrangedLayout = () => ({
+		...emptyLayout(),
+		view: { autoArrange: true, icons: false },
+		desktop: { items: [
+			{ id: 'a', kind: 'app', ref: 'jellyfin', col: 0, row: 0 },
+			{ id: 'b', kind: 'app', ref: 'frigate', col: 0, row: 1 },
+			{ id: 'c', kind: 'app', ref: 'jellyfin', col: 0, row: 2 },
+		] },
+		readingTiles: { apps: { jellyfin: { size: 3 } } },
+	})
+
+	it('ranks an icon dropped on an empty cell between the drawn tiles, not the cells under them', async () => {
+		const { wrapper } = mountDesktop({ saved: arrangedLayout() })
+		await flushPromises()
+		wrapper.vm.rows = 3
+		wrapper.vm.appReadings = new Map([['jellyfin', { widgets: [] }]])
+		await wrapper.vm.$nextTick()
+		expect(wrapper.vm.placedItems.map(item => `${item.id}@${item.col},${item.row}/span${item.span || 0}`)).toEqual(['a@0,0/span3', 'b@0,2/span0', 'c@2,0/span3'])
+		// b is dropped on the empty cell (1, 2), which no tile covers: it belongs between a and c
+		wrapper.vm.moveIcon('b', { col: 1, row: 2 })
+		expect(wrapper.vm.layout.desktop.items.map(item => item.id)).toEqual(['a', 'b', 'c'])
+	})
+
+	it('keeps the Windows swap when an icon is dropped on another icon cell, Auto arrange on', async () => {
+		const { wrapper } = mountDesktop({ saved: { ...arrangedLayout(), readingTiles: undefined } })
+		await flushPromises()
+		wrapper.vm.rows = 3
+		await wrapper.vm.$nextTick()
+		// b is dropped on a's cell: b takes a's place, the rest move along
+		wrapper.vm.moveIcon('b', { col: 0, row: 0 })
+		expect(wrapper.vm.layout.desktop.items.map(item => item.id)).toEqual(['b', 'a', 'c'])
+		expect(wrapper.vm.layout.desktop.items.map(item => `${item.col},${item.row}`)).toEqual(['0,0', '0,1', '0,2'])
+	})
+
+	it('leaves a drop on an empty cell without tiles where the cell count puts it', async () => {
+		const { wrapper } = mountDesktop({ saved: { ...arrangedLayout(), readingTiles: undefined } })
+		await flushPromises()
+		wrapper.vm.rows = 3
+		await wrapper.vm.$nextTick()
+		// (1, 0) is the fourth packed cell: past a and c, so b goes behind them
+		wrapper.vm.moveIcon('b', { col: 1, row: 0 })
+		expect(wrapper.vm.layout.desktop.items.map(item => item.id)).toEqual(['a', 'c', 'b'])
+	})
+
+	it('puts an icon dropped past the last one at the end without tiles', async () => {
+		const { wrapper } = mountDesktop({ saved: { ...arrangedLayout(), readingTiles: undefined } })
+		await flushPromises()
+		wrapper.vm.rows = 3
+		await wrapper.vm.$nextTick()
+		wrapper.vm.moveIcon('b', { col: 1, row: 1 })
+		expect(wrapper.vm.layout.desktop.items.map(item => item.id)).toEqual(['a', 'c', 'b'])
+	})
+
 	it('picks the box\'s readings up again when the page is shown again', async () => {
 		const { wrapper } = mountDesktop()
 		await flushPromises()

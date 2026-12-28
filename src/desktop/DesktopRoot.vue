@@ -1296,7 +1296,7 @@ export default {
 				cell = { col: hit.col, row: hit.row }
 			if (this.layout.view.autoArrange) {
 				const anchor = hit && this.shownItems.find(item => item.id === hit.id)
-				return this.change(autoMove(this.layout, id, anchor || cell, this.rows, this.blocked))
+				return this.change(autoMove(this.layout, id, anchor || this.cellOfRank(id, cell), this.rows, this.blocked))
 			}
 			// swapped as drawn: an icon a narrow window shows away from its stored cell trades the cell it is
 			// seen in; the other icons keep their stored cells
@@ -1323,6 +1323,27 @@ export default {
 				return item
 			})
 			this.change({ ...this.layout, desktop: { items } })
+		},
+		// A drop on an empty cell ranks between the icons drawn there: cells an expanded tile
+		// covers hold no icon, so autoMove's count of cells would overrate the drop's place in
+		// the order. The drop takes the place of the drawn icons before it; without tiles the
+		// cell count and this rank give the same place.
+		cellOfRank(id, cell) {
+			const rows = this.rows
+			const drop = cell.col * rows + cell.row
+			let rank = 0
+			for (const item of this.placedItems) {
+				if (item.id !== id && item.col * rows + item.row < drop)
+					rank++
+			}
+			let seen = 0
+			for (let i = 0; i < drop; i++) {
+				if (this.blocked.has(`${Math.floor(i / rows)}:${i % rows}`))
+					continue
+				if (seen++ === rank)
+					return { col: Math.floor(i / rows), row: i % rows }
+			}
+			return cell
 		},
 		// page: one of the dashboard's own pages (never an app, whatever its address)
 		openTab(url, page = false) {

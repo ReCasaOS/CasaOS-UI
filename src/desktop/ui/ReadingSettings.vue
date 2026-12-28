@@ -27,7 +27,7 @@
 				<template v-if="model.ordered.length">
 					<h3>{{ $t('Rows') }}</h3>
 					<div v-for="(row, index) in ordered" :key="row.id" class="line">
-						<label><input :checked="!draft.hidden?.includes(row.id)" :disabled="!draft.hidden?.includes(row.id) && ordered.length - hiddenIds.length <= 1" type="checkbox" @change="toggle(row.id)"> {{ row.label }}</label>
+						<label><input :checked="!draft.hidden?.includes(row.id)" :disabled="!draft.hidden?.includes(row.id) && visibleCount <= 1" type="checkbox" @change="toggle(row.id)"> {{ row.label }}</label>
 						<span>{{ row.value }}</span>
 						<button :aria-label="$t('Move up')" :disabled="!index" type="button" @click="move(index, -1)">↑</button>
 						<button :aria-label="$t('Move down')" :disabled="index === ordered.length - 1" type="button" @click="move(index, 1)">↓</button>
@@ -71,9 +71,14 @@ export default {
 		ordered() {
 			return this.model.ordered.filter(row => this.model.unique.includes(row))
 		},
-		// Hidden rows the API no longer delivers must not shrink the visible count.
-		hiddenIds() {
-			return (this.draft.hidden || []).filter(id => this.ordered.some(row => row.id === id))
+		// The tile shows every row, repeated labels included: hiding is blocked only when no
+		// row would remain visible. Stale references make present() ignore hidden altogether,
+		// so then no row would disappear and none is counted away.
+		visibleCount() {
+			if (this.model.stale)
+				return this.model.ordered.length
+			const hidden = this.draft.hidden || []
+			return this.model.ordered.filter(row => !hidden.includes(row.id)).length
 		},
 	},
 	methods: {
@@ -104,6 +109,12 @@ export default {
 			this.draft.order = ids
 		},
 		save() {
+			// References the API no longer delivers would make present() mark the settings stale
+			// and ignore the row choices: keep only the ids of the unique rows it still offers.
+			// An id on a repeated row is dropped too — present() counts it stale as well, and the
+			// editor cannot toggle such a row anyway.
+			if (this.draft.hidden)
+				this.draft.hidden = this.draft.hidden.filter(id => this.model.unique.some(row => row.id === id))
 			this.$emit('save', this.draft, this.clear)
 			this.$refs.panel.close()
 		},
