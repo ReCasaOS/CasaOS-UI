@@ -3604,7 +3604,7 @@
   "Old copy": "Old copy",
   "What the last move left behind. Delete it once the apps run as they should.": "What the last move left behind. Delete it once the apps run as they should.",
   "Move to": "Move to",
-  "A folder under /DATA or /media": "A folder under /DATA or /media",
+  "A folder under /DATA, /media or /mnt": "A folder under /DATA, /media or /mnt",
   "Docker stops, its data is copied, and it starts again from the new place with the apps that were running. If anything goes wrong, everything goes back as it was. The old data stays until you delete it.": "Docker stops, its data is copied, and it starts again from the new place with the apps that were running. If anything goes wrong, everything goes back as it was. The old data stays until you delete it.",
   "Back to the default place": "Back to the default place",
   "{fs} · {free} free, the move needs {need}": "{fs} · {free} free, the move needs {need}",

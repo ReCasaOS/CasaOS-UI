@@ -3588,7 +3588,7 @@
   "Old copy": "Cópia antiga",
   "What the last move left behind. Delete it once the apps run as they should.": "O que a última mudança deixou para trás. Exclua quando os apps estiverem funcionando como deveriam.",
   "Move to": "Mover para",
-  "A folder under /DATA or /media": "Uma pasta em /DATA ou /media",
+  "A folder under /DATA, /media or /mnt": "Uma pasta em /DATA, /media ou /mnt",
   "Docker stops, its data is copied, and it starts again from the new place with the apps that were running. If anything goes wrong, everything goes back as it was. The old data stays until you delete it.": "O Docker para, os dados dele são copiados, e ele inicia novamente a partir do novo local com os apps que estavam em execução. Se algo der errado, tudo volta ao que era. Os dados antigos permanecem até você excluí-los.",
   "Back to the default place": "Voltar ao local padrão",
   "{fs} · {free} free, the move needs {need}": "{fs} · {free} livres, a mudança precisa de {need}",

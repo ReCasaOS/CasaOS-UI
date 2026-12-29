@@ -79,7 +79,7 @@
 				<div class="_body pt-3">
 					<b-field v-if="!state.location" :label="$t('Move to')" :message="checkMessage" :type="check && !check.ok ? 'is-danger' : ''" class="mb-0">
 						<b-input :model-value="target" expanded readonly size="is-small"
-							:placeholder="$t('A folder under /DATA or /media')"></b-input>
+							:placeholder="$t('A folder under /DATA, /media or /mnt')"></b-input>
 						<p class="control">
 							<b-button size="is-small" @click="pick">{{ $t('Browse…') }}</b-button>
 						</p>
@@ -204,7 +204,7 @@ export default {
 				component: PathPicker,
 				hasModalCard: true,
 				trapFocus: true,
-				props: { folderOnly: true, start: this.target || '/media' },
+				props: { folderOnly: true, start: this.target || '/media', roots: ['/DATA', '/media', '/mnt'] },
 				events: {
 					select: async (path) => {
 						modal.close()

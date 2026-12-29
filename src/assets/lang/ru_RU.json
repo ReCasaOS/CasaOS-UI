@@ -3588,7 +3588,7 @@
   "Old copy": "Старая копия",
   "What the last move left behind. Delete it once the apps run as they should.": "Что осталось после последнего переноса. Удалите это, когда приложения заработают как нужно.",
   "Move to": "Перенести в",
-  "A folder under /DATA or /media": "Папка в /DATA или /media",
+  "A folder under /DATA, /media or /mnt": "Папка в /DATA, /media или /mnt",
   "Docker stops, its data is copied, and it starts again from the new place with the apps that were running. If anything goes wrong, everything goes back as it was. The old data stays until you delete it.": "Docker останавливается, его данные копируются, и он запускается снова из нового места вместе с приложениями, которые работали. Если что-то пойдёт не так, всё вернётся как было. Старые данные остаются, пока вы их не удалите.",
   "Back to the default place": "Вернуть на место по умолчанию",
   "{fs} · {free} free, the move needs {need}": "{fs} · свободно {free}, для переноса нужно {need}",
