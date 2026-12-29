@@ -1713,8 +1713,18 @@ describe('what Desktop mode asks of the bar it covers', () => {
 
 describe('closing the Settings menu on a phone (CasaOS#420)', () => {
 	it('has a close button with its name, shown below the desktop width', () => {
-		expect(source).toMatch(/<button :aria-label="\$t\('Close'\)" class="close-button _settings-close" type="button" @click="\$refs\.settingsDrop\.toggle\(\)">/)
+		expect(source).toMatch(/<button :aria-label="\$t\('Close'\)" class="close-button _settings-close" type="button" @click="closeMenu\(\$refs\.settingsDrop\)">/)
 		expect(source).toMatch(/\._settings-close\.close-button \{\s*display: none;/)
 		expect(source).toMatch(/\._settings-head \._settings-close \{\s*display: flex;/)
+	})
+})
+
+describe('closing a menu of the bar by its Close button (CasaOS#420)', () => {
+	it('closes it and gives the focus back to what opened it', () => {
+		const menu = { toggle: vi.fn(), $refs: { trigger: { focus: vi.fn() } } }
+		TopBar.methods.closeMenu(menu)
+		expect(menu.toggle).toHaveBeenCalledOnce()
+		expect(menu.$refs.trigger.focus).toHaveBeenCalledOnce()
+		expect(source).toContain('@close="closeMenu($refs.accountDrop)"')
 	})
 })

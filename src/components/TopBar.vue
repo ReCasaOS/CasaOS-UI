@@ -35,7 +35,7 @@
 				</template>
 
 				<b-dropdown-item :focusable="false" aria-role="menu-item" class="p-0" custom>
-					<AccountPanel @close="$refs.accountDrop.toggle()" />
+					<AccountPanel @close="closeMenu($refs.accountDrop)" />
 				</b-dropdown-item>
 			</b-dropdown>
 			<!-- Account Dropmenu End -->
@@ -68,7 +68,7 @@
 							{{ $t("Settings") }}
 						</h2>
 						<!-- below 1024px the menu is a window over the page, and nothing else says how to leave it (CasaOS#420) -->
-						<button :aria-label="$t('Close')" class="close-button _settings-close" type="button" @click="$refs.settingsDrop.toggle()">
+						<button :aria-label="$t('Close')" class="close-button _settings-close" type="button" @click="closeMenu($refs.settingsDrop)">
 							<b-icon icon="close-outline" pack="casa" />
 						</button>
 						<!-- the search (CasaOS#269): the rows of every category whose label holds the words; "/" opens it -->
@@ -1533,6 +1533,11 @@ export default {
 	},
 
 	methods: {
+		// by its Close button: the button goes with the menu, so the focus goes back to what opened it
+		closeMenu(menu) {
+			menu.toggle()
+			menu.$refs.trigger.focus()
+		},
 		// the box's settings, versions and probes: the owner's, once
 		loadBox() {
 			if (this.boxLoaded) {
