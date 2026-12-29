@@ -334,3 +334,13 @@ describe('texts of the passwordless screens', () => {
 		expect(keys.filter(k => !(k in texts))).toEqual([])
 	})
 })
+
+describe('closing the panel on a phone (CasaOS#420)', () => {
+	it('has a close button the keyboard reaches, with its name', async () => {
+		const { wrapper } = mountPanel({ username: 'anna' })
+		const close = wrapper.find('button.close-button')
+		expect(close.attributes('aria-label')).toBe('Close')
+		await close.trigger('click')
+		expect(wrapper.emitted('close')).toHaveLength(1)
+	})
+})

@@ -16,7 +16,8 @@
 			<!-- SideBar Button Start -->
 
 			<!-- Account Dropmenu Start -->
-			<b-dropdown animation="fade1"
+			<b-dropdown ref="accountDrop"
+				animation="fade1"
 				aria-role="list"
 				class="navbar-item is-glass"
 				:close-on-click="true"
@@ -34,7 +35,7 @@
 				</template>
 
 				<b-dropdown-item :focusable="false" aria-role="menu-item" class="p-0" custom>
-					<AccountPanel />
+					<AccountPanel @close="$refs.accountDrop.toggle()" />
 				</b-dropdown-item>
 			</b-dropdown>
 			<!-- Account Dropmenu End -->
@@ -2896,6 +2897,34 @@ export default {
 		display: flex;
 		margin-left: auto;
 		margin-right: 0.5rem;
+	}
+
+	// in the corner, where Settings has its own: the head wraps on a phone and would carry it along
+	.account-panel .modal-card-head {
+		position: relative;
+		padding-right: 4rem;
+
+		> ._settings-close.close-button {
+			display: flex;
+			position: absolute;
+			top: 0.75rem;
+			right: 0.75rem;
+			width: 2.75rem;
+			height: 2.75rem;
+		}
+	}
+
+	// a long choice (ru_RU) squeezed the row's label under its select: the control goes to its own line (CasaOS#420)
+	._settings-card ._box {
+		flex-wrap: wrap;
+
+		> ._is-normal {
+			flex-basis: 8rem;
+		}
+
+		> :last-child {
+			margin-left: auto;
+		}
 	}
 
 	._settings-search {

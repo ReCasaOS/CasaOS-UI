@@ -21,6 +21,10 @@
 				<div>
 					<b-button :label="$t('Logout')" rounded type="is-danger is-light" @click="logout" />
 				</div>
+				<!-- below 1024px the panel is a window over the page, as Settings is (CasaOS#420) -->
+				<button :aria-label="$t('Close')" class="close-button _settings-close" type="button" @click="$emit('close')">
+					<b-icon icon="close-outline" pack="casa" />
+				</button>
 			</header>
 			<!-- Modal-Card Header End -->
 			<!-- Modal-Card Body Start -->
@@ -217,6 +221,7 @@ export default {
 		RecoveryCodesPanel,
 		TwoFactorPanel,
 	},
+	emits: ['close'],
 	data() {
 		return {
 			isLoading: false,
