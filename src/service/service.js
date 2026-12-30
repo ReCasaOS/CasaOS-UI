@@ -3,7 +3,7 @@ import { ToastProgrammatic } from 'buefy'
 import i18n from '@/plugins/i18n'
 import { languageFromBrowser } from '@/plugins/language'
 import router from '@/router'
-import { getAccessToken, getRefreshToken, saveTokens } from '@/service/session'
+import { getAccessToken, getRefreshToken, sameSession, saveTokens, sessionMark } from '@/service/session'
 import store from '@/store'
 
 const axiosBaseURL = ``
@@ -35,6 +35,9 @@ instance.interceptors.request.use(
 		const rtoken = getRefreshToken()
 		if (token) {
 			config.headers.Authorization = token
+			// Which session this call left with: the 401 handler compares its mark before
+			// refreshing, so a call of a former session is not replayed for the next one.
+			config.__sentSessionMark = sessionMark()
 			store.commit('SET_ACCESS_TOKEN', token)
 			store.commit('SET_REFRESH_TOKEN', rtoken)
 		}
@@ -133,6 +136,14 @@ instance.interceptors.response.use(
 				}
 				return Promise.reject(error)
 			}
+			// A sign-in or sign-out between sending this call and its 401 — here, or in another
+			// tab of the device, which the storage listener turns into a moved mark: the session
+			// moved on, and refreshing and replaying would commit this call's body against the
+			// next session's storage. Fail it instead. A refresh moves the tokens, not the
+			// session (session.js), so it does not trip this guard.
+			const sentMark = originalConfig.__sentSessionMark
+			if (sentMark !== undefined && !sameSession(sentMark))
+				return Promise.reject(error)
 			// Access Token was expired
 			if (!isRefreshing) {
 				isRefreshing = true

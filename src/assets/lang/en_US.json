@@ -5576,5 +5576,11 @@
   "User ID (uid)": "User ID (uid)",
   "Group ID (gid)": "Group ID (gid)",
   "The setting could not be loaded: {error}": "The setting could not be loaded: {error}",
-  "The user and group IDs are whole numbers from 0 to {max}.": "The user and group IDs are whole numbers from 0 to {max}."
+  "The user and group IDs are whole numbers from 0 to {max}.": "The user and group IDs are whole numbers from 0 to {max}.",
+  "Files startup directory": "Files startup directory",
+  "Default directory": "Default directory",
+  "Selected directory": "Selected directory",
+  "Last opened directory": "Last opened directory",
+  "Could not save Files settings": "Could not save Files settings",
+  "Startup directory unavailable": "Startup directory unavailable"
 }

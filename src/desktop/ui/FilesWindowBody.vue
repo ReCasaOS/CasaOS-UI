@@ -60,8 +60,7 @@ export default {
 	mounted() {
 		// as FilesTab: the lists measure themselves once shown
 		this.$nextTick(() => this.$EventBus.$emit(events.AFTER_FILES_ENTER))
-		// FilePanel opens its first folder at the second of two init() calls: its own, once it knows
-		// the root, and the opener's (Home's showFiles). Without this one it never opens a folder.
+		// Request an opening once the panel has resolved its management roots, as Home does.
 		this.$refs.panel?.init?.()
 	},
 	beforeUnmount() {

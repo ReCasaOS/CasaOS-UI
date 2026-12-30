@@ -5434,5 +5434,11 @@
   "Shut down {name}": "Shut down {name}",
   "Select all": "Select all",
   "Update ReCasaOS on this box first": "Update ReCasaOS on this box first",
-  "Owner of files written by Files": "Owner of files written by Files"
+  "Owner of files written by Files": "Owner of files written by Files",
+  "Files startup directory": "Startverzeichnis der Dateien-App",
+  "Default directory": "Standardverzeichnis",
+  "Selected directory": "Ausgewähltes Verzeichnis",
+  "Last opened directory": "Zuletzt geöffnetes Verzeichnis",
+  "Could not save Files settings": "Dateien-Einstellungen konnten nicht gespeichert werden",
+  "Startup directory unavailable": "Startverzeichnis nicht verfügbar"
 }

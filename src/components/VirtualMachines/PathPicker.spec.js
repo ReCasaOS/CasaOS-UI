@@ -3,7 +3,7 @@ import PathPicker from './PathPicker.vue'
 
 // the picker on a box that lists these roots and no other
 async function opened(props, listable = ['/DATA', '/media', '/mnt'], list = path => listable.some(r => path === r || path.startsWith(`${r}/`))
-	? Promise.resolve({ data: { data: { content: [] } } })
+	? Promise.resolve({ data: { success: 200, data: { content: [] } } })
 	: Promise.reject(new Error(`open ${path}: no such file or directory`))) {
 	const getList = vi.fn(list)
 	const probe = vi.fn(path => listable.includes(path) ? Promise.resolve() : Promise.reject(new Error(`403 ${path}`)))
@@ -57,7 +57,7 @@ describe('the roots of the folder picker', () => {
 	it('stays on a start it cannot list, with nothing to confirm, until another lists', async () => {
 		const getList = path => path === '/mnt/raid'
 			? Promise.reject(new Error('input/output error'))
-			: Promise.resolve({ data: { data: { content: [] } } })
+			: Promise.resolve({ data: { success: 200, data: { content: [] } } })
 		const { vm } = await opened({ folderOnly: true, start: '/mnt/raid', roots: ['/DATA', '/mnt'] }, ['/DATA', '/mnt'], getList)
 		expect(vm.path).toBe('/mnt/raid')
 		expect(vm.error).toBe('input/output error')
@@ -71,13 +71,13 @@ describe('the roots of the folder picker', () => {
 	it('answers for the folder asked last, whatever order the listings come back in', async () => {
 		const pending = {}
 		const getList = path => path === '/DATA'
-			? Promise.resolve({ data: { data: { content: [] } } })
+			? Promise.resolve({ data: { success: 200, data: { content: [] } } })
 			: new Promise((resolve, reject) => (pending[path] = { resolve, reject }))
 		const { vm } = await opened({ folderOnly: true, start: '/DATA', roots: ['/DATA', '/media', '/mnt'] }, undefined, getList)
 
 		const mnt = vm.open('/mnt')
 		const media = vm.open('/media')
-		pending['/media'].resolve({ data: { data: { content: [] } } })
+		pending['/media'].resolve({ data: { success: 200, data: { content: [] } } })
 		await media
 		pending['/mnt'].reject(new Error('too late'))
 		await mnt
@@ -96,4 +96,11 @@ describe('the roots of the folder picker', () => {
 		expect(probed).toEqual(['/DATA', '/srv'])
 		expect(listed).toEqual([])
 	})
+})
+
+it('files lists only the selected root, without probing other disks', async () => {
+	const { vm, listed, probed } = await opened({ folderOnly: true, lazyRoots: true, start: '/media/Pool', roots: ['/DATA', '/media', '/mnt'] })
+	expect(probed).toEqual([])
+	expect(listed).toEqual(['/media/Pool'])
+	expect(vm.path).toBe('/media/Pool')
 })

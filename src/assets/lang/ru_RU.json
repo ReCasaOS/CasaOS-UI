@@ -5420,5 +5420,11 @@
   "Shut down {name}": "Shut down {name}",
   "Select all": "Select all",
   "Update ReCasaOS on this box first": "Update ReCasaOS on this box first",
-  "Owner of files written by Files": "Owner of files written by Files"
+  "Owner of files written by Files": "Owner of files written by Files",
+  "Files startup directory": "Files startup directory",
+  "Default directory": "Default directory",
+  "Selected directory": "Selected directory",
+  "Last opened directory": "Last opened directory",
+  "Could not save Files settings": "Could not save Files settings",
+  "Startup directory unavailable": "Startup directory unavailable"
 }
