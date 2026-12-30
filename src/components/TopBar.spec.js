@@ -1436,6 +1436,57 @@ describe('the dashboard settings saved from the bar', () => {
 		localStorage.removeItem('user')
 	})
 
+	// CasaOS#425
+	it('offers the fleet\'s apps on the home of a master only, not under Desktop mode, and saves the choice', async () => {
+		const setCustomStorage = vi.fn((_, data) => Promise.resolve({ data: { success: 200, data: { ...data } } }))
+		const shared = { lang: 'en_us', search_engine: 'https://duckduckgo.com/?q=', search_switch: true, recommend_switch: true, existing_apps_switch: true, dashboard_beta: true, dashboard_style: 'beta' }
+		const bus = createEventBus()
+		fleetApi.status.mockResolvedValue({ data: { data: { role: 'none' } } })
+		const wrapper = shallowMount(TopBar, {
+			props: { initBarData: shared },
+			global: {
+				plugins: [Buefy],
+				renderStubDefaultSlot: true,
+				stubs: { BDropdown: { template: '<div><slot name="trigger" /><slot /></div>' }, BDropdownItem: { template: '<div><slot /></div>' }, BField: { template: '<div><slot /></div>' } },
+				mocks: {
+					$t: key => key,
+					$te: () => true,
+					$i18n: { locale: 'en_us' },
+					$api: new Proxy({ users: new Proxy({ setCustomStorage }, { get: (target, name) => target[name] ?? never }) }, { get: (target, name) => target[name] ?? waiting }),
+					$EventBus: bus,
+					$messageBus: () => {},
+					$buefy: { modal: { open: vi.fn() }, toast: { open: vi.fn() } },
+					$store: {
+						state: { isMobile: false, sidebarOpen: false, notImportList: [], appLaunchInIframe: false, user: { username: 'tester' } },
+						commit: () => {},
+						getters: { isAdmin: true, canWrite: true, canReadModule: () => true },
+					},
+				},
+			},
+		})
+		const row = () => wrapper.find('[data-fleet-apps]')
+		await vi.waitFor(() => expect(wrapper.vm.fleetAvailable).toBe(true))
+		expect(row().exists()).toBe(false)
+
+		// it becomes a master, without a reload
+		fleetApi.status.mockResolvedValue({ data: { data: { role: 'master' } } })
+		bus.$emit(events.FLEET_CHANGED)
+		await vi.waitFor(() => expect(row().exists()).toBe(true))
+
+		localStorage.setItem('user', JSON.stringify({ username: 'tester' }))
+		wrapper.vm.barData.dashboard_fleet_apps = true
+		await wrapper.vm.saveData()
+		expect(shared.dashboard_fleet_apps).toBe(true)
+		expect(setCustomStorage).toHaveBeenLastCalledWith('system', expect.objectContaining({ dashboard_fleet_apps: true }))
+		localStorage.removeItem('user')
+
+		wrapper.vm.barData.dashboard_style = 'desktop'
+		await wrapper.vm.$nextTick()
+		expect(row().exists()).toBe(false)
+		wrapper.unmount()
+		fleetApi.status.mockImplementation(() => new Promise(() => {}))
+	})
+
 	it('has the compact tiles switch under the beta one, and its words in en, fr and pt_BR', () => {
 		expect(source).toMatch(/v-if="readsAModule && barData.dashboard_beta"[\s\S]*?\{\{ \$t\("Compact tiles"\) \}\}[\s\S]*?v-model="barData.dashboard_compact_tiles"/)
 		expect(en['Compact tiles']).toBe('Compact tiles')
@@ -1581,13 +1632,13 @@ describe('the settings categories', () => {
 		}
 	})
 
-	it('keeps all 45 rows, each in one category', () => {
+	it('keeps all 46 rows, each in one category', () => {
 		// the dashboard style row draws its own (DashboardStyleRow.vue)
 		const rows = panel.match(/class="[^"]*\b_row\b[^"]*"/g)
-		expect(rows).toHaveLength(44)
+		expect(rows).toHaveLength(45)
 		expect(panel).toContain('<DashboardStyleRow')
 		const perCategory = Object.fromEntries(sections.map(({ id }) => [id, (sectionText(id).match(/class="[^"]*\b_row\b[^"]*"/g) ?? []).length]))
-		expect(perCategory).toEqual({ display: 13, system: 10, storage: 2, docker: 7, accounts: 4, monitoring: 3, updates: 5 })
+		expect(perCategory).toEqual({ display: 14, system: 10, storage: 2, docker: 7, accounts: 4, monitoring: 3, updates: 5 })
 	})
 
 	it('shows an account only its own rows of Display', () => {
@@ -1654,7 +1705,7 @@ describe('the settings categories', () => {
 			expect(sectionText(category), id).toContain(binding)
 		}
 		// and no row of the panel is left out of the search
-		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(45)
+		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(46)
 	})
 
 	it('shows every category while searching, and no tab as the open one', () => {

@@ -5420,5 +5420,8 @@
   "Shut down {name}": "Desligar {name}",
   "Select all": "Selecionar tudo",
   "Update ReCasaOS on this box first": "Atualize primeiro o ReCasaOS nesta box",
-  "Owner of files written by Files": "Owner of files written by Files"
+  "Owner of files written by Files": "Owner of files written by Files",
+  "Show the apps of every fleet box": "Mostrar os apps de cada máquina da frota",
+  "Set its address": "Definir o endereço",
+  "Address of the dashboard of {name}": "Endereço do painel de {name}"
 }

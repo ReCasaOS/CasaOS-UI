@@ -15,13 +15,14 @@ const HealthStrip = {
 	methods: { showAttention, openLayout },
 }
 
-function dashboard(isAdmin = false) {
+function dashboard(isAdmin = false, { canWrite = true, ...props } = {}) {
 	return mount(DashboardBeta, {
+		props,
 		global: {
-			stubs: { 'HealthStrip': HealthStrip, 'SearchBar': true, 'CoreService': true, 'AppSection': true, 'WeatherWidget': true, 'b-tag': true, 'b-button': true, 'b-icon': true },
+			stubs: { 'HealthStrip': HealthStrip, 'SearchBar': true, 'CoreService': true, 'AppSection': true, 'FleetHomeSections': true, 'WeatherWidget': true, 'b-tag': true, 'b-button': true, 'b-icon': true },
 			mocks: {
 				$t: (key, params) => (params ? key.replace(/\{(\w+)\}/g, (_, name) => params[name]) : key),
-				$store: { state: { searchEngineSwitch: false }, getters: { canWrite: true, canReadModule: () => true, isAdmin } },
+				$store: { state: { searchEngineSwitch: false }, getters: { canWrite, canReadModule: () => true, isAdmin } },
 			},
 		},
 	})
@@ -32,6 +33,16 @@ describe('beta dashboard weather', () => {
 	it('is there for the owner and not for another account', () => {
 		expect(dashboard(true).findComponent({ name: 'WeatherWidget' }).exists()).toBe(true)
 		expect(dashboard(false).findComponent({ name: 'WeatherWidget' }).exists()).toBe(false)
+	})
+})
+
+describe('the fleet on the beta dashboard (CasaOS#425)', () => {
+	const shown = (...options) => dashboard(...options).findComponent({ name: 'FleetHomeSections' }).exists()
+
+	it('is off by default, and the owner\'s once turned on', () => {
+		expect(shown(true)).toBe(false)
+		expect(shown(true, { fleetApps: true })).toBe(true)
+		expect(shown(false, { fleetApps: true, canWrite: false })).toBe(false)
 	})
 })
 
