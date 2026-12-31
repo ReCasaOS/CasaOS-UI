@@ -12,7 +12,7 @@
 				<!-- the new dashboard is the default; Classic stays a choice in Settings (dashboardChoice.js) -->
 				<!-- keyed by the rights: what a part decided at its creation (its widgets, cards, timers) is decided again when they change -->
 				<DesktopRoot v-if="isDesktop" :key="access" @leave="leaveDesktop" />
-				<DashboardBeta v-else-if="barData.dashboard_beta && readsAModule && !hardwareInfoLoading" :key="access" :compact-tiles="Boolean(barData.dashboard_compact_tiles)" @leave="setDashboardBeta(false)" @searchBarChange="handleSearchBarChange" />
+				<DashboardBeta v-else-if="barData.dashboard_beta && readsAModule && !hardwareInfoLoading" :key="access" :compact-tiles="Boolean(barData.dashboard_compact_tiles)" :today="today" @leave="setDashboardBeta(false)" @searchBarChange="handleSearchBarChange" />
 				<div v-else class="columns is-variable is-2">
 					<div class="column is-one-quarter slider-content">
 						<!-- SideBar Start -->
@@ -122,6 +122,8 @@ export default {
 			hardwareInfoLoading: true,
 			user_id: localStorage.getItem('user_id') ? localStorage.getItem('user_id') : 1,
 			isFileActive: false,
+			// read again when the page is shown: a dashboard left open passes midnight
+			today: new Date(),
 			barData: {},
 			topBarAni: {
 				classes: 'fadeInDown',
@@ -349,6 +351,7 @@ export default {
 			this.utilizationPoller.start()
 		},
 		onVisibility() {
+			this.today = new Date()
 			this.utilizationPoller?.visibilityChanged()
 		},
 

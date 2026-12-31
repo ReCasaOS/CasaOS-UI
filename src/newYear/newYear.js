@@ -32,4 +32,9 @@ export function typedNewYear(callback) {
 }
 
 // the drawing is loaded only when asked for
-export const celebrate = text => import('./fireworks').then(module => module.playFireworks(text))
+// a chunk that does not load (a box just updated, a link down) costs the egg only
+export function celebrate(text) {
+	return import('./fireworks')
+		.then(module => module.playFireworks(text))
+		.catch(error => console.warn('New Year animation not loaded', error))
+}

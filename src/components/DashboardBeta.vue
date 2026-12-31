@@ -3,7 +3,7 @@
 		<!-- Beta bar: says which dashboard this is and how to leave it -->
 		<div class="beta-bar is-flex is-align-items-center mb-4 ml-2">
 			<b-tag rounded type="is-dark">{{ $t('Beta') }}</b-tag>
-			<span class="beta-title has-text-grey-100">{{ $t('New dashboard') }}<NewYearHint /></span>
+			<span class="beta-title has-text-grey-100">{{ $t('New dashboard') }}<NewYearHint :now="today" /></span>
 			<!-- the owner's weather (CasaOS#188), on the new dashboard only: the classic one is to go -->
 			<!-- the API widgets that were made small: the strip draws them here -->
 			<div id="beta-chips" class="beta-chips-place"></div>
@@ -63,6 +63,8 @@ export default {
 	props: {
 		// the compact tiles of before rather than the cards
 		compactTiles: { type: Boolean, default: false },
+		// the page's date, for the New Year sparkle
+		today: { type: Date, default: undefined },
 	},
 	emits: ['leave', 'searchBarChange'],
 	data() {

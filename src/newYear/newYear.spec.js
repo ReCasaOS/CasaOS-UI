@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import i18n from '@/plugins/i18n'
 import { playFireworks } from './fireworks'
-import { newYearOf, typedNewYear, yearToWish } from './newYear'
+import { celebrate, newYearOf, typedNewYear, yearToWish } from './newYear'
 import NewYearHint from './NewYearHint.vue'
 
 vi.mock('@/assets/lang', () => ({ default: { en_us: { 'Happy New Year {year}': 'Happy New Year {year}' } } }))
@@ -48,6 +48,20 @@ describe('the typed word', () => {
 		const callback = vi.fn()
 		type(typedNewYear(callback), 'newyear', field)
 		expect(callback).not.toHaveBeenCalled()
+	})
+})
+
+describe('a drawing that does not load', () => {
+	it('is warned about, not thrown', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+		vi.resetModules()
+		vi.doMock('./fireworks', () => {
+			throw new Error('chunk gone')
+		})
+		await expect(celebrate('Happy New Year 2027')).resolves.toBeUndefined()
+		expect(warn).toHaveBeenCalledTimes(1)
+		vi.doUnmock('./fireworks')
+		warn.mockRestore()
 	})
 })
 
