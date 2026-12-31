@@ -5576,5 +5576,6 @@
   "User ID (uid)": "User ID (uid)",
   "Group ID (gid)": "Group ID (gid)",
   "The setting could not be loaded: {error}": "The setting could not be loaded: {error}",
-  "The user and group IDs are whole numbers from 0 to {max}.": "The user and group IDs are whole numbers from 0 to {max}."
+  "The user and group IDs are whole numbers from 0 to {max}.": "The user and group IDs are whole numbers from 0 to {max}.",
+  "Happy New Year {year}": "Happy New Year {year}"
 }
