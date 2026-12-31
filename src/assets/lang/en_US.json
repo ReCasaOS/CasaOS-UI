@@ -5577,5 +5577,9 @@
   "Group ID (gid)": "Group ID (gid)",
   "The setting could not be loaded: {error}": "The setting could not be loaded: {error}",
   "The user and group IDs are whole numbers from 0 to {max}.": "The user and group IDs are whole numbers from 0 to {max}.",
-  "Happy New Year {year}": "Happy New Year {year}"
+  "Happy New Year {year}": "Happy New Year {year}",
+  "Change folder": "Change folder",
+  "Back to the default folder": "Back to the default folder",
+  "Name in the sidebar. The file or folder keeps its own.": "Name in the sidebar. The file or folder keeps its own.",
+  "Name and icon": "Name and icon"
 }

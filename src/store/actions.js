@@ -21,7 +21,7 @@ const actions = {
 			// new objects, so the list in the store is not changed before the save answers
 			const shortcuts = val.map((item) => {
 				const type = item.type === 'file' ? 'file' : 'folder'
-				return { ...item, type, icon: type === 'file' ? 'files-outline' : 'folder', pack: 'casa', visible: true, selected: true, extensions: null }
+				return { ...item, type, icon: item.icon || (type === 'file' ? 'files-outline' : 'folder'), pack: 'casa', visible: true, selected: true, extensions: null }
 			})
 			const data = await $api.users.saveShutcutDetail(shortcuts).then(v => v.data.data)
 			context.commit('SET_SHORTCUT_DATA', data)

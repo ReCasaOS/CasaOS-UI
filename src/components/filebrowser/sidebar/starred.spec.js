@@ -45,13 +45,13 @@ describe('the Starred list in the sidebar', () => {
 	})
 
 	it('saves files as files and folders as folders, without changing the list it was given', async () => {
-		const given = [{ name: 'notes.txt', path: '/DATA/notes.txt', type: 'file' }, { name: 'Old', path: '/DATA/Old', casamod: 'pin-side-panel' }]
+		const given = [{ name: 'notes.txt', path: '/DATA/notes.txt', type: 'file' }, { name: 'Old', path: '/DATA/Old', casamod: 'pin-side-panel' }, { name: 'Films', path: '/DATA/Films', icon: 'media-outline' }]
 		const commit = vi.fn()
 
 		await actions.SET_SHORTCUT_DATA({ commit }, given)
 
 		const saved = saveShutcutDetail.mock.calls[0][0]
-		expect(saved.map(s => [s.type, s.icon])).toEqual([['file', 'files-outline'], ['folder', 'folder']])
+		expect(saved.map(s => [s.type, s.icon])).toEqual([['file', 'files-outline'], ['folder', 'folder'], ['folder', 'media-outline']])
 		expect(saved[1].casamod).toBe('pin-side-panel')
 		expect(given[1].type).toBeUndefined()
 		expect(commit).toHaveBeenCalledWith('SET_SHORTCUT_DATA', saved)
