@@ -13,9 +13,13 @@
 		<!-- Data List End -->
 
 		<!-- Starred Start -->
-		<template v-if="starredList.length">
-			<h3 class="title is-3 mb-0 pb-3 pt-3 has-text-left starred-title">
-				{{ $t('Starred') }}
+		<template v-if="filePanel.fileRootReady">
+			<h3 class="title is-3 mb-0 pb-3 pt-3 has-text-left starred-title is-flex is-align-items-center">
+				<span class="is-flex-grow-1">{{ $t('Starred') }}</span>
+				<button :aria-label="$t('Add to Starred')" :title="$t('Add to Starred')" class="add-star" data-add-star type="button"
+					@click="addStar">
+					<b-icon class="casa-color-gray" custom-size="casa-16px" icon="plus-outline" pack="casa"></b-icon>
+				</button>
 			</h3>
 			<tree-list-item v-for="item in starredList" :key="`starred:${item.path}`" :edit-label="$t('Name and icon')" :icon-label="$t('Remove from Starred')"
 				:is-active="isActive" :is-share="checkSharevisibility(item)" :item="item" icon-color="casa-color-blue"
@@ -179,6 +183,26 @@ export default {
 			await this.getNewList()
 		},
 
+		// a folder picked, then its name and icon; one that is starred already is edited
+		async addStar() {
+			const account = this.filePanel.accountFolders
+			const roots = account ? account.folders : await ownerRoots(this.$api)
+			const here = this.$store.state.currentPath || ''
+			const picker = this.$buefy.modal.open({
+				component: PathPicker,
+				hasModalCard: true,
+				trapFocus: true,
+				props: { start: within(here, roots) ? here : roots[0], folderOnly: true, roots },
+				events: {
+					select: (path) => {
+						picker.close()
+						const known = this.starredList.find(s => s.path === path)
+						this.editStar(known || { name: path.split('/').pop(), path, type: 'folder', icon: 'folder-outline' })
+					},
+				},
+			})
+		},
+
 		editStar(item) {
 			const modal = this.$buefy.modal.open({
 				component: StarredModal,
@@ -188,7 +212,10 @@ export default {
 				events: {
 					save: (change) => {
 						modal.close()
-						this.$store.dispatch('SET_SHORTCUT_DATA', this.$store.state.shortcutData.map(s => s.path === item.path ? { ...s, ...change } : s))
+						const starred = this.$store.state.shortcutData || []
+						this.$store.dispatch('SET_SHORTCUT_DATA', starred.some(s => s.path === item.path)
+							? starred.map(s => s.path === item.path ? { ...s, ...change } : s)
+							: [...starred, { path: item.path, type: item.type, ...change }])
 					},
 				},
 			})
@@ -228,5 +255,20 @@ export default {
 // inside .list-container (padding 0.75rem): line up with the Files and Location headings outside it
 .starred-title {
 	margin-left: -0.75rem;
+}
+
+// over the crosses of the rows below
+.add-star {
+	display: flex;
+	padding: 0.25rem;
+	margin-right: -1rem;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	cursor: pointer;
+
+	&:hover {
+		background: var(--casa-hover-sunken);
+	}
 }
 </style>

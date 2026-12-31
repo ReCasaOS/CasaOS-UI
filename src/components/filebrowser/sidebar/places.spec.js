@@ -17,7 +17,7 @@ const answer = data => ({ data: { success: 200, data } })
 
 function sidebar(filePanel = {}) {
 	const store = {
-		state: { currentPath: '/', shortcutData: shortcuts },
+		state: { currentPath: '/DATA', shortcutData: shortcuts },
 		dispatch: vi.fn(async () => {}),
 	}
 	const api = {
@@ -131,6 +131,38 @@ describe('a Starred entry', () => {
 
 		opened.events.save({ name: 'Cinema', icon: 'media-outline' })
 		expect(store.dispatch).toHaveBeenCalledWith('SET_SHORTCUT_DATA', [{ name: 'Cinema', icon: 'media-outline', path: '/media/disk/Films', type: 'folder' }, shortcuts[1]])
+	})
+
+	it('is added with the plus, there from the first one on', async () => {
+		const { wrapper, store } = sidebar()
+		await flushPromises()
+		await wrapper.find('[data-add-star]').trigger('click')
+		await flushPromises()
+		expect(opened.props).toMatchObject({ start: '/DATA', folderOnly: true })
+		opened.events.select('/media/disk/Films')
+		expect(opened.props.item).toMatchObject({ name: 'Films', icon: 'folder-outline' })
+		opened.events.save({ name: 'Cinema', icon: 'media-outline' })
+		expect(store.dispatch).toHaveBeenCalledWith('SET_SHORTCUT_DATA', [{ path: '/media/disk/Films', type: 'folder', name: 'Cinema', icon: 'media-outline' }])
+	})
+
+	it('is edited, not doubled, when the folder picked is one already', async () => {
+		shortcuts = [{ name: 'Cinema', path: '/media/disk/Films', type: 'folder' }]
+		const { wrapper, store } = sidebar()
+		await flushPromises()
+		await wrapper.find('[data-add-star]').trigger('click')
+		await flushPromises()
+		opened.events.select('/media/disk/Films')
+		expect(opened.props.item.name).toBe('Cinema')
+		opened.events.save({ name: 'Films', icon: 'folder-outline' })
+		expect(store.dispatch).toHaveBeenCalledWith('SET_SHORTCUT_DATA', [{ name: 'Films', icon: 'folder-outline', path: '/media/disk/Films', type: 'folder' }])
+	})
+
+	it('is picked among its own folders by an account', async () => {
+		const { wrapper } = sidebar({ accountFolders: { folders: ['/DATA/Kids'], writable: [] } })
+		await flushPromises()
+		await wrapper.find('[data-add-star]').trigger('click')
+		await flushPromises()
+		expect(opened.props).toMatchObject({ start: '/DATA/Kids', roots: ['/DATA/Kids'] })
 	})
 
 	it('is saved with what the window shows, never without a name', async () => {
