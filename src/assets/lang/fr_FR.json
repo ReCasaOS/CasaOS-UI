@@ -5560,5 +5560,6 @@
   "User ID (uid)": "Identifiant d'utilisateur (uid)",
   "Group ID (gid)": "Identifiant de groupe (gid)",
   "The setting could not be loaded: {error}": "Le réglage n'a pas pu être chargé : {error}",
-  "The user and group IDs are whole numbers from 0 to {max}.": "Les identifiants d'utilisateur et de groupe sont des nombres entiers de 0 à {max}."
+  "The user and group IDs are whole numbers from 0 to {max}.": "Les identifiants d'utilisateur et de groupe sont des nombres entiers de 0 à {max}.",
+  "Happy New Year {year}": "Bonne année {year}"
 }
