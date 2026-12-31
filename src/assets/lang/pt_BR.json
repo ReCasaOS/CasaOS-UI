@@ -5420,5 +5420,8 @@
   "Shut down {name}": "Desligar {name}",
   "Select all": "Selecionar tudo",
   "Update ReCasaOS on this box first": "Atualize primeiro o ReCasaOS nesta box",
-  "Owner of files written by Files": "Owner of files written by Files"
+  "Owner of files written by Files": "Owner of files written by Files",
+  "This browser cannot play this video.": "This browser cannot play this video.",
+  "Install ffmpeg on the box to play it here, or download it.": "Install ffmpeg on the box to play it here, or download it.",
+  "The box could not convert it. Download it to play it in another app.": "The box could not convert it. Download it to play it in another app."
 }

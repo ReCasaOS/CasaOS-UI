@@ -5576,5 +5576,8 @@
   "User ID (uid)": "User ID (uid)",
   "Group ID (gid)": "Group ID (gid)",
   "The setting could not be loaded: {error}": "The setting could not be loaded: {error}",
-  "The user and group IDs are whole numbers from 0 to {max}.": "The user and group IDs are whole numbers from 0 to {max}."
+  "The user and group IDs are whole numbers from 0 to {max}.": "The user and group IDs are whole numbers from 0 to {max}.",
+  "This browser cannot play this video.": "This browser cannot play this video.",
+  "Install ffmpeg on the box to play it here, or download it.": "Install ffmpeg on the box to play it here, or download it.",
+  "The box could not convert it. Download it to play it in another app.": "The box could not convert it. Download it to play it in another app."
 }

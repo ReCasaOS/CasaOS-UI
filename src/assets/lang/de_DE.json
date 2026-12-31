@@ -5434,5 +5434,8 @@
   "Shut down {name}": "Shut down {name}",
   "Select all": "Select all",
   "Update ReCasaOS on this box first": "Update ReCasaOS on this box first",
-  "Owner of files written by Files": "Owner of files written by Files"
+  "Owner of files written by Files": "Owner of files written by Files",
+  "This browser cannot play this video.": "This browser cannot play this video.",
+  "Install ffmpeg on the box to play it here, or download it.": "Install ffmpeg on the box to play it here, or download it.",
+  "The box could not convert it. Download it to play it in another app.": "The box could not convert it. Download it to play it in another app."
 }

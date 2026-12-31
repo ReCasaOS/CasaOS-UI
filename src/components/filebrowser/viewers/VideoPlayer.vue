@@ -25,7 +25,12 @@
 			class="is-flex is-justify-content-center is-align-items-center is-flex-grow-1 v-container video pt-4 pb-5">
 			<div class="audio-blur-background" v-if="poster != ''"></div>
 			<div class="video-container" :class="{ 'is-align-items-center': isAudio }">
-				<div key="video-player" ref="artRef" v-if="isVideo" class="player">
+				<div key="video-player" ref="artRef" v-if="isVideo" v-show="!problem" class="player">
+				</div>
+				<div v-if="problem" class="player-problem has-text-centered" role="alert">
+					<p class="mb-2">{{ $t('This browser cannot play this video.') }}</p>
+					<p class="mb-4">{{ problem }}</p>
+					<b-button type="is-primary" rounded :label="$t('Download')" @click="download" />
 				</div>
 				<div v-if="isAudio" :key="item.path" class="player-audio">
 					<p class="has-text-centered one-line mb-2">{{ audioTitle }}<template v-if="audioArtist"> - {{ audioArtist }}</template></p>
@@ -46,6 +51,7 @@
 import Artplayer from 'artplayer'
 import { parseWebStream } from 'music-metadata'
 import { mixin } from '@/mixins/mixin'
+import { askPlayback, cannotDecode, playbackUrl, playHls } from './playback'
 import { defaultSubtitle, playerLang, subtitlesFor } from './subtitles'
 
 // ArtPlayer 5 carries English and Chinese; the other languages it has are
@@ -91,6 +97,8 @@ export default {
 			audioTitle: this.item.name,
 			audioArtist: '...',
 			destroyed: false,
+			// why neither the browser nor the box can play the video
+			problem: '',
 		}
 	},
 	computed: {
@@ -146,6 +154,7 @@ export default {
 
 	beforeUnmount() {
 		this.destroyed = true
+		this.asking?.abort()
 		if (this.instance && this.instance.destroy) {
 			this.instance.destroy(false)
 		}
@@ -157,7 +166,8 @@ export default {
 
 		// The subtitle files in the video's folder go in the settings menu; one
 		// named after the video is shown at start.
-		async createPlayer() {
+		// With `converted`, the video is the one the box converts, from `start` seconds.
+		async createPlayer(converted = '', start = 0) {
 			const lang = playerLang(this.$i18n.locale)
 			const i18n = PLAYER_I18N[lang] ? { [lang]: (await PLAYER_I18N[lang]()).default } : undefined
 			// closed while its language loaded
@@ -188,7 +198,11 @@ export default {
 						},
 					}]
 			this.instance = new Artplayer({
-				url: this.getFileUrl(this.item),
+				url: converted || this.getFileUrl(this.item),
+				...(converted && {
+					type: 'm3u8',
+					customType: { m3u8: (video, url, art) => this.attachConverted(video, url, art, start) },
+				}),
 				container: this.$refs.artRef,
 				setting: true,
 				flip: true,
@@ -210,6 +224,64 @@ export default {
 				...(i18n && { i18n }),
 				...(shown && { subtitle: track(shown) }),
 			})
+			if (!converted) {
+				const art = this.instance
+				const check = () => cannotDecode(art.video) && this.convert(art)
+				art.on('video:loadedmetadata', check)
+				art.on('video:error', check)
+			}
+		},
+
+		// The browser cannot decode the file: the player is made again on the converted video.
+		async convert(art) {
+			if (this.asking || this.destroyed) {
+				return
+			}
+			this.asking = new AbortController()
+			const start = art.currentTime || 0
+			// ArtPlayer opens its address again a second after an error, destroyed or not
+			art.option.url = ''
+			art.destroy()
+			this.instance = null
+
+			const url = playbackUrl(this.getFileUrl(this.item))
+			const answer = await askPlayback(url, this.asking.signal)
+			if (this.destroyed) {
+				return
+			}
+			if (answer === 'ready') {
+				await this.createPlayer(url, start)
+			} else {
+				this.showProblem(answer)
+			}
+		},
+
+		async attachConverted(video, url, art, start) {
+			let gone = false
+			let stop
+			art.on('destroy', () => {
+				gone = true
+				stop?.()
+			})
+			stop = await playHls(video, url, {
+				start,
+				token: () => this.$store.state.access_token,
+				onFail: () => !gone && this.showProblem('failed'),
+			})
+			if (gone) {
+				stop()
+			}
+		},
+
+		showProblem(answer) {
+			if (this.instance) {
+				this.instance.option.url = ''
+				this.instance.destroy()
+				this.instance = null
+			}
+			this.problem = answer === 'no-ffmpeg'
+				? this.$t('Install ffmpeg on the box to play it here, or download it.')
+				: this.$t('The box could not convert it. Download it to play it in another app.')
 		},
 	},
 }
@@ -219,6 +291,13 @@ export default {
 .player {
 	height: 100%;
 	width: 100%;
+}
+
+.player-problem {
+	max-width: 32rem;
+	padding: 1rem;
+	align-self: center;
+	color: var(--casa-text);
 }
 
 .player-audio {
