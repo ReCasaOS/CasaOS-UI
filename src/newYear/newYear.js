@@ -1,4 +1,4 @@
-// A New Year easter egg: a sparkle from 31 December to 2 January, and the word "newyear" all year.
+// A New Year easter egg: a sparkle from 31 December to 7 January, and the word "newyear" all year.
 const WORD = 'newyear'
 
 // the year to wish on the days the sparkle shows (browser's local date), else null
@@ -7,7 +7,7 @@ export function newYearOf(date) {
 	const day = date.getDate()
 	if (month === 11 && day === 31)
 		return date.getFullYear() + 1
-	return month === 0 && day <= 2 ? date.getFullYear() : null
+	return month === 0 && day <= 7 ? date.getFullYear() : null
 }
 
 // for the typed word, which works outside those days too: December looks ahead

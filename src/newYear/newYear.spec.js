@@ -14,8 +14,8 @@ describe('the New Year window', () => {
 		[new Date(2026, 11, 30, 23, 59), null],
 		[new Date(2026, 11, 31), 2027],
 		[new Date(2027, 0, 1), 2027],
-		[new Date(2027, 0, 2, 23, 59), 2027],
-		[new Date(2027, 0, 3), null],
+		[new Date(2027, 0, 7, 23, 59), 2027],
+		[new Date(2027, 0, 8), null],
 	])('%s wishes %s', (date, year) => {
 		expect(newYearOf(date)).toBe(year)
 	})
@@ -28,7 +28,7 @@ describe('the New Year window', () => {
 	it('shows a sparkle only inside the window', () => {
 		const hint = now => mount(NewYearHint, { props: { now }, global: { plugins: [i18n] } })
 		expect(hint(new Date(2026, 11, 31)).find('button').attributes('aria-label')).toBe('Happy New Year 2027')
-		expect(hint(new Date(2027, 0, 3)).find('button').exists()).toBe(false)
+		expect(hint(new Date(2027, 0, 8)).find('button').exists()).toBe(false)
 	})
 })
 
