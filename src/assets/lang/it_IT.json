@@ -632,10 +632,10 @@
   "APPs is running": "Una o più applicazioni sono in esecuzione",
   "restart APPs to continue.": "riavvia le applicazioni per continuare.",
   "Add a shortcut": "Aggiungi un collegamento",
-  "Starred": "Starred",
-  "Add to Starred": "Add to Starred",
-  "Remove from Starred": "Remove from Starred",
-  "Not available: it may have been moved or deleted": "Not available: it may have been moved or deleted",
+  "Starred": "Preferiti",
+  "Add to Starred": "Aggiungi ai preferiti",
+  "Remove from Starred": "Rimuovi dai preferiti",
+  "Not available: it may have been moved or deleted": "Non disponibile: potrebbe essere stato spostato o eliminato",
   "Error when creating installation path for apps": "Errore durante la creazione del percorso d'installazione per le applicazioni",
   "Show other Docker container app(s)": "Mostra gli altri Container",
   "Description": "Descrizione",
@@ -5419,5 +5419,9 @@
   "Select all": "Select all",
   "Update ReCasaOS on this box first": "Update ReCasaOS on this box first",
   "Owner of files written by Files": "Owner of files written by Files",
-  "Happy New Year {year}": "Buon anno {year}"
+  "Happy New Year {year}": "Buon anno {year}",
+  "Change folder": "Cambia cartella",
+  "Back to the default folder": "Torna alla cartella predefinita",
+  "Name in the sidebar. The file or folder keeps its own.": "Nome nella barra laterale. Il file o la cartella mantiene il suo.",
+  "Name and icon": "Nome e icona"
 }

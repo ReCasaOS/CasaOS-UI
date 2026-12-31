@@ -5421,5 +5421,9 @@
   "Select all": "Selecionar tudo",
   "Update ReCasaOS on this box first": "Atualize primeiro o ReCasaOS nesta box",
   "Owner of files written by Files": "Owner of files written by Files",
-  "Happy New Year {year}": "Feliz Ano Novo {year}"
+  "Happy New Year {year}": "Feliz Ano Novo {year}",
+  "Change folder": "Change folder",
+  "Back to the default folder": "Back to the default folder",
+  "Name in the sidebar. The file or folder keeps its own.": "Name in the sidebar. The file or folder keeps its own.",
+  "Name and icon": "Name and icon"
 }

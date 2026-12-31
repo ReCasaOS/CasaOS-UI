@@ -1,7 +1,7 @@
 <template>
 	<div class="li">
 		<div v-if="item.visible" :class="{ 'active': isActived, 'is-unavailable': item.unavailable }"
-			:title="item.unavailable ? $t('Not available: it may have been moved or deleted') : null"
+			:title="item.unavailable ? $t('Not available: it may have been moved or deleted') : (item.hint || null)"
 			class="is-flex list-item new-list-item" @click="open(item.path)">
 			<div class="cover mr-2 is-flex-shrink-0 is-relative is-flex is-align-items-center">
 				<template v-if="item.icon !== 'danger'">
@@ -23,6 +23,10 @@
 				<div v-if="usage" :aria-label="usage.text" :title="usage.text" class="usage-bar" data-usage-bar role="img">
 					<span :class="{ 'is-full': usage.percent >= 90 }" :style="{ width: `${usage.percent}%` }"></span>
 				</div>
+			</div>
+			<div v-if="editLabel" :aria-label="editLabel" :title="editLabel" class="edit-button is-flex-shrink-0 is-flex mr-1" data-edit
+				role="button" tabindex="0" @click.stop="$emit('edit', item)" @keydown.enter.stop="$emit('edit', item)">
+				<b-icon class="casa-color-gray" custom-size="mdi-16px" icon="pencil-outline"></b-icon>
 			</div>
 			<div v-if="iconName != ''" :aria-label="iconLabel || null" :role="iconLabel ? 'button' : null"
 				:tabindex="iconLabel ? 0 : null" :title="iconLabel || null" class=" is-flex-shrink-0 is-flex"
@@ -59,6 +63,11 @@ export default {
 		},
 		// names the right icon for screen readers and makes it a keyboard button
 		iconLabel: {
+			type: String,
+			default: '',
+		},
+		// with it the row has a pencil, which emits `edit`
+		editLabel: {
 			type: String,
 			default: '',
 		},
@@ -152,6 +161,13 @@ export default {
 		&.is-full {
 			background: hsl(348, 86%, 61%);
 		}
+	}
+}
+
+// in the way of nothing until the row is pointed at; always there where nothing hovers
+@media (hover: hover) {
+	.list-item:not(:hover, :focus-within) .edit-button {
+		opacity: 0;
 	}
 }
 

@@ -5561,5 +5561,9 @@
   "Group ID (gid)": "Identifiant de groupe (gid)",
   "The setting could not be loaded: {error}": "Le réglage n'a pas pu être chargé : {error}",
   "The user and group IDs are whole numbers from 0 to {max}.": "Les identifiants d'utilisateur et de groupe sont des nombres entiers de 0 à {max}.",
-  "Happy New Year {year}": "Bonne année {year}"
+  "Happy New Year {year}": "Bonne année {year}",
+  "Change folder": "Changer de dossier",
+  "Back to the default folder": "Revenir au dossier par défaut",
+  "Name in the sidebar. The file or folder keeps its own.": "Nom dans la barre latérale. Le fichier ou le dossier garde le sien.",
+  "Name and icon": "Nom et icône"
 }
