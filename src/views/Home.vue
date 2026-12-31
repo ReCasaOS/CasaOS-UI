@@ -88,6 +88,7 @@ import { desktopHome } from '@/desktop/home'
 import events from '@/events/events'
 import { builtinOpensInNewTab, FILES_LAUNCH_ID, loadAccountAppLaunch } from '@/mixins/app/appLaunchPreference'
 import { mixin } from '@/mixins/mixin'
+import { celebrate, typedNewYear, yearToWish } from '@/newYear/newYear'
 import { knownLanguage } from '@/plugins/language'
 import { openPage } from '@/router/pageTabs'
 import { accessOf, readsAModule } from '@/store/confirmRole'
@@ -180,10 +181,13 @@ export default {
 			this.showStorageManagerPanelModal()
 		})
 		document.addEventListener('visibilitychange', this.onVisibility)
+		this.onNewYearKey = typedNewYear(() => celebrate(this.$t('Happy New Year {year}', { year: yearToWish() })))
+		document.addEventListener('keydown', this.onNewYearKey)
 	},
 	beforeUnmount() {
 		this.utilizationPoller?.stop()
 		document.removeEventListener('visibilitychange', this.onVisibility)
+		document.removeEventListener('keydown', this.onNewYearKey)
 		window.removeEventListener('resize', this.onResize)
 		this.$EventBus.$off('casaUI:openStorageManager')
 	},
