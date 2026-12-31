@@ -25,9 +25,9 @@
 			class="is-flex is-justify-content-center is-align-items-center is-flex-grow-1 v-container video pt-4 pb-5">
 			<div class="audio-blur-background" v-if="poster != ''"></div>
 			<div class="video-container" :class="{ 'is-align-items-center': isAudio }">
-				<div key="video-player" ref="artRef" v-if="isVideo" v-show="!problem" class="player">
+				<div key="video-player" ref="artRef" v-if="isVideo" v-show="!problem || instance" class="player">
 				</div>
-				<div v-if="problem" class="player-problem has-text-centered" role="alert">
+				<div v-if="problem" class="player-problem has-text-centered" :class="{ 'is-over-player': instance }" role="alert">
 					<p class="mb-2">{{ $t('This browser cannot play this video.') }}</p>
 					<p class="mb-4">{{ problem }}</p>
 					<b-button type="is-primary" rounded :label="$t('Download')" @click="download" />
@@ -232,17 +232,17 @@ export default {
 			}
 		},
 
-		// The browser cannot decode the file: the player is made again on the converted video.
+		// The browser shows no picture of the file: the player is made again on the converted
+		// video. Until the box has one, and if it has none, what plays goes on: it may be the
+		// sound of a file that holds nothing else.
 		async convert(art) {
 			if (this.asking || this.destroyed) {
 				return
 			}
 			this.asking = new AbortController()
-			const start = art.currentTime || 0
-			// ArtPlayer opens its address again a second after an error, destroyed or not
-			art.option.url = ''
-			art.destroy()
-			this.instance = null
+			if (art.video.error) {
+				this.dropPlayer()
+			}
 
 			const url = playbackUrl(this.getFileUrl(this.item))
 			const answer = await askPlayback(url, this.asking.signal)
@@ -250,9 +250,26 @@ export default {
 				return
 			}
 			if (answer === 'ready') {
+				const start = art.currentTime || 0
+				this.dropPlayer()
 				await this.createPlayer(url, start)
-			} else {
+				return
+			}
+			const plays = this.instance && !art.video.error
+			if (!plays) {
+				this.dropPlayer()
+			}
+			if (!plays || answer !== 'no-picture') {
 				this.showProblem(answer)
+			}
+		},
+
+		dropPlayer() {
+			if (this.instance) {
+				// ArtPlayer opens its address again a second after an error, destroyed or not
+				this.instance.option.url = ''
+				this.instance.destroy()
+				this.instance = null
 			}
 		},
 
@@ -266,7 +283,12 @@ export default {
 			stop = await playHls(video, url, {
 				start,
 				token: () => this.$store.state.access_token,
-				onFail: () => !gone && this.showProblem('failed'),
+				onFail: () => {
+					if (!gone) {
+						this.dropPlayer()
+						this.showProblem('failed')
+					}
+				},
 			})
 			if (gone) {
 				stop()
@@ -274,13 +296,8 @@ export default {
 		},
 
 		showProblem(answer) {
-			if (this.instance) {
-				this.instance.option.url = ''
-				this.instance.destroy()
-				this.instance = null
-			}
 			this.problem = answer === 'no-ffmpeg'
-				? this.$t('Install ffmpeg on the box to play it here, or download it.')
+				? this.$t('Install ffmpeg 6 or later on the box to play it here, or download it.')
 				: this.$t('The box could not convert it. Download it to play it in another app.')
 		},
 	},
@@ -298,6 +315,14 @@ export default {
 	padding: 1rem;
 	align-self: center;
 	color: var(--casa-text);
+
+	// the sound goes on under it, with the controls of the player in reach
+	&.is-over-player {
+		position: absolute;
+		z-index: 1;
+		border-radius: 8px;
+		background-color: var(--casa-surface);
+	}
 }
 
 .player-audio {

@@ -31,7 +31,7 @@ function player(list, locale = 'fr_FR') {
 		$t: s => s,
 		getFileUrl: item => `/v3/file?path=${item.path}`,
 	}
-	for (const name of ['createPlayer', 'convert', 'attachConverted', 'showProblem']) {
+	for (const name of ['createPlayer', 'convert', 'attachConverted', 'dropPlayer', 'showProblem']) {
 		vm[name] = VideoPlayer.methods[name].bind(vm)
 	}
 	return vm
@@ -132,7 +132,7 @@ describe('a video the browser cannot decode', () => {
 	})
 
 	it.each([
-		['ffmpeg is missing', 501, 'application/json', 'Install ffmpeg on the box to play it here, or download it.'],
+		['ffmpeg is missing', 501, 'application/json', 'Install ffmpeg 6 or later on the box to play it here, or download it.'],
 		['the file is broken', 422, 'application/json', 'The box could not convert it. Download it to play it in another app.'],
 		['an older core sends the file', 200, 'video/mp4', 'The box could not convert it. Download it to play it in another app.'],
 	])('says why it cannot be played: %s', async (_name, status, type, problem) => {
@@ -144,5 +144,23 @@ describe('a video the browser cannot decode', () => {
 		await settled()
 		expect(vm.problem).toBe(problem)
 		expect(created).toHaveLength(1)
+		expect(created[0].destroy).toHaveBeenCalledOnce()
+	})
+
+	it.each([
+		['the file holds sound only', 422, undefined],
+		['there may be a picture, and ffmpeg is missing', 501, 'Install ffmpeg 6 or later on the box to play it here, or download it.'],
+	])('lets the sound play on: %s', async (_name, status, problem) => {
+		answer(status, 'application/json')
+		const vm = player([], 'en_US')
+		await vm.createPlayer()
+		created[0].video.readyState = 1
+		created[0].handlers['video:loadedmetadata']()
+		await settled()
+		expect(fetch).toHaveBeenCalledOnce()
+		expect(vm.problem).toBe(problem)
+		expect(created).toHaveLength(1)
+		expect(created[0].destroy).not.toHaveBeenCalled()
+		expect(vm.instance).toBe(created[0])
 	})
 })

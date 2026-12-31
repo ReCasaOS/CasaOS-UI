@@ -5421,7 +5421,8 @@
   "Select all": "Select all",
   "Update ReCasaOS on this box first": "Update ReCasaOS on this box first",
   "Owner of files written by Files": "Owner of files written by Files",
+  "Happy New Year {year}": "С Новым {year} годом",
   "This browser cannot play this video.": "Этот браузер не может воспроизвести это видео.",
-  "Install ffmpeg on the box to play it here, or download it.": "Установите ffmpeg на устройство, чтобы смотреть его здесь, или скачайте его.",
+  "Install ffmpeg 6 or later on the box to play it here, or download it.": "Установите ffmpeg 6 или новее на устройство, чтобы смотреть его здесь, или скачайте его.",
   "The box could not convert it. Download it to play it in another app.": "Устройству не удалось его преобразовать. Скачайте его, чтобы открыть в другом приложении."
 }

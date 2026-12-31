@@ -5561,7 +5561,8 @@
   "Group ID (gid)": "Identifiant de groupe (gid)",
   "The setting could not be loaded: {error}": "Le réglage n'a pas pu être chargé : {error}",
   "The user and group IDs are whole numbers from 0 to {max}.": "Les identifiants d'utilisateur et de groupe sont des nombres entiers de 0 à {max}.",
+  "Happy New Year {year}": "Bonne année {year}",
   "This browser cannot play this video.": "Ce navigateur ne peut pas lire cette vidéo.",
-  "Install ffmpeg on the box to play it here, or download it.": "Installez ffmpeg sur la box pour la lire ici, ou téléchargez-la.",
+  "Install ffmpeg 6 or later on the box to play it here, or download it.": "Installez ffmpeg 6 ou plus récent sur la box pour la lire ici, ou téléchargez-la.",
   "The box could not convert it. Download it to play it in another app.": "La box n’a pas pu la convertir. Téléchargez-la pour la lire dans une autre application."
 }

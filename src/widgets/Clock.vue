@@ -3,24 +3,27 @@
 		<div class="blur-background"></div>
 		<div class="widget-content">
 			<div class="time mb-2 is-clickable" @click="changeFormat">{{ timeText }}</div>
-			<div class="date">{{ dateText }}</div>
+			<div class="date">{{ dateText }}<NewYearHint :now="now" /></div>
 		</div>
 	</div>
 </template>
 
 <script>
 import dateFormat from 'dateformat'
+import NewYearHint from '@/newYear/NewYearHint.vue'
 
 export default {
 	name: 'clock',
 	icon: 'time-outline',
 	title: 'Time',
 	initShow: true,
+	components: { NewYearHint },
 	data() {
 		return {
 			timer: 0,
 			timeText: '',
 			dateText: '',
+			now: new Date(),
 			lang: this.$i18n.locale.replace('_', '-'),
 			timeFormat: localStorage.getItem('timeFormat') ? localStorage.getItem('timeFormat') : 'HH:MM',
 		}
@@ -47,6 +50,7 @@ export default {
 		updateClock() {
 			const today = new Date()
 
+			this.now = today
 			this.timeText = dateFormat(today, this.timeFormat)
 			this.dateText = today.toLocaleDateString(this.lang, {
 				weekday: 'long',

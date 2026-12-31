@@ -6,7 +6,7 @@ const MEDIA_ERR_DECODE = 3
 const MEDIA_ERR_SRC_NOT_SUPPORTED = 4
 
 // Whether the browser has given up on the picture. One without H.265 often plays the sound
-// alone and raises no error: the video then has no size.
+// alone and raises no error: the video then has no size. So does a file with sound only.
 export function cannotDecode(video) {
 	const code = video.error?.code
 	if (code) {
@@ -20,8 +20,9 @@ export function playbackUrl(fileUrl) {
 	return fileUrl.replace('/v3/file?', '/v3/file/playback?')
 }
 
-// Asks the box for the converted video: 'ready', 'no-ffmpeg' or 'failed'. A core older than
-// the route answers with the file itself, whose download is stopped.
+// Asks the box for the converted video: 'ready', 'no-picture' when the file holds none that
+// ffmpeg can read, 'no-ffmpeg' (missing, or too old) or 'failed'. A core older than the route
+// answers with the file itself, whose download is stopped.
 export async function askPlayback(url, signal) {
 	try {
 		const response = await fetch(url, { signal })
@@ -30,7 +31,7 @@ export async function askPlayback(url, signal) {
 		if (response.ok && type.startsWith(HLS_TYPE)) {
 			return 'ready'
 		}
-		return response.status === 501 ? 'no-ffmpeg' : 'failed'
+		return { 422: 'no-picture', 501: 'no-ffmpeg' }[response.status] || 'failed'
 	} catch {
 		return 'failed'
 	}
