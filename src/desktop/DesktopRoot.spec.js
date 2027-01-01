@@ -180,6 +180,18 @@ describe('the desktop', { timeout: 20000 }, () => {
 		expect(wrapper.vm.layout.desktop.items.map(item => item.ref)).toEqual(['portainer'])
 	})
 
+	it('follows the "existing apps" switch at once, not at the next reading', async () => {
+		const portainer = { name: 'portainer', title: { en_us: 'Portainer' }, app_type: 'container', status: 'running', port: '9000', index: '/', hostname: '' }
+		const { wrapper, store } = mountDesktop({ grid: [jellyfin, portainer], state: { existingAppsSwitch: true } })
+		await flushPromises()
+		const refs = () => wrapper.vm.catalog.map(app => app.ref)
+		expect(refs()).toContain('portainer')
+		store.state.existingAppsSwitch = false
+		await flushPromises()
+		expect(refs()).not.toContain('portainer')
+		expect(refs()).toContain('jellyfin')
+	})
+
 	it('lets an older first reading of the apps neither replace a newer one nor drop an app with it', async () => {
 		const answers = []
 		const gridRead = vi.fn(() => new Promise((resolve) => {

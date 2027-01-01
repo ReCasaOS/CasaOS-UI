@@ -232,6 +232,7 @@ export default {
 
 			this.$store.commit('SET_SEARCH_ENGINE_SWITCH', systemConfig.data.data.search_switch)
 			this.$store.commit('SET_RECOMMEND_SWITCH', systemConfig.data.data.recommend_switch)
+			this.$store.commit('SET_EXISTING_APPS_SWITCH', systemConfig.data.data.existing_apps_switch !== false)
 			const config = systemConfig.data.data
 			// older builds saved the browser's 'fr' as is, which no option of the Language field matches
 			if (config.lang) {

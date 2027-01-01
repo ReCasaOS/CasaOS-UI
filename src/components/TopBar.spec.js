@@ -1656,6 +1656,13 @@ describe('the settings categories', () => {
 		expect(button('showDockerCleanup')).toBe('Clean up…')
 	})
 
+	// a choice that hides apps from the dashboard always keeps its way back
+	it('always offers the switch of the other Docker containers', () => {
+		const row = panel.slice(panel.indexOf('Show other Docker container app(s) Switch Start'), panel.indexOf('Show other Docker container app(s) Switch End'))
+		expect(row).toContain('v-model="barData.existing_apps_switch"')
+		expect(row).not.toContain('v-if')
+	})
+
 	it('ties each row of the search to one row of its category', () => {
 		for (const { id, category } of SETTINGS_ROWS) {
 			const binding = `settingsRowOut('${id}')`

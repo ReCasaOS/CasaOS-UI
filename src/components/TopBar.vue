@@ -253,8 +253,7 @@
 											<!-- Recommended modules Switch End  -->
 
 											<!--  Show other Docker container app(s) Switch Start  -->
-											<div v-if="$store.state.notImportList.length > 0"
-												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('otherDocker') }">
+											<div class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('otherDocker') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" icon="docker-outline" pack="casa" size="is-20" />
 													{{ $t("Show other Docker container app(s)") }}
@@ -1515,6 +1514,10 @@ export default {
 				this.$store.commit('SET_RECOMMEND_SWITCH', val)
 			},
 			deep: true,
+		},
+		'barData.existing_apps_switch': function (val) {
+			// an account saved before this setting has no value: shown
+			this.$store.commit('SET_EXISTING_APPS_SWITCH', val !== false)
 		},
 		initBarData(val) {
 			this.barData = val

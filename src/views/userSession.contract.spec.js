@@ -43,15 +43,17 @@ function allowed(rights = []) {
 let beta = false
 // the rights the server answers, when they are not those stored at sign-in
 let serverRights = null
+// what the account chose for "Show other Docker container app(s)" (undefined: saved before the setting)
+let otherDocker = true
 // the box's load the utilization answers
 let cpuPercent = 0
 
 const reply = (data = {}) => ({ success: 200, message: 'ok', data })
 function answerFor(method, path) {
 	if (path === '/v1/users/current/custom/system')
-		return reply({ lang: 'en_us', search_engine: 'https://duckduckgo.com/?q=', search_switch: true, recommend_switch: true, existing_apps_switch: true, dashboard_beta: Boolean(beta), ...(beta === null ? {} : { dashboard_style: beta ? 'beta' : 'classic' }) })
+		return reply({ lang: 'en_us', search_engine: 'https://duckduckgo.com/?q=', search_switch: true, recommend_switch: true, existing_apps_switch: otherDocker, dashboard_beta: Boolean(beta), ...(beta === null ? {} : { dashboard_style: beta ? 'beta' : 'classic' }) })
 	if (path === '/v2/app_management/web/appgrid')
-		return reply([{ name: 'immich', app_type: 'v2app', status: 'running', title: { en_us: 'Immich' }, icon: '', port: '2283', hostname: '' }])
+		return reply([{ name: 'immich', app_type: 'v2app', status: 'running', title: { en_us: 'Immich' }, icon: '', port: '2283', hostname: '' }, { name: 'by-hand', app_type: 'container', status: 'running', title: { en_us: 'by-hand' }, icon: '', port: '', hostname: '' }])
 	if (path === '/v1/users/current/custom/widgets_config')
 		return reply([])
 	if (path.startsWith('/v1/users/current/custom/'))
@@ -104,6 +106,7 @@ beforeEach(() => {
 	beta = false
 	serverRights = null
 	cpuPercent = 0
+	otherDocker = true
 	unknownRoleWrites = []
 	slowRole = false
 })
@@ -185,6 +188,29 @@ describe('the dashboard in the session of an account of role user', () => {
 		expect(calls.length).toBeGreaterThan(3)
 		const outside = [...new Set(calls)].filter(call => !table.some(rule => rule.test(call)))
 		expect(outside).toEqual([])
+	}, 60000)
+
+	it.each([[false], [true]])('shows or hides the other Docker containers as the account chose, and follows the switch (new dashboard: %s)', async (newDashboard) => {
+		beta = newDashboard
+		otherDocker = false
+		await boot({ minute: false })
+		const shown = () => wrapper.find('#app-by-hand').exists()
+		expect(wrapper.find('#app-immich').exists()).toBe(true)
+		expect(shown()).toBe(false)
+
+		wrapper.vm.barData.existing_apps_switch = true
+		await flushPromises()
+		expect(shown()).toBe(true)
+
+		wrapper.vm.barData.existing_apps_switch = false
+		await flushPromises()
+		expect(shown()).toBe(false)
+	}, 60000)
+
+	it('shows the other Docker containers to an account saved before the setting', async () => {
+		otherDocker = undefined
+		await boot({ minute: false })
+		expect(wrapper.find('#app-by-hand').exists()).toBe(true)
 	}, 60000)
 
 	it('invites to the Discord server until the account closes the card, with a call of the list', async () => {

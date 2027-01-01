@@ -385,6 +385,7 @@ export default {
 			this.focusOpened(value)
 		},
 		'$store.state.wallpaperObject.path': { handler: 'readAccent' },
+		'$store.state.existingAppsSwitch': { handler: 'reloadCatalog' },
 		// a backup that starts failing rings the bell
 		failedBackups(couples, before) {
 			const was = new Set((before || []).map(coupleKey))
