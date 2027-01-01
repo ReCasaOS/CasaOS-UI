@@ -526,6 +526,21 @@
 											{{ $t("Hardware") }}
 										</p>
 										<div class="_settings-section">
+											<!-- Operating system Start: the way to its window and upgrade while the top bar shows no badge -->
+											<div v-if="osSupportBadge"
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('operatingSystem') }">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="information-outline" size="is-20" />
+													{{ $t("Operating system") }}
+												</div>
+												<div class="ml-2">
+													<b-button data-os-support rounded size="is-small" type="is-dark" @click="showOsSupport">
+														{{ $t("Details") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Operating system End -->
+
 											<!-- Power saving Start: the owner's, as the box refuses it to the others -->
 											<div v-if="$store.getters.canWrite"
 												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('power') }">
@@ -1163,7 +1178,7 @@
 			<!-- Terminal  End -->
 
 			<!-- System support badge Start: the end of the system's support, and the way to its upgrade -->
-			<button v-if="osSupportBadge"
+			<button v-if="osSupportBadge && !osSupportBadge.far"
 				:class="`is-${osSupportBadge.tone}`"
 				aria-haspopup="dialog"
 				class="os-support-badge ml-3"

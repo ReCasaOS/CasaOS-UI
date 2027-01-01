@@ -83,9 +83,10 @@ export const BADGE_LABELS = [...[...BADGES.values()].map(badge => badge.label), 
  * The badge for what the core answered, or null: nothing for a system the core does not
  * know or knows as a variant (Raspberry Pi OS, Armbian... say debian and are not Debian),
  * for a distribution that has no sentence, or for an answer that is not a view. A
- * supported system's badge carries the end of its support, written in `locale`.
+ * supported system's badge carries the end of its support, written in `locale`, and is `far`
+ * when that end is more than 12 months after `now`: the top bar leaves such a badge out.
  */
-export function osBadge(os, locale) {
+export function osBadge(os, locale, now = new Date()) {
 	if (!os || os.known === false || os.variant || !SENTENCES.has(os.id))
 		return null
 	const support = os.support
@@ -93,8 +94,10 @@ export function osBadge(os, locale) {
 	if (alert)
 		return alert
 	const date = support?.state === 'supported' && formatDate(support.ends, support.precision, locale)
-	if (date)
-		return { tone: 'neutral', label: SUPPORTED_UNTIL[support.precision === 'month' ? 'month' : 'day'], date, icon: 'information-outline' }
+	if (date) {
+		const far = support.ends > new Date(Date.UTC(now.getUTCFullYear() + 1, now.getUTCMonth(), now.getUTCDate())).toISOString().slice(0, 10)
+		return { tone: 'neutral', label: SUPPORTED_UNTIL[support.precision === 'month' ? 'month' : 'day'], date, icon: 'information-outline', ...(far && { far }) }
+	}
 	return { tone: 'neutral', label: 'Operating system', icon: 'information-outline' }
 }
 
