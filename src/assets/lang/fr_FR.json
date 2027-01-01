@@ -5562,5 +5562,8 @@
   "Group ID (gid)": "Identifiant de groupe (gid)",
   "The setting could not be loaded: {error}": "Le réglage n'a pas pu être chargé : {error}",
   "The user and group IDs are whole numbers from 0 to {max}.": "Les identifiants d'utilisateur et de groupe sont des nombres entiers de 0 à {max}.",
-  "Happy New Year {year}": "Bonne année {year}"
+  "Happy New Year {year}": "Bonne année {year}",
+  "Show the apps of every fleet box": "Afficher les apps de chaque box de la flotte",
+  "Set its address": "Indiquer son adresse",
+  "Address of the dashboard of {name}": "Adresse du dashboard de {name}"
 }

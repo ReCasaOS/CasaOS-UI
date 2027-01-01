@@ -287,6 +287,24 @@
 													</b-field>
 												</div>
 											</div>
+
+											<!-- on a master, the other boxes' apps under its own (CasaOS#425); Desktop mode has no such page -->
+											<div v-if="canWrite && fleetMaster && !isDesktopStyle"
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('fleetApps') }">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="server-network" size="is-20" />
+													{{ $t("Show the apps of every fleet box") }}
+												</div>
+												<div>
+													<b-field>
+														<b-switch v-model="barData.dashboard_fleet_apps"
+															class="is-flex-direction-row-reverse mr-0 _small"
+															data-fleet-apps
+															type="is-dark"
+															@update:model-value="saveData" />
+													</b-field>
+												</div>
+											</div>
 										</div>
 									</div>
 									<div class="_settings-card">
@@ -1225,6 +1243,7 @@
 import escape from 'lodash/escape'
 import { defineAsyncComponent } from 'vue'
 import messages from '@/assets/lang'
+import { dashboardStyle } from '@/components/dashboard/dashboardChoice'
 import { currentToken, keepUser, signedInAs } from '@/desktop/signedIn'
 import events from '@/events/events'
 import { readThemePreference, setThemePreference } from '@/mixins/app/themePreference'
@@ -1297,6 +1316,7 @@ export default {
 				existing_apps_switch: true,
 				dashboard_beta: false,
 				dashboard_compact_tiles: false,
+				dashboard_fleet_apps: false,
 			},
 			checkingVersion: false,
 			updateInfo: {
@@ -1343,6 +1363,8 @@ export default {
 			// true once the core answers GET /v1/fleet: a core older than the
 			// feature shows no row.
 			fleetAvailable: false,
+			// this box is the master of a fleet, as the core last said
+			fleetMaster: false,
 			// true once the core answers GET /v1/sys/modules: a core older than the
 			// feature shows no row.
 			modulesAvailable: false,
@@ -1411,6 +1433,9 @@ export default {
 		},
 		settingsMatches() {
 			return settingsRowsMatching(this.settingsQuery, key => this.$t(key))
+		},
+		isDesktopStyle() {
+			return dashboardStyle(this.barData) === 'desktop'
 		},
 		canWrite() {
 			return this.$store.getters.canWrite
@@ -1536,6 +1561,8 @@ export default {
 		}
 		// the notice's Turn off (CoreService) moves the switch too
 		this.$EventBus.$on(events.TELEMETRY_CHANGED, this.onTelemetryChanged)
+		// this box became, or stopped being, a master
+		this.$EventBus.$on(events.FLEET_CHANGED, this.getFleet)
 		// the tab bar of the beta dashboard on a phone
 		this.$EventBus.$on('casaUI:openSettings', this.toggleSettings)
 		// Desktop mode, which covers this bar: its Backups tool and its notices
@@ -1544,6 +1571,7 @@ export default {
 	},
 	beforeUnmount() {
 		this.$EventBus.$off(events.TELEMETRY_CHANGED, this.onTelemetryChanged)
+		this.$EventBus.$off(events.FLEET_CHANGED, this.getFleet)
 		this.$EventBus.$off('casaUI:openSettings', this.toggleSettings)
 		this.$EventBus.$off('casaUI:openBackups', this.showBackupDestinations)
 		this.$EventBus.$off('casaUI:openUpdate', this.openUpdate)
@@ -2052,8 +2080,9 @@ export default {
 		// Asked once, from mounted(): the dialog reads the roles itself. The client is
 		// loaded here, not at the top: the bar must not pull the store in through it.
 		getFleet() {
-			return import('@/service/fleet').then(({ fleetApi }) => fleetApi.status()).then(() => {
+			return import('@/service/fleet').then(({ fleetApi }) => fleetApi.status()).then((res) => {
 				this.fleetAvailable = true
+				this.fleetMaster = res?.data?.data?.role === 'master'
 			}).catch(() => {})
 		},
 

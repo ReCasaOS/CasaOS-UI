@@ -11,6 +11,7 @@ export const SETTINGS_ROWS = [
 	{ id: 'otherDocker', category: 'display', label: 'Show other Docker container app(s)', keywords: '' },
 	{ id: 'dashboardStyle', category: 'display', label: 'Dashboard style', keywords: 'new beta classic desktop mode windows taskbar start' },
 	{ id: 'compactTiles', category: 'display', label: 'Compact tiles', keywords: '' },
+	{ id: 'fleetApps', category: 'display', label: 'Show the apps of every fleet box', keywords: 'home dashboard' },
 	{ id: 'appLaunch', category: 'display', label: 'App launching', keywords: '' },
 	{ id: 'terminal', category: 'display', label: 'Open the Terminal full screen', keywords: 'ssh' },
 	{ id: 'footerNews', category: 'display', label: 'Footer news', keywords: 'rss' },

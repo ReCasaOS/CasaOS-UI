@@ -12,7 +12,7 @@
 				<!-- the new dashboard is the default; Classic stays a choice in Settings (dashboardChoice.js) -->
 				<!-- keyed by the rights: what a part decided at its creation (its widgets, cards, timers) is decided again when they change -->
 				<DesktopRoot v-if="isDesktop" :key="access" @leave="leaveDesktop" />
-				<DashboardBeta v-else-if="barData.dashboard_beta && readsAModule && !hardwareInfoLoading" :key="access" :compact-tiles="Boolean(barData.dashboard_compact_tiles)" :today="today" @leave="setDashboardBeta(false)" @searchBarChange="handleSearchBarChange" />
+				<DashboardBeta v-else-if="barData.dashboard_beta && readsAModule && !hardwareInfoLoading" :key="access" :compact-tiles="Boolean(barData.dashboard_compact_tiles)" :fleet-apps="Boolean(barData.dashboard_fleet_apps)" :today="today" @leave="setDashboardBeta(false)" @searchBarChange="handleSearchBarChange" />
 				<div v-else class="columns is-variable is-2">
 					<div class="column is-one-quarter slider-content">
 						<!-- SideBar Start -->
@@ -41,6 +41,8 @@
 							<!-- Apps Start -->
 							<section>
 								<AppSection :key="access" />
+								<!-- the fleet's other boxes, once the owner of a master asks for them in Settings -->
+								<FleetHomeSections v-if="barData.dashboard_fleet_apps && canWrite" />
 							</section>
 							<!-- Apps End -->
 
@@ -79,6 +81,7 @@ import { loadHiddenDrives } from '@/components/dashboard/shownDevices'
 import DashboardBeta from '@/components/DashboardBeta.vue'
 import DiscordInvite from '@/components/DiscordInvite.vue'
 import FilePanel from '@/components/filebrowser/FilePanel.vue'
+import FleetHomeSections from '@/components/Fleet/HomeSections.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import UpdateCompleteModal from '@/components/settings/UpdateCompleteModal.vue'
 import SideBar from '@/components/SideBar.vue'
@@ -104,6 +107,7 @@ export default {
 		SideBar,
 		SearchBar,
 		AppSection,
+		FleetHomeSections,
 		DashboardBeta,
 		DiscordInvite,
 		TopBar,
@@ -221,6 +225,7 @@ export default {
 					existing_apps_switch: true,
 					dashboard_beta: true,
 					dashboard_compact_tiles: false,
+					dashboard_fleet_apps: false,
 				}
 				// save
 				const saveRes = await this.$api.users.setCustomStorage('system', barData)
