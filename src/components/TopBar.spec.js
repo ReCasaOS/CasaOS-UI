@@ -862,12 +862,21 @@ describe('the system support badge', () => {
 
 	// the upgrade is offered whatever the end of support
 	it('says quietly until when a supported system is supported', async () => {
-		const { wrapper } = mountBar(answer(osView({ state: 'supported', ends: '2028-06-30', precision: 'day' })))
+		const { wrapper } = mountBar(answer(osView({ state: 'supported', ends: new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10), precision: 'day' })))
 		await flushPromises()
 
 		expect(badge(wrapper).text()).toBe('System supported until {date}')
 		expect(badge(wrapper).classes()).toContain('is-neutral')
 		expect(badge(wrapper).find('b-icon-stub').attributes('icon')).toBe('information-outline')
+	})
+
+	it('leaves the badge out while the end is more than 12 months away, and keeps the row of the settings', async () => {
+		const { wrapper } = mountBar(answer(osView({ state: 'supported', ends: '2999-06-30', precision: 'day' })))
+		await flushPromises()
+
+		expect(badge(wrapper).exists()).toBe(false)
+		expect(wrapper.vm.osSupportBadge.far).toBe(true)
+		expect(source).toMatch(/data-os-support[^>]*@click="showOsSupport"/)
 	})
 
 	it('names the operating system when the core gives no end', async () => {
@@ -1581,13 +1590,13 @@ describe('the settings categories', () => {
 		}
 	})
 
-	it('keeps all 45 rows, each in one category', () => {
+	it('keeps all 46 rows, each in one category', () => {
 		// the dashboard style row draws its own (DashboardStyleRow.vue)
 		const rows = panel.match(/class="[^"]*\b_row\b[^"]*"/g)
-		expect(rows).toHaveLength(44)
+		expect(rows).toHaveLength(45)
 		expect(panel).toContain('<DashboardStyleRow')
 		const perCategory = Object.fromEntries(sections.map(({ id }) => [id, (sectionText(id).match(/class="[^"]*\b_row\b[^"]*"/g) ?? []).length]))
-		expect(perCategory).toEqual({ display: 13, system: 10, storage: 2, docker: 7, accounts: 4, monitoring: 3, updates: 5 })
+		expect(perCategory).toEqual({ display: 13, system: 11, storage: 2, docker: 7, accounts: 4, monitoring: 3, updates: 5 })
 	})
 
 	it('shows an account only its own rows of Display', () => {
@@ -1654,7 +1663,7 @@ describe('the settings categories', () => {
 			expect(sectionText(category), id).toContain(binding)
 		}
 		// and no row of the panel is left out of the search
-		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(45)
+		expect(panel.match(/settingsRowOut\('/g)).toHaveLength(46)
 	})
 
 	it('shows every category while searching, and no tab as the open one', () => {
