@@ -5565,5 +5565,8 @@
   "Happy New Year {year}": "Bonne année {year}",
   "Show the apps of every fleet box": "Afficher les apps de chaque box de la flotte",
   "Set its address": "Indiquer son adresse",
-  "Address of the dashboard of {name}": "Adresse du dashboard de {name}"
+  "Address of the dashboard of {name}": "Adresse du dashboard de {name}",
+  "This browser cannot play this video.": "Ce navigateur ne peut pas lire cette vidéo.",
+  "Install ffmpeg 6 or later on the box to play it here, or download it.": "Installez ffmpeg 6 ou plus récent sur la box pour la lire ici, ou téléchargez-la.",
+  "The box could not convert it. Download it to play it in another app.": "La box n’a pas pu la convertir. Téléchargez-la pour la lire dans une autre application."
 }

@@ -175,6 +175,9 @@ importers:
       hitbox-js:
         specifier: ^1.0.2
         version: 1.0.2
+      hls.js:
+        specifier: ^1.7.5
+        version: 1.7.5
       iconfonts-casaos:
         specifier: ^1.0.4
         version: 1.0.10
@@ -3468,6 +3471,9 @@ packages:
 
   hitbox-js@1.0.2:
     resolution: {integrity: sha512-G2giRrGUuyWl+ISdJ4ZYdATphMQ1lJB7wVhsisFOY8nGJp+7WjNjLnqT+cbfcYRd22geUI6M94eQ9Lx3kvo6ew==}
+
+  hls.js@1.7.5:
+    resolution: {integrity: sha512-QeE7+eC4fQ5LoeUbfg86tf6M5Nr9LMPMtRCRN42SsKM7AAKGjNULFFlWfKlNZDtBbFBmwQ8VM/pKIcx7TvNE5g==}
 
   hmac-drbg@1.0.1:
     resolution: {integrity: sha512-Tti3gMqLdZfhOQY1Mzf/AanLiqh1WTiJgEj26ZuYQ9fbkLomzGchCws4FyrSd4VkpBfiNhaE1On+lOz894jvXg==}
@@ -8843,6 +8849,8 @@ snapshots:
 
   hitbox-js@1.0.2: {}
 
+  hls.js@1.7.5: {}
+
   hmac-drbg@1.0.1:
     dependencies:
       hash.js: 1.1.7
@@ -10740,7 +10748,7 @@ snapshots:
 
   webpack@5.111.1(esbuild@0.25.12)(postcss@8.5.34):
     dependencies:
-      '@types/estree': 1.0.9
+      '@types/estree': 1.0.11
       '@types/json-schema': 7.0.15
       '@webassemblyjs/ast': 1.14.1
       '@webassemblyjs/wasm-edit': 1.14.1

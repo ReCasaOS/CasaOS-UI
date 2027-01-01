@@ -5425,5 +5425,8 @@
   "Happy New Year {year}": "Feliz Ano Novo {year}",
   "Show the apps of every fleet box": "Mostrar os apps de cada máquina da frota",
   "Set its address": "Definir o endereço",
-  "Address of the dashboard of {name}": "Endereço do painel de {name}"
+  "Address of the dashboard of {name}": "Endereço do painel de {name}",
+  "This browser cannot play this video.": "This browser cannot play this video.",
+  "Install ffmpeg 6 or later on the box to play it here, or download it.": "Install ffmpeg 6 or later on the box to play it here, or download it.",
+  "The box could not convert it. Download it to play it in another app.": "The box could not convert it. Download it to play it in another app."
 }
