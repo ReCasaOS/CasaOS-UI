@@ -53,7 +53,8 @@
 							{{ $t('My apps') }}<b-icon :icon="appsOpen === 'cpu' ? 'chevron-up' : 'chevron-down'" size="is-small" />
 						</button>
 					</div>
-					<ul v-if="appsOpen === 'cpu' && apps" :id="appListId('cpu')" class="app-list">
+					<p v-if="appsOpen === 'cpu' && apps === false" :id="appListId('cpu')" class="app-list">{{ $t('No measure available') }}</p>
+					<ul v-else-if="appsOpen === 'cpu' && apps" :id="appListId('cpu')" class="app-list">
 						<li v-for="(app, index) in apps.cpu" :key="`${app.title}-${index}`">
 							<img :src="app.icon || $asset('/img/app/default.svg')" alt="" @error="$event.target.src = $asset('/img/app/default.svg')">
 							<span class="drive-name">{{ app.title }}</span><span class="card-word">{{ `${app.usage} %` }}</span>
@@ -72,7 +73,8 @@
 							{{ $t('My apps') }}<b-icon :icon="appsOpen === 'mem' ? 'chevron-up' : 'chevron-down'" size="is-small" />
 						</button>
 					</div>
-					<ul v-if="appsOpen === 'mem' && apps" :id="appListId('mem')" class="app-list">
+					<p v-if="appsOpen === 'mem' && apps === false" :id="appListId('mem')" class="app-list">{{ $t('No measure available') }}</p>
+					<ul v-else-if="appsOpen === 'mem' && apps" :id="appListId('mem')" class="app-list">
 						<li v-for="(app, index) in apps.mem" :key="`${app.title}-${index}`">
 							<img :src="app.icon || $asset('/img/app/default.svg')" alt="" @error="$event.target.src = $asset('/img/app/default.svg')">
 							<span class="drive-name">{{ app.title }}</span><span class="card-word">{{ size(app.usage) }}</span>
@@ -233,6 +235,13 @@ export default {
 		// the drive and app lists start folded at every load: nothing saved
 		return { ALERT, ICONS, drivesOpen: false, appsOpen: '', apps: null }
 	},
+	watch: {
+		appsShown(key) {
+			if (!key) {
+				this.closeApps()
+			}
+		},
+	},
 	beforeUnmount() {
 		clearInterval(this.appsTimer)
 	},
@@ -242,6 +251,10 @@ export default {
 		},
 		readable() {
 			return [...(this.cpu ? ['cpu', 'mem', 'storage', 'net'] : []), ...(this.cpu && this.gpu?.length ? ['gpu'] : []), ...(this.backup ? ['backup'] : [])]
+		},
+		// the card whose apps are listed, '' once the layout took it away
+		appsShown() {
+			return this.shown.includes(this.appsOpen) ? this.appsOpen : ''
 		},
 		// not the cards as they come: the layout hid one, moved one away, or changed the order
 		chosen() {
@@ -425,18 +438,28 @@ export default {
 			return `app-list-${key}-${this.$.uid}`
 		},
 		// read only while a list is open, as the classic widget does
-		toggleApps(key) {
+		closeApps() {
 			clearInterval(this.appsTimer)
-			this.appsOpen = this.appsOpen === key ? '' : key
-			if (this.appsOpen) {
+			this.appsOpen = ''
+		},
+		toggleApps(key) {
+			const open = this.appsOpen !== key
+			this.closeApps()
+			if (open) {
+				this.appsOpen = key
 				this.readApps()
 				this.appsTimer = setInterval(this.readApps, 2000)
 			}
 		},
 		readApps() {
 			this.$api.container.getHardwareUsage().then((res) => {
-				this.apps = topApps(res.data.data)
-			}).catch(() => {})
+				const { cpu, mem } = topApps(res.data.data)
+				// an app with no memory figure is left out, as the classic widget does
+				this.apps = { cpu, mem: mem.filter(app => app.usage > 0) }
+			}).catch(() => {
+				// false: nothing was ever read, which is not "no app"
+				this.apps ||= false
+			})
 		},
 		size(bytes) {
 			return shortSize(bytes, this.locale)
@@ -923,8 +946,9 @@ $muted: rgba(249, 250, 251, 0.78);
 }
 
 // the bars at the left, the watts and the temperature at the right; past 12 cores the bars take the line
+// wraps: 12 core bars, the figures and the apps' button do not all fit on one line
 .cpu-foot {
-	flex-wrap: nowrap;
+	flex-wrap: wrap;
 	margin-top: auto;
 
 	&.is-wide {

@@ -35,6 +35,30 @@ describe('the apps under the CPU and Memory cards', () => {
 		expect(wrapper.emitted('open')).toBeUndefined()
 	})
 
+	it('stops reading when the layout takes the open card away', async () => {
+		const get = vi.fn(() => Promise.resolve(answer))
+		const { wrapper, button } = cards(get)
+
+		await button('cpu').trigger('click')
+		await wrapper.setProps({ only: ['mem'] })
+		vi.advanceTimersByTime(10000)
+
+		expect(get).toHaveBeenCalledTimes(1)
+	})
+
+	it('says a read that failed, and leaves out of the memory an app with no figure', async () => {
+		const failed = cards(() => Promise.reject(new Error('down')))
+		await failed.button('mem').trigger('click')
+		await flushPromises()
+		expect(failed.wrapper.find('[data-key="mem"] .app-list').text()).toBe('No measure available')
+
+		const empty = { data: { data: [{ ...answer.data.data[0], data: { cpu_stats: {}, memory_stats: {} } }] } }
+		const { wrapper, button } = cards(() => Promise.resolve(empty))
+		await button('mem').trigger('click')
+		await flushPromises()
+		expect(wrapper.find('[data-key="mem"] .app-list').text()).toBe('No app')
+	})
+
 	it('reads again while open, and stops once folded or gone', async () => {
 		const get = vi.fn(() => Promise.resolve(answer))
 		const { wrapper, button } = cards(get)
