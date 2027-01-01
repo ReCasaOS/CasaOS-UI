@@ -534,7 +534,7 @@
 													{{ $t("Operating system") }}
 												</div>
 												<div class="ml-2">
-													<b-button data-os-support rounded size="is-small" type="is-dark" @click="showOsSupport">
+													<b-button data-os-support rounded size="is-small" type="is-dark" @click="showOsSupportFromSettings">
 														{{ $t("Details") }}
 													</b-button>
 												</div>
@@ -2147,6 +2147,19 @@ export default {
 			const opener = event?.currentTarget
 			const back = () => opener?.focus?.()
 			this.$buefy.modal.open({
+				...this.osSupportWindow(),
+				onCancel: back,
+				events: { close: back },
+			})
+		},
+
+		// from its row of the Settings menu: the menu shuts, and opens again when the window closes
+		showOsSupportFromSettings() {
+			openFromSettings(this, this.osSupportWindow())
+		},
+
+		osSupportWindow() {
+			return {
 				component: OsSupportModal,
 				hasModalCard: true,
 				trapFocus: true,
@@ -2160,9 +2173,7 @@ export default {
 				props: {
 					os: this.os,
 				},
-				onCancel: back,
-				events: { close: back },
-			})
+			}
 		},
 
 		/**
