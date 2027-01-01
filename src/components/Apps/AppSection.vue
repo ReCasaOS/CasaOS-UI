@@ -596,12 +596,12 @@ export default {
 			return this.draggable === '.handle'
 		},
 		exsitingAppsShow() {
-			return this.$store.state.existingAppsSwitch
+			return this.$store.state.existingAppsSwitch !== false
 		},
 		// The backend already tells these apart -- app_type, compose_project and
 		// is_uncontrolled are all on the grid item. This only reads them.
 		legacyGroups() {
-			const groups = groupLegacyApps(this.oldAppList)
+			const groups = groupLegacyApps(this.exsitingAppsShow ? this.oldAppList : [])
 			return [
 				{ id: 'rebuild', items: groups.rebuild, label: 'To be rebuilt.', title: 'Legacy app (To be rebuilt).' },
 				{ id: 'elsewhere', items: groups.managedElsewhere, label: 'Running, but managed outside CasaOS.', title: 'Managed elsewhere.' },

@@ -1236,6 +1236,7 @@
   "Messages end with a link to this dashboard. Leave empty for the address the box picks, or type the one to use: an IP address, a host name or an https address.": "В конце сообщений стоит ссылка на эту панель управления. Оставьте пустым, чтобы использовался адрес, выбранный сервером, или укажите нужный: IP-адрес, имя хоста или адрес https.",
   "A hard disk is too hot from": "Жёсткий диск слишком горячий начиная с",
   "An SSD or NVMe drive is too hot from": "SSD или NVMe-диск слишком горячий начиная с",
+  "The processor is too hot from (sent with the processor and memory alerts)": "The processor is too hot from (sent with the processor and memory alerts)",
   "New name for {name}": "Новое название для {name}",
   "Remove {name}? Alerts are no longer sent there.": "Удалить {name}? Оповещения туда больше не отправляются.",
   "Sent": "Отправлено",
@@ -5422,6 +5423,7 @@
   "Update ReCasaOS on this box first": "Update ReCasaOS on this box first",
   "Owner of files written by Files": "Owner of files written by Files",
   "Happy New Year {year}": "С Новым {year} годом",
+  "Show the apps of every fleet box": "Show the apps of every fleet box",
   "This browser cannot play this video.": "Этот браузер не может воспроизвести это видео.",
   "Install ffmpeg 6 or later on the box to play it here, or download it.": "Установите ffmpeg 6 или новее на устройство, чтобы смотреть его здесь, или скачайте его.",
   "The box could not convert it. Download it to play it in another app.": "Устройству не удалось его преобразовать. Скачайте его, чтобы открыть в другом приложении."

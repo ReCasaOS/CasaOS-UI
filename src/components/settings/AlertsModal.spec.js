@@ -326,9 +326,9 @@ describe('the disks\' temperature thresholds', () => {
 
 	it('show the core\'s values in its bounds and save the one picked', async () => {
 		const setAlerts = answer({})
-		const wrapper = await open({ setAlerts, getAlerts: answer(view({ disk_temp_hdd: 50, disk_temp_ssd: 70 })) })
+		const wrapper = await open({ setAlerts, getAlerts: answer(view({ disk_temp_hdd: 50, disk_temp_ssd: 70, cpu_temp: 85 })) })
 
-		expect(wrapper.vm.shownTemps.map(temp => [temp.key, temp.range[0], temp.range.at(-1)])).toEqual([['disk_temp_hdd', 35, 70], ['disk_temp_ssd', 40, 90]])
+		expect(wrapper.vm.shownTemps.map(temp => [temp.key, temp.range[0], temp.range.at(-1)])).toEqual([['disk_temp_hdd', 35, 70], ['disk_temp_ssd', 40, 90], ['cpu_temp', 60, 105]])
 		expect(wrapper.text()).toContain('A hard disk is too hot from')
 		await wrapper.vm.save({ disk_temp_ssd: 75 })
 
@@ -339,6 +339,7 @@ describe('the disks\' temperature thresholds', () => {
 describe('the alerts dialog\'s words', () => {
 	it.each([
 		'Alerts',
+		'The processor is too hot from (sent with the processor and memory alerts)',
 		'Be told on your phone or by e-mail when something needs you: a backup that failed, a disk failing or full, an app that stopped, an update that paused.',
 		'The last alert to {channel} could not be sent ({date}): {error}',
 		'Channels',

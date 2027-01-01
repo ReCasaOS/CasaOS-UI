@@ -121,6 +121,5 @@ const state = {
 	device_id: 'xxx',
 	access_id: 'dsdad',
 	casaos_lang: 'zh',
-	notImportList: [],
 }
 export default state

@@ -1236,6 +1236,7 @@
   "Messages end with a link to this dashboard. Leave empty for the address the box picks, or type the one to use: an IP address, a host name or an https address.": "Les messages se terminent par un lien vers ce tableau de bord. Laissez vide pour l'adresse que la box choisit, ou saisissez celle à utiliser : une adresse IP, un nom d'hôte ou une adresse https.",
   "A hard disk is too hot from": "Un disque dur est trop chaud à partir de",
   "An SSD or NVMe drive is too hot from": "Un SSD ou un disque NVMe est trop chaud à partir de",
+  "The processor is too hot from (sent with the processor and memory alerts)": "Le processeur est trop chaud à partir de (envoyé avec les alertes de processeur et de mémoire)",
   "New name for {name}": "Nouveau nom pour {name}",
   "Remove {name}? Alerts are no longer sent there.": "Supprimer {name} ? Les alertes n'y seront plus envoyées.",
   "Sent": "Envoyé",
@@ -5562,6 +5563,9 @@
   "The setting could not be loaded: {error}": "Le réglage n'a pas pu être chargé : {error}",
   "The user and group IDs are whole numbers from 0 to {max}.": "Les identifiants d'utilisateur et de groupe sont des nombres entiers de 0 à {max}.",
   "Happy New Year {year}": "Bonne année {year}",
+  "Show the apps of every fleet box": "Afficher les apps de chaque box de la flotte",
+  "Set its address": "Indiquer son adresse",
+  "Address of the dashboard of {name}": "Adresse du dashboard de {name}",
   "This browser cannot play this video.": "Ce navigateur ne peut pas lire cette vidéo.",
   "Install ffmpeg 6 or later on the box to play it here, or download it.": "Installez ffmpeg 6 ou plus récent sur la box pour la lire ici, ou téléchargez-la.",
   "The box could not convert it. Download it to play it in another app.": "La box n’a pas pu la convertir. Téléchargez-la pour la lire dans une autre application."

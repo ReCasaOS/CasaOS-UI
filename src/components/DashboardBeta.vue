@@ -34,6 +34,7 @@
 			<section>
 				<AppSection :app-widgets="appWidgets" compact system-first @compose-apps="composeApps = $event" />
 			</section>
+			<FleetHomeSections v-if="fleetApps && $store.getters.canWrite" />
 		</HealthStrip>
 
 		<BetaTabBar />
@@ -45,6 +46,7 @@ import AppSection from '@/components/Apps/AppSection.vue'
 import CoreService from '@/components/CoreService.vue'
 import BetaTabBar from '@/components/dashboard/BetaTabBar.vue'
 import HealthStrip from '@/components/dashboard/HealthStrip.vue'
+import FleetHomeSections from '@/components/Fleet/HomeSections.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import WeatherWidget from '@/components/weather/WeatherWidget.vue'
 import NewYearHint from '@/newYear/NewYearHint.vue'
@@ -55,6 +57,7 @@ export default {
 		SearchBar,
 		CoreService,
 		AppSection,
+		FleetHomeSections,
 		HealthStrip,
 		BetaTabBar,
 		WeatherWidget,
@@ -63,6 +66,8 @@ export default {
 	props: {
 		// the compact tiles of before rather than the cards
 		compactTiles: { type: Boolean, default: false },
+		// the apps of the fleet's other boxes under this box's own (CasaOS#425)
+		fleetApps: { type: Boolean, default: false },
 		// the page's date, for the New Year sparkle
 		today: { type: Date, default: undefined },
 	},

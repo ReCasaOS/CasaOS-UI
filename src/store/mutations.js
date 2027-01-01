@@ -224,10 +224,5 @@ const mutations = {
 		state.casaos_lang = val
 	},
 
-	// TODO v2 does not have.
-	SET_NOTIMPORT_LIST(state, val) {
-		state.notImportList = val
-	},
-
 }
 export default mutations

@@ -253,8 +253,7 @@
 											<!-- Recommended modules Switch End  -->
 
 											<!--  Show other Docker container app(s) Switch Start  -->
-											<div v-if="$store.state.notImportList.length > 0"
-												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('otherDocker') }">
+											<div class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('otherDocker') }">
 												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
 													<b-icon class="mr-1 ml-2" icon="docker-outline" pack="casa" size="is-20" />
 													{{ $t("Show other Docker container app(s)") }}
@@ -283,6 +282,24 @@
 													<b-field>
 														<b-switch v-model="barData.dashboard_compact_tiles"
 															class="is-flex-direction-row-reverse mr-0 _small"
+															type="is-dark"
+															@update:model-value="saveData" />
+													</b-field>
+												</div>
+											</div>
+
+											<!-- on a master, the other boxes' apps under its own (CasaOS#425); Desktop mode has no such page -->
+											<div v-if="canWrite && fleetMaster && !isDesktopStyle"
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('fleetApps') }">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="server-network" size="is-20" />
+													{{ $t("Show the apps of every fleet box") }}
+												</div>
+												<div>
+													<b-field>
+														<b-switch v-model="barData.dashboard_fleet_apps"
+															class="is-flex-direction-row-reverse mr-0 _small"
+															data-fleet-apps
 															type="is-dark"
 															@update:model-value="saveData" />
 													</b-field>
@@ -526,6 +543,21 @@
 											{{ $t("Hardware") }}
 										</p>
 										<div class="_settings-section">
+											<!-- Operating system Start: the way to its window and upgrade while the top bar shows no badge -->
+											<div v-if="osSupportBadge"
+												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('operatingSystem') }">
+												<div class="is-flex is-align-items-center is-flex-grow-1 _is-normal">
+													<b-icon class="mr-1 ml-2" custom-size="is-size-5" icon="information-outline" size="is-20" />
+													{{ $t("Operating system") }}
+												</div>
+												<div class="ml-2">
+													<b-button data-os-support rounded size="is-small" type="is-dark" @click="showOsSupport">
+														{{ $t("Details") }}
+													</b-button>
+												</div>
+											</div>
+											<!-- Operating system End -->
+
 											<!-- Power saving Start: the owner's, as the box refuses it to the others -->
 											<div v-if="$store.getters.canWrite"
 												class="is-flex is-align-items-center _row _box" :class="{ 'is-out': settingsRowOut('power') }">
@@ -1163,7 +1195,7 @@
 			<!-- Terminal  End -->
 
 			<!-- System support badge Start: the end of the system's support, and the way to its upgrade -->
-			<button v-if="osSupportBadge"
+			<button v-if="osSupportBadge && !osSupportBadge.far"
 				:class="`is-${osSupportBadge.tone}`"
 				aria-haspopup="dialog"
 				class="os-support-badge ml-3"
@@ -1211,6 +1243,7 @@
 import escape from 'lodash/escape'
 import { defineAsyncComponent } from 'vue'
 import messages from '@/assets/lang'
+import { dashboardStyle } from '@/components/dashboard/dashboardChoice'
 import { currentToken, keepUser, signedInAs } from '@/desktop/signedIn'
 import events from '@/events/events'
 import { readThemePreference, setThemePreference } from '@/mixins/app/themePreference'
@@ -1283,6 +1316,7 @@ export default {
 				existing_apps_switch: true,
 				dashboard_beta: false,
 				dashboard_compact_tiles: false,
+				dashboard_fleet_apps: false,
 			},
 			checkingVersion: false,
 			updateInfo: {
@@ -1329,6 +1363,8 @@ export default {
 			// true once the core answers GET /v1/fleet: a core older than the
 			// feature shows no row.
 			fleetAvailable: false,
+			// this box is the master of a fleet, as the core last said
+			fleetMaster: false,
 			// true once the core answers GET /v1/sys/modules: a core older than the
 			// feature shows no row.
 			modulesAvailable: false,
@@ -1397,6 +1433,9 @@ export default {
 		},
 		settingsMatches() {
 			return settingsRowsMatching(this.settingsQuery, key => this.$t(key))
+		},
+		isDesktopStyle() {
+			return dashboardStyle(this.barData) === 'desktop'
 		},
 		canWrite() {
 			return this.$store.getters.canWrite
@@ -1501,6 +1540,10 @@ export default {
 			},
 			deep: true,
 		},
+		'barData.existing_apps_switch': function (val) {
+			// an account saved before this setting has no value: shown
+			this.$store.commit('SET_EXISTING_APPS_SWITCH', val !== false)
+		},
 		initBarData(val) {
 			this.barData = val
 		},
@@ -1518,6 +1561,8 @@ export default {
 		}
 		// the notice's Turn off (CoreService) moves the switch too
 		this.$EventBus.$on(events.TELEMETRY_CHANGED, this.onTelemetryChanged)
+		// this box became, or stopped being, a master
+		this.$EventBus.$on(events.FLEET_CHANGED, this.getFleet)
 		// the tab bar of the beta dashboard on a phone
 		this.$EventBus.$on('casaUI:openSettings', this.toggleSettings)
 		// Desktop mode, which covers this bar: its Backups tool and its notices
@@ -1526,6 +1571,7 @@ export default {
 	},
 	beforeUnmount() {
 		this.$EventBus.$off(events.TELEMETRY_CHANGED, this.onTelemetryChanged)
+		this.$EventBus.$off(events.FLEET_CHANGED, this.getFleet)
 		this.$EventBus.$off('casaUI:openSettings', this.toggleSettings)
 		this.$EventBus.$off('casaUI:openBackups', this.showBackupDestinations)
 		this.$EventBus.$off('casaUI:openUpdate', this.openUpdate)
@@ -2034,8 +2080,9 @@ export default {
 		// Asked once, from mounted(): the dialog reads the roles itself. The client is
 		// loaded here, not at the top: the bar must not pull the store in through it.
 		getFleet() {
-			return import('@/service/fleet').then(({ fleetApi }) => fleetApi.status()).then(() => {
+			return import('@/service/fleet').then(({ fleetApi }) => fleetApi.status()).then((res) => {
 				this.fleetAvailable = true
+				this.fleetMaster = res?.data?.data?.role === 'master'
 			}).catch(() => {})
 		},
 
@@ -2131,7 +2178,9 @@ export default {
 		showOsSupport(event) {
 			const opener = event?.currentTarget
 			const back = () => opener?.focus?.()
-			this.$buefy.modal.open({
+			// from its row of the Settings menu, the menu shuts and opens again when the window closes
+			const fromBadge = !opener?.hasAttribute?.('data-os-support')
+			openFromSettings(this, {
 				component: OsSupportModal,
 				hasModalCard: true,
 				trapFocus: true,
@@ -2147,7 +2196,7 @@ export default {
 				},
 				onCancel: back,
 				events: { close: back },
-			})
+			}, fromBadge ? { left: { fromMenu: false } } : undefined)
 		},
 
 		/**
