@@ -54,6 +54,7 @@
 
 <script>
 import Uploader from 'simple-uploader.js'
+import { toRaw } from 'vue'
 import { mixin } from '@/mixins/mixin'
 import { cancelUploads } from '../common/cancel'
 import events from '../common/file-events'
@@ -224,7 +225,8 @@ export default {
 			const rootFile = args[0]
 			const file = args[1]
 			const target = this.list ? rootFile : file
-			if (this.file === target) {
+			// the row holds its file through a proxy, an event names the raw one or a proxy (CasaOS#431)
+			if (toRaw(this.file) === toRaw(target)) {
 				if (this.list && event === 'fileSuccess') {
 					this.processResponse(args[2])
 					return
