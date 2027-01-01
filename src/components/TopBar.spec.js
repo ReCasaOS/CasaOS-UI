@@ -876,8 +876,7 @@ describe('the system support badge', () => {
 
 		expect(badge(wrapper).exists()).toBe(false)
 		expect(wrapper.vm.osSupportBadge.far).toBe(true)
-		expect(source).toMatch(/data-os-support[^>]*@click="showOsSupportFromSettings"/)
-		expect(wrapper.vm.osSupportWindow().component).toBe(OsSupportModal)
+		expect(source).toMatch(/data-os-support[^>]*@click="showOsSupport"/)
 	})
 
 	it('names the operating system when the core gives no end', async () => {
