@@ -5,7 +5,7 @@
 				{{ time }}
 			</div>
 			<div class="dk-phone-date">
-				{{ date }}
+				{{ date }}<NewYearHint :now="now" />
 			</div>
 			<div v-if="total > 0" class="dk-phone-status">
 				<span aria-hidden="true" class="dk-phone-dot" :class="{ 'is-quiet': running < total }"></span>
@@ -59,6 +59,7 @@
 </template>
 
 <script>
+import NewYearHint from '@/newYear/NewYearHint.vue'
 // Desktop mode on a phone: the clock, the box's figures, the desktop's items as a grid (folders
 // open as a sheet), a dock of four pinned apps. A long press opens an app's menu.
 import AppTile from './AppTile.vue'
@@ -70,7 +71,7 @@ const DOUBLE_TAP_MS = 400
 
 export default {
 	name: 'PhoneHome',
-	components: { AppTile, DesktopIcon },
+	components: { AppTile, DesktopIcon, NewYearHint },
 	props: {
 		layout: { type: Object, required: true },
 		catalog: { type: Object, required: true }, // ref → DesktopApp

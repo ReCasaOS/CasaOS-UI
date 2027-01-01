@@ -12,7 +12,7 @@
 				<!-- the new dashboard is the default; Classic stays a choice in Settings (dashboardChoice.js) -->
 				<!-- keyed by the rights: what a part decided at its creation (its widgets, cards, timers) is decided again when they change -->
 				<DesktopRoot v-if="isDesktop" :key="access" @leave="leaveDesktop" />
-				<DashboardBeta v-else-if="barData.dashboard_beta && readsAModule && !hardwareInfoLoading" :key="access" :compact-tiles="Boolean(barData.dashboard_compact_tiles)" :fleet-apps="Boolean(barData.dashboard_fleet_apps)" @leave="setDashboardBeta(false)" @searchBarChange="handleSearchBarChange" />
+				<DashboardBeta v-else-if="barData.dashboard_beta && readsAModule && !hardwareInfoLoading" :key="access" :compact-tiles="Boolean(barData.dashboard_compact_tiles)" :fleet-apps="Boolean(barData.dashboard_fleet_apps)" :today="today" @leave="setDashboardBeta(false)" @searchBarChange="handleSearchBarChange" />
 				<div v-else class="columns is-variable is-2">
 					<div class="column is-one-quarter slider-content">
 						<!-- SideBar Start -->
@@ -91,6 +91,7 @@ import { desktopHome } from '@/desktop/home'
 import events from '@/events/events'
 import { builtinOpensInNewTab, FILES_LAUNCH_ID, loadAccountAppLaunch } from '@/mixins/app/appLaunchPreference'
 import { mixin } from '@/mixins/mixin'
+import { celebrate, typedNewYear, yearToWish } from '@/newYear/newYear'
 import { knownLanguage } from '@/plugins/language'
 import { openPage } from '@/router/pageTabs'
 import { accessOf, readsAModule } from '@/store/confirmRole'
@@ -125,6 +126,8 @@ export default {
 			hardwareInfoLoading: true,
 			user_id: localStorage.getItem('user_id') ? localStorage.getItem('user_id') : 1,
 			isFileActive: false,
+			// read again when the page is shown: a dashboard left open passes midnight
+			today: new Date(),
 			barData: {},
 			topBarAni: {
 				classes: 'fadeInDown',
@@ -184,10 +187,13 @@ export default {
 			this.showStorageManagerPanelModal()
 		})
 		document.addEventListener('visibilitychange', this.onVisibility)
+		this.onNewYearKey = typedNewYear(() => celebrate(this.$t('Happy New Year {year}', { year: yearToWish() })))
+		document.addEventListener('keydown', this.onNewYearKey)
 	},
 	beforeUnmount() {
 		this.utilizationPoller?.stop()
 		document.removeEventListener('visibilitychange', this.onVisibility)
+		document.removeEventListener('keydown', this.onNewYearKey)
 		window.removeEventListener('resize', this.onResize)
 		this.$EventBus.$off('casaUI:openStorageManager')
 	},
@@ -350,6 +356,7 @@ export default {
 			this.utilizationPoller.start()
 		},
 		onVisibility() {
+			this.today = new Date()
 			this.utilizationPoller?.visibilityChanged()
 		},
 

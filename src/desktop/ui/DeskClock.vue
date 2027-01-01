@@ -4,7 +4,7 @@
 			{{ time }}
 		</div>
 		<div class="desk-date">
-			{{ date }}
+			{{ date }}<NewYearHint :now="now" />
 		</div>
 		<div v-if="total > 0" class="desk-status">
 			<span aria-hidden="true" class="desk-dot" :class="{ 'is-quiet': running < total }"></span>
@@ -14,9 +14,12 @@
 </template>
 
 <script>
+import NewYearHint from '@/newYear/NewYearHint.vue'
+
 // The large clock of the desktop and its one line on the apps.
 export default {
 	name: 'DeskClock',
+	components: { NewYearHint },
 	props: {
 		now: { type: Date, required: true },
 		running: { type: Number, default: 0 },
