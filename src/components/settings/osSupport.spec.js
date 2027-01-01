@@ -32,8 +32,18 @@ describe('the badge', () => {
 		['day', 'fr_fr', 'System supported until {date}', '30 juin 2028'],
 		['month', 'en_us', 'System supported until around {date}', 'June 2028'],
 	])('says until when a supported system is supported (%s, %s)', (precision, locale, label, date) => {
-		expect(osBadge(view({ state: 'supported', ends: '2028-06-30', precision }), locale))
+		expect(osBadge(view({ state: 'supported', ends: '2028-06-30', precision }), locale, new Date('2027-07-01T12:00:00Z')))
 			.toEqual({ tone: 'neutral', label, date, icon: 'information-outline' })
+	})
+
+	// the top bar says nothing of an end more than 12 months away
+	it.each([
+		['2027-01-01T00:00:00Z', '2028-06-30', true],
+		['2027-01-01T00:00:00Z', '2028-01-02', true],
+		['2027-01-01T00:00:00Z', '2028-01-01', undefined],
+		['2027-01-01T00:00:00Z', '2027-06-30', undefined],
+	])('at %s, an end on %s is far: %s', (now, ends, far) => {
+		expect(osBadge(view({ state: 'supported', ends, precision: 'day' }), 'en_us', new Date(now)).far).toBe(far)
 	})
 
 	// the keys of the badge's table are states; a state named like an Object method is not one

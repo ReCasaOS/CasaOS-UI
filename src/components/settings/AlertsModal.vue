@@ -222,6 +222,7 @@ export default {
 			temps: [
 				{ key: 'disk_temp_hdd', label: 'A hard disk is too hot from', range: Array.from({ length: 36 }, (_, i) => 35 + i) },
 				{ key: 'disk_temp_ssd', label: 'An SSD or NVMe drive is too hot from', range: Array.from({ length: 51 }, (_, i) => 40 + i) },
+				{ key: 'cpu_temp', label: 'The processor is too hot from (sent with the processor and memory alerts)', range: Array.from({ length: 46 }, (_, i) => 60 + i) },
 			],
 		}
 	},
