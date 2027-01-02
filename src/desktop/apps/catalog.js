@@ -2,6 +2,7 @@
 //   { ref, title, icon, glyph, kind: 'app'|'link'|'tool', status, url: string|null, raw }
 // ref: an app's name, `link:<name>`, `tool:<id>`. The same apps as the Classic dashboard
 // (AppSection.getList): v2 apps of the app grid, the account's link apps, the built-in tools.
+import { installedApps } from '@/components/backup/backupStatus'
 import { hostForUrl } from '@/mixins/app/hostForUrl'
 import { linkTitle } from '@/mixins/app/linkAddress'
 import { webScheme } from '@/mixins/app/webScheme'
@@ -152,7 +153,7 @@ export function cachedCatalog(vm, username) {
  * Reads the apps and links from the box; either read failing still gives the other and the tools.
  * @param {object} vm a component with $openAPI, $api, $store and $baseIp
  * @param {string} username the account (its list is kept for the next first paint)
- * @returns {Promise<{ apps: object[], complete: boolean, present: Set<string>, met: Set<string>, keep: () => void }>} the DesktopApps; complete
+ * @returns {Promise<{ apps: object[], complete: boolean, present: Set<string>, met: Set<string>, installed: Set<string>, keep: () => void }>} the DesktopApps; complete
  *   only when both reads answered and the account's rights are confirmed. keep() stores the list for
  *   the next first paint: called by the desktop only for the reading it uses, so an older answer
  *   that came last does not bring a removed app back. An incomplete list must not be used to
@@ -200,5 +201,5 @@ export async function loadCatalog(vm, username) {
 	// met: one key per app or link that exists, shown or not, as the desktop remembers it (placeNew)
 	const met = new Set([...grid.map(metKey), ...links.map(link => `link:${link.name}`)])
 	const present = new Set([...grid.map(item => item.name), ...met, ...TOOL_REFS.filter(ref => logs !== false || ref !== 'tool:logs')])
-	return { apps: withLogs(apps, logs), complete, present, met, keep }
+	return { apps: withLogs(apps, logs), complete, present, met, installed: installedApps(grid), keep }
 }

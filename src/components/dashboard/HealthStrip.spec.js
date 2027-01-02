@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment happy-dom
 import Buefy from 'buefy'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -41,7 +41,7 @@ const hardwareInfo = {
 }
 
 // the tests of the tiles mount the compact option; the rich cards have their own
-function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, rebuildJob, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users, compactTiles = true, plugins = [], slots } = {}) {
+function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRunning, operations, snapraid, unreadable, fleet, rebuildJob, emit = vi.fn(), buefy = {}, destinations, backupSystem = vi.fn(), users, compactTiles = true, plugins = [], slots, grid } = {}) {
 	return mount(HealthStrip, {
 		props: { compactTiles },
 		slots,
@@ -52,6 +52,7 @@ function strip({ store, getters = owner, runs = [], getRuns, getSchedules, getRu
 				$store: store || { getters, state: { hardwareInfo } },
 				$buefy: buefy,
 				$EventBus: { $emit: emit },
+				$openAPI: { appGrid: { getAppGrid: grid || (() => Promise.reject(new Error('404'))) } },
 				$api: {
 					...(users ? { users } : {}),
 					backup: {
@@ -2754,5 +2755,40 @@ describe('health strip addresses panel', () => {
 		await settle()
 		expect(wrapper.find('.panel.monitors').exists()).toBe(false)
 		expect(listMonitors).not.toHaveBeenCalled()
+	})
+})
+
+// CasaOS#413: an app uninstalled while a schedule still named it is never backed up again
+describe('a failed backup of an app that was uninstalled', () => {
+	const admin = { ...owner, isAdmin: true }
+	const day = days => new Date(Date.now() - days * 86400000).toISOString()
+	const run = (app, days, error = '') => ({ app, destination: 'nas', stamp: `${app}-${days}`, started_at: day(days), scheduled: true, error })
+	// nothing ran since the night GitWatch failed: its day stays the latest one
+	const runs = [run('gitwatch', 3, 'no such app'), run('sonarr', 4)]
+	const grid = (...items) => () => Promise.resolve({ data: { data: items } })
+	const sonarr = { app_type: 'v2app', name: 'sonarr' }
+	const read = async (options) => {
+		const wrapper = strip({ getters: admin, runs, grid: grid(sonarr), ...options })
+		await flushPromises()
+		return wrapper
+	}
+	const alerted = wrapper => wrapper.vm.attention.some(item => item.key === 'backup')
+
+	it('raises no alert and leaves the 7-day row its red day', async () => {
+		const wrapper = await read()
+		expect(alerted(wrapper)).toBe(false)
+		expect(wrapper.vm.backup.status).toBe('ok')
+		expect(wrapper.vm.backupDays.filter(d => d.state === 'failed')).toHaveLength(1)
+	})
+
+	it.each([
+		['the app is installed but stopped', { grid: grid(sonarr, { app_type: 'v2app', name: 'gitwatch', status: 'exited' }) }],
+		['its compose file no longer loads, which leaves its containers', { grid: grid(sonarr, { app_type: 'container', name: 'gitwatch-web-1', compose_project: 'gitwatch' }) }],
+		['the app list cannot be read', { grid: () => Promise.reject(new Error('500')) }],
+		['the account is not the admin, whose list alone is whole', { getters: owner }],
+		['the box failed', { runs: [run('casaos-system', 3, 'disk full')] }],
+		['the system files failed', { runs: [run('casaos-files', 3, 'disk full')] }],
+	])('still alerts when %s', async (_, options) => {
+		expect(alerted(await read(options))).toBe(true)
 	})
 })

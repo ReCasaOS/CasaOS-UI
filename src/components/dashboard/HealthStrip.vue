@@ -329,6 +329,7 @@ import escape from 'lodash/escape'
 import { defineAsyncComponent, markRaw } from 'vue'
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { chipLevel, chipTitle, chipValue } from '@/components/apiWidgets/chip'
+import { installedApps, removedApp } from '@/components/backup/backupStatus.js'
 import { liveFigures, liveTitle } from '@/components/backup/liveBackup.js'
 import { attentionItems, backupTarget, backupTile, cpuFrequency, cpuWatts, createRates, diskRows, fleetPanel, followedInterface, monitorsPanel, netSpeed, percent, snapraidTile, usbPercent, zfsPoolRows } from '@/components/dashboard/healthTiles'
 import { browserTargets, browserView, cardRules, forgetBrowserChoice, homeLayout, oneViewPerApp, savedLayout } from '@/components/dashboard/homeLayout'
@@ -407,6 +408,8 @@ export default {
 			speed: null,
 			watts: null,
 			runs: [],
+			// the names of the installed apps; null while not read
+			installed: null,
 			// the backups and restores going on now, by kind and app, from the socket:
 			// the run log only has the ones that finished
 			running: {},
@@ -645,7 +648,8 @@ export default {
 		},
 
 		backup() {
-			const tile = backupTile(this.runs)
+			// the 7-day row and the history keep the failure of an app since removed; the card and the alert do not
+			const tile = backupTile(this.runs.filter(run => !run.error || !removedApp(run.app, this.installed)))
 			// the apps that failed the go, by the names the thread gives them
 			return { ...tile, failedApps: [...new Set((tile.failed || []).map(run => backupSubject({ 'app:name': run.app }, this.translate)))].join(', ') }
 		},
@@ -1524,6 +1528,8 @@ export default {
 			} catch {
 				this.schedules = []
 			}
+			// not awaited: a slow app list holds back nothing else
+			this.readInstalled()
 			await this.readLive()
 			try {
 				// no envelope: the body is {operations, os_upgrade_open}
@@ -1538,6 +1544,20 @@ export default {
 				} catch {
 					// the line stays the plain one
 				}
+			}
+		},
+
+		// The apps the box has, asked only while a backup that failed is on record. Only the admin's list holds them all:
+		// another account's is cut to what it may see.
+		async readInstalled() {
+			if (this.$store.getters.isAdmin !== true || !this.runs.some(run => run.error)) {
+				this.installed = null
+				return
+			}
+			try {
+				this.installed = installedApps((await this.$openAPI.appGrid.getAppGrid()).data.data)
+			} catch {
+				this.installed = null
 			}
 		},
 

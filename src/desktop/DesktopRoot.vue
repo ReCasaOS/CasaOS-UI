@@ -65,6 +65,7 @@
 import escape from 'lodash/escape'
 import { defineAsyncComponent, markRaw } from 'vue'
 import { forgetAIAccess } from '@/components/AIAccess/entry'
+import { removedApp } from '@/components/backup/backupStatus'
 import { driveLabel, saveDriveName, saveHiddenDrives } from '@/components/dashboard/shownDevices'
 import { forgetFleet } from '@/components/Fleet/entry'
 import { forgetSecurity } from '@/components/Security/entry'
@@ -150,6 +151,7 @@ export default {
 			layout: emptyLayout(),
 			loaded: false,
 			catalogComplete: false, // the catalog shown is a whole reading of the account's apps
+			catalogInstalled: null, // the names of the installed apps; null until a whole reading
 			catalogCached: false, // the catalog shown is the one kept from last time, until a whole reading
 			boxRead: false, // the box gave the account's layout: changes are saved from now on
 			newer: false, // the box keeps a layout of a newer desktop: never saved over
@@ -283,9 +285,10 @@ export default {
 			}
 			return tabs
 		},
-		// the box's scheduled backups whose last run failed
+		// the box's scheduled backups whose last run failed, those of removed apps aside (the admin's list alone is whole)
 		failedBackups() {
-			return this.$store.getters.canReadModule('backups') ? backupStatus.states.filter(couple => couple.state === 'failed') : []
+			const installed = this.$store.getters.isAdmin ? this.catalogInstalled : null
+			return this.$store.getters.canReadModule('backups') ? backupStatus.states.filter(couple => couple.state === 'failed' && !removedApp(couple.app, installed)) : []
 		},
 		// the marks on each app's icon: its state and its backups (apps/badges.js)
 		badges() {
@@ -455,7 +458,7 @@ export default {
 			this.catalogCached = true
 		}
 		let painted = null
-		const [{ apps, complete: read, present, met, keep }, { layout, source }] = await Promise.all([
+		const [{ apps, complete: read, present, met, installed, keep }, { layout, source }] = await Promise.all([
 			loadCatalog(this, this.username),
 			loadLayout(this.$api, this.username, { onCached: (cached) => {
 				if (!this.loaded)
@@ -473,6 +476,7 @@ export default {
 				this.catalogCached = false
 				this.catalogPresent = present
 				this.catalogMet = met
+				this.catalogInstalled = read ? installed : null
 			}
 			keep?.()
 			this.catalogComplete = read
@@ -790,7 +794,7 @@ export default {
 			// several readings may be under way (the poller, an update that ended): only the one asked
 			// last counts, whichever answers last
 			const asked = (this.catalogAsked = (this.catalogAsked || 0) + 1)
-			let { apps, complete, present, met, keep } = await loadCatalog(this, this.username)
+			let { apps, complete, present, met, installed, keep } = await loadCatalog(this, this.username)
 			if (this.$.isUnmounted || asked !== this.catalogAsked)
 				return
 			// the reading used is the one kept for the next first paint: not an older one answering last
@@ -813,6 +817,7 @@ export default {
 			this.catalogCached = false
 			this.catalogComplete = complete
 			this.catalogPresent = complete ? present : null
+			this.catalogInstalled = complete ? installed : null
 			this.catalogMet = complete ? met : null
 			// a start app missing from an earlier list opens once it is there (still once per sign-in)
 			if (this.loaded)

@@ -1277,6 +1277,29 @@ describe('what the Classic dashboard shows, in Desktop mode', () => {
 	})
 })
 
+// CasaOS#413: an app uninstalled while a schedule still names it
+describe('a failed backup of an app that was uninstalled', { timeout: 20000 }, () => {
+	const couples = [
+		{ app: 'gitwatch', destination: 'nas', state: 'failed' },
+		{ app: 'jellyfin', destination: 'nas', state: 'failed' },
+		{ app: 'casaos-system', destination: 'nas', state: 'failed' },
+	]
+
+	it.each([
+		['is not among the failures of the admin', {}, ['jellyfin', 'casaos-system']],
+		['stays for another account, whose app list is cut', { isAdmin: false }, ['gitwatch', 'jellyfin', 'casaos-system']],
+		['stays while the app list cannot be read', { gridFails: true }, ['gitwatch', 'jellyfin', 'casaos-system']],
+	])('%s', async (_, options, apps) => {
+		const { backupStatus } = await import('@/service/backupStatus')
+		backupStatus.states = couples
+		const { wrapper } = mountDesktop({ saved: { ...emptyLayout(), seeded: true }, ...options })
+		await settle()
+		expect(wrapper.vm.failedBackups.map(couple => couple.app)).toEqual(apps)
+		backupStatus.states = []
+		localStorage.clear()
+	})
+})
+
 describe('the blocks of the desktop', { timeout: 20000 }, () => {
 	const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) })
 
