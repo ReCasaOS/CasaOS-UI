@@ -391,6 +391,9 @@ export default {
 		'$store.state.existingAppsSwitch': { handler: 'reloadCatalog' },
 		// a backup that starts failing rings the bell
 		failedBackups(couples, before) {
+			// mounted rings them once the app list is read, which says which apps are gone
+			if (!this.loaded)
+				return
 			const was = new Set((before || []).map(coupleKey))
 			this.noticeFailedBackups(couples.filter(couple => !was.has(coupleKey(couple))))
 		},

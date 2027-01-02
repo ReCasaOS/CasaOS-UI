@@ -1298,6 +1298,24 @@ describe('a failed backup of an app that was uninstalled', { timeout: 20000 }, (
 		backupStatus.states = []
 		localStorage.clear()
 	})
+
+	it('does not ring for it when the backups are read before the app list', async () => {
+		const { backupStatus } = await import('@/service/backupStatus')
+		let answer
+		const { wrapper } = mountDesktop({ saved: { ...emptyLayout(), seeded: true }, gridRead: () => new Promise((resolve) => {
+			answer = resolve
+		}) })
+		localStorage.setItem('user', JSON.stringify({ username: 'anna' }))
+		localStorage.setItem('access_token', 't')
+		await settle()
+		backupStatus.states = couples
+		await flushPromises()
+		answer({ data: { data: [jellyfin] } })
+		await settle()
+		expect(wrapper.vm.notices.list.filter(notice => notice.kind === 'backup-failed').map(notice => notice.params.app)).toEqual(['Jellyfin', 'This box'])
+		backupStatus.states = []
+		localStorage.clear()
+	})
 })
 
 describe('the blocks of the desktop', { timeout: 20000 }, () => {

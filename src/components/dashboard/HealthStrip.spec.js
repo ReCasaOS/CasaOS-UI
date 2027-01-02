@@ -2781,6 +2781,12 @@ describe('a failed backup of an app that was uninstalled', () => {
 		expect(wrapper.vm.backupDays.filter(d => d.state === 'failed')).toHaveLength(1)
 	})
 
+	it('counts only the installed app that failed the same night', async () => {
+		const wrapper = await read({ runs: [run('gitwatch', 3, 'no such app'), run('sonarr', 3, 'disk full')] })
+		expect(wrapper.vm.backupChip.text).toBe('1 failed')
+		expect(wrapper.vm.backup.failedApps).toBe('sonarr')
+	})
+
 	it.each([
 		['the app is installed but stopped', { grid: grid(sonarr, { app_type: 'v2app', name: 'gitwatch', status: 'exited' }) }],
 		['its compose file no longer loads, which leaves its containers', { grid: grid(sonarr, { app_type: 'container', name: 'gitwatch-web-1', compose_project: 'gitwatch' }) }],

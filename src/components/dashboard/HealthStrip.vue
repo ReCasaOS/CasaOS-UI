@@ -1547,10 +1547,10 @@ export default {
 			}
 		},
 
-		// The apps the box has, asked only while a backup that failed is on record. Only the admin's list holds them all:
+		// The apps the box has, asked only while the runs would say the last backup failed. Only the admin's list holds them all:
 		// another account's is cut to what it may see.
 		async readInstalled() {
-			if (this.$store.getters.isAdmin !== true || !this.runs.some(run => run.error)) {
+			if (this.$store.getters.isAdmin !== true || backupTile(this.runs).status !== 'failed') {
 				this.installed = null
 				return
 			}
