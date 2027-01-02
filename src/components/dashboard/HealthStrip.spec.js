@@ -2782,7 +2782,7 @@ describe('a failed backup of an app that was uninstalled', () => {
 	})
 
 	it('counts only the installed app that failed the same night', async () => {
-		const wrapper = await read({ runs: [run('gitwatch', 3, 'no such app'), run('sonarr', 3, 'disk full')] })
+		const wrapper = await read({ runs: [run('gitwatch', 3, 'no such app'), run('sonarr', 3, 'disk full'), run('radarr', 3)] })
 		expect(wrapper.vm.backupChip.text).toBe('1 failed')
 		expect(wrapper.vm.backup.failedApps).toBe('sonarr')
 	})

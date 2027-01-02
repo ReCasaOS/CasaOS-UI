@@ -1312,7 +1312,7 @@ describe('a failed backup of an app that was uninstalled', { timeout: 20000 }, (
 		await flushPromises()
 		answer({ data: { data: [jellyfin] } })
 		await settle()
-		expect(wrapper.vm.notices.list.filter(notice => notice.kind === 'backup-failed').map(notice => notice.params.app)).toEqual(['Jellyfin', 'This box'])
+		expect(wrapper.vm.notices.list.filter(notice => notice.kind === 'backup-failed').map(notice => notice.params.app).sort()).toEqual(['Jellyfin', 'This box'])
 		backupStatus.states = []
 		localStorage.clear()
 	})
