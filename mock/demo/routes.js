@@ -183,7 +183,7 @@ const GETS = {
 	'/v1/users/avatar': () => ({ status: 200, type: 'image/svg+xml', asset: '/default-avatar.svg' }),
 	// the login screen's own wallpaper and the account's picture, which the box keeps as files
 	'/v1/users/image': query => (/avatar/.test(query.path ?? '') ? { status: 200, type: 'image/svg+xml', asset: '/default-avatar.svg' } : { status: 200, type: 'image/jpeg', picture: 'wallpaper01.jpg' }),
-	'/v1/container/usage': () => core([]),
+	'/v1/container/usage': () => core(['Jellyfin', 'Immich', 'Nextcloud'].map((title, i) => ({ title, icon: '', data: { cpu_stats: { cpu_usage: { total_usage: 90 - i * 30 }, system_cpu_usage: 999 }, memory_stats: { usage: (3 - i) * 400e6, stats: {} } }, previous: { cpu_stats: { cpu_usage: { total_usage: 0 }, system_cpu_usage: 0 } } }))),
 	'/v1/container/networks': () => core([{ id: 'n1', name: 'bridge', driver: 'bridge' }, { id: 'n2', name: 'host', driver: 'host' }, { id: 'n3', name: 'none', driver: 'null' }]),
 	'/v1/container/docker-location': () => core({ location: '', phase: '', old_copy: [] }),
 	'/v1/container/docker-location/check': () => core({ ok: true, used_bytes: 8589934592, containers: APPS.length, fs_type: 'ext4', free_bytes: 400000000000, need_bytes: 8589934592 }),

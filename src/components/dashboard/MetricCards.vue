@@ -41,21 +41,46 @@
 					<div class="card-value"><b>{{ cpuPercent }} %</b><span class="card-word">{{ $t('load') }}</span></div>
 					<Sparkline v-if="drawn(curves.cpu)" :label="$t('CPU, last 15 minutes')" :lines="[{ points: curves.cpu, label: 'CPU', tone: tone('cpu'), fill: true }]" note="15 min" />
 					<p v-else-if="historyAvailable" class="spark-empty">{{ $t('The curves come with the first minute of history.') }}</p>
-					<div v-if="coreBars.length || cpuFigures" :class="{ 'is-wide': coreBars.length > 12 }" class="card-foot cpu-foot">
+					<div :class="{ 'is-wide': coreBars.length > 12 }" class="card-foot cpu-foot">
 						<span v-if="coreBars.length" :aria-label="perCoreLabel" class="core-bars" role="img">
 							<span v-for="bar in coreBars" :key="bar.label" :title="`${bar.label} · ${Math.round(bar.v)} %`" class="core-bar">
 								<span :class="{ 'is-alert': bar.v > ALERT }" :style="{ height: `${clamp(bar.v)}%` }"></span>
 							</span>
 						</span>
 						<span v-if="cpuFigures" class="cpu-figures">{{ cpuFigures }}</span>
+						<!-- stop: the card around it opens the resource monitor -->
+						<button :aria-controls="appListId('cpu')" :aria-expanded="String(appsOpen === 'cpu')" class="card-word apps-toggle" type="button" @click.stop="toggleApps('cpu')">
+							{{ $t('My apps') }}<b-icon :icon="appsOpen === 'cpu' ? 'chevron-up' : 'chevron-down'" size="is-small" />
+						</button>
 					</div>
+					<p v-if="appsOpen === 'cpu' && apps === false" :id="appListId('cpu')" class="app-list">{{ $t('No measure available') }}</p>
+					<ul v-else-if="appsOpen === 'cpu' && apps" :id="appListId('cpu')" class="app-list">
+						<li v-for="(app, index) in apps.cpu" :key="`${app.title}-${index}`">
+							<img :src="app.icon || $asset('/img/app/default.svg')" alt="" @error="$event.target.src = $asset('/img/app/default.svg')">
+							<span class="drive-name">{{ app.title }}</span><span class="card-word">{{ `${app.usage} %` }}</span>
+						</li>
+						<li v-if="!apps.cpu.length">{{ $t('No app') }}</li>
+					</ul>
 				</template>
 
 				<template v-else-if="key === 'mem'">
 					<div class="card-value"><b>{{ memPercent }} %</b><span class="card-word">{{ $t('{size} used', { size: size(mem.used) }) }}</span></div>
 					<Sparkline v-if="drawn(curves.mem)" :label="$t('Memory, last 15 minutes')" :lines="[{ points: curves.mem, label: $t('Memory'), tone: tone('mem'), fill: true }]" note="15 min" />
 					<p v-else-if="historyAvailable" class="spark-empty">{{ $t('The curves come with the first minute of history.') }}</p>
-					<div class="card-foot">{{ $t('{free} free', { free: size(memFree) }) }}</div>
+					<div class="card-foot">
+						<span>{{ $t('{free} free', { free: size(memFree) }) }}</span>
+						<button :aria-controls="appListId('mem')" :aria-expanded="String(appsOpen === 'mem')" class="card-word apps-toggle" type="button" @click.stop="toggleApps('mem')">
+							{{ $t('My apps') }}<b-icon :icon="appsOpen === 'mem' ? 'chevron-up' : 'chevron-down'" size="is-small" />
+						</button>
+					</div>
+					<p v-if="appsOpen === 'mem' && apps === false" :id="appListId('mem')" class="app-list">{{ $t('No measure available') }}</p>
+					<ul v-else-if="appsOpen === 'mem' && apps" :id="appListId('mem')" class="app-list">
+						<li v-for="(app, index) in apps.mem" :key="`${app.title}-${index}`">
+							<img :src="app.icon || $asset('/img/app/default.svg')" alt="" @error="$event.target.src = $asset('/img/app/default.svg')">
+							<span class="drive-name">{{ app.title }}</span><span class="card-word">{{ size(app.usage) }}</span>
+						</li>
+						<li v-if="!apps.mem.length">{{ $t('No app') }}</li>
+					</ul>
 				</template>
 
 				<template v-else-if="key === 'storage'">
@@ -153,6 +178,7 @@
 </template>
 
 <script>
+import { topApps } from './appUsage.js'
 import { percent } from './healthTiles.js'
 import { latest, localNumber, shortSize } from './metricCards.js'
 import { pickByKey } from './netInterface.js'
@@ -206,8 +232,18 @@ export default {
 	},
 	emits: ['open', 'pick'],
 	data() {
-		// the drive list starts folded at every load: nothing saved
-		return { ALERT, ICONS, drivesOpen: false }
+		// the drive and app lists start folded at every load: nothing saved
+		return { ALERT, ICONS, drivesOpen: false, appsOpen: '', apps: null }
+	},
+	watch: {
+		appsShown(key) {
+			if (!key) {
+				this.closeApps()
+			}
+		},
+	},
+	beforeUnmount() {
+		clearInterval(this.appsTimer)
 	},
 	computed: {
 		shown() {
@@ -215,6 +251,10 @@ export default {
 		},
 		readable() {
 			return [...(this.cpu ? ['cpu', 'mem', 'storage', 'net'] : []), ...(this.cpu && this.gpu?.length ? ['gpu'] : []), ...(this.backup ? ['backup'] : [])]
+		},
+		// the card whose apps are listed, '' once the layout took it away
+		appsShown() {
+			return this.shown.includes(this.appsOpen) ? this.appsOpen : ''
 		},
 		// not the cards as they come: the layout hid one, moved one away, or changed the order
 		chosen() {
@@ -394,6 +434,33 @@ export default {
 	},
 	methods: {
 		pickByKey,
+		appListId(key) {
+			return `app-list-${key}-${this.$.uid}`
+		},
+		// read only while a list is open, as the classic widget does
+		closeApps() {
+			clearInterval(this.appsTimer)
+			this.appsOpen = ''
+		},
+		toggleApps(key) {
+			const open = this.appsOpen !== key
+			this.closeApps()
+			if (open) {
+				this.appsOpen = key
+				this.readApps()
+				this.appsTimer = setInterval(this.readApps, 2000)
+			}
+		},
+		readApps() {
+			this.$api.container.getHardwareUsage().then((res) => {
+				const { cpu, mem } = topApps(res.data.data)
+				// an app with no memory figure is left out, as the classic widget does
+				this.apps = { cpu, mem: mem.filter(app => app.usage > 0) }
+			}).catch(() => {
+				// false: nothing was ever read, which is not "no app"
+				this.apps ||= false
+			})
+		},
 		size(bytes) {
 			return shortSize(bytes, this.locale)
 		},
@@ -817,7 +884,8 @@ $muted: rgba(249, 250, 251, 0.78);
 }
 
 // the padding is taken back by the margin: a taller target in a line no taller
-.drives-toggle {
+.drives-toggle,
+.apps-toggle {
 	display: flex;
 	flex-shrink: 0;
 	align-items: center;
@@ -839,6 +907,34 @@ $muted: rgba(249, 250, 251, 0.78);
 	}
 }
 
+.app-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	margin: 0.25rem 0 0;
+	padding: 0;
+	list-style: none;
+	font-size: 0.75rem;
+
+	li {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-width: 0;
+	}
+
+	img {
+		width: 1rem;
+		height: 1rem;
+		flex-shrink: 0;
+	}
+
+	.card-word {
+		margin-left: auto;
+		flex-shrink: 0;
+	}
+}
+
 // one line, the whole text on hover
 .card-reason,
 .reason-name,
@@ -850,8 +946,9 @@ $muted: rgba(249, 250, 251, 0.78);
 }
 
 // the bars at the left, the watts and the temperature at the right; past 12 cores the bars take the line
+// wraps: 12 core bars, the figures and the apps' button do not all fit on one line
 .cpu-foot {
-	flex-wrap: nowrap;
+	flex-wrap: wrap;
 	margin-top: auto;
 
 	&.is-wide {

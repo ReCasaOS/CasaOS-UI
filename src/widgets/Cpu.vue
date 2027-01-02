@@ -61,10 +61,8 @@
 </template>
 
 <script>
-import has from 'lodash/has'
 // import VueApexCharts from 'vue3-apexcharts'
-import orderBy from 'lodash/orderBy'
-import slice from 'lodash/slice'
+import { topApps } from '@/components/dashboard/appUsage.js'
 import RadialBar from '@/components/widgets/RadialBar.vue'
 import { mixin } from '@/mixins/mixin'
 import smoothReflow from '@/mixins/smoothReflow'
@@ -203,50 +201,9 @@ export default {
 		 */
 		getDockerUsage() {
 			this.$api.container.getHardwareUsage().then((res) => {
-				let id = 0
-				this.containerCpuList = res.data.data.map((item) => {
-					let usage = 0
-					if (item.previous != null) {
-						// Look at here  https://docs.docker.com/engine/api/v1.41/#operation/ContainerStats
-						const cpu_delta
-							= item.data.cpu_stats.cpu_usage.total_usage - item.previous.cpu_stats.cpu_usage.total_usage
-						const system_cpu_delta
-							= item.data.cpu_stats.system_cpu_usage - item.previous.cpu_stats.system_cpu_usage + 1
-						usage = Math.floor((cpu_delta / system_cpu_delta) * 1000) / 10
-					}
-					id++
-					return {
-						id,
-						usage: Number.isNaN(Number(usage)) || usage < 0 ? 0 : usage,
-						icon: item.icon,
-						title: item.title,
-					}
-				})
-
-				this.containerRamList = res.data.data.map((item) => {
-					let id = 0
-					const getCacheValue = (item) => {
-						if (has(item.data.memory_stats.stats, 'inactive_file')) {
-							return item.data.memory_stats.stats.inactive_file
-						} else if (has(item.data.memory_stats.stats, 'cache')) {
-							return item.data.memory_stats.stats.cache
-						} else if (has(item.data.memory_stats.stats, 'total_inactive_file')) {
-							return item.data.memory_stats.stats.total_inactive_file
-						} else {
-							return 0
-						}
-					}
-					const used_memory = 'stats' in item.data.memory_stats ? item.data.memory_stats.usage - getCacheValue(item) : Number.NaN
-					id++
-					return {
-						id,
-						usage: Number.isNaN(Number(used_memory)) ? 0 : used_memory,
-						icon: item.icon,
-						title: item.title,
-					}
-				})
-				this.containerCpuList = slice(orderBy(this.containerCpuList, ['usage'], ['desc']), 0, 8)
-				this.containerRamList = slice(orderBy(this.containerRamList, ['usage'], ['desc']), 0, 8)
+				const { cpu, mem } = topApps(res.data.data)
+				this.containerCpuList = cpu
+				this.containerRamList = mem
 			})
 		},
 
