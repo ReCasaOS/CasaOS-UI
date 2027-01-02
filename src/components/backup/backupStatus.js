@@ -3,7 +3,7 @@
 // and the master's Backups tab never disagree; pkg/fleet/backups_test.go has the cases, and
 // backupStatus.spec.js runs the same ones.
 
-import { whenOf } from '../settings/backupScheduleGroups.js'
+import { boxTitle, whenOf } from '../settings/backupScheduleGroups.js'
 
 // a scheduled backup is late once its slot is over an hour old with no run since
 const LATE_AFTER = 60 * 60000
@@ -17,6 +17,17 @@ function instant(iso) {
 }
 
 const startOf = run => instant(run.started_at) || Number.NEGATIVE_INFINITY
+
+// The names a box runs, from its app grid: a compose file that no longer loads leaves only containers, which carry the project's name.
+export function installedApps(grid) {
+	return new Set(grid.flatMap(item => [item.name, item.compose_project]))
+}
+
+// An app that is gone is never backed up again, so its failure would stand for good (CasaOS#413). The box's own backups are
+// no app, and with no list read (`installed` null) nothing is taken to be gone.
+export function removedApp(app, installed) {
+	return !!installed && !boxTitle(app, key => key) && !installed.has(app)
+}
 
 // `now` is the caller's (a Date or milliseconds): no clock is read here.
 export function coupleStates({ runs = [], schedules = [], operations = [], osUpgradeOpen = false }, now) {
