@@ -34,7 +34,7 @@
 
 				<b-message v-if="dockerPlan.major_jump" class="docker-major mt-3" size="is-small" type="is-danger">
 					{{ $t('This is a new major version of Docker, from {from} to {to}. Apps that talk to Docker directly may need an update of their own, and not every setup has been tested with it.', { from: dockerPlan.from, to: dockerPlan.to }) }}
-					<span class="docker-major-back is-block mt-2">{{ $t('Going back to the previous major version is not supported: in a test the containers did not start again.') }}</span>
+					<span class="docker-major-back is-block mt-2">{{ $t('Once updated, you cannot go back to the previous major version: in a test, the containers did not start after going back.') }}</span>
 					<span v-if="dockerSocketContainers.length" class="docker-socket is-block mt-2">{{ $t('These containers talk to Docker directly and may need their own update: {names}.', { names: dockerSocketContainers.join(', ') }) }}</span>
 				</b-message>
 				<b-message v-if="dockerPlanRestarts" class="mt-3" size="is-small" type="is-warning">
