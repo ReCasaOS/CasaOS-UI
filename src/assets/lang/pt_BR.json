@@ -1393,7 +1393,7 @@
   "The update to Docker {to} could not be completed. There is no way back to Docker {from} that has been shown to work.": "Não foi possível concluir a atualização para o Docker {to}. Não há um caminho de volta para o Docker {from} que tenha comprovadamente funcionado.",
   "The update to the new major version of Docker could not be completed. There is no way back to the previous major version that has been shown to work.": "Não foi possível concluir a atualização para a nova versão principal do Docker. Não há um caminho de volta para a versão principal anterior que tenha comprovadamente funcionado.",
   "In a test, the packages went back and Docker started, but the containers did not start again by themselves. Your images and volumes are in /var/lib/docker; check journalctl -u docker and your apps from the dashboard.": "Em um teste, os pacotes voltaram e o Docker iniciou, mas os contêineres não iniciaram novamente por conta própria. Suas imagens e volumes estão em /var/lib/docker; verifique journalctl -u docker e seus apps pelo painel.",
-  "Going back to the previous major version is not supported: in a test the containers did not start again.": "Voltar para a versão principal anterior não é suportado: em um teste, os contêineres não iniciaram novamente.",
+  "Once updated, you cannot go back to the previous major version: in a test, the containers did not start after going back.": "Once updated, you cannot go back to the previous major version: in a test, the containers did not start after going back.",
   "Operating system": "Sistema operacional",
   "System support ended": "O suporte do sistema terminou",
   "System support ends soon": "O suporte do sistema termina em breve",
