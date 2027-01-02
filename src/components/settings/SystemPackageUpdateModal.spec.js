@@ -486,7 +486,7 @@ describe('the confirmation before Docker is updated', () => {
 		expect(major.find('.docker-major').text()).toContain('This is a new major version of Docker, from 28.0.4 to 29.8.0.')
 		expect(major.find('.docker-major').text()).toContain('Apps that talk to Docker directly may need an update of their own')
 		expect(major.find('.docker-major').text()).toContain('not every setup has been tested')
-		expect(major.find('.docker-major .docker-major-back').text()).toBe('Going back to the previous major version is not supported: in a test the containers did not start again.')
+		expect(major.find('.docker-major .docker-major-back').text()).toBe('Once updated, you cannot go back to the previous major version: in a test, the containers did not start after going back.')
 		major.unmount()
 
 		const minor = await openDocker({ getSystemPackages: dockerPackages({ from: '29.2.0', to: '29.8.0', major_jump: false }) })
@@ -2882,7 +2882,7 @@ describe('the Docker update\'s words', () => {
 		'The update to Docker {to} could not be completed. There is no way back to Docker {from} that has been shown to work.',
 		'The update to the new major version of Docker could not be completed. There is no way back to the previous major version that has been shown to work.',
 		'In a test, the packages went back and Docker started, but the containers did not start again by themselves. Your images and volumes are in /var/lib/docker; check journalctl -u docker and your apps from the dashboard.',
-		'Going back to the previous major version is not supported: in a test the containers did not start again.',
+		'Once updated, you cannot go back to the previous major version: in a test, the containers did not start after going back.',
 		'The Docker packages are on hold ({names}). The Update Docker button updates them anyway, once you confirm, and puts the hold back afterwards.',
 		'Docker\'s packages are on hold ({names}). This update goes ahead anyway, as the terminal command with --allow-change-held-packages would. That command drops the hold on the packages it updates: ReCasaOS puts it back when the update has ended, and tells you whether it did.',
 		'I know the packages are on hold and I want to update anyway',

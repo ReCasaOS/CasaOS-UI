@@ -1377,7 +1377,7 @@
   "The update to Docker {to} could not be completed. There is no way back to Docker {from} that has been shown to work.": "The update to Docker {to} could not be completed. There is no way back to Docker {from} that has been shown to work.",
   "The update to the new major version of Docker could not be completed. There is no way back to the previous major version that has been shown to work.": "无法完成对 Docker 新主要版本的更新。 以前的主要版本已经证明是可行的。",
   "In a test, the packages went back and Docker started, but the containers did not start again by themselves. Your images and volumes are in /var/lib/docker; check journalctl -u docker and your apps from the dashboard.": "在一次试验中，包件又回来了，Docker开始，但容器本身并没有重新开始。 您的图像和卷在/var/lib/docker；检查journalctl -u docker和您的应用程序从仪表盘。",
-  "Going back to the previous major version is not supported: in a test the containers did not start again.": "不支持返回以前的主要版本：在测试中，容器没有重新开始。",
+  "Once updated, you cannot go back to the previous major version: in a test, the containers did not start after going back.": "更新后无法退回到之前的主要版本：在测试中，退回后容器未能启动。",
   "Operating system": "操作系统",
   "System support ended": "系统支持结束",
   "System support ends soon": "系统支持即将结束",
